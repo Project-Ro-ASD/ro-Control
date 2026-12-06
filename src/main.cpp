@@ -32,6 +32,7 @@
 #include "backend/monitor/diskmonitor.h"
 #include "backend/monitor/gpumonitor.h"
 #include "backend/monitor/networkmonitor.h"
+#include "backend/monitor/devicemanagement.h"
 #include "backend/monitor/processmonitor.h"
 #include "backend/monitor/rammonitor.h"
 #include "backend/nvidia/detector.h"
@@ -1275,6 +1276,7 @@ int main(int argc, char *argv[]) {
   ProcessMonitor processMonitor;
   DiskMonitor diskMonitor;
   NetworkMonitor networkMonitor;
+  DeviceManagement deviceManagement;
   RoControl::ServiceManager serviceManager;
   RoControl::LogManager logManager;
   processMonitor.attachSystemdProvider(serviceManager.provider());
@@ -1530,6 +1532,8 @@ int main(int argc, char *argv[]) {
                            QVariant::fromValue(&languageManager));
   initialProperties.insert(QStringLiteral("uiPreferences"),
                            QVariant::fromValue(&uiPreferencesManager));
+  initialProperties.insert(QStringLiteral("deviceManagement"),
+                           QVariant::fromValue(&deviceManagement));
   engine.setInitialProperties(initialProperties);
 
   QObject::connect(

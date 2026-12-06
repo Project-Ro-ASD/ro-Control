@@ -107,6 +107,7 @@ set(BACKEND_SOURCES
     src/backend/monitor/processmonitor.cpp
     src/backend/monitor/diskmonitor.cpp
     src/backend/monitor/networkmonitor.cpp
+    src/backend/monitor/devicemanagement.cpp
     src/backend/system/polkit.cpp
     src/backend/system/dnfmanager.cpp
     src/backend/system/commandrunner.cpp

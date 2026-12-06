@@ -150,3 +150,16 @@ Servisler ve Günlükler ekranları, süreçten servise geçiş, çalışma zama
 - Fedora 45 aarch64 üzerinde temiz kaynak arşivinden RPM üretildi. RPM derlemesinde 20 CTest ve 8 paket testi geçti. Paketten çıkarılan ikiliyle CLI, D-Bus, grafik arayüzü başlangıcı ve tek örnekten çökme sonrası toparlanma doğrulandı.
 - Yalıtılmış kurulum ve kaldırma denemesinde RPM işlem kilidi açılamadı. Önceki sürümden yükseltme ve sistem servislerinin paket betikleriyle doğrulanması, uygun bir hedef oturumda açık.
 - Fedora 45 donanım kanıt toplayıcısı bu makinede sürüm kabulü vermedi. Fiziksel NVIDIA, fan donanımı ve askıdan dönüş için desteklenen hedef cihaz gerekiyor.
+
+## 12. Depolama ve ağ yönetimi
+
+- Sistem Monitörü içindeki Depolamayı Yönet ekranı bağlı ve bağlanmamış blok aygıtlarını listeler. SMART sonucu desteklenen ve mevcut kullanıcının okuyabildiği fiziksel aygıtlarda gösterilir. Çıkarılabilir dosya sistemlerinin bağlama ve ayırma işlemleri UDisks üzerinden, kullanıcı oturumu yetkileriyle yürütülür. İşlemden önce aygıt ve izin verilen bağlama noktası doğrulanır, ardından gerçek bağlama durumu tekrar okunur.
+- Ağı Yönet ekranı NetworkManager profillerini etkin arayüzle listeler. Kayıtlı profiller bağlanabilir veya ayrılabilir. Wi-Fi taraması yakın ağları gösterir. Açık ağlara tarama listesinden bağlanılır. Güvenli ağlarda önceden kaydedilmiş profil kullanılabilir.
+- Parola veya kurumsal kimlik bilgileriyle yeni Wi-Fi profili oluşturma ve fiziksel USB/SMART donanımı üzerinde kabul doğrulaması açık. Yönetim araçları yoksa arayüz sağlayıcı hatası gösterir.
+
+## 13. Depolama, donanım ve güç yönetimi
+
+- Depolamayı Yönet ekranı disk, bölüm ve eşleme hiyerarşisini, model, taşıma türü, salt okunur durum ve algılanan üst LUKS veya dm-crypt katmanını gösterir. SMART önizlemesinde sağlayıcı sunuyorsa sıcaklık, çalışma saati, NVMe dayanım kullanımı ve ortam hata sayısı bulunur.
+- Güvenli Çıkar işlemi, kullanılmayan çıkarılabilir USB diskleri UDisks üzerinden kapatır. Bağlı bir dosya sistemi veya etkin eşleme varken işlem engellenir. Başarı, diskin aygıt listesinden kaybolmasıyla doğrulanır.
+- Sistem sayfasındaki Donanım ve Güç ekranı, modern ve eski PowerProfiles D-Bus sağlayıcılarından sunulan sistem profillerini okur. Profil değişiklikleri sağlayıcının yetkileriyle yürütülür ve etkin profil tekrar okunur. Batarya şarjı, kapasite sağlığı, döngü sayısı ve güç sensörleri desteklendiğinde gösterilir. GPU ve fan politikaları mevcut ro-Control sistem servisinde kalır.
+- Fiziksel USB, farklı SMART aygıtları, gerçek batarya ve fan, NVIDIA, askıdan dönüş ve etkileşimli yetki doğrulaması hedef donanımda açık. Bölümleme ve biçimlendirme ürün planında 1.0 sonrası kapsamda.

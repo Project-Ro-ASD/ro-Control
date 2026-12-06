@@ -17,6 +17,7 @@ ApplicationWindow {
     required property var ramMonitor
     required property var processMonitor
     required property var diskMonitor
+    property var deviceManagement: null
     required property var networkMonitor
     required property var serviceManager
     required property var logManager
@@ -855,6 +856,7 @@ ApplicationWindow {
                     darkMode: root.darkMode
                     showAdvancedInfo: root.showAdvancedInfo
                     uiScale: root.uiScale
+                    deviceManagement: root.deviceManagement
                     systemInfo: root.systemInfo
                     cpuMonitor: root.cpuMonitor
                     gpuMonitor: root.gpuMonitor
@@ -870,6 +872,7 @@ ApplicationWindow {
                     uiScale: root.uiScale
                     processMonitor: root.processMonitor
                     diskMonitor: root.diskMonitor
+                    deviceManagement: root.deviceManagement
                     networkMonitor: root.networkMonitor
                     uiPreferences: root.uiPreferences
                     onOpenServiceRequested: (serviceId) => {

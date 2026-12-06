@@ -13,11 +13,212 @@ Item {
     required property var diskMonitor
     required property var networkMonitor
     property var uiPreferences: null
+    property var deviceManagement: null
 
     property var theme: fallbackTheme
     property bool darkMode: false
     property bool showAdvancedInfo: true
     property real uiScale: 1.0
+
+    component DevicePanel: Dialog {
+        id: panel
+        required property bool storageView
+        modal: true
+        title: storageView ? qsTr("Storage Devices") : qsTr("Network Profiles")
+        anchors.centerIn: parent
+        width: Math.min(page.width, 740)
+        height: Math.min(page.height, 550)
+        standardButtons: Dialog.Close
+
+        readonly property var snapshot: page.deviceManagement
+            ? (storageView ? page.deviceManagement.storage : page.deviceManagement.network) : ({})
+        property string targetId: ""
+        property string targetName: ""
+        property string targetAction: ""
+
+        function refresh() {
+            if (!page.deviceManagement)
+                return;
+            if (storageView)
+                page.deviceManagement.refreshStorage();
+            else
+                page.deviceManagement.refreshNetwork(false);
+        }
+
+        onAboutToShow: refresh()
+
+        Dialog {
+            id: confirmation
+            anchors.centerIn: parent
+            modal: true
+            title: qsTr("Confirm %1").arg(panel.targetAction)
+            standardButtons: Dialog.Ok | Dialog.Cancel
+            contentItem: Label {
+                text: panel.targetAction === qsTr("Disconnect")
+                    ? qsTr("Disconnect %1? Active connections may be interrupted.").arg(panel.targetName)
+                    : qsTr("%1 %2?").arg(panel.targetAction).arg(panel.targetName)
+                wrapMode: Text.Wrap
+                textFormat: Text.PlainText
+            }
+            property string actionCode: ""
+            onAccepted: {
+                if (panel.storageView)
+                    page.deviceManagement.storageAction(panel.targetId, actionCode);
+                else if (actionCode === "wifi")
+                    page.deviceManagement.connectOpenWifi(panel.targetId);
+                else
+                    page.deviceManagement.networkAction(panel.targetId, actionCode === "connect");
+            }
+        }
+
+        ColumnLayout {
+            anchors.fill: parent
+
+            RowLayout {
+                Button {
+                    text: qsTr("Refresh")
+                    enabled: !panel.snapshot.busy
+                    onClicked: panel.refresh()
+                }
+                Button {
+                    visible: !panel.storageView
+                    text: qsTr("Scan Wi-Fi")
+                    enabled: !panel.snapshot.busy
+                    onClicked: page.deviceManagement.refreshNetwork(true)
+                }
+                BusyIndicator { running: !!panel.snapshot.busy; visible: running }
+            }
+
+            Label {
+                Layout.fillWidth: true
+                visible: text.length > 0
+                text: panel.snapshot.error || panel.snapshot.message || ""
+                textFormat: Text.PlainText
+                wrapMode: Text.Wrap
+                maximumLineCount: 4
+                elide: Text.ElideRight
+            }
+
+            ListView {
+                id: inventoryList
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                clip: true
+                spacing: 6
+                model: panel.snapshot.rows || []
+                ScrollBar.vertical: ScrollBar {}
+                Label {
+                    anchors.centerIn: parent
+                    visible: !panel.snapshot.busy && !panel.snapshot.error && inventoryList.count === 0
+                    text: panel.storageView ? qsTr("No block devices found.") : qsTr("No saved profiles found.")
+                }
+                delegate: RowLayout {
+                    id: deviceRow
+                    required property var modelData
+                    width: ListView.view.width
+                    readonly property bool active: panel.storageView ? modelData.mounted
+                        : !!modelData.device && modelData.device !== "--"
+
+                    ColumnLayout {
+                        Layout.fillWidth: true
+                        Label {
+                            Layout.fillWidth: true
+                            leftPadding: panel.storageView ? Math.min(4, deviceRow.modelData.depth || 0) * 14 : 0
+                            text: panel.storageView ? deviceRow.modelData.path : deviceRow.modelData.name
+                            textFormat: Text.PlainText
+                            elide: Text.ElideRight
+                        }
+                        Label {
+                            Layout.fillWidth: true
+                            textFormat: Text.PlainText
+                            elide: Text.ElideRight
+                            text: panel.storageView
+                               ? [deviceRow.modelData.model, deviceRow.modelData.size, deviceRow.modelData.type,
+                                  deviceRow.modelData.tran, deviceRow.modelData.fstype, deviceRow.modelData.encryption,
+                                  deviceRow.modelData.ro ? qsTr("Read-only") : "",
+                                  deviceRow.modelData.mounts.join(", ")].filter(value => !!value).join("  •  ")
+                               : deviceRow.modelData.type + "  •  " + (deviceRow.active ? deviceRow.modelData.device : qsTr("Disconnected"))
+                        }
+                    }
+                    Button {
+                        visible: panel.storageView && !!deviceRow.modelData.smartDevice
+                        enabled: !panel.snapshot.busy
+                        text: qsTr("SMART")
+                        onClicked: page.deviceManagement.storageAction(deviceRow.modelData.id, "smart")
+                    }
+                    Button {
+                        visible: panel.storageView && !!deviceRow.modelData.canPowerOff
+                        enabled: !panel.snapshot.busy
+                        text: qsTr("Safely Remove")
+                        onClicked: {
+                            panel.targetId = deviceRow.modelData.id;
+                            panel.targetName = deviceRow.modelData.path;
+                            panel.targetAction = text;
+                            confirmation.actionCode = "power-off";
+                            confirmation.open();
+                        }
+                    }
+                    Button {
+                        visible: !panel.storageView || !!deviceRow.modelData.mountable
+                        enabled: !panel.snapshot.busy
+                        text: panel.storageView
+                            ? (deviceRow.active ? qsTr("Unmount") : qsTr("Mount"))
+                            : (deviceRow.active ? qsTr("Disconnect") : qsTr("Connect"))
+                        onClicked: {
+                            panel.targetId = panel.storageView ? deviceRow.modelData.id : deviceRow.modelData.uuid;
+                            panel.targetName = panel.storageView ? deviceRow.modelData.path : deviceRow.modelData.name;
+                            panel.targetAction = text;
+                            confirmation.actionCode = panel.storageView
+                                ? (deviceRow.active ? "unmount" : "mount")
+                                : (deviceRow.active ? "disconnect" : "connect");
+                            confirmation.open();
+                        }
+                    }
+                }
+            }
+
+            Label {
+                visible: !panel.storageView && panel.snapshot.wifi !== undefined
+                text: qsTr("Nearby Wi-Fi networks")
+            }
+            ListView {
+                visible: !panel.storageView && panel.snapshot.wifi !== undefined
+                Layout.fillWidth: true
+                Layout.preferredHeight: 120
+                clip: true
+                model: panel.snapshot.wifi || []
+                ScrollBar.vertical: ScrollBar {}
+                delegate: RowLayout {
+                    id: wifiRow
+                    required property var modelData
+                    width: ListView.view.width
+                    Label {
+                        Layout.fillWidth: true
+                        text: "%1  •  %2  •  %3%".arg(wifiRow.modelData.ssid)
+                            .arg(wifiRow.modelData.open ? qsTr("Open") : wifiRow.modelData.security)
+                            .arg(wifiRow.modelData.signal)
+                        textFormat: Text.PlainText
+                        elide: Text.ElideRight
+                    }
+                    Button {
+                        visible: wifiRow.modelData.open && !wifiRow.modelData.active
+                        enabled: !panel.snapshot.busy
+                        text: qsTr("Connect")
+                        onClicked: {
+                            panel.targetId = wifiRow.modelData.bssid;
+                            panel.targetName = wifiRow.modelData.ssid;
+                            panel.targetAction = qsTr("Connect to open Wi-Fi");
+                            confirmation.actionCode = "wifi";
+                            confirmation.open();
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    DevicePanel { id: storageDevices; storageView: true }
+    DevicePanel { id: networkProfiles; storageView: false }
 
     signal openServiceRequested(string serviceId)
 
@@ -667,6 +868,11 @@ Item {
                 title: qsTr("Disks")
                 subtitle: qsTr("Block device I/O counters and filesystem usage")
 
+                Button {
+                    visible: page.deviceManagement !== null
+                    text: qsTr("Manage Storage")
+                    onClicked: storageDevices.open()
+                }
 
                 Repeater {
                     model: page.diskMonitor && page.diskMonitor.available ? page.diskMonitor.diskStats : []
@@ -756,6 +962,11 @@ Item {
                 title: qsTr("Network Interfaces")
                 subtitle: qsTr("Per-interface receive/transmit throughput and error counters")
 
+                Button {
+                    visible: page.deviceManagement !== null
+                    text: qsTr("Manage Network")
+                    onClicked: networkProfiles.open()
+                }
 
                 Repeater {
                     model: page.networkMonitor && page.networkMonitor.available ? page.networkMonitor.interfaces : []

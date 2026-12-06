@@ -13,6 +13,7 @@ Item {
     property var ramMonitor: null
     property var nvidiaDetector: null
     property var powerController: null
+    property var deviceManagement: null
 
     property var theme: fallbackTheme
     property bool darkMode: false
@@ -265,6 +266,146 @@ Item {
     }
 
     Dialog {
+        id: hardwarePowerDialog
+        title: qsTr("Hardware and Power")
+        anchors.centerIn: parent
+        width: Math.min(page.width, 640)
+        height: Math.min(page.height, 520)
+        standardButtons: Dialog.Close
+        modal: true
+        readonly property var snapshot: page.deviceManagement ? page.deviceManagement.power : ({})
+        onAboutToShow: page.deviceManagement.refreshPower()
+
+        function profileLabel(profile) {
+            switch (profile) {
+            case "power-saver": return qsTr("Power Saver");
+            case "balanced": return qsTr("Balanced");
+            case "performance": return qsTr("Performance");
+            default: return profile || qsTr("Unavailable");
+            }
+        }
+
+        ColumnLayout {
+            anchors.fill: parent
+            Label {
+                Layout.fillWidth: true
+                text: qsTr("Power source: %1").arg(page.systemInfo ? page.systemInfo.powerSource : qsTr("Unknown"))
+                wrapMode: Text.Wrap
+            }
+            Label {
+                Layout.fillWidth: true
+                text: qsTr("System power profile: %1").arg(hardwarePowerDialog.profileLabel(hardwarePowerDialog.snapshot.activeProfile))
+                wrapMode: Text.Wrap
+            }
+            Flow {
+                Layout.fillWidth: true
+                spacing: 6
+                Repeater {
+                    model: hardwarePowerDialog.snapshot.profiles || []
+                    Button {
+                        required property string modelData
+                        text: hardwarePowerDialog.profileLabel(modelData)
+                        enabled: !hardwarePowerDialog.snapshot.busy &&
+                                 modelData !== hardwarePowerDialog.snapshot.activeProfile
+                        onClicked: page.deviceManagement.setPowerProfile(modelData)
+                    }
+                }
+            }
+            Label {
+                Layout.fillWidth: true
+                visible: text.length > 0
+                text: hardwarePowerDialog.snapshot.error || hardwarePowerDialog.snapshot.message ||
+                      (hardwarePowerDialog.snapshot.degraded
+                       ? qsTr("Performance is limited: %1").arg(hardwarePowerDialog.snapshot.degraded) : "")
+                textFormat: Text.PlainText
+                wrapMode: Text.Wrap
+            }
+            ListView {
+                id: batteriesView
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                clip: true
+                spacing: 8
+                model: hardwarePowerDialog.snapshot.batteries || []
+                ScrollBar.vertical: ScrollBar {}
+                delegate: ColumnLayout {
+                    id: battery
+                    required property var modelData
+                    width: ListView.view.width
+                    Label {
+                        Layout.fillWidth: true
+                        text: battery.modelData.model || battery.modelData.name
+                        textFormat: Text.PlainText
+                    }
+                    Label {
+                        Layout.fillWidth: true
+                        wrapMode: Text.Wrap
+                        textFormat: Text.PlainText
+                        text: {
+                            const data = battery.modelData;
+                            const status = {
+                                Charging: qsTr("Charging"), Discharging: qsTr("Discharging"),
+                                Full: qsTr("Full"), "Not charging": qsTr("Not charging")
+                            };
+                            const fields = [status[data.status] || qsTr("Battery state unavailable")];
+                            if (data.percent !== undefined)
+                                fields.push(qsTr("Charge: %1%").arg(data.percent));
+                            if (data.healthPercent !== undefined)
+                                fields.push(qsTr("Capacity health: %1%").arg(Number(data.healthPercent).toFixed(1)));
+                            if (data.cycles !== undefined)
+                                fields.push(qsTr("Cycles: %1").arg(data.cycles));
+                            if (data.microwatts !== undefined)
+                                fields.push(qsTr("Power: %1 W").arg((data.microwatts / 1000000).toFixed(1)));
+                            return fields.join("  •  ");
+                        }
+                    }
+                }
+                Label {
+                    anchors.centerIn: parent
+                    visible: !hardwarePowerDialog.snapshot.busy && batteriesView.count === 0
+                    text: qsTr("No battery detected.")
+                }
+            }
+            Label {
+                Layout.fillWidth: true
+                text: qsTr("Hardware temperature sensors")
+                visible: sensorsView.count > 0
+            }
+            ListView {
+                id: sensorsView
+                Layout.fillWidth: true
+                Layout.preferredHeight: count > 0 ? Math.min(contentHeight, 150) : 0
+                visible: count > 0
+                clip: true
+                model: hardwarePowerDialog.snapshot.sensors || []
+                ScrollBar.vertical: ScrollBar {}
+                delegate: Label {
+                    required property var modelData
+                    width: ListView.view.width
+                    elide: Text.ElideRight
+                    textFormat: Text.PlainText
+                    text: "%1  •  %2  •  %3 °C".arg(modelData.chip).arg(modelData.label)
+                        .arg(Number(modelData.celsius).toFixed(1))
+                }
+            }
+            RowLayout {
+                Button {
+                    text: qsTr("Refresh")
+                    enabled: !hardwarePowerDialog.snapshot.busy
+                    onClicked: {
+                        page.systemInfo.refresh();
+                        page.deviceManagement.refreshPower();
+                    }
+                }
+                BusyIndicator {
+                    running: !!hardwarePowerDialog.snapshot.busy
+                    visible: running
+                }
+            }
+        }
+    }
+
+    Dialog {
         id: upgradePreviewDialog
         title: qsTr("Update Transaction Preview")
         anchors.centerIn: parent
@@ -388,6 +529,11 @@ Item {
                 RowLayout { anchors.fill: parent; anchors.margins: Style.RoTokens.spaceMd; spacing: Style.RoTokens.spaceMd
                     Label { text: qsTr("System health"); color: page.textColor; font.weight: Font.DemiBold }
                     Label { Layout.fillWidth: true; text: page.systemHealthSummary(); color: page.softTextColor; elide: Text.ElideRight }
+                    Button {
+                        visible: page.deviceManagement !== null
+                        text: qsTr("Hardware and Power")
+                        onClicked: hardwarePowerDialog.open()
+                    }
                     Button {
                         text: qsTr("Updates")
                         enabled: page.systemInfo !== null
