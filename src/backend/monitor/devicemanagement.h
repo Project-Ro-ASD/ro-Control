@@ -19,7 +19,8 @@ public:
   QVariantMap network() const { return m_network; }
   Q_INVOKABLE void refreshDesktop();
   Q_INVOKABLE void setDesktopBrightness(const QString &device, int percent);
-  Q_INVOKABLE void setDesktopAudio(const QString &sink, const QString &action, int value);
+  Q_INVOKABLE void setDesktopAudio(const QString &sink, const QString &action,
+                                   int value);
   Q_INVOKABLE void refreshStorage();
   Q_INVOKABLE void refreshPower();
   Q_INVOKABLE void setPowerProfile(const QString &profile);

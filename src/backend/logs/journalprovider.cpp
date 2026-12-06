@@ -124,8 +124,7 @@ SystemJournalProbe probeSystemJournalFiles() {
     const QFileInfoList machineDirs =
         rootDir.entryInfoList(QDir::Dirs | QDir::NoDotAndDotDot);
     for (const QFileInfo &machineDirInfo : machineDirs) {
-      const QByteArray dirPathUtf8 =
-          machineDirInfo.absoluteFilePath().toUtf8();
+      const QByteArray dirPathUtf8 = machineDirInfo.absoluteFilePath().toUtf8();
       if (::access(dirPathUtf8.constData(), R_OK | X_OK) != 0) {
         if (errno == EACCES || errno == EPERM) {
           probe.foundFiles = true;
@@ -164,7 +163,8 @@ bool applyQueryMatches(sd_journal *j, const JournalQuery &query,
   const QByteArray unitUtf8 = query.serviceId.unitName.trimmed().toUtf8();
   if (query.serviceId.scope == ServiceScope::User) {
     const QByteArray uidMatch =
-        QByteArrayLiteral("_UID=") + QByteArray::number(static_cast<qulonglong>(::getuid()));
+        QByteArrayLiteral("_UID=") +
+        QByteArray::number(static_cast<qulonglong>(::getuid()));
     const QByteArray userUnitMatch =
         QByteArrayLiteral("_SYSTEMD_USER_UNIT=") + unitUtf8;
     const QByteArray mgrUserUnitMatch =
@@ -272,8 +272,9 @@ JournalPageResult JournalProvider::executeQuerySync(const JournalQuery &query) {
     const SystemJournalProbe probe = probeSystemJournalFiles();
     if (probe.foundFiles && !probe.anyReadable && probe.anyPermissionDenied) {
       result.accessScope = JournalAccessScope::CurrentUserOnly;
-      result.accessScopeMessage = QStringLiteral(
-          "Your account does not have permission to read system journal files.");
+      result.accessScopeMessage =
+          QStringLiteral("Your account does not have permission to read system "
+                         "journal files.");
       result.errorKind = JournalErrorKind::AccessDenied;
       result.errorMessage = QStringLiteral(
           "Access denied while reading system journal logs. Add your user to "
@@ -285,10 +286,9 @@ JournalPageResult JournalProvider::executeQuerySync(const JournalQuery &query) {
         "Showing system logs accessible with your current user permissions.");
   }
 
-  const int openFlags =
-      (query.serviceId.scope == ServiceScope::User)
-          ? (SD_JOURNAL_LOCAL_ONLY | SD_JOURNAL_CURRENT_USER)
-          : (SD_JOURNAL_LOCAL_ONLY | SD_JOURNAL_SYSTEM);
+  const int openFlags = (query.serviceId.scope == ServiceScope::User)
+                            ? (SD_JOURNAL_LOCAL_ONLY | SD_JOURNAL_CURRENT_USER)
+                            : (SD_JOURNAL_LOCAL_ONLY | SD_JOURNAL_SYSTEM);
 
   sd_journal *rawJournal = nullptr;
   const int openRc = sd_journal_open(&rawJournal, openFlags);
@@ -333,8 +333,7 @@ JournalPageResult JournalProvider::executeQuerySync(const JournalQuery &query) {
     return result;
   }
 
-  const qint64 nowUsec =
-      QDateTime::currentMSecsSinceEpoch() * 1000LL;
+  const qint64 nowUsec = QDateTime::currentMSecsSinceEpoch() * 1000LL;
   const qint64 effectiveSinceUsec =
       (query.sinceUsec > 0) ? query.sinceUsec
                             : computeSinceUsec(query.timeRange, nowUsec);
@@ -407,7 +406,8 @@ JournalPageResult JournalProvider::executeQuerySync(const JournalQuery &query) {
     const QString prioStr = readField(journal.get(), "PRIORITY");
     bool prioOk = false;
     const int parsedPrio = prioStr.toInt(&prioOk);
-    entry.priority = (prioOk && parsedPrio >= 0 && parsedPrio <= 7) ? parsedPrio : 6;
+    entry.priority =
+        (prioOk && parsedPrio >= 0 && parsedPrio <= 7) ? parsedPrio : 6;
     entry.priorityLabel = journalPriorityToLabel(entry.priority);
 
     entry.message = readField(journal.get(), "MESSAGE");

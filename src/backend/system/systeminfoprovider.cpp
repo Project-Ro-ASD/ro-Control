@@ -249,34 +249,41 @@ void SystemInfoProvider::initializeStaticInfo() {
 
 void SystemInfoProvider::checkUpdates(bool refreshMetadata) {
   if (m_updates.value(QStringLiteral("state")) == QStringLiteral("loading") ||
-      m_upgradePreview.value(QStringLiteral("state")) == QStringLiteral("loading"))
+      m_upgradePreview.value(QStringLiteral("state")) ==
+          QStringLiteral("loading"))
     return;
   m_updates = {{QStringLiteral("state"), QStringLiteral("loading")},
-               {QStringLiteral("source"), refreshMetadata ? QStringLiteral("repository")
-                                                            : QStringLiteral("cache")}};
+               {QStringLiteral("source"), refreshMetadata
+                                              ? QStringLiteral("repository")
+                                              : QStringLiteral("cache")}};
   emit updatesChanged();
   auto *watcher = new QFutureWatcher<QVariantMap>(this);
-  connect(watcher, &QFutureWatcher<QVariantMap>::finished, this, [this, watcher] {
-    m_updates = watcher->result();
-    watcher->deleteLater();
-    emit updatesChanged();
-  });
-  watcher->setFuture(QtConcurrent::run(&DnfManager::updateCandidates, refreshMetadata));
+  connect(watcher, &QFutureWatcher<QVariantMap>::finished, this,
+          [this, watcher] {
+            m_updates = watcher->result();
+            watcher->deleteLater();
+            emit updatesChanged();
+          });
+  watcher->setFuture(
+      QtConcurrent::run(&DnfManager::updateCandidates, refreshMetadata));
 }
 
 void SystemInfoProvider::previewUpgrade(bool refreshMetadata) {
-  if (m_upgradePreview.value(QStringLiteral("state")) == QStringLiteral("loading") ||
+  if (m_upgradePreview.value(QStringLiteral("state")) ==
+          QStringLiteral("loading") ||
       m_updates.value(QStringLiteral("state")) == QStringLiteral("loading"))
     return;
   m_upgradePreview = {{QStringLiteral("state"), QStringLiteral("loading")}};
   emit upgradePreviewChanged();
   auto *watcher = new QFutureWatcher<QVariantMap>(this);
-  connect(watcher, &QFutureWatcher<QVariantMap>::finished, this, [this, watcher] {
-    m_upgradePreview = watcher->result();
-    watcher->deleteLater();
-    emit upgradePreviewChanged();
-  });
-  watcher->setFuture(QtConcurrent::run(&DnfManager::previewUpgrade, refreshMetadata));
+  connect(watcher, &QFutureWatcher<QVariantMap>::finished, this,
+          [this, watcher] {
+            m_upgradePreview = watcher->result();
+            watcher->deleteLater();
+            emit upgradePreviewChanged();
+          });
+  watcher->setFuture(
+      QtConcurrent::run(&DnfManager::previewUpgrade, refreshMetadata));
 }
 
 void SystemInfoProvider::refresh() {

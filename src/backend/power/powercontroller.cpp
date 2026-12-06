@@ -151,7 +151,9 @@ QString PowerController::lastOperationCode() const {
   return m_lastOperationCode;
 }
 QString PowerController::primaryDeviceId() const { return m_primaryDeviceId; }
-bool PowerController::isClientProxy() const { return m_controlClient != nullptr; }
+bool PowerController::isClientProxy() const {
+  return m_controlClient != nullptr;
+}
 
 bool PowerController::isValidDeviceTarget(const QString &deviceId) const {
   const QString trimmed = deviceId.trimmed();
@@ -246,9 +248,8 @@ void PowerController::applyRemoteState(const QJsonObject &state) {
     emit supportedChanged();
   }
 
-  const bool nextControl =
-      state.value(QStringLiteral("controlSupported"))
-          .toBool(m_controlSupported);
+  const bool nextControl = state.value(QStringLiteral("controlSupported"))
+                               .toBool(m_controlSupported);
   if (m_controlSupported != nextControl) {
     m_controlSupported = nextControl;
     emit controlSupportedChanged();
@@ -303,9 +304,8 @@ void PowerController::applyRemoteState(const QJsonObject &state) {
     emit systemPowerProfileSupportedChanged();
   }
 
-  const QString nextSysProf =
-      state.value(QStringLiteral("systemPowerProfile"))
-          .toString(m_systemPowerProfile);
+  const QString nextSysProf = state.value(QStringLiteral("systemPowerProfile"))
+                                  .toString(m_systemPowerProfile);
   if (m_systemPowerProfile != nextSysProf) {
     m_systemPowerProfile = nextSysProf;
     emit systemPowerProfileChanged();
@@ -330,7 +330,8 @@ void PowerController::applyRemoteState(const QJsonObject &state) {
   }
 }
 
-void PowerController::applyRemoteResult(const RoControl::ControlResult &result) {
+void PowerController::applyRemoteResult(
+    const RoControl::ControlResult &result) {
   setLastOperationCode(RoControl::resultCodeToString(result.code));
   if (!result.data.isEmpty()) {
     applyRemoteState(result.data);

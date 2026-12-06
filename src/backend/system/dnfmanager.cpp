@@ -28,8 +28,8 @@ bool DnfManager::isAvailable() const {
 }
 
 QVariantMap DnfManager::updateCandidates(bool refreshMetadata) {
-  const QString source = refreshMetadata ? QStringLiteral("repository")
-                                         : QStringLiteral("cache");
+  const QString source =
+      refreshMetadata ? QStringLiteral("repository") : QStringLiteral("cache");
   const QString dnf = QStringLiteral("dnf5");
   if (CommandRunner::resolveProgramPath(dnf).isEmpty())
     return {{QStringLiteral("state"), QStringLiteral("unsupported")},
@@ -39,13 +39,13 @@ QVariantMap DnfManager::updateCandidates(bool refreshMetadata) {
   CommandRunner::RunOptions options;
   options.timeoutMs = refreshMetadata ? 90000 : 20000;
   const auto reply = runner.run(
-      dnf, {refreshMetadata ? QStringLiteral("--refresh")
-                            : QStringLiteral("--cacheonly"),
-            QStringLiteral("--quiet"),
-            QStringLiteral("repoquery"), QStringLiteral("--upgrades"),
-            QStringLiteral("--latest-limit=1"),
-            QStringLiteral("--queryformat"),
-            QStringLiteral("ro-control-package|%{name}|%{evr}|%{arch}\\n")},
+      dnf,
+      {refreshMetadata ? QStringLiteral("--refresh")
+                       : QStringLiteral("--cacheonly"),
+       QStringLiteral("--quiet"), QStringLiteral("repoquery"),
+       QStringLiteral("--upgrades"), QStringLiteral("--latest-limit=1"),
+       QStringLiteral("--queryformat"),
+       QStringLiteral("ro-control-package|%{name}|%{evr}|%{arch}\\n")},
       options);
   if (!reply.success())
     return {{QStringLiteral("state"), QStringLiteral("unavailable")},
@@ -53,20 +53,24 @@ QVariantMap DnfManager::updateCandidates(bool refreshMetadata) {
             {QStringLiteral("source"), source}};
 
   QVariantList packages;
-  for (const auto &line : reply.stdout.split(QLatin1Char('\n'), Qt::SkipEmptyParts)) {
+  for (const auto &line :
+       reply.stdout.split(QLatin1Char('\n'), Qt::SkipEmptyParts)) {
     const auto fields = line.split(QLatin1Char('|'));
-    if (fields.size() != 4 || fields.first() != QStringLiteral("ro-control-package") ||
-        fields.at(1).isEmpty() || fields.at(2).isEmpty() || fields.at(3).isEmpty())
+    if (fields.size() != 4 ||
+        fields.first() != QStringLiteral("ro-control-package") ||
+        fields.at(1).isEmpty() || fields.at(2).isEmpty() ||
+        fields.at(3).isEmpty())
       return {{QStringLiteral("state"), QStringLiteral("invalid_response")},
               {QStringLiteral("source"), source}};
-    packages.append(QVariantMap{{QStringLiteral("name"), fields.at(1)},
-                                {QStringLiteral("version"), fields.at(2)},
-                                {QStringLiteral("architecture"), fields.at(3)}});
+    packages.append(
+        QVariantMap{{QStringLiteral("name"), fields.at(1)},
+                    {QStringLiteral("version"), fields.at(2)},
+                    {QStringLiteral("architecture"), fields.at(3)}});
   }
   // Missing or skipped repositories must not be reported as a clean system.
   return {{QStringLiteral("state"), reply.stderr.trimmed().isEmpty()
-                                         ? QStringLiteral("ready")
-                                         : QStringLiteral("partial")},
+                                        ? QStringLiteral("ready")
+                                        : QStringLiteral("partial")},
           {QStringLiteral("error"), reply.stderr.trimmed()},
           {QStringLiteral("source"), source},
           {QStringLiteral("packages"), packages}};
@@ -74,8 +78,9 @@ QVariantMap DnfManager::updateCandidates(bool refreshMetadata) {
 
 QVariantMap DnfManager::previewUpgrade(bool refreshMetadata) {
   const QString dnf = QStringLiteral("dnf5");
-  QVariantMap preview{{QStringLiteral("source"), refreshMetadata
-          ? QStringLiteral("repository") : QStringLiteral("cache")}};
+  QVariantMap preview{
+      {QStringLiteral("source"), refreshMetadata ? QStringLiteral("repository")
+                                                 : QStringLiteral("cache")}};
   if (CommandRunner::resolveProgramPath(dnf).isEmpty()) {
     preview.insert(QStringLiteral("state"), QStringLiteral("unsupported"));
     return preview;
@@ -84,13 +89,16 @@ QVariantMap DnfManager::previewUpgrade(bool refreshMetadata) {
   CommandRunner runner;
   CommandRunner::RunOptions options;
   options.timeoutMs = refreshMetadata ? 90000 : 30000;
-  const auto result = runner.run(
-      dnf, {refreshMetadata ? QStringLiteral("--refresh")
-                            : QStringLiteral("--cacheonly"),
-            QStringLiteral("--assumeno"), QStringLiteral("--color=never"),
-            QStringLiteral("upgrade")}, options);
-  preview.insert(QStringLiteral("state"), result.exitCode == 0
-      ? QStringLiteral("ready") : QStringLiteral("not_completed"));
+  const auto result =
+      runner.run(dnf,
+                 {refreshMetadata ? QStringLiteral("--refresh")
+                                  : QStringLiteral("--cacheonly"),
+                  QStringLiteral("--assumeno"), QStringLiteral("--color=never"),
+                  QStringLiteral("upgrade")},
+                 options);
+  preview.insert(QStringLiteral("state"),
+                 result.exitCode == 0 ? QStringLiteral("ready")
+                                      : QStringLiteral("not_completed"));
   preview.insert(QStringLiteral("providerExitCode"), result.exitCode);
   preview.insert(QStringLiteral("output"), result.stdout.trimmed());
   preview.insert(QStringLiteral("error"), result.stderr.trimmed());

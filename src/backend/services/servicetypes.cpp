@@ -50,8 +50,7 @@ ServiceId ServiceId::fromKey(const QString &key) {
     return result;
   }
   bool ok = false;
-  const ServiceScope parsedScope =
-      serviceScopeFromString(key.left(sep), &ok);
+  const ServiceScope parsedScope = serviceScopeFromString(key.left(sep), &ok);
   if (!ok) {
     result.scope = ServiceScope::System;
     result.unitName = key.trimmed();
@@ -62,10 +61,10 @@ ServiceId ServiceId::fromKey(const QString &key) {
   return result;
 }
 
-QVector<ServiceSummary> mergeUnitsAndUnitFiles(
-    ServiceScope scope,
-    const QVector<SystemdUnitRecord> &loadedUnits,
-    const QVector<SystemdUnitFileRecord> &unitFiles) {
+QVector<ServiceSummary>
+mergeUnitsAndUnitFiles(ServiceScope scope,
+                       const QVector<SystemdUnitRecord> &loadedUnits,
+                       const QVector<SystemdUnitFileRecord> &unitFiles) {
   QHash<QString, ServiceSummary> merged;
 
   // 1. Insert loaded units from ListUnits()
@@ -80,8 +79,9 @@ QVector<ServiceSummary> mergeUnitsAndUnitFiles(
     summary.name = unit.name;
     summary.description = unit.description;
     summary.loadState = unit.loadState;
-    summary.activeState =
-        unit.activeState.isEmpty() ? QStringLiteral("inactive") : unit.activeState;
+    summary.activeState = unit.activeState.isEmpty()
+                              ? QStringLiteral("inactive")
+                              : unit.activeState;
     summary.subState = unit.subState;
     summary.unitFileState = QStringLiteral("transient");
     summary.objectPath = unit.objectPath.path();
@@ -96,9 +96,9 @@ QVector<ServiceSummary> mergeUnitsAndUnitFiles(
       continue;
     }
 
-    const QString normalizedFileState =
-        file.state.trimmed().isEmpty() ? QStringLiteral("unknown")
-                                       : file.state.trimmed();
+    const QString normalizedFileState = file.state.trimmed().isEmpty()
+                                            ? QStringLiteral("unknown")
+                                            : file.state.trimmed();
 
     auto it = merged.find(unitName);
     if (it != merged.end()) {
@@ -195,9 +195,9 @@ bool isUserManagerServiceName(const QString &unitName) {
 
 } // namespace
 
-ProcessServiceResult resolveProcessServiceOutcome(
-    quint32 pid, const ScopePidProbeResult &userProbe,
-    const ScopePidProbeResult &systemProbe) {
+ProcessServiceResult
+resolveProcessServiceOutcome(quint32 pid, const ScopePidProbeResult &userProbe,
+                             const ScopePidProbeResult &systemProbe) {
   ProcessServiceResult res;
   res.pid = pid;
 
@@ -242,13 +242,15 @@ ProcessServiceResult resolveProcessServiceOutcome(
   // 4. System-scope user@<uid>.service when user scope did not return an app
   //    service or non-init scope.
   if (systemProbe.ok && isUserManagerServiceName(systemUnit)) {
-    if (!userProbe.ok && userProbe.errorKind == ProviderErrorKind::Disconnected) {
+    if (!userProbe.ok &&
+        userProbe.errorKind == ProviderErrorKind::Disconnected) {
       res.status = ProcessServiceLookupStatus::Disconnected;
       res.errorKind = ProviderErrorKind::Disconnected;
       res.errorMessage = userProbe.errorMessage;
       return res;
     }
-    if (!userProbe.ok && userProbe.errorKind == ProviderErrorKind::AccessDenied) {
+    if (!userProbe.ok &&
+        userProbe.errorKind == ProviderErrorKind::AccessDenied) {
       res.status = ProcessServiceLookupStatus::AccessDenied;
       res.errorKind = ProviderErrorKind::AccessDenied;
       res.errorMessage = userProbe.errorMessage;

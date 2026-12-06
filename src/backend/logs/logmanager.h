@@ -53,8 +53,8 @@ class LogManager : public QObject {
   Q_PROPERTY(bool hasService READ hasService NOTIFY serviceChanged)
   Q_PROPERTY(QString bootFilter READ bootFilter WRITE setBootFilter NOTIFY
                  filterChanged)
-  Q_PROPERTY(QString timeRange READ timeRange WRITE setTimeRange NOTIFY
-                 filterChanged)
+  Q_PROPERTY(
+      QString timeRange READ timeRange WRITE setTimeRange NOTIFY filterChanged)
   Q_PROPERTY(int maxPriority READ maxPriority WRITE setMaxPriority NOTIFY
                  filterChanged)
   Q_PROPERTY(int pageSize READ pageSize WRITE setPageSize NOTIFY filterChanged)
@@ -64,11 +64,11 @@ class LogManager : public QObject {
   Q_PROPERTY(bool loadingOlder READ loadingOlder NOTIFY stateChanged)
   Q_PROPERTY(bool hasMore READ hasMore NOTIFY stateChanged)
   Q_PROPERTY(bool cursorInvalidated READ cursorInvalidated NOTIFY stateChanged)
-  Q_PROPERTY(QString cursorErrorMessage READ cursorErrorMessage NOTIFY
-                 stateChanged)
+  Q_PROPERTY(
+      QString cursorErrorMessage READ cursorErrorMessage NOTIFY stateChanged)
   Q_PROPERTY(QString accessScope READ accessScope NOTIFY stateChanged)
-  Q_PROPERTY(QString accessScopeMessage READ accessScopeMessage NOTIFY
-                 stateChanged)
+  Q_PROPERTY(
+      QString accessScopeMessage READ accessScopeMessage NOTIFY stateChanged)
   Q_PROPERTY(int entryCount READ entryCount NOTIFY entryCountChanged)
 
 public:
@@ -103,7 +103,8 @@ public:
   quint64 generation() const { return m_generation; }
 
   Q_INVOKABLE QString supportReport(bool includeLogs) const;
-  Q_INVOKABLE bool saveSupportReport(const QUrl &destination, const QString &report) const;
+  Q_INVOKABLE bool saveSupportReport(const QUrl &destination,
+                                     const QString &report) const;
   Q_INVOKABLE void openForService(const QString &serviceId);
   Q_INVOKABLE void refresh();
   Q_INVOKABLE void loadOlder();

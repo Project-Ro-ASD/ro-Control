@@ -50,8 +50,8 @@ class PowerController : public QObject {
       QString statusMessage READ statusMessage NOTIFY statusMessageChanged)
   Q_PROPERTY(bool serviceAvailable READ serviceAvailable NOTIFY
                  serviceAvailableChanged)
-  Q_PROPERTY(bool requestInFlight READ requestInFlight NOTIFY
-                 requestInFlightChanged)
+  Q_PROPERTY(
+      bool requestInFlight READ requestInFlight NOTIFY requestInFlightChanged)
   Q_PROPERTY(QString lastOperationCode READ lastOperationCode NOTIFY
                  lastOperationCodeChanged)
 

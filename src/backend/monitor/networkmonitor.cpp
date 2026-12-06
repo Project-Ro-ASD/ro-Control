@@ -31,13 +31,9 @@ QString NetworkMonitor::netDevPath() {
                        QStringLiteral("/proc/net/dev"));
 }
 
-bool NetworkMonitor::available() const {
-  return m_available;
-}
+bool NetworkMonitor::available() const { return m_available; }
 
-bool NetworkMonitor::running() const {
-  return m_timer.isActive();
-}
+bool NetworkMonitor::running() const { return m_timer.isActive(); }
 
 int NetworkMonitor::interfaceCount() const {
   return static_cast<int>(m_interfaces.size());
@@ -85,13 +81,9 @@ QVariantList NetworkMonitor::interfaces() const {
   return list;
 }
 
-int NetworkMonitor::updateInterval() const {
-  return m_timer.interval();
-}
+int NetworkMonitor::updateInterval() const { return m_timer.interval(); }
 
-QString NetworkMonitor::statusMessage() const {
-  return m_statusMessage;
-}
+QString NetworkMonitor::statusMessage() const { return m_statusMessage; }
 
 void NetworkMonitor::start() {
   if (m_timer.isActive()) {
@@ -155,9 +147,11 @@ void NetworkMonitor::parseNetDev() {
   QList<NetworkInterfaceStats> fresh;
 
   // /proc/net/dev format:
-  // Inter-|   Receive                                                |  Transmit
-  // face |bytespackets errs drop fifo frame compressed multicast|bytespackets errs drop fifo colls carrier compressed
-  //   eth0:  123456  1000    0    0    0    0    0    0  789012  2000    0    0    0    0    0    0
+  // Inter-|   Receive                                                | Transmit
+  // face |bytespackets errs drop fifo frame compressed multicast|bytespackets
+  // errs drop fifo colls carrier compressed
+  //   eth0:  123456  1000    0    0    0    0    0    0  789012  2000    0    0
+  //   0    0    0    0
 
   // skip the two header lines
   stream.readLine();
@@ -191,22 +185,30 @@ void NetworkMonitor::parseNetDev() {
     iface.name = interfaceName;
 
     iface.rxBytes = fields.at(0).toULongLong(&ok);
-    if (!ok) continue;
+    if (!ok)
+      continue;
     iface.rxPackets = fields.at(1).toULongLong(&ok);
-    if (!ok) continue;
+    if (!ok)
+      continue;
     iface.rxErrors = fields.at(2).toULongLong(&ok);
-    if (!ok) continue;
+    if (!ok)
+      continue;
     iface.rxDropped = fields.at(3).toULongLong(&ok);
-    if (!ok) continue;
+    if (!ok)
+      continue;
 
     iface.txBytes = fields.at(8).toULongLong(&ok);
-    if (!ok) continue;
+    if (!ok)
+      continue;
     iface.txPackets = fields.at(9).toULongLong(&ok);
-    if (!ok) continue;
+    if (!ok)
+      continue;
     iface.txErrors = fields.at(10).toULongLong(&ok);
-    if (!ok) continue;
+    if (!ok)
+      continue;
     iface.txDropped = fields.at(11).toULongLong(&ok);
-    if (!ok) continue;
+    if (!ok)
+      continue;
 
     fresh.append(iface);
   }
@@ -228,8 +230,9 @@ void NetworkMonitor::readLinkInfo() {
     const auto flags = device.flags();
     iface.linkState = !flags.testFlag(QNetworkInterface::IsUp)
                           ? QStringLiteral("down")
-                          : flags.testFlag(QNetworkInterface::IsRunning)
-                              ? QStringLiteral("up") : QStringLiteral("no_carrier");
+                      : flags.testFlag(QNetworkInterface::IsRunning)
+                          ? QStringLiteral("up")
+                          : QStringLiteral("no_carrier");
     iface.mtu = qMax(0, device.maximumTransmissionUnit());
     for (const auto &entry : device.addressEntries()) {
       const auto address = entry.ip();
@@ -255,10 +258,14 @@ void NetworkMonitor::computeDeltas() {
   for (auto &iface : m_interfaces) {
     const quint64 prevRx = m_prevRxBytes.value(iface.name);
     const quint64 prevTx = m_prevTxBytes.value(iface.name);
-    if (elapsedMs > 0 && m_prevRxBytes.contains(iface.name) && iface.rxBytes >= prevRx)
-      iface.rxBytesPerSec = ((iface.rxBytes - prevRx) * 1000 + elapsedMs / 2) / elapsedMs;
-    if (elapsedMs > 0 && m_prevTxBytes.contains(iface.name) && iface.txBytes >= prevTx)
-      iface.txBytesPerSec = ((iface.txBytes - prevTx) * 1000 + elapsedMs / 2) / elapsedMs;
+    if (elapsedMs > 0 && m_prevRxBytes.contains(iface.name) &&
+        iface.rxBytes >= prevRx)
+      iface.rxBytesPerSec =
+          ((iface.rxBytes - prevRx) * 1000 + elapsedMs / 2) / elapsedMs;
+    if (elapsedMs > 0 && m_prevTxBytes.contains(iface.name) &&
+        iface.txBytes >= prevTx)
+      iface.txBytesPerSec =
+          ((iface.txBytes - prevTx) * 1000 + elapsedMs / 2) / elapsedMs;
     totalRx += iface.rxBytesPerSec;
     totalTx += iface.txBytesPerSec;
     nextRx.insert(iface.name, iface.rxBytes);

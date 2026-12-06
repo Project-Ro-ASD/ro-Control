@@ -190,15 +190,14 @@ private slots:
                                  nullptr, &fan, &power, &guard, false, true);
 
     // 1. Authorization scope separation: allow read, deny write.
-    service.authorizer().setCustomChecker(
-        [](const QString &, const QString &actionId) {
-          if (actionId ==
-              QString::fromLatin1(RoControl::kPolkitActionReadStatus)) {
-            return RoControl::AuthorizationDecision{true, false, {}};
-          }
-          return RoControl::AuthorizationDecision{
-              false, false, QStringLiteral("Denied by test policy")};
-        });
+    service.authorizer().setCustomChecker([](const QString &,
+                                             const QString &actionId) {
+      if (actionId == QString::fromLatin1(RoControl::kPolkitActionReadStatus)) {
+        return RoControl::AuthorizationDecision{true, false, {}};
+      }
+      return RoControl::AuthorizationDecision{
+          false, false, QStringLiteral("Denied by test policy")};
+    });
 
     const auto statusOk = service.handleGetFanStatus(QString());
     QVERIFY(statusOk.isOk());
@@ -212,18 +211,17 @@ private slots:
              QStringLiteral("2"));
 
     // 2. Allow all actions and test validation & hwmon write + readback.
-    service.authorizer().setCustomChecker(
-        [](const QString &, const QString &) {
-          return RoControl::AuthorizationDecision{true, false, {}};
-        });
+    service.authorizer().setCustomChecker([](const QString &, const QString &) {
+      return RoControl::AuthorizationDecision{true, false, {}};
+    });
 
     QCOMPARE(service.handleSetFanMode(QString(), QStringLiteral("turbo")).code,
              RoControl::ControlResultCode::InvalidArgument);
-    QCOMPARE(
-        service.handleSetFanMode(QStringLiteral("nonexistent_dev"),
-                                 QStringLiteral("silent"))
-            .code,
-        RoControl::ControlResultCode::InvalidTarget);
+    QCOMPARE(service
+                 .handleSetFanMode(QStringLiteral("nonexistent_dev"),
+                                   QStringLiteral("silent"))
+                 .code,
+             RoControl::ControlResultCode::InvalidTarget);
     QCOMPARE(service.handleSetFanSpeed(QString(), 150).code,
              RoControl::ControlResultCode::InvalidArgument);
 
@@ -273,7 +271,8 @@ private slots:
 
     // 6. Power operations + audit log check.
     QVERIFY(service.handleSetPowerLimit(QString(), 180.0).isOk());
-    QVERIFY(service.handleSetPowerPreset(QString(), QStringLiteral("eco")).isOk());
+    QVERIFY(
+        service.handleSetPowerPreset(QString(), QStringLiteral("eco")).isOk());
     QVERIFY(service.handleSetPersistenceMode(QString(), true).isOk());
 
     const auto auditRes = service.handleGetAuditLog(20);
@@ -321,7 +320,8 @@ private slots:
     QVERIFY(store.migrateFromLegacyFile(user1Ini));
     QCOMPARE(store.schemaVersion(), 1);
 
-    // Re-running migration (even from a second user profile) must NOT overwrite.
+    // Re-running migration (even from a second user profile) must NOT
+    // overwrite.
     QVERIFY(!store.migrateFromLegacyFile(user2Ini));
     QVERIFY(!store.migrateFromLegacyFile(user1Ini));
 
