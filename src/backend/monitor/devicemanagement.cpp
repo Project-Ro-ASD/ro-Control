@@ -1,0 +1,698 @@
+#include "monitor/devicemanagement.h"
+
+#include "system/commandrunner.h"
+
+#include <QDBusArgument>
+#include <QDBusConnection>
+#include <QDBusError>
+#include <QDBusMessage>
+#include <QDBusMetaType>
+#include <QDBusReply>
+#include <QDBusVariant>
+#include <QDir>
+#include <QFile>
+#include <QFileInfo>
+#include <QFutureWatcher>
+#include <QHash>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QRegularExpression>
+#include <QtConcurrentRun>
+#include <algorithm>
+
+namespace {
+
+CommandRunner::Result command(const QString &program, const QStringList &args,
+                              int timeout = 15000) {
+  CommandRunner runner;
+  CommandRunner::RunOptions options;
+  options.timeoutMs = timeout;
+  return runner.run(program, args, options);
+}
+
+QString providerError(const CommandRunner::Result &reply) {
+  return reply.stderr.trimmed().isEmpty() ? reply.stdout.trimmed()
+                                          : reply.stderr.trimmed();
+}
+
+bool systemMount(const QString &path) {
+  return path == QStringLiteral("/") || path == QStringLiteral("/home") ||
+         path == QStringLiteral("/var") || path == QStringLiteral("/boot") ||
+         path.startsWith(QStringLiteral("/boot/")) ||
+         path == QStringLiteral("/usr") || path == QStringLiteral("[SWAP]");
+}
+
+bool containsSystemMount(const QJsonObject &device) {
+  for (const auto &mount :
+       device.value(QStringLiteral("mountpoints")).toArray()) {
+    if (systemMount(mount.toString()))
+      return true;
+  }
+  for (const auto &child : device.value(QStringLiteral("children")).toArray()) {
+    if (containsSystemMount(child.toObject()))
+      return true;
+  }
+  return false;
+}
+
+bool hasActiveStorageStack(const QJsonObject &device, bool topLevel = true) {
+  for (const auto &mount :
+       device.value(QStringLiteral("mountpoints")).toArray()) {
+    if (!mount.toString().isEmpty())
+      return true;
+  }
+  if (!topLevel &&
+      device.value(QStringLiteral("type")).toString() != QStringLiteral("part"))
+    return true;
+  for (const auto &child : device.value(QStringLiteral("children")).toArray()) {
+    if (hasActiveStorageStack(child.toObject(), false))
+      return true;
+  }
+  return false;
+}
+
+QString usbDevicePath(const QJsonObject &disk) {
+  const QString name =
+      QFileInfo(disk.value(QStringLiteral("path")).toString()).fileName();
+  const QString canonical =
+      QFileInfo(QStringLiteral("/sys/class/block/%1/device").arg(name))
+          .canonicalFilePath();
+  if (canonical.isEmpty())
+    return {};
+  QDir parent(canonical);
+  do {
+    if (parent.exists(QStringLiteral("idVendor")) &&
+        parent.exists(QStringLiteral("idProduct")))
+      return parent.path();
+  } while (!parent.isRoot() && parent.cdUp());
+  return {};
+}
+
+void appendDisk(QVariantList &rows, const QJsonObject &node, bool removable,
+                const QString &physicalPath, bool sharedUsb,
+                QString encryption = {}, int depth = 0) {
+  const QString path = node.value(QStringLiteral("path")).toString();
+  const QString type = node.value(QStringLiteral("type")).toString();
+  QStringList mounts;
+  for (const auto &mount :
+       node.value(QStringLiteral("mountpoints")).toArray()) {
+    if (!mount.toString().isEmpty())
+      mounts.append(mount.toString());
+  }
+  const QString fs = node.value(QStringLiteral("fstype")).toString();
+  if (fs == QStringLiteral("crypto_LUKS"))
+    encryption = QStringLiteral("LUKS");
+  else if (encryption.isEmpty() && type == QStringLiteral("crypt"))
+    encryption = QStringLiteral("dm-crypt");
+  const bool userMountsOnly =
+      std::all_of(mounts.cbegin(), mounts.cend(), [](const QString &mount) {
+        return mount.startsWith(QStringLiteral("/run/media/")) ||
+               mount.startsWith(QStringLiteral("/media/"));
+      });
+  const bool mountable =
+      removable && userMountsOnly &&
+      (type == QStringLiteral("part") || type == QStringLiteral("disk")) &&
+      !fs.isEmpty() && fs != QStringLiteral("swap") &&
+      !fs.endsWith(QStringLiteral("_member")) &&
+      fs != QStringLiteral("crypto_LUKS") &&
+      node.value(QStringLiteral("children")).toArray().isEmpty();
+  if (path.startsWith(QStringLiteral("/dev/"))) {
+    QVariantMap row = node.toVariantMap();
+    row.remove(QStringLiteral("children"));
+    row.insert(QStringLiteral("mounts"), mounts);
+    row.insert(QStringLiteral("mounted"), !mounts.isEmpty());
+    row.insert(QStringLiteral("encryption"), encryption);
+    row.insert(QStringLiteral("depth"), depth);
+    row.insert(QStringLiteral("canPowerOff"),
+               removable && depth == 0 && !sharedUsb &&
+                   node.value(QStringLiteral("tran")).toString() ==
+                       QStringLiteral("usb") &&
+                   !hasActiveStorageStack(node));
+    row.insert(QStringLiteral("mountable"), mountable);
+    row.insert(QStringLiteral("smartDevice"), physicalPath);
+    const QString identity =
+        path + QLatin1Char('|') +
+        node.value(QStringLiteral("maj:min")).toString() + QLatin1Char('|') +
+        node.value(QStringLiteral("uuid")).toString() + QLatin1Char('|') +
+        node.value(QStringLiteral("serial")).toString();
+    row.insert(QStringLiteral("id"), identity);
+    rows.append(row);
+  }
+  for (const auto &child : node.value(QStringLiteral("children")).toArray())
+    appendDisk(rows, child.toObject(), removable, physicalPath, sharedUsb,
+               encryption, depth + 1);
+}
+
+QVariantMap storageSnapshot() {
+  const auto reply = command(
+      QStringLiteral("lsblk"),
+      {QStringLiteral("--json"), QStringLiteral("--tree"),
+       QStringLiteral("--output"),
+       QStringLiteral("NAME,PATH,TYPE,FSTYPE,MOUNTPOINTS,RM,HOTPLUG,TRAN,SIZE,"
+                      "UUID,SERIAL,MAJ:MIN,MODEL,VENDOR,RO,ROTA")});
+  const auto document = QJsonDocument::fromJson(reply.stdout.toUtf8());
+  const auto devices = document.object().value(QStringLiteral("blockdevices"));
+  if (!reply.success() || !devices.isArray())
+    return {{QStringLiteral("error"),
+             reply.success()
+                 ? DeviceManagement::tr("Invalid block device inventory.")
+                 : providerError(reply)}};
+
+  const auto deviceList = devices.toArray();
+  QHash<QString, int> usbDrives;
+  for (const auto &item : deviceList) {
+    const auto disk = item.toObject();
+    if (disk.value(QStringLiteral("tran")).toString() != QStringLiteral("usb"))
+      continue;
+    const auto physicalPath = usbDevicePath(disk);
+    if (!physicalPath.isEmpty())
+      ++usbDrives[physicalPath];
+  }
+
+  QVariantList rows;
+  for (const auto &item : deviceList) {
+    const auto disk = item.toObject();
+    const bool physical =
+        disk.value(QStringLiteral("type")).toString() == QStringLiteral("disk");
+    const bool external = physical && !containsSystemMount(disk) &&
+                          (disk.value(QStringLiteral("rm")).toBool() ||
+                           disk.value(QStringLiteral("hotplug")).toBool() ||
+                           disk.value(QStringLiteral("tran")).toString() ==
+                               QStringLiteral("usb"));
+    const QString name = disk.value(QStringLiteral("name")).toString();
+    const bool virtualDisk = name.startsWith(QStringLiteral("zram")) ||
+                             name.startsWith(QStringLiteral("loop")) ||
+                             name.startsWith(QStringLiteral("ram"));
+    const bool sharedUsb = usbDrives.value(usbDevicePath(disk)) > 1;
+    appendDisk(rows, disk, external,
+               physical && !virtualDisk
+                   ? disk.value(QStringLiteral("path")).toString()
+                   : QString(),
+               sharedUsb);
+  }
+  return {{QStringLiteral("rows"), rows}};
+}
+
+QStringList nmFields(const QString &line) {
+  QStringList fields;
+  QString field;
+  bool escaped = false;
+  for (const auto ch : line) {
+    if (!escaped && ch == QLatin1Char(':')) {
+      fields.append(field);
+      field.clear();
+    } else if (!escaped && ch == QLatin1Char('\\')) {
+      escaped = true;
+      continue;
+    } else {
+      field += ch;
+    }
+    escaped = false;
+  }
+  fields.append(field);
+  return fields;
+}
+
+QVariantMap networkSnapshot(bool scanWifi, bool rescan = true) {
+  const QString nmcli = QStringLiteral("nmcli");
+  const auto profiles =
+      command(nmcli, {QStringLiteral("--terse"), QStringLiteral("--escape"),
+                      QStringLiteral("yes"), QStringLiteral("--fields"),
+                      QStringLiteral("NAME,UUID,TYPE,DEVICE"),
+                      QStringLiteral("connection"), QStringLiteral("show")});
+  if (!profiles.success())
+    return {{QStringLiteral("error"), providerError(profiles)}};
+
+  QVariantList rows;
+  for (const auto &line :
+       profiles.stdout.split(QLatin1Char('\n'), Qt::SkipEmptyParts)) {
+    const auto fields = nmFields(line);
+    if (fields.size() != 4)
+      continue;
+    rows.append(QVariantMap{{QStringLiteral("name"), fields[0]},
+                            {QStringLiteral("uuid"), fields[1]},
+                            {QStringLiteral("type"), fields[2]},
+                            {QStringLiteral("device"), fields[3]}});
+  }
+  QVariantMap snapshot{{QStringLiteral("rows"), rows}};
+  if (!scanWifi)
+    return snapshot;
+
+  const auto wifi =
+      command(nmcli,
+              {QStringLiteral("--terse"), QStringLiteral("--escape"),
+               QStringLiteral("yes"), QStringLiteral("--fields"),
+               QStringLiteral("SSID,SECURITY,SIGNAL,BSSID,IN-USE"),
+               QStringLiteral("device"), QStringLiteral("wifi"),
+               QStringLiteral("list"), QStringLiteral("--rescan"),
+               rescan ? QStringLiteral("yes") : QStringLiteral("no")},
+              25000);
+  QVariantList networks;
+  for (const auto &line :
+       wifi.stdout.split(QLatin1Char('\n'), Qt::SkipEmptyParts)) {
+    const auto fields = nmFields(line);
+    if (fields.size() == 5 && !fields[0].isEmpty())
+      networks.append(QVariantMap{
+          {QStringLiteral("ssid"), fields[0]},
+          {QStringLiteral("security"), fields[1]},
+          {QStringLiteral("signal"), fields[2]},
+          {QStringLiteral("bssid"), fields[3]},
+          {QStringLiteral("active"), fields[4] == QStringLiteral("*")},
+          {QStringLiteral("open"),
+           fields[1].isEmpty() || fields[1] == QStringLiteral("--")}});
+  }
+  snapshot.insert(QStringLiteral("wifi"), networks);
+  if (!wifi.success())
+    snapshot.insert(QStringLiteral("error"), providerError(wifi));
+  return snapshot;
+}
+
+struct PowerEndpoint {
+  QString service;
+  QString path;
+};
+
+const auto propertiesInterface =
+    QStringLiteral("org.freedesktop.DBus.Properties");
+
+QVariantMap readPowerProfiles(const PowerEndpoint &endpoint) {
+  auto request = QDBusMessage::createMethodCall(endpoint.service, endpoint.path,
+                                                propertiesInterface,
+                                                QStringLiteral("GetAll"));
+  request << endpoint.service;
+  const QDBusReply<QVariantMap> reply =
+      QDBusConnection::systemBus().call(request, QDBus::Block, 4000);
+  return reply.isValid() ? reply.value() : QVariantMap{};
+}
+
+PowerEndpoint powerEndpoint(QVariantMap &properties) {
+  const PowerEndpoint modern{
+      QStringLiteral("org.freedesktop.UPower.PowerProfiles"),
+      QStringLiteral("/org/freedesktop/UPower/PowerProfiles")};
+  properties = readPowerProfiles(modern);
+  if (properties.contains(QStringLiteral("ActiveProfile")))
+    return modern;
+
+  const PowerEndpoint legacy{QStringLiteral("net.hadess.PowerProfiles"),
+                             QStringLiteral("/net/hadess/PowerProfiles")};
+  properties = readPowerProfiles(legacy);
+  return legacy;
+}
+
+QVariantList batteries() {
+  const auto path =
+      qEnvironmentVariable("RO_CONTROL_POWER_SUPPLY_ROOT",
+                           QStringLiteral("/sys/class/power_supply"));
+  QVariantList result;
+  for (const auto &device :
+       QDir(path).entryInfoList(QDir::Dirs | QDir::NoDotAndDotDot)) {
+    const QDir directory(device.absoluteFilePath());
+    const auto read = [&directory](const QString &attribute) {
+      QFile file(directory.filePath(attribute));
+      return file.open(QIODevice::ReadOnly) ? file.read(256).trimmed()
+                                            : QByteArray{};
+    };
+    if (read(QStringLiteral("type")) != "Battery" ||
+        read(QStringLiteral("present")) == "0")
+      continue;
+
+    QVariantMap battery{
+        {QStringLiteral("name"), device.fileName()},
+        {QStringLiteral("status"),
+         QString::fromUtf8(read(QStringLiteral("status")))},
+        {QStringLiteral("model"),
+         QString::fromUtf8(read(QStringLiteral("model_name")))}};
+    const auto number = [&read, &battery](const QString &attribute,
+                                          const QString &key,
+                                          qlonglong minimum = 0) {
+      bool ok = false;
+      const auto value = read(attribute).toLongLong(&ok);
+      if (ok && value >= minimum)
+        battery.insert(key, value);
+    };
+    number(QStringLiteral("capacity"), QStringLiteral("percent"));
+    number(QStringLiteral("cycle_count"), QStringLiteral("cycles"));
+    number(QStringLiteral("power_now"), QStringLiteral("microwatts"));
+    for (const auto &prefix :
+         {QStringLiteral("energy"), QStringLiteral("charge")}) {
+      bool fullOk = false;
+      bool designOk = false;
+      const auto full =
+          read(prefix + QStringLiteral("_full")).toLongLong(&fullOk);
+      const auto design =
+          read(prefix + QStringLiteral("_full_design")).toLongLong(&designOk);
+      if (fullOk && designOk && full > 0 && design > 0) {
+        battery.insert(QStringLiteral("healthPercent"), 100.0 * full / design);
+        break;
+      }
+    }
+    result.append(battery);
+  }
+  return result;
+}
+
+QString sysfsValue(const QString &path) {
+  QFile file(path);
+  return file.open(QIODevice::ReadOnly)
+             ? QString::fromUtf8(file.read(256).trimmed())
+             : QString();
+}
+
+QVariantList temperatureSensors() {
+  QVariantList result;
+  const QDir root(qEnvironmentVariable("RO_CONTROL_HARDWARE_SENSORS_ROOT",
+                                       QStringLiteral("/sys/class/hwmon")));
+  for (const auto &entry :
+       root.entryInfoList(QStringList{QStringLiteral("hwmon*")},
+                          QDir::Dirs | QDir::NoDotAndDotDot)) {
+    const QDir chip(entry.absoluteFilePath());
+    const QString name = sysfsValue(chip.filePath(QStringLiteral("name")));
+    for (const auto &input : chip.entryList(
+             QStringList{QStringLiteral("temp*_input")}, QDir::Files)) {
+      bool ok = false;
+      const auto millidegrees =
+          sysfsValue(chip.filePath(input)).toLongLong(&ok);
+      if (!ok)
+        continue;
+      const QString channel = input.chopped(6);
+      const QString label =
+          sysfsValue(chip.filePath(channel + QStringLiteral("_label")));
+      result.append(QVariantMap{
+          {QStringLiteral("chip"), name.isEmpty() ? entry.fileName() : name},
+          {QStringLiteral("label"), label.isEmpty() ? channel : label},
+          {QStringLiteral("celsius"), millidegrees / 1000.0}});
+    }
+  }
+  return result;
+}
+
+QVariantMap powerSnapshot(const QVariantMap &properties) {
+  QVariantList profiles;
+  const QVariant raw = properties.value(QStringLiteral("Profiles"));
+  if (raw.metaType() == QMetaType::fromType<QDBusArgument>()) {
+    const auto entries =
+        qdbus_cast<QList<QVariantMap>>(raw.value<QDBusArgument>());
+    for (const auto &entry : entries) {
+      const auto name = entry.value(QStringLiteral("Profile")).toString();
+      if (!name.isEmpty())
+        profiles.append(name);
+    }
+  }
+  return {{QStringLiteral("profiles"), profiles},
+          {QStringLiteral("activeProfile"),
+           properties.value(QStringLiteral("ActiveProfile"))},
+          {QStringLiteral("degraded"),
+           properties.value(QStringLiteral("PerformanceDegraded"))},
+          {QStringLiteral("batteries"), batteries()},
+          {QStringLiteral("sensors"), temperatureSensors()}};
+}
+
+QVariantMap findRow(const QVariantMap &snapshot, const QString &key,
+                    const QString &value) {
+  for (const auto &item : snapshot.value(QStringLiteral("rows")).toList()) {
+    const auto row = item.toMap();
+    if (row.value(key).toString() == value)
+      return row;
+  }
+  return {};
+}
+
+} // namespace
+
+void DeviceManagement::run(QVariantMap &snapshot,
+                           void (DeviceManagement::*changed)(),
+                           std::function<QVariantMap()> operation) {
+  if (snapshot.value(QStringLiteral("busy")).toBool())
+    return;
+  snapshot.insert(QStringLiteral("busy"), true);
+  snapshot.remove(QStringLiteral("error"));
+  snapshot.remove(QStringLiteral("message"));
+  emit(this->*changed)();
+
+  auto *watcher = new QFutureWatcher<QVariantMap>(this);
+  connect(watcher, &QFutureWatcher<QVariantMap>::finished, this,
+          [this, watcher, &snapshot, changed] {
+            snapshot = watcher->result();
+            emit(this->*changed)();
+            watcher->deleteLater();
+          });
+  watcher->setFuture(QtConcurrent::run(std::move(operation)));
+}
+
+void DeviceManagement::refreshPower() {
+  run(m_power, &DeviceManagement::powerChanged, [] {
+    QVariantMap properties;
+    powerEndpoint(properties);
+    return powerSnapshot(properties);
+  });
+}
+
+void DeviceManagement::setPowerProfile(const QString &profile) {
+  run(m_power, &DeviceManagement::powerChanged, [profile] {
+    QVariantMap properties;
+    const auto endpoint = powerEndpoint(properties);
+    auto snapshot = powerSnapshot(properties);
+    if (!snapshot.value(QStringLiteral("profiles"))
+             .toList()
+             .contains(profile)) {
+      snapshot.insert(QStringLiteral("error"),
+                      tr("The selected power profile is unavailable."));
+      return snapshot;
+    }
+    auto request = QDBusMessage::createMethodCall(
+        endpoint.service, endpoint.path, propertiesInterface,
+        QStringLiteral("Set"));
+    request.setInteractiveAuthorizationAllowed(true);
+    request << endpoint.service << QStringLiteral("ActiveProfile")
+            << QVariant::fromValue(QDBusVariant(profile));
+    const auto reply =
+        QDBusConnection::systemBus().call(request, QDBus::Block, 45000);
+    snapshot = powerSnapshot(readPowerProfiles(endpoint));
+    if (reply.type() == QDBusMessage::ErrorMessage)
+      snapshot.insert(QStringLiteral("error"), reply.errorMessage());
+    else if (snapshot.value(QStringLiteral("activeProfile")).toString() !=
+             profile)
+      snapshot.insert(QStringLiteral("error"),
+                      tr("The new power profile could not be confirmed."));
+    else
+      snapshot.insert(QStringLiteral("message"), tr("Power profile applied."));
+    return snapshot;
+  });
+}
+
+void DeviceManagement::refreshStorage() {
+  run(m_storage, &DeviceManagement::storageChanged, storageSnapshot);
+}
+
+void DeviceManagement::refreshNetwork(bool scanWifi) {
+  run(m_network, &DeviceManagement::networkChanged,
+      [scanWifi] { return networkSnapshot(scanWifi); });
+}
+
+void DeviceManagement::storageAction(const QString &id, const QString &action) {
+  run(m_storage, &DeviceManagement::storageChanged, [id, action] {
+    auto inventory = storageSnapshot();
+    const auto target = findRow(inventory, QStringLiteral("id"), id);
+    if (target.isEmpty()) {
+      inventory.insert(QStringLiteral("error"),
+                       tr("The selected device is no longer available."));
+      return inventory;
+    }
+    if (action == QStringLiteral("smart")) {
+      const QString path =
+          target.value(QStringLiteral("smartDevice")).toString();
+      if (path.isEmpty()) {
+        inventory.insert(QStringLiteral("error"),
+                         tr("SMART is unavailable for this device."));
+        return inventory;
+      }
+      auto reply =
+          command(QStringLiteral("smartctl"),
+                  {QStringLiteral("--json"), QStringLiteral("--all"), path});
+      const auto result =
+          QJsonDocument::fromJson(reply.stdout.toUtf8()).object();
+      const auto health = result.value(QStringLiteral("smart_status"))
+                              .toObject()
+                              .value(QStringLiteral("passed"));
+      if (!health.isBool() || reply.exitCode < 0 || (reply.exitCode & 7) != 0) {
+        inventory.insert(
+            QStringLiteral("error"),
+            tr("SMART data could not be read. %1").arg(providerError(reply)));
+        return inventory;
+      }
+      QString message = health.toBool() ? tr("SMART health check passed.")
+                                        : tr("SMART reports a failing drive.");
+      const auto temperature = result.value(QStringLiteral("temperature"))
+                                   .toObject()
+                                   .value(QStringLiteral("current"));
+      if (temperature.isDouble())
+        message += QLatin1Char(' ') +
+                   tr("Temperature %1 °C.").arg(temperature.toInt());
+      const auto nvme =
+          result.value(QStringLiteral("nvme_smart_health_information_log"))
+              .toObject();
+      const auto wear = nvme.value(QStringLiteral("percentage_used"));
+      if (wear.isDouble())
+        message += QLatin1Char(' ') +
+                   tr("NVMe endurance used: %1%.").arg(wear.toInt());
+      const auto mediaErrors = nvme.value(QStringLiteral("media_errors"));
+      if (mediaErrors.isDouble())
+        message += QLatin1Char(' ') +
+                   tr("NVMe media errors: %1.").arg(mediaErrors.toInteger());
+      const auto hours = result.value(QStringLiteral("power_on_time"))
+                             .toObject()
+                             .value(QStringLiteral("hours"));
+      if (hours.isDouble())
+        message +=
+            QLatin1Char(' ') + tr("Power-on hours: %1.").arg(hours.toInteger());
+      if ((reply.exitCode & 0xf0) != 0)
+        message +=
+            QLatin1Char(' ') +
+            tr("SMART also reported historical errors or warning thresholds.");
+      inventory.insert(health.toBool() ? QStringLiteral("message")
+                                       : QStringLiteral("error"),
+                       message);
+      return inventory;
+    }
+
+    if (action == QStringLiteral("power-off")) {
+      if (!target.value(QStringLiteral("canPowerOff")).toBool()) {
+        inventory.insert(QStringLiteral("error"),
+                         tr("Unmount all filesystems and close active mappings "
+                            "before removing the drive."));
+        return inventory;
+      }
+      const QString path = target.value(QStringLiteral("path")).toString();
+      const auto reply =
+          command(QStringLiteral("udisksctl"),
+                  {action, QStringLiteral("--block-device"), path}, 45000);
+      inventory = storageSnapshot();
+      if (!reply.success())
+        inventory.insert(QStringLiteral("error"), providerError(reply));
+      else if (inventory.contains(QStringLiteral("error")) ||
+               !findRow(inventory, QStringLiteral("path"), path).isEmpty())
+        inventory.insert(QStringLiteral("error"),
+                         tr("Drive removal could not be confirmed."));
+      else
+        inventory.insert(QStringLiteral("message"),
+                         tr("Drive powered off. It is safe to remove."));
+      return inventory;
+    }
+
+    const bool mount = action == QStringLiteral("mount");
+    if ((!mount && action != QStringLiteral("unmount")) ||
+        !target.value(QStringLiteral("mountable")).toBool() ||
+        target.value(QStringLiteral("mounted")).toBool() == mount) {
+      inventory.insert(
+          QStringLiteral("error"),
+          tr("This action is unavailable for the selected filesystem."));
+      return inventory;
+    }
+    const auto reply =
+        command(QStringLiteral("udisksctl"),
+                {action, QStringLiteral("--block-device"),
+                 target.value(QStringLiteral("path")).toString()},
+                45000);
+    inventory = storageSnapshot();
+    const auto updated = findRow(inventory, QStringLiteral("id"), id);
+    if (!reply.success())
+      inventory.insert(QStringLiteral("error"), providerError(reply));
+    else if (updated.isEmpty() ||
+             updated.value(QStringLiteral("mounted")).toBool() != mount)
+      inventory.insert(QStringLiteral("error"),
+                       tr("The resulting mount state could not be confirmed."));
+    else
+      inventory.insert(QStringLiteral("message"),
+                       mount ? tr("Filesystem mounted.")
+                             : tr("Filesystem unmounted."));
+    return inventory;
+  });
+}
+
+void DeviceManagement::connectOpenWifi(const QString &bssid) {
+  static const QRegularExpression address(
+      QStringLiteral(R"(\A(?:[0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}\z)"));
+  if (!address.match(bssid).hasMatch())
+    return;
+  run(m_network, &DeviceManagement::networkChanged, [bssid] {
+    auto snapshot = networkSnapshot(true, false);
+    const auto accessPoints = snapshot.value(QStringLiteral("wifi")).toList();
+    const auto isTarget = [&bssid](const QVariant &item) {
+      return item.toMap()
+                 .value(QStringLiteral("bssid"))
+                 .toString()
+                 .compare(bssid, Qt::CaseInsensitive) == 0;
+    };
+    const auto target =
+        std::find_if(accessPoints.cbegin(), accessPoints.cend(), isTarget);
+    if (target == accessPoints.cend() ||
+        !target->toMap().value(QStringLiteral("open")).toBool()) {
+      snapshot.insert(QStringLiteral("error"),
+                      tr("The selected open network is no longer available."));
+      return snapshot;
+    }
+    const auto reply =
+        command(QStringLiteral("nmcli"),
+                {QStringLiteral("--wait"), QStringLiteral("30"),
+                 QStringLiteral("device"), QStringLiteral("wifi"),
+                 QStringLiteral("connect"), bssid},
+                35000);
+    snapshot = networkSnapshot(true, false);
+    const auto updated = snapshot.value(QStringLiteral("wifi")).toList();
+    const bool connected = std::any_of(
+        updated.cbegin(), updated.cend(), [&](const QVariant &item) {
+          return isTarget(item) &&
+                 item.toMap().value(QStringLiteral("active")).toBool();
+        });
+    if (!reply.success())
+      snapshot.insert(QStringLiteral("error"), providerError(reply));
+    else if (!connected)
+      snapshot.insert(
+          QStringLiteral("error"),
+          tr("The resulting Wi-Fi connection could not be confirmed."));
+    else
+      snapshot.insert(QStringLiteral("message"),
+                      tr("Wi-Fi network connected."));
+    return snapshot;
+  });
+}
+
+void DeviceManagement::networkAction(const QString &uuid, bool connectProfile) {
+  static const QRegularExpression profileId(QStringLiteral(
+      R"(\A[0-9a-fA-F]{8}-(?:[0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12}\z)"));
+  if (!profileId.match(uuid).hasMatch())
+    return;
+  run(m_network, &DeviceManagement::networkChanged, [uuid, connectProfile] {
+    auto snapshot = networkSnapshot(false);
+    const auto profile = findRow(snapshot, QStringLiteral("uuid"), uuid);
+    if (profile.isEmpty()) {
+      snapshot.insert(
+          QStringLiteral("error"),
+          tr("The selected connection profile is no longer available."));
+      return snapshot;
+    }
+    const auto reply =
+        command(QStringLiteral("nmcli"),
+                {QStringLiteral("--wait"), QStringLiteral("30"),
+                 QStringLiteral("connection"),
+                 connectProfile ? QStringLiteral("up") : QStringLiteral("down"),
+                 QStringLiteral("uuid"), uuid},
+                35000);
+    snapshot = networkSnapshot(false);
+    const auto updated = findRow(snapshot, QStringLiteral("uuid"), uuid);
+    const QString device = updated.value(QStringLiteral("device")).toString();
+    const bool active = !device.isEmpty() && device != QStringLiteral("--");
+    if (!reply.success())
+      snapshot.insert(QStringLiteral("error"), providerError(reply));
+    else if (updated.isEmpty() || active != connectProfile)
+      snapshot.insert(
+          QStringLiteral("error"),
+          tr("The resulting connection state could not be confirmed."));
+    else
+      snapshot.insert(QStringLiteral("message"),
+                      connectProfile ? tr("Profile connected.")
+                                     : tr("Profile disconnected."));
+    return snapshot;
+  });
+}
