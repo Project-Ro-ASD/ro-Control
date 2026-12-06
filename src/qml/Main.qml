@@ -17,7 +17,10 @@ ApplicationWindow {
     required property var ramMonitor
     required property var processMonitor
     required property var diskMonitor
+    property var deviceManagement: null
     required property var networkMonitor
+    required property var serviceManager
+    required property var logManager
     required property var fanController
     required property var powerController
     required property var healthGuard
@@ -33,6 +36,14 @@ ApplicationWindow {
 
     readonly property bool hasUiPreferences: root.uiPreferences !== null
     readonly property bool hasLanguageManager: root.languageManager !== null
+    readonly property int tabOverview: 0
+    readonly property int tabDriver: 1
+    readonly property int tabMonitor: 2
+    readonly property int tabFan: 3
+    readonly property int tabSystem: 4
+    readonly property int tabResources: 5
+    readonly property int tabServices: 6
+    readonly property int tabLogs: 7
     readonly property string themeMode: (hasUiPreferences && root.uiPreferences.themeMode)
                                         ? root.uiPreferences.themeMode
                                         : "light"
@@ -206,6 +217,38 @@ ApplicationWindow {
                     }
 
                     TabButton {
+                        id: overviewTab
+                        text: qsTr("Overview")
+                        hoverEnabled: true
+                        implicitHeight: Math.round(38 * root.uiScale)
+                        implicitWidth: Math.max(Math.round(96 * root.uiScale), overviewTabText.implicitWidth + Math.round(24 * root.uiScale))
+                        contentItem: Text {
+                            id: overviewTabText
+                            text: overviewTab.text
+                            horizontalAlignment: Text.AlignHCenter
+                            verticalAlignment: Text.AlignVCenter
+                            color: tabBar.currentIndex === root.tabOverview ? colors.onAccent : colors.textMuted
+                            font.pixelSize: Math.round(13 * root.uiScale)
+                            font.weight: tabBar.currentIndex === root.tabOverview ? Font.DemiBold : Font.Medium
+                        }
+                        background: Rectangle {
+                            radius: Math.round(Style.RoTokens.radiusSm * root.uiScale)
+                            color: tabBar.currentIndex === root.tabOverview ? colors.accentA : (overviewTab.hovered ? colors.cardStrong : "transparent")
+                            Rectangle {
+                                anchors.fill: parent
+                                anchors.margins: -Style.RoTokens.spaceXs
+                                radius: Style.RoTokens.radiusMd
+                                color: "transparent"
+                                border.width: 2 * Style.RoTokens.borderWidth
+                                border.color: colors.accentA
+                                visible: overviewTab.visualFocus
+                            }
+                            border.width: overviewTab.visualFocus ? 2 : 1
+                            border.color: overviewTab.visualFocus ? colors.accentA : tabBar.currentIndex === root.tabOverview ? colors.accentA : (overviewTab.hovered ? colors.border : "transparent")
+                        }
+                    }
+
+                    TabButton {
                         id: driverTab
                         text: qsTr("Driver")
                         hoverEnabled: true
@@ -216,13 +259,13 @@ ApplicationWindow {
                             text: driverTab.text
                             horizontalAlignment: Text.AlignHCenter
                             verticalAlignment: Text.AlignVCenter
-                            color: tabBar.currentIndex === 0 ? colors.onAccent : colors.textMuted
+                            color: tabBar.currentIndex === root.tabDriver ? colors.onAccent : colors.textMuted
                             font.pixelSize: Math.round(13 * root.uiScale)
-                            font.weight: tabBar.currentIndex === 0 ? Font.DemiBold : Font.Medium
+                            font.weight: tabBar.currentIndex === root.tabDriver ? Font.DemiBold : Font.Medium
                         }
                         background: Rectangle {
                             radius: Math.round(Style.RoTokens.radiusSm * root.uiScale)
-                            color: tabBar.currentIndex === 0 ? colors.accentA : (driverTab.hovered ? colors.cardStrong : "transparent")
+                            color: tabBar.currentIndex === root.tabDriver ? colors.accentA : (driverTab.hovered ? colors.cardStrong : "transparent")
                             Rectangle {
                                 anchors.fill: parent
                                 anchors.margins: -Style.RoTokens.spaceXs
@@ -233,7 +276,7 @@ ApplicationWindow {
                                 visible: driverTab.visualFocus
                             }
                             border.width: driverTab.visualFocus ? 2 : 1
-                            border.color: driverTab.visualFocus ? colors.accentA : tabBar.currentIndex === 0 ? colors.accentA : (driverTab.hovered ? colors.border : "transparent")
+                            border.color: driverTab.visualFocus ? colors.accentA : tabBar.currentIndex === root.tabDriver ? colors.accentA : (driverTab.hovered ? colors.border : "transparent")
                         }
                     }
 
@@ -248,13 +291,13 @@ ApplicationWindow {
                             text: monitorTab.text
                             horizontalAlignment: Text.AlignHCenter
                             verticalAlignment: Text.AlignVCenter
-                            color: tabBar.currentIndex === 1 ? colors.onAccent : colors.textMuted
+                            color: tabBar.currentIndex === root.tabMonitor ? colors.onAccent : colors.textMuted
                             font.pixelSize: Math.round(13 * root.uiScale)
-                            font.weight: tabBar.currentIndex === 1 ? Font.DemiBold : Font.Medium
+                            font.weight: tabBar.currentIndex === root.tabMonitor ? Font.DemiBold : Font.Medium
                         }
                         background: Rectangle {
                             radius: Math.round(Style.RoTokens.radiusSm * root.uiScale)
-                            color: tabBar.currentIndex === 1 ? colors.accentA : (monitorTab.hovered ? colors.cardStrong : "transparent")
+                            color: tabBar.currentIndex === root.tabMonitor ? colors.accentA : (monitorTab.hovered ? colors.cardStrong : "transparent")
                             Rectangle {
                                 anchors.fill: parent
                                 anchors.margins: -Style.RoTokens.spaceXs
@@ -265,7 +308,7 @@ ApplicationWindow {
                                 visible: monitorTab.visualFocus
                             }
                             border.width: monitorTab.visualFocus ? 2 : 1
-                            border.color: monitorTab.visualFocus ? colors.accentA : tabBar.currentIndex === 1 ? colors.accentA : (monitorTab.hovered ? colors.border : "transparent")
+                            border.color: monitorTab.visualFocus ? colors.accentA : tabBar.currentIndex === root.tabMonitor ? colors.accentA : (monitorTab.hovered ? colors.border : "transparent")
                         }
                     }
 
@@ -280,13 +323,13 @@ ApplicationWindow {
                             text: fanTab.text
                             horizontalAlignment: Text.AlignHCenter
                             verticalAlignment: Text.AlignVCenter
-                            color: tabBar.currentIndex === 2 ? colors.onAccent : colors.textMuted
+                            color: tabBar.currentIndex === root.tabFan ? colors.onAccent : colors.textMuted
                             font.pixelSize: Math.round(13 * root.uiScale)
-                            font.weight: tabBar.currentIndex === 2 ? Font.DemiBold : Font.Medium
+                            font.weight: tabBar.currentIndex === root.tabFan ? Font.DemiBold : Font.Medium
                         }
                         background: Rectangle {
                             radius: Math.round(Style.RoTokens.radiusSm * root.uiScale)
-                            color: tabBar.currentIndex === 2 ? colors.accentA : (fanTab.hovered ? colors.cardStrong : "transparent")
+                            color: tabBar.currentIndex === root.tabFan ? colors.accentA : (fanTab.hovered ? colors.cardStrong : "transparent")
                             Rectangle {
                                 anchors.fill: parent
                                 anchors.margins: -Style.RoTokens.spaceXs
@@ -297,7 +340,7 @@ ApplicationWindow {
                                 visible: fanTab.visualFocus
                             }
                             border.width: fanTab.visualFocus ? 2 : 1
-                            border.color: fanTab.visualFocus ? colors.accentA : tabBar.currentIndex === 2 ? colors.accentA : (fanTab.hovered ? colors.border : "transparent")
+                            border.color: fanTab.visualFocus ? colors.accentA : tabBar.currentIndex === root.tabFan ? colors.accentA : (fanTab.hovered ? colors.border : "transparent")
                         }
                     }
 
@@ -312,13 +355,13 @@ ApplicationWindow {
                             text: systemTab.text
                             horizontalAlignment: Text.AlignHCenter
                             verticalAlignment: Text.AlignVCenter
-                            color: tabBar.currentIndex === 3 ? colors.onAccent : colors.textMuted
+                            color: tabBar.currentIndex === root.tabSystem ? colors.onAccent : colors.textMuted
                             font.pixelSize: Math.round(13 * root.uiScale)
-                            font.weight: tabBar.currentIndex === 3 ? Font.DemiBold : Font.Medium
+                            font.weight: tabBar.currentIndex === root.tabSystem ? Font.DemiBold : Font.Medium
                         }
                         background: Rectangle {
                             radius: Math.round(Style.RoTokens.radiusSm * root.uiScale)
-                            color: tabBar.currentIndex === 3 ? colors.accentA : (systemTab.hovered ? colors.cardStrong : "transparent")
+                            color: tabBar.currentIndex === root.tabSystem ? colors.accentA : (systemTab.hovered ? colors.cardStrong : "transparent")
                             Rectangle {
                                 anchors.fill: parent
                                 anchors.margins: -Style.RoTokens.spaceXs
@@ -329,7 +372,7 @@ ApplicationWindow {
                                 visible: systemTab.visualFocus
                             }
                             border.width: systemTab.visualFocus ? 2 : 1
-                            border.color: systemTab.visualFocus ? colors.accentA : tabBar.currentIndex === 3 ? colors.accentA : (systemTab.hovered ? colors.border : "transparent")
+                            border.color: systemTab.visualFocus ? colors.accentA : tabBar.currentIndex === root.tabSystem ? colors.accentA : (systemTab.hovered ? colors.border : "transparent")
                         }
                     }
 
@@ -344,13 +387,13 @@ ApplicationWindow {
                             text: monitor2Tab.text
                             horizontalAlignment: Text.AlignHCenter
                             verticalAlignment: Text.AlignVCenter
-                            color: tabBar.currentIndex === 4 ? colors.onAccent : colors.textMuted
+                            color: tabBar.currentIndex === root.tabResources ? colors.onAccent : colors.textMuted
                             font.pixelSize: Math.round(13 * root.uiScale)
-                            font.weight: tabBar.currentIndex === 4 ? Font.DemiBold : Font.Medium
+                            font.weight: tabBar.currentIndex === root.tabResources ? Font.DemiBold : Font.Medium
                         }
                         background: Rectangle {
                             radius: Math.round(Style.RoTokens.radiusSm * root.uiScale)
-                            color: tabBar.currentIndex === 4 ? colors.accentA : (monitor2Tab.hovered ? colors.cardStrong : "transparent")
+                            color: tabBar.currentIndex === root.tabResources ? colors.accentA : (monitor2Tab.hovered ? colors.cardStrong : "transparent")
                             Rectangle {
                                 anchors.fill: parent
                                 anchors.margins: -Style.RoTokens.spaceXs
@@ -361,7 +404,71 @@ ApplicationWindow {
                                 visible: monitor2Tab.visualFocus
                             }
                             border.width: monitor2Tab.visualFocus ? 2 : 1
-                            border.color: monitor2Tab.visualFocus ? colors.accentA : tabBar.currentIndex === 4 ? colors.accentA : (monitor2Tab.hovered ? colors.border : "transparent")
+                            border.color: monitor2Tab.visualFocus ? colors.accentA : tabBar.currentIndex === root.tabResources ? colors.accentA : (monitor2Tab.hovered ? colors.border : "transparent")
+                        }
+                    }
+
+                    TabButton {
+                        id: servicesTab
+                        text: qsTr("Services")
+                        hoverEnabled: true
+                        implicitHeight: Math.round(38 * root.uiScale)
+                        implicitWidth: Math.max(Math.round(96 * root.uiScale), servicesTabText.implicitWidth + Math.round(24 * root.uiScale))
+                        contentItem: Text {
+                            id: servicesTabText
+                            text: servicesTab.text
+                            horizontalAlignment: Text.AlignHCenter
+                            verticalAlignment: Text.AlignVCenter
+                            color: tabBar.currentIndex === root.tabServices ? colors.onAccent : colors.textMuted
+                            font.pixelSize: Math.round(13 * root.uiScale)
+                            font.weight: tabBar.currentIndex === root.tabServices ? Font.DemiBold : Font.Medium
+                        }
+                        background: Rectangle {
+                            radius: Math.round(Style.RoTokens.radiusSm * root.uiScale)
+                            color: tabBar.currentIndex === root.tabServices ? colors.accentA : (servicesTab.hovered ? colors.cardStrong : "transparent")
+                            Rectangle {
+                                anchors.fill: parent
+                                anchors.margins: -Style.RoTokens.spaceXs
+                                radius: Style.RoTokens.radiusMd
+                                color: "transparent"
+                                border.width: 2 * Style.RoTokens.borderWidth
+                                border.color: colors.accentA
+                                visible: servicesTab.visualFocus
+                            }
+                            border.width: servicesTab.visualFocus ? 2 : 1
+                            border.color: servicesTab.visualFocus ? colors.accentA : tabBar.currentIndex === root.tabServices ? colors.accentA : (servicesTab.hovered ? colors.border : "transparent")
+                        }
+                    }
+
+                    TabButton {
+                        id: logsTab
+                        text: qsTr("Logs")
+                        hoverEnabled: true
+                        implicitHeight: Math.round(38 * root.uiScale)
+                        implicitWidth: Math.max(Math.round(84 * root.uiScale), logsTabText.implicitWidth + Math.round(24 * root.uiScale))
+                        contentItem: Text {
+                            id: logsTabText
+                            text: logsTab.text
+                            horizontalAlignment: Text.AlignHCenter
+                            verticalAlignment: Text.AlignVCenter
+                            color: tabBar.currentIndex === root.tabLogs ? colors.onAccent : colors.textMuted
+                            font.pixelSize: Math.round(13 * root.uiScale)
+                            font.weight: tabBar.currentIndex === root.tabLogs ? Font.DemiBold : Font.Medium
+                        }
+                        background: Rectangle {
+                            radius: Math.round(Style.RoTokens.radiusSm * root.uiScale)
+                            color: tabBar.currentIndex === root.tabLogs ? colors.accentA : (logsTab.hovered ? colors.cardStrong : "transparent")
+                            Rectangle {
+                                anchors.fill: parent
+                                anchors.margins: -Style.RoTokens.spaceXs
+                                radius: Style.RoTokens.radiusMd
+                                color: "transparent"
+                                border.width: 2 * Style.RoTokens.borderWidth
+                                border.color: colors.accentA
+                                visible: logsTab.visualFocus
+                            }
+                            border.width: logsTab.visualFocus ? 2 : 1
+                            border.color: logsTab.visualFocus ? colors.accentA : tabBar.currentIndex === root.tabLogs ? colors.accentA : (logsTab.hovered ? colors.border : "transparent")
                         }
                     }
                 }
@@ -682,6 +789,31 @@ ApplicationWindow {
                 anchors.margins: Math.round(Style.RoTokens.spaceMd * root.uiScale)
                 currentIndex: tabBar.currentIndex
 
+                Pages.OverviewPage {
+                    theme: colors
+                    darkMode: root.darkMode
+                    showAdvancedInfo: root.showAdvancedInfo
+                    uiScale: root.uiScale
+                    cpuMonitor: root.cpuMonitor
+                    ramMonitor: root.ramMonitor
+                    diskMonitor: root.diskMonitor
+                    networkMonitor: root.networkMonitor
+                    processMonitor: root.processMonitor
+                    healthGuard: root.healthGuard
+                    fanController: root.fanController
+                    serviceManager: root.serviceManager
+                    systemInfo: root.systemInfo
+                    onOpenMonitorRequested: tabBar.currentIndex = root.tabMonitor
+                    onOpenResourcesRequested: tabBar.currentIndex = root.tabResources
+                    onOpenServicesRequested: (statusFilter) => {
+                        if (root.serviceManager)
+                            root.serviceManager.openWithFilter("", statusFilter);
+                        tabBar.currentIndex = root.tabServices;
+                    }
+                    onOpenLogsRequested: tabBar.currentIndex = root.tabLogs
+                    onOpenSystemRequested: tabBar.currentIndex = root.tabSystem
+                }
+
                 Pages.DriverPage {
                     theme: colors
                     darkMode: root.darkMode
@@ -724,6 +856,7 @@ ApplicationWindow {
                     darkMode: root.darkMode
                     showAdvancedInfo: root.showAdvancedInfo
                     uiScale: root.uiScale
+                    deviceManagement: root.deviceManagement
                     systemInfo: root.systemInfo
                     cpuMonitor: root.cpuMonitor
                     gpuMonitor: root.gpuMonitor
@@ -739,8 +872,38 @@ ApplicationWindow {
                     uiScale: root.uiScale
                     processMonitor: root.processMonitor
                     diskMonitor: root.diskMonitor
+                    deviceManagement: root.deviceManagement
                     networkMonitor: root.networkMonitor
                     uiPreferences: root.uiPreferences
+                    onOpenServiceRequested: (serviceId) => {
+                        if (root.serviceManager)
+                            root.serviceManager.openService(serviceId);
+                        tabBar.currentIndex = root.tabServices;
+                    }
+                }
+
+                Pages.ServicesPage {
+                    theme: colors
+                    darkMode: root.darkMode
+                    showAdvancedInfo: root.showAdvancedInfo
+                    uiScale: root.uiScale
+                    serviceManager: root.serviceManager
+                    onOpenLogsRequested: (serviceId) => {
+                        if (root.logManager)
+                            root.logManager.openForService(serviceId);
+                        tabBar.currentIndex = root.tabLogs;
+                    }
+                }
+
+                Pages.LogsPage {
+                    theme: colors
+                    darkMode: root.darkMode
+                    showAdvancedInfo: root.showAdvancedInfo
+                    uiScale: root.uiScale
+                    logManager: root.logManager
+                    serviceManager: root.serviceManager
+                    systemInfo: root.systemInfo
+                    onBackToServicesRequested: tabBar.currentIndex = root.tabServices
                 }
 
             }

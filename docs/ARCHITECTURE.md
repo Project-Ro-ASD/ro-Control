@@ -46,7 +46,7 @@
 - **`ProcessMonitor`:** Reads `/proc/<pid>/stat`, `/proc/<pid>/cmdline`, and `/proc/<pid>/io` to expose live process telemetry (PID, user, CPU %, RSS, VSZ, I/O bytes, state, nice, threads) with Task Manager–style top-N sorting by CPU and memory. Process termination (`kill -<signal> <pid>`) and priority changes (`renice -n <nice> -p <pid>`) are routed through `CommandRunner`.
 - **`DiskMonitor`:** Enumerates real block-device mount points from `/proc/mounts`, reports capacity/usage via `statvfs`, and reads `/proc/diskstats` sector counters to compute per-device read/write throughput.
 - **`NetworkMonitor`:** Parses `/proc/net/dev` counters per interface and computes rx/tx bytes-per-second deltas alongside packet, error, and drop statistics.
-- **`DBusService`:** Exposes hardware telemetry and control endpoints on the session bus.
+- **`DBusService`:** Runs the versioned machine-control interface on the system bus with operation-specific Polkit authorization. A user-session bridge forwards legacy requests. The ownership and compatibility rules are documented in [ADR 001](ADR-001-SERVICE-OWNERSHIP.md).
 
 ---
 
@@ -95,7 +95,7 @@ asked to activate (focus remains subject to the compositor's policy).
 Only the lock owner removes stale sockets. Qt's PID-based stale-lock recovery permits a new
 GUI after a crash; a live GUI's lock never expires based on age. If locking or activation
 fails, the new process reports an error rather than starting a duplicate. CLI commands and
-the separate daemon mode do not acquire this GUI lock. No new TCP listener or D-Bus API is added.
+the separate daemon mode do not acquire this GUI lock.
 
 `test_gui_instance` covers real subprocess exclusion, simultaneous startup, crash recovery,
 early activation, hidden/minimized restoration and unusable lock paths.

@@ -73,6 +73,9 @@ find_package(Qt6 REQUIRED COMPONENTS
 
 find_package(Qt6 QUIET COMPONENTS LinguistTools)
 
+find_package(PkgConfig REQUIRED)
+pkg_check_modules(LIBSYSTEMD REQUIRED IMPORTED_TARGET libsystemd)
+
 option(REQUIRE_TRANSLATIONS
     "Fail configuration when Qt Linguist tools are unavailable"
     ON
@@ -104,6 +107,8 @@ set(BACKEND_SOURCES
     src/backend/monitor/processmonitor.cpp
     src/backend/monitor/diskmonitor.cpp
     src/backend/monitor/networkmonitor.cpp
+    src/backend/monitor/devicemanagement.cpp
+    src/backend/monitor/desktopcontrols.cpp
     src/backend/system/polkit.cpp
     src/backend/system/dnfmanager.cpp
     src/backend/system/commandrunner.cpp
@@ -116,7 +121,17 @@ set(BACKEND_SOURCES
     src/backend/power/powercontroller.cpp
     src/backend/system/healthguard.cpp
     src/backend/system/guiinstance.cpp
+    src/backend/system/controltypes.cpp
+    src/backend/system/polkitauthorizer.cpp
+    src/backend/system/policystore.cpp
+    src/backend/system/controlclient.cpp
     src/backend/system/dbusservice.cpp
+    src/backend/services/servicetypes.cpp
+    src/backend/services/systemdprovider.cpp
+    src/backend/services/servicemanager.cpp
+    src/backend/logs/journaltypes.cpp
+    src/backend/logs/journalprovider.cpp
+    src/backend/logs/logmanager.cpp
 )
 
 set(APP_SOURCES
@@ -144,6 +159,7 @@ target_link_libraries(ro-control-backend PUBLIC
     Qt6::DBus
     Qt6::Gui
     Qt6::Qml
+    PkgConfig::LIBSYSTEMD
 )
 
 target_compile_options(ro-control-backend PRIVATE
@@ -208,11 +224,14 @@ qt_add_qml_module(ro-control
         src/qml/style/Theme.qml
         src/qml/style/Palettes.js
         src/qml/Main.qml
+        src/qml/pages/OverviewPage.qml
         src/qml/pages/DriverPage.qml
         src/qml/pages/MonitorPage.qml
         src/qml/pages/FanPage.qml
         src/qml/pages/SystemPage.qml
         src/qml/pages/SystemMonitorPage.qml
+        src/qml/pages/ServicesPage.qml
+        src/qml/pages/LogsPage.qml
         src/qml/components/InfoBadge.qml
         src/qml/components/RefreshToolButton.qml
         src/qml/components/ActionButton.qml
@@ -352,6 +371,10 @@ install(FILES data/icons/io.github.projectroasd.rocontrol.metainfo.xml
 
 install(FILES ${RO_CONTROL_POLICY_BUILD_PATH}
     DESTINATION ${CMAKE_INSTALL_DATADIR}/polkit-1/actions
+)
+
+install(FILES data/dbus/io.github.ProjectRoASD.rocontrol.conf
+    DESTINATION ${CMAKE_INSTALL_DATADIR}/dbus-1/system.d
 )
 
 install(FILES docs/man/ro-control.1

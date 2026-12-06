@@ -286,3 +286,39 @@ qt_add_executable(test_gui_instance test_gui_instance.cpp)
 ro_control_configure_test(test_gui_instance)
 target_link_libraries(test_gui_instance PRIVATE Qt6::Test ro-control-backend)
 ro_control_register_test(test_gui_instance)
+
+# ─── Services Provider & Model Tests ─────────────────────────────────────────
+qt_add_executable(test_services
+    test_services.cpp
+)
+ro_control_configure_test(test_services)
+target_compile_definitions(test_services PRIVATE
+    "RO_CONTROL_SOURCE_DIR=\"${CMAKE_SOURCE_DIR}\""
+)
+target_link_libraries(test_services PRIVATE
+    Qt6::Gui
+    Qt6::Qml
+    Qt6::Quick
+    Qt6::QuickControls2
+    Qt6::Test
+    ro-control-backend
+)
+ro_control_register_test(test_services)
+
+# ─── Journald Logs Provider & Model Tests ────────────────────────────────────
+qt_add_executable(test_logs
+    test_logs.cpp
+)
+ro_control_configure_test(test_logs)
+target_compile_definitions(test_logs PRIVATE
+    "RO_CONTROL_SOURCE_DIR=\"${CMAKE_SOURCE_DIR}\""
+)
+target_link_libraries(test_logs PRIVATE
+    Qt6::Gui
+    Qt6::Qml
+    Qt6::Quick
+    Qt6::QuickControls2
+    Qt6::Test
+    ro-control-backend
+)
+ro_control_register_test(test_logs)

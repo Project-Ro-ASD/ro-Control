@@ -2,11 +2,12 @@
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
+#include <QRegularExpression>
 #include <QTextStream>
 
+#include <sys/stat.h>
 #include <sys/statvfs.h>
-
-#include <sys/statvfs.h>
+#include <sys/sysmacros.h>
 
 namespace {
 
@@ -16,6 +17,56 @@ constexpr int kMinUpdateIntervalMs = 1000;
 QString qEnvOrDefault(const char *name, const QString &fallback) {
   const QString v = qEnvironmentVariable(name).trimmed();
   return v.isEmpty() ? fallback : v;
+}
+
+QString decodeMountField(const QString &field) {
+  static const QRegularExpression escape(QStringLiteral(R"(\\([0-7]{3}))"));
+  QString result;
+  qsizetype offset = 0;
+  auto matches = escape.globalMatch(field);
+  while (matches.hasNext()) {
+    const auto match = matches.next();
+    result += field.mid(offset, match.capturedStart() - offset);
+    result += QChar(match.captured(1).toUShort(nullptr, 8));
+    offset = match.capturedEnd();
+  }
+  return result + field.mid(offset);
+}
+
+bool isBelow(const QString &path, const QString &directory) {
+  return path == directory || path.startsWith(directory + QLatin1Char('/'));
+}
+
+void resolveBlockDevice(DiskMonitor::DiskStats &disk) {
+  const QFileInfo source(disk.device);
+  const QString canonical = source.canonicalFilePath();
+  disk.blockDevice =
+      canonical.isEmpty() ? source.fileName() : QFileInfo(canonical).fileName();
+
+  struct stat info{};
+  if (stat(QFile::encodeName(disk.device).constData(), &info) != 0 ||
+      !S_ISBLK(info.st_mode))
+    return;
+
+  const QString sysPath = QFileInfo(QStringLiteral("/sys/dev/block/%1:%2")
+                                        .arg(major(info.st_rdev))
+                                        .arg(minor(info.st_rdev)))
+                              .canonicalFilePath();
+  if (sysPath.isEmpty())
+    return;
+  const QFileInfo node(sysPath);
+  disk.blockDevice = node.fileName();
+  if (QFileInfo::exists(sysPath + QStringLiteral("/partition")))
+    disk.parentDevice = QFileInfo(node.path()).fileName();
+
+  QFile uuid(sysPath + QStringLiteral("/dm/uuid"));
+  if (uuid.open(QIODevice::ReadOnly)) {
+    const QByteArray type = uuid.read(64);
+    if (type.startsWith("CRYPT-LUKS"))
+      disk.encryption = QStringLiteral("luks");
+    else if (type.startsWith("CRYPT-"))
+      disk.encryption = QStringLiteral("dm-crypt");
+  }
 }
 
 } // namespace
@@ -54,10 +105,18 @@ QVariantList DiskMonitor::diskStats() const {
     map.insert(QStringLiteral("device"), d.device);
     map.insert(QStringLiteral("mountPoint"), d.mountPoint);
     map.insert(QStringLiteral("fsType"), d.fsType);
+    map.insert(QStringLiteral("blockDevice"), d.blockDevice);
+    map.insert(QStringLiteral("parentDevice"), d.parentDevice);
+    map.insert(QStringLiteral("encryption"), d.encryption);
+    map.insert(QStringLiteral("capacityAvailable"), d.capacityAvailable);
+    map.insert(QStringLiteral("ioAvailable"), d.ioAvailable);
+    map.insert(QStringLiteral("readOnlyMount"), d.readOnlyMount);
     map.insert(QStringLiteral("totalBytes"),
                QVariant::fromValue<quint64>(d.totalBytes));
     map.insert(QStringLiteral("freeBytes"),
                QVariant::fromValue<quint64>(d.freeBytes));
+    map.insert(QStringLiteral("availableBytes"),
+               QVariant::fromValue(d.availableBytes));
     map.insert(QStringLiteral("usedBytes"),
                QVariant::fromValue<quint64>(d.usedBytes));
     map.insert(QStringLiteral("usagePercent"), d.usagePercent);
@@ -108,11 +167,15 @@ void DiskMonitor::refresh() {
   if (!mountsFile.open(QIODevice::ReadOnly | QIODevice::Text)) {
     setStatusMessage(QStringLiteral("Cannot read /proc/mounts"));
     m_disks.clear();
+    m_prevReadSectors.clear();
+    m_prevWriteSectors.clear();
+    m_sampleTimer.restart();
     setAvailable(false);
     emit diskStatsChanged();
     return;
   }
 
+  setStatusMessage(QString());
   QTextStream mstream(&mountsFile);
   QList<DiskStats> fresh;
   fresh.reserve(16);
@@ -128,18 +191,18 @@ void DiskMonitor::refresh() {
       continue;
     }
 
-    const QString device = parts.at(0);
-    const QString mountPoint = parts.at(1);
+    const QString device = decodeMountField(parts.at(0));
+    const QString mountPoint = decodeMountField(parts.at(1));
     const QString fsType = parts.at(2);
 
     // Keep only real block devices (paths like /dev/sda1, /dev/nvme0n1p1)
     if (!device.startsWith(QLatin1String("/dev/"))) {
       continue;
     }
-    if (mountPoint.startsWith(QLatin1String("/proc")) ||
-        mountPoint.startsWith(QLatin1String("/sys")) ||
-        mountPoint.startsWith(QLatin1String("/dev")) ||
-        mountPoint.startsWith(QLatin1String("/run")) ||
+    if (isBelow(mountPoint, QStringLiteral("/proc")) ||
+        isBelow(mountPoint, QStringLiteral("/sys")) ||
+        isBelow(mountPoint, QStringLiteral("/dev")) ||
+        isBelow(mountPoint, QStringLiteral("/run")) ||
         fsType.startsWith(QLatin1String("fuse")) ||
         fsType == QLatin1String("autofs")) {
       continue;
@@ -149,6 +212,9 @@ void DiskMonitor::refresh() {
     disk.device = device;
     disk.mountPoint = mountPoint;
     disk.fsType = fsType;
+    disk.readOnlyMount =
+        parts.value(3).split(QLatin1Char(',')).contains(QStringLiteral("ro"));
+    resolveBlockDevice(disk);
     fresh.append(disk);
   }
   mountsFile.close();
@@ -160,12 +226,13 @@ void DiskMonitor::refresh() {
       disk.usagePercent = 0.0;
       continue;
     }
+    disk.capacityAvailable = true;
     const quint64 blockSize = static_cast<quint64>(st.f_frsize);
     disk.totalBytes = static_cast<quint64>(st.f_blocks) * blockSize;
     disk.freeBytes = static_cast<quint64>(st.f_bfree) * blockSize;
-    disk.usedBytes = (disk.totalBytes > disk.freeBytes)
-                         ? (disk.totalBytes - disk.freeBytes)
-                         : 0;
+    disk.availableBytes = static_cast<quint64>(st.f_bavail) * blockSize;
+    disk.usedBytes =
+        disk.totalBytes > disk.freeBytes ? disk.totalBytes - disk.freeBytes : 0;
     disk.usagePercent = (disk.totalBytes > 0)
                             ? (100.0 * static_cast<double>(disk.usedBytes) /
                                static_cast<double>(disk.totalBytes))
@@ -208,44 +275,33 @@ void DiskMonitor::refresh() {
     }
     diskstatsFile.close();
 
-    // Map disks to device names by stripping "/dev/" and partition suffixes
-    // Simple heuristic: last path component, strip trailing digits for
-    // partition numbers. E.g., /dev/sda1 -> sda, /dev/nvme0n1p1 -> nvme0n1
     const quint64 sampleMs = static_cast<quint64>(m_sampleTimer.elapsed());
-    if (sampleMs > 0) {
-      for (auto &disk : fresh) {
-        const QString base = QFileInfo(disk.device).fileName();
-        QString deviceName = base;
-        // Strip trailing digits (partition number) and optional 'p' before them
-        while (!deviceName.isEmpty() &&
-               (deviceName.back().isDigit() ||
-                deviceName.back() == QLatin1Char('p'))) {
-          deviceName.chop(1);
-        }
+    for (auto &disk : fresh) {
+      const QString &name = disk.blockDevice;
+      if (!deviceSectorsRead.contains(name))
+        continue;
 
-        const quint64 currRead = deviceSectorsRead.value(deviceName, 0);
-        const quint64 currWrite = deviceSectorsWritten.value(deviceName, 0);
-        const quint64 prevRead = m_prevReadSectors.value(deviceName, 0);
-        const quint64 prevWrite = m_prevWriteSectors.value(deviceName, 0);
-
-        // 512 bytes per sector
-        disk.readBytes = currRead * 512;
-        disk.writeBytes = currWrite * 512;
-
-        // Compute rates if we have a previous sample
-        if (prevRead > 0 && currRead >= prevRead) {
-          disk.readBytesPerSec = (currRead - prevRead) * 512 * 1000 / sampleMs;
-        }
-        if (prevWrite > 0 && currWrite >= prevWrite) {
-          disk.writeBytesPerSec =
-              (currWrite - prevWrite) * 512 * 1000 / sampleMs;
-        }
-
-        // update previous counters
-        m_prevReadSectors.insert(deviceName, currRead);
-        m_prevWriteSectors.insert(deviceName, currWrite);
+      disk.ioAvailable = true;
+      const quint64 read = deviceSectorsRead.value(name);
+      const quint64 written = deviceSectorsWritten.value(name);
+      disk.readBytes = read * 512;
+      disk.writeBytes = written * 512;
+      if (sampleMs > 0 && m_prevReadSectors.contains(name)) {
+        const quint64 previous = m_prevReadSectors.value(name);
+        if (read >= previous)
+          disk.readBytesPerSec = (read - previous) * 512 * 1000 / sampleMs;
+      }
+      if (sampleMs > 0 && m_prevWriteSectors.contains(name)) {
+        const quint64 previous = m_prevWriteSectors.value(name);
+        if (written >= previous)
+          disk.writeBytesPerSec = (written - previous) * 512 * 1000 / sampleMs;
       }
     }
+    m_prevReadSectors = deviceSectorsRead;
+    m_prevWriteSectors = deviceSectorsWritten;
+  } else {
+    m_prevReadSectors.clear();
+    m_prevWriteSectors.clear();
   }
 
   m_disks = fresh;

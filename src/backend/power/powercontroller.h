@@ -1,9 +1,15 @@
 #pragma once
 
+#include <QJsonObject>
 #include <QObject>
 #include <QString>
 #include <QStringList>
 #include <QTimer>
+
+namespace RoControl {
+class ControlClient;
+struct ControlResult;
+} // namespace RoControl
 
 class PowerController : public QObject {
   Q_OBJECT
@@ -42,6 +48,12 @@ class PowerController : public QObject {
   Q_PROPERTY(int maxMemoryOffsetMHz READ maxMemoryOffsetMHz CONSTANT)
   Q_PROPERTY(
       QString statusMessage READ statusMessage NOTIFY statusMessageChanged)
+  Q_PROPERTY(bool serviceAvailable READ serviceAvailable NOTIFY
+                 serviceAvailableChanged)
+  Q_PROPERTY(
+      bool requestInFlight READ requestInFlight NOTIFY requestInFlightChanged)
+  Q_PROPERTY(QString lastOperationCode READ lastOperationCode NOTIFY
+                 lastOperationCodeChanged)
 
 public:
   explicit PowerController(QObject *parent = nullptr);
@@ -68,6 +80,14 @@ public:
   int minMemoryOffsetMHz() const { return -1000; }
   int maxMemoryOffsetMHz() const { return 2000; }
   QString statusMessage() const;
+  bool serviceAvailable() const;
+  bool requestInFlight() const;
+  QString lastOperationCode() const;
+  QString primaryDeviceId() const;
+  bool isClientProxy() const;
+  bool isValidDeviceTarget(const QString &deviceId) const;
+  void attachControlClient(RoControl::ControlClient *client);
+  QJsonObject toStateJson() const;
 
   Q_INVOKABLE void refresh();
   Q_INVOKABLE bool setPowerLimit(double watts);
@@ -95,6 +115,9 @@ signals:
   void powerLimitApplied(double targetWatts, bool success);
   void clockOffsetsApplied(int coreOffsetMHz, int memoryOffsetMHz,
                            bool success);
+  void serviceAvailableChanged();
+  void requestInFlightChanged();
+  void lastOperationCodeChanged();
 
 private:
   void detectCapabilities();
@@ -104,8 +127,17 @@ private:
   void loadSettings();
   void saveSettings();
   void setStatusMessage(const QString &msg);
+  void applyRemoteState(const QJsonObject &state);
+  void applyRemoteResult(const RoControl::ControlResult &result);
+  void setRequestInFlight(bool inFlight);
+  void setLastOperationCode(const QString &code);
 
   QTimer m_timer;
+  RoControl::ControlClient *m_controlClient = nullptr;
+  bool m_serviceAvailable = true;
+  bool m_requestInFlight = false;
+  QString m_lastOperationCode = QStringLiteral("ok");
+  QString m_primaryDeviceId = QStringLiteral("gpu_0");
   bool m_supported = false;
   bool m_controlSupported = false;
   double m_currentPowerDrawW = 0.0;

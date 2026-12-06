@@ -39,6 +39,7 @@ enum class CommandAction {
   SelectGpu,
   FanSetSmoothing,
   RunDaemon,
+  RunSessionBridge,
   PrintProcessListText,
   PrintProcessListJson,
   PrintDiskStatsText,
@@ -48,6 +49,9 @@ enum class CommandAction {
   PrintResourcesText,
   PrintResourcesJson,
   SetProcessPriority,
+  Services,
+  UpdateCandidates,
+  UpgradePreview,
   Invalid,
 };
 
@@ -55,6 +59,10 @@ struct ParsedCommand {
   CommandAction action = CommandAction::LaunchGui;
   QString payload;
   bool acceptLicense = false;
+  QString serviceAction;
+  QString serviceScope;
+  bool json = false;
+  bool refreshMetadata = false;
 };
 
 struct DiagnosticsSnapshot {

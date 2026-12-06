@@ -25,8 +25,15 @@ public:
     QString device;
     QString mountPoint;
     QString fsType;
+    QString blockDevice;
+    QString parentDevice;
+    QString encryption;
+    bool capacityAvailable = false;
+    bool ioAvailable = false;
+    bool readOnlyMount = false;
     quint64 totalBytes = 0;
     quint64 freeBytes = 0;
+    quint64 availableBytes = 0;
     quint64 usedBytes = 0;
     double usagePercent = 0.0;
     quint64 readBytes = 0;  // since boot, from /proc/diskstats

@@ -1,5 +1,7 @@
 #include "processmonitor.h"
 
+#include "services/servicetypes.h"
+#include "services/systemdprovider.h"
 #include "system/commandrunner.h"
 
 #include <QDir>
@@ -8,6 +10,11 @@
 #include <QTextStream>
 
 #include <algorithm>
+#include <cerrno>
+#include <csignal>
+#include <cstring>
+#include <sys/resource.h>
+#include <sys/syscall.h>
 #include <unistd.h>
 
 namespace {
@@ -27,6 +34,18 @@ QString procRootOrDefault() {
   return v.isEmpty() ? QStringLiteral("/proc") : v;
 }
 
+QVariantMap makeActionResult(ProcessMonitor::ActionStatus status,
+                             const QString &message, bool usedPidfd = false) {
+  QVariantMap map;
+  map.insert(QStringLiteral("ok"),
+             status == ProcessMonitor::ActionStatus::Success);
+  map.insert(QStringLiteral("status"),
+             ProcessMonitor::actionStatusToString(status));
+  map.insert(QStringLiteral("message"), message);
+  map.insert(QStringLiteral("usedPidfd"), usedPidfd);
+  return map;
+}
+
 } // namespace
 
 ProcessMonitor::ProcessMonitor(QObject *parent) : QObject(parent) {
@@ -37,6 +56,40 @@ ProcessMonitor::ProcessMonitor(QObject *parent) : QObject(parent) {
   m_sampleTimer.start();
   start();
   refresh();
+}
+
+void ProcessMonitor::attachSystemdProvider(
+    RoControl::SystemdProvider *provider) {
+  if (m_systemdProvider == provider) {
+    return;
+  }
+
+  if (m_systemdProvider) {
+    disconnect(m_systemdProvider, nullptr, this, nullptr);
+  }
+
+  m_systemdProvider = provider;
+
+  if (m_systemdProvider) {
+    connect(m_systemdProvider,
+            &RoControl::SystemdProvider::processServiceResolved, this,
+            &ProcessMonitor::onProcessServiceResolved);
+    connect(m_systemdProvider,
+            &RoControl::SystemdProvider::connectionStateChanged, this,
+            [this](RoControl::ServiceScope, bool connected) {
+              if (hasSelection() && connected &&
+                  m_selectedServiceState == QStringLiteral("disconnected")) {
+                startSelectedServiceLookup();
+              }
+            });
+    if (hasSelection()) {
+      startSelectedServiceLookup();
+    }
+  } else {
+    ++m_serviceLookupRequestId;
+    setSelectedServiceState(QStringLiteral("idle"), QString(), QString(),
+                            QString(), QString());
+  }
 }
 
 bool ProcessMonitor::running() const { return m_timer.isActive(); }
@@ -54,6 +107,24 @@ QVariantList ProcessMonitor::allProcesses() const {
   return list;
 }
 
+QVariantList ProcessMonitor::filteredProcesses() const {
+  return m_filteredProcesses;
+}
+
+int ProcessMonitor::matchedProcessCount() const {
+  return m_matchedProcessCount;
+}
+
+int ProcessMonitor::displayedProcessCount() const {
+  return m_filteredProcesses.size();
+}
+
+QString ProcessMonitor::searchText() const { return m_searchText; }
+
+int ProcessMonitor::sortMode() const { return m_sortMode; }
+
+int ProcessMonitor::listLimit() const { return m_listLimit; }
+
 QVariantList ProcessMonitor::cpuTopProcesses() const {
   return topProcesses(false, 20);
 }
@@ -65,6 +136,41 @@ QVariantList ProcessMonitor::memoryTopProcesses() const {
 int ProcessMonitor::updateInterval() const { return m_timer.interval(); }
 
 QString ProcessMonitor::statusMessage() const { return m_statusMessage; }
+
+bool ProcessMonitor::hasSelection() const {
+  return m_selectedPid > 0 && m_selectedStartTimeTicks > 0 &&
+         !m_selectedProcess.isEmpty();
+}
+
+int ProcessMonitor::selectedPid() const { return m_selectedPid; }
+
+qint64 ProcessMonitor::selectedStartTimeTicks() const {
+  return m_selectedStartTimeTicks;
+}
+
+QVariantMap ProcessMonitor::selectedProcess() const {
+  return m_selectedProcess;
+}
+
+QString ProcessMonitor::selectedServiceState() const {
+  return m_selectedServiceState;
+}
+
+QString ProcessMonitor::selectedServiceId() const {
+  return m_selectedServiceId;
+}
+
+QString ProcessMonitor::selectedServiceScope() const {
+  return m_selectedServiceScope;
+}
+
+QString ProcessMonitor::selectedServiceName() const {
+  return m_selectedServiceName;
+}
+
+QString ProcessMonitor::selectedServiceMessage() const {
+  return m_selectedServiceMessage;
+}
 
 void ProcessMonitor::start() {
   if (m_timer.isActive()) {
@@ -82,6 +188,96 @@ void ProcessMonitor::stop() {
 
   m_timer.stop();
   emit runningChanged();
+}
+
+void ProcessMonitor::setSearchText(const QString &text) {
+  if (m_searchText == text) {
+    return;
+  }
+  m_searchText = text;
+  emit searchTextChanged();
+  rebuildFilteredProcesses();
+}
+
+void ProcessMonitor::setSortMode(int mode) {
+  const int clamped =
+      (mode == SortByMemory || mode == SortByPid) ? mode : SortByCpu;
+  if (m_sortMode == clamped) {
+    return;
+  }
+  m_sortMode = clamped;
+  emit sortModeChanged();
+  rebuildFilteredProcesses();
+}
+
+void ProcessMonitor::setListLimit(int limit) {
+  const int normalized = limit > 0 ? limit : 50;
+  if (m_listLimit == normalized) {
+    return;
+  }
+  m_listLimit = normalized;
+  emit listLimitChanged();
+  rebuildFilteredProcesses();
+}
+
+void ProcessMonitor::selectProcess(int pid, qint64 startTimeTicks) {
+  if (pid <= 0 || startTimeTicks <= 0) {
+    clearSelection();
+    return;
+  }
+
+  const ProcessInfo *found = nullptr;
+  for (const ProcessInfo &info : m_processes) {
+    if (info.pid == pid && info.startTimeTicks == startTimeTicks) {
+      found = &info;
+      break;
+    }
+  }
+
+  if (!found) {
+    clearSelection();
+    return;
+  }
+
+  const bool identityChanged =
+      (m_selectedPid != pid) || (m_selectedStartTimeTicks != startTimeTicks);
+  m_selectedPid = pid;
+  m_selectedStartTimeTicks = startTimeTicks;
+  m_selectedProcess = processToMap(*found);
+  emit selectionChanged();
+
+  if (identityChanged) {
+    startSelectedServiceLookup();
+  }
+}
+
+void ProcessMonitor::clearSelection() {
+  const bool hadSelection =
+      hasSelection() || m_selectedPid > 0 || m_selectedStartTimeTicks > 0;
+  m_selectedPid = -1;
+  m_selectedStartTimeTicks = 0;
+  m_selectedProcess.clear();
+
+  // Invalidate any in-flight systemd PID lookup.
+  ++m_serviceLookupRequestId;
+  m_lookupTargetPid = -1;
+  m_lookupTargetStartTimeTicks = 0;
+
+  if (hadSelection) {
+    emit selectionChanged();
+  }
+
+  setSelectedServiceState(QStringLiteral("idle"), QString(), QString(),
+                          QString(), QString());
+}
+
+void ProcessMonitor::refreshSelectedService() {
+  if (!hasSelection()) {
+    setSelectedServiceState(QStringLiteral("idle"), QString(), QString(),
+                            QString(), QString());
+    return;
+  }
+  startSelectedServiceLookup();
 }
 
 void ProcessMonitor::refresh() {
@@ -103,7 +299,7 @@ void ProcessMonitor::refresh() {
 
   QVector<ProcessInfo> processes;
   processes.reserve(entries.size());
-  QHash<int, qint64> currentTicks;
+  QHash<QPair<int, qint64>, qint64> currentTicks;
   currentTicks.reserve(entries.size());
 
   for (const QFileInfo &entry : entries) {
@@ -123,7 +319,6 @@ void ProcessMonitor::refresh() {
     }
 
     info.memoryBytes = rssBytes;
-    info.virtualMemoryBytes = info.virtualMemoryBytes; // already set by parser
 
     // Command line fallback to comm when /proc/<pid>/cmdline is empty
     // (kernel threads).
@@ -164,7 +359,9 @@ void ProcessMonitor::refresh() {
 
     // CPU percentage: delta of process ticks over delta of total ticks,
     // normalized per logical CPU (top/htop style, 100% == one full core).
-    const qint64 prevTicks = m_prevCpuTicks.value(pid, 0);
+    // Keyed by (pid, startTimeTicks) so PID reuse never produces bogus deltas.
+    const QPair<int, qint64> identityKey(pid, info.startTimeTicks);
+    const qint64 prevTicks = m_prevCpuTicks.value(identityKey, 0);
     if (m_prevTotalCpuTicks > 0 && totalTicks > m_prevTotalCpuTicks &&
         prevTicks > 0 && info.totalCpuTicks >= prevTicks && elapsedMs > 0) {
       const qint64 deltaTotal = totalTicks - m_prevTotalCpuTicks;
@@ -177,7 +374,7 @@ void ProcessMonitor::refresh() {
       }
     }
 
-    currentTicks.insert(pid, info.totalCpuTicks);
+    currentTicks.insert(identityKey, info.totalCpuTicks);
     processes.append(info);
   }
 
@@ -188,6 +385,8 @@ void ProcessMonitor::refresh() {
 
   setAvailable(true);
   setStatusMessage(tr("Process telemetry is being read from /proc."));
+  rebuildFilteredProcesses();
+  reconcileSelection();
   emit processesChanged();
 }
 
@@ -198,6 +397,24 @@ void ProcessMonitor::setUpdateInterval(int intervalMs) {
 
   m_timer.setInterval(intervalMs);
   emit updateIntervalChanged();
+}
+
+QString ProcessMonitor::actionStatusToString(ActionStatus status) {
+  switch (status) {
+  case ActionStatus::Success:
+    return QStringLiteral("success");
+  case ActionStatus::InvalidArgument:
+    return QStringLiteral("invalid_argument");
+  case ActionStatus::ProcessExited:
+    return QStringLiteral("process_exited");
+  case ActionStatus::IdentityMismatch:
+    return QStringLiteral("identity_mismatch");
+  case ActionStatus::PermissionDenied:
+    return QStringLiteral("permission_denied");
+  case ActionStatus::Failed:
+    return QStringLiteral("failed");
+  }
+  return QStringLiteral("failed");
 }
 
 bool ProcessMonitor::killProcess(int pid, int signal) {
@@ -227,6 +444,169 @@ bool ProcessMonitor::killProcess(int pid, int signal) {
           ? tr("Failed to send signal %1 to process %2.").arg(signal).arg(pid)
           : detail);
   return false;
+}
+
+QVariantMap ProcessMonitor::killProcessVerified(int pid,
+                                                qint64 expectedStartTimeTicks,
+                                                int signal) {
+  if (pid <= 0 || expectedStartTimeTicks <= 0 || signal <= 0) {
+    const QString msg = tr("Invalid process termination parameters.");
+    setStatusMessage(msg);
+    return makeActionResult(ActionStatus::InvalidArgument, msg);
+  }
+
+  const QString procRoot = procPath();
+  qint64 currentStartTicks = 0;
+  if (!readCurrentStartTimeTicks(pid, currentStartTicks, procRoot)) {
+    const QString msg =
+        tr("Process PID %1 has already exited. No signal was sent.").arg(pid);
+    setStatusMessage(msg);
+    refresh();
+    return makeActionResult(ActionStatus::ProcessExited, msg);
+  }
+
+  if (currentStartTicks != expectedStartTimeTicks) {
+    const QString msg =
+        tr("PID %1 now belongs to a different process. Termination aborted.")
+            .arg(pid);
+    setStatusMessage(msg);
+    refresh();
+    return makeActionResult(ActionStatus::IdentityMismatch, msg);
+  }
+
+  if (procRoot != QStringLiteral("/proc")) {
+    const QString msg =
+        tr("Signal delivery is disabled when using a simulated /proc root.");
+    setStatusMessage(msg);
+    refresh();
+    return makeActionResult(ActionStatus::Failed, msg);
+  }
+
+  bool usedPidfd = false;
+  int sendResult = -1;
+  int savedErrno = 0;
+
+#if defined(__linux__) && defined(SYS_pidfd_open) &&                           \
+    defined(SYS_pidfd_send_signal)
+  const int pidfd =
+      static_cast<int>(syscall(SYS_pidfd_open, static_cast<pid_t>(pid), 0U));
+  if (pidfd >= 0) {
+    // Re-check /proc/<pid>/stat while holding pidfd open to eliminate the
+    // TOCTOU PID-reuse race completely.
+    qint64 pinnedStartTicks = 0;
+    if (!readCurrentStartTimeTicks(pid, pinnedStartTicks, procRoot)) {
+      ::close(pidfd);
+      const QString msg =
+          tr("Process PID %1 exited before the signal could be delivered.")
+              .arg(pid);
+      setStatusMessage(msg);
+      refresh();
+      return makeActionResult(ActionStatus::ProcessExited, msg, true);
+    }
+
+    if (pinnedStartTicks != expectedStartTimeTicks) {
+      ::close(pidfd);
+      const QString msg =
+          tr("PID %1 was reused by another process before signal delivery. "
+             "Termination aborted.")
+              .arg(pid);
+      setStatusMessage(msg);
+      refresh();
+      return makeActionResult(ActionStatus::IdentityMismatch, msg, true);
+    }
+
+    usedPidfd = true;
+    sendResult = static_cast<int>(
+        syscall(SYS_pidfd_send_signal, pidfd, signal, nullptr, 0U));
+    savedErrno = errno;
+    ::close(pidfd);
+  } else {
+    savedErrno = errno;
+    if (savedErrno == ESRCH) {
+      const QString msg =
+          tr("Process PID %1 has already exited. No signal was sent.").arg(pid);
+      setStatusMessage(msg);
+      refresh();
+      return makeActionResult(ActionStatus::ProcessExited, msg);
+    }
+    if (savedErrno == EPERM || savedErrno == EACCES) {
+      const QString msg =
+          tr("Permission denied while opening process PID %1.").arg(pid);
+      setStatusMessage(msg);
+      refresh();
+      return makeActionResult(ActionStatus::PermissionDenied, msg);
+    }
+    if (savedErrno == ENOSYS) {
+      // Fallback when kernel does not support pidfd_open. Note: a narrow
+      // TOCTOU race between identity check and kill() remains possible without
+      // pidfd.
+      qint64 recheckTicks = 0;
+      if (!readCurrentStartTimeTicks(pid, recheckTicks, procRoot)) {
+        const QString msg =
+            tr("Process PID %1 has already exited. No signal was sent.")
+                .arg(pid);
+        setStatusMessage(msg);
+        refresh();
+        return makeActionResult(ActionStatus::ProcessExited, msg);
+      }
+      if (recheckTicks != expectedStartTimeTicks) {
+        const QString msg =
+            tr("PID %1 now belongs to a different process. Termination "
+               "aborted.")
+                .arg(pid);
+        setStatusMessage(msg);
+        refresh();
+        return makeActionResult(ActionStatus::IdentityMismatch, msg);
+      }
+      sendResult = ::kill(static_cast<pid_t>(pid), signal);
+      savedErrno = errno;
+    } else {
+      const QString msg =
+          tr("Failed to open PID %1: %2")
+              .arg(pid)
+              .arg(QString::fromLocal8Bit(std::strerror(savedErrno)));
+      setStatusMessage(msg);
+      refresh();
+      return makeActionResult(ActionStatus::Failed, msg);
+    }
+  }
+#else
+  sendResult = ::kill(static_cast<pid_t>(pid), signal);
+  savedErrno = errno;
+#endif
+
+  if (sendResult == 0) {
+    const QString msg =
+        tr("Signal %1 sent to process PID %2.").arg(signal).arg(pid);
+    setStatusMessage(msg);
+    refresh();
+    return makeActionResult(ActionStatus::Success, msg, usedPidfd);
+  }
+
+  if (savedErrno == ESRCH) {
+    const QString msg =
+        tr("Process PID %1 exited before the signal was delivered.").arg(pid);
+    setStatusMessage(msg);
+    refresh();
+    return makeActionResult(ActionStatus::ProcessExited, msg, usedPidfd);
+  }
+
+  if (savedErrno == EPERM || savedErrno == EACCES) {
+    const QString msg =
+        tr("Permission denied while terminating process PID %1.").arg(pid);
+    setStatusMessage(msg);
+    refresh();
+    return makeActionResult(ActionStatus::PermissionDenied, msg, usedPidfd);
+  }
+
+  const QString msg =
+      tr("Failed to send signal %1 to PID %2: %3")
+          .arg(signal)
+          .arg(pid)
+          .arg(QString::fromLocal8Bit(std::strerror(savedErrno)));
+  setStatusMessage(msg);
+  refresh();
+  return makeActionResult(ActionStatus::Failed, msg, usedPidfd);
 }
 
 bool ProcessMonitor::setProcessPriority(int pid, int niceValue) {
@@ -270,6 +650,86 @@ bool ProcessMonitor::setProcessPriority(int pid, int niceValue) {
           ? tr("Failed to renice process %1 to %2.").arg(pid).arg(niceValue)
           : detail);
   return false;
+}
+
+QVariantMap ProcessMonitor::setProcessPriorityVerified(
+    int pid, qint64 expectedStartTimeTicks, int niceValue) {
+  if (pid <= 0 || expectedStartTimeTicks <= 0) {
+    const QString msg = tr("Invalid process priority parameters.");
+    setStatusMessage(msg);
+    return makeActionResult(ActionStatus::InvalidArgument, msg);
+  }
+
+  if (niceValue < -20 || niceValue > 19) {
+    const QString msg = tr("Nice value must be between -20 and 19.");
+    setStatusMessage(msg);
+    return makeActionResult(ActionStatus::InvalidArgument, msg);
+  }
+
+  const QString procRoot = procPath();
+  qint64 currentStartTicks = 0;
+  if (!readCurrentStartTimeTicks(pid, currentStartTicks, procRoot)) {
+    const QString msg =
+        tr("Process PID %1 has already exited. Priority was not changed.")
+            .arg(pid);
+    setStatusMessage(msg);
+    refresh();
+    return makeActionResult(ActionStatus::ProcessExited, msg);
+  }
+
+  if (currentStartTicks != expectedStartTimeTicks) {
+    const QString msg =
+        tr("PID %1 now belongs to a different process. Priority change "
+           "aborted.")
+            .arg(pid);
+    setStatusMessage(msg);
+    refresh();
+    return makeActionResult(ActionStatus::IdentityMismatch, msg);
+  }
+
+  if (procRoot != QStringLiteral("/proc")) {
+    const QString msg =
+        tr("Priority changes are disabled when using a simulated /proc root.");
+    setStatusMessage(msg);
+    refresh();
+    return makeActionResult(ActionStatus::Failed, msg);
+  }
+
+  errno = 0;
+  const int rc = ::setpriority(PRIO_PROCESS, static_cast<id_t>(pid), niceValue);
+  const int savedErrno = errno;
+
+  if (rc == 0) {
+    const QString msg =
+        tr("Process PID %1 priority set to nice %2.").arg(pid).arg(niceValue);
+    setStatusMessage(msg);
+    refresh();
+    return makeActionResult(ActionStatus::Success, msg);
+  }
+
+  if (savedErrno == ESRCH) {
+    const QString msg =
+        tr("Process PID %1 exited before priority could be changed.").arg(pid);
+    setStatusMessage(msg);
+    refresh();
+    return makeActionResult(ActionStatus::ProcessExited, msg);
+  }
+
+  if (savedErrno == EPERM || savedErrno == EACCES) {
+    const QString msg =
+        tr("Permission denied while changing priority of PID %1.").arg(pid);
+    setStatusMessage(msg);
+    refresh();
+    return makeActionResult(ActionStatus::PermissionDenied, msg);
+  }
+
+  const QString msg =
+      tr("Failed to change priority of PID %1: %2")
+          .arg(pid)
+          .arg(QString::fromLocal8Bit(std::strerror(savedErrno)));
+  setStatusMessage(msg);
+  refresh();
+  return makeActionResult(ActionStatus::Failed, msg);
 }
 
 QString ProcessMonitor::procPath() { return procRootOrDefault(); }
@@ -323,6 +783,9 @@ bool ProcessMonitor::parseProcStat(int pid, ProcessInfo &info, qint64 &rssBytes,
   info.nice = fields.value(16).toInt();
   info.threadCount = fields.value(17).toInt();
   info.startTimeTicks = toLongLong(fields.value(19), ok);
+  if (!ok) {
+    return false;
+  }
   info.virtualMemoryBytes = toLongLong(fields.value(20), ok);
   const qint64 rssPages = toLongLong(fields.value(21), ok);
   if (!ok) {
@@ -332,6 +795,17 @@ bool ProcessMonitor::parseProcStat(int pid, ProcessInfo &info, qint64 &rssBytes,
   const long pageSize = sysconf(_SC_PAGESIZE);
   rssBytes = rssPages * pageSize;
   return true;
+}
+
+bool ProcessMonitor::readCurrentStartTimeTicks(int pid, qint64 &startTimeTicks,
+                                               const QString &procRoot) {
+  ProcessInfo info;
+  qint64 rssBytes = 0;
+  if (!parseProcStat(pid, info, rssBytes, procRoot)) {
+    return false;
+  }
+  startTimeTicks = info.startTimeTicks;
+  return startTimeTicks > 0;
 }
 
 qint64 ProcessMonitor::readTotalCpuTicks() {
@@ -369,6 +843,8 @@ QVariantMap ProcessMonitor::processToMap(const ProcessInfo &info) const {
   QVariantMap map;
   map.insert(QStringLiteral("pid"), info.pid);
   map.insert(QStringLiteral("ppid"), info.ppid);
+  map.insert(QStringLiteral("startTimeTicks"),
+             QVariant::fromValue<qint64>(info.startTimeTicks));
   map.insert(QStringLiteral("name"), info.name);
   map.insert(QStringLiteral("user"), info.user);
   map.insert(QStringLiteral("cpuPercent"), info.cpuPercent);
@@ -409,6 +885,186 @@ QVariantList ProcessMonitor::topProcesses(bool byMemory, int limit) const {
   return list;
 }
 
+void ProcessMonitor::rebuildFilteredProcesses() {
+  const QString query = m_searchText.trimmed();
+
+  // Filter BEFORE applying list limit so users can search across all running
+  // processes, not only the top N.
+  QVector<ProcessInfo> matched;
+  matched.reserve(m_processes.size());
+  for (const ProcessInfo &info : m_processes) {
+    if (!query.isEmpty()) {
+      const bool nameMatch = info.name.contains(query, Qt::CaseInsensitive);
+      const bool pidMatch =
+          QString::number(info.pid).contains(query, Qt::CaseInsensitive);
+      if (!nameMatch && !pidMatch) {
+        continue;
+      }
+    }
+    matched.append(info);
+  }
+
+  std::sort(matched.begin(), matched.end(),
+            [mode = m_sortMode](const ProcessInfo &a, const ProcessInfo &b) {
+              if (mode == SortByMemory) {
+                if (a.memoryBytes != b.memoryBytes) {
+                  return a.memoryBytes > b.memoryBytes;
+                }
+              } else if (mode == SortByPid) {
+                if (a.pid != b.pid) {
+                  return a.pid < b.pid;
+                }
+              } else {
+                if (a.cpuPercent != b.cpuPercent) {
+                  return a.cpuPercent > b.cpuPercent;
+                }
+              }
+              return a.pid < b.pid;
+            });
+
+  m_matchedProcessCount = matched.size();
+
+  const qsizetype count =
+      m_listLimit > 0
+          ? std::min(static_cast<qsizetype>(m_listLimit), matched.size())
+          : matched.size();
+  QVariantList list;
+  list.reserve(count);
+  for (qsizetype i = 0; i < count; ++i) {
+    list.append(processToMap(matched.at(i)));
+  }
+
+  m_filteredProcesses = list;
+  emit filteredProcessesChanged();
+}
+
+void ProcessMonitor::reconcileSelection() {
+  if (m_selectedPid <= 0 || m_selectedStartTimeTicks <= 0) {
+    return;
+  }
+
+  for (const ProcessInfo &info : m_processes) {
+    if (info.pid == m_selectedPid &&
+        info.startTimeTicks == m_selectedStartTimeTicks) {
+      m_selectedProcess = processToMap(info);
+      emit selectionChanged();
+      return;
+    }
+  }
+
+  // Process exited or its PID was reused by a new process with a different
+  // startTimeTicks: clear selection and invalidate pending lookups.
+  clearSelection();
+}
+
+void ProcessMonitor::startSelectedServiceLookup() {
+  if (!hasSelection()) {
+    setSelectedServiceState(QStringLiteral("idle"), QString(), QString(),
+                            QString(), QString());
+    return;
+  }
+
+  if (!m_systemdProvider) {
+    setSelectedServiceState(QStringLiteral("disconnected"), QString(),
+                            QString(), QString(),
+                            tr("Systemd provider is not attached."));
+    return;
+  }
+
+  ++m_serviceLookupRequestId;
+  m_lookupTargetPid = m_selectedPid;
+  m_lookupTargetStartTimeTicks = m_selectedStartTimeTicks;
+
+  setSelectedServiceState(QStringLiteral("loading"), QString(), QString(),
+                          QString(), tr("Resolving systemd service..."));
+
+  m_systemdProvider->resolveServiceByPid(static_cast<quint32>(m_selectedPid),
+                                         m_serviceLookupRequestId);
+}
+
+void ProcessMonitor::setSelectedServiceState(const QString &state,
+                                             const QString &serviceId,
+                                             const QString &scope,
+                                             const QString &unitName,
+                                             const QString &message) {
+  if (m_selectedServiceState == state && m_selectedServiceId == serviceId &&
+      m_selectedServiceScope == scope && m_selectedServiceName == unitName &&
+      m_selectedServiceMessage == message) {
+    return;
+  }
+
+  m_selectedServiceState = state;
+  m_selectedServiceId = serviceId;
+  m_selectedServiceScope = scope;
+  m_selectedServiceName = unitName;
+  m_selectedServiceMessage = message;
+  emit selectedServiceChanged();
+}
+
+void ProcessMonitor::onProcessServiceResolved(
+    quint64 requestId, const RoControl::ProcessServiceResult &result) {
+  // Ignore stale responses if another lookup was started or selection changed.
+  if (requestId != m_serviceLookupRequestId) {
+    return;
+  }
+  if (!hasSelection() || m_selectedPid != m_lookupTargetPid ||
+      m_selectedStartTimeTicks != m_lookupTargetStartTimeTicks ||
+      static_cast<int>(result.pid) != m_selectedPid) {
+    return;
+  }
+
+  // Re-verify process identity in /proc so a response for an exited or
+  // PID-reused process is never shown as active.
+  qint64 currentStartTicks = 0;
+  if (!readCurrentStartTimeTicks(m_selectedPid, currentStartTicks,
+                                 procPath()) ||
+      currentStartTicks != m_selectedStartTimeTicks) {
+    clearSelection();
+    return;
+  }
+
+  switch (result.status) {
+  case RoControl::ProcessServiceLookupStatus::Found:
+    setSelectedServiceState(
+        QStringLiteral("found"), result.serviceId.toKey(),
+        RoControl::serviceScopeToString(result.serviceId.scope),
+        result.serviceId.unitName, QString());
+    break;
+  case RoControl::ProcessServiceLookupStatus::ScopeOnly:
+    setSelectedServiceState(
+        QStringLiteral("scope_only"), QString(), QString(), result.unitName,
+        tr("Process belongs to scope unit '%1' (not a systemd service).")
+            .arg(result.unitName));
+    break;
+  case RoControl::ProcessServiceLookupStatus::NotFound:
+    setSelectedServiceState(
+        QStringLiteral("not_found"), QString(), QString(), QString(),
+        tr("No systemd service is associated with this process."));
+    break;
+  case RoControl::ProcessServiceLookupStatus::AccessDenied:
+    setSelectedServiceState(QStringLiteral("access_denied"), QString(),
+                            QString(), QString(),
+                            result.errorMessage.isEmpty()
+                                ? tr("Access denied while querying systemd.")
+                                : result.errorMessage);
+    break;
+  case RoControl::ProcessServiceLookupStatus::Disconnected:
+    setSelectedServiceState(QStringLiteral("disconnected"), QString(),
+                            QString(), QString(),
+                            result.errorMessage.isEmpty()
+                                ? tr("Connection to systemd is unavailable.")
+                                : result.errorMessage);
+    break;
+  case RoControl::ProcessServiceLookupStatus::Error:
+    setSelectedServiceState(
+        QStringLiteral("error"), QString(), QString(), QString(),
+        result.errorMessage.isEmpty()
+            ? tr("Failed to query systemd for this process.")
+            : result.errorMessage);
+    break;
+  }
+}
+
 void ProcessMonitor::setAvailable(bool value) {
   if (m_available == value) {
     return;
@@ -428,12 +1084,15 @@ void ProcessMonitor::setStatusMessage(const QString &value) {
 }
 
 void ProcessMonitor::clearProcesses() {
-  if (m_processes.isEmpty()) {
-    return;
-  }
-
+  const bool hadAny = !m_processes.isEmpty() || !m_filteredProcesses.isEmpty();
   m_processes.clear();
+  m_filteredProcesses.clear();
+  m_matchedProcessCount = 0;
   m_prevCpuTicks.clear();
   m_prevTotalCpuTicks = 0;
-  emit processesChanged();
+  clearSelection();
+  if (hadAny) {
+    emit filteredProcessesChanged();
+    emit processesChanged();
+  }
 }

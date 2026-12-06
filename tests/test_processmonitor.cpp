@@ -2,40 +2,80 @@
 #include <QFile>
 #include <QFileInfo>
 #include <QHash>
+#include <QProcess>
 #include <QSignalSpy>
 #include <QTemporaryDir>
 #include <QTest>
 
+#include <csignal>
 #include <unistd.h>
 
 #include "monitor/processmonitor.h"
+#include "services/servicetypes.h"
+#include "services/systemdprovider.h"
+
+namespace {
+
+class MockPidSystemdProvider : public RoControl::SystemdProvider {
+  Q_OBJECT
+
+public:
+  explicit MockPidSystemdProvider(QObject *parent = nullptr)
+      : RoControl::SystemdProvider(false, parent) {}
+
+  void resolveServiceByPid(quint32 pid, quint64 requestId) override {
+    lastPid = pid;
+    lastRequestId = requestId;
+    ++lookupCount;
+    pendingRequests.append({pid, requestId});
+  }
+
+  void deliver(quint64 requestId,
+               const RoControl::ProcessServiceResult &result) {
+    emit processServiceResolved(requestId, result);
+  }
+
+  quint32 lastPid = 0;
+  quint64 lastRequestId = 0;
+  int lookupCount = 0;
+  QVector<QPair<quint32, quint64>> pendingRequests;
+};
+
+} // namespace
 
 // Creates a minimal fake procfs fixture so the test is independent of the
 // host OS:
 //
 //   <tmp>/stat              -> totals line ("cpu  ...")
-//   <tmp>/123/stat          -> process 123 (comm "fixture-a", utime+stime=800)
-//   <tmp>/123/cmdline       -> "/usr/bin/fixture-a\0--flag\0"
+//   <tmp>/123/stat          -> process 123 (comm "fixture-a", utime+stime=800,
+//   start=1000) <tmp>/123/cmdline       -> "/usr/bin/fixture-a\0--flag\0"
 //   <tmp>/123/io            -> read_bytes/write_bytes
-//   <tmp>/456/stat          -> process 456 (comm "fixture-b", utime+stime=100)
-//   <tmp>/456/cmdline       -> "/usr/bin/fixture-b\0"
-//   <tmp>/456/io            -> read_bytes/write_bytes
+//   <tmp>/456/stat          -> process 456 (comm "fixture-b", utime+stime=100,
+//   start=2000) <tmp>/456/cmdline       -> "/usr/bin/fixture-b\0" <tmp>/456/io
+//   -> read_bytes/write_bytes
 class TestProcessMonitor : public QObject {
   Q_OBJECT
 
-private slots:
-  void initTestCase() {
-    QVERIFY(m_procDir.isValid());
+private:
+  void writeFile(const QString &relativePath, const QByteArray &contents) {
+    const QString fullPath = m_procDir.filePath(relativePath);
+    QDir().mkpath(QFileInfo(fullPath).absolutePath());
+    QFile file(fullPath);
+    QVERIFY(file.open(QIODevice::WriteOnly | QIODevice::Text));
+    file.write(contents);
+    file.close();
+  }
 
-    auto writeFile = [this](const QString &relativePath,
-                            const QByteArray &contents) {
-      const QString fullPath = m_procDir.filePath(relativePath);
-      QDir().mkpath(QFileInfo(fullPath).absolutePath());
-      QFile file(fullPath);
-      QVERIFY(file.open(QIODevice::WriteOnly | QIODevice::Text));
-      file.write(contents);
-      file.close();
-    };
+  void resetBaseFixture() {
+    QDir root(m_procDir.path());
+    for (const QFileInfo &fi :
+         root.entryInfoList(QDir::AllEntries | QDir::NoDotAndDotDot)) {
+      if (fi.isDir()) {
+        QDir(fi.absoluteFilePath()).removeRecursively();
+      } else {
+        QFile::remove(fi.absoluteFilePath());
+      }
+    }
 
     writeFile(QStringLiteral("stat"),
               QByteArray("cpu  1000 200 300 400 100 0 50 0 0 0\n"));
@@ -57,7 +97,17 @@ private slots:
               QByteArray("/usr/bin/fixture-b\0", 18));
     writeFile(QStringLiteral("456/io"),
               QByteArray("read_bytes: 1024\nwrite_bytes: 2048\n"));
+  }
 
+private slots:
+  void initTestCase() {
+    QVERIFY(m_procDir.isValid());
+    resetBaseFixture();
+    qputenv("RO_CONTROL_PROC_PATH", m_procDir.path().toLocal8Bit());
+  }
+
+  void init() {
+    resetBaseFixture();
     qputenv("RO_CONTROL_PROC_PATH", m_procDir.path().toLocal8Bit());
   }
 
@@ -168,6 +218,7 @@ private slots:
              QStringLiteral("fixture-a"));
     QCOMPARE(a.value(QStringLiteral("state")).toString(), QStringLiteral("S"));
     QCOMPARE(a.value(QStringLiteral("ppid")).toInt(), 1);
+    QCOMPARE(a.value(QStringLiteral("startTimeTicks")).toLongLong(), 1000LL);
     QCOMPARE(a.value(QStringLiteral("memoryBytes")).toLongLong(),
              16384LL * sysconf(_SC_PAGESIZE));
     QCOMPARE(a.value(QStringLiteral("nice")).toInt(), 0);
@@ -177,6 +228,301 @@ private slots:
                 .contains(QStringLiteral("fixture-a")));
     QCOMPARE(a.value(QStringLiteral("readBytes")).toLongLong(), 4096);
     QCOMPARE(a.value(QStringLiteral("writeBytes")).toLongLong(), 8192);
+  }
+
+  void testSearchBeforeLimitByNameAndPid() {
+    // Add 3 extra processes with lower memory than 123/456.
+    writeFile(QStringLiteral("701/stat"),
+              QByteArray("701 (needle-daemon) S 1 701 701 0 -1 4194304 "
+                         "10 0 0 0 10 10 0 0 20 0 1 0 3000 100000 "
+                         "256 0 0\n"));
+    writeFile(QStringLiteral("702/stat"),
+              QByteArray("702 (other-worker) S 1 702 702 0 -1 4194304 "
+                         "10 0 0 0 10 10 0 0 20 0 1 0 3001 100000 "
+                         "128 0 0\n"));
+    writeFile(QStringLiteral("703/stat"),
+              QByteArray("703 (z-tail) S 1 703 703 0 -1 4194304 "
+                         "10 0 0 0 10 10 0 0 20 0 1 0 3002 100000 "
+                         "64 0 0\n"));
+
+    ProcessMonitor pm;
+    pm.stop();
+    pm.setSortMode(ProcessMonitor::SortByMemory);
+    pm.setListLimit(2);
+    pm.refresh();
+
+    // Without search, only top 2 by memory are shown (123 and 456).
+    QCOMPARE(pm.processCount(), 5);
+    QCOMPARE(pm.matchedProcessCount(), 5);
+    QCOMPARE(pm.displayedProcessCount(), 2);
+
+    // Search by name finds PID 701 even though it was outside top 2!
+    pm.setSearchText(QStringLiteral("needle"));
+    QCOMPARE(pm.matchedProcessCount(), 1);
+    QCOMPARE(pm.displayedProcessCount(), 1);
+    QCOMPARE(pm.filteredProcesses()
+                 .first()
+                 .toMap()
+                 .value(QStringLiteral("pid"))
+                 .toInt(),
+             701);
+
+    // Search by PID finds PID 703 even though it was outside top 2!
+    pm.setSearchText(QStringLiteral("703"));
+    QCOMPARE(pm.matchedProcessCount(), 1);
+    QCOMPARE(pm.displayedProcessCount(), 1);
+    QCOMPARE(pm.filteredProcesses()
+                 .first()
+                 .toMap()
+                 .value(QStringLiteral("name"))
+                 .toString(),
+             QStringLiteral("z-tail"));
+  }
+
+  void testPersistentSelectionSurvivesResort() {
+    ProcessMonitor pm;
+    pm.stop();
+    pm.setSortMode(ProcessMonitor::SortByCpu);
+    pm.refresh();
+
+    // Select PID 456 (startTimeTicks = 2000).
+    pm.selectProcess(456, 2000);
+    QVERIFY(pm.hasSelection());
+    QCOMPARE(pm.selectedPid(), 456);
+    QCOMPARE(pm.selectedStartTimeTicks(), 2000LL);
+
+    // Now bump total ticks and give PID 456 a huge CPU delta so it moves to
+    // the top of the CPU-sorted list.
+    writeFile(QStringLiteral("stat"),
+              QByteArray("cpu  2000 200 300 400 100 0 50 0 0 0\n"));
+    writeFile(QStringLiteral("456/stat"),
+              QByteArray("456 (fixture-b) R 123 456 456 0 -1 4194304 "
+                         "50 0 0 0 460 140 0 0 20 0 2 0 2000 2000000 "
+                         "4096 0 0\n"));
+    QTest::qWait(5);
+    pm.refresh();
+
+    // Verify 456 moved to row 0 AND selection is preserved.
+    QCOMPARE(pm.filteredProcesses()
+                 .first()
+                 .toMap()
+                 .value(QStringLiteral("pid"))
+                 .toInt(),
+             456);
+    QVERIFY(pm.hasSelection());
+    QCOMPARE(pm.selectedPid(), 456);
+    QCOMPARE(pm.selectedStartTimeTicks(), 2000LL);
+    QCOMPARE(pm.selectedProcess().value(QStringLiteral("name")).toString(),
+             QStringLiteral("fixture-b"));
+  }
+
+  void testSelectionClearsOnExitAndPidReuse() {
+    ProcessMonitor pm;
+    pm.stop();
+    pm.refresh();
+
+    // 1. Exit case: remove /proc/456 -> selection must clear.
+    pm.selectProcess(456, 2000);
+    QVERIFY(pm.hasSelection());
+    QVERIFY(
+        QDir(m_procDir.filePath(QStringLiteral("456"))).removeRecursively());
+    pm.refresh();
+    QVERIFY(!pm.hasSelection());
+    QCOMPARE(pm.selectedPid(), -1);
+    QCOMPARE(pm.selectedStartTimeTicks(), 0LL);
+
+    // 2. PID reuse case: select PID 123 (start=1000), then reuse PID 123 with
+    //    a different startTimeTicks=9999 -> old selection must clear and NOT
+    //    auto-select the new process.
+    pm.selectProcess(123, 1000);
+    QVERIFY(pm.hasSelection());
+    writeFile(QStringLiteral("123/stat"),
+              QByteArray("123 (reused-proc) S 1 123 123 0 -1 4194304 "
+                         "100 0 0 0 10 10 0 0 20 0 1 0 9999 1000000 "
+                         "4096 0 0\n"));
+    pm.refresh();
+    QVERIFY(!pm.hasSelection());
+    QCOMPARE(pm.selectedPid(), -1);
+    QCOMPARE(pm.selectedStartTimeTicks(), 0LL);
+  }
+
+  void testAsyncServiceLookupAndStaleResponseIgnored() {
+    MockPidSystemdProvider provider;
+    ProcessMonitor pm;
+    pm.stop();
+    pm.attachSystemdProvider(&provider);
+    pm.refresh();
+
+    // Select process 123 -> lookup #1 started.
+    pm.selectProcess(123, 1000);
+    QCOMPARE(pm.selectedServiceState(), QStringLiteral("loading"));
+    QCOMPARE(provider.lookupCount, 1);
+    const quint64 req1 = provider.lastRequestId;
+
+    // Rapidly switch to process 456 -> lookup #2 started.
+    pm.selectProcess(456, 2000);
+    QCOMPARE(pm.selectedServiceState(), QStringLiteral("loading"));
+    QCOMPARE(provider.lookupCount, 2);
+    const quint64 req2 = provider.lastRequestId;
+    QVERIFY(req2 > req1);
+
+    // Deliver stale response for req1 (PID 123) -> MUST be ignored!
+    RoControl::ProcessServiceResult staleRes;
+    staleRes.pid = 123;
+    staleRes.status = RoControl::ProcessServiceLookupStatus::Found;
+    staleRes.serviceId = RoControl::ServiceId{RoControl::ServiceScope::System,
+                                              QStringLiteral("stale.service")};
+    staleRes.unitName = QStringLiteral("stale.service");
+    provider.deliver(req1, staleRes);
+
+    QCOMPARE(pm.selectedServiceState(), QStringLiteral("loading"));
+    QVERIFY(pm.selectedServiceId().isEmpty());
+
+    // Deliver fresh response for req2 (PID 456) -> applied!
+    RoControl::ProcessServiceResult freshRes;
+    freshRes.pid = 456;
+    freshRes.status = RoControl::ProcessServiceLookupStatus::Found;
+    freshRes.serviceId = RoControl::ServiceId{
+        RoControl::ServiceScope::User, QStringLiteral("pipewire.service")};
+    freshRes.unitName = QStringLiteral("pipewire.service");
+    provider.deliver(req2, freshRes);
+
+    QCOMPARE(pm.selectedServiceState(), QStringLiteral("found"));
+    QCOMPARE(pm.selectedServiceId(), QStringLiteral("user:pipewire.service"));
+    QCOMPARE(pm.selectedServiceScope(), QStringLiteral("user"));
+    QCOMPARE(pm.selectedServiceName(), QStringLiteral("pipewire.service"));
+
+    // Select 123 again, then simulate PID reuse BEFORE response arrives ->
+    // response must be rejected and selection cleared.
+    pm.selectProcess(123, 1000);
+    const quint64 req3 = provider.lastRequestId;
+    writeFile(QStringLiteral("123/stat"),
+              QByteArray("123 (reused) S 1 123 123 0 -1 4194304 "
+                         "10 0 0 0 10 10 0 0 20 0 1 0 8888 1000000 "
+                         "4096 0 0\n"));
+    provider.deliver(req3, staleRes);
+    QVERIFY(!pm.hasSelection());
+    QCOMPARE(pm.selectedServiceState(), QStringLiteral("idle"));
+    QVERIFY(pm.selectedServiceId().isEmpty());
+  }
+
+  void testVerifiedKillAndReniceFakeProcValidation() {
+    ProcessMonitor pm;
+    pm.stop();
+    pm.refresh();
+
+    // Non-existent PID -> process_exited
+    const QVariantMap exitedKill =
+        pm.killProcessVerified(999999, 1000, SIGTERM);
+    QVERIFY(!exitedKill.value(QStringLiteral("ok")).toBool());
+    QCOMPARE(exitedKill.value(QStringLiteral("status")).toString(),
+             QStringLiteral("process_exited"));
+
+    // Identity mismatch (PID 123 has startTimeTicks 1000, not 5555)
+    const QVariantMap mismatchKill = pm.killProcessVerified(123, 5555, SIGTERM);
+    QVERIFY(!mismatchKill.value(QStringLiteral("ok")).toBool());
+    QCOMPARE(mismatchKill.value(QStringLiteral("status")).toString(),
+             QStringLiteral("identity_mismatch"));
+
+    // Renice exited & mismatch
+    const QVariantMap exitedRenice =
+        pm.setProcessPriorityVerified(999999, 1000, 5);
+    QCOMPARE(exitedRenice.value(QStringLiteral("status")).toString(),
+             QStringLiteral("process_exited"));
+
+    const QVariantMap mismatchRenice =
+        pm.setProcessPriorityVerified(123, 5555, 5);
+    QCOMPARE(mismatchRenice.value(QStringLiteral("status")).toString(),
+             QStringLiteral("identity_mismatch"));
+  }
+
+  void testVerifiedKillAndReniceRealProcessWithPidfd() {
+    // Temporarily switch to real /proc to test real pidfd_open +
+    // pidfd_send_signal + setpriority on a disposable child process.
+    qunsetenv("RO_CONTROL_PROC_PATH");
+
+    QProcess child;
+    child.start(QStringLiteral("/bin/sleep"), {QStringLiteral("30")});
+    QVERIFY(child.waitForStarted(3000));
+    const int childPid = static_cast<int>(child.processId());
+    QVERIFY(childPid > 0);
+
+    ProcessMonitor pm;
+    pm.stop();
+    pm.refresh();
+
+    qint64 childStartTicks = 0;
+    qint64 pid1StartTicks = 0;
+    for (const QVariant &entry : pm.allProcesses()) {
+      const QVariantMap map = entry.toMap();
+      const int pid = map.value(QStringLiteral("pid")).toInt();
+      if (pid == childPid) {
+        childStartTicks =
+            map.value(QStringLiteral("startTimeTicks")).toLongLong();
+      } else if (pid == 1) {
+        pid1StartTicks =
+            map.value(QStringLiteral("startTimeTicks")).toLongLong();
+      }
+    }
+    QVERIFY(childStartTicks > 0);
+
+    // 1. Wrong startTimeTicks -> identity_mismatch, child remains alive!
+    const QVariantMap badKill =
+        pm.killProcessVerified(childPid, childStartTicks + 42, SIGTERM);
+    QVERIFY(!badKill.value(QStringLiteral("ok")).toBool());
+    QCOMPARE(badKill.value(QStringLiteral("status")).toString(),
+             QStringLiteral("identity_mismatch"));
+    QCOMPARE(child.state(), QProcess::Running);
+
+    // 2. Renice with wrong startTimeTicks -> identity_mismatch.
+    const QVariantMap badRenice =
+        pm.setProcessPriorityVerified(childPid, childStartTicks + 42, 5);
+    QVERIFY(!badRenice.value(QStringLiteral("ok")).toBool());
+    QCOMPARE(badRenice.value(QStringLiteral("status")).toString(),
+             QStringLiteral("identity_mismatch"));
+
+    // 3. Valid renice to higher nice (+5) succeeds on own child.
+    const QVariantMap okRenice =
+        pm.setProcessPriorityVerified(childPid, childStartTicks, 5);
+    QVERIFY(okRenice.value(QStringLiteral("ok")).toBool());
+    QCOMPARE(okRenice.value(QStringLiteral("status")).toString(),
+             QStringLiteral("success"));
+
+    // 4. Permission denied checks when running as non-root.
+    if (geteuid() != 0) {
+      const QVariantMap deniedRenice =
+          pm.setProcessPriorityVerified(childPid, childStartTicks, -5);
+      QVERIFY(!deniedRenice.value(QStringLiteral("ok")).toBool());
+      QCOMPARE(deniedRenice.value(QStringLiteral("status")).toString(),
+               QStringLiteral("permission_denied"));
+
+      if (pid1StartTicks > 0) {
+        const QVariantMap deniedKill =
+            pm.killProcessVerified(1, pid1StartTicks, SIGTERM);
+        QVERIFY(!deniedKill.value(QStringLiteral("ok")).toBool());
+        QCOMPARE(deniedKill.value(QStringLiteral("status")).toString(),
+                 QStringLiteral("permission_denied"));
+      }
+    }
+
+    // 5. Valid verified kill via pidfd terminates child cleanly.
+    const QVariantMap okKill =
+        pm.killProcessVerified(childPid, childStartTicks, SIGTERM);
+    QVERIFY(okKill.value(QStringLiteral("ok")).toBool());
+    QCOMPARE(okKill.value(QStringLiteral("status")).toString(),
+             QStringLiteral("success"));
+    QVERIFY(okKill.value(QStringLiteral("usedPidfd")).toBool());
+    QVERIFY(child.waitForFinished(3000));
+
+    // 6. Calling killProcessVerified again after exit -> process_exited.
+    const QVariantMap afterExit =
+        pm.killProcessVerified(childPid, childStartTicks, SIGTERM);
+    QVERIFY(!afterExit.value(QStringLiteral("ok")).toBool());
+    QCOMPARE(afterExit.value(QStringLiteral("status")).toString(),
+             QStringLiteral("process_exited"));
+
+    // Restore fake proc path for any subsequent tests.
+    qputenv("RO_CONTROL_PROC_PATH", m_procDir.path().toLocal8Bit());
   }
 
 private:

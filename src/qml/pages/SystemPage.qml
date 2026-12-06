@@ -13,6 +13,7 @@ Item {
     property var ramMonitor: null
     property var nvidiaDetector: null
     property var powerController: null
+    property var deviceManagement: null
 
     property var theme: fallbackTheme
     property bool darkMode: false
@@ -67,6 +68,14 @@ Item {
         if (page.nvidiaDetector && page.nvidiaDetector.secureBootKnown)
             items.push(page.nvidiaDetector.secureBootEnabled ? qsTr("Secure Boot: On") : qsTr("Secure Boot: Off"));
         return items.length > 0 ? items.join(" • ") : qsTr("Live system information");
+    }
+
+    function selinuxLabel() {
+        if (page.systemInfo && page.systemInfo.selinuxMode === "enforcing")
+            return qsTr("Enforcing");
+        if (page.systemInfo && page.systemInfo.selinuxMode === "permissive")
+            return qsTr("Permissive");
+        return qsTr("Unavailable");
     }
 
     function platformSecuritySummary() {
@@ -140,7 +149,8 @@ Item {
                     { label: qsTr("Linux Kernel"), value: page.systemInfo ? page.systemInfo.kernelVersion : "", icon: "⚙️" },
                     { label: qsTr("Desktop Environment"), value: page.systemInfo ? page.systemInfo.desktopEnvironment : "", icon: "🖥️" },
                     { label: qsTr("Display Server / Session"), value: (page.nvidiaDetector && page.nvidiaDetector.sessionType) ? page.nvidiaDetector.sessionType.toUpperCase() : "", icon: "🪟" },
-                    { label: qsTr("Platform Security"), value: page.platformSecuritySummary(), icon: "🛡️" }
+                    { label: qsTr("Platform Security"), value: page.platformSecuritySummary(), icon: "🛡️" },
+                    { label: qsTr("SELinux"), value: page.selinuxLabel(), icon: "🛡️" }
                 ]
             },
             {
@@ -255,6 +265,402 @@ Item {
         onTriggered: page.actionFeedback = ""
     }
 
+    Dialog {
+        id: desktopDialog
+        title: qsTr("Desktop Controls")
+        anchors.centerIn: parent
+        width: Math.min(page.width, 640)
+        height: Math.min(page.height, 530)
+        modal: true
+        standardButtons: Dialog.Close
+
+        readonly property var snapshot: page.deviceManagement ? page.deviceManagement.desktop : ({})
+        readonly property var outputs: snapshot.sinks || []
+        readonly property var displays: snapshot.displays || []
+        readonly property var defaultOutput: outputs.find(output => output.id === snapshot.defaultSink) || ({})
+        onAboutToShow: page.deviceManagement.refreshDesktop()
+
+        ScrollView {
+            anchors.fill: parent
+            contentWidth: availableWidth
+
+            ColumnLayout {
+                width: parent.width
+                spacing: 12
+
+                Label {
+                    text: qsTr("Sound")
+                    font.weight: Font.DemiBold
+                }
+
+                Label {
+                    Layout.fillWidth: true
+                    visible: !!desktopDialog.snapshot.audioError || (!desktopDialog.snapshot.busy && desktopDialog.outputs.length === 0)
+                    text: desktopDialog.snapshot.audioError || qsTr("No audio outputs found.")
+                    textFormat: Text.PlainText
+                    wrapMode: Text.Wrap
+                }
+
+                ComboBox {
+                    id: audioOutputSelector
+                    objectName: "desktopAudioOutput"
+                    Layout.fillWidth: true
+                    visible: desktopDialog.outputs.length > 0
+                    enabled: !desktopDialog.snapshot.busy
+                    model: desktopDialog.outputs
+                    textRole: "label"
+                    currentIndex: desktopDialog.outputs.findIndex(output => output.id === desktopDialog.snapshot.defaultSink)
+                    onActivated: index => page.deviceManagement.setDesktopAudio(desktopDialog.outputs[index].id, "default", 0)
+                    Accessible.name: qsTr("Default audio output")
+                }
+
+                RowLayout {
+                    Layout.fillWidth: true
+                    visible: !!desktopDialog.defaultOutput.id
+                    enabled: !desktopDialog.snapshot.busy
+
+                    Label {
+                        text: qsTr("Volume")
+                    }
+                    Slider {
+                        id: desktopVolume
+                        objectName: "desktopVolume"
+                        Layout.fillWidth: true
+                        from: 0
+                        to: 100
+                        stepSize: 1
+                        value: desktopDialog.defaultOutput.volume || 0
+                        Accessible.name: qsTr("Output volume")
+                        enabled: desktopDialog.defaultOutput.volume !== undefined
+                    }
+                    Label { text: qsTr("%1%").arg(Math.round(desktopVolume.value)) }
+                    Button {
+                        text: qsTr("Apply")
+                        enabled: desktopVolume.enabled && Math.round(desktopVolume.value) !== desktopDialog.defaultOutput.volume
+                        onClicked: page.deviceManagement.setDesktopAudio(desktopDialog.defaultOutput.id, "volume", Math.round(desktopVolume.value))
+                    }
+                    Button {
+                        text: desktopDialog.defaultOutput.muted ? qsTr("Unmute") : qsTr("Mute")
+                        onClicked: page.deviceManagement.setDesktopAudio(desktopDialog.defaultOutput.id, "mute",
+                                                                          desktopDialog.defaultOutput.muted ? 0 : 1)
+                    }
+                }
+
+                Label {
+                    text: qsTr("Display Brightness")
+                    font.weight: Font.DemiBold
+                }
+
+                Label {
+                    Layout.fillWidth: true
+                    visible: !desktopDialog.snapshot.busy && desktopDialog.displays.length === 0
+                    text: qsTr("No hardware backlight found.")
+                    wrapMode: Text.Wrap
+                }
+
+                Repeater {
+                    model: desktopDialog.displays
+                    delegate: RowLayout {
+                        id: displayRow
+                        required property var modelData
+                        Layout.fillWidth: true
+                        enabled: !desktopDialog.snapshot.busy
+                        Label {
+                            text: displayRow.modelData.id
+                            textFormat: Text.PlainText
+                        }
+                        Slider {
+                            id: displayBrightness
+                            Layout.fillWidth: true
+                            from: displayRow.modelData.minimumPercent
+                            to: 100
+                            stepSize: 1
+                            value: displayRow.modelData.percent
+                            Accessible.name: qsTr("Brightness for %1").arg(displayRow.modelData.id)
+                        }
+                        Label { text: qsTr("%1%").arg(Math.round(displayBrightness.value)) }
+                        Button {
+                            text: qsTr("Apply")
+                            enabled: Math.round(displayBrightness.value) !== displayRow.modelData.percent
+                            onClicked: page.deviceManagement.setDesktopBrightness(displayRow.modelData.id,
+                                                                                  Math.round(displayBrightness.value))
+                        }
+                    }
+                }
+
+                Label {
+                    Layout.fillWidth: true
+                    visible: text.length > 0
+                    text: desktopDialog.snapshot.error || desktopDialog.snapshot.message || ""
+                    textFormat: Text.PlainText
+                    wrapMode: Text.Wrap
+                }
+
+                RowLayout {
+                    Button {
+                        text: qsTr("Refresh")
+                        enabled: !desktopDialog.snapshot.busy
+                        onClicked: page.deviceManagement.refreshDesktop()
+                    }
+                    BusyIndicator {
+                        running: !!desktopDialog.snapshot.busy
+                        visible: running
+                    }
+                }
+            }
+        }
+    }
+
+    Dialog {
+        id: hardwarePowerDialog
+        title: qsTr("Hardware and Power")
+        anchors.centerIn: parent
+        width: Math.min(page.width, 640)
+        height: Math.min(page.height, 520)
+        standardButtons: Dialog.Close
+        modal: true
+        readonly property var snapshot: page.deviceManagement ? page.deviceManagement.power : ({})
+        onAboutToShow: page.deviceManagement.refreshPower()
+
+        function profileLabel(profile) {
+            switch (profile) {
+            case "power-saver": return qsTr("Power Saver");
+            case "balanced": return qsTr("Balanced");
+            case "performance": return qsTr("Performance");
+            default: return profile || qsTr("Unavailable");
+            }
+        }
+
+        ColumnLayout {
+            anchors.fill: parent
+            Label {
+                Layout.fillWidth: true
+                text: qsTr("Power source: %1").arg(page.systemInfo ? page.systemInfo.powerSource : qsTr("Unknown"))
+                wrapMode: Text.Wrap
+            }
+            Label {
+                Layout.fillWidth: true
+                text: qsTr("System power profile: %1").arg(hardwarePowerDialog.profileLabel(hardwarePowerDialog.snapshot.activeProfile))
+                wrapMode: Text.Wrap
+            }
+            Flow {
+                Layout.fillWidth: true
+                spacing: 6
+                Repeater {
+                    model: hardwarePowerDialog.snapshot.profiles || []
+                    Button {
+                        required property string modelData
+                        text: hardwarePowerDialog.profileLabel(modelData)
+                        enabled: !hardwarePowerDialog.snapshot.busy &&
+                                 modelData !== hardwarePowerDialog.snapshot.activeProfile
+                        onClicked: page.deviceManagement.setPowerProfile(modelData)
+                    }
+                }
+            }
+            Label {
+                Layout.fillWidth: true
+                visible: text.length > 0
+                text: hardwarePowerDialog.snapshot.error || hardwarePowerDialog.snapshot.message ||
+                      (hardwarePowerDialog.snapshot.degraded
+                       ? qsTr("Performance is limited: %1").arg(hardwarePowerDialog.snapshot.degraded) : "")
+                textFormat: Text.PlainText
+                wrapMode: Text.Wrap
+            }
+            ListView {
+                id: batteriesView
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                clip: true
+                spacing: 8
+                model: hardwarePowerDialog.snapshot.batteries || []
+                ScrollBar.vertical: ScrollBar {}
+                delegate: ColumnLayout {
+                    id: battery
+                    required property var modelData
+                    width: ListView.view.width
+                    Label {
+                        Layout.fillWidth: true
+                        text: battery.modelData.model || battery.modelData.name
+                        textFormat: Text.PlainText
+                    }
+                    Label {
+                        Layout.fillWidth: true
+                        wrapMode: Text.Wrap
+                        textFormat: Text.PlainText
+                        text: {
+                            const data = battery.modelData;
+                            const status = {
+                                Charging: qsTr("Charging"), Discharging: qsTr("Discharging"),
+                                Full: qsTr("Full"), "Not charging": qsTr("Not charging")
+                            };
+                            const fields = [status[data.status] || qsTr("Battery state unavailable")];
+                            if (data.percent !== undefined)
+                                fields.push(qsTr("Charge: %1%").arg(data.percent));
+                            if (data.healthPercent !== undefined)
+                                fields.push(qsTr("Capacity health: %1%").arg(Number(data.healthPercent).toFixed(1)));
+                            if (data.cycles !== undefined)
+                                fields.push(qsTr("Cycles: %1").arg(data.cycles));
+                            if (data.microwatts !== undefined)
+                                fields.push(qsTr("Power: %1 W").arg((data.microwatts / 1000000).toFixed(1)));
+                            return fields.join("  •  ");
+                        }
+                    }
+                }
+                Label {
+                    anchors.centerIn: parent
+                    visible: !hardwarePowerDialog.snapshot.busy && batteriesView.count === 0
+                    text: qsTr("No battery detected.")
+                }
+            }
+            Label {
+                Layout.fillWidth: true
+                text: qsTr("Hardware temperature sensors")
+                visible: sensorsView.count > 0
+            }
+            ListView {
+                id: sensorsView
+                Layout.fillWidth: true
+                Layout.preferredHeight: count > 0 ? Math.min(contentHeight, 150) : 0
+                visible: count > 0
+                clip: true
+                model: hardwarePowerDialog.snapshot.sensors || []
+                ScrollBar.vertical: ScrollBar {}
+                delegate: Label {
+                    required property var modelData
+                    width: ListView.view.width
+                    elide: Text.ElideRight
+                    textFormat: Text.PlainText
+                    text: "%1  •  %2  •  %3 °C".arg(modelData.chip).arg(modelData.label)
+                        .arg(Number(modelData.celsius).toFixed(1))
+                }
+            }
+            RowLayout {
+                Button {
+                    text: qsTr("Refresh")
+                    enabled: !hardwarePowerDialog.snapshot.busy
+                    onClicked: {
+                        page.systemInfo.refresh();
+                        page.deviceManagement.refreshPower();
+                    }
+                }
+                BusyIndicator {
+                    running: !!hardwarePowerDialog.snapshot.busy
+                    visible: running
+                }
+            }
+        }
+    }
+
+    Dialog {
+        id: upgradePreviewDialog
+        title: qsTr("Update Transaction Preview")
+        anchors.centerIn: parent
+        width: Math.min(page.width, 760)
+        height: Math.min(page.height, 580)
+        standardButtons: Dialog.Close
+        modal: true
+        readonly property var snapshot: page.systemInfo ? page.systemInfo.upgradePreview : ({})
+
+        ColumnLayout {
+            anchors.fill: parent
+            Label {
+                Layout.fillWidth: true
+                wrapMode: Text.Wrap
+                text: upgradePreviewDialog.snapshot.state === "loading"
+                    ? qsTr("Resolving the transaction with DNF5…")
+                    : qsTr("The preview declines the DNF5 confirmation. No packages are applied.")
+            }
+            ScrollView {
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                TextArea {
+                    readOnly: true
+                    selectByMouse: true
+                    wrapMode: TextEdit.Wrap
+                    textFormat: TextEdit.PlainText
+                    text: [upgradePreviewDialog.snapshot.output || "",
+                           upgradePreviewDialog.snapshot.error || ""].filter(line => line.length > 0).join("\n\n")
+                }
+            }
+        }
+    }
+
+    Dialog {
+        id: updatesDialog
+        title: qsTr("System Updates")
+        anchors.centerIn: parent
+        width: Math.min(page.width, 640)
+        height: Math.min(page.height, 520)
+        standardButtons: Dialog.Close
+        modal: true
+
+        readonly property var snapshot: page.systemInfo ? page.systemInfo.updates : ({})
+        readonly property var packages: snapshot.packages || []
+
+        ColumnLayout {
+            anchors.fill: parent
+            Label {
+                Layout.fillWidth: true
+                wrapMode: Text.Wrap
+                text: {
+                    switch (updatesDialog.snapshot.state) {
+                    case "loading": return updatesDialog.snapshot.source === "repository"
+                        ? qsTr("Refreshing package repository metadata…") : qsTr("Reading the local DNF5 cache…");
+                    case "ready": return updatesDialog.snapshot.source === "repository"
+                        ? qsTr("Update candidates from refreshed repositories: %1").arg(updatesDialog.packages.length)
+                        : qsTr("Update candidates in the local cache: %1").arg(updatesDialog.packages.length);
+                    case "partial": return qsTr("Results may be incomplete (%1 candidates).").arg(updatesDialog.packages.length);
+                    case "unsupported": return qsTr("DNF5 is unavailable.");
+                    case "invalid_response": return qsTr("The package cache returned an unreadable result.");
+                    default: return updatesDialog.snapshot.source === "repository"
+                        ? qsTr("Could not refresh package repositories.") : qsTr("The local package cache is unavailable.");
+                    }
+                }
+            }
+            Label {
+                Layout.fillWidth: true
+                visible: !!updatesDialog.snapshot.error
+                text: updatesDialog.snapshot.error || ""
+                textFormat: Text.PlainText
+                wrapMode: Text.Wrap
+                maximumLineCount: 4
+                elide: Text.ElideRight
+            }
+            ListView {
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                clip: true
+                model: updatesDialog.packages
+                ScrollBar.vertical: ScrollBar {}
+                delegate: ItemDelegate {
+                    required property var modelData
+                    width: ListView.view.width
+                    text: "%1.%2  %3".arg(modelData.name).arg(modelData.architecture).arg(modelData.version)
+                }
+            }
+            RowLayout {
+                enabled: page.systemInfo !== null && updatesDialog.snapshot.state !== "loading"
+                Button {
+                    text: qsTr("Read Cache")
+                    onClicked: page.systemInfo.checkUpdates(false)
+                }
+                Button {
+                    text: qsTr("Refresh Repositories")
+                    onClicked: page.systemInfo.checkUpdates(true)
+                }
+                Button {
+                    text: qsTr("Preview Transaction")
+                    enabled: page.systemInfo && page.systemInfo.upgradePreview.state !== "loading"
+                    onClicked: {
+                        page.systemInfo.previewUpgrade(false);
+                        updatesDialog.close();
+                        upgradePreviewDialog.open();
+                    }
+                }
+            }
+        }
+    }
+
     ScrollView {
         id: pageScroll
         anchors.fill: parent
@@ -269,6 +675,24 @@ Item {
                 RowLayout { anchors.fill: parent; anchors.margins: Style.RoTokens.spaceMd; spacing: Style.RoTokens.spaceMd
                     Label { text: qsTr("System health"); color: page.textColor; font.weight: Font.DemiBold }
                     Label { Layout.fillWidth: true; text: page.systemHealthSummary(); color: page.softTextColor; elide: Text.ElideRight }
+                    Button {
+                        visible: page.deviceManagement !== null
+                        text: qsTr("Desktop Controls")
+                        onClicked: desktopDialog.open()
+                    }
+                    Button {
+                        visible: page.deviceManagement !== null
+                        text: qsTr("Hardware and Power")
+                        onClicked: hardwarePowerDialog.open()
+                    }
+                    Button {
+                        text: qsTr("Updates")
+                        enabled: page.systemInfo !== null
+                        onClicked: {
+                            page.systemInfo.checkUpdates(false);
+                            updatesDialog.open();
+                        }
+                    }
                     Button {
                         text: page.refreshBusy ? qsTr("Refreshing…") : qsTr("Refresh")
                         enabled: !page.refreshBusy

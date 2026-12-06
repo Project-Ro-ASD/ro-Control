@@ -13,6 +13,7 @@
 #include <memory>
 #include <thread>
 
+#include "monitor/devicemanagement.h"
 #include "nvidia/installer.h"
 #include "system/capabilityprobe.h"
 #include "system/commandrunner.h"
@@ -29,12 +30,376 @@ QTemporaryDir createExecutableTempDir() {
   return QTemporaryDir(basePath);
 }
 
+bool writeCommandFixture(const QString &path, const QByteArray &contents) {
+  QFile file(path);
+  return file.open(QIODevice::WriteOnly) &&
+         file.write(contents) == contents.size() &&
+         file.setPermissions(QFileDevice::ReadOwner | QFileDevice::WriteOwner |
+                             QFileDevice::ExeOwner);
+}
+
+class CommandOverride {
+public:
+  CommandOverride(const char *name, const QString &path)
+      : m_name(name), m_previous(qgetenv(name)) {
+    qputenv(name, QFile::encodeName(path));
+  }
+  ~CommandOverride() {
+    if (m_previous.isNull())
+      qunsetenv(m_name);
+    else
+      qputenv(m_name, m_previous);
+  }
+
+private:
+  const char *m_name;
+  QByteArray m_previous;
+};
+
 } // namespace
 
 class TestSystemIntegration : public QObject {
   Q_OBJECT
 
 private slots:
+  void storageOperationsRevalidateAndConfirmState() {
+    const auto fixture = createExecutableTempDir();
+    QVERIFY(fixture.isValid());
+    const auto list = fixture.filePath(QStringLiteral("lsblk"));
+    const auto udisks = fixture.filePath(QStringLiteral("udisksctl"));
+    const auto smart = fixture.filePath(QStringLiteral("smartctl"));
+    QVERIFY(writeCommandFixture(list, R"sh(#!/bin/sh
+cd "$(dirname "$0")" || exit 1
+mounts='[]'
+test ! -f mounted || mounts='["/run/media/test/USB"]'
+if [ -f removed ]; then
+  printf '%s\n' '{"blockdevices":[]}'
+  exit 0
+fi
+printf '%s\n' '{"blockdevices":[{"name":"internal","path":"/dev/internal","type":"disk","tran":"usb","children":[{"path":"/dev/internal1","type":"part","fstype":"ext4","mountpoints":["/"],"maj:min":"8:1"}]},{"name":"usb","path":"/dev/usb","type":"disk","tran":"usb","children":[{"path":"/dev/usb1","type":"part","fstype":"ext4","uuid":"usb-fs","maj:min":"8:2","mountpoints":'"$mounts"'}]}]}'
+)sh"));
+    QVERIFY(writeCommandFixture(udisks, R"sh(#!/bin/sh
+cd "$(dirname "$0")" || exit 1
+test "$2" = --block-device || exit 1
+case "$1:$3" in
+  mount:/dev/usb1) touch mounted ;;
+  unmount:/dev/usb1) rm mounted ;;
+  power-off:/dev/usb)
+    test ! -f mounted || exit 1
+    touch removed
+    ;;
+  *) exit 1 ;;
+esac
+)sh"));
+    QVERIFY(writeCommandFixture(smart, R"sh(#!/bin/sh
+test "$3" = /dev/usb || exit 1
+printf '%s\n' '{"smart_status":{"passed":true},"temperature":{"current":32}}'
+)sh"));
+    const CommandOverride listOverride("RO_CONTROL_COMMAND_LSBLK", list);
+    const CommandOverride disksOverride("RO_CONTROL_COMMAND_UDISKSCTL", udisks);
+    const CommandOverride smartOverride("RO_CONTROL_COMMAND_SMARTCTL", smart);
+    DeviceManagement manager;
+    const auto busy = [&] {
+      return manager.storage().value(QStringLiteral("busy")).toBool();
+    };
+    manager.refreshStorage();
+    QTRY_VERIFY(!busy());
+    const auto rows = manager.storage().value(QStringLiteral("rows")).toList();
+    QCOMPARE(rows.size(), 4);
+    const auto internal = rows.at(1).toMap();
+    const auto external = rows.at(3).toMap();
+    const auto id = external.value(QStringLiteral("id")).toString();
+    QVERIFY(!internal.value(QStringLiteral("mountable")).toBool());
+    QVERIFY(external.value(QStringLiteral("mountable")).toBool());
+
+    manager.storageAction(internal.value(QStringLiteral("id")).toString(),
+                          QStringLiteral("unmount"));
+    QTRY_VERIFY(!busy());
+    QVERIFY(manager.storage().contains(QStringLiteral("error")));
+
+    manager.storageAction(id, QStringLiteral("smart"));
+    QTRY_VERIFY(!busy());
+    QVERIFY(manager.storage()
+                .value(QStringLiteral("message"))
+                .toString()
+                .contains(QStringLiteral("32")));
+
+    manager.storageAction(id, QStringLiteral("mount"));
+    QTRY_VERIFY(!busy());
+    QVERIFY(manager.storage().contains(QStringLiteral("message")));
+    QVERIFY(QFile::exists(fixture.filePath(QStringLiteral("mounted"))));
+
+    const auto drive = rows.at(2).toMap();
+    const auto driveId = drive.value(QStringLiteral("id")).toString();
+    manager.storageAction(driveId, QStringLiteral("power-off"));
+    QTRY_VERIFY(!busy());
+    QVERIFY(manager.storage().contains(QStringLiteral("error")));
+    QVERIFY(!QFile::exists(fixture.filePath(QStringLiteral("removed"))));
+
+    manager.storageAction(id, QStringLiteral("unmount"));
+    QTRY_VERIFY(!busy());
+    QVERIFY(manager.storage().contains(QStringLiteral("message")));
+    QVERIFY(!QFile::exists(fixture.filePath(QStringLiteral("mounted"))));
+
+    manager.storageAction(driveId, QStringLiteral("power-off"));
+    QTRY_VERIFY(!busy());
+    QVERIFY(manager.storage().contains(QStringLiteral("message")));
+    QVERIFY(QFile::exists(fixture.filePath(QStringLiteral("removed"))));
+  }
+
+  void powerSnapshotReadsBatteryAndHardwareSensors() {
+    const auto fixture = createExecutableTempDir();
+    QVERIFY(fixture.isValid());
+    const auto write = [&fixture](const QString &path,
+                                  const QByteArray &value) {
+      QFile file(fixture.filePath(path));
+      return file.open(QIODevice::WriteOnly) &&
+             file.write(value) == value.size();
+    };
+    QVERIFY(QDir(fixture.path()).mkpath(QStringLiteral("power/BAT0")));
+    QVERIFY(QDir(fixture.path()).mkpath(QStringLiteral("sensors/hwmon0")));
+    QVERIFY(write(QStringLiteral("power/BAT0/type"), "Battery"));
+    QVERIFY(write(QStringLiteral("power/BAT0/capacity"), "76"));
+    QVERIFY(write(QStringLiteral("power/BAT0/energy_full"), "48000000"));
+    QVERIFY(write(QStringLiteral("power/BAT0/energy_full_design"), "60000000"));
+    QVERIFY(write(QStringLiteral("sensors/hwmon0/name"), "test-chip"));
+    QVERIFY(write(QStringLiteral("sensors/hwmon0/temp1_input"), "42500"));
+    QVERIFY(write(QStringLiteral("sensors/hwmon0/temp2_input"), "invalid"));
+    const CommandOverride batteryRoot(
+        "RO_CONTROL_POWER_SUPPLY_ROOT",
+        fixture.filePath(QStringLiteral("power")));
+    const CommandOverride sensorRoot(
+        "RO_CONTROL_HARDWARE_SENSORS_ROOT",
+        fixture.filePath(QStringLiteral("sensors")));
+    DeviceManagement manager;
+    manager.refreshPower();
+    QTRY_VERIFY_WITH_TIMEOUT(
+        !manager.power().value(QStringLiteral("busy")).toBool(), 12000);
+    const auto batteries =
+        manager.power().value(QStringLiteral("batteries")).toList();
+    QCOMPARE(batteries.size(), 1);
+    QCOMPARE(batteries.first().toMap().value(QStringLiteral("percent")).toInt(),
+             76);
+    QCOMPARE(batteries.first()
+                 .toMap()
+                 .value(QStringLiteral("healthPercent"))
+                 .toDouble(),
+             80.0);
+    const auto sensors =
+        manager.power().value(QStringLiteral("sensors")).toList();
+    QCOMPARE(sensors.size(), 1);
+    QCOMPARE(
+        sensors.first().toMap().value(QStringLiteral("celsius")).toDouble(),
+        42.5);
+    const QString profile =
+        manager.power().value(QStringLiteral("activeProfile")).toString();
+    if (!profile.isEmpty())
+      QVERIFY(manager.power()
+                  .value(QStringLiteral("profiles"))
+                  .toList()
+                  .contains(profile));
+  }
+
+  void powerProfilesRejectUnsupportedSelection() {
+    DeviceManagement manager;
+    manager.setPowerProfile(QStringLiteral("invalid-profile"));
+    QTRY_VERIFY_WITH_TIMEOUT(
+        !manager.power().value(QStringLiteral("busy")).toBool(), 12000);
+    QVERIFY(manager.power().contains(QStringLiteral("error")));
+    QVERIFY(!manager.power().contains(QStringLiteral("message")));
+  }
+
+  void powerProfilesVerifyWritesOnIsolatedBus() {
+    if (qEnvironmentVariableIsEmpty("RO_CONTROL_TEST_POWER_WRITES") ||
+        qEnvironmentVariableIsEmpty("DBUS_SYSTEM_BUS_ADDRESS") ||
+        qEnvironmentVariable("DBUS_SYSTEM_BUS_ADDRESS") !=
+            qEnvironmentVariable("DBUS_SESSION_BUS_ADDRESS"))
+      QSKIP("Requires an isolated mock PowerProfiles service.");
+
+    DeviceManagement manager;
+    const auto busy = [&] {
+      return manager.power().value(QStringLiteral("busy")).toBool();
+    };
+    manager.refreshPower();
+    QTRY_VERIFY_WITH_TIMEOUT(!busy(), 12000);
+    QCOMPARE(manager.power().value(QStringLiteral("activeProfile")).toString(),
+             QStringLiteral("balanced"));
+    manager.setPowerProfile(QStringLiteral("power-saver"));
+    QTRY_VERIFY_WITH_TIMEOUT(!busy(), 12000);
+    QVERIFY(manager.power().contains(QStringLiteral("message")));
+    QCOMPARE(manager.power().value(QStringLiteral("activeProfile")).toString(),
+             QStringLiteral("power-saver"));
+  }
+
+  void desktopAudioWritesAreVerified() {
+    const auto fixture = createExecutableTempDir();
+    QVERIFY(fixture.isValid());
+    const auto pactl = fixture.filePath(QStringLiteral("pactl"));
+    QVERIFY(writeCommandFixture(pactl, R"sh(#!/bin/sh
+cd "$(dirname "$0")" || exit 1
+case "$1" in
+  --format=json)
+    test "$2" = list && test "$3" = sinks || exit 1
+    volume=32768
+    mute=false
+    test ! -f lower || volume=16384
+    test ! -f muted || mute=true
+    printf '[{"name":"analog","description":"Speakers","mute":%s,"volume":{"left":{"value":%s}}},{"name":"hdmi","description":"HDMI","mute":false,"volume":{"left":{"value":65536}}}]\n' "$mute" "$volume"
+    ;;
+  get-default-sink)
+    if [ -f hdmi ]; then printf '%s\n' hdmi; else printf '%s\n' analog; fi
+    ;;
+  set-sink-volume)
+    test "$2:$3" = analog:25% && touch lower
+    ;;
+  set-sink-mute)
+    test "$2:$3" = analog:1 && touch muted
+    ;;
+  set-default-sink)
+    test "$2" = hdmi && touch hdmi
+    ;;
+  *) exit 1 ;;
+esac
+)sh"));
+    const CommandOverride audio("RO_CONTROL_COMMAND_PACTL", pactl);
+    DeviceManagement manager;
+    const auto busy = [&] {
+      return manager.desktop().value(QStringLiteral("busy")).toBool();
+    };
+    manager.refreshDesktop();
+    QTRY_VERIFY(!busy());
+    QCOMPARE(manager.desktop().value(QStringLiteral("defaultSink")).toString(),
+             QStringLiteral("analog"));
+    const auto analog = [&] {
+      return manager.desktop()
+          .value(QStringLiteral("sinks"))
+          .toList()
+          .value(0)
+          .toMap();
+    };
+    QCOMPARE(analog().value(QStringLiteral("volume")).toInt(), 50);
+
+    manager.setDesktopAudio(QStringLiteral("analog"), QStringLiteral("volume"),
+                            25);
+    QTRY_VERIFY(!busy());
+    QCOMPARE(analog().value(QStringLiteral("volume")).toInt(), 25);
+    QVERIFY(manager.desktop().contains(QStringLiteral("message")));
+
+    manager.setDesktopAudio(QStringLiteral("analog"), QStringLiteral("mute"),
+                            1);
+    QTRY_VERIFY(!busy());
+    QVERIFY(analog().value(QStringLiteral("muted")).toBool());
+    QVERIFY(manager.desktop().contains(QStringLiteral("message")));
+
+    manager.setDesktopAudio(QStringLiteral("hdmi"), QStringLiteral("default"),
+                            0);
+    QTRY_VERIFY(!busy());
+    QCOMPARE(manager.desktop().value(QStringLiteral("defaultSink")).toString(),
+             QStringLiteral("hdmi"));
+    QVERIFY(manager.desktop().contains(QStringLiteral("message")));
+
+    manager.setDesktopAudio(QStringLiteral("unknown"),
+                            QStringLiteral("default"), 0);
+    QTRY_VERIFY(!busy());
+    QVERIFY(manager.desktop().contains(QStringLiteral("error")));
+  }
+
+  void desktopBrightnessVerifiesWritesOnIsolatedBus() {
+    if (qEnvironmentVariableIsEmpty("RO_CONTROL_TEST_DESKTOP_WRITES") ||
+        qEnvironmentVariableIsEmpty("DBUS_SYSTEM_BUS_ADDRESS") ||
+        qEnvironmentVariable("DBUS_SYSTEM_BUS_ADDRESS") !=
+            qEnvironmentVariable("DBUS_SESSION_BUS_ADDRESS"))
+      QSKIP("Requires an isolated mock login1 service.");
+
+    const CommandOverride audio("RO_CONTROL_COMMAND_PACTL",
+                                QStringLiteral("/usr/bin/false"));
+    DeviceManagement manager;
+    const auto busy = [&] {
+      return manager.desktop().value(QStringLiteral("busy")).toBool();
+    };
+    manager.refreshDesktop();
+    QTRY_VERIFY(!busy());
+    QCOMPARE(
+        manager.desktop().value(QStringLiteral("displays")).toList().size(), 1);
+    manager.setDesktopBrightness(QStringLiteral("test-panel"), 25);
+    QTRY_VERIFY(!busy());
+    const auto display = manager.desktop()
+                             .value(QStringLiteral("displays"))
+                             .toList()
+                             .value(0)
+                             .toMap();
+    QCOMPARE(display.value(QStringLiteral("level")).toUInt(), 30U);
+    QCOMPARE(display.value(QStringLiteral("percent")).toInt(), 25);
+    QVERIFY(manager.desktop().contains(QStringLiteral("message")));
+
+    manager.setDesktopBrightness(QStringLiteral("test-panel"), 0);
+    QTRY_VERIFY(!busy());
+    QVERIFY(manager.desktop().contains(QStringLiteral("error")));
+  }
+
+  void networkOperationsVerifyProfileState() {
+    const auto fixture = createExecutableTempDir();
+    QVERIFY(fixture.isValid());
+    const auto nmcli = fixture.filePath(QStringLiteral("nmcli"));
+    QVERIFY(writeCommandFixture(nmcli, R"sh(#!/bin/sh
+cd "$(dirname "$0")" || exit 1
+uuid=00000000-0000-0000-0000-000000000001
+if [ "$1" = --wait ]; then
+  if [ "$3" = device ]; then
+    test "$4" = wifi && test "$5" = connect && test "$6" = 00:11:22:33:44:55 || exit 1
+    touch wifi_connected
+  else
+    test "$6" = "$uuid" || exit 1
+    case "$4" in
+      up) touch connected ;;
+      down) rm connected ;;
+      *) exit 1 ;;
+    esac
+  fi
+elif [ "$5" = NAME,UUID,TYPE,DEVICE ]; then
+  device=
+  test ! -f connected || device=wlan0
+  printf 'Office\134:WiFi:%s:802-11-wireless:%s\n' "$uuid" "$device"
+else
+  active=
+  test ! -f wifi_connected || active='*'
+  printf 'Example:--:80:00\134:11\134:22\134:33\134:44\134:55:%s\n' "$active"
+fi
+)sh"));
+    const CommandOverride override("RO_CONTROL_COMMAND_NMCLI", nmcli);
+    DeviceManagement manager;
+    const auto busy = [&] {
+      return manager.network().value(QStringLiteral("busy")).toBool();
+    };
+    manager.refreshNetwork(true);
+    QTRY_VERIFY(!busy());
+    auto rows = manager.network().value(QStringLiteral("rows")).toList();
+    QCOMPARE(rows.size(), 1);
+    QCOMPARE(rows.first().toMap().value(QStringLiteral("name")).toString(),
+             QStringLiteral("Office:WiFi"));
+    QCOMPARE(manager.network().value(QStringLiteral("wifi")).toList().size(),
+             1);
+    const auto uuid =
+        rows.first().toMap().value(QStringLiteral("uuid")).toString();
+
+    manager.networkAction(uuid, true);
+    QTRY_VERIFY(!busy());
+    QVERIFY(manager.network().contains(QStringLiteral("message")));
+    rows = manager.network().value(QStringLiteral("rows")).toList();
+    QCOMPARE(rows.first().toMap().value(QStringLiteral("device")).toString(),
+             QStringLiteral("wlan0"));
+
+    manager.networkAction(uuid, false);
+    QTRY_VERIFY(!busy());
+    QVERIFY(manager.network().contains(QStringLiteral("message")));
+    QVERIFY(!QFile::exists(fixture.filePath(QStringLiteral("connected"))));
+
+    manager.connectOpenWifi(QStringLiteral("00:11:22:33:44:55"));
+    QTRY_VERIFY(!busy());
+    QVERIFY(manager.network().contains(QStringLiteral("message")));
+    QVERIFY(QFile::exists(fixture.filePath(QStringLiteral("wifi_connected"))));
+  }
+
   void init() {
     QCoreApplication::setOrganizationName(
         QStringLiteral("Project-Ro-ASD-TestSuite"));

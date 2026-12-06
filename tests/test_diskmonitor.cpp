@@ -1,4 +1,6 @@
+#include <QFile>
 #include <QSignalSpy>
+#include <QTemporaryDir>
 #include <QTest>
 
 #include "monitor/diskmonitor.h"
@@ -49,6 +51,53 @@ private slots:
       QVERIFY(map.contains(QStringLiteral("usedBytes")));
       QVERIFY(map.contains(QStringLiteral("usagePercent")));
     }
+  }
+
+  void testPartitionCountersAndMissingCapacity() {
+    QTemporaryDir workspace;
+    QVERIFY(workspace.isValid());
+    QFile mounts(workspace.filePath(QStringLiteral("mounts")));
+    QVERIFY(mounts.open(QIODevice::WriteOnly));
+    mounts.write("/dev/ro-test-nvme0n1p2 / ext4 ro,relatime 0 0\n");
+    mounts.write("/dev/ro-test-dm-3 /missing\\040mount ext4 rw 0 0\n");
+    mounts.close();
+
+    QFile counters(workspace.filePath(QStringLiteral("diskstats")));
+    QVERIFY(counters.open(QIODevice::WriteOnly));
+    counters.write("259 0 ro-test-nvme0n1 0 0 200 0 0 0 400 0 0 0 0\n");
+    counters.write("259 2 ro-test-nvme0n1p2 0 0 20 0 0 0 40 0 0 0 0\n");
+    counters.close();
+
+    const auto previousMounts = qgetenv("RO_CONTROL_MOUNTS_PATH");
+    const auto previousCounters = qgetenv("RO_CONTROL_DISKSTATS_PATH");
+    qputenv("RO_CONTROL_MOUNTS_PATH", QFile::encodeName(mounts.fileName()));
+    qputenv("RO_CONTROL_DISKSTATS_PATH",
+            QFile::encodeName(counters.fileName()));
+    DiskMonitor monitor;
+    monitor.stop();
+    const auto disks = monitor.diskStats();
+    if (previousMounts.isNull())
+      qunsetenv("RO_CONTROL_MOUNTS_PATH");
+    else
+      qputenv("RO_CONTROL_MOUNTS_PATH", previousMounts);
+    if (previousCounters.isNull())
+      qunsetenv("RO_CONTROL_DISKSTATS_PATH");
+    else
+      qputenv("RO_CONTROL_DISKSTATS_PATH", previousCounters);
+
+    QCOMPARE(disks.size(), 2);
+    const auto partition = disks.at(0).toMap();
+    QCOMPARE(partition.value(QStringLiteral("blockDevice")).toString(),
+             QStringLiteral("ro-test-nvme0n1p2"));
+    QVERIFY(partition.value(QStringLiteral("readOnlyMount")).toBool());
+    QVERIFY(partition.value(QStringLiteral("ioAvailable")).toBool());
+    QCOMPARE(partition.value(QStringLiteral("readBytes")).toULongLong(),
+             20ULL * 512);
+    const auto missing = disks.at(1).toMap();
+    QCOMPARE(missing.value(QStringLiteral("mountPoint")).toString(),
+             QStringLiteral("/missing mount"));
+    QVERIFY(!missing.value(QStringLiteral("capacityAvailable")).toBool());
+    QVERIFY(!missing.value(QStringLiteral("ioAvailable")).toBool());
   }
 
   void testAvailableSignalEmission() {

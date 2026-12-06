@@ -45,6 +45,11 @@ When launched without arguments, `ro-control` opens the graphical desktop interf
 | `ro-control disk [--json]` | Lists mounted filesystems with usage % and I/O counters |
 | `ro-control network [--json]` | Lists network interfaces with rx/tx throughput and error counters |
 | `ro-control resources [--json]` | Consolidated CPU / RAM / disk / network / process overview |
+| `ro-control services list [--scope system\|user] [--json]` | List system or user services with runtime and startup states |
+| `ro-control services status\|start\|stop\|restart UNIT.service` | Inspect or change the runtime state of a service |
+| `ro-control services enable\|disable UNIT.service` | Change and verify persistent service startup settings |
+| `ro-control updates status [--refresh] [--json]` | List DNF5 update candidates from the cache or refreshed repositories |
+| `ro-control updates preview [--refresh] [--json]` | Show the DNF5 transaction preview with confirmation declined |
 | `ro-control gpus [--json]` | Enumerates all detected graphics cards |
 | `ro-control select-gpu <index>` | Selects active target GPU for monitoring and tuning |
 | `ro-control diagnostics [--json]` | Generates comprehensive hardware, kernel, and driver report |
@@ -52,7 +57,7 @@ When launched without arguments, `ro-control` opens the graphical desktop interf
 | `ro-control driver remove` | Removes installed NVIDIA driver packages |
 | `ro-control driver update` | Updates installed NVIDIA driver packages |
 | `ro-control driver deep-clean` | Cleans up broken module trees, akmods residues, and leftover artifacts |
-| `ro-control --daemon` | Launches background headless D-Bus telemetry service |
+| `ro-control --daemon --system` | Runs the machine policy and telemetry service on the system bus |
 
 ---
 

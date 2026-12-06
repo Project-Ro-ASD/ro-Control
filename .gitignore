@@ -62,6 +62,7 @@ packaging/rpm/rpmbuild-*/
 # Logs
 *.log
 logs/
+!/src/backend/logs/
 
 # OS files
 .DS_Store

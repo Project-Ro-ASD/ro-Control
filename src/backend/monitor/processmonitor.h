@@ -3,12 +3,18 @@
 #include <QElapsedTimer>
 #include <QHash>
 #include <QObject>
+#include <QPair>
 #include <QString>
 #include <QStringList>
 #include <QTimer>
 #include <QVariantList>
 #include <QVariantMap>
 #include <QVector>
+
+namespace RoControl {
+class SystemdProvider;
+struct ProcessServiceResult;
+} // namespace RoControl
 
 class ProcessMonitor : public QObject {
   Q_OBJECT
@@ -17,6 +23,18 @@ class ProcessMonitor : public QObject {
   Q_PROPERTY(int processCount READ processCount NOTIFY processesChanged)
   Q_PROPERTY(
       QVariantList allProcesses READ allProcesses NOTIFY processesChanged)
+  Q_PROPERTY(QVariantList filteredProcesses READ filteredProcesses NOTIFY
+                 filteredProcessesChanged)
+  Q_PROPERTY(int matchedProcessCount READ matchedProcessCount NOTIFY
+                 filteredProcessesChanged)
+  Q_PROPERTY(int displayedProcessCount READ displayedProcessCount NOTIFY
+                 filteredProcessesChanged)
+  Q_PROPERTY(QString searchText READ searchText WRITE setSearchText NOTIFY
+                 searchTextChanged)
+  Q_PROPERTY(
+      int sortMode READ sortMode WRITE setSortMode NOTIFY sortModeChanged)
+  Q_PROPERTY(
+      int listLimit READ listLimit WRITE setListLimit NOTIFY listLimitChanged)
   Q_PROPERTY(
       QVariantList cpuTopProcesses READ cpuTopProcesses NOTIFY processesChanged)
   Q_PROPERTY(QVariantList memoryTopProcesses READ memoryTopProcesses NOTIFY
@@ -26,7 +44,44 @@ class ProcessMonitor : public QObject {
   Q_PROPERTY(
       QString statusMessage READ statusMessage NOTIFY statusMessageChanged)
 
+  // Persistent process selection (PID + /proc/<pid>/stat startTimeTicks)
+  Q_PROPERTY(bool hasSelection READ hasSelection NOTIFY selectionChanged)
+  Q_PROPERTY(int selectedPid READ selectedPid NOTIFY selectionChanged)
+  Q_PROPERTY(qint64 selectedStartTimeTicks READ selectedStartTimeTicks NOTIFY
+                 selectionChanged)
+  Q_PROPERTY(
+      QVariantMap selectedProcess READ selectedProcess NOTIFY selectionChanged)
+
+  // Async systemd service lookup for the currently selected process
+  Q_PROPERTY(QString selectedServiceState READ selectedServiceState NOTIFY
+                 selectedServiceChanged)
+  Q_PROPERTY(QString selectedServiceId READ selectedServiceId NOTIFY
+                 selectedServiceChanged)
+  Q_PROPERTY(QString selectedServiceScope READ selectedServiceScope NOTIFY
+                 selectedServiceChanged)
+  Q_PROPERTY(QString selectedServiceName READ selectedServiceName NOTIFY
+                 selectedServiceChanged)
+  Q_PROPERTY(QString selectedServiceMessage READ selectedServiceMessage NOTIFY
+                 selectedServiceChanged)
+
 public:
+  enum SortMode {
+    SortByCpu = 0,
+    SortByMemory = 1,
+    SortByPid = 2,
+  };
+  Q_ENUM(SortMode)
+
+  enum class ActionStatus {
+    Success,
+    InvalidArgument,
+    ProcessExited,
+    IdentityMismatch,
+    PermissionDenied,
+    Failed,
+  };
+  Q_ENUM(ActionStatus)
+
   struct ProcessInfo {
     int pid = 0;
     int ppid = 0;
@@ -49,43 +104,99 @@ public:
   explicit ProcessMonitor(QObject *parent = nullptr);
   ~ProcessMonitor() override = default;
 
+  void attachSystemdProvider(RoControl::SystemdProvider *provider);
+
   bool running() const;
   bool available() const;
   int processCount() const;
   QVariantList allProcesses() const;
+  QVariantList filteredProcesses() const;
+  int matchedProcessCount() const;
+  int displayedProcessCount() const;
+  QString searchText() const;
+  int sortMode() const;
+  int listLimit() const;
   QVariantList cpuTopProcesses() const;
   QVariantList memoryTopProcesses() const;
   int updateInterval() const;
   QString statusMessage() const;
 
+  bool hasSelection() const;
+  int selectedPid() const;
+  qint64 selectedStartTimeTicks() const;
+  QVariantMap selectedProcess() const;
+
+  QString selectedServiceState() const;
+  QString selectedServiceId() const;
+  QString selectedServiceScope() const;
+  QString selectedServiceName() const;
+  QString selectedServiceMessage() const;
+
   Q_INVOKABLE void start();
   Q_INVOKABLE void stop();
   Q_INVOKABLE void refresh();
 
+  Q_INVOKABLE void setSearchText(const QString &text);
+  Q_INVOKABLE void setSortMode(int mode);
+  Q_INVOKABLE void setListLimit(int limit);
+
+  Q_INVOKABLE void selectProcess(int pid, qint64 startTimeTicks);
+  Q_INVOKABLE void clearSelection();
+  Q_INVOKABLE void refreshSelectedService();
+
   // Send a signal to a process. signal defaults to SIGTERM (15).
   Q_INVOKABLE bool killProcess(int pid, int signal = 15);
+
+  // Target-verified kill using (pid, startTimeTicks) and pidfd when supported.
+  // Returns { ok, status, message, usedPidfd }.
+  Q_INVOKABLE QVariantMap killProcessVerified(int pid,
+                                              qint64 expectedStartTimeTicks,
+                                              int signal = 15);
 
   // Renice a process to the given nice value (-20..19).
   Q_INVOKABLE bool setProcessPriority(int pid, int niceValue);
 
+  // Target-verified renice using (pid, startTimeTicks).
+  // Returns { ok, status, message }.
+  Q_INVOKABLE QVariantMap setProcessPriorityVerified(
+      int pid, qint64 expectedStartTimeTicks, int niceValue);
+
   void setUpdateInterval(int intervalMs);
+
+  static QString actionStatusToString(ActionStatus status);
 
 signals:
   void runningChanged();
   void availableChanged();
   void processesChanged();
+  void filteredProcessesChanged();
+  void searchTextChanged();
+  void sortModeChanged();
+  void listLimitChanged();
   void updateIntervalChanged();
   void statusMessageChanged();
+  void selectionChanged();
+  void selectedServiceChanged();
 
 private:
   static QString procPath();
   static QString readFileText(const QString &path);
   static bool parseProcStat(int pid, ProcessInfo &info, qint64 &rssBytes,
                             const QString &procRoot);
+  static bool readCurrentStartTimeTicks(int pid, qint64 &startTimeTicks,
+                                        const QString &procRoot);
   static qint64 readTotalCpuTicks();
   static int onlineCpuCount();
   QVariantMap processToMap(const ProcessInfo &info) const;
   QVariantList topProcesses(bool byMemory, int limit) const;
+  void rebuildFilteredProcesses();
+  void reconcileSelection();
+  void startSelectedServiceLookup();
+  void setSelectedServiceState(const QString &state, const QString &serviceId,
+                               const QString &scope, const QString &unitName,
+                               const QString &message);
+  void onProcessServiceResolved(quint64 requestId,
+                                const RoControl::ProcessServiceResult &result);
   void setAvailable(bool value);
   void setStatusMessage(const QString &value);
   void clearProcesses();
@@ -95,7 +206,27 @@ private:
   QString m_statusMessage;
   QVector<ProcessInfo> m_processes;
 
-  QHash<int, qint64> m_prevCpuTicks;
+  QString m_searchText;
+  int m_sortMode = SortByCpu;
+  int m_listLimit = 50;
+  QVariantList m_filteredProcesses;
+  int m_matchedProcessCount = 0;
+
+  int m_selectedPid = -1;
+  qint64 m_selectedStartTimeTicks = 0;
+  QVariantMap m_selectedProcess;
+
+  RoControl::SystemdProvider *m_systemdProvider = nullptr;
+  quint64 m_serviceLookupRequestId = 0;
+  int m_lookupTargetPid = -1;
+  qint64 m_lookupTargetStartTimeTicks = 0;
+  QString m_selectedServiceState = QStringLiteral("idle");
+  QString m_selectedServiceId;
+  QString m_selectedServiceScope;
+  QString m_selectedServiceName;
+  QString m_selectedServiceMessage;
+
+  QHash<QPair<int, qint64>, qint64> m_prevCpuTicks;
   qint64 m_prevTotalCpuTicks = 0;
   QElapsedTimer m_sampleTimer;
 };

@@ -27,4 +27,43 @@
         <annotate key="org.freedesktop.policykit.exec.allow_gui">true</annotate>
     </action>
 
+    <action id="io.github.ProjectRoASD.rocontrol.read-status">
+        <description>Read ro-Control hardware fan and power status</description>
+        <description xml:lang="tr">ro-Control donanım fan ve güç durumunu oku</description>
+        <message>Authentication is required to read ro-Control hardware status</message>
+        <message xml:lang="tr">ro-Control donanım durumunu okumak için kimlik doğrulama gerekli</message>
+        <icon_name>io.github.projectroasd.rocontrol</icon_name>
+        <defaults>
+            <allow_any>auth_admin</allow_any>
+            <allow_inactive>yes</allow_inactive>
+            <allow_active>yes</allow_active>
+        </defaults>
+    </action>
+
+    <action id="io.github.ProjectRoASD.rocontrol.manage-fan">
+        <description>Change ro-Control fan mode, speed, curve, or thermal threshold</description>
+        <description xml:lang="tr">ro-Control fan modu, hızı, eğrisi veya termal eşiğini değiştir</description>
+        <message>Authentication is required to change system fan control policies</message>
+        <message xml:lang="tr">Sistem fan kontrol politikalarını değiştirmek için kimlik doğrulama gerekli</message>
+        <icon_name>io.github.projectroasd.rocontrol</icon_name>
+        <defaults>
+            <allow_any>auth_admin</allow_any>
+            <allow_inactive>auth_admin</allow_inactive>
+            <allow_active>auth_admin_keep</allow_active>
+        </defaults>
+    </action>
+
+    <action id="io.github.ProjectRoASD.rocontrol.manage-power">
+        <description>Change ro-Control GPU power limit, preset, persistence, or clocks</description>
+        <description xml:lang="tr">ro-Control GPU güç limiti, ön ayarı, kalıcılık veya saat ofsetlerini değiştir</description>
+        <message>Authentication is required to change system GPU power policies</message>
+        <message xml:lang="tr">Sistem GPU güç politikalarını değiştirmek için kimlik doğrulama gerekli</message>
+        <icon_name>io.github.projectroasd.rocontrol</icon_name>
+        <defaults>
+            <allow_any>auth_admin</allow_any>
+            <allow_inactive>auth_admin</allow_inactive>
+            <allow_active>auth_admin_keep</allow_active>
+        </defaults>
+    </action>
+
 </policyconfig>
