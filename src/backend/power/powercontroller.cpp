@@ -7,10 +7,14 @@
 #include <QRegularExpression>
 #include <QSettings>
 #include <algorithm>
+#include <memory>
+#include <unistd.h>
 
 #include "nvidia/detector.h"
 #include "system/capabilityprobe.h"
 #include "system/commandrunner.h"
+#include "system/controlclient.h"
+#include "system/policystore.h"
 #include "system/polkit.h"
 
 namespace {
@@ -19,6 +23,16 @@ constexpr auto kSettingsGroup = "Power";
 constexpr auto kKeyPreset = "Preset";
 constexpr auto kKeyLastTargetWatts = "LastTargetWatts";
 constexpr auto kKeyPersistenceMode = "PersistenceMode";
+
+std::unique_ptr<QSettings> openPowerPolicySettings() {
+  const QString policyFile =
+      qEnvironmentVariable("RO_CONTROL_POLICY_FILE").trimmed();
+  if (!policyFile.isEmpty()) {
+    RoControl::PolicyStore store(policyFile);
+    return store.openSettings();
+  }
+  return std::make_unique<QSettings>();
+}
 
 bool parseDoubleValue(const QString &field, double *value) {
   if (!value) {
@@ -131,6 +145,200 @@ QStringList PowerController::availablePresets() const {
           QStringLiteral("performance"), QStringLiteral("custom")};
 }
 QString PowerController::statusMessage() const { return m_statusMessage; }
+bool PowerController::serviceAvailable() const { return m_serviceAvailable; }
+bool PowerController::requestInFlight() const { return m_requestInFlight; }
+QString PowerController::lastOperationCode() const {
+  return m_lastOperationCode;
+}
+QString PowerController::primaryDeviceId() const { return m_primaryDeviceId; }
+bool PowerController::isClientProxy() const { return m_controlClient != nullptr; }
+
+bool PowerController::isValidDeviceTarget(const QString &deviceId) const {
+  const QString trimmed = deviceId.trimmed();
+  return trimmed.isEmpty() || trimmed == QStringLiteral("gpu_0") ||
+         trimmed == m_primaryDeviceId;
+}
+
+void PowerController::setRequestInFlight(bool inFlight) {
+  if (m_requestInFlight != inFlight) {
+    m_requestInFlight = inFlight;
+    emit requestInFlightChanged();
+  }
+}
+
+void PowerController::setLastOperationCode(const QString &code) {
+  if (m_lastOperationCode != code) {
+    m_lastOperationCode = code;
+    emit lastOperationCodeChanged();
+  }
+}
+
+void PowerController::attachControlClient(RoControl::ControlClient *client) {
+  if (m_controlClient == client) {
+    return;
+  }
+  m_controlClient = client;
+  if (!m_controlClient) {
+    return;
+  }
+
+  m_timer.stop();
+
+  connect(m_controlClient, &RoControl::ControlClient::serviceAvailableChanged,
+          this, [this](bool available) {
+            if (m_serviceAvailable != available) {
+              m_serviceAvailable = available;
+              emit serviceAvailableChanged();
+            }
+            if (available) {
+              refresh();
+            } else {
+              setLastOperationCode(QStringLiteral("service_unavailable"));
+              setStatusMessage(
+                  QStringLiteral("ro-Control system service is unavailable."));
+            }
+          });
+
+  connect(m_controlClient, &RoControl::ControlClient::powerStateChanged, this,
+          [this](const QString &, const QJsonObject &state) {
+            applyRemoteState(state);
+          });
+
+  const bool available = m_controlClient->isServiceAvailable();
+  if (m_serviceAvailable != available) {
+    m_serviceAvailable = available;
+    emit serviceAvailableChanged();
+  }
+  refresh();
+}
+
+QJsonObject PowerController::toStateJson() const {
+  QJsonObject obj;
+  obj.insert(QStringLiteral("deviceId"), m_primaryDeviceId);
+  obj.insert(QStringLiteral("supported"), m_supported);
+  obj.insert(QStringLiteral("controlSupported"), m_controlSupported);
+  obj.insert(QStringLiteral("powerDrawW"), m_currentPowerDrawW);
+  obj.insert(QStringLiteral("powerLimitW"), m_powerLimitW);
+  obj.insert(QStringLiteral("minPowerLimitW"), m_minPowerLimitW);
+  obj.insert(QStringLiteral("maxPowerLimitW"), m_maxPowerLimitW);
+  obj.insert(QStringLiteral("defaultPowerLimitW"), m_defaultPowerLimitW);
+  obj.insert(QStringLiteral("persistenceMode"), m_persistenceModeEnabled);
+  obj.insert(QStringLiteral("powerPreset"), m_powerPreset);
+  obj.insert(QStringLiteral("activePreset"), activePreset());
+  obj.insert(QStringLiteral("systemPowerProfile"), m_systemPowerProfile);
+  obj.insert(QStringLiteral("systemPowerProfileSupported"),
+             m_systemPowerProfileSupported);
+  obj.insert(QStringLiteral("coreClockOffsetMHz"), m_coreClockOffsetMHz);
+  obj.insert(QStringLiteral("memoryClockOffsetMHz"), m_memoryClockOffsetMHz);
+  obj.insert(QStringLiteral("statusMessage"), m_statusMessage);
+  return obj;
+}
+
+void PowerController::applyRemoteState(const QJsonObject &state) {
+  if (state.isEmpty()) {
+    return;
+  }
+
+  const bool nextSupported =
+      state.value(QStringLiteral("supported")).toBool(m_supported);
+  if (m_supported != nextSupported) {
+    m_supported = nextSupported;
+    emit supportedChanged();
+  }
+
+  const bool nextControl =
+      state.value(QStringLiteral("controlSupported"))
+          .toBool(m_controlSupported);
+  if (m_controlSupported != nextControl) {
+    m_controlSupported = nextControl;
+    emit controlSupportedChanged();
+    emit clockOffsetSupportedChanged();
+  }
+
+  updatePowerDraw(
+      state.value(QStringLiteral("powerDrawW")).toDouble(m_currentPowerDrawW));
+
+  const double nextLimit =
+      state.value(QStringLiteral("powerLimitW")).toDouble(m_powerLimitW);
+  if (!qFuzzyCompare(m_powerLimitW, nextLimit)) {
+    m_powerLimitW = nextLimit;
+    emit powerLimitWChanged();
+  }
+
+  const double nextMin =
+      state.value(QStringLiteral("minPowerLimitW")).toDouble(m_minPowerLimitW);
+  const double nextMax =
+      state.value(QStringLiteral("maxPowerLimitW")).toDouble(m_maxPowerLimitW);
+  const double nextDef = state.value(QStringLiteral("defaultPowerLimitW"))
+                             .toDouble(m_defaultPowerLimitW);
+  if (!qFuzzyCompare(m_minPowerLimitW, nextMin) ||
+      !qFuzzyCompare(m_maxPowerLimitW, nextMax) ||
+      !qFuzzyCompare(m_defaultPowerLimitW, nextDef)) {
+    m_minPowerLimitW = nextMin;
+    m_maxPowerLimitW = nextMax;
+    m_defaultPowerLimitW = nextDef;
+    emit powerLimitConstraintsChanged();
+  }
+
+  const bool nextPm = state.value(QStringLiteral("persistenceMode"))
+                          .toBool(m_persistenceModeEnabled);
+  if (m_persistenceModeEnabled != nextPm) {
+    m_persistenceModeEnabled = nextPm;
+    emit persistenceModeChanged();
+  }
+
+  const QString oldActive = activePreset();
+  const QString nextPreset =
+      state.value(QStringLiteral("powerPreset")).toString(m_powerPreset);
+  if (m_powerPreset != nextPreset) {
+    m_powerPreset = nextPreset;
+    emit powerPresetChanged();
+  }
+
+  const bool nextSysSup =
+      state.value(QStringLiteral("systemPowerProfileSupported"))
+          .toBool(m_systemPowerProfileSupported);
+  if (m_systemPowerProfileSupported != nextSysSup) {
+    m_systemPowerProfileSupported = nextSysSup;
+    emit systemPowerProfileSupportedChanged();
+  }
+
+  const QString nextSysProf =
+      state.value(QStringLiteral("systemPowerProfile"))
+          .toString(m_systemPowerProfile);
+  if (m_systemPowerProfile != nextSysProf) {
+    m_systemPowerProfile = nextSysProf;
+    emit systemPowerProfileChanged();
+  }
+
+  if (oldActive != activePreset()) {
+    emit activePresetChanged();
+  }
+
+  const int nextCore = state.value(QStringLiteral("coreClockOffsetMHz"))
+                           .toInt(m_coreClockOffsetMHz);
+  const int nextMem = state.value(QStringLiteral("memoryClockOffsetMHz"))
+                          .toInt(m_memoryClockOffsetMHz);
+  if (m_coreClockOffsetMHz != nextCore || m_memoryClockOffsetMHz != nextMem) {
+    m_coreClockOffsetMHz = nextCore;
+    m_memoryClockOffsetMHz = nextMem;
+    emit clockOffsetsChanged();
+  }
+
+  if (state.contains(QStringLiteral("statusMessage"))) {
+    setStatusMessage(state.value(QStringLiteral("statusMessage")).toString());
+  }
+}
+
+void PowerController::applyRemoteResult(const RoControl::ControlResult &result) {
+  setLastOperationCode(RoControl::resultCodeToString(result.code));
+  if (!result.data.isEmpty()) {
+    applyRemoteState(result.data);
+  }
+  if (!result.message.isEmpty()) {
+    setStatusMessage(result.message);
+  }
+}
 
 void PowerController::setStatusMessage(const QString &msg) {
   if (m_statusMessage != msg) {
@@ -140,7 +348,8 @@ void PowerController::setStatusMessage(const QString &msg) {
 }
 
 void PowerController::loadSettings() {
-  QSettings settings;
+  auto settingsPtr = openPowerPolicySettings();
+  QSettings &settings = *settingsPtr;
   settings.beginGroup(QString::fromLatin1(kSettingsGroup));
   m_powerPreset =
       settings
@@ -156,7 +365,11 @@ void PowerController::loadSettings() {
 }
 
 void PowerController::saveSettings() {
-  QSettings settings;
+  if (m_controlClient) {
+    return;
+  }
+  auto settingsPtr = openPowerPolicySettings();
+  QSettings &settings = *settingsPtr;
   settings.beginGroup(QString::fromLatin1(kSettingsGroup));
   settings.setValue(QString::fromLatin1(kKeyPreset), m_powerPreset);
   settings.setValue(QString::fromLatin1(kKeyPersistenceMode),
@@ -281,6 +494,13 @@ void PowerController::updatePowerDraw(double watts) {
 }
 
 void PowerController::refresh() {
+  if (m_controlClient) {
+    setRequestInFlight(true);
+    const auto res = m_controlClient->getPowerStatus(m_primaryDeviceId);
+    setRequestInFlight(false);
+    applyRemoteResult(res);
+    return;
+  }
   detectCapabilities();
   querySystemPowerProfile();
   queryPowerMetrics();
@@ -422,6 +642,14 @@ bool PowerController::applySystemPowerProfile(const QString &preset) {
 }
 
 bool PowerController::setPowerLimit(double watts) {
+  if (m_controlClient) {
+    setRequestInFlight(true);
+    const auto res = m_controlClient->setPowerLimit(m_primaryDeviceId, watts);
+    setRequestInFlight(false);
+    applyRemoteResult(res);
+    emit powerLimitApplied(watts, res.isOk());
+    return res.isOk();
+  }
   if (watts <= 0.0) {
     setStatusMessage(QStringLiteral("Invalid power limit value."));
     emit powerLimitApplied(watts, false);
@@ -444,11 +672,18 @@ bool PowerController::setPowerLimit(double watts) {
       qEnvironmentVariableIsSet("RO_CONTROL_MOCK_FAN_CAPABILITY")) {
     success = true;
   } else {
-    PolkitHelper polkit;
-    const auto result =
-        polkit.runPrivileged(QStringLiteral("nvidia-smi"),
-                             {QStringLiteral("-i"), QStringLiteral("0"),
-                              QStringLiteral("-pl"), wattsStr});
+    CommandRunner::Result result;
+    if (::geteuid() == 0) {
+      CommandRunner runner;
+      result = runner.run(QStringLiteral("nvidia-smi"),
+                          {QStringLiteral("-i"), QStringLiteral("0"),
+                           QStringLiteral("-pl"), wattsStr});
+    } else {
+      PolkitHelper polkit;
+      result = polkit.runPrivileged(QStringLiteral("nvidia-smi"),
+                                    {QStringLiteral("-i"), QStringLiteral("0"),
+                                     QStringLiteral("-pl"), wattsStr});
+    }
     success = result.success();
     errorMessage = result.stderr.trimmed();
   }
@@ -469,6 +704,14 @@ bool PowerController::setPowerLimit(double watts) {
 }
 
 bool PowerController::setPersistenceMode(bool enabled) {
+  if (m_controlClient) {
+    setRequestInFlight(true);
+    const auto res =
+        m_controlClient->setPersistenceMode(m_primaryDeviceId, enabled);
+    setRequestInFlight(false);
+    applyRemoteResult(res);
+    return res.isOk();
+  }
   const QString flag = enabled ? QStringLiteral("1") : QStringLiteral("0");
   bool success = false;
   QString errorMessage;
@@ -477,11 +720,18 @@ bool PowerController::setPersistenceMode(bool enabled) {
       qEnvironmentVariableIsSet("RO_CONTROL_MOCK_FAN_CAPABILITY")) {
     success = true;
   } else {
-    PolkitHelper polkit;
-    const auto result =
-        polkit.runPrivileged(QStringLiteral("nvidia-smi"),
-                             {QStringLiteral("-i"), QStringLiteral("0"),
-                              QStringLiteral("-pm"), flag});
+    CommandRunner::Result result;
+    if (::geteuid() == 0) {
+      CommandRunner runner;
+      result = runner.run(QStringLiteral("nvidia-smi"),
+                          {QStringLiteral("-i"), QStringLiteral("0"),
+                           QStringLiteral("-pm"), flag});
+    } else {
+      PolkitHelper polkit;
+      result = polkit.runPrivileged(QStringLiteral("nvidia-smi"),
+                                    {QStringLiteral("-i"), QStringLiteral("0"),
+                                     QStringLiteral("-pm"), flag});
+    }
     success = result.success();
     errorMessage = result.stderr.trimmed();
   }
@@ -502,6 +752,13 @@ bool PowerController::setPersistenceMode(bool enabled) {
 }
 
 bool PowerController::applyPowerPreset(const QString &preset) {
+  if (m_controlClient) {
+    setRequestInFlight(true);
+    const auto res = m_controlClient->setPowerPreset(m_primaryDeviceId, preset);
+    setRequestInFlight(false);
+    applyRemoteResult(res);
+    return res.isOk();
+  }
   const QString lower = preset.trimmed().toLower();
   double targetWatts = 0.0;
 
@@ -584,6 +841,15 @@ bool PowerController::resetToDefault() {
 }
 
 bool PowerController::setClockOffsets(int coreOffsetMHz, int memoryOffsetMHz) {
+  if (m_controlClient) {
+    setRequestInFlight(true);
+    const auto res = m_controlClient->setClockOffsets(
+        m_primaryDeviceId, coreOffsetMHz, memoryOffsetMHz);
+    setRequestInFlight(false);
+    applyRemoteResult(res);
+    emit clockOffsetsApplied(coreOffsetMHz, memoryOffsetMHz, res.isOk());
+    return res.isOk();
+  }
   const int clampedCore =
       std::clamp(coreOffsetMHz, minCoreOffsetMHz(), maxCoreOffsetMHz());
   const int clampedMem =

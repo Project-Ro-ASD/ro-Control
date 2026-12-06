@@ -1,3 +1,5 @@
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import "../style" as Style
 import QtQuick.Controls
@@ -17,11 +19,22 @@ Item {
     property bool showAdvancedInfo: true
     property real uiScale: 1.0
 
-    property int processSortMode: 0 // 0 = CPU%, 1 = Memory%, 2 = PID
+    signal openServiceRequested(string serviceId)
+
     readonly property int processLimit: (uiPreferences && uiPreferences.processListLimit)
                                         ? uiPreferences.processListLimit
                                         : 50
+    readonly property int processSortMode: page.processMonitor ? page.processMonitor.sortMode : 0
+    readonly property bool hasSelection: page.processMonitor ? page.processMonitor.hasSelection : false
+    readonly property var selectedProc: page.processMonitor ? page.processMonitor.selectedProcess : ({})
+    readonly property string selectedServiceState: page.processMonitor ? page.processMonitor.selectedServiceState : "idle"
+    readonly property string selectedServiceId: page.processMonitor ? page.processMonitor.selectedServiceId : ""
+    readonly property string selectedServiceScope: page.processMonitor ? page.processMonitor.selectedServiceScope : ""
+    readonly property string selectedServiceName: page.processMonitor ? page.processMonitor.selectedServiceName : ""
+    readonly property string selectedServiceMessage: page.processMonitor ? page.processMonitor.selectedServiceMessage : ""
+
     property int pendingKillPid: -1
+    property real pendingKillStartTimeTicks: 0
     property string pendingKillName: ""
     property string actionFeedback: ""
     property bool actionFailed: false
@@ -39,42 +52,18 @@ Item {
 
     Timer {
         id: feedbackTimer
-        interval: 4000
+        interval: 5000
         repeat: false
         onTriggered: page.actionFeedback = ""
     }
 
-    property var cachedProcesses: []
-
-    function updateProcesses() {
-        if (!page.processMonitor) {
-            page.cachedProcesses = [];
-            return;
-        }
-
-        let list = page.processMonitor.allProcesses;
-        if (!Array.isArray(list)) {
-            page.cachedProcesses = [];
-            return;
-        }
-
-        if (page.processSortMode === 0) {
-            list = list.slice().sort(function(a, b) { return (b.cpuPercent || 0) - (a.cpuPercent || 0); });
-        } else if (page.processSortMode === 1) {
-            list = list.slice().sort(function(a, b) { return (b.memoryBytes || 0) - (a.memoryBytes || 0); });
-        } else {
-            list = list.slice().sort(function(a, b) { return (a.pid || 0) - (b.pid || 0); });
-        }
-
-        page.cachedProcesses = list.slice(0, page.processLimit);
+    function syncMonitorLimit() {
+        if (page.processMonitor)
+            page.processMonitor.setListLimit(page.processLimit);
     }
 
-    Connections {
-        target: page.processMonitor
-        function onProcessesChanged() { page.updateProcesses(); }
-    }
-    onProcessSortModeChanged: page.updateProcesses()
-    Component.onCompleted: page.updateProcesses()
+    onProcessLimitChanged: syncMonitorLimit()
+    Component.onCompleted: syncMonitorLimit()
 
     function formatBytes(bytes) {
         if (bytes === undefined || bytes === null)
@@ -90,44 +79,78 @@ Item {
         return (b / (1024 * 1024 * 1024)).toFixed(2) + " GiB";
     }
 
-    function sortLabel() {
-        switch (page.processSortMode) {
-        case 0: return qsTr("CPU %");
-        case 1: return qsTr("Memory");
-        default: return qsTr("PID");
+    function processCountSummary() {
+        if (!page.processMonitor || !page.processMonitor.available)
+            return qsTr("Process telemetry unavailable");
+
+        const displayed = page.processMonitor.displayedProcessCount;
+        const matched = page.processMonitor.matchedProcessCount;
+        const total = page.processMonitor.processCount;
+        const searching = page.processMonitor.searchText && page.processMonitor.searchText.trim().length > 0;
+
+        if (searching) {
+            if (matched > displayed) {
+                return qsTr("Showing first %1 of %2 matches (searched all %3 processes)")
+                    .arg(displayed).arg(matched).arg(total);
+            }
+            return qsTr("Showing %1 matching processes (searched all %2)")
+                .arg(matched).arg(total);
         }
+        return qsTr("Showing %1 of %2 processes").arg(displayed).arg(total);
     }
 
-    function requestKillConfirmation(pid, name) {
+    function requestKillConfirmation(pid, startTimeTicks, name) {
         page.pendingKillPid = pid;
+        page.pendingKillStartTimeTicks = startTimeTicks;
         page.pendingKillName = name && name.length > 0 ? name : qsTr("process");
         killConfirmDialog.open();
     }
 
+    function showActionOutcome(result, fallbackSuccess, fallbackError) {
+        if (!result) {
+            page.actionFailed = true;
+            page.actionFeedback = fallbackError;
+            feedbackTimer.restart();
+            return;
+        }
+        page.actionFailed = !result.ok;
+        if (result.message && result.message.length > 0) {
+            page.actionFeedback = result.message;
+        } else {
+            page.actionFeedback = result.ok ? fallbackSuccess : fallbackError;
+        }
+        feedbackTimer.restart();
+    }
+
     function performKill() {
-        if (!page.processMonitor || page.pendingKillPid <= 0)
+        if (!page.processMonitor || page.pendingKillPid <= 0 || page.pendingKillStartTimeTicks <= 0)
             return;
 
-        const ok = page.processMonitor.killProcess(page.pendingKillPid, 15);
-        page.actionFailed = !ok;
-        page.actionFeedback = ok
-            ? qsTr("SIGTERM sent to PID %1 (%2).").arg(page.pendingKillPid).arg(page.pendingKillName)
-            : qsTr("Failed to terminate PID %1. See status message.").arg(page.pendingKillPid);
-        feedbackTimer.restart();
+        const pid = page.pendingKillPid;
+        const startTicks = page.pendingKillStartTimeTicks;
+        const name = page.pendingKillName;
+        const result = page.processMonitor.killProcessVerified(pid, startTicks, 15);
+        showActionOutcome(
+            result,
+            qsTr("SIGTERM sent to PID %1 (%2).").arg(pid).arg(name),
+            qsTr("Failed to terminate PID %1 (%2).").arg(pid).arg(name)
+        );
         page.pendingKillPid = -1;
+        page.pendingKillStartTimeTicks = 0;
         page.pendingKillName = "";
     }
 
-    function performRenice(pid, niceValue) {
-        if (!page.processMonitor)
+    function performRenice(pid, startTimeTicks, niceValue) {
+        if (!page.processMonitor || pid <= 0 || startTimeTicks <= 0)
             return;
 
-        const ok = page.processMonitor.setProcessPriority(pid, niceValue);
-        page.actionFailed = !ok;
-        page.actionFeedback = ok
-            ? qsTr("PID %1 reniced to %2.").arg(pid).arg(niceValue)
-            : qsTr("Failed to renice PID %1. See status message.").arg(pid);
-        feedbackTimer.restart();
+        const clamped = Math.max(-20, Math.min(19, niceValue));
+        const result = page.processMonitor.setProcessPriorityVerified(pid, startTimeTicks, clamped);
+        showActionOutcome(
+            result,
+            qsTr("PID %1 priority set to nice %2.").arg(pid).arg(clamped),
+            qsTr("Failed to change priority of PID %1.").arg(pid)
+        );
     }
 
     ScrollView {
@@ -145,7 +168,7 @@ Item {
                 theme: page.theme
                 Layout.fillWidth: true
                 title: qsTr("System Resources")
-                subtitle: qsTr("Live overview of CPU, memory, disk, and network")
+                subtitle: qsTr("Live overview of processes, disk, and network")
 
                 GridLayout {
                     Layout.fillWidth: true
@@ -206,11 +229,12 @@ Item {
 
             // ─── Action Feedback Banner ────────────────────────────
             Rectangle {
+                objectName: "processActionFeedbackBanner"
                 Layout.fillWidth: true
                 visible: page.actionFeedback.length > 0
                 implicitHeight: feedbackLabel.implicitHeight + 18
                 radius: Style.RoTokens.radiusSm
-                color: page.actionFailed ? theme.warningBg : page.infoBg
+                color: page.actionFailed ? page.theme.warningBg : page.infoBg
                 border.width: 1
                 border.color: page.actionFailed ? page.warningColor : page.accentColor
 
@@ -224,16 +248,229 @@ Item {
                 }
             }
 
+            // ─── Selected Process Detail & Service Link ────────────
+            Components.SectionPanel {
+                objectName: "processDetailPanel"
+                theme: page.theme
+                Layout.fillWidth: true
+                visible: page.hasSelection
+                title: page.hasSelection
+                       ? qsTr("Selected Process: %1 (PID %2)")
+                             .arg(page.selectedProc.name || qsTr("unknown"))
+                             .arg(page.selectedProc.pid || 0)
+                       : qsTr("Selected Process")
+                subtitle: page.selectedProc.cmdline ? String(page.selectedProc.cmdline) : ""
+
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    spacing: Style.RoTokens.spaceSm
+
+                    Flow {
+                        Layout.fillWidth: true
+                        spacing: Style.RoTokens.spaceSm
+
+                        Components.InfoBadge {
+                            theme: page.theme
+                            text: qsTr("User: %1").arg(page.selectedProc.user || "?")
+                            backgroundColor: page.theme.cardStrong
+                            foregroundColor: page.textColor
+                        }
+                        Components.InfoBadge {
+                            theme: page.theme
+                            text: qsTr("CPU: %1%").arg((Number(page.selectedProc.cpuPercent || 0)).toFixed(1))
+                            backgroundColor: page.theme.cardStrong
+                            foregroundColor: page.textColor
+                        }
+                        Components.InfoBadge {
+                            theme: page.theme
+                            text: qsTr("Memory: %1").arg(page.formatBytes(page.selectedProc.memoryBytes || 0))
+                            backgroundColor: page.theme.cardStrong
+                            foregroundColor: page.textColor
+                        }
+                        Components.InfoBadge {
+                            theme: page.theme
+                            text: qsTr("Nice: %1").arg(page.selectedProc.nice !== undefined ? page.selectedProc.nice : 0)
+                            backgroundColor: page.theme.cardStrong
+                            foregroundColor: page.textColor
+                        }
+                        Components.InfoBadge {
+                            theme: page.theme
+                            text: qsTr("Threads: %1").arg(page.selectedProc.threadCount || 0)
+                            backgroundColor: page.theme.cardStrong
+                            foregroundColor: page.textColor
+                        }
+                        Components.InfoBadge {
+                            theme: page.theme
+                            text: qsTr("State: %1").arg(page.selectedProc.state || "?")
+                            backgroundColor: page.theme.cardStrong
+                            foregroundColor: page.softTextColor
+                        }
+                    }
+
+                    // Related systemd service resolution bar
+                    Rectangle {
+                        Layout.fillWidth: true
+                        implicitHeight: serviceRow.implicitHeight + 16
+                        radius: Style.RoTokens.radiusSm
+                        color: page.bgColor
+                        border.width: 1
+                        border.color: page.selectedServiceState === "found"
+                                      ? page.accentColor
+                                      : page.borderColor
+
+                        RowLayout {
+                            id: serviceRow
+                            anchors.fill: parent
+                            anchors.margins: 8
+                            spacing: Style.RoTokens.spaceSm
+
+                            Label {
+                                text: qsTr("Systemd Service:")
+                                color: page.softTextColor
+                                font.weight: Font.DemiBold
+                            }
+
+                            Components.InfoBadge {
+                                visible: page.selectedServiceState === "found"
+                                theme: page.theme
+                                text: page.selectedServiceScope === "user" ? qsTr("User") : qsTr("System")
+                                backgroundColor: page.theme.infoBg
+                                foregroundColor: page.accentColor
+                            }
+
+                            Label {
+                                objectName: "processServiceStatusLabel"
+                                Layout.fillWidth: true
+                                wrapMode: Text.WordWrap
+                                color: (page.selectedServiceState === "disconnected" ||
+                                        page.selectedServiceState === "access_denied" ||
+                                        page.selectedServiceState === "error")
+                                       ? page.warningColor
+                                       : (page.selectedServiceState === "found"
+                                          ? page.textColor
+                                          : page.softTextColor)
+                                font.family: page.selectedServiceState === "found" ? "monospace" : ""
+                                text: {
+                                    if (page.selectedServiceState === "loading")
+                                        return qsTr("Checking systemd unit...");
+                                    if (page.selectedServiceState === "found")
+                                        return page.selectedServiceName;
+                                    if (page.selectedServiceMessage && page.selectedServiceMessage.length > 0)
+                                        return page.selectedServiceMessage;
+                                    return qsTr("No related systemd service found.");
+                                }
+                            }
+
+                            Button {
+                                objectName: "retryServiceLookupButton"
+                                visible: page.selectedServiceState === "disconnected" ||
+                                         page.selectedServiceState === "error"
+                                text: qsTr("Retry")
+                                onClicked: if (page.processMonitor) page.processMonitor.refreshSelectedService()
+                            }
+
+                            Button {
+                                objectName: "openRelatedServiceButton"
+                                visible: page.selectedServiceState === "found" && page.selectedServiceId.length > 0
+                                text: qsTr("Open related service")
+                                highlighted: true
+                                onClicked: page.openServiceRequested(page.selectedServiceId)
+                            }
+                        }
+                    }
+
+                    // Action buttons for the selected process
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: Style.RoTokens.spaceSm
+
+                        Button {
+                            objectName: "selectedTerminateButton"
+                            text: qsTr("Terminate (SIGTERM)")
+                            enabled: page.hasSelection
+                            onClicked: page.requestKillConfirmation(
+                                page.selectedProc.pid,
+                                page.selectedProc.startTimeTicks,
+                                page.selectedProc.name
+                            )
+                        }
+
+                        Button {
+                            objectName: "selectedLowerPriorityButton"
+                            text: qsTr("Lower priority (+1 nice)")
+                            enabled: page.hasSelection && Number(page.selectedProc.nice || 0) < 19
+                            onClicked: page.performRenice(
+                                page.selectedProc.pid,
+                                page.selectedProc.startTimeTicks,
+                                Number(page.selectedProc.nice || 0) + 1
+                            )
+                        }
+
+                        Button {
+                            objectName: "selectedRaisePriorityButton"
+                            text: qsTr("Raise priority (-1 nice)")
+                            enabled: page.hasSelection && Number(page.selectedProc.nice || 0) > -20
+                            onClicked: page.performRenice(
+                                page.selectedProc.pid,
+                                page.selectedProc.startTimeTicks,
+                                Number(page.selectedProc.nice || 0) - 1
+                            )
+                        }
+
+                        Item { Layout.fillWidth: true }
+
+                        Button {
+                            text: qsTr("Clear selection")
+                            onClicked: if (page.processMonitor) page.processMonitor.clearSelection()
+                        }
+                    }
+                }
+            }
+
             // ─── Process List ──────────────────────────────────────
             Components.SectionPanel {
                 theme: page.theme
                 Layout.fillWidth: true
                 title: qsTr("Processes")
-                subtitle: qsTr("Top processes by CPU usage, memory footprint or PID. Right-click to manage.")
+                subtitle: qsTr("Search all processes by name or PID. Click a process to inspect its details and systemd service.")
 
                 ColumnLayout {
                     Layout.fillWidth: true
                     spacing: Style.RoTokens.spaceSm
+
+                    // Search bar
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: Style.RoTokens.spaceSm
+
+                        TextField {
+                            id: processSearchField
+                            objectName: "processSearchField"
+                            Layout.fillWidth: true
+                            implicitHeight: Math.round(36 * page.uiScale)
+                            placeholderText: qsTr("Search by process name or PID...")
+                            text: page.processMonitor ? page.processMonitor.searchText : ""
+                            color: page.textColor
+                            placeholderTextColor: page.theme.textMuted
+                            onTextChanged: {
+                                if (page.processMonitor && page.processMonitor.searchText !== text)
+                                    page.processMonitor.setSearchText(text);
+                            }
+                            background: Rectangle {
+                                radius: Style.RoTokens.radiusSm
+                                color: page.bgColor
+                                border.width: processSearchField.activeFocus ? 2 : 1
+                                border.color: processSearchField.activeFocus ? page.accentColor : page.borderColor
+                            }
+                        }
+
+                        Button {
+                            visible: processSearchField.text.length > 0
+                            text: qsTr("Clear")
+                            implicitHeight: Math.round(36 * page.uiScale)
+                            onClicked: processSearchField.text = ""
+                        }
+                    }
 
                     RowLayout {
                         Layout.fillWidth: true
@@ -250,28 +487,25 @@ Item {
                             RadioButton {
                                 text: qsTr("CPU %")
                                 checked: page.processSortMode === 0
-                                onClicked: page.processSortMode = 0
+                                onClicked: if (page.processMonitor) page.processMonitor.setSortMode(0)
                             }
                             RadioButton {
                                 text: qsTr("Memory")
                                 checked: page.processSortMode === 1
-                                onClicked: page.processSortMode = 1
+                                onClicked: if (page.processMonitor) page.processMonitor.setSortMode(1)
                             }
                             RadioButton {
                                 text: qsTr("PID")
                                 checked: page.processSortMode === 2
-                                onClicked: page.processSortMode = 2
+                                onClicked: if (page.processMonitor) page.processMonitor.setSortMode(2)
                             }
                         }
 
                         Item { Layout.fillWidth: true }
 
                         Label {
-                            text: qsTr("Showing %1 of %2 processes")
-                                  .arg(Math.min(page.processLimit, page.cachedProcesses.length))
-                                  .arg(page.processMonitor && page.processMonitor.available
-                                       ? page.processMonitor.processCount
-                                       : 0)
+                            objectName: "processCountSummaryLabel"
+                            text: page.processCountSummary()
                             color: page.softTextColor
                         }
 
@@ -296,25 +530,47 @@ Item {
                             anchors.margins: 8
                             spacing: 12
 
-                            Label { text: qsTr("PID");     Layout.preferredWidth: 60;  color: page.softTextColor; font.weight: Font.DemiBold }
+                            Label { text: qsTr("PID");     Layout.preferredWidth: 64;  color: page.softTextColor; font.weight: Font.DemiBold }
                             Label { text: qsTr("NAME");    Layout.fillWidth: true;  color: page.softTextColor; font.weight: Font.DemiBold }
-                            Label { text: qsTr("CPU %");  Layout.preferredWidth: 72;  horizontalAlignment: Text.AlignRight; color: page.softTextColor; font.weight: Font.DemiBold }
+                            Label { text: qsTr("CPU %");   Layout.preferredWidth: 72;  horizontalAlignment: Text.AlignRight; color: page.softTextColor; font.weight: Font.DemiBold }
                             Label { text: qsTr("MEM");     Layout.preferredWidth: 84;  horizontalAlignment: Text.AlignRight; color: page.softTextColor; font.weight: Font.DemiBold }
                             Label { text: qsTr("STATE");   Layout.preferredWidth: 48;  horizontalAlignment: Text.AlignHCenter; color: page.softTextColor; font.weight: Font.DemiBold }
-                            Item   { Layout.preferredWidth: 90 }
+                            Item   { Layout.preferredWidth: 96 }
                         }
                     }
 
                     Repeater {
-                        model: page.cachedProcesses
+                        model: page.processMonitor ? page.processMonitor.filteredProcesses : []
 
                         delegate: Rectangle {
+                            id: processRow
                             required property var modelData
+                            required property int index
+                            readonly property bool isSelected: page.hasSelection &&
+                                                               page.processMonitor.selectedPid === modelData.pid &&
+                                                               page.processMonitor.selectedStartTimeTicks === modelData.startTimeTicks
+
                             Layout.fillWidth: true
-                            implicitHeight: 36
+                            implicitHeight: 38
                             radius: Style.RoTokens.radiusSm
-                            color: index % 2 === 0 ? "transparent" : page.bgColor
-                            border.width: 0
+                            color: isSelected
+                                   ? page.infoBg
+                                   : (index % 2 === 0 ? "transparent" : page.bgColor)
+                            border.width: isSelected ? 1 : 0
+                            border.color: isSelected ? page.accentColor : "transparent"
+
+                            MouseArea {
+                                anchors.fill: parent
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: {
+                                    if (page.processMonitor) {
+                                        page.processMonitor.selectProcess(
+                                            processRow.modelData.pid,
+                                            processRow.modelData.startTimeTicks
+                                        );
+                                    }
+                                }
+                            }
 
                             RowLayout {
                                 anchors.fill: parent
@@ -322,56 +578,76 @@ Item {
                                 spacing: 12
 
                                 Label {
-                                    Layout.preferredWidth: 60
-                                    text: String(modelData.pid || 0)
+                                    Layout.preferredWidth: 64
+                                    text: String(processRow.modelData.pid || 0)
                                     color: page.textColor
                                     font.family: "monospace"
+                                    font.weight: processRow.isSelected ? Font.DemiBold : Font.Normal
                                 }
                                 Label {
                                     Layout.fillWidth: true
-                                    text: modelData.name || qsTr("unknown")
+                                    text: processRow.modelData.name || qsTr("unknown")
                                     color: page.textColor
                                     elide: Text.ElideRight
+                                    font.weight: processRow.isSelected ? Font.DemiBold : Font.Normal
                                 }
                                 Label {
                                     Layout.preferredWidth: 72
-                                    text: (modelData.cpuPercent || 0).toFixed(1)
+                                    text: (processRow.modelData.cpuPercent || 0).toFixed(1)
                                     horizontalAlignment: Text.AlignRight
-                                    color: (modelData.cpuPercent || 0) > 50 ? page.dangerColor : page.textColor
+                                    color: (processRow.modelData.cpuPercent || 0) > 50 ? page.dangerColor : page.textColor
                                     font.family: "monospace"
                                 }
                                 Label {
                                     Layout.preferredWidth: 84
-                                    text: page.formatBytes(modelData.memoryBytes || 0)
+                                    text: page.formatBytes(processRow.modelData.memoryBytes || 0)
                                     horizontalAlignment: Text.AlignRight
                                     color: page.textColor
                                     font.family: "monospace"
                                 }
                                 Label {
                                     Layout.preferredWidth: 48
-                                    text: modelData.state || "?"
+                                    text: processRow.modelData.state || "?"
                                     horizontalAlignment: Text.AlignHCenter
                                     color: page.softTextColor
                                     font.family: "monospace"
                                 }
                                 RowLayout {
-                                    Layout.preferredWidth: 90
+                                    Layout.preferredWidth: 96
                                     spacing: 4
 
                                     Button {
                                         text: qsTr("Kill")
-                                        Layout.preferredWidth: 42
-                                        onClicked: page.requestKillConfirmation(modelData.pid, modelData.name)
+                                        Layout.preferredWidth: 46
+                                        onClicked: page.requestKillConfirmation(
+                                            processRow.modelData.pid,
+                                            processRow.modelData.startTimeTicks,
+                                            processRow.modelData.name
+                                        )
                                     }
                                     Button {
                                         text: qsTr("+")
-                                        Layout.preferredWidth: 36
+                                        Layout.preferredWidth: 38
+                                        ToolTip.visible: hovered
                                         ToolTip.text: qsTr("Increase nice by 1")
-                                        onClicked: page.performRenice(modelData.pid, (modelData.nice || 0) + 1)
+                                        onClicked: page.performRenice(
+                                            processRow.modelData.pid,
+                                            processRow.modelData.startTimeTicks,
+                                            (processRow.modelData.nice || 0) + 1
+                                        )
                                     }
                                 }
                             }
                         }
+                    }
+
+                    Label {
+                        Layout.fillWidth: true
+                        visible: page.processMonitor && page.processMonitor.available &&
+                                 page.processMonitor.displayedProcessCount === 0
+                        text: qsTr("No processes match the current search filter.")
+                        color: page.softTextColor
+                        wrapMode: Text.WordWrap
                     }
 
                     Label {
@@ -391,50 +667,74 @@ Item {
                 title: qsTr("Disks")
                 subtitle: qsTr("Block device I/O counters and filesystem usage")
 
+
                 Repeater {
                     model: page.diskMonitor && page.diskMonitor.available ? page.diskMonitor.diskStats : []
 
                     delegate: Rectangle {
                         required property var modelData
                         Layout.fillWidth: true
-                        implicitHeight: 56
+                        implicitHeight: detailsLayout.implicitHeight + 24
                         radius: Style.RoTokens.radiusSm
                         color: page.bgColor
                         border.width: 1
                         border.color: page.borderColor
 
-                        RowLayout {
+                        ColumnLayout {
+                            id: detailsLayout
                             anchors.fill: parent
                             anchors.margins: 12
-                            spacing: 12
+                            RowLayout {
+                                Layout.fillWidth: true
+                                spacing: 12
 
-                            Label {
-                                Layout.preferredWidth: 160
-                                text: modelData.device || ""
-                                color: page.textColor
-                                font.family: "monospace"
-                                elide: Text.ElideRight
+                                Label {
+                                    Layout.preferredWidth: 160
+                                    text: modelData.device || ""
+                                    color: page.textColor
+                                    font.family: "monospace"
+                                    elide: Text.ElideRight
+                                }
+                                Label {
+                                    Layout.fillWidth: true
+                                    text: (modelData.mountPoint || "") + "  •  " + (modelData.fsType || "")
+                                    color: page.softTextColor
+                                    elide: Text.ElideRight
+                                }
+                                Label {
+                                    Layout.preferredWidth: 140
+                                    text: modelData.capacityAvailable
+                                          ? page.formatBytes(Number(modelData.usedBytes || 0)) + " / " + page.formatBytes(Number(modelData.totalBytes || 0))
+                                          : qsTr("Capacity unavailable")
+                                    horizontalAlignment: Text.AlignRight
+                                    color: page.textColor
+                                    font.family: "monospace"
+                                }
+                                Label {
+                                    Layout.preferredWidth: 60
+                                    text: modelData.capacityAvailable ? (Number(modelData.usagePercent || 0)).toFixed(1) + "%" : "—"
+                                    horizontalAlignment: Text.AlignRight
+                                    color: (modelData.usagePercent || 0) > 90 ? page.dangerColor : page.textColor
+                                    font.family: "monospace"
+                                }
                             }
                             Label {
                                 Layout.fillWidth: true
-                                text: (modelData.mountPoint || "") + "  •  " + (modelData.fsType || "")
+                                wrapMode: Text.Wrap
                                 color: page.softTextColor
-                                elide: Text.ElideRight
-                            }
-                            Label {
-                                Layout.preferredWidth: 140
-                                text: page.formatBytes(Number(modelData.usedBytes || 0))
-                                      + " / " + page.formatBytes(Number(modelData.totalBytes || 0))
-                                horizontalAlignment: Text.AlignRight
-                                color: page.textColor
-                                font.family: "monospace"
-                            }
-                            Label {
-                                Layout.preferredWidth: 60
-                                text: (Number(modelData.usagePercent || 0)).toFixed(1) + "%"
-                                horizontalAlignment: Text.AlignRight
-                                color: (modelData.usagePercent || 0) > 90 ? page.dangerColor : page.textColor
-                                font.family: "monospace"
+                                text: {
+                                    const fields = [modelData.readOnlyMount ? qsTr("Read-only") : qsTr("Read/write")];
+                                    if (modelData.parentDevice)
+                                        fields.push(qsTr("Parent device: %1").arg(modelData.parentDevice));
+                                    if (modelData.encryption)
+                                        fields.push(qsTr("Encrypted: %1").arg(modelData.encryption === "luks" ? "LUKS" : "dm-crypt"));
+                                    if (modelData.capacityAvailable)
+                                        fields.push(qsTr("Available: %1").arg(page.formatBytes(modelData.availableBytes)));
+                                    fields.push(modelData.ioAvailable
+                                        ? qsTr("Read: %1/s   Write: %2/s").arg(page.formatBytes(modelData.readBytesPerSec)).arg(page.formatBytes(modelData.writeBytesPerSec))
+                                        : qsTr("I/O counters unavailable"));
+                                    return fields.join("  •  ");
+                                }
                             }
                         }
                     }
@@ -456,46 +756,65 @@ Item {
                 title: qsTr("Network Interfaces")
                 subtitle: qsTr("Per-interface receive/transmit throughput and error counters")
 
+
                 Repeater {
                     model: page.networkMonitor && page.networkMonitor.available ? page.networkMonitor.interfaces : []
 
                     delegate: Rectangle {
                         required property var modelData
                         Layout.fillWidth: true
-                        implicitHeight: 56
+                        implicitHeight: networkDetailsLayout.implicitHeight + 24
                         radius: Style.RoTokens.radiusSm
                         color: page.bgColor
                         border.width: 1
                         border.color: page.borderColor
 
-                        RowLayout {
+                        ColumnLayout {
+                            id: networkDetailsLayout
                             anchors.fill: parent
                             anchors.margins: 12
-                            spacing: 12
+                            RowLayout {
+                                Layout.fillWidth: true
+                                spacing: 12
 
-                            Label {
-                                Layout.preferredWidth: 140
-                                text: modelData.name || ""
-                                color: page.textColor
-                                font.family: "monospace"
-                                elide: Text.ElideRight
+                                Label {
+                                    Layout.preferredWidth: 140
+                                    text: modelData.name || ""
+                                    color: page.textColor
+                                    font.family: "monospace"
+                                    elide: Text.ElideRight
+                                }
+                                Label {
+                                    Layout.fillWidth: true
+                                    text: qsTr("rx") + ": " + page.formatBytes(modelData.rxBytesPerSec || 0) + "/s    "
+                                          + qsTr("tx") + ": " + page.formatBytes(modelData.txBytesPerSec || 0) + "/s"
+                                    horizontalAlignment: Text.AlignRight
+                                    color: page.textColor
+                                    font.family: "monospace"
+                                }
+                                Label {
+                                    Layout.preferredWidth: 180
+                                    text: qsTr("err rx/tx") + ": " + (modelData.rxErrors || 0) + "/" + (modelData.txErrors || 0)
+                                          + "    " + qsTr("drop") + ": " + (modelData.rxDropped || 0) + "/" + (modelData.txDropped || 0)
+                                    horizontalAlignment: Text.AlignRight
+                                    color: (modelData.rxErrors || 0) + (modelData.txErrors || 0) > 0 ? page.warningColor : page.softTextColor
+                                    font.family: "monospace"
+                                    font.pixelSize: 11
+                                }
                             }
                             Label {
                                 Layout.fillWidth: true
-                                text: qsTr("rx") + ": " + page.formatBytes(modelData.rxBytesPerSec || 0) + "/s    "
-                                      + qsTr("tx") + ": " + page.formatBytes(modelData.txBytesPerSec || 0) + "/s"
-                                horizontalAlignment: Text.AlignRight
-                                color: page.textColor
-                                font.family: "monospace"
-                            }
-                            Label {
-                                Layout.preferredWidth: 180
-                                text: qsTr("err rx/tx") + ": " + (modelData.rxErrors || 0) + "/" + (modelData.txErrors || 0)
-                                      + "    " + qsTr("drop") + ": " + (modelData.rxDropped || 0) + "/" + (modelData.txDropped || 0)
-                                horizontalAlignment: Text.AlignRight
-                                color: (modelData.rxErrors || 0) + (modelData.txErrors || 0) > 0 ? page.warningColor : page.softTextColor
-                                font.family: "monospace"
-                                font.pixelSize: 11
+                                wrapMode: Text.Wrap
+                                color: page.softTextColor
+                                text: {
+                                    const states = {up: qsTr("Up"), down: qsTr("Down"), no_carrier: qsTr("No carrier")};
+                                    const fields = [states[modelData.linkState] || qsTr("Link state unavailable")];
+                                    if (modelData.mtu > 0)
+                                        fields.push(qsTr("MTU: %1").arg(modelData.mtu));
+                                    if (modelData.addresses && modelData.addresses.length > 0)
+                                        fields.push(modelData.addresses.join(", "));
+                                    return fields.join("  •  ");
+                                }
                             }
                         }
                     }
@@ -517,6 +836,7 @@ Item {
     // ─── Kill Confirmation Popup ──────────────────────────────────
     Popup {
         id: killConfirmDialog
+        objectName: "killConfirmDialog"
         modal: true
         focus: true
         anchors.centerIn: parent
@@ -542,9 +862,10 @@ Item {
                 font.weight: Font.DemiBold
             }
             Label {
+                objectName: "killConfirmDetailLabel"
                 Layout.fillWidth: true
-                text: qsTr("Send SIGTERM to PID %1 (%2)? Unsaved work in that process will be lost.")
-                      .arg(page.pendingKillPid).arg(page.pendingKillName)
+                text: qsTr("Send SIGTERM to process '%1' (PID %2)? Process identity will be re-verified before the signal is sent.")
+                      .arg(page.pendingKillName).arg(page.pendingKillPid)
                 color: page.softTextColor
                 wrapMode: Text.WordWrap
                 font.pixelSize: Math.round(12 * page.uiScale)
@@ -557,8 +878,9 @@ Item {
                     onClicked: killConfirmDialog.close()
                 }
                 Button {
+                    objectName: "killConfirmAcceptButton"
                     text: qsTr("End process")
-                    enabled: page.pendingKillPid > 0
+                    enabled: page.pendingKillPid > 0 && page.pendingKillStartTimeTicks > 0
                     onClicked: {
                         page.performKill();
                         killConfirmDialog.close();

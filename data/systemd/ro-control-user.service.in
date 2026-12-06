@@ -1,12 +1,12 @@
 [Unit]
-Description=ro-Control User Session Daemon and D-Bus Telemetry Provider
+Description=ro-Control User Session D-Bus Compatibility Bridge
 Documentation=man:ro-control(1) https://github.com/Project-Ro-ASD/ro-Control
 PartOf=graphical-session.target
 After=graphical-session.target
 
 [Service]
 Type=simple
-ExecStart=@CMAKE_INSTALL_FULL_BINDIR@/ro-control --daemon
+ExecStart=@CMAKE_INSTALL_FULL_BINDIR@/ro-control --session-bridge
 Restart=on-failure
 RestartSec=5s
 Slice=session.slice

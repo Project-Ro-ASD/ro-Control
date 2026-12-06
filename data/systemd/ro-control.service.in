@@ -1,16 +1,17 @@
 [Unit]
-Description=ro-Control NVIDIA Hardware Telemetry and Fan Daemon
+Description=ro-Control System Hardware Policy and Telemetry Service
 Documentation=man:ro-control(1) https://github.com/Project-Ro-ASD/ro-Control
-After=network.target dbus.service
+After=dbus.service polkit.service
 
 [Service]
-Type=simple
-ExecStart=@CMAKE_INSTALL_FULL_BINDIR@/ro-control --daemon
+Type=dbus
+BusName=io.github.ProjectRoASD.rocontrol
+ExecStart=@CMAKE_INSTALL_FULL_BINDIR@/ro-control --daemon --system
+StateDirectory=ro-control
 Restart=on-failure
-RestartSec=5s
+RestartSec=3s
 StandardOutput=journal
 StandardError=journal
-AmbientCapabilities=CAP_SYS_ADMIN
 
 [Install]
 WantedBy=multi-user.target

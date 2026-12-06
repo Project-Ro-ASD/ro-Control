@@ -22,6 +22,63 @@ private slots:
     QVERIFY(command.payload.contains(QStringLiteral("status [--json]")));
   }
 
+  void testCachedUpdatesCommand() {
+    const auto command = RoControlCli::parseArguments(
+        {QStringLiteral("ro-control"), QStringLiteral("updates"),
+         QStringLiteral("status"), QStringLiteral("--json")},
+        QStringLiteral("ro-control"), kAppVersion, QStringLiteral("CLI test"));
+    QCOMPARE(command.action, RoControlCli::CommandAction::UpdateCandidates);
+    QVERIFY(command.json);
+    QVERIFY(!command.refreshMetadata);
+    const auto online = RoControlCli::parseArguments(
+        {QStringLiteral("ro-control"), QStringLiteral("updates"),
+         QStringLiteral("status"), QStringLiteral("--refresh")},
+        QStringLiteral("ro-control"), kAppVersion, QStringLiteral("CLI test"));
+    QCOMPARE(online.action, RoControlCli::CommandAction::UpdateCandidates);
+    QVERIFY(online.refreshMetadata);
+
+    const auto unrelated = RoControlCli::parseArguments(
+        {QStringLiteral("ro-control"), QStringLiteral("status"),
+         QStringLiteral("--refresh")},
+        QStringLiteral("ro-control"), kAppVersion, QStringLiteral("CLI test"));
+    QCOMPARE(unrelated.action, RoControlCli::CommandAction::Invalid);
+  }
+
+  void testServiceCommands() {
+    const auto parse = [](QStringList arguments) {
+      arguments.prepend(QStringLiteral("ro-control"));
+      return RoControlCli::parseArguments(
+          arguments, QStringLiteral("ro-control"), kAppVersion,
+          QStringLiteral("CLI test"));
+    };
+    const auto list = parse({QStringLiteral("services"), QStringLiteral("list")});
+    QCOMPARE(list.action, RoControlCli::CommandAction::Services);
+    QCOMPARE(list.serviceScope, QStringLiteral("system"));
+
+    const auto restart =
+        parse({QStringLiteral("services"), QStringLiteral("restart"),
+               QStringLiteral("example.service"), QStringLiteral("--scope"),
+               QStringLiteral("user"), QStringLiteral("--json")});
+    QCOMPARE(restart.action, RoControlCli::CommandAction::Services);
+    QCOMPARE(restart.serviceAction, QStringLiteral("restart"));
+    QCOMPARE(restart.serviceScope, QStringLiteral("user"));
+    QCOMPARE(restart.payload, QStringLiteral("example.service"));
+    QVERIFY(restart.json);
+
+    const auto enable =
+        parse({QStringLiteral("services"), QStringLiteral("enable"),
+               QStringLiteral("example.service")});
+    QCOMPARE(enable.action, RoControlCli::CommandAction::Services);
+    QCOMPARE(enable.serviceAction, QStringLiteral("enable"));
+
+    QCOMPARE(parse({QStringLiteral("services"), QStringLiteral("restart"),
+                    QStringLiteral("example.socket")}).action,
+             RoControlCli::CommandAction::Invalid);
+    QCOMPARE(parse({QStringLiteral("services"), QStringLiteral("list"),
+                    QStringLiteral("--scope"), QStringLiteral("other")}).action,
+             RoControlCli::CommandAction::Invalid);
+  }
+
   void testVersionOption() {
     const auto command = RoControlCli::parseArguments(
         {QStringLiteral("ro-control"), QStringLiteral("--version")},

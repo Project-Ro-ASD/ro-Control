@@ -37,11 +37,17 @@
 #include "backend/nvidia/detector.h"
 #include "backend/nvidia/installer.h"
 #include "backend/nvidia/updater.h"
+#include "backend/logs/logmanager.h"
 #include "backend/power/powercontroller.h"
+#include "backend/services/servicemanager.h"
+#include "backend/system/controlclient.h"
+#include "backend/system/controltypes.h"
 #include "backend/system/dbusservice.h"
+#include "backend/system/dnfmanager.h"
 #include "backend/system/guiinstance.h"
 #include "backend/system/healthguard.h"
 #include "backend/system/languagemanager.h"
+#include "backend/system/policystore.h"
 #include "backend/system/systeminfoprovider.h"
 #include "backend/system/uipreferencesmanager.h"
 #include "cli/cli.h"
@@ -54,10 +60,171 @@ struct CliExecutionResult {
   QString stderrText;
 };
 
+QJsonObject serviceSummaryJson(const RoControl::ServiceSummary &service) {
+  return {{QStringLiteral("serviceId"), service.id},
+          {QStringLiteral("name"), service.name},
+          {QStringLiteral("description"), service.description},
+          {QStringLiteral("activeState"), service.activeState},
+          {QStringLiteral("subState"), service.subState},
+          {QStringLiteral("unitFileState"), service.unitFileState}};
+}
+
+QString serviceReadResult(RoControl::ProviderErrorKind kind) {
+  switch (kind) {
+  case RoControl::ProviderErrorKind::None: return QStringLiteral("ok");
+  case RoControl::ProviderErrorKind::NotFound: return QStringLiteral("not_found");
+  case RoControl::ProviderErrorKind::AccessDenied: return QStringLiteral("access_denied");
+  case RoControl::ProviderErrorKind::Disconnected: return QStringLiteral("disconnected");
+  case RoControl::ProviderErrorKind::Other: return QStringLiteral("provider_error");
+  }
+  return QStringLiteral("provider_error");
+}
+
+CliExecutionResult executeServicesCommand(const RoControlCli::ParsedCommand &command) {
+  using namespace RoControl;
+  SystemdProvider provider;
+  QEventLoop loop;
+  const ServiceId id{serviceScopeFromString(command.serviceScope), command.payload};
+  const bool list = command.serviceAction == QStringLiteral("list");
+  const bool status = command.serviceAction == QStringLiteral("status");
+  QString code = QStringLiteral("timeout");
+  QString error;
+  QStringList lines;
+  QJsonObject result{{QStringLiteral("scope"), command.serviceScope},
+                     {QStringLiteral("action"), command.serviceAction}};
+  if (!list)
+    result.insert(QStringLiteral("serviceId"), id.toKey());
+
+  QObject::connect(&provider, &SystemdProvider::servicesFetched, &loop,
+                   [&](quint64, const ServiceListResult &reply) {
+    code = serviceReadResult(reply.errorKind);
+    error = reply.errorMessage;
+    QJsonArray services;
+    for (const auto &service : reply.services) {
+      services.append(serviceSummaryJson(service));
+      lines.append(QStringLiteral("%1  %2  %3")
+                       .arg(service.name, service.activeState, service.unitFileState));
+    }
+    result.insert(QStringLiteral("services"), services);
+    loop.quit();
+  });
+  QObject::connect(&provider, &SystemdProvider::serviceDetailFetched, &loop,
+                   [&](quint64, const ServiceDetailResult &reply) {
+    const QString readResult = serviceReadResult(reply.errorKind);
+    if (status) {
+      code = readResult;
+      error = reply.errorMessage;
+    } else {
+      result.insert(QStringLiteral("statusResult"), readResult);
+      result.insert(QStringLiteral("statusError"), reply.errorMessage);
+    }
+    if (reply.ok) {
+      auto unit = serviceSummaryJson(reply.detail.summary);
+      unit.insert(QStringLiteral("mainPid"), static_cast<qint64>(reply.detail.mainPid));
+      unit.insert(QStringLiteral("serviceResult"), reply.detail.result);
+      result.insert(QStringLiteral("service"), unit);
+      lines.append(QStringLiteral("%1  %2  %3")
+                       .arg(reply.detail.summary.name, reply.detail.summary.activeState,
+                            reply.detail.summary.unitFileState));
+    } else if (!status) {
+      lines.append(QStringLiteral("Current unit status: %1").arg(readResult));
+    }
+    loop.quit();
+  });
+  QObject::connect(&provider, &SystemdProvider::serviceActionFinished, &loop,
+                   [&](const QString &, const QString &, const QString &replyCode,
+                       const QString &jobResult, const QString &replyError) {
+    code = replyCode;
+    error = replyError;
+    result.insert(QStringLiteral("jobResult"), jobResult);
+    if (!jobResult.isEmpty())
+      lines.append(QStringLiteral("systemd job: %1").arg(jobResult));
+    provider.fetchServiceDetail(id, 1);
+  });
+
+  QTimer deadline;
+  deadline.setSingleShot(true);
+  QObject::connect(&deadline, &QTimer::timeout, &loop, [&] {
+    if (!list && !status && !result.contains(QStringLiteral("jobResult")))
+      code = QStringLiteral("outcome_unknown");
+    else if (!list && !status)
+      result.insert(QStringLiteral("statusResult"), QStringLiteral("timeout"));
+    loop.quit();
+  });
+  QTimer::singleShot(0, &loop, [&] {
+    deadline.start(list || status ? 20000 : 110000);
+    if (list)
+      provider.fetchServices(id.scope, 1);
+    else if (status)
+      provider.fetchServiceDetail(id, 1);
+    else if (!provider.runServiceAction(id, command.serviceAction, false)) {
+      code = QStringLiteral("invalid_target");
+      loop.quit();
+    }
+  });
+  loop.exec();
+  result.insert(QStringLiteral("result"), code);
+  if (!error.isEmpty())
+    result.insert(QStringLiteral("error"), error);
+
+  CliExecutionResult output;
+  output.exitCode = code == QStringLiteral("ok") ? 0 : 1;
+  if (command.json)
+    output.stdoutText = QString::fromUtf8(QJsonDocument(result).toJson());
+  else {
+    output.stdoutText = lines.join(QLatin1Char('\n'));
+    if (output.exitCode != 0)
+      output.stderrText = error.isEmpty() ? code : QStringLiteral("%1: %2").arg(code, error);
+  }
+  return output;
+}
+
 CliExecutionResult executeCliCommand(const RoControlCli::ParsedCommand &command,
                                      const QString &applicationName,
                                      const QString &applicationVersion) {
+  if (command.action == RoControlCli::CommandAction::Services)
+    return executeServicesCommand(command);
+
   CliExecutionResult result;
+
+  if (command.action == RoControlCli::CommandAction::UpgradePreview) {
+    const auto preview = DnfManager::previewUpgrade(command.refreshMetadata);
+    const auto state = preview.value(QStringLiteral("state")).toString();
+    result.exitCode = state == QStringLiteral("ready") ? 0 : 1;
+    if (command.json) {
+      result.stdoutText = QString::fromUtf8(
+          QJsonDocument(QJsonObject::fromVariantMap(preview)).toJson());
+    } else {
+      result.stdoutText = preview.value(QStringLiteral("output")).toString();
+      result.stderrText = preview.value(QStringLiteral("error")).toString();
+      if (result.stdoutText.isEmpty() && result.stderrText.isEmpty())
+        result.stderrText = state;
+    }
+    return result;
+  }
+
+  if (command.action == RoControlCli::CommandAction::UpdateCandidates) {
+    const QVariantMap updates = DnfManager::updateCandidates(command.refreshMetadata);
+    const auto state = updates.value(QStringLiteral("state")).toString();
+    result.exitCode = state == QStringLiteral("ready") ? 0 : 1;
+    if (command.json) {
+      result.stdoutText = QString::fromUtf8(
+          QJsonDocument(QJsonObject::fromVariantMap(updates)).toJson());
+    } else {
+      QStringList lines{QStringLiteral("DNF5 update candidates (%1): %2")
+                          .arg(updates.value(QStringLiteral("source")).toString(), state)};
+      for (const auto &candidate : updates.value(QStringLiteral("packages")).toList()) {
+        const auto item = candidate.toMap();
+        lines.append(QStringLiteral("%1.%2 %3")
+                         .arg(item.value(QStringLiteral("name")).toString(),
+                              item.value(QStringLiteral("architecture")).toString(),
+                              item.value(QStringLiteral("version")).toString()));
+      }
+      result.stdoutText = lines.join(QLatin1Char('\n'));
+      result.stderrText = updates.value(QStringLiteral("error")).toString();
+    }
+    return result;
+  }
 
   if (command.action == RoControlCli::CommandAction::PrintStatusText ||
       command.action == RoControlCli::CommandAction::PrintStatusJson ||
@@ -86,77 +253,111 @@ CliExecutionResult executeCliCommand(const RoControlCli::ParsedCommand &command,
 
   if (command.action == RoControlCli::CommandAction::PrintFanStatusText ||
       command.action == RoControlCli::CommandAction::PrintFanStatusJson) {
-    const auto snapshot =
-        RoControlCli::collectDiagnostics(applicationName, applicationVersion);
+    RoControl::ControlClient client;
+    const auto response = client.getFanStatus();
+    if (!response.isOk()) {
+      result.stderrText = QStringLiteral("Error [%1]: %2\n")
+                              .arg(RoControl::resultCodeToString(response.code),
+                                   response.message);
+      result.exitCode = 1;
+      return result;
+    }
+
+    const QJsonObject &data = response.data;
     if (command.action == RoControlCli::CommandAction::PrintFanStatusJson) {
       QJsonObject obj;
       obj.insert(QStringLiteral("command"), QStringLiteral("fan-status"));
-      obj.insert(QStringLiteral("supported"), snapshot.fanSupported);
+      obj.insert(QStringLiteral("deviceId"),
+                 data.value(QStringLiteral("deviceId")).toString());
+      obj.insert(QStringLiteral("supported"),
+                 data.value(QStringLiteral("supported")).toBool());
       obj.insert(QStringLiteral("controlSupported"),
-                 snapshot.fanControlSupported);
-      obj.insert(QStringLiteral("capability"), snapshot.fanCapability);
-      obj.insert(QStringLiteral("hardwareType"), snapshot.fanHardwareType);
+                 data.value(QStringLiteral("controlSupported")).toBool());
+      obj.insert(QStringLiteral("capability"),
+                 data.value(QStringLiteral("capability")).toString());
+      obj.insert(QStringLiteral("hardwareType"),
+                 data.value(QStringLiteral("hardwareType")).toString());
       obj.insert(QStringLiteral("gpuFanSpeedPercent"),
-                 snapshot.gpuFanSpeedPercent);
-      obj.insert(QStringLiteral("fanRpm"), snapshot.fanRpm);
-      obj.insert(QStringLiteral("mode"), snapshot.fanMode);
+                 data.value(QStringLiteral("gpuFanSpeedPercent")).toInt());
+      obj.insert(QStringLiteral("fanRpm"),
+                 data.value(QStringLiteral("fanRpm")).toInt());
+      obj.insert(QStringLiteral("mode"),
+                 data.value(QStringLiteral("mode")).toString());
+      obj.insert(QStringLiteral("appliedMode"),
+                 data.value(QStringLiteral("appliedMode")).toString());
+      obj.insert(QStringLiteral("effectiveMode"),
+                 data.value(QStringLiteral("effectiveMode")).toString());
       obj.insert(QStringLiteral("targetFanSpeedPercent"),
-                 snapshot.fanTargetSpeedPercent);
+                 data.value(QStringLiteral("targetFanSpeedPercent")).toInt());
       obj.insert(QStringLiteral("safetyOverrideActive"),
-                 snapshot.fanSafetyOverride);
+                 data.value(QStringLiteral("safetyOverrideActive")).toBool());
       obj.insert(QStringLiteral("thermalThresholdC"),
-                 snapshot.fanThermalThresholdC);
-      obj.insert(QStringLiteral("gpuTemperatureC"), snapshot.gpuTemperatureC);
+                 data.value(QStringLiteral("thermalThresholdC")).toInt(85));
+      obj.insert(QStringLiteral("gpuTemperatureC"),
+                 data.value(QStringLiteral("gpuTemperatureC")).toInt());
+      obj.insert(QStringLiteral("sampleAvailable"),
+                 data.value(QStringLiteral("sampleAvailable")).toBool());
       result.stdoutText =
           QString::fromUtf8(QJsonDocument(obj).toJson(QJsonDocument::Indented));
     } else {
+      const QString mode =
+          data.value(QStringLiteral("mode")).toString(QStringLiteral("auto"));
+      const QString appliedMode =
+          data.value(QStringLiteral("appliedMode")).toString(mode);
       result.stdoutText =
-          QStringLiteral("fan_supported: %1\n"
-                         "fan_control_supported: %2\n"
-                         "fan_capability: %3\n"
-                         "fan_hardware_type: %4\n"
-                         "gpu_fan_speed_percent: %5%\n"
-                         "fan_rpm: %6\n"
-                         "fan_mode: %7\n"
-                         "fan_target_speed_percent: %8%\n"
-                         "gpu_temperature_c: %9 C\n"
-                         "thermal_threshold_c: %10 C\n"
-                         "safety_override: %11\n")
-              .arg(snapshot.fanSupported ? QStringLiteral("yes")
-                                         : QStringLiteral("no"))
-              .arg(snapshot.fanControlSupported ? QStringLiteral("yes")
-                                                : QStringLiteral("no"))
-              .arg(snapshot.fanCapability.isEmpty()
-                       ? QStringLiteral("unsupported")
-                       : snapshot.fanCapability)
-              .arg(snapshot.fanHardwareType.isEmpty()
-                       ? QStringLiteral("None")
-                       : snapshot.fanHardwareType)
-              .arg(snapshot.gpuFanSpeedPercent)
-              .arg(snapshot.fanRpm)
-              .arg(snapshot.fanMode.isEmpty() ? QStringLiteral("auto")
-                                              : snapshot.fanMode)
-              .arg(snapshot.fanTargetSpeedPercent)
-              .arg(snapshot.gpuTemperatureC)
-              .arg(snapshot.fanThermalThresholdC)
-              .arg(snapshot.fanSafetyOverride ? QStringLiteral("active")
-                                              : QStringLiteral("inactive"));
+          QStringLiteral("device_id: %1\n"
+                         "fan_supported: %2\n"
+                         "fan_control_supported: %3\n"
+                         "fan_capability: %4\n"
+                         "fan_hardware_type: %5\n"
+                         "gpu_fan_speed_percent: %6%\n"
+                         "fan_rpm: %7\n"
+                         "fan_mode: %8\n"
+                         "fan_applied_mode: %9\n"
+                         "fan_target_speed_percent: %10%\n"
+                         "gpu_temperature_c: %11 C\n"
+                         "thermal_threshold_c: %12 C\n"
+                         "safety_override: %13\n"
+                         "sample_available: %14\n")
+              .arg(data.value(QStringLiteral("deviceId")).toString())
+              .arg(data.value(QStringLiteral("supported")).toBool()
+                       ? QStringLiteral("yes")
+                       : QStringLiteral("no"))
+              .arg(data.value(QStringLiteral("controlSupported")).toBool()
+                       ? QStringLiteral("yes")
+                       : QStringLiteral("no"))
+              .arg(data.value(QStringLiteral("capability"))
+                       .toString(QStringLiteral("unsupported")))
+              .arg(data.value(QStringLiteral("hardwareType"))
+                       .toString(QStringLiteral("None")))
+              .arg(data.value(QStringLiteral("gpuFanSpeedPercent")).toInt())
+              .arg(data.value(QStringLiteral("fanRpm")).toInt())
+              .arg(mode)
+              .arg(appliedMode)
+              .arg(data.value(QStringLiteral("targetFanSpeedPercent")).toInt())
+              .arg(data.value(QStringLiteral("gpuTemperatureC")).toInt())
+              .arg(data.value(QStringLiteral("thermalThresholdC")).toInt(85))
+              .arg(data.value(QStringLiteral("safetyOverrideActive")).toBool()
+                       ? QStringLiteral("active")
+                       : QStringLiteral("inactive"))
+              .arg(data.value(QStringLiteral("sampleAvailable")).toBool()
+                       ? QStringLiteral("yes")
+                       : QStringLiteral("no"));
     }
     return result;
   }
 
   if (command.action == RoControlCli::CommandAction::FanSetSpeed) {
-    FanController fanController;
-    fanController.stop();
-    if (!fanController.controlSupported()) {
-      result.stderrText = QStringLiteral(
-          "Error: Fan control is unsupported or read-only on this hardware.\n");
+    RoControl::ControlClient client;
+    const int speed = command.payload.toInt();
+    const auto response = client.setFanSpeed(QString(), speed);
+    if (!response.isOk()) {
+      result.stderrText = QStringLiteral("Error [%1]: %2\n")
+                              .arg(RoControl::resultCodeToString(response.code),
+                                   response.message);
       result.exitCode = 1;
       return result;
     }
-    const int speed = command.payload.toInt();
-    fanController.setFanMode(QStringLiteral("manual"));
-    fanController.setManualFanSpeedPercent(speed);
     result.stdoutText =
         QStringLiteral("Fan speed set to %1% (manual mode).\n").arg(speed);
     result.exitCode = 0;
@@ -164,26 +365,39 @@ CliExecutionResult executeCliCommand(const RoControlCli::ParsedCommand &command,
   }
 
   if (command.action == RoControlCli::CommandAction::FanSetMode) {
-    FanController fanController;
-    fanController.stop();
-    if (command.payload != QStringLiteral("auto") &&
-        !fanController.controlSupported()) {
-      result.stderrText = QStringLiteral(
-          "Error: Fan control is unsupported or read-only on this hardware.\n");
+    RoControl::ControlClient client;
+    const auto response = client.setFanMode(QString(), command.payload);
+    if (!response.isOk()) {
+      result.stderrText = QStringLiteral("Error [%1]: %2\n")
+                              .arg(RoControl::resultCodeToString(response.code),
+                                   response.message);
       result.exitCode = 1;
       return result;
     }
-    fanController.setFanMode(command.payload);
-    result.stdoutText =
-        QStringLiteral("Fan mode set to '%1'.\n").arg(command.payload);
+    if (!response.appliedValue.isEmpty() &&
+        response.appliedValue != response.requestedValue) {
+      result.stdoutText = QStringLiteral(
+                              "Fan mode requested '%1' (applied: '%2').\n")
+                              .arg(response.requestedValue,
+                                   response.appliedValue);
+    } else {
+      result.stdoutText =
+          QStringLiteral("Fan mode set to '%1'.\n").arg(command.payload);
+    }
     result.exitCode = 0;
     return result;
   }
 
   if (command.action == RoControlCli::CommandAction::FanReset) {
-    FanController fanController;
-    fanController.stop();
-    fanController.resetToAuto();
+    RoControl::ControlClient client;
+    const auto response = client.resetFanToAuto(QString());
+    if (!response.isOk()) {
+      result.stderrText = QStringLiteral("Error [%1]: %2\n")
+                              .arg(RoControl::resultCodeToString(response.code),
+                                   response.message);
+      result.exitCode = 1;
+      return result;
+    }
     result.stdoutText =
         QStringLiteral("Fan control reset to automatic driver/VBIOS mode.\n");
     result.exitCode = 0;
@@ -192,23 +406,41 @@ CliExecutionResult executeCliCommand(const RoControlCli::ParsedCommand &command,
 
   if (command.action == RoControlCli::CommandAction::PrintPowerStatusText ||
       command.action == RoControlCli::CommandAction::PrintPowerStatusJson) {
-    const auto snapshot =
-        RoControlCli::collectDiagnostics(applicationName, applicationVersion);
+    RoControl::ControlClient client;
+    const auto response = client.getPowerStatus();
+    if (!response.isOk()) {
+      result.stderrText = QStringLiteral("Error [%1]: %2\n")
+                              .arg(RoControl::resultCodeToString(response.code),
+                                   response.message);
+      result.exitCode = 1;
+      return result;
+    }
+
+    const QJsonObject &data = response.data;
     if (command.action == RoControlCli::CommandAction::PrintPowerStatusJson) {
       QJsonObject obj;
       obj.insert(QStringLiteral("command"), QStringLiteral("power-status"));
-      obj.insert(QStringLiteral("supported"), snapshot.powerSupported);
+      obj.insert(QStringLiteral("deviceId"),
+                 data.value(QStringLiteral("deviceId")).toString());
+      obj.insert(QStringLiteral("supported"),
+                 data.value(QStringLiteral("supported")).toBool());
       obj.insert(QStringLiteral("controlSupported"),
-                 snapshot.powerControlSupported);
-      obj.insert(QStringLiteral("powerDrawW"), snapshot.powerDrawW);
-      obj.insert(QStringLiteral("powerLimitW"), snapshot.powerLimitW);
-      obj.insert(QStringLiteral("minPowerLimitW"), snapshot.minPowerLimitW);
-      obj.insert(QStringLiteral("maxPowerLimitW"), snapshot.maxPowerLimitW);
+                 data.value(QStringLiteral("controlSupported")).toBool());
+      obj.insert(QStringLiteral("powerDrawW"),
+                 data.value(QStringLiteral("powerDrawW")).toDouble());
+      obj.insert(QStringLiteral("powerLimitW"),
+                 data.value(QStringLiteral("powerLimitW")).toDouble());
+      obj.insert(QStringLiteral("minPowerLimitW"),
+                 data.value(QStringLiteral("minPowerLimitW")).toDouble());
+      obj.insert(QStringLiteral("maxPowerLimitW"),
+                 data.value(QStringLiteral("maxPowerLimitW")).toDouble());
       obj.insert(QStringLiteral("defaultPowerLimitW"),
-                 snapshot.defaultPowerLimitW);
+                 data.value(QStringLiteral("defaultPowerLimitW")).toDouble());
       obj.insert(QStringLiteral("persistenceMode"),
-                 snapshot.persistenceModeEnabled);
-      obj.insert(QStringLiteral("powerPreset"), snapshot.powerPreset);
+                 data.value(QStringLiteral("persistenceMode")).toBool());
+      obj.insert(QStringLiteral("powerPreset"),
+                 data.value(QStringLiteral("powerPreset"))
+                     .toString(QStringLiteral("balanced")));
       result.stdoutText =
           QString::fromUtf8(QJsonDocument(obj).toJson(QJsonDocument::Indented));
     } else {
@@ -222,91 +454,89 @@ CliExecutionResult executeCliCommand(const RoControlCli::ParsedCommand &command,
                          "default_power_limit_w: %7 W\n"
                          "persistence_mode: %8\n"
                          "power_preset: %9\n")
-              .arg(snapshot.powerSupported ? QStringLiteral("yes")
-                                           : QStringLiteral("no"))
-              .arg(snapshot.powerControlSupported ? QStringLiteral("yes")
-                                                  : QStringLiteral("no"))
-              .arg(snapshot.powerDrawW, 0, 'f', 1)
-              .arg(snapshot.powerLimitW, 0, 'f', 1)
-              .arg(snapshot.minPowerLimitW, 0, 'f', 1)
-              .arg(snapshot.maxPowerLimitW, 0, 'f', 1)
-              .arg(snapshot.defaultPowerLimitW, 0, 'f', 1)
-              .arg(snapshot.persistenceModeEnabled ? QStringLiteral("enabled")
-                                                   : QStringLiteral("disabled"))
-              .arg(snapshot.powerPreset.isEmpty() ? QStringLiteral("balanced")
-                                                  : snapshot.powerPreset);
+              .arg(data.value(QStringLiteral("supported")).toBool()
+                       ? QStringLiteral("yes")
+                       : QStringLiteral("no"))
+              .arg(data.value(QStringLiteral("controlSupported")).toBool()
+                       ? QStringLiteral("yes")
+                       : QStringLiteral("no"))
+              .arg(data.value(QStringLiteral("powerDrawW")).toDouble(), 0, 'f',
+                   1)
+              .arg(data.value(QStringLiteral("powerLimitW")).toDouble(), 0, 'f',
+                   1)
+              .arg(data.value(QStringLiteral("minPowerLimitW")).toDouble(), 0,
+                   'f', 1)
+              .arg(data.value(QStringLiteral("maxPowerLimitW")).toDouble(), 0,
+                   'f', 1)
+              .arg(data.value(QStringLiteral("defaultPowerLimitW")).toDouble(),
+                   0, 'f', 1)
+              .arg(data.value(QStringLiteral("persistenceMode")).toBool()
+                       ? QStringLiteral("enabled")
+                       : QStringLiteral("disabled"))
+              .arg(data.value(QStringLiteral("powerPreset"))
+                       .toString(QStringLiteral("balanced")));
     }
     return result;
   }
 
   if (command.action == RoControlCli::CommandAction::PowerSetLimit) {
-    PowerController powerController;
-    powerController.refresh();
-    if (!powerController.controlSupported()) {
-      result.stderrText =
-          QStringLiteral("Error: GPU power control is unsupported or read-only "
-                         "on this hardware.\n");
-      result.exitCode = 1;
-      return result;
-    }
+    RoControl::ControlClient client;
     const double watts = command.payload.toDouble();
-    if (powerController.setPowerLimit(watts)) {
+    const auto response = client.setPowerLimit(QString(), watts);
+    if (response.isOk()) {
       result.stdoutText = QStringLiteral("GPU power limit set to %1 W.\n")
                               .arg(watts, 0, 'f', 0);
       result.exitCode = 0;
     } else {
-      result.stderrText =
-          QStringLiteral("Error: %1\n").arg(powerController.statusMessage());
+      result.stderrText = QStringLiteral("Error [%1]: %2\n")
+                              .arg(RoControl::resultCodeToString(response.code),
+                                   response.message);
       result.exitCode = 1;
     }
     return result;
   }
 
   if (command.action == RoControlCli::CommandAction::PowerSetPreset) {
-    PowerController powerController;
-    powerController.refresh();
-    if (powerController.applyPowerPreset(command.payload)) {
+    RoControl::ControlClient client;
+    const auto response = client.setPowerPreset(QString(), command.payload);
+    if (response.isOk()) {
       result.stdoutText =
           QStringLiteral("Power preset set to '%1'.\n").arg(command.payload);
       result.exitCode = 0;
     } else {
-      result.stderrText =
-          QStringLiteral("Error: %1\n").arg(powerController.statusMessage());
+      result.stderrText = QStringLiteral("Error [%1]: %2\n")
+                              .arg(RoControl::resultCodeToString(response.code),
+                                   response.message);
       result.exitCode = 1;
     }
     return result;
   }
 
   if (command.action == RoControlCli::CommandAction::PowerSetPersistence) {
-    PowerController powerController;
-    powerController.refresh();
+    RoControl::ControlClient client;
     const bool enable = (command.payload == QStringLiteral("1"));
-    if (powerController.setPersistenceMode(enable)) {
+    const auto response = client.setPersistenceMode(QString(), enable);
+    if (response.isOk()) {
       result.stdoutText = QStringLiteral("Persistence mode set to %1.\n")
                               .arg(enable ? QStringLiteral("enabled")
                                           : QStringLiteral("disabled"));
       result.exitCode = 0;
     } else {
-      result.stderrText =
-          QStringLiteral("Error: %1\n").arg(powerController.statusMessage());
+      result.stderrText = QStringLiteral("Error [%1]: %2\n")
+                              .arg(RoControl::resultCodeToString(response.code),
+                                   response.message);
       result.exitCode = 1;
     }
     return result;
   }
 
   if (command.action == RoControlCli::CommandAction::PowerSetClocks) {
-    PowerController powerController;
-    powerController.refresh();
-    if (!powerController.controlSupported()) {
-      result.stderrText = QStringLiteral(
-          "Error: GPU clock control is unsupported or read-only.\n");
-      result.exitCode = 1;
-      return result;
-    }
+    RoControl::ControlClient client;
     const QStringList parts = command.payload.split(QLatin1Char(':'));
     const int core = parts.value(0).toInt();
     const int mem = parts.value(1).toInt();
-    if (powerController.setClockOffsets(core, mem)) {
+    const auto response = client.setClockOffsets(QString(), core, mem);
+    if (response.isOk()) {
       const QString coreSign = core >= 0 ? QStringLiteral("+") : QString();
       const QString memSign = mem >= 0 ? QStringLiteral("+") : QString();
       result.stdoutText =
@@ -318,35 +548,37 @@ CliExecutionResult executeCliCommand(const RoControlCli::ParsedCommand &command,
               .arg(mem);
       result.exitCode = 0;
     } else {
-      result.stderrText =
-          QStringLiteral("Error: %1\n").arg(powerController.statusMessage());
+      result.stderrText = QStringLiteral("Error [%1]: %2\n")
+                              .arg(RoControl::resultCodeToString(response.code),
+                                   response.message);
       result.exitCode = 1;
     }
     return result;
   }
 
   if (command.action == RoControlCli::CommandAction::FanSetSmoothing) {
-    FanController fanController;
-    fanController.stop();
+    RoControl::ControlClient client;
     const QStringList parts = command.payload.split(QLatin1Char(':'));
     const bool on = (parts.value(0) == QStringLiteral("1"));
-    fanController.setSmoothingEnabled(on);
-    if (parts.size() >= 2 && !parts.at(1).isEmpty()) {
-      fanController.setRampUpRatePercent(parts.at(1).toInt());
+    const int rampUp = (parts.size() >= 2 && !parts.at(1).isEmpty())
+                           ? parts.at(1).toInt()
+                           : 0;
+    const int rampDown = (parts.size() >= 3 && !parts.at(2).isEmpty())
+                             ? parts.at(2).toInt()
+                             : 0;
+    const int hysteresis = (parts.size() >= 4 && !parts.at(3).isEmpty())
+                               ? parts.at(3).toInt()
+                               : -1;
+    const auto response =
+        client.setFanSmoothing(QString(), on, rampUp, rampDown, hysteresis);
+    if (!response.isOk()) {
+      result.stderrText = QStringLiteral("Error [%1]: %2\n")
+                              .arg(RoControl::resultCodeToString(response.code),
+                                   response.message);
+      result.exitCode = 1;
+      return result;
     }
-    if (parts.size() >= 3 && !parts.at(2).isEmpty()) {
-      fanController.setRampDownRatePercent(parts.at(2).toInt());
-    }
-    if (parts.size() >= 4 && !parts.at(3).isEmpty()) {
-      fanController.setHysteresisTempC(parts.at(3).toInt());
-    }
-    result.stdoutText =
-        QStringLiteral("Fan smoothing %1 (RampUp: %2%/s, RampDown: %3%/s, "
-                       "Hysteresis: %4 C).\n")
-            .arg(on ? QStringLiteral("enabled") : QStringLiteral("disabled"))
-            .arg(fanController.rampUpRatePercent())
-            .arg(fanController.rampDownRatePercent())
-            .arg(fanController.hysteresisTempC());
+    result.stdoutText = response.message + QLatin1Char('\n');
     result.exitCode = 0;
     return result;
   }
@@ -600,7 +832,7 @@ CliExecutionResult executeCliCommand(const RoControlCli::ParsedCommand &command,
         result.stdoutText = QStringLiteral("No network interfaces found.\n");
       } else {
         result.stdoutText = QStringLiteral(
-            "INTERFACE\t\tRX (MB/s)\tTX (MB/s)\tERRORS\n"
+            "INTERFACE\t\tRX (MB/s)\tTX (MB/s)\tERRORS\tLINK\n"
             "───────────────────────────────────────────────\n");
         for (const auto &n : ifaces) {
           const auto m = n.toMap();
@@ -613,11 +845,12 @@ CliExecutionResult executeCliCommand(const RoControlCli::ParsedCommand &command,
           const quint64 errors = m.value(QStringLiteral("rxErrors")).toULongLong() +
                                  m.value(QStringLiteral("txErrors")).toULongLong();
           result.stdoutText +=
-              QStringLiteral("%1\t%2\t%3\t%4\n")
+              QStringLiteral("%1\t%2\t%3\t%4\t%5\n")
                   .arg(m.value(QStringLiteral("name")).toString().left(15), -15)
                   .arg(rxMbps, 0, 'f', 2)
                   .arg(txMbps, 0, 'f', 2)
-                  .arg(errors);
+                  .arg(errors)
+                  .arg(m.value(QStringLiteral("linkState")).toString());
         }
       }
     }
@@ -883,6 +1116,13 @@ int main(int argc, char *argv[]) {
     daemonApp.setApplicationName(QString::fromLatin1(kApplicationName));
     daemonApp.setApplicationVersion(QString::fromLatin1(kApplicationVersion));
 
+    const QString legacyConfigPath =
+        qEnvironmentVariable("RO_CONTROL_LEGACY_CONFIG_FILE").trimmed();
+    if (!legacyConfigPath.isEmpty()) {
+      RoControl::PolicyStore policyStore;
+      policyStore.migrateFromLegacyFile(legacyConfigPath);
+    }
+
     CpuMonitor cpuMonitor;
     GpuMonitor gpuMonitor;
     RamMonitor ramMonitor;
@@ -897,6 +1137,16 @@ int main(int argc, char *argv[]) {
         &gpuMonitor, &GpuMonitor::temperatureCChanged, &fanController,
         [&]() { fanController.updateTemperature(gpuMonitor.temperatureC()); });
     QObject::connect(
+        &gpuMonitor, &GpuMonitor::fanSpeedPercentChanged, &fanController,
+        [&]() {
+          fanController.updateGpuFanSpeed(gpuMonitor.fanSpeedPercent());
+        });
+    QObject::connect(&gpuMonitor, &GpuMonitor::thermalLimitTemperatureCChanged,
+                     &fanController, [&]() {
+                       fanController.updateGpuThermalLimit(
+                           gpuMonitor.thermalLimitTemperatureC());
+                     });
+    QObject::connect(
         &cpuMonitor, &CpuMonitor::temperatureCChanged, &fanController, [&]() {
           fanController.updateCpuTemperature(cpuMonitor.temperatureC());
         });
@@ -909,16 +1159,57 @@ int main(int argc, char *argv[]) {
     QObject::connect(
         &gpuMonitor, &GpuMonitor::powerDrawWChanged, &powerController,
         [&]() { powerController.updatePowerDraw(gpuMonitor.powerDrawW()); });
+    QObject::connect(
+        &healthGuard, &HealthGuard::thermalAlertTriggered, &fanController,
+        [&](const QString &title, const QString &message,
+            const QString &severity) {
+          if (severity == QStringLiteral("critical") &&
+              title.contains(QStringLiteral("GPU"), Qt::CaseInsensitive)) {
+            fanController.setExternalThermalOverride(true, message);
+          }
+        });
+    QObject::connect(&healthGuard, &HealthGuard::alertActiveChanged,
+                     &fanController, [&]() {
+                       if (!healthGuard.alertActive()) {
+                         fanController.setExternalThermalOverride(false);
+                       }
+                     });
 
-    RoControlDBusService dbusService(&daemonApp, &cpuMonitor, &gpuMonitor,
-                                     &ramMonitor, &diskMonitor, &networkMonitor,
-                                     &fanController,
-                                     &powerController, &healthGuard);
+    const bool forceSystem = (command.payload == QStringLiteral("system"));
+    const bool forceSession = (command.payload == QStringLiteral("session"));
 
-    out << "ro-Control daemon active. D-Bus interface: "
-           "io.github.ProjectRoASD.rocontrol"
-        << Qt::endl;
+    RoControlDBusService dbusService(
+        &daemonApp, &cpuMonitor, &gpuMonitor, &ramMonitor, &diskMonitor,
+        &networkMonitor, &fanController, &powerController, &healthGuard,
+        forceSystem, forceSession);
+
+    if (!dbusService.isRegistered()) {
+      err << "Failed to start ro-Control daemon: " << dbusService.lastError()
+          << Qt::endl;
+      return 1;
+    }
+
+    out << "ro-Control daemon active. D-Bus service: "
+        << dbusService.serviceName()
+        << " (Control1 + legacy compatibility)" << Qt::endl;
     return daemonApp.exec();
+  }
+
+  if (command.action == RoControlCli::CommandAction::RunSessionBridge) {
+    QCoreApplication bridgeApp(argc, argv);
+    bridgeApp.setApplicationName(QString::fromLatin1(kApplicationName));
+    bridgeApp.setApplicationVersion(QString::fromLatin1(kApplicationVersion));
+
+    RoControl::ControlClient systemClient(&bridgeApp);
+    RoControlSessionBridge sessionBridge(&systemClient, &bridgeApp);
+    if (!sessionBridge.isRegistered()) {
+      err << "Failed to start ro-Control session bridge: "
+          << sessionBridge.lastError() << Qt::endl;
+      return 1;
+    }
+
+    out << "ro-Control session bridge active." << Qt::endl;
+    return bridgeApp.exec();
   }
 
   if (command.action != RoControlCli::CommandAction::LaunchGui) {
@@ -984,37 +1275,17 @@ int main(int argc, char *argv[]) {
   ProcessMonitor processMonitor;
   DiskMonitor diskMonitor;
   NetworkMonitor networkMonitor;
+  RoControl::ServiceManager serviceManager;
+  RoControl::LogManager logManager;
+  processMonitor.attachSystemdProvider(serviceManager.provider());
   FanController fanController;
   PowerController powerController;
   HealthGuard healthGuard;
   SystemInfoProvider systemInfo;
 
-  RoControlDBusService dbusService(&app, &cpuMonitor, &gpuMonitor, &ramMonitor,
-                                   &diskMonitor, &networkMonitor,
-                                   &fanController, &powerController,
-                                   &healthGuard);
-
-  QObject::connect(
-      &gpuMonitor, &GpuMonitor::temperatureCChanged, &fanController,
-      [&]() { fanController.updateTemperature(gpuMonitor.temperatureC()); });
-
-  QObject::connect(
-      &cpuMonitor, &CpuMonitor::temperatureCChanged, &fanController,
-      [&]() { fanController.updateCpuTemperature(cpuMonitor.temperatureC()); });
-
-  QObject::connect(
-      &gpuMonitor, &GpuMonitor::powerDrawWChanged, &powerController,
-      [&]() { powerController.updatePowerDraw(gpuMonitor.powerDrawW()); });
-
-  QObject::connect(
-      &gpuMonitor, &GpuMonitor::fanSpeedPercentChanged, &fanController,
-      [&]() { fanController.updateGpuFanSpeed(gpuMonitor.fanSpeedPercent()); });
-
-  QObject::connect(&gpuMonitor, &GpuMonitor::thermalLimitTemperatureCChanged,
-                   &fanController, [&]() {
-                     fanController.updateGpuThermalLimit(
-                         gpuMonitor.thermalLimitTemperatureC());
-                   });
+  RoControl::ControlClient controlClient(&app);
+  fanController.attachControlClient(&controlClient);
+  powerController.attachControlClient(&controlClient);
 
   QObject::connect(
       &gpuMonitor, &GpuMonitor::temperatureCChanged, &healthGuard,
@@ -1198,6 +1469,18 @@ int main(int argc, char *argv[]) {
                      }
                    });
 
+  QObject::connect(&controlClient,
+                   &RoControl::ControlClient::thermalAlertReceived, &trayIcon,
+                   [&](const QString &source, int temperatureC,
+                       int thresholdC) {
+                     trayIcon.showMessage(
+                         source,
+                         QStringLiteral("%1°C (threshold: %2°C)")
+                             .arg(temperatureC)
+                             .arg(thresholdC),
+                         QSystemTrayIcon::Warning, 5000);
+                   });
+
   QObject::connect(&healthGuard, &HealthGuard::thermalAlertTriggered, &trayIcon,
                    [&](const QString &title, const QString &message,
                        const QString &severity) {
@@ -1231,6 +1514,10 @@ int main(int argc, char *argv[]) {
                            QVariant::fromValue(&diskMonitor));
   initialProperties.insert(QStringLiteral("networkMonitor"),
                            QVariant::fromValue(&networkMonitor));
+  initialProperties.insert(QStringLiteral("serviceManager"),
+                           QVariant::fromValue(&serviceManager));
+  initialProperties.insert(QStringLiteral("logManager"),
+                           QVariant::fromValue(&logManager));
   initialProperties.insert(QStringLiteral("fanController"),
                            QVariant::fromValue(&fanController));
   initialProperties.insert(QStringLiteral("powerController"),

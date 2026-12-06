@@ -1,4 +1,8 @@
 #include "systeminfoprovider.h"
+#include "dnfmanager.h"
+
+#include <QFutureWatcher>
+#include <QtConcurrentRun>
 
 #include "commandrunner.h"
 
@@ -205,6 +209,18 @@ QString SystemInfoProvider::localizeGpuName(const QString &rawName) {
   return result.replace(spacesRegex, QStringLiteral(" ")).trimmed();
 }
 
+static QString readSelinuxMode() {
+  QFile mode(QStringLiteral("/sys/fs/selinux/enforce"));
+  if (mode.open(QIODevice::ReadOnly)) {
+    const QByteArray value = mode.read(32).trimmed();
+    if (value == "1")
+      return QStringLiteral("enforcing");
+    if (value == "0")
+      return QStringLiteral("permissive");
+  }
+  return QStringLiteral("unknown");
+}
+
 SystemInfoProvider::SystemInfoProvider(QObject *parent) : QObject(parent) {
   loadDiagnosticReportPreferences();
   initializeStaticInfo();
@@ -231,6 +247,38 @@ void SystemInfoProvider::initializeStaticInfo() {
   m_staticHardwareLoaded = true;
 }
 
+void SystemInfoProvider::checkUpdates(bool refreshMetadata) {
+  if (m_updates.value(QStringLiteral("state")) == QStringLiteral("loading") ||
+      m_upgradePreview.value(QStringLiteral("state")) == QStringLiteral("loading"))
+    return;
+  m_updates = {{QStringLiteral("state"), QStringLiteral("loading")},
+               {QStringLiteral("source"), refreshMetadata ? QStringLiteral("repository")
+                                                            : QStringLiteral("cache")}};
+  emit updatesChanged();
+  auto *watcher = new QFutureWatcher<QVariantMap>(this);
+  connect(watcher, &QFutureWatcher<QVariantMap>::finished, this, [this, watcher] {
+    m_updates = watcher->result();
+    watcher->deleteLater();
+    emit updatesChanged();
+  });
+  watcher->setFuture(QtConcurrent::run(&DnfManager::updateCandidates, refreshMetadata));
+}
+
+void SystemInfoProvider::previewUpgrade(bool refreshMetadata) {
+  if (m_upgradePreview.value(QStringLiteral("state")) == QStringLiteral("loading") ||
+      m_updates.value(QStringLiteral("state")) == QStringLiteral("loading"))
+    return;
+  m_upgradePreview = {{QStringLiteral("state"), QStringLiteral("loading")}};
+  emit upgradePreviewChanged();
+  auto *watcher = new QFutureWatcher<QVariantMap>(this);
+  connect(watcher, &QFutureWatcher<QVariantMap>::finished, this, [this, watcher] {
+    m_upgradePreview = watcher->result();
+    watcher->deleteLater();
+    emit upgradePreviewChanged();
+  });
+  watcher->setFuture(QtConcurrent::run(&DnfManager::previewUpgrade, refreshMetadata));
+}
+
 void SystemInfoProvider::refresh() {
   if (!m_staticHardwareLoaded) {
     initializeStaticInfo();
@@ -238,13 +286,16 @@ void SystemInfoProvider::refresh() {
 
   QString nextPowerSource;
   const bool nextOnBattery = detectOnBattery(&nextPowerSource);
+  const QString nextSelinuxMode = readSelinuxMode();
 
-  if (m_onBattery == nextOnBattery && m_powerSource == nextPowerSource) {
+  if (m_onBattery == nextOnBattery && m_powerSource == nextPowerSource &&
+      m_selinuxMode == nextSelinuxMode) {
     return;
   }
 
   m_onBattery = nextOnBattery;
   m_powerSource = nextPowerSource;
+  m_selinuxMode = nextSelinuxMode;
   emit infoChanged();
 }
 
@@ -254,6 +305,7 @@ void SystemInfoProvider::rescanHardware() {
   QString nextPowerSource;
   m_onBattery = detectOnBattery(&nextPowerSource);
   m_powerSource = nextPowerSource;
+  m_selinuxMode = readSelinuxMode();
   emit infoChanged();
 }
 
@@ -377,6 +429,7 @@ QString SystemInfoProvider::generateSystemReport(
                   QStringLiteral("ro-Control System Diagnostic Report"));
     report.insert(QStringLiteral("operatingSystem"), m_osName);
     report.insert(QStringLiteral("linuxKernel"), m_kernelVersion);
+    report.insert(QStringLiteral("selinuxMode"), m_selinuxMode);
     report.insert(QStringLiteral("desktopEnvironment"), m_desktopEnvironment);
     report.insert(QStringLiteral("processor"), m_cpuModel);
     if (!m_motherboardModel.isEmpty())
@@ -417,6 +470,7 @@ QString SystemInfoProvider::generateSystemReport(
                    : QStringLiteral("ro-Control System Diagnostic Report\n\n"));
   out << field(QStringLiteral("Operating System"), m_osName);
   out << field(QStringLiteral("Linux Kernel"), m_kernelVersion);
+  out << field(QStringLiteral("SELinux"), m_selinuxMode);
   out << field(QStringLiteral("Desktop Environment"), m_desktopEnvironment);
   out << field(QStringLiteral("Processor (CPU)"), m_cpuModel);
   if (!m_motherboardModel.isEmpty()) {

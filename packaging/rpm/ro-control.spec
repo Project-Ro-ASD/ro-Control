@@ -23,6 +23,7 @@ BuildRequires:  qt6-qttools-devel
 BuildRequires:  qt6-qtwayland-devel
 BuildRequires:  kf6-qqc2-desktop-style
 BuildRequires:  polkit-devel
+BuildRequires:  pkgconfig(libsystemd)
 BuildRequires:  systemd-rpm-macros
 BuildRequires:  desktop-file-utils
 
@@ -109,6 +110,7 @@ fi
 %{_datadir}/fish/vendor_completions.d/ro-control.fish
 %{_libexecdir}/ro-control-helper
 %{_datadir}/polkit-1/actions/io.github.ProjectRoASD.rocontrol.policy
+%{_datadir}/dbus-1/system.d/io.github.ProjectRoASD.rocontrol.conf
 %{_prefix}/lib/systemd/system/ro-control.service
 %{_prefix}/lib/systemd/user/ro-control.service
 

@@ -1,6 +1,7 @@
 #pragma once
 
 #include <QElapsedTimer>
+#include <QJsonObject>
 #include <QObject>
 #include <QSettings>
 #include <QString>
@@ -9,6 +10,11 @@
 #include <QVariantList>
 #include <QVariantMap>
 #include <QVector>
+
+namespace RoControl {
+class ControlClient;
+struct ControlResult;
+} // namespace RoControl
 
 struct FanCurvePoint {
   int temperatureC = 0;
@@ -74,6 +80,17 @@ class FanController : public QObject {
                  setRampDownRatePercent NOTIFY rampRateChanged)
   Q_PROPERTY(int hysteresisTempC READ hysteresisTempC WRITE setHysteresisTempC
                  NOTIFY hysteresisTempCChanged)
+  Q_PROPERTY(bool serviceAvailable READ serviceAvailable NOTIFY
+                 serviceAvailableChanged)
+  Q_PROPERTY(bool requestInFlight READ requestInFlight NOTIFY
+                 requestInFlightChanged)
+  Q_PROPERTY(QString lastOperationCode READ lastOperationCode NOTIFY
+                 lastOperationCodeChanged)
+  Q_PROPERTY(QString appliedMode READ appliedMode NOTIFY appliedModeChanged)
+  Q_PROPERTY(bool sampleAvailable READ sampleAvailable NOTIFY
+                 sampleAvailableChanged)
+  Q_PROPERTY(QString primaryDeviceId READ primaryDeviceId NOTIFY
+                 primaryDeviceIdChanged)
 
 public:
   enum class FanMode {
@@ -132,6 +149,26 @@ public:
   int rampUpRatePercent() const;
   int rampDownRatePercent() const;
   int hysteresisTempC() const;
+  bool serviceAvailable() const;
+  bool requestInFlight() const;
+  QString lastOperationCode() const;
+  QString appliedMode() const;
+  int appliedSpeedPercent() const;
+  bool sampleAvailable() const;
+  QString primaryDeviceId() const;
+  bool isClientProxy() const;
+  bool lastWriteSucceeded() const;
+
+  void attachControlClient(RoControl::ControlClient *client);
+  bool isValidDeviceTarget(const QString &deviceId) const;
+  bool isPrimaryControlTarget(const QString &deviceId) const;
+  QString resolveDeviceId(const QString &deviceId) const;
+  QJsonObject toStateJson() const;
+  QJsonObject toCapabilitiesJson() const;
+  void setExternalThermalOverride(bool active, const QString &reason = QString());
+  bool setCustomCurvePoints(const QVector<FanCurvePoint> &points);
+  void setThermalThresholdC(int tempC);
+  bool applyCurrentPolicyNow();
 
   static QString modeToString(FanMode mode);
   static FanMode stringToMode(const QString &modeStr);
@@ -227,6 +264,12 @@ signals:
   void hysteresisTempCChanged();
   void profileExported(const QString &profileName, bool success);
   void profileImported(const QString &profileName, bool success);
+  void serviceAvailableChanged();
+  void requestInFlightChanged();
+  void lastOperationCodeChanged();
+  void appliedModeChanged();
+  void sampleAvailableChanged();
+  void primaryDeviceIdChanged();
 
 private:
   void loadSettings();
@@ -241,8 +284,26 @@ private:
   void setCapability(ControlCapability cap);
   void setHardwareType(const QString &hwType);
   void setStatusMessage(const QString &msg);
+  void applyRemoteState(const QJsonObject &state);
+  void applyRemoteResult(const RoControl::ControlResult &result);
+  void setRequestInFlight(bool inFlight);
+  void setLastOperationCode(const QString &code);
+  void setAppliedMode(const QString &mode);
+  void setSampleAvailable(bool available);
+  void setPrimaryDeviceId(const QString &deviceId);
+  bool readBackHardwareState(QString *appliedModeOut, int *appliedSpeedOut) const;
 
   QTimer m_timer;
+  RoControl::ControlClient *m_controlClient = nullptr;
+  bool m_serviceAvailable = true;
+  bool m_requestInFlight = false;
+  QString m_lastOperationCode = QStringLiteral("ok");
+  QString m_appliedMode = QStringLiteral("auto");
+  int m_appliedSpeedPercent = 0;
+  bool m_sampleAvailable = false;
+  bool m_externalThermalOverride = false;
+  bool m_lastWriteSucceeded = true;
+  QString m_primaryDeviceId = QStringLiteral("gpu_0");
   bool m_capabilitiesDetected = false;
   bool m_supported = false;
   bool m_controlSupported = false;

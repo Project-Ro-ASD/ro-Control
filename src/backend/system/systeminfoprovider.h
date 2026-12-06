@@ -2,6 +2,7 @@
 
 #include <QObject>
 #include <QString>
+#include <QVariantMap>
 
 class SystemInfoProvider : public QObject {
   Q_OBJECT
@@ -9,6 +10,9 @@ class SystemInfoProvider : public QObject {
   Q_PROPERTY(QString osName READ osName NOTIFY infoChanged)
   Q_PROPERTY(
       QString desktopEnvironment READ desktopEnvironment NOTIFY infoChanged)
+  Q_PROPERTY(QVariantMap upgradePreview READ upgradePreview NOTIFY upgradePreviewChanged)
+  Q_PROPERTY(QVariantMap updates READ updates NOTIFY updatesChanged)
+  Q_PROPERTY(QString selinuxMode READ selinuxMode NOTIFY infoChanged)
   Q_PROPERTY(QString kernelVersion READ kernelVersion NOTIFY infoChanged)
   Q_PROPERTY(QString cpuModel READ cpuModel NOTIFY infoChanged)
   Q_PROPERTY(QString deviceType READ deviceType NOTIFY infoChanged)
@@ -39,6 +43,9 @@ public:
 
   QString osName() const { return m_osName; }
   QString desktopEnvironment() const { return m_desktopEnvironment; }
+  QVariantMap upgradePreview() const { return m_upgradePreview; }
+  QVariantMap updates() const { return m_updates; }
+  QString selinuxMode() const { return m_selinuxMode; }
   QString kernelVersion() const { return m_kernelVersion; }
   QString cpuModel() const { return m_cpuModel; }
   QString motherboardModel() const { return m_motherboardModel; }
@@ -62,6 +69,8 @@ public:
   Q_INVOKABLE static QString localizeGpuName(const QString &rawName);
 
   Q_INVOKABLE void refresh();
+  Q_INVOKABLE void checkUpdates(bool refreshMetadata);
+  Q_INVOKABLE void previewUpgrade(bool refreshMetadata);
   Q_INVOKABLE void rescanHardware();
   Q_INVOKABLE bool requestRestart();
   Q_INVOKABLE bool requestRebootToFirmware();
@@ -76,6 +85,8 @@ public:
 
 signals:
   void infoChanged();
+  void updatesChanged();
+  void upgradePreviewChanged();
   void diagnosticReportPreferencesChanged();
 
 private:
@@ -99,6 +110,9 @@ private:
   QString m_osName;
   QString m_desktopEnvironment;
   QString m_kernelVersion;
+  QString m_selinuxMode;
+  QVariantMap m_updates;
+  QVariantMap m_upgradePreview;
   QString m_cpuModel;
   QString m_motherboardModel;
   QString m_biosVersion;

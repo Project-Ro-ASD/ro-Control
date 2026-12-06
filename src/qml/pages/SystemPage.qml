@@ -69,6 +69,14 @@ Item {
         return items.length > 0 ? items.join(" • ") : qsTr("Live system information");
     }
 
+    function selinuxLabel() {
+        if (page.systemInfo && page.systemInfo.selinuxMode === "enforcing")
+            return qsTr("Enforcing");
+        if (page.systemInfo && page.systemInfo.selinuxMode === "permissive")
+            return qsTr("Permissive");
+        return qsTr("Unavailable");
+    }
+
     function platformSecuritySummary() {
         const virt = (page.systemInfo && page.systemInfo.virtualMachine) ? page.systemInfo.virtualizationType : qsTr("Bare Metal");
         const sb = (page.nvidiaDetector && page.nvidiaDetector.secureBootKnown)
@@ -140,7 +148,8 @@ Item {
                     { label: qsTr("Linux Kernel"), value: page.systemInfo ? page.systemInfo.kernelVersion : "", icon: "⚙️" },
                     { label: qsTr("Desktop Environment"), value: page.systemInfo ? page.systemInfo.desktopEnvironment : "", icon: "🖥️" },
                     { label: qsTr("Display Server / Session"), value: (page.nvidiaDetector && page.nvidiaDetector.sessionType) ? page.nvidiaDetector.sessionType.toUpperCase() : "", icon: "🪟" },
-                    { label: qsTr("Platform Security"), value: page.platformSecuritySummary(), icon: "🛡️" }
+                    { label: qsTr("Platform Security"), value: page.platformSecuritySummary(), icon: "🛡️" },
+                    { label: qsTr("SELinux"), value: page.selinuxLabel(), icon: "🛡️" }
                 ]
             },
             {
@@ -255,6 +264,116 @@ Item {
         onTriggered: page.actionFeedback = ""
     }
 
+    Dialog {
+        id: upgradePreviewDialog
+        title: qsTr("Update Transaction Preview")
+        anchors.centerIn: parent
+        width: Math.min(page.width, 760)
+        height: Math.min(page.height, 580)
+        standardButtons: Dialog.Close
+        modal: true
+        readonly property var snapshot: page.systemInfo ? page.systemInfo.upgradePreview : ({})
+
+        ColumnLayout {
+            anchors.fill: parent
+            Label {
+                Layout.fillWidth: true
+                wrapMode: Text.Wrap
+                text: upgradePreviewDialog.snapshot.state === "loading"
+                    ? qsTr("Resolving the transaction with DNF5…")
+                    : qsTr("The preview declines the DNF5 confirmation. No packages are applied.")
+            }
+            ScrollView {
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                TextArea {
+                    readOnly: true
+                    selectByMouse: true
+                    wrapMode: TextEdit.Wrap
+                    textFormat: TextEdit.PlainText
+                    text: [upgradePreviewDialog.snapshot.output || "",
+                           upgradePreviewDialog.snapshot.error || ""].filter(line => line.length > 0).join("\n\n")
+                }
+            }
+        }
+    }
+
+    Dialog {
+        id: updatesDialog
+        title: qsTr("System Updates")
+        anchors.centerIn: parent
+        width: Math.min(page.width, 640)
+        height: Math.min(page.height, 520)
+        standardButtons: Dialog.Close
+        modal: true
+
+        readonly property var snapshot: page.systemInfo ? page.systemInfo.updates : ({})
+        readonly property var packages: snapshot.packages || []
+
+        ColumnLayout {
+            anchors.fill: parent
+            Label {
+                Layout.fillWidth: true
+                wrapMode: Text.Wrap
+                text: {
+                    switch (updatesDialog.snapshot.state) {
+                    case "loading": return updatesDialog.snapshot.source === "repository"
+                        ? qsTr("Refreshing package repository metadata…") : qsTr("Reading the local DNF5 cache…");
+                    case "ready": return updatesDialog.snapshot.source === "repository"
+                        ? qsTr("Update candidates from refreshed repositories: %1").arg(updatesDialog.packages.length)
+                        : qsTr("Update candidates in the local cache: %1").arg(updatesDialog.packages.length);
+                    case "partial": return qsTr("Results may be incomplete (%1 candidates).").arg(updatesDialog.packages.length);
+                    case "unsupported": return qsTr("DNF5 is unavailable.");
+                    case "invalid_response": return qsTr("The package cache returned an unreadable result.");
+                    default: return updatesDialog.snapshot.source === "repository"
+                        ? qsTr("Could not refresh package repositories.") : qsTr("The local package cache is unavailable.");
+                    }
+                }
+            }
+            Label {
+                Layout.fillWidth: true
+                visible: !!updatesDialog.snapshot.error
+                text: updatesDialog.snapshot.error || ""
+                textFormat: Text.PlainText
+                wrapMode: Text.Wrap
+                maximumLineCount: 4
+                elide: Text.ElideRight
+            }
+            ListView {
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                clip: true
+                model: updatesDialog.packages
+                ScrollBar.vertical: ScrollBar {}
+                delegate: ItemDelegate {
+                    required property var modelData
+                    width: ListView.view.width
+                    text: "%1.%2  %3".arg(modelData.name).arg(modelData.architecture).arg(modelData.version)
+                }
+            }
+            RowLayout {
+                enabled: page.systemInfo !== null && updatesDialog.snapshot.state !== "loading"
+                Button {
+                    text: qsTr("Read Cache")
+                    onClicked: page.systemInfo.checkUpdates(false)
+                }
+                Button {
+                    text: qsTr("Refresh Repositories")
+                    onClicked: page.systemInfo.checkUpdates(true)
+                }
+                Button {
+                    text: qsTr("Preview Transaction")
+                    enabled: page.systemInfo && page.systemInfo.upgradePreview.state !== "loading"
+                    onClicked: {
+                        page.systemInfo.previewUpgrade(false);
+                        updatesDialog.close();
+                        upgradePreviewDialog.open();
+                    }
+                }
+            }
+        }
+    }
+
     ScrollView {
         id: pageScroll
         anchors.fill: parent
@@ -269,6 +388,14 @@ Item {
                 RowLayout { anchors.fill: parent; anchors.margins: Style.RoTokens.spaceMd; spacing: Style.RoTokens.spaceMd
                     Label { text: qsTr("System health"); color: page.textColor; font.weight: Font.DemiBold }
                     Label { Layout.fillWidth: true; text: page.systemHealthSummary(); color: page.softTextColor; elide: Text.ElideRight }
+                    Button {
+                        text: qsTr("Updates")
+                        enabled: page.systemInfo !== null
+                        onClicked: {
+                            page.systemInfo.checkUpdates(false);
+                            updatesDialog.open();
+                        }
+                    }
                     Button {
                         text: page.refreshBusy ? qsTr("Refreshing…") : qsTr("Refresh")
                         enabled: !page.refreshBusy

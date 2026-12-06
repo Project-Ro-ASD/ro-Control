@@ -716,21 +716,69 @@ Item {
                             implicitWidth: statusBadgeText.implicitWidth + 18
                             implicitHeight: Math.round(28 * page.uiScale)
                             radius: Style.RoTokens.radiusSm
-                            color: page.fanController && page.fanController.controlSupported ? page.successBg : page.infoBg
+                            color: (page.fanController && !page.fanController.serviceAvailable)
+                                   ? page.warningBg
+                                   : (page.fanController && page.fanController.safetyOverrideActive
+                                      ? page.warningBg
+                                      : (page.fanController && page.fanController.controlSupported ? page.successBg : page.infoBg))
                             border.width: 1
-                            border.color: page.fanController && page.fanController.controlSupported ? page.successText : (page.darkMode ? theme.border : theme.accentA)
+                            border.color: (page.fanController && (!page.fanController.serviceAvailable || page.fanController.safetyOverrideActive))
+                                          ? page.warningText
+                                          : (page.fanController && page.fanController.controlSupported ? page.successText : (page.darkMode ? theme.border : theme.accentA))
 
                             Label {
                                 id: statusBadgeText
                                 anchors.centerIn: parent
                                 text: {
+                                    if (page.fanController && !page.fanController.serviceAvailable)
+                                        return qsTr("SERVICE UNAVAILABLE");
+                                    if (page.fanController && page.fanController.requestInFlight)
+                                        return qsTr("APPLYING...");
+                                    if (page.fanController && page.fanController.safetyOverrideActive)
+                                        return qsTr("THERMAL OVERRIDE (100%)");
                                     if (page.fanController && page.fanController.controlSupported)
-                                        return qsTr("ACTIVE: %1").arg(page.fanController.fanMode.toUpperCase());
+                                        return qsTr("ACTIVE: %1").arg(page.fanController.appliedMode.toUpperCase());
                                     return qsTr("MANAGED: %1").arg(page.fanController ? page.fanController.fanMode.toUpperCase() : "AUTO");
                                 }
-                                color: page.fanController && page.fanController.controlSupported ? page.successText : page.accentColor
+                                color: (page.fanController && (!page.fanController.serviceAvailable || page.fanController.safetyOverrideActive))
+                                       ? page.warningText
+                                       : (page.fanController && page.fanController.controlSupported ? page.successText : page.accentColor)
                                 font.pixelSize: Math.round(11 * page.uiScale)
                                 font.weight: Font.DemiBold
+                            }
+                        }
+                    }
+
+                    Rectangle {
+                        Layout.fillWidth: true
+                        visible: page.fanController && (!page.fanController.serviceAvailable
+                                                        || page.fanController.safetyOverrideActive
+                                                        || (page.fanController.lastOperationCode !== "" && page.fanController.lastOperationCode !== "ok"))
+                        implicitHeight: serviceStatusLabel.implicitHeight + Math.round(18 * page.uiScale)
+                        radius: Style.RoTokens.radiusSm
+                        color: page.warningBg
+                        border.width: 1
+                        border.color: page.warningText
+
+                        Label {
+                            id: serviceStatusLabel
+                            anchors.fill: parent
+                            anchors.margins: Math.round(Style.RoTokens.spaceSm * page.uiScale)
+                            color: page.warningText
+                            wrapMode: Text.WordWrap
+                            font.pixelSize: Math.round(12 * page.uiScale)
+                            text: {
+                                if (!page.fanController)
+                                    return "";
+                                if (!page.fanController.serviceAvailable)
+                                    return qsTr("ro-Control system service is unavailable. Start ro-control.service to read or change fan policies.");
+                                if (page.fanController.safetyOverrideActive)
+                                    return qsTr("Thermal safety override is active (%1 °C >= %2 °C). Fan speed is locked at 100% until temperature recovers.")
+                                           .arg(page.fanController.gpuTemperatureC)
+                                           .arg(page.fanController.thermalThresholdC);
+                                if (page.fanController.lastOperationCode === "unauthorized")
+                                    return qsTr("Authorization denied: %1").arg(page.fanController.statusMessage);
+                                return page.fanController.statusMessage;
                             }
                         }
                     }
@@ -760,7 +808,11 @@ Item {
                                 hoverEnabled: true
 
                                 readonly property bool isCurrent: page.fanController && page.fanController.fanMode === modeBtn.modelData.mode
-                                enabled: page.fanController && page.fanController.controlSupported
+                                enabled: page.fanController
+                                         && page.fanController.serviceAvailable
+                                         && !page.fanController.requestInFlight
+                                         && !page.fanController.safetyOverrideActive
+                                         && page.fanController.controlSupported
 
                                 background: Rectangle {
                                     radius: Style.RoTokens.radiusSm

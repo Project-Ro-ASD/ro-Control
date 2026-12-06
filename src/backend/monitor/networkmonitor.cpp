@@ -1,6 +1,7 @@
 #include "networkmonitor.h"
 
 #include <QFile>
+#include <QNetworkInterface>
 #include <QTextStream>
 
 namespace {
@@ -56,6 +57,9 @@ QVariantList NetworkMonitor::interfaces() const {
   for (const auto &iface : m_interfaces) {
     QVariantMap map;
     map.insert(QStringLiteral("name"), iface.name);
+    map.insert(QStringLiteral("linkState"), iface.linkState);
+    map.insert(QStringLiteral("addresses"), iface.addresses);
+    map.insert(QStringLiteral("mtu"), iface.mtu);
     map.insert(QStringLiteral("rxBytes"),
                QVariant::fromValue<quint64>(iface.rxBytes));
     map.insert(QStringLiteral("txBytes"),
@@ -108,6 +112,7 @@ void NetworkMonitor::stop() {
 void NetworkMonitor::refresh() {
   parseNetDev();
   computeDeltas();
+  readLinkInfo();
 
   setAvailable(!m_interfaces.isEmpty());
   emit networkStatsChanged();
@@ -145,6 +150,7 @@ void NetworkMonitor::parseNetDev() {
     return;
   }
 
+  setStatusMessage(QString());
   QTextStream stream(&file);
   QList<NetworkInterfaceStats> fresh;
 
@@ -210,42 +216,58 @@ void NetworkMonitor::parseNetDev() {
   m_interfaces = fresh;
 }
 
-void NetworkMonitor::computeDeltas() {
-  const quint64 elapsedMs = static_cast<quint64>(m_sampleTimer.elapsed());
-  if (elapsedMs == 0) {
-    m_totalRxBytesPerSec = 0;
-    m_totalTxBytesPerSec = 0;
-    m_sampleTimer.restart();
-    return;
-  }
-
-  quint64 totalRx = 0;
-  quint64 totalTx = 0;
+void NetworkMonitor::readLinkInfo() {
+  QHash<QString, QNetworkInterface> devices;
+  for (const auto &device : QNetworkInterface::allInterfaces())
+    devices.insert(device.name(), device);
 
   for (auto &iface : m_interfaces) {
-    const quint64 currRx = iface.rxBytes;
-    const quint64 currTx = iface.txBytes;
-
-    const quint64 prevRx = m_prevRxBytes.value(iface.name, 0);
-    const quint64 prevTx = m_prevTxBytes.value(iface.name, 0);
-
-    if (prevRx > 0 && currRx >= prevRx) {
-      iface.rxBytesPerSec = ((currRx - prevRx) * 1000 + elapsedMs / 2) / elapsedMs;
+    const auto device = devices.value(iface.name);
+    if (!device.isValid())
+      continue;
+    const auto flags = device.flags();
+    iface.linkState = !flags.testFlag(QNetworkInterface::IsUp)
+                          ? QStringLiteral("down")
+                          : flags.testFlag(QNetworkInterface::IsRunning)
+                              ? QStringLiteral("up") : QStringLiteral("no_carrier");
+    iface.mtu = qMax(0, device.maximumTransmissionUnit());
+    for (const auto &entry : device.addressEntries()) {
+      const auto address = entry.ip();
+      if (address.isNull())
+        continue;
+      QString cidr = address.toString();
+      if (entry.prefixLength() >= 0)
+        cidr += QStringLiteral("/%1").arg(entry.prefixLength());
+      iface.addresses.append(cidr);
     }
-    if (prevTx > 0 && currTx >= prevTx) {
-      iface.txBytesPerSec = ((currTx - prevTx) * 1000 + elapsedMs / 2) / elapsedMs;
-    }
+    iface.addresses.removeDuplicates();
+    iface.addresses.sort();
+  }
+}
 
+void NetworkMonitor::computeDeltas() {
+  const quint64 elapsedMs = static_cast<quint64>(m_sampleTimer.elapsed());
+  quint64 totalRx = 0;
+  quint64 totalTx = 0;
+  QHash<QString, quint64> nextRx;
+  QHash<QString, quint64> nextTx;
+
+  for (auto &iface : m_interfaces) {
+    const quint64 prevRx = m_prevRxBytes.value(iface.name);
+    const quint64 prevTx = m_prevTxBytes.value(iface.name);
+    if (elapsedMs > 0 && m_prevRxBytes.contains(iface.name) && iface.rxBytes >= prevRx)
+      iface.rxBytesPerSec = ((iface.rxBytes - prevRx) * 1000 + elapsedMs / 2) / elapsedMs;
+    if (elapsedMs > 0 && m_prevTxBytes.contains(iface.name) && iface.txBytes >= prevTx)
+      iface.txBytesPerSec = ((iface.txBytes - prevTx) * 1000 + elapsedMs / 2) / elapsedMs;
     totalRx += iface.rxBytesPerSec;
     totalTx += iface.txBytesPerSec;
-
-    // Update previous counters
-    m_prevRxBytes.insert(iface.name, currRx);
-    m_prevTxBytes.insert(iface.name, currTx);
+    nextRx.insert(iface.name, iface.rxBytes);
+    nextTx.insert(iface.name, iface.txBytes);
   }
 
+  m_prevRxBytes.swap(nextRx);
+  m_prevTxBytes.swap(nextTx);
   m_totalRxBytesPerSec = totalRx;
   m_totalTxBytesPerSec = totalTx;
-
   m_sampleTimer.restart();
 }

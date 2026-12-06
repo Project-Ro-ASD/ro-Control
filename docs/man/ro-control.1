@@ -94,6 +94,41 @@ List network interfaces with rx/tx bytes-per-second throughput, packet counts, e
 Show a consolidated overview of CPU, RAM, disk and network telemetry alongside the system process count.
 .SH OPTIONS
 .TP
+.B updates status [--refresh] [--json]
+List DNF5 upgrade candidates. The default uses the local cache. With
+.B --refresh
+the command refreshes package repository metadata before listing candidates.
+The JSON source field identifies the selected mode. Exit status 0 indicates
+a complete result. Exit status 1 indicates an unavailable or partial result.
+
+.TP
+.B updates preview [--refresh] [--json]
+Show the output of DNF5 upgrade resolution with confirmation automatically
+declined. The JSON payload preserves the provider exit code and output.
+A declined transaction may produce a nonzero DNF5 exit code.
+
+.TP
+.B services list [--scope system|user] [--json]
+List services and their runtime and boot states. The default scope is system.
+.TP
+.B services status UNIT.service [--scope system|user] [--json]
+Read a service's current state, result, and main PID.
+.TP
+.B services start|stop|restart UNIT.service [--scope system|user] [--json]
+Request a runtime action through systemd using the caller's existing permissions.
+The CLI runs without an interactive authorization prompt. It reports the systemd
+job result and, when available, the unit state after the job. Exit status 0 means
+the job succeeded, 1 means the operation failed or its outcome could not be
+confirmed, and 2 means invalid command syntax.
+
+.TP
+.B services enable|disable UNIT.service [--scope system|user] [--json]
+Change persistent startup configuration between enabled and disabled and verify
+the resulting unit file state. The operation preserves the current runtime
+state and does not reload the systemd manager. Static, masked, alias, transient,
+and runtime-only states are outside this command's scope.
+
+.TP
 .B \-h, \-\-help
 Show help text and exit.
 .TP

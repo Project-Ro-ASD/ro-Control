@@ -1,8 +1,16 @@
 #pragma once
 
 #include <QDBusAbstractAdaptor>
+#include <QDBusConnection>
+#include <QDBusContext>
+#include <QList>
 #include <QObject>
+#include <QSet>
 #include <QString>
+#include <QStringList>
+
+#include "controltypes.h"
+#include "polkitauthorizer.h"
 
 class CpuMonitor;
 class GpuMonitor;
@@ -13,6 +21,53 @@ class FanController;
 class PowerController;
 class HealthGuard;
 
+namespace RoControl {
+class ControlClient;
+} // namespace RoControl
+
+class RoControlDBusService;
+
+// Versioned control interface: io.github.ProjectRoASD.rocontrol.Control1
+class RoControlControl1Adaptor : public QDBusAbstractAdaptor {
+  Q_OBJECT
+  Q_CLASSINFO("D-Bus Interface", "io.github.ProjectRoASD.rocontrol.Control1")
+
+public:
+  explicit RoControlControl1Adaptor(RoControlDBusService *service);
+
+public slots:
+  QString GetFanCapabilities(const QString &deviceId);
+  QString GetFanStatus(const QString &deviceId);
+  QString SetFanMode(const QString &deviceId, const QString &mode);
+  QString SetFanSpeed(const QString &deviceId, int percent);
+  QString SetFanCurve(const QString &deviceId, const QString &curveJson);
+  QString ApplyFanCurvePreset(const QString &deviceId,
+                              const QString &presetName);
+  QString ResetFanCurve(const QString &deviceId);
+  QString SetFanSmoothing(const QString &deviceId, bool enabled, int rampUp,
+                          int rampDown, int hysteresis);
+  QString SetThermalThreshold(const QString &deviceId, int tempC);
+  QString ResetFanToAuto(const QString &deviceId);
+
+  QString GetPowerStatus(const QString &deviceId);
+  QString SetPowerLimit(const QString &deviceId, double watts);
+  QString SetPowerPreset(const QString &deviceId, const QString &preset);
+  QString SetPersistenceMode(const QString &deviceId, bool enabled);
+  QString SetClockOffsets(const QString &deviceId, int coreMhz, int memMhz);
+
+  QString GetAuditLog(int limit);
+
+signals:
+  void FanStateChanged(const QString &deviceId, const QString &stateJson);
+  void PowerStateChanged(const QString &deviceId, const QString &stateJson);
+  void ThermalAlert(const QString &source, int temperatureC, int thresholdC);
+  void AuditEvent(const QString &eventJson);
+
+private:
+  RoControlDBusService *m_service = nullptr;
+};
+
+// Backward-compatible legacy interface: io.github.ProjectRoASD.rocontrol
 class RoControlDBusAdaptor : public QDBusAbstractAdaptor {
   Q_OBJECT
   Q_CLASSINFO("D-Bus Interface", "io.github.ProjectRoASD.rocontrol")
@@ -22,7 +77,8 @@ public:
                                 GpuMonitor *gpu, RamMonitor *ram,
                                 DiskMonitor *disk, NetworkMonitor *network,
                                 FanController *fan, PowerController *power,
-                                HealthGuard *guard);
+                                HealthGuard *guard,
+                                RoControlDBusService *service = nullptr);
 
 public slots:
   QString GetTelemetry();
@@ -54,9 +110,10 @@ private:
   FanController *m_fan;
   PowerController *m_power;
   HealthGuard *m_guard;
+  RoControlDBusService *m_service = nullptr;
 };
 
-class RoControlDBusService : public QObject {
+class RoControlDBusService : public QObject, protected QDBusContext {
   Q_OBJECT
 
 public:
@@ -64,12 +121,120 @@ public:
                                 GpuMonitor *gpu, RamMonitor *ram,
                                 DiskMonitor *disk, NetworkMonitor *network,
                                 FanController *fan, PowerController *power,
-                                HealthGuard *guard);
+                                HealthGuard *guard,
+                                bool forceSystemBus = false,
+                                bool forceSessionBus = false);
   ~RoControlDBusService() override;
 
   bool isRegistered() const;
+  QString lastError() const;
+  QString serviceName() const;
+  RoControl::PolkitAuthorizer &authorizer();
+  RoControlControl1Adaptor *control1Adaptor() const;
+
+  // Service-side validated & authorized operations
+  RoControl::ControlResult handleGetFanCapabilities(const QString &deviceId);
+  RoControl::ControlResult handleGetFanStatus(const QString &deviceId);
+  RoControl::ControlResult handleSetFanMode(const QString &deviceId,
+                                            const QString &mode);
+  RoControl::ControlResult handleSetFanSpeed(const QString &deviceId,
+                                             int percent);
+  RoControl::ControlResult handleSetFanCurve(const QString &deviceId,
+                                             const QString &curveJson);
+  RoControl::ControlResult handleApplyFanCurvePreset(const QString &deviceId,
+                                                     const QString &presetName);
+  RoControl::ControlResult handleResetFanCurve(const QString &deviceId);
+  RoControl::ControlResult handleSetFanSmoothing(const QString &deviceId,
+                                                 bool enabled, int rampUp,
+                                                 int rampDown, int hysteresis);
+  RoControl::ControlResult handleSetThermalThreshold(const QString &deviceId,
+                                                     int tempC);
+  RoControl::ControlResult handleResetFanToAuto(const QString &deviceId);
+
+  RoControl::ControlResult handleGetPowerStatus(const QString &deviceId);
+  RoControl::ControlResult handleSetPowerLimit(const QString &deviceId,
+                                               double watts);
+  RoControl::ControlResult handleSetPowerPreset(const QString &deviceId,
+                                                const QString &preset);
+  RoControl::ControlResult handleSetPersistenceMode(const QString &deviceId,
+                                                    bool enabled);
+  RoControl::ControlResult handleSetClockOffsets(const QString &deviceId,
+                                                 int coreMhz, int memMhz);
+
+  RoControl::ControlResult handleGetAuditLog(int limit);
+
+signals:
+  void fanStateBroadcast(const QString &deviceId, const QString &stateJson);
+  void powerStateBroadcast(const QString &deviceId, const QString &stateJson);
+  void auditEventBroadcast(const QString &eventJson);
 
 private:
+  QString currentCallerBusName() const;
+  bool checkAuthorization(const QString &actionId, const QString &auditAction,
+                          const QString &target,
+                          RoControl::ControlResult *errorOut);
+  void recordAudit(const QString &action, const QString &target,
+                   RoControl::ControlResultCode code, const QString &detail);
+  void emitFanState();
+  void emitPowerState();
+
+  QDBusConnection m_bus;
+  QString m_serviceName;
+  QString m_lastError;
   bool m_registered = false;
+  bool m_objectRegistered = false;
+
+  CpuMonitor *m_cpu = nullptr;
+  GpuMonitor *m_gpu = nullptr;
+  RamMonitor *m_ram = nullptr;
+  DiskMonitor *m_disk = nullptr;
+  NetworkMonitor *m_network = nullptr;
+  FanController *m_fan = nullptr;
+  PowerController *m_power = nullptr;
+  HealthGuard *m_guard = nullptr;
+
   RoControlDBusAdaptor *m_adaptor = nullptr;
+  RoControlControl1Adaptor *m_control1Adaptor = nullptr;
+  RoControl::PolkitAuthorizer m_authorizer;
+  QSet<QString> m_busyDevices;
+  QList<RoControl::AuditRecord> m_auditLog;
+};
+
+// Session D-Bus compatibility bridge: forwards legacy session D-Bus calls to
+// the system service via ControlClient without touching hardware directly.
+class RoControlSessionBridge : public QObject {
+  Q_OBJECT
+  Q_CLASSINFO("D-Bus Interface", "io.github.ProjectRoASD.rocontrol")
+
+public:
+  explicit RoControlSessionBridge(RoControl::ControlClient *client,
+                                  QObject *parent = nullptr);
+  ~RoControlSessionBridge() override;
+
+  bool isRegistered() const;
+  QString lastError() const;
+
+public slots:
+  QString GetTelemetry();
+  QString GetThermalStatus();
+  bool SetFanMode(const QString &mode);
+  QString CycleFanMode();
+  bool ApplyFanCurvePreset(const QString &presetName);
+  QStringList GetFanModes();
+  bool SetFanSpeed(int percent);
+  bool SetPowerLimit(double watts);
+  bool SetPersistenceMode(bool enabled);
+  bool SetClockOffsets(int coreMhz, int memMhz);
+  bool SetFanSmoothing(bool enabled, int rampUp, int rampDown, int hysteresis);
+
+signals:
+  void ThermalAlert(const QString &source, int temperatureC, int thresholdC);
+  void TelemetryUpdated();
+
+private:
+  RoControl::ControlClient *m_client = nullptr;
+  QDBusConnection m_sessionBus;
+  QString m_serviceName;
+  QString m_lastError;
+  bool m_registered = false;
 };

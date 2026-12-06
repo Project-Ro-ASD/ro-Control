@@ -3,6 +3,7 @@
 #include <QElapsedTimer>
 #include <QObject>
 #include <QTimer>
+#include <QStringList>
 #include <QVariantList>
 #include <QVariantMap>
 
@@ -25,6 +26,9 @@ class NetworkMonitor : public QObject {
 public:
   struct NetworkInterfaceStats {
     QString name;
+    QString linkState = QStringLiteral("unknown");
+    QStringList addresses;
+    int mtu = 0;
     quint64 rxBytes = 0;   // since boot
     quint64 txBytes = 0;   // since boot
     quint64 rxBytesPerSec = 0;
@@ -63,6 +67,7 @@ signals:
 private:
   void parseNetDev();
   void computeDeltas();
+  void readLinkInfo();
   void setAvailable(bool value);
   void setStatusMessage(const QString &value);
 

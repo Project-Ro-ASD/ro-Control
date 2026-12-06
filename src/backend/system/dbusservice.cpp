@@ -1,10 +1,14 @@
 #include "dbusservice.h"
-#include <QDBusConnection>
+
+#include <QDBusError>
+#include <QDBusMessage>
 #include <QDateTime>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <algorithm>
 
+#include "controlclient.h"
 #include "fan/fancontroller.h"
 #include "healthguard.h"
 #include "monitor/cpumonitor.h"
@@ -16,18 +20,151 @@
 
 namespace {
 
-constexpr auto kServiceName = "io.github.ProjectRoASD.rocontrol";
-constexpr auto kObjectPath = "/io/github/ProjectRoASD/rocontrol";
+constexpr int kMaxAuditEntries = 200;
+
+bool isValidFanModeName(const QString &mode) {
+  const QString lower = mode.trimmed().toLower();
+  return lower == QStringLiteral("auto") || lower == QStringLiteral("silent") ||
+         lower == QStringLiteral("balanced") ||
+         lower == QStringLiteral("performance") ||
+         lower == QStringLiteral("manual") || lower == QStringLiteral("custom");
+}
+
+bool isValidPowerPresetName(const QString &preset) {
+  const QString lower = preset.trimmed().toLower();
+  return lower == QStringLiteral("eco") ||
+         lower == QStringLiteral("balanced") ||
+         lower == QStringLiteral("performance") ||
+         lower == QStringLiteral("custom");
+}
+
+struct DeviceLockGuard {
+  QSet<QString> &busySet;
+  QString key;
+  bool acquired = false;
+
+  DeviceLockGuard(QSet<QString> &set, const QString &deviceKey)
+      : busySet(set), key(deviceKey) {
+    if (!busySet.contains(key)) {
+      busySet.insert(key);
+      acquired = true;
+    }
+  }
+  ~DeviceLockGuard() {
+    if (acquired) {
+      busySet.remove(key);
+    }
+  }
+};
 
 } // namespace
 
-RoControlDBusAdaptor::RoControlDBusAdaptor(QObject *parent, CpuMonitor *cpu,
-                                            GpuMonitor *gpu, RamMonitor *ram,
-                                            DiskMonitor *disk, NetworkMonitor *network,
-                                            FanController *fan, PowerController *power,
-                                            HealthGuard *guard)
+// ─── RoControlControl1Adaptor ────────────────────────────────────────────────
+
+RoControlControl1Adaptor::RoControlControl1Adaptor(
+    RoControlDBusService *service)
+    : QDBusAbstractAdaptor(service), m_service(service) {
+  setAutoRelaySignals(false);
+  if (m_service) {
+    connect(m_service, &RoControlDBusService::fanStateBroadcast, this,
+            &RoControlControl1Adaptor::FanStateChanged);
+    connect(m_service, &RoControlDBusService::powerStateBroadcast, this,
+            &RoControlControl1Adaptor::PowerStateChanged);
+    connect(m_service, &RoControlDBusService::auditEventBroadcast, this,
+            &RoControlControl1Adaptor::AuditEvent);
+  }
+}
+
+QString RoControlControl1Adaptor::GetFanCapabilities(const QString &deviceId) {
+  return m_service->handleGetFanCapabilities(deviceId).toJsonString();
+}
+
+QString RoControlControl1Adaptor::GetFanStatus(const QString &deviceId) {
+  return m_service->handleGetFanStatus(deviceId).toJsonString();
+}
+
+QString RoControlControl1Adaptor::SetFanMode(const QString &deviceId,
+                                             const QString &mode) {
+  return m_service->handleSetFanMode(deviceId, mode).toJsonString();
+}
+
+QString RoControlControl1Adaptor::SetFanSpeed(const QString &deviceId,
+                                              int percent) {
+  return m_service->handleSetFanSpeed(deviceId, percent).toJsonString();
+}
+
+QString RoControlControl1Adaptor::SetFanCurve(const QString &deviceId,
+                                              const QString &curveJson) {
+  return m_service->handleSetFanCurve(deviceId, curveJson).toJsonString();
+}
+
+QString
+RoControlControl1Adaptor::ApplyFanCurvePreset(const QString &deviceId,
+                                              const QString &presetName) {
+  return m_service->handleApplyFanCurvePreset(deviceId, presetName)
+      .toJsonString();
+}
+
+QString RoControlControl1Adaptor::ResetFanCurve(const QString &deviceId) {
+  return m_service->handleResetFanCurve(deviceId).toJsonString();
+}
+
+QString RoControlControl1Adaptor::SetFanSmoothing(const QString &deviceId,
+                                                  bool enabled, int rampUp,
+                                                  int rampDown,
+                                                  int hysteresis) {
+  return m_service
+      ->handleSetFanSmoothing(deviceId, enabled, rampUp, rampDown, hysteresis)
+      .toJsonString();
+}
+
+QString RoControlControl1Adaptor::SetThermalThreshold(const QString &deviceId,
+                                                      int tempC) {
+  return m_service->handleSetThermalThreshold(deviceId, tempC).toJsonString();
+}
+
+QString RoControlControl1Adaptor::ResetFanToAuto(const QString &deviceId) {
+  return m_service->handleResetFanToAuto(deviceId).toJsonString();
+}
+
+QString RoControlControl1Adaptor::GetPowerStatus(const QString &deviceId) {
+  return m_service->handleGetPowerStatus(deviceId).toJsonString();
+}
+
+QString RoControlControl1Adaptor::SetPowerLimit(const QString &deviceId,
+                                                double watts) {
+  return m_service->handleSetPowerLimit(deviceId, watts).toJsonString();
+}
+
+QString RoControlControl1Adaptor::SetPowerPreset(const QString &deviceId,
+                                                 const QString &preset) {
+  return m_service->handleSetPowerPreset(deviceId, preset).toJsonString();
+}
+
+QString RoControlControl1Adaptor::SetPersistenceMode(const QString &deviceId,
+                                                     bool enabled) {
+  return m_service->handleSetPersistenceMode(deviceId, enabled).toJsonString();
+}
+
+QString RoControlControl1Adaptor::SetClockOffsets(const QString &deviceId,
+                                                  int coreMhz, int memMhz) {
+  return m_service->handleSetClockOffsets(deviceId, coreMhz, memMhz)
+      .toJsonString();
+}
+
+QString RoControlControl1Adaptor::GetAuditLog(int limit) {
+  return m_service->handleGetAuditLog(limit).toJsonString();
+}
+
+// ─── RoControlDBusAdaptor (Legacy Compatibility) ─────────────────────────────
+
+RoControlDBusAdaptor::RoControlDBusAdaptor(
+    QObject *parent, CpuMonitor *cpu, GpuMonitor *gpu, RamMonitor *ram,
+    DiskMonitor *disk, NetworkMonitor *network, FanController *fan,
+    PowerController *power, HealthGuard *guard, RoControlDBusService *service)
     : QDBusAbstractAdaptor(parent), m_cpu(cpu), m_gpu(gpu), m_ram(ram),
-      m_disk(disk), m_network(network), m_fan(fan), m_power(power), m_guard(guard) {
+      m_disk(disk), m_network(network), m_fan(fan), m_power(power),
+      m_guard(guard), m_service(service) {
   setAutoRelaySignals(true);
 
   if (m_guard) {
@@ -50,6 +187,10 @@ RoControlDBusAdaptor::RoControlDBusAdaptor(QObject *parent, CpuMonitor *cpu,
                                  : m_guard->cpuWarningThresholdC());
               }
               emit ThermalAlert(title, temp, threshold);
+              if (m_service && m_service->control1Adaptor()) {
+                emit m_service->control1Adaptor()->ThermalAlert(title, temp,
+                                                                threshold);
+              }
             });
   }
 
@@ -57,46 +198,14 @@ RoControlDBusAdaptor::RoControlDBusAdaptor(QObject *parent, CpuMonitor *cpu,
     connect(m_gpu, &GpuMonitor::temperatureCChanged, this,
             &RoControlDBusAdaptor::TelemetryUpdated);
   }
-
   if (m_disk) {
-    connect(m_disk, &DiskMonitor::diskStatsChanged, this, &RoControlDBusAdaptor::TelemetryUpdated);
+    connect(m_disk, &DiskMonitor::diskStatsChanged, this,
+            &RoControlDBusAdaptor::TelemetryUpdated);
   }
-
   if (m_network) {
-    connect(m_network, &NetworkMonitor::networkStatsChanged, this, &RoControlDBusAdaptor::TelemetryUpdated);
+    connect(m_network, &NetworkMonitor::networkStatsChanged, this,
+            &RoControlDBusAdaptor::TelemetryUpdated);
   }
-}
-
-RoControlDBusService::RoControlDBusService(QObject *parent, CpuMonitor *cpu,
-                                            GpuMonitor *gpu, RamMonitor *ram,
-                                            DiskMonitor *disk,
-                                            NetworkMonitor *network,
-                                            FanController *fan,
-                                            PowerController *power,
-                                            HealthGuard *guard)
-    : QObject(parent), m_registered(false), m_adaptor(nullptr) {
-  m_adaptor = new RoControlDBusAdaptor(this, cpu, gpu, ram, disk, network, fan,
-                                       power, guard);
-  QDBusConnection bus = QDBusConnection::sessionBus();
-  m_registered = bus.registerObject(kObjectPath, m_adaptor);
-  m_registered = bus.registerService(kServiceName) && m_registered;
-}
-
-RoControlDBusService::~RoControlDBusService() {
-  if (m_adaptor) {
-    QDBusConnection::sessionBus().unregisterObject(kObjectPath);
-    delete m_adaptor;
-    m_adaptor = nullptr;
-  }
-
-  if (m_registered) {
-    QDBusConnection::sessionBus().unregisterService(kServiceName);
-    m_registered = false;
-  }
-}
-
-bool RoControlDBusService::isRegistered() const {
-  return m_registered;
 }
 
 QString RoControlDBusAdaptor::GetTelemetry() {
@@ -104,16 +213,13 @@ QString RoControlDBusAdaptor::GetTelemetry() {
   root.insert(QStringLiteral("timestamp"),
               QDateTime::currentDateTimeUtc().toString(Qt::ISODate));
 
-  // CPU
   QJsonObject cpuObj;
   if (m_cpu) {
     cpuObj.insert(QStringLiteral("available"), m_cpu->available());
     cpuObj.insert(QStringLiteral("usagePercent"), m_cpu->usagePercent());
     cpuObj.insert(QStringLiteral("temperatureC"), m_cpu->temperatureC());
   }
-  root.insert(QStringLiteral("cpu"), cpuObj);
 
-  // GPU
   QJsonObject gpuObj;
   if (m_gpu) {
     gpuObj.insert(QStringLiteral("available"), m_gpu->available());
@@ -134,8 +240,7 @@ QString RoControlDBusAdaptor::GetTelemetry() {
     gpuObj.insert(QStringLiteral("powerLimitW"), m_gpu->powerLimitW());
     gpuObj.insert(QStringLiteral("graphicsClockMHz"),
                   m_gpu->graphicsClockMHz());
-    gpuObj.insert(QStringLiteral("memoryClockMHz"),
-                  m_gpu->memoryClockMHz());
+    gpuObj.insert(QStringLiteral("memoryClockMHz"), m_gpu->memoryClockMHz());
     gpuObj.insert(QStringLiteral("pcieLinkStatus"), m_gpu->pcieLinkStatus());
     gpuObj.insert(QStringLiteral("processCount"), m_gpu->gpuProcessCount());
     gpuObj.insert(QStringLiteral("gpuCount"), m_gpu->gpuCount());
@@ -143,7 +248,6 @@ QString RoControlDBusAdaptor::GetTelemetry() {
                   m_gpu->selectedGpuIndex());
   }
 
-  // RAM
   QJsonObject ramObj;
   if (m_ram) {
     ramObj.insert(QStringLiteral("available"), m_ram->available());
@@ -159,7 +263,6 @@ QString RoControlDBusAdaptor::GetTelemetry() {
     ramObj.insert(QStringLiteral("zswapEnabled"), m_ram->zswapEnabled());
   }
 
-  // Disk
   QJsonObject diskObj;
   if (m_disk) {
     const auto diskStats = m_disk->diskStats();
@@ -171,7 +274,6 @@ QString RoControlDBusAdaptor::GetTelemetry() {
     diskObj.insert(QStringLiteral("disks"), diskArray);
   }
 
-  // Network
   QJsonObject netObj;
   if (m_network) {
     const auto netIfaces = m_network->interfaces();
@@ -183,13 +285,13 @@ QString RoControlDBusAdaptor::GetTelemetry() {
     netObj.insert(QStringLiteral("interfaces"), netArray);
   }
 
-  // Fan
   QJsonObject fanObj;
   if (m_fan) {
     fanObj.insert(QStringLiteral("supported"), m_fan->supported());
     fanObj.insert(QStringLiteral("controlSupported"),
                   m_fan->controlSupported());
     fanObj.insert(QStringLiteral("mode"), m_fan->fanMode());
+    fanObj.insert(QStringLiteral("appliedMode"), m_fan->appliedMode());
     fanObj.insert(QStringLiteral("targetSpeedPercent"),
                   m_fan->targetFanSpeedPercent());
     fanObj.insert(QStringLiteral("rpm"), m_fan->currentRpm());
@@ -200,7 +302,6 @@ QString RoControlDBusAdaptor::GetTelemetry() {
     fanObj.insert(QStringLiteral("hysteresisTempC"), m_fan->hysteresisTempC());
   }
 
-  // Power
   QJsonObject powerObj;
   if (m_power) {
     powerObj.insert(QStringLiteral("supported"), m_power->supported());
@@ -312,6 +413,9 @@ bool RoControlDBusAdaptor::SelectGpu(int index) {
 }
 
 bool RoControlDBusAdaptor::SetFanMode(const QString &mode) {
+  if (m_service) {
+    return m_service->handleSetFanMode(QString(), mode).isOk();
+  }
   if (!m_fan) {
     return false;
   }
@@ -323,10 +427,31 @@ QString RoControlDBusAdaptor::CycleFanMode() {
   if (!m_fan) {
     return QStringLiteral("auto");
   }
-  return m_fan->cycleFanMode();
+  const QString current = m_fan->fanMode();
+  QString next = QStringLiteral("auto");
+  if (current == QStringLiteral("auto")) {
+    next = QStringLiteral("silent");
+  } else if (current == QStringLiteral("silent")) {
+    next = QStringLiteral("balanced");
+  } else if (current == QStringLiteral("balanced")) {
+    next = QStringLiteral("performance");
+  } else if (current == QStringLiteral("performance")) {
+    next = QStringLiteral("manual");
+  } else if (current == QStringLiteral("manual")) {
+    next = QStringLiteral("custom");
+  }
+  if (m_service) {
+    const auto res = m_service->handleSetFanMode(QString(), next);
+    return res.isOk() ? next : m_fan->fanMode();
+  }
+  m_fan->setFanMode(next);
+  return next;
 }
 
 bool RoControlDBusAdaptor::ApplyFanCurvePreset(const QString &presetName) {
+  if (m_service) {
+    return m_service->handleApplyFanCurvePreset(QString(), presetName).isOk();
+  }
   if (!m_fan) {
     return false;
   }
@@ -341,6 +466,9 @@ QStringList RoControlDBusAdaptor::GetFanModes() {
 }
 
 bool RoControlDBusAdaptor::SetFanSpeed(int percent) {
+  if (m_service) {
+    return m_service->handleSetFanSpeed(QString(), percent).isOk();
+  }
   if (!m_fan || !m_fan->controlSupported()) {
     return false;
   }
@@ -350,6 +478,9 @@ bool RoControlDBusAdaptor::SetFanSpeed(int percent) {
 }
 
 bool RoControlDBusAdaptor::SetPowerLimit(double watts) {
+  if (m_service) {
+    return m_service->handleSetPowerLimit(QString(), watts).isOk();
+  }
   if (!m_power || !m_power->controlSupported()) {
     return false;
   }
@@ -357,6 +488,9 @@ bool RoControlDBusAdaptor::SetPowerLimit(double watts) {
 }
 
 bool RoControlDBusAdaptor::SetPersistenceMode(bool enabled) {
+  if (m_service) {
+    return m_service->handleSetPersistenceMode(QString(), enabled).isOk();
+  }
   if (!m_power) {
     return false;
   }
@@ -364,6 +498,9 @@ bool RoControlDBusAdaptor::SetPersistenceMode(bool enabled) {
 }
 
 bool RoControlDBusAdaptor::SetClockOffsets(int coreMhz, int memMhz) {
+  if (m_service) {
+    return m_service->handleSetClockOffsets(QString(), coreMhz, memMhz).isOk();
+  }
   if (!m_power || !m_power->controlSupported()) {
     return false;
   }
@@ -371,7 +508,13 @@ bool RoControlDBusAdaptor::SetClockOffsets(int coreMhz, int memMhz) {
 }
 
 bool RoControlDBusAdaptor::SetFanSmoothing(bool enabled, int rampUp,
-                                            int rampDown, int hysteresis) {
+                                           int rampDown, int hysteresis) {
+  if (m_service) {
+    return m_service
+        ->handleSetFanSmoothing(QString(), enabled, rampUp, rampDown,
+                                hysteresis)
+        .isOk();
+  }
   if (!m_fan) {
     return false;
   }
@@ -386,4 +529,1087 @@ bool RoControlDBusAdaptor::SetFanSmoothing(bool enabled, int rampUp,
     m_fan->setHysteresisTempC(hysteresis);
   }
   return true;
+}
+
+// ─── RoControlDBusService ────────────────────────────────────────────────────
+
+RoControlDBusService::RoControlDBusService(
+    QObject *parent, CpuMonitor *cpu, GpuMonitor *gpu, RamMonitor *ram,
+    DiskMonitor *disk, NetworkMonitor *network, FanController *fan,
+    PowerController *power, HealthGuard *guard, bool forceSystemBus,
+    bool forceSessionBus)
+    : QObject(parent),
+      m_bus(RoControl::resolvedDBusConnection(forceSystemBus, forceSessionBus)),
+      m_serviceName(RoControl::resolvedDBusServiceName()), m_cpu(cpu),
+      m_gpu(gpu), m_ram(ram), m_disk(disk), m_network(network), m_fan(fan),
+      m_power(power), m_guard(guard) {
+  m_control1Adaptor = new RoControlControl1Adaptor(this);
+  m_adaptor = new RoControlDBusAdaptor(this, cpu, gpu, ram, disk, network, fan,
+                                       power, guard, this);
+
+  if (m_fan) {
+    connect(m_fan, &FanController::safetyOverrideActiveChanged, this,
+            [this]() { emitFanState(); });
+    connect(m_fan, &FanController::fanModeChanged, this,
+            [this]() { emitFanState(); });
+  }
+  if (m_power) {
+    connect(m_power, &PowerController::powerPresetChanged, this,
+            [this]() { emitPowerState(); });
+    connect(m_power, &PowerController::powerLimitWChanged, this,
+            [this]() { emitPowerState(); });
+  }
+
+  if (!m_bus.isConnected()) {
+    m_lastError =
+        QStringLiteral("D-Bus connection failed: %1").arg(m_bus.lastError().message());
+    return;
+  }
+
+  // Register `this` (the parent of both QDBusAbstractAdaptors) so Qt D-Bus
+  // exports both Control1 and the legacy compatibility interface properly.
+  m_objectRegistered =
+      m_bus.registerObject(QString::fromLatin1(RoControl::kDBusObjectPath), this);
+  if (!m_objectRegistered) {
+    m_lastError = QStringLiteral("Failed to register D-Bus object '%1': %2")
+                      .arg(QString::fromLatin1(RoControl::kDBusObjectPath),
+                           m_bus.lastError().message());
+    return;
+  }
+
+  m_registered = m_bus.registerService(m_serviceName);
+  if (!m_registered) {
+    m_lastError = QStringLiteral("Failed to acquire D-Bus service name '%1': %2")
+                      .arg(m_serviceName, m_bus.lastError().message());
+    m_bus.unregisterObject(QString::fromLatin1(RoControl::kDBusObjectPath));
+    m_objectRegistered = false;
+  }
+}
+
+RoControlDBusService::~RoControlDBusService() {
+  if (m_objectRegistered) {
+    m_bus.unregisterObject(QString::fromLatin1(RoControl::kDBusObjectPath));
+    m_objectRegistered = false;
+  }
+  if (m_registered) {
+    m_bus.unregisterService(m_serviceName);
+    m_registered = false;
+  }
+}
+
+bool RoControlDBusService::isRegistered() const { return m_registered; }
+
+QString RoControlDBusService::lastError() const { return m_lastError; }
+
+QString RoControlDBusService::serviceName() const { return m_serviceName; }
+
+RoControl::PolkitAuthorizer &RoControlDBusService::authorizer() {
+  return m_authorizer;
+}
+
+RoControlControl1Adaptor *RoControlDBusService::control1Adaptor() const {
+  return m_control1Adaptor;
+}
+
+QString RoControlDBusService::currentCallerBusName() const {
+  if (calledFromDBus()) {
+    return message().service();
+  }
+  return {};
+}
+
+bool RoControlDBusService::checkAuthorization(
+    const QString &actionId, const QString &auditAction, const QString &target,
+    RoControl::ControlResult *errorOut) {
+  const QString caller = currentCallerBusName();
+  const auto decision = m_authorizer.authorize(caller, actionId, m_bus, true);
+  if (decision.authorized) {
+    return true;
+  }
+
+  const QString msg = decision.reason.isEmpty()
+                          ? QStringLiteral("Authorization denied.")
+                          : decision.reason;
+  recordAudit(auditAction, target, RoControl::ControlResultCode::Unauthorized,
+              msg);
+  if (errorOut) {
+    errorOut->code = RoControl::ControlResultCode::Unauthorized;
+    errorOut->message = msg;
+    errorOut->deviceId = target;
+  }
+  return false;
+}
+
+void RoControlDBusService::recordAudit(const QString &action,
+                                       const QString &target,
+                                       RoControl::ControlResultCode code,
+                                       const QString &detail) {
+  RoControl::AuditRecord rec;
+  rec.timestamp = QDateTime::currentDateTimeUtc().toString(Qt::ISODate);
+  rec.action = action;
+  rec.target = target;
+  const QString caller = currentCallerBusName();
+  rec.caller = caller.isEmpty() ? QStringLiteral("local") : caller;
+  rec.code = code;
+  rec.detail = detail;
+
+  m_auditLog.append(rec);
+  while (m_auditLog.size() > kMaxAuditEntries) {
+    m_auditLog.removeFirst();
+  }
+
+  emit auditEventBroadcast(QString::fromUtf8(
+      QJsonDocument(rec.toJsonObject()).toJson(QJsonDocument::Compact)));
+}
+
+void RoControlDBusService::emitFanState() {
+  if (!m_fan) {
+    return;
+  }
+  const QString stateJson = QString::fromUtf8(
+      QJsonDocument(m_fan->toStateJson()).toJson(QJsonDocument::Compact));
+  emit fanStateBroadcast(m_fan->primaryDeviceId(), stateJson);
+}
+
+void RoControlDBusService::emitPowerState() {
+  if (!m_power) {
+    return;
+  }
+  const QString stateJson = QString::fromUtf8(
+      QJsonDocument(m_power->toStateJson()).toJson(QJsonDocument::Compact));
+  emit powerStateBroadcast(m_power->primaryDeviceId(), stateJson);
+}
+
+RoControl::ControlResult
+RoControlDBusService::handleGetFanCapabilities(const QString &deviceId) {
+  RoControl::ControlResult result;
+  if (!checkAuthorization(QString::fromLatin1(RoControl::kPolkitActionReadStatus),
+                          QStringLiteral("fan.get_capabilities"), deviceId,
+                          &result)) {
+    return result;
+  }
+  if (!m_fan) {
+    result.code = RoControl::ControlResultCode::ServiceUnavailable;
+    result.message = QStringLiteral("Fan controller is not initialized.");
+    return result;
+  }
+  if (!m_fan->isValidDeviceTarget(deviceId)) {
+    result.code = RoControl::ControlResultCode::InvalidTarget;
+    result.deviceId = deviceId;
+    result.message =
+        QStringLiteral("Unknown fan device target '%1'.").arg(deviceId);
+    return result;
+  }
+  result.code = RoControl::ControlResultCode::Ok;
+  result.deviceId = m_fan->resolveDeviceId(deviceId);
+  result.data = m_fan->toCapabilitiesJson();
+  return result;
+}
+
+RoControl::ControlResult
+RoControlDBusService::handleGetFanStatus(const QString &deviceId) {
+  RoControl::ControlResult result;
+  if (!checkAuthorization(QString::fromLatin1(RoControl::kPolkitActionReadStatus),
+                          QStringLiteral("fan.get_status"), deviceId,
+                          &result)) {
+    return result;
+  }
+  if (!m_fan) {
+    result.code = RoControl::ControlResultCode::ServiceUnavailable;
+    result.message = QStringLiteral("Fan controller is not initialized.");
+    return result;
+  }
+  if (!m_fan->isValidDeviceTarget(deviceId)) {
+    result.code = RoControl::ControlResultCode::InvalidTarget;
+    result.deviceId = deviceId;
+    result.message =
+        QStringLiteral("Unknown fan device target '%1'.").arg(deviceId);
+    return result;
+  }
+  result.code = RoControl::ControlResultCode::Ok;
+  result.deviceId = m_fan->resolveDeviceId(deviceId);
+  result.appliedValue = m_fan->appliedMode();
+  result.data = m_fan->toStateJson();
+  return result;
+}
+
+RoControl::ControlResult
+RoControlDBusService::handleSetFanMode(const QString &deviceId,
+                                       const QString &mode) {
+  RoControl::ControlResult result;
+  const QString normalizedMode = mode.trimmed().toLower();
+  const QString target =
+      m_fan ? m_fan->resolveDeviceId(deviceId) : deviceId.trimmed();
+  result.deviceId = target;
+  result.requestedValue = normalizedMode;
+
+  if (!checkAuthorization(QString::fromLatin1(RoControl::kPolkitActionManageFan),
+                          QStringLiteral("fan.set_mode"), target, &result)) {
+    return result;
+  }
+  if (!m_fan) {
+    result.code = RoControl::ControlResultCode::ServiceUnavailable;
+    result.message = QStringLiteral("Fan controller is not initialized.");
+    return result;
+  }
+  if (!isValidFanModeName(normalizedMode)) {
+    result.code = RoControl::ControlResultCode::InvalidArgument;
+    result.message =
+        QStringLiteral("Invalid fan mode '%1'.").arg(mode);
+    recordAudit(QStringLiteral("fan.set_mode"), target, result.code,
+                result.message);
+    return result;
+  }
+  if (!m_fan->isValidDeviceTarget(deviceId)) {
+    result.code = RoControl::ControlResultCode::InvalidTarget;
+    result.message =
+        QStringLiteral("Unknown fan device target '%1'.").arg(deviceId);
+    recordAudit(QStringLiteral("fan.set_mode"), deviceId, result.code,
+                result.message);
+    return result;
+  }
+  if (!m_fan->isPrimaryControlTarget(deviceId) ||
+      (normalizedMode != QStringLiteral("auto") && !m_fan->controlSupported())) {
+    result.code = RoControl::ControlResultCode::Unsupported;
+    result.appliedValue = m_fan->appliedMode();
+    result.data = m_fan->toStateJson();
+    result.message = QStringLiteral(
+        "Fan control is unsupported or read-only on target '%1'.").arg(target);
+    recordAudit(QStringLiteral("fan.set_mode"), target, result.code,
+                result.message);
+    return result;
+  }
+  if (m_fan->safetyOverrideActive()) {
+    result.code = RoControl::ControlResultCode::ThermalOverrideActive;
+    result.appliedValue = QStringLiteral("safety_override");
+    result.data = m_fan->toStateJson();
+    result.message = QStringLiteral(
+                         "Thermal safety override is active (%1°C >= %2°C). "
+                         "Fan mode changes are blocked until temperature drops.")
+                         .arg(m_fan->gpuTemperatureC())
+                         .arg(m_fan->thermalThresholdC());
+    recordAudit(QStringLiteral("fan.set_mode"), target, result.code,
+                result.message);
+    return result;
+  }
+
+  DeviceLockGuard lock(m_busyDevices, target);
+  if (!lock.acquired) {
+    result.code = RoControl::ControlResultCode::Busy;
+    result.message =
+        QStringLiteral("Another fan operation is in progress for '%1'.")
+            .arg(target);
+    recordAudit(QStringLiteral("fan.set_mode"), target, result.code,
+                result.message);
+    return result;
+  }
+
+  m_fan->setFanMode(normalizedMode);
+  const bool appliedOk =
+      (normalizedMode == QStringLiteral("auto") && !m_fan->controlSupported()) ||
+      m_fan->applyCurrentPolicyNow();
+
+  result.appliedValue = m_fan->appliedMode();
+  result.data = m_fan->toStateJson();
+
+  if (!appliedOk) {
+    result.code = RoControl::ControlResultCode::ProviderError;
+    result.message = m_fan->statusMessage().isEmpty()
+                         ? QStringLiteral("Hardware provider failed to apply fan mode.")
+                         : m_fan->statusMessage();
+    recordAudit(QStringLiteral("fan.set_mode"), target, result.code,
+                result.message);
+    return result;
+  }
+
+  result.code = RoControl::ControlResultCode::Ok;
+  if (result.appliedValue != normalizedMode) {
+    result.message =
+        QStringLiteral("Requested fan mode '%1', hardware readback reported '%2'.")
+            .arg(normalizedMode, result.appliedValue);
+  } else {
+    result.message = QStringLiteral("Fan mode set to '%1'.").arg(normalizedMode);
+  }
+  recordAudit(QStringLiteral("fan.set_mode"), target, result.code,
+              result.message);
+  emitFanState();
+  return result;
+}
+
+RoControl::ControlResult
+RoControlDBusService::handleSetFanSpeed(const QString &deviceId, int percent) {
+  RoControl::ControlResult result;
+  const QString target =
+      m_fan ? m_fan->resolveDeviceId(deviceId) : deviceId.trimmed();
+  result.deviceId = target;
+  result.requestedValue = QString::number(percent);
+
+  if (!checkAuthorization(QString::fromLatin1(RoControl::kPolkitActionManageFan),
+                          QStringLiteral("fan.set_speed"), target, &result)) {
+    return result;
+  }
+  if (!m_fan) {
+    result.code = RoControl::ControlResultCode::ServiceUnavailable;
+    result.message = QStringLiteral("Fan controller is not initialized.");
+    return result;
+  }
+  if (percent < 0 || percent > 100) {
+    result.code = RoControl::ControlResultCode::InvalidArgument;
+    result.message =
+        QStringLiteral("Fan speed %1% is out of range (0..100).").arg(percent);
+    recordAudit(QStringLiteral("fan.set_speed"), target, result.code,
+                result.message);
+    return result;
+  }
+  if (!m_fan->isValidDeviceTarget(deviceId)) {
+    result.code = RoControl::ControlResultCode::InvalidTarget;
+    result.message =
+        QStringLiteral("Unknown fan device target '%1'.").arg(deviceId);
+    recordAudit(QStringLiteral("fan.set_speed"), deviceId, result.code,
+                result.message);
+    return result;
+  }
+  if (!m_fan->isPrimaryControlTarget(deviceId) || !m_fan->controlSupported()) {
+    result.code = RoControl::ControlResultCode::Unsupported;
+    result.data = m_fan->toStateJson();
+    result.message = QStringLiteral(
+        "Fan speed control is unsupported or read-only on target '%1'.")
+                         .arg(target);
+    recordAudit(QStringLiteral("fan.set_speed"), target, result.code,
+                result.message);
+    return result;
+  }
+  if (m_fan->safetyOverrideActive()) {
+    result.code = RoControl::ControlResultCode::ThermalOverrideActive;
+    result.appliedValue = QStringLiteral("100");
+    result.data = m_fan->toStateJson();
+    result.message = QStringLiteral(
+        "Thermal safety override is active; manual speed changes are blocked.");
+    recordAudit(QStringLiteral("fan.set_speed"), target, result.code,
+                result.message);
+    return result;
+  }
+
+  DeviceLockGuard lock(m_busyDevices, target);
+  if (!lock.acquired) {
+    result.code = RoControl::ControlResultCode::Busy;
+    result.message =
+        QStringLiteral("Another fan operation is in progress for '%1'.")
+            .arg(target);
+    return result;
+  }
+
+  m_fan->setFanMode(QStringLiteral("manual"));
+  m_fan->setManualFanSpeedPercent(percent);
+  const bool appliedOk = m_fan->applyCurrentPolicyNow();
+
+  result.appliedValue = QString::number(m_fan->appliedSpeedPercent());
+  result.data = m_fan->toStateJson();
+
+  if (!appliedOk) {
+    result.code = RoControl::ControlResultCode::ProviderError;
+    result.message =
+        QStringLiteral("Hardware provider failed to apply manual fan speed.");
+    recordAudit(QStringLiteral("fan.set_speed"), target, result.code,
+                result.message);
+    return result;
+  }
+
+  result.code = RoControl::ControlResultCode::Ok;
+  result.message =
+      QStringLiteral("Fan speed set to %1% (manual mode).").arg(percent);
+  recordAudit(QStringLiteral("fan.set_speed"), target, result.code,
+              result.message);
+  emitFanState();
+  return result;
+}
+
+RoControl::ControlResult
+RoControlDBusService::handleSetFanCurve(const QString &deviceId,
+                                        const QString &curveJson) {
+  RoControl::ControlResult result;
+  const QString target =
+      m_fan ? m_fan->resolveDeviceId(deviceId) : deviceId.trimmed();
+  result.deviceId = target;
+
+  if (!checkAuthorization(QString::fromLatin1(RoControl::kPolkitActionManageFan),
+                          QStringLiteral("fan.set_curve"), target, &result)) {
+    return result;
+  }
+  if (!m_fan) {
+    result.code = RoControl::ControlResultCode::ServiceUnavailable;
+    result.message = QStringLiteral("Fan controller is not initialized.");
+    return result;
+  }
+  if (!m_fan->isValidDeviceTarget(deviceId)) {
+    result.code = RoControl::ControlResultCode::InvalidTarget;
+    result.message =
+        QStringLiteral("Unknown fan device target '%1'.").arg(deviceId);
+    return result;
+  }
+  if (!m_fan->isPrimaryControlTarget(deviceId) || !m_fan->controlSupported()) {
+    result.code = RoControl::ControlResultCode::Unsupported;
+    result.data = m_fan->toStateJson();
+    result.message = QStringLiteral("Fan curve control is unsupported.");
+    return result;
+  }
+
+  QJsonParseError err;
+  const QJsonDocument doc = QJsonDocument::fromJson(curveJson.toUtf8(), &err);
+  if (err.error != QJsonParseError::NoError || !doc.isArray()) {
+    result.code = RoControl::ControlResultCode::InvalidArgument;
+    result.message = QStringLiteral("Invalid fan curve JSON array.");
+    return result;
+  }
+
+  QVector<FanCurvePoint> pts;
+  for (const QJsonValue &val : doc.array()) {
+    if (!val.isObject()) {
+      result.code = RoControl::ControlResultCode::InvalidArgument;
+      result.message = QStringLiteral("Curve point must be an object.");
+      return result;
+    }
+    const QJsonObject obj = val.toObject();
+    pts.append({obj.value(QStringLiteral("temp")).toInt(-1),
+                obj.value(QStringLiteral("speed")).toInt(-1)});
+  }
+
+  if (!m_fan->setCustomCurvePoints(pts)) {
+    result.code = RoControl::ControlResultCode::InvalidArgument;
+    result.message = QStringLiteral(
+        "Fan curve requires 2..8 points with temp 20..100 C and speed 0..100%.");
+    return result;
+  }
+
+  result.code = RoControl::ControlResultCode::Ok;
+  result.data = m_fan->toStateJson();
+  result.message = QStringLiteral("Fan curve updated.");
+  recordAudit(QStringLiteral("fan.set_curve"), target, result.code,
+              result.message);
+  emitFanState();
+  return result;
+}
+
+RoControl::ControlResult
+RoControlDBusService::handleApplyFanCurvePreset(const QString &deviceId,
+                                                const QString &presetName) {
+  RoControl::ControlResult result;
+  const QString target =
+      m_fan ? m_fan->resolveDeviceId(deviceId) : deviceId.trimmed();
+  result.deviceId = target;
+  result.requestedValue = presetName;
+
+  if (!checkAuthorization(QString::fromLatin1(RoControl::kPolkitActionManageFan),
+                          QStringLiteral("fan.apply_curve_preset"), target,
+                          &result)) {
+    return result;
+  }
+  if (!m_fan) {
+    result.code = RoControl::ControlResultCode::ServiceUnavailable;
+    result.message = QStringLiteral("Fan controller is not initialized.");
+    return result;
+  }
+  if (!m_fan->isValidDeviceTarget(deviceId)) {
+    result.code = RoControl::ControlResultCode::InvalidTarget;
+    result.message =
+        QStringLiteral("Unknown fan device target '%1'.").arg(deviceId);
+    return result;
+  }
+  if (!m_fan->isPrimaryControlTarget(deviceId) || !m_fan->controlSupported()) {
+    result.code = RoControl::ControlResultCode::Unsupported;
+    result.data = m_fan->toStateJson();
+    result.message = QStringLiteral("Fan curve preset control is unsupported.");
+    return result;
+  }
+
+  m_fan->applyCurvePreset(presetName);
+  result.code = RoControl::ControlResultCode::Ok;
+  result.appliedValue = presetName;
+  result.data = m_fan->toStateJson();
+  result.message =
+      QStringLiteral("Fan curve preset '%1' applied.").arg(presetName);
+  recordAudit(QStringLiteral("fan.apply_curve_preset"), target, result.code,
+              result.message);
+  emitFanState();
+  return result;
+}
+
+RoControl::ControlResult
+RoControlDBusService::handleResetFanCurve(const QString &deviceId) {
+  RoControl::ControlResult result;
+  const QString target =
+      m_fan ? m_fan->resolveDeviceId(deviceId) : deviceId.trimmed();
+  result.deviceId = target;
+
+  if (!checkAuthorization(QString::fromLatin1(RoControl::kPolkitActionManageFan),
+                          QStringLiteral("fan.reset_curve"), target, &result)) {
+    return result;
+  }
+  if (!m_fan) {
+    result.code = RoControl::ControlResultCode::ServiceUnavailable;
+    result.message = QStringLiteral("Fan controller is not initialized.");
+    return result;
+  }
+  if (!m_fan->isValidDeviceTarget(deviceId)) {
+    result.code = RoControl::ControlResultCode::InvalidTarget;
+    result.message =
+        QStringLiteral("Unknown fan device target '%1'.").arg(deviceId);
+    return result;
+  }
+
+  m_fan->resetCustomCurve();
+  result.code = RoControl::ControlResultCode::Ok;
+  result.data = m_fan->toStateJson();
+  result.message = QStringLiteral("Fan curve reset to default.");
+  recordAudit(QStringLiteral("fan.reset_curve"), target, result.code,
+              result.message);
+  emitFanState();
+  return result;
+}
+
+RoControl::ControlResult RoControlDBusService::handleSetFanSmoothing(
+    const QString &deviceId, bool enabled, int rampUp, int rampDown,
+    int hysteresis) {
+  RoControl::ControlResult result;
+  const QString target =
+      m_fan ? m_fan->resolveDeviceId(deviceId) : deviceId.trimmed();
+  result.deviceId = target;
+
+  if (!checkAuthorization(QString::fromLatin1(RoControl::kPolkitActionManageFan),
+                          QStringLiteral("fan.set_smoothing"), target,
+                          &result)) {
+    return result;
+  }
+  if (!m_fan) {
+    result.code = RoControl::ControlResultCode::ServiceUnavailable;
+    result.message = QStringLiteral("Fan controller is not initialized.");
+    return result;
+  }
+  if (!m_fan->isValidDeviceTarget(deviceId)) {
+    result.code = RoControl::ControlResultCode::InvalidTarget;
+    result.message =
+        QStringLiteral("Unknown fan device target '%1'.").arg(deviceId);
+    return result;
+  }
+  if (rampUp < 0 || rampUp > 100 || rampDown < 0 || rampDown > 100 ||
+      hysteresis < -1 || hysteresis > 15) {
+    result.code = RoControl::ControlResultCode::InvalidArgument;
+    result.message = QStringLiteral("Fan smoothing parameters out of range.");
+    return result;
+  }
+
+  m_fan->setSmoothingEnabled(enabled);
+  if (rampUp > 0) {
+    m_fan->setRampUpRatePercent(rampUp);
+  }
+  if (rampDown > 0) {
+    m_fan->setRampDownRatePercent(rampDown);
+  }
+  if (hysteresis >= 0) {
+    m_fan->setHysteresisTempC(hysteresis);
+  }
+
+  result.code = RoControl::ControlResultCode::Ok;
+  result.data = m_fan->toStateJson();
+  result.message = QStringLiteral(
+                       "Fan smoothing %1 (RampUp: %2%/s, RampDown: %3%/s, "
+                       "Hysteresis: %4 C).")
+                       .arg(enabled ? QStringLiteral("enabled")
+                                    : QStringLiteral("disabled"))
+                       .arg(m_fan->rampUpRatePercent())
+                       .arg(m_fan->rampDownRatePercent())
+                       .arg(m_fan->hysteresisTempC());
+  recordAudit(QStringLiteral("fan.set_smoothing"), target, result.code,
+              result.message);
+  emitFanState();
+  return result;
+}
+
+RoControl::ControlResult
+RoControlDBusService::handleSetThermalThreshold(const QString &deviceId,
+                                                int tempC) {
+  RoControl::ControlResult result;
+  const QString target =
+      m_fan ? m_fan->resolveDeviceId(deviceId) : deviceId.trimmed();
+  result.deviceId = target;
+
+  if (!checkAuthorization(QString::fromLatin1(RoControl::kPolkitActionManageFan),
+                          QStringLiteral("fan.set_thermal_threshold"), target,
+                          &result)) {
+    return result;
+  }
+  if (!m_fan) {
+    result.code = RoControl::ControlResultCode::ServiceUnavailable;
+    result.message = QStringLiteral("Fan controller is not initialized.");
+    return result;
+  }
+  if (tempC < 50 || tempC > 105) {
+    result.code = RoControl::ControlResultCode::InvalidArgument;
+    result.message =
+        QStringLiteral("Thermal threshold %1 C is out of range (50..105).")
+            .arg(tempC);
+    return result;
+  }
+  if (!m_fan->isValidDeviceTarget(deviceId)) {
+    result.code = RoControl::ControlResultCode::InvalidTarget;
+    result.message =
+        QStringLiteral("Unknown fan device target '%1'.").arg(deviceId);
+    return result;
+  }
+
+  m_fan->setThermalThresholdC(tempC);
+  result.code = RoControl::ControlResultCode::Ok;
+  result.appliedValue = QString::number(m_fan->thermalThresholdC());
+  result.data = m_fan->toStateJson();
+  result.message =
+      QStringLiteral("Thermal threshold set to %1 C.").arg(tempC);
+  recordAudit(QStringLiteral("fan.set_thermal_threshold"), target, result.code,
+              result.message);
+  emitFanState();
+  return result;
+}
+
+RoControl::ControlResult
+RoControlDBusService::handleResetFanToAuto(const QString &deviceId) {
+  return handleSetFanMode(deviceId, QStringLiteral("auto"));
+}
+
+RoControl::ControlResult
+RoControlDBusService::handleGetPowerStatus(const QString &deviceId) {
+  RoControl::ControlResult result;
+  if (!checkAuthorization(QString::fromLatin1(RoControl::kPolkitActionReadStatus),
+                          QStringLiteral("power.get_status"), deviceId,
+                          &result)) {
+    return result;
+  }
+  if (!m_power) {
+    result.code = RoControl::ControlResultCode::ServiceUnavailable;
+    result.message = QStringLiteral("Power controller is not initialized.");
+    return result;
+  }
+  if (!m_power->isValidDeviceTarget(deviceId)) {
+    result.code = RoControl::ControlResultCode::InvalidTarget;
+    result.deviceId = deviceId;
+    result.message =
+        QStringLiteral("Unknown power device target '%1'.").arg(deviceId);
+    return result;
+  }
+
+  result.code = RoControl::ControlResultCode::Ok;
+  result.deviceId = m_power->primaryDeviceId();
+  result.data = m_power->toStateJson();
+  return result;
+}
+
+RoControl::ControlResult
+RoControlDBusService::handleSetPowerLimit(const QString &deviceId,
+                                          double watts) {
+  RoControl::ControlResult result;
+  const QString target =
+      m_power ? m_power->primaryDeviceId() : deviceId.trimmed();
+  result.deviceId = target;
+  result.requestedValue = QString::number(watts, 'f', 1);
+
+  if (!checkAuthorization(
+          QString::fromLatin1(RoControl::kPolkitActionManagePower),
+          QStringLiteral("power.set_limit"), target, &result)) {
+    return result;
+  }
+  if (!m_power) {
+    result.code = RoControl::ControlResultCode::ServiceUnavailable;
+    result.message = QStringLiteral("Power controller is not initialized.");
+    return result;
+  }
+  if (!m_power->isValidDeviceTarget(deviceId)) {
+    result.code = RoControl::ControlResultCode::InvalidTarget;
+    result.message =
+        QStringLiteral("Unknown power device target '%1'.").arg(deviceId);
+    return result;
+  }
+  if (watts <= 0.0 || watts > 2000.0) {
+    result.code = RoControl::ControlResultCode::InvalidArgument;
+    result.message =
+        QStringLiteral("Invalid power limit %1 W.").arg(watts, 0, 'f', 1);
+    return result;
+  }
+
+  const bool isMock =
+      qEnvironmentVariableIsSet("RO_CONTROL_MOCK_POWER_CONTROL") ||
+      qEnvironmentVariableIsSet("RO_CONTROL_MOCK_FAN_CAPABILITY");
+  if (!m_power->controlSupported() && !isMock) {
+    result.code = RoControl::ControlResultCode::Unsupported;
+    result.data = m_power->toStateJson();
+    result.message = QStringLiteral(
+        "GPU power control is unsupported or read-only on this hardware.");
+    recordAudit(QStringLiteral("power.set_limit"), target, result.code,
+                result.message);
+    return result;
+  }
+
+  DeviceLockGuard lock(m_busyDevices, QStringLiteral("power:") + target);
+  if (!lock.acquired) {
+    result.code = RoControl::ControlResultCode::Busy;
+    result.message = QStringLiteral("Another power operation is in progress.");
+    return result;
+  }
+
+  if (!m_power->setPowerLimit(watts)) {
+    result.code = RoControl::ControlResultCode::ProviderError;
+    result.message = m_power->statusMessage();
+    result.data = m_power->toStateJson();
+    recordAudit(QStringLiteral("power.set_limit"), target, result.code,
+                result.message);
+    return result;
+  }
+
+  result.code = RoControl::ControlResultCode::Ok;
+  result.appliedValue = QString::number(m_power->powerLimitW(), 'f', 1);
+  result.data = m_power->toStateJson();
+  result.message = m_power->statusMessage();
+  recordAudit(QStringLiteral("power.set_limit"), target, result.code,
+              result.message);
+  emitPowerState();
+  return result;
+}
+
+RoControl::ControlResult
+RoControlDBusService::handleSetPowerPreset(const QString &deviceId,
+                                           const QString &preset) {
+  RoControl::ControlResult result;
+  const QString normalized = preset.trimmed().toLower();
+  const QString target =
+      m_power ? m_power->primaryDeviceId() : deviceId.trimmed();
+  result.deviceId = target;
+  result.requestedValue = normalized;
+
+  if (!checkAuthorization(
+          QString::fromLatin1(RoControl::kPolkitActionManagePower),
+          QStringLiteral("power.set_preset"), target, &result)) {
+    return result;
+  }
+  if (!m_power) {
+    result.code = RoControl::ControlResultCode::ServiceUnavailable;
+    result.message = QStringLiteral("Power controller is not initialized.");
+    return result;
+  }
+  if (!m_power->isValidDeviceTarget(deviceId)) {
+    result.code = RoControl::ControlResultCode::InvalidTarget;
+    result.message =
+        QStringLiteral("Unknown power device target '%1'.").arg(deviceId);
+    return result;
+  }
+  if (!isValidPowerPresetName(normalized)) {
+    result.code = RoControl::ControlResultCode::InvalidArgument;
+    result.message = QStringLiteral("Invalid power preset '%1'.").arg(preset);
+    return result;
+  }
+
+  if (!m_power->applyPowerPreset(normalized)) {
+    const bool unsupported = !m_power->systemPowerProfileSupported() &&
+                             !m_power->controlSupported();
+    result.code = unsupported ? RoControl::ControlResultCode::Unsupported
+                              : RoControl::ControlResultCode::ProviderError;
+    result.message = m_power->statusMessage();
+    result.data = m_power->toStateJson();
+    recordAudit(QStringLiteral("power.set_preset"), target, result.code,
+                result.message);
+    return result;
+  }
+
+  result.code = RoControl::ControlResultCode::Ok;
+  result.appliedValue = m_power->powerPreset();
+  result.data = m_power->toStateJson();
+  result.message = m_power->statusMessage();
+  recordAudit(QStringLiteral("power.set_preset"), target, result.code,
+              result.message);
+  emitPowerState();
+  return result;
+}
+
+RoControl::ControlResult
+RoControlDBusService::handleSetPersistenceMode(const QString &deviceId,
+                                               bool enabled) {
+  RoControl::ControlResult result;
+  const QString target =
+      m_power ? m_power->primaryDeviceId() : deviceId.trimmed();
+  result.deviceId = target;
+  result.requestedValue = enabled ? QStringLiteral("1") : QStringLiteral("0");
+
+  if (!checkAuthorization(
+          QString::fromLatin1(RoControl::kPolkitActionManagePower),
+          QStringLiteral("power.set_persistence"), target, &result)) {
+    return result;
+  }
+  if (!m_power) {
+    result.code = RoControl::ControlResultCode::ServiceUnavailable;
+    result.message = QStringLiteral("Power controller is not initialized.");
+    return result;
+  }
+  if (!m_power->isValidDeviceTarget(deviceId)) {
+    result.code = RoControl::ControlResultCode::InvalidTarget;
+    result.message =
+        QStringLiteral("Unknown power device target '%1'.").arg(deviceId);
+    return result;
+  }
+
+  if (!m_power->setPersistenceMode(enabled)) {
+    result.code = RoControl::ControlResultCode::ProviderError;
+    result.message = m_power->statusMessage();
+    result.data = m_power->toStateJson();
+    recordAudit(QStringLiteral("power.set_persistence"), target, result.code,
+                result.message);
+    return result;
+  }
+
+  result.code = RoControl::ControlResultCode::Ok;
+  result.appliedValue = m_power->persistenceModeEnabled() ? QStringLiteral("1")
+                                                          : QStringLiteral("0");
+  result.data = m_power->toStateJson();
+  result.message = m_power->statusMessage();
+  recordAudit(QStringLiteral("power.set_persistence"), target, result.code,
+              result.message);
+  emitPowerState();
+  return result;
+}
+
+RoControl::ControlResult
+RoControlDBusService::handleSetClockOffsets(const QString &deviceId,
+                                            int coreMhz, int memMhz) {
+  RoControl::ControlResult result;
+  const QString target =
+      m_power ? m_power->primaryDeviceId() : deviceId.trimmed();
+  result.deviceId = target;
+  result.requestedValue = QStringLiteral("%1:%2").arg(coreMhz).arg(memMhz);
+
+  if (!checkAuthorization(
+          QString::fromLatin1(RoControl::kPolkitActionManagePower),
+          QStringLiteral("power.set_clocks"), target, &result)) {
+    return result;
+  }
+  if (!m_power) {
+    result.code = RoControl::ControlResultCode::ServiceUnavailable;
+    result.message = QStringLiteral("Power controller is not initialized.");
+    return result;
+  }
+  if (!m_power->isValidDeviceTarget(deviceId)) {
+    result.code = RoControl::ControlResultCode::InvalidTarget;
+    result.message =
+        QStringLiteral("Unknown power device target '%1'.").arg(deviceId);
+    return result;
+  }
+  if (coreMhz < m_power->minCoreOffsetMHz() ||
+      coreMhz > m_power->maxCoreOffsetMHz() ||
+      memMhz < m_power->minMemoryOffsetMHz() ||
+      memMhz > m_power->maxMemoryOffsetMHz()) {
+    result.code = RoControl::ControlResultCode::InvalidArgument;
+    result.message = QStringLiteral("Clock offsets out of allowed bounds.");
+    return result;
+  }
+
+  const bool isMock =
+      qEnvironmentVariableIsSet("RO_CONTROL_MOCK_POWER_CONTROL") ||
+      qEnvironmentVariableIsSet("RO_CONTROL_MOCK_FAN_CAPABILITY");
+  if (!m_power->controlSupported() && !isMock) {
+    result.code = RoControl::ControlResultCode::Unsupported;
+    result.data = m_power->toStateJson();
+    result.message =
+        QStringLiteral("GPU clock control is unsupported or read-only.");
+    return result;
+  }
+
+  if (!m_power->setClockOffsets(coreMhz, memMhz)) {
+    result.code = RoControl::ControlResultCode::ProviderError;
+    result.message = m_power->statusMessage();
+    result.data = m_power->toStateJson();
+    recordAudit(QStringLiteral("power.set_clocks"), target, result.code,
+                result.message);
+    return result;
+  }
+
+  result.code = RoControl::ControlResultCode::Ok;
+  result.appliedValue = QStringLiteral("%1:%2")
+                            .arg(m_power->coreClockOffsetMHz())
+                            .arg(m_power->memoryClockOffsetMHz());
+  result.data = m_power->toStateJson();
+  result.message = m_power->statusMessage();
+  recordAudit(QStringLiteral("power.set_clocks"), target, result.code,
+              result.message);
+  emitPowerState();
+  return result;
+}
+
+RoControl::ControlResult RoControlDBusService::handleGetAuditLog(int limit) {
+  RoControl::ControlResult result;
+  if (!checkAuthorization(QString::fromLatin1(RoControl::kPolkitActionReadStatus),
+                          QStringLiteral("audit.read"), QStringLiteral("service"),
+                          &result)) {
+    return result;
+  }
+
+  const int clampedLimit = std::clamp(limit <= 0 ? 50 : limit, 1, kMaxAuditEntries);
+  QJsonArray entries;
+  const int start = std::max(0, static_cast<int>(m_auditLog.size()) - clampedLimit);
+  for (int i = start; i < m_auditLog.size(); ++i) {
+    entries.append(m_auditLog.at(i).toJsonObject());
+  }
+
+  QJsonObject data;
+  data.insert(QStringLiteral("entries"), entries);
+  data.insert(QStringLiteral("count"), entries.size());
+
+  result.code = RoControl::ControlResultCode::Ok;
+  result.data = data;
+  return result;
+}
+
+// ─── RoControlSessionBridge ──────────────────────────────────────────────────
+
+RoControlSessionBridge::RoControlSessionBridge(RoControl::ControlClient *client,
+                                               QObject *parent)
+    : QObject(parent), m_client(client),
+      m_sessionBus(QDBusConnection::sessionBus()),
+      m_serviceName(RoControl::resolvedDBusServiceName()) {
+  if (m_client) {
+    connect(m_client, &RoControl::ControlClient::thermalAlertReceived, this,
+            &RoControlSessionBridge::ThermalAlert);
+    connect(m_client, &RoControl::ControlClient::fanStateChanged, this,
+            [this](const QString &, const QJsonObject &) {
+              emit TelemetryUpdated();
+            });
+  }
+
+  if (!m_sessionBus.isConnected()) {
+    m_lastError = QStringLiteral("Session D-Bus connection failed: %1")
+                      .arg(m_sessionBus.lastError().message());
+    return;
+  }
+
+  const bool objOk = m_sessionBus.registerObject(
+      QString::fromLatin1(RoControl::kDBusObjectPath), this,
+      QDBusConnection::ExportAllSlots | QDBusConnection::ExportAllSignals);
+  if (!objOk) {
+    m_lastError = QStringLiteral("Failed to register session bridge object: %1")
+                      .arg(m_sessionBus.lastError().message());
+    return;
+  }
+
+  m_registered = m_sessionBus.registerService(m_serviceName);
+  if (!m_registered) {
+    m_lastError = QStringLiteral("Failed to acquire session service name '%1': %2")
+                      .arg(m_serviceName, m_sessionBus.lastError().message());
+    m_sessionBus.unregisterObject(QString::fromLatin1(RoControl::kDBusObjectPath));
+  }
+}
+
+RoControlSessionBridge::~RoControlSessionBridge() {
+  if (m_registered) {
+    m_sessionBus.unregisterObject(QString::fromLatin1(RoControl::kDBusObjectPath));
+    m_sessionBus.unregisterService(m_serviceName);
+    m_registered = false;
+  }
+}
+
+bool RoControlSessionBridge::isRegistered() const { return m_registered; }
+
+QString RoControlSessionBridge::lastError() const { return m_lastError; }
+
+QString RoControlSessionBridge::GetTelemetry() {
+  QJsonObject root;
+  root.insert(QStringLiteral("timestamp"),
+              QDateTime::currentDateTimeUtc().toString(Qt::ISODate));
+  if (m_client) {
+    const auto fanRes = m_client->getFanStatus();
+    if (fanRes.isOk()) {
+      root.insert(QStringLiteral("fan"), fanRes.data);
+    }
+    const auto powerRes = m_client->getPowerStatus();
+    if (powerRes.isOk()) {
+      root.insert(QStringLiteral("power"), powerRes.data);
+    }
+  }
+  return QString::fromUtf8(QJsonDocument(root).toJson(QJsonDocument::Indented));
+}
+
+QString RoControlSessionBridge::GetThermalStatus() {
+  QJsonObject root;
+  if (m_client) {
+    const auto fanRes = m_client->getFanStatus();
+    if (fanRes.isOk()) {
+      root.insert(QStringLiteral("gpuTemperatureC"),
+                  fanRes.data.value(QStringLiteral("gpuTemperatureC")).toInt());
+      root.insert(QStringLiteral("fanRpm"),
+                  fanRes.data.value(QStringLiteral("fanRpm")).toInt());
+      root.insert(
+          QStringLiteral("fanSpeedPercent"),
+          fanRes.data.value(QStringLiteral("currentFanSpeedPercent")).toInt());
+      root.insert(QStringLiteral("safetyOverrideActive"),
+                  fanRes.data.value(QStringLiteral("safetyOverrideActive"))
+                      .toBool());
+    }
+  }
+  return QString::fromUtf8(QJsonDocument(root).toJson(QJsonDocument::Indented));
+}
+
+bool RoControlSessionBridge::SetFanMode(const QString &mode) {
+  return m_client && m_client->setFanMode(QString(), mode).isOk();
+}
+
+QString RoControlSessionBridge::CycleFanMode() {
+  if (!m_client) {
+    return QStringLiteral("auto");
+  }
+  const auto status = m_client->getFanStatus();
+  const QString current =
+      status.isOk()
+          ? status.data.value(QStringLiteral("mode")).toString(QStringLiteral("auto"))
+          : QStringLiteral("auto");
+  QString next = QStringLiteral("auto");
+  if (current == QStringLiteral("auto")) {
+    next = QStringLiteral("silent");
+  } else if (current == QStringLiteral("silent")) {
+    next = QStringLiteral("balanced");
+  } else if (current == QStringLiteral("balanced")) {
+    next = QStringLiteral("performance");
+  } else if (current == QStringLiteral("performance")) {
+    next = QStringLiteral("manual");
+  } else if (current == QStringLiteral("manual")) {
+    next = QStringLiteral("custom");
+  }
+  const auto res = m_client->setFanMode(QString(), next);
+  return res.isOk() ? next : current;
+}
+
+bool RoControlSessionBridge::ApplyFanCurvePreset(const QString &presetName) {
+  return m_client &&
+         m_client->applyFanCurvePreset(QString(), presetName).isOk();
+}
+
+QStringList RoControlSessionBridge::GetFanModes() {
+  return {QStringLiteral("auto"),     QStringLiteral("silent"),
+          QStringLiteral("balanced"), QStringLiteral("performance"),
+          QStringLiteral("manual"),   QStringLiteral("custom")};
+}
+
+bool RoControlSessionBridge::SetFanSpeed(int percent) {
+  return m_client && m_client->setFanSpeed(QString(), percent).isOk();
+}
+
+bool RoControlSessionBridge::SetPowerLimit(double watts) {
+  return m_client && m_client->setPowerLimit(QString(), watts).isOk();
+}
+
+bool RoControlSessionBridge::SetPersistenceMode(bool enabled) {
+  return m_client && m_client->setPersistenceMode(QString(), enabled).isOk();
+}
+
+bool RoControlSessionBridge::SetClockOffsets(int coreMhz, int memMhz) {
+  return m_client && m_client->setClockOffsets(QString(), coreMhz, memMhz).isOk();
+}
+
+bool RoControlSessionBridge::SetFanSmoothing(bool enabled, int rampUp,
+                                             int rampDown, int hysteresis) {
+  return m_client &&
+         m_client->setFanSmoothing(QString(), enabled, rampUp, rampDown,
+                                   hysteresis)
+             .isOk();
 }

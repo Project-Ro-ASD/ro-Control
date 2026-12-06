@@ -1,7 +1,10 @@
 #include "healthguard.h"
 
+#include "policystore.h"
+
 #include <QDateTime>
 #include <QSettings>
+#include <memory>
 
 namespace {
 
@@ -95,7 +98,12 @@ void HealthGuard::clearAlert() {
 }
 
 void HealthGuard::loadSettings() {
-  QSettings settings;
+  const QString policyFile =
+      qEnvironmentVariable("RO_CONTROL_POLICY_FILE").trimmed();
+  std::unique_ptr<QSettings> settingsPtr =
+      policyFile.isEmpty() ? std::make_unique<QSettings>()
+                           : RoControl::PolicyStore(policyFile).openSettings();
+  QSettings &settings = *settingsPtr;
   settings.beginGroup(QString::fromLatin1(kSettingsGroup));
   m_notificationsEnabled =
       settings.value(QString::fromLatin1(kKeyNotifications), true).toBool();
@@ -111,7 +119,12 @@ void HealthGuard::loadSettings() {
 }
 
 void HealthGuard::saveSettings() {
-  QSettings settings;
+  const QString policyFile =
+      qEnvironmentVariable("RO_CONTROL_POLICY_FILE").trimmed();
+  std::unique_ptr<QSettings> settingsPtr =
+      policyFile.isEmpty() ? std::make_unique<QSettings>()
+                           : RoControl::PolicyStore(policyFile).openSettings();
+  QSettings &settings = *settingsPtr;
   settings.beginGroup(QString::fromLatin1(kSettingsGroup));
   settings.setValue(QString::fromLatin1(kKeyNotifications),
                     m_notificationsEnabled);
