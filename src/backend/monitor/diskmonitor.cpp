@@ -40,17 +40,11 @@ QString DiskMonitor::diskstatsPath() {
                        QStringLiteral("/proc/diskstats"));
 }
 
-bool DiskMonitor::available() const {
-  return m_available;
-}
+bool DiskMonitor::available() const { return m_available; }
 
-bool DiskMonitor::running() const {
-  return m_timer.isActive();
-}
+bool DiskMonitor::running() const { return m_timer.isActive(); }
 
-int DiskMonitor::diskCount() const {
-  return static_cast<int>(m_disks.size());
-}
+int DiskMonitor::diskCount() const { return static_cast<int>(m_disks.size()); }
 
 QVariantList DiskMonitor::diskStats() const {
   QVariantList list;
@@ -80,9 +74,7 @@ QVariantList DiskMonitor::diskStats() const {
   return list;
 }
 
-int DiskMonitor::updateInterval() const {
-  return m_timer.interval();
-}
+int DiskMonitor::updateInterval() const { return m_timer.interval(); }
 
 void DiskMonitor::setUpdateInterval(int intervalMs) {
   if (intervalMs < kMinUpdateIntervalMs || m_timer.interval() == intervalMs) {
@@ -92,9 +84,7 @@ void DiskMonitor::setUpdateInterval(int intervalMs) {
   emit updateIntervalChanged();
 }
 
-QString DiskMonitor::statusMessage() const {
-  return m_statusMessage;
-}
+QString DiskMonitor::statusMessage() const { return m_statusMessage; }
 
 void DiskMonitor::start() {
   if (m_timer.isActive()) {
@@ -146,12 +136,12 @@ void DiskMonitor::refresh() {
     if (!device.startsWith(QLatin1String("/dev/"))) {
       continue;
     }
-    if (mountPoint.startsWith(QLatin1String("/proc"))
-        || mountPoint.startsWith(QLatin1String("/sys"))
-        || mountPoint.startsWith(QLatin1String("/dev"))
-        || mountPoint.startsWith(QLatin1String("/run"))
-        || fsType.startsWith(QLatin1String("fuse"))
-        || fsType == QLatin1String("autofs")) {
+    if (mountPoint.startsWith(QLatin1String("/proc")) ||
+        mountPoint.startsWith(QLatin1String("/sys")) ||
+        mountPoint.startsWith(QLatin1String("/dev")) ||
+        mountPoint.startsWith(QLatin1String("/run")) ||
+        fsType.startsWith(QLatin1String("fuse")) ||
+        fsType == QLatin1String("autofs")) {
       continue;
     }
 
@@ -177,8 +167,8 @@ void DiskMonitor::refresh() {
                          ? (disk.totalBytes - disk.freeBytes)
                          : 0;
     disk.usagePercent = (disk.totalBytes > 0)
-                            ? (100.0 * static_cast<double>(disk.usedBytes)
-                               / static_cast<double>(disk.totalBytes))
+                            ? (100.0 * static_cast<double>(disk.usedBytes) /
+                               static_cast<double>(disk.totalBytes))
                             : 0.0;
   }
 
@@ -202,7 +192,7 @@ void DiskMonitor::refresh() {
         continue;
       }
 
-      const QString deviceName = parts.at(2);   // e.g. "sda", "nvme0n1"
+      const QString deviceName = parts.at(2); // e.g. "sda", "nvme0n1"
       bool ok = false;
       const quint64 sectorsRead = parts.at(5).toULongLong(&ok);
       if (!ok) {
@@ -219,18 +209,17 @@ void DiskMonitor::refresh() {
     diskstatsFile.close();
 
     // Map disks to device names by stripping "/dev/" and partition suffixes
-    // Simple heuristic: last path component, strip trailing digits for partition
-    // numbers. E.g., /dev/sda1 -> sda, /dev/nvme0n1p1 -> nvme0n1
-    const quint64 sampleMs =
-        static_cast<quint64>(m_sampleTimer.elapsed());
+    // Simple heuristic: last path component, strip trailing digits for
+    // partition numbers. E.g., /dev/sda1 -> sda, /dev/nvme0n1p1 -> nvme0n1
+    const quint64 sampleMs = static_cast<quint64>(m_sampleTimer.elapsed());
     if (sampleMs > 0) {
       for (auto &disk : fresh) {
         const QString base = QFileInfo(disk.device).fileName();
         QString deviceName = base;
         // Strip trailing digits (partition number) and optional 'p' before them
-        while (!deviceName.isEmpty()
-               && (deviceName.back().isDigit()
-                   || deviceName.back() == QLatin1Char('p'))) {
+        while (!deviceName.isEmpty() &&
+               (deviceName.back().isDigit() ||
+                deviceName.back() == QLatin1Char('p'))) {
           deviceName.chop(1);
         }
 
@@ -245,8 +234,7 @@ void DiskMonitor::refresh() {
 
         // Compute rates if we have a previous sample
         if (prevRead > 0 && currRead >= prevRead) {
-          disk.readBytesPerSec =
-              (currRead - prevRead) * 512 * 1000 / sampleMs;
+          disk.readBytesPerSec = (currRead - prevRead) * 512 * 1000 / sampleMs;
         }
         if (prevWrite > 0 && currWrite >= prevWrite) {
           disk.writeBytesPerSec =

@@ -26,7 +26,8 @@ private slots:
     PowerController power;
     HealthGuard guard;
 
-    RoControlDBusAdaptor adaptor(this, &cpu, &gpu, &ram, &disk, &network, &fan, &power, &guard);
+    RoControlDBusAdaptor adaptor(this, &cpu, &gpu, &ram, &disk, &network, &fan,
+                                 &power, &guard);
 
     const QString telemetryJson = adaptor.GetTelemetry();
     QVERIFY(!telemetryJson.isEmpty());
@@ -51,7 +52,8 @@ private slots:
     PowerController power;
     HealthGuard guard;
 
-    RoControlDBusAdaptor adaptor(this, &cpu, &gpu, &ram, &disk, &network, &fan, &power, &guard);
+    RoControlDBusAdaptor adaptor(this, &cpu, &gpu, &ram, &disk, &network, &fan,
+                                 &power, &guard);
 
     const QString thermalJson = adaptor.GetThermalStatus();
     QVERIFY(!thermalJson.isEmpty());
@@ -75,7 +77,8 @@ private slots:
     PowerController power;
     HealthGuard guard;
 
-    RoControlDBusAdaptor adaptor(this, &cpu, &gpu, &ram, &disk, &network, &fan, &power, &guard);
+    RoControlDBusAdaptor adaptor(this, &cpu, &gpu, &ram, &disk, &network, &fan,
+                                 &power, &guard);
 
     const QString healthJson = adaptor.GetGpuHealth();
     QVERIFY(!healthJson.isEmpty());
@@ -94,7 +97,8 @@ private slots:
     PowerController power;
     HealthGuard guard;
 
-    RoControlDBusAdaptor adaptor(this, &cpu, &gpu, &ram, &disk, &network, &fan, &power, &guard);
+    RoControlDBusAdaptor adaptor(this, &cpu, &gpu, &ram, &disk, &network, &fan,
+                                 &power, &guard);
 
     const QString procJson = adaptor.GetGpuProcesses();
     QVERIFY(!procJson.isEmpty());

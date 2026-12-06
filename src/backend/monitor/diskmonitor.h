@@ -17,8 +17,8 @@ class DiskMonitor : public QObject {
   Q_PROPERTY(int updateInterval READ updateInterval WRITE setUpdateInterval
                  NOTIFY updateIntervalChanged)
   Q_PROPERTY(int diskCount READ diskCount NOTIFY diskStatsChanged)
-  Q_PROPERTY(QString statusMessage READ statusMessage NOTIFY
-                 statusMessageChanged)
+  Q_PROPERTY(
+      QString statusMessage READ statusMessage NOTIFY statusMessageChanged)
 
 public:
   struct DiskStats {
@@ -29,8 +29,8 @@ public:
     quint64 freeBytes = 0;
     quint64 usedBytes = 0;
     double usagePercent = 0.0;
-    quint64 readBytes = 0;   // since boot, from /proc/diskstats
-    quint64 writeBytes = 0;  // since boot, from /proc/diskstats
+    quint64 readBytes = 0;  // since boot, from /proc/diskstats
+    quint64 writeBytes = 0; // since boot, from /proc/diskstats
     quint64 readBytesPerSec = 0;
     quint64 writeBytesPerSec = 0;
   };

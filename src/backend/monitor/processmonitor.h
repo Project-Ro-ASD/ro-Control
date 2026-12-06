@@ -15,14 +15,16 @@ class ProcessMonitor : public QObject {
   Q_PROPERTY(bool running READ running NOTIFY runningChanged)
   Q_PROPERTY(bool available READ available NOTIFY availableChanged)
   Q_PROPERTY(int processCount READ processCount NOTIFY processesChanged)
-  Q_PROPERTY(QVariantList allProcesses READ allProcesses NOTIFY processesChanged)
+  Q_PROPERTY(
+      QVariantList allProcesses READ allProcesses NOTIFY processesChanged)
   Q_PROPERTY(
       QVariantList cpuTopProcesses READ cpuTopProcesses NOTIFY processesChanged)
   Q_PROPERTY(QVariantList memoryTopProcesses READ memoryTopProcesses NOTIFY
                  processesChanged)
   Q_PROPERTY(int updateInterval READ updateInterval WRITE setUpdateInterval
                  NOTIFY updateIntervalChanged)
-  Q_PROPERTY(QString statusMessage READ statusMessage NOTIFY statusMessageChanged)
+  Q_PROPERTY(
+      QString statusMessage READ statusMessage NOTIFY statusMessageChanged)
 
 public:
   struct ProcessInfo {
@@ -31,11 +33,11 @@ public:
     QString name;
     QString user;
     double cpuPercent = 0.0;
-    qint64 memoryBytes = 0;      // RSS in bytes
+    qint64 memoryBytes = 0;        // RSS in bytes
     qint64 virtualMemoryBytes = 0; // VSZ in bytes
     qint64 readBytes = 0;
     qint64 writeBytes = 0;
-    qint64 totalCpuTicks = 0;    // utime + stime, raw ticks
+    qint64 totalCpuTicks = 0; // utime + stime, raw ticks
     qint64 startTimeTicks = 0;
     QChar state = QLatin1Char('?');
     int priority = 0;

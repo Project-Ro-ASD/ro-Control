@@ -101,8 +101,10 @@ private slots:
     const auto cpuTop = pm.cpuTopProcesses();
     QVERIFY(!cpuTop.isEmpty());
     for (int i = 1; i < cpuTop.size(); ++i) {
-      const double prev =
-          cpuTop.at(i - 1).toMap().value(QStringLiteral("cpuPercent")).toDouble();
+      const double prev = cpuTop.at(i - 1)
+                              .toMap()
+                              .value(QStringLiteral("cpuPercent"))
+                              .toDouble();
       const double cur =
           cpuTop.at(i).toMap().value(QStringLiteral("cpuPercent")).toDouble();
       QVERIFY(prev >= cur);
@@ -111,10 +113,14 @@ private slots:
     const auto memTop = pm.memoryTopProcesses();
     QVERIFY(!memTop.isEmpty());
     for (int i = 1; i < memTop.size(); ++i) {
-      const qint64 prev =
-          memTop.at(i - 1).toMap().value(QStringLiteral("memoryBytes")).toLongLong();
-      const qint64 cur =
-          memTop.at(i).toMap().value(QStringLiteral("memoryBytes")).toLongLong();
+      const qint64 prev = memTop.at(i - 1)
+                              .toMap()
+                              .value(QStringLiteral("memoryBytes"))
+                              .toLongLong();
+      const qint64 cur = memTop.at(i)
+                             .toMap()
+                             .value(QStringLiteral("memoryBytes"))
+                             .toLongLong();
       QVERIFY(prev >= cur);
     }
   }
@@ -166,8 +172,9 @@ private slots:
              16384LL * sysconf(_SC_PAGESIZE));
     QCOMPARE(a.value(QStringLiteral("nice")).toInt(), 0);
     QCOMPARE(a.value(QStringLiteral("threadCount")).toInt(), 1);
-    QVERIFY(a.value(QStringLiteral("cmdline")).toString().contains(
-        QStringLiteral("fixture-a")));
+    QVERIFY(a.value(QStringLiteral("cmdline"))
+                .toString()
+                .contains(QStringLiteral("fixture-a")));
     QCOMPARE(a.value(QStringLiteral("readBytes")).toLongLong(), 4096);
     QCOMPARE(a.value(QStringLiteral("writeBytes")).toLongLong(), 8192);
   }

@@ -21,13 +21,13 @@ constexpr auto kObjectPath = "/io/github/ProjectRoASD/rocontrol";
 
 } // namespace
 
-RoControlDBusAdaptor::RoControlDBusAdaptor(QObject *parent, CpuMonitor *cpu,
-                                            GpuMonitor *gpu, RamMonitor *ram,
-                                            DiskMonitor *disk, NetworkMonitor *network,
-                                            FanController *fan, PowerController *power,
-                                            HealthGuard *guard)
+RoControlDBusAdaptor::RoControlDBusAdaptor(
+    QObject *parent, CpuMonitor *cpu, GpuMonitor *gpu, RamMonitor *ram,
+    DiskMonitor *disk, NetworkMonitor *network, FanController *fan,
+    PowerController *power, HealthGuard *guard)
     : QDBusAbstractAdaptor(parent), m_cpu(cpu), m_gpu(gpu), m_ram(ram),
-      m_disk(disk), m_network(network), m_fan(fan), m_power(power), m_guard(guard) {
+      m_disk(disk), m_network(network), m_fan(fan), m_power(power),
+      m_guard(guard) {
   setAutoRelaySignals(true);
 
   if (m_guard) {
@@ -35,19 +35,17 @@ RoControlDBusAdaptor::RoControlDBusAdaptor(QObject *parent, CpuMonitor *cpu,
             [this](const QString &title, const QString &message,
                    const QString &severity) {
               Q_UNUSED(message);
-              const bool isGpu = title.contains(QStringLiteral("GPU"),
-                                                Qt::CaseInsensitive);
-              const int temp =
-                  isGpu ? (m_gpu ? m_gpu->temperatureC() : 0)
-                        : (m_cpu ? m_cpu->temperatureC() : 0);
+              const bool isGpu =
+                  title.contains(QStringLiteral("GPU"), Qt::CaseInsensitive);
+              const int temp = isGpu ? (m_gpu ? m_gpu->temperatureC() : 0)
+                                     : (m_cpu ? m_cpu->temperatureC() : 0);
               int threshold = 85;
               if (m_guard) {
-                threshold =
-                    severity == QStringLiteral("critical")
-                        ? (isGpu ? m_guard->gpuCriticalThresholdC()
-                                 : m_guard->cpuCriticalThresholdC())
-                        : (isGpu ? m_guard->gpuWarningThresholdC()
-                                 : m_guard->cpuWarningThresholdC());
+                threshold = severity == QStringLiteral("critical")
+                                ? (isGpu ? m_guard->gpuCriticalThresholdC()
+                                         : m_guard->cpuCriticalThresholdC())
+                                : (isGpu ? m_guard->gpuWarningThresholdC()
+                                         : m_guard->cpuWarningThresholdC());
               }
               emit ThermalAlert(title, temp, threshold);
             });
@@ -59,21 +57,20 @@ RoControlDBusAdaptor::RoControlDBusAdaptor(QObject *parent, CpuMonitor *cpu,
   }
 
   if (m_disk) {
-    connect(m_disk, &DiskMonitor::diskStatsChanged, this, &RoControlDBusAdaptor::TelemetryUpdated);
+    connect(m_disk, &DiskMonitor::diskStatsChanged, this,
+            &RoControlDBusAdaptor::TelemetryUpdated);
   }
 
   if (m_network) {
-    connect(m_network, &NetworkMonitor::networkStatsChanged, this, &RoControlDBusAdaptor::TelemetryUpdated);
+    connect(m_network, &NetworkMonitor::networkStatsChanged, this,
+            &RoControlDBusAdaptor::TelemetryUpdated);
   }
 }
 
-RoControlDBusService::RoControlDBusService(QObject *parent, CpuMonitor *cpu,
-                                            GpuMonitor *gpu, RamMonitor *ram,
-                                            DiskMonitor *disk,
-                                            NetworkMonitor *network,
-                                            FanController *fan,
-                                            PowerController *power,
-                                            HealthGuard *guard)
+RoControlDBusService::RoControlDBusService(
+    QObject *parent, CpuMonitor *cpu, GpuMonitor *gpu, RamMonitor *ram,
+    DiskMonitor *disk, NetworkMonitor *network, FanController *fan,
+    PowerController *power, HealthGuard *guard)
     : QObject(parent), m_registered(false), m_adaptor(nullptr) {
   m_adaptor = new RoControlDBusAdaptor(this, cpu, gpu, ram, disk, network, fan,
                                        power, guard);
@@ -95,9 +92,7 @@ RoControlDBusService::~RoControlDBusService() {
   }
 }
 
-bool RoControlDBusService::isRegistered() const {
-  return m_registered;
-}
+bool RoControlDBusService::isRegistered() const { return m_registered; }
 
 QString RoControlDBusAdaptor::GetTelemetry() {
   QJsonObject root;
@@ -134,8 +129,7 @@ QString RoControlDBusAdaptor::GetTelemetry() {
     gpuObj.insert(QStringLiteral("powerLimitW"), m_gpu->powerLimitW());
     gpuObj.insert(QStringLiteral("graphicsClockMHz"),
                   m_gpu->graphicsClockMHz());
-    gpuObj.insert(QStringLiteral("memoryClockMHz"),
-                  m_gpu->memoryClockMHz());
+    gpuObj.insert(QStringLiteral("memoryClockMHz"), m_gpu->memoryClockMHz());
     gpuObj.insert(QStringLiteral("pcieLinkStatus"), m_gpu->pcieLinkStatus());
     gpuObj.insert(QStringLiteral("processCount"), m_gpu->gpuProcessCount());
     gpuObj.insert(QStringLiteral("gpuCount"), m_gpu->gpuCount());
@@ -371,7 +365,7 @@ bool RoControlDBusAdaptor::SetClockOffsets(int coreMhz, int memMhz) {
 }
 
 bool RoControlDBusAdaptor::SetFanSmoothing(bool enabled, int rampUp,
-                                            int rampDown, int hysteresis) {
+                                           int rampDown, int hysteresis) {
   if (!m_fan) {
     return false;
   }

@@ -127,8 +127,8 @@ void ProcessMonitor::refresh() {
 
     // Command line fallback to comm when /proc/<pid>/cmdline is empty
     // (kernel threads).
-    QString cmdline = readFileText(
-        QStringLiteral("%1/%2/cmdline").arg(procRoot).arg(pid));
+    QString cmdline =
+        readFileText(QStringLiteral("%1/%2/cmdline").arg(procRoot).arg(pid));
     if (cmdline.isEmpty()) {
       cmdline = info.name;
     } else {
@@ -207,9 +207,9 @@ bool ProcessMonitor::killProcess(int pid, int signal) {
   }
 
   CommandRunner runner;
-  auto result = runner.run(
-      QStringLiteral("kill"),
-      {QStringLiteral("-%1").arg(signal), QString::number(pid)});
+  auto result =
+      runner.run(QStringLiteral("kill"),
+                 {QStringLiteral("-%1").arg(signal), QString::number(pid)});
   if (!result.success()) {
     // If regular kill fails (e.g. process belongs to another user or daemon),
     // retry via Polkit root helper.
@@ -222,11 +222,10 @@ bool ProcessMonitor::killProcess(int pid, int signal) {
   }
 
   const QString detail = result.stderr.trimmed();
-  setStatusMessage(detail.isEmpty()
-                       ? tr("Failed to send signal %1 to process %2.")
-                             .arg(signal)
-                             .arg(pid)
-                       : detail);
+  setStatusMessage(
+      detail.isEmpty()
+          ? tr("Failed to send signal %1 to process %2.").arg(signal).arg(pid)
+          : detail);
   return false;
 }
 
@@ -243,22 +242,21 @@ bool ProcessMonitor::setProcessPriority(int pid, int niceValue) {
 
   CommandRunner runner;
   CommandRunner::Result result;
-  // Negative nice (higher priority) or renicing another user's process requires root.
+  // Negative nice (higher priority) or renicing another user's process requires
+  // root.
   if (niceValue < 0) {
-    result = runner.runAsRoot(
-        QStringLiteral("renice"),
-        {QStringLiteral("-n"), QString::number(niceValue), QStringLiteral("-p"),
-         QString::number(pid)});
+    result = runner.runAsRoot(QStringLiteral("renice"),
+                              {QStringLiteral("-n"), QString::number(niceValue),
+                               QStringLiteral("-p"), QString::number(pid)});
   } else {
-    result = runner.run(
-        QStringLiteral("renice"),
-        {QStringLiteral("-n"), QString::number(niceValue), QStringLiteral("-p"),
-         QString::number(pid)});
+    result = runner.run(QStringLiteral("renice"),
+                        {QStringLiteral("-n"), QString::number(niceValue),
+                         QStringLiteral("-p"), QString::number(pid)});
     if (!result.success()) {
-      result = runner.runAsRoot(
-          QStringLiteral("renice"),
-          {QStringLiteral("-n"), QString::number(niceValue), QStringLiteral("-p"),
-           QString::number(pid)});
+      result =
+          runner.runAsRoot(QStringLiteral("renice"),
+                           {QStringLiteral("-n"), QString::number(niceValue),
+                            QStringLiteral("-p"), QString::number(pid)});
     }
   }
 
@@ -267,17 +265,14 @@ bool ProcessMonitor::setProcessPriority(int pid, int niceValue) {
   }
 
   const QString detail = result.stderr.trimmed();
-  setStatusMessage(detail.isEmpty()
-                       ? tr("Failed to renice process %1 to %2.")
-                             .arg(pid)
-                             .arg(niceValue)
-                       : detail);
+  setStatusMessage(
+      detail.isEmpty()
+          ? tr("Failed to renice process %1 to %2.").arg(pid).arg(niceValue)
+          : detail);
   return false;
 }
 
-QString ProcessMonitor::procPath() {
-  return procRootOrDefault();
-}
+QString ProcessMonitor::procPath() { return procRootOrDefault(); }
 
 QString ProcessMonitor::readFileText(const QString &path) {
   QFile file(path);
@@ -288,8 +283,7 @@ QString ProcessMonitor::readFileText(const QString &path) {
   return QString::fromUtf8(file.readAll()).trimmed();
 }
 
-bool ProcessMonitor::parseProcStat(int pid, ProcessInfo &info,
-                                   qint64 &rssBytes,
+bool ProcessMonitor::parseProcStat(int pid, ProcessInfo &info, qint64 &rssBytes,
                                    const QString &procRoot) {
   const QString statText =
       readFileText(QStringLiteral("%1/%2/stat").arg(procRoot).arg(pid));
@@ -305,15 +299,14 @@ bool ProcessMonitor::parseProcStat(int pid, ProcessInfo &info,
 
   info.name = statText.mid(lp + 1, rp - lp - 1);
   const QString rest = statText.mid(rp + 1).trimmed();
-  const QStringList fields =
-      rest.split(QLatin1Char(' '), Qt::SkipEmptyParts);
+  const QStringList fields = rest.split(QLatin1Char(' '), Qt::SkipEmptyParts);
   if (fields.size() < kStatFieldCount) {
     return false;
   }
 
   bool ok = false;
-  info.state = fields.value(0).isEmpty() ? QLatin1Char('?')
-                                          : fields.value(0).at(0);
+  info.state =
+      fields.value(0).isEmpty() ? QLatin1Char('?') : fields.value(0).at(0);
   info.ppid = fields.value(1).toInt(&ok);
   if (!ok) {
     return false;
@@ -353,7 +346,8 @@ qint64 ProcessMonitor::readTotalCpuTicks() {
     return 0;
   }
 
-  const QStringList parts = firstLine.split(QLatin1Char(' '), Qt::SkipEmptyParts);
+  const QStringList parts =
+      firstLine.split(QLatin1Char(' '), Qt::SkipEmptyParts);
   qint64 total = 0;
   for (int i = 1; i < parts.size(); ++i) {
     bool ok = false;

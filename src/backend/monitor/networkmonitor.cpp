@@ -30,13 +30,9 @@ QString NetworkMonitor::netDevPath() {
                        QStringLiteral("/proc/net/dev"));
 }
 
-bool NetworkMonitor::available() const {
-  return m_available;
-}
+bool NetworkMonitor::available() const { return m_available; }
 
-bool NetworkMonitor::running() const {
-  return m_timer.isActive();
-}
+bool NetworkMonitor::running() const { return m_timer.isActive(); }
 
 int NetworkMonitor::interfaceCount() const {
   return static_cast<int>(m_interfaces.size());
@@ -81,13 +77,9 @@ QVariantList NetworkMonitor::interfaces() const {
   return list;
 }
 
-int NetworkMonitor::updateInterval() const {
-  return m_timer.interval();
-}
+int NetworkMonitor::updateInterval() const { return m_timer.interval(); }
 
-QString NetworkMonitor::statusMessage() const {
-  return m_statusMessage;
-}
+QString NetworkMonitor::statusMessage() const { return m_statusMessage; }
 
 void NetworkMonitor::start() {
   if (m_timer.isActive()) {
@@ -149,9 +141,11 @@ void NetworkMonitor::parseNetDev() {
   QList<NetworkInterfaceStats> fresh;
 
   // /proc/net/dev format:
-  // Inter-|   Receive                                                |  Transmit
-  // face |bytespackets errs drop fifo frame compressed multicast|bytespackets errs drop fifo colls carrier compressed
-  //   eth0:  123456  1000    0    0    0    0    0    0  789012  2000    0    0    0    0    0    0
+  // Inter-|   Receive                                                | Transmit
+  // face |bytespackets errs drop fifo frame compressed multicast|bytespackets
+  // errs drop fifo colls carrier compressed
+  //   eth0:  123456  1000    0    0    0    0    0    0  789012  2000    0    0
+  //   0    0    0    0
 
   // skip the two header lines
   stream.readLine();
@@ -185,22 +179,30 @@ void NetworkMonitor::parseNetDev() {
     iface.name = interfaceName;
 
     iface.rxBytes = fields.at(0).toULongLong(&ok);
-    if (!ok) continue;
+    if (!ok)
+      continue;
     iface.rxPackets = fields.at(1).toULongLong(&ok);
-    if (!ok) continue;
+    if (!ok)
+      continue;
     iface.rxErrors = fields.at(2).toULongLong(&ok);
-    if (!ok) continue;
+    if (!ok)
+      continue;
     iface.rxDropped = fields.at(3).toULongLong(&ok);
-    if (!ok) continue;
+    if (!ok)
+      continue;
 
     iface.txBytes = fields.at(8).toULongLong(&ok);
-    if (!ok) continue;
+    if (!ok)
+      continue;
     iface.txPackets = fields.at(9).toULongLong(&ok);
-    if (!ok) continue;
+    if (!ok)
+      continue;
     iface.txErrors = fields.at(10).toULongLong(&ok);
-    if (!ok) continue;
+    if (!ok)
+      continue;
     iface.txDropped = fields.at(11).toULongLong(&ok);
-    if (!ok) continue;
+    if (!ok)
+      continue;
 
     fresh.append(iface);
   }
@@ -230,10 +232,12 @@ void NetworkMonitor::computeDeltas() {
     const quint64 prevTx = m_prevTxBytes.value(iface.name, 0);
 
     if (prevRx > 0 && currRx >= prevRx) {
-      iface.rxBytesPerSec = ((currRx - prevRx) * 1000 + elapsedMs / 2) / elapsedMs;
+      iface.rxBytesPerSec =
+          ((currRx - prevRx) * 1000 + elapsedMs / 2) / elapsedMs;
     }
     if (prevTx > 0 && currTx >= prevTx) {
-      iface.txBytesPerSec = ((currTx - prevTx) * 1000 + elapsedMs / 2) / elapsedMs;
+      iface.txBytesPerSec =
+          ((currTx - prevTx) * 1000 + elapsedMs / 2) / elapsedMs;
     }
 
     totalRx += iface.rxBytesPerSec;

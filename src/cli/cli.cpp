@@ -98,14 +98,14 @@ QString buildHelpText(const QString &applicationName,
             "processes.\n";
   stream << "  kill-process <pid>         Terminate a running GPU process.\n";
   stream << "  gpus [--json]              List detected GPU adapters.\n";
-  stream
-      << "  select-gpu <index>         Select active GPU device by index.\n";
+  stream << "  select-gpu <index>         Select active GPU device by index.\n";
   stream << "  renice <nice> <pid>        Adjust the scheduling priority "
             "(nice) of a process (-20 to 19).\n";
   stream << "  process-list [--json]      List all system processes sorted by "
             "CPU usage.\n";
-  stream << "  disk [--json]              List mounted filesystems, I/O counters "
-            "and usage.\n";
+  stream
+      << "  disk [--json]              List mounted filesystems, I/O counters "
+         "and usage.\n";
   stream << "  network [--json]           List network interfaces with "
             "rx/tx throughput and errors.\n";
   stream << "  resources [--json]         Show a consolidated CPU / RAM / disk "

@@ -504,15 +504,12 @@ CliExecutionResult executeCliCommand(const RoControlCli::ParsedCommand &command,
       } else {
         // Sort by CPU% descending for the text output.
         QVariantList sorted = all;
-        std::sort(sorted.begin(), sorted.end(),
-                  [](const QVariant &a, const QVariant &b) {
-                    return a.toMap()
-                               .value(QStringLiteral("cpuPercent"))
-                               .toDouble() >
-                           b.toMap()
-                               .value(QStringLiteral("cpuPercent"))
-                               .toDouble();
-                  });
+        std::sort(
+            sorted.begin(), sorted.end(),
+            [](const QVariant &a, const QVariant &b) {
+              return a.toMap().value(QStringLiteral("cpuPercent")).toDouble() >
+                     b.toMap().value(QStringLiteral("cpuPercent")).toDouble();
+            });
         result.stdoutText = QStringLiteral(
             "PID\tNAME\t\t\tCPU%\tMEM (MiB)\n"
             "───────────────────────────────────────────────────\n");
@@ -553,21 +550,29 @@ CliExecutionResult executeCliCommand(const RoControlCli::ParsedCommand &command,
       if (disks.isEmpty()) {
         result.stdoutText = QStringLiteral("No mounted block devices found.\n");
       } else {
-        result.stdoutText = QStringLiteral(
-            "DEVICE\t\t\tMOUNT\t\t\tFS\t\tTOTAL\tUSED\tUSE%\n"
-            "───────────────────────────────────────────────────"
-            "───────────────────\n");
+        result.stdoutText =
+            QStringLiteral("DEVICE\t\t\tMOUNT\t\t\tFS\t\tTOTAL\tUSED\tUSE%\n"
+                           "───────────────────────────────────────────────────"
+                           "───────────────────\n");
         for (const auto &d : disks) {
           const auto m = d.toMap();
-          const quint64 total = m.value(QStringLiteral("totalBytes")).toULongLong();
-          const quint64 used = m.value(QStringLiteral("usedBytes")).toULongLong();
-          const double usage = m.value(QStringLiteral("usagePercent")).toDouble();
-          const double totalGiB = static_cast<double>(total) / (1024.0 * 1024.0 * 1024.0);
-          const double usedGiB = static_cast<double>(used) / (1024.0 * 1024.0 * 1024.0);
+          const quint64 total =
+              m.value(QStringLiteral("totalBytes")).toULongLong();
+          const quint64 used =
+              m.value(QStringLiteral("usedBytes")).toULongLong();
+          const double usage =
+              m.value(QStringLiteral("usagePercent")).toDouble();
+          const double totalGiB =
+              static_cast<double>(total) / (1024.0 * 1024.0 * 1024.0);
+          const double usedGiB =
+              static_cast<double>(used) / (1024.0 * 1024.0 * 1024.0);
           result.stdoutText +=
               QStringLiteral("%1\t%2\t%3\t%4\t%5\t%6%\n")
-                  .arg(m.value(QStringLiteral("device")).toString().left(15), -15)
-                  .arg(m.value(QStringLiteral("mountPoint")).toString().left(15), -15)
+                  .arg(m.value(QStringLiteral("device")).toString().left(15),
+                       -15)
+                  .arg(
+                      m.value(QStringLiteral("mountPoint")).toString().left(15),
+                      -15)
                   .arg(m.value(QStringLiteral("fsType")).toString().left(8), -8)
                   .arg(totalGiB, 0, 'f', 1)
                   .arg(usedGiB, 0, 'f', 1)
@@ -599,19 +604,22 @@ CliExecutionResult executeCliCommand(const RoControlCli::ParsedCommand &command,
       if (ifaces.isEmpty()) {
         result.stdoutText = QStringLiteral("No network interfaces found.\n");
       } else {
-        result.stdoutText = QStringLiteral(
-            "INTERFACE\t\tRX (MB/s)\tTX (MB/s)\tERRORS\n"
-            "───────────────────────────────────────────────\n");
+        result.stdoutText =
+            QStringLiteral("INTERFACE\t\tRX (MB/s)\tTX (MB/s)\tERRORS\n"
+                           "───────────────────────────────────────────────\n");
         for (const auto &n : ifaces) {
           const auto m = n.toMap();
           const double rxMbps =
-              static_cast<double>(m.value(QStringLiteral("rxBytesPerSec")).toULongLong())
-              / (1024.0 * 1024.0);
+              static_cast<double>(
+                  m.value(QStringLiteral("rxBytesPerSec")).toULongLong()) /
+              (1024.0 * 1024.0);
           const double txMbps =
-              static_cast<double>(m.value(QStringLiteral("txBytesPerSec")).toULongLong())
-              / (1024.0 * 1024.0);
-          const quint64 errors = m.value(QStringLiteral("rxErrors")).toULongLong() +
-                                 m.value(QStringLiteral("txErrors")).toULongLong();
+              static_cast<double>(
+                  m.value(QStringLiteral("txBytesPerSec")).toULongLong()) /
+              (1024.0 * 1024.0);
+          const quint64 errors =
+              m.value(QStringLiteral("rxErrors")).toULongLong() +
+              m.value(QStringLiteral("txErrors")).toULongLong();
           result.stdoutText +=
               QStringLiteral("%1\t%2\t%3\t%4\n")
                   .arg(m.value(QStringLiteral("name")).toString().left(15), -15)
@@ -651,30 +659,31 @@ CliExecutionResult executeCliCommand(const RoControlCli::ParsedCommand &command,
       result.stdoutText =
           QString::fromUtf8(QJsonDocument(obj).toJson(QJsonDocument::Indented));
     } else {
-      result.stdoutText =
-          QStringLiteral("CPU: %1% (%2 C)\n"
-                         "RAM: %3 / %4 MiB (%5%)\n")
-              .arg(snapshot.cpuUsagePercent, 0, 'f', 1)
-              .arg(snapshot.cpuTemperatureC)
-              .arg(snapshot.ramUsedMiB)
-              .arg(snapshot.ramTotalMiB)
-              .arg(snapshot.ramUsagePercent);
+      result.stdoutText = QStringLiteral("CPU: %1% (%2 C)\n"
+                                         "RAM: %3 / %4 MiB (%5%)\n")
+                              .arg(snapshot.cpuUsagePercent, 0, 'f', 1)
+                              .arg(snapshot.cpuTemperatureC)
+                              .arg(snapshot.ramUsedMiB)
+                              .arg(snapshot.ramTotalMiB)
+                              .arg(snapshot.ramUsagePercent);
       result.stdoutText += QStringLiteral("Disks:\n");
       for (const auto &d : diskMonitor.diskStats()) {
         const auto m = d.toMap();
-        result.stdoutText += QStringLiteral("  %1 %2 (%3%)\n")
-                                 .arg(m.value(QStringLiteral("device")).toString())
-                                 .arg(m.value(QStringLiteral("mountPoint")).toString())
-                                 .arg(m.value(QStringLiteral("usagePercent")).toDouble(),
-                                      0, 'f', 1);
+        result.stdoutText +=
+            QStringLiteral("  %1 %2 (%3%)\n")
+                .arg(m.value(QStringLiteral("device")).toString())
+                .arg(m.value(QStringLiteral("mountPoint")).toString())
+                .arg(m.value(QStringLiteral("usagePercent")).toDouble(), 0, 'f',
+                     1);
       }
       result.stdoutText += QStringLiteral("Network:\n");
       for (const auto &n : networkMonitor.interfaces()) {
         const auto m = n.toMap();
-        result.stdoutText += QStringLiteral("  %1 rx=%2 bytes tx=%3 bytes\n")
-                                 .arg(m.value(QStringLiteral("name")).toString())
-                                 .arg(m.value(QStringLiteral("rxBytes")).toULongLong())
-                                 .arg(m.value(QStringLiteral("txBytes")).toULongLong());
+        result.stdoutText +=
+            QStringLiteral("  %1 rx=%2 bytes tx=%3 bytes\n")
+                .arg(m.value(QStringLiteral("name")).toString())
+                .arg(m.value(QStringLiteral("rxBytes")).toULongLong())
+                .arg(m.value(QStringLiteral("txBytes")).toULongLong());
       }
     }
     return result;
@@ -707,9 +716,10 @@ CliExecutionResult executeCliCommand(const RoControlCli::ParsedCommand &command,
       result.exitCode = 0;
     } else {
       const QString reason = processMonitor.statusMessage();
-      result.stderrText = reason.isEmpty()
-                              ? QStringLiteral("Error: Failed to renice process %1.\n").arg(pid)
-                              : QStringLiteral("Error: %1\n").arg(reason);
+      result.stderrText =
+          reason.isEmpty()
+              ? QStringLiteral("Error: Failed to renice process %1.\n").arg(pid)
+              : QStringLiteral("Error: %1\n").arg(reason);
       result.exitCode = 1;
     }
     return result;
@@ -910,10 +920,9 @@ int main(int argc, char *argv[]) {
         &gpuMonitor, &GpuMonitor::powerDrawWChanged, &powerController,
         [&]() { powerController.updatePowerDraw(gpuMonitor.powerDrawW()); });
 
-    RoControlDBusService dbusService(&daemonApp, &cpuMonitor, &gpuMonitor,
-                                     &ramMonitor, &diskMonitor, &networkMonitor,
-                                     &fanController,
-                                     &powerController, &healthGuard);
+    RoControlDBusService dbusService(
+        &daemonApp, &cpuMonitor, &gpuMonitor, &ramMonitor, &diskMonitor,
+        &networkMonitor, &fanController, &powerController, &healthGuard);
 
     out << "ro-Control daemon active. D-Bus interface: "
            "io.github.ProjectRoASD.rocontrol"
@@ -989,10 +998,9 @@ int main(int argc, char *argv[]) {
   HealthGuard healthGuard;
   SystemInfoProvider systemInfo;
 
-  RoControlDBusService dbusService(&app, &cpuMonitor, &gpuMonitor, &ramMonitor,
-                                   &diskMonitor, &networkMonitor,
-                                   &fanController, &powerController,
-                                   &healthGuard);
+  RoControlDBusService dbusService(
+      &app, &cpuMonitor, &gpuMonitor, &ramMonitor, &diskMonitor,
+      &networkMonitor, &fanController, &powerController, &healthGuard);
 
   QObject::connect(
       &gpuMonitor, &GpuMonitor::temperatureCChanged, &fanController,
@@ -1048,18 +1056,17 @@ int main(int argc, char *argv[]) {
     networkMonitor.setUpdateInterval(intervalMs);
   };
   applyMonitorRefreshInterval(uiPreferencesManager.monitorRefreshInterval());
-  processMonitor.setUpdateInterval(uiPreferencesManager.processRefreshInterval());
+  processMonitor.setUpdateInterval(
+      uiPreferencesManager.processRefreshInterval());
   QObject::connect(&uiPreferencesManager,
                    &UiPreferencesManager::monitorRefreshIntervalChanged,
-                   &uiPreferencesManager,
-                   [&]() {
+                   &uiPreferencesManager, [&]() {
                      applyMonitorRefreshInterval(
                          uiPreferencesManager.monitorRefreshInterval());
                    });
   QObject::connect(&uiPreferencesManager,
                    &UiPreferencesManager::processRefreshIntervalChanged,
-                   &uiPreferencesManager,
-                   [&]() {
+                   &uiPreferencesManager, [&]() {
                      processMonitor.setUpdateInterval(
                          uiPreferencesManager.processRefreshInterval());
                    });
