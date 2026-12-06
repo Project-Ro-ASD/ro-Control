@@ -1,14 +1,14 @@
 #include "services/systemdprovider.h"
 
-#include <QDateTime>
 #include <QDBusInterface>
-#include <QRegularExpression>
 #include <QDBusMessage>
 #include <QDBusPendingCall>
 #include <QDBusPendingCallWatcher>
 #include <QDBusPendingReply>
 #include <QDBusReply>
+#include <QDateTime>
 #include <QPointer>
+#include <QRegularExpression>
 #include <QVariantMap>
 #include <memory>
 
@@ -29,10 +29,14 @@ QString actionErrorCode(const QDBusError &error, bool submitted) {
                     error.type() == QDBusError::Disconnected))
     return QStringLiteral("outcome_unknown");
   switch (classifyDBusError(error.name(), error.message())) {
-  case ProviderErrorKind::AccessDenied: return QStringLiteral("access_denied");
-  case ProviderErrorKind::NotFound: return QStringLiteral("not_found");
-  case ProviderErrorKind::Disconnected: return QStringLiteral("disconnected");
-  default: return QStringLiteral("provider_error");
+  case ProviderErrorKind::AccessDenied:
+    return QStringLiteral("access_denied");
+  case ProviderErrorKind::NotFound:
+    return QStringLiteral("not_found");
+  case ProviderErrorKind::Disconnected:
+    return QStringLiteral("disconnected");
+  default:
+    return QStringLiteral("provider_error");
   }
 }
 
@@ -97,11 +101,11 @@ void SystemdProvider::setupWatcherForScope(ServiceScope scope) {
     return;
   }
 
-  auto *watcher = new QDBusServiceWatcher(
-      QString::fromLatin1(kSystemdService), bus,
-      QDBusServiceWatcher::WatchForRegistration |
-          QDBusServiceWatcher::WatchForUnregistration,
-      this);
+  auto *watcher =
+      new QDBusServiceWatcher(QString::fromLatin1(kSystemdService), bus,
+                              QDBusServiceWatcher::WatchForRegistration |
+                                  QDBusServiceWatcher::WatchForUnregistration,
+                              this);
 
   if (scope == ServiceScope::System) {
     m_systemWatcher = watcher;
@@ -137,14 +141,14 @@ bool SystemdProvider::isConnected(ServiceScope scope) const {
 }
 
 void SystemdProvider::markDisconnected(ServiceScope scope) {
-  bool &flag = (scope == ServiceScope::System) ? m_systemConnected
-                                               : m_userConnected;
+  bool &flag =
+      (scope == ServiceScope::System) ? m_systemConnected : m_userConnected;
   const auto pending = m_actions;
   for (auto it = pending.cbegin(); it != pending.cend(); ++it) {
     if (it.value()->scope == scope)
       finishAction(it.key(), it.value(),
                    it.value()->requestSent ? QStringLiteral("outcome_unknown")
-                                            : QStringLiteral("disconnected"));
+                                           : QStringLiteral("disconnected"));
   }
   if (flag) {
     flag = false;
@@ -177,8 +181,7 @@ void SystemdProvider::checkReconnect() {
     QDBusMessage msg = QDBusMessage::createMethodCall(
         QStringLiteral("org.freedesktop.DBus"),
         QStringLiteral("/org/freedesktop/DBus"),
-        QStringLiteral("org.freedesktop.DBus"),
-        QStringLiteral("NameHasOwner"));
+        QStringLiteral("org.freedesktop.DBus"), QStringLiteral("NameHasOwner"));
     msg << QString::fromLatin1(kSystemdService);
     QDBusPendingCall call = bus.asyncCall(msg, 2000);
     auto *pendingWatcher = new QDBusPendingCallWatcher(call, this);
@@ -203,13 +206,15 @@ void SystemdProvider::checkReconnect() {
 bool SystemdProvider::canManage(const ServiceId &id) {
   static const QRegularExpression serviceName(
       QStringLiteral(R"(\A[A-Za-z0-9_.:@\\-]+\.service\z)"));
-  return id.unitName.size() <= 255 && serviceName.match(id.unitName).hasMatch() &&
+  return id.unitName.size() <= 255 &&
+         serviceName.match(id.unitName).hasMatch() &&
          id.unitName != QStringLiteral("ro-control.service") &&
          id.unitName != QStringLiteral("ro-control-user.service");
 }
 
 bool SystemdProvider::runServiceAction(const ServiceId &id,
-                                      const QString &action, bool interactive) {
+                                       const QString &action,
+                                       bool interactive) {
   const QString key = id.toKey();
   QString method;
   if (action == QStringLiteral("restart"))
@@ -232,8 +237,9 @@ bool SystemdProvider::runServiceAction(const ServiceId &id,
   job->timeout->setSingleShot(true);
   m_actions.insert(key, job);
   connect(job->timeout, &QTimer::timeout, this, [this, key, job] {
-    finishAction(key, job, job->requestSent ? QStringLiteral("outcome_unknown")
-                                            : QStringLiteral("timeout"));
+    finishAction(key, job,
+                 job->requestSent ? QStringLiteral("outcome_unknown")
+                                  : QStringLiteral("timeout"));
   });
   job->timeout->start(90000);
 
@@ -246,14 +252,14 @@ bool SystemdProvider::runServiceAction(const ServiceId &id,
   const QString service = QString::fromLatin1(kSystemdService);
   const QString path = QString::fromLatin1(kSystemdPath);
   const QString manager = QString::fromLatin1(kManagerInterface);
-  bool &listening = id.scope == ServiceScope::System
-                        ? m_systemJobListener : m_userJobListener;
+  bool &listening = id.scope == ServiceScope::System ? m_systemJobListener
+                                                     : m_userJobListener;
   if (!listening && bus.isConnected())
     listening = bus.connect(
-      service, path, manager, QStringLiteral("JobRemoved"), this,
-      id.scope == ServiceScope::System
-          ? SLOT(systemJobRemoved(uint,QDBusObjectPath,QString,QString))
-          : SLOT(userJobRemoved(uint,QDBusObjectPath,QString,QString)));
+        service, path, manager, QStringLiteral("JobRemoved"), this,
+        id.scope == ServiceScope::System
+            ? SLOT(systemJobRemoved(uint, QDBusObjectPath, QString, QString))
+            : SLOT(userJobRemoved(uint, QDBusObjectPath, QString, QString)));
   if (!bus.isConnected() || !listening) {
     QTimer::singleShot(0, this, [this, key, job] {
       finishAction(key, job, QStringLiteral("disconnected"));
@@ -261,48 +267,57 @@ bool SystemdProvider::runServiceAction(const ServiceId &id,
     return true;
   }
 
-  auto subscribe = QDBusMessage::createMethodCall(
-      service, path, manager, QStringLiteral("Subscribe"));
-  auto *subscription = new QDBusPendingCallWatcher(bus.asyncCall(subscribe), this);
-  connect(subscription, &QDBusPendingCallWatcher::finished, this,
-          [this, subscription, bus, service, path, manager, method, id, key,
-           job, interactive] {
-    const QDBusPendingReply<> subscribed = *subscription;
-    subscription->deleteLater();
-    if (m_actions.value(key) != job)
-      return;
-    if (subscribed.isError() &&
-        subscribed.error().name() != QStringLiteral("org.freedesktop.systemd1.AlreadySubscribed")) {
-      const auto error = subscribed.error();
-      finishAction(key, job, actionErrorCode(error, false), {}, error.message());
-      return;
-    }
+  auto subscribe = QDBusMessage::createMethodCall(service, path, manager,
+                                                  QStringLiteral("Subscribe"));
+  auto *subscription =
+      new QDBusPendingCallWatcher(bus.asyncCall(subscribe), this);
+  connect(
+      subscription, &QDBusPendingCallWatcher::finished, this,
+      [this, subscription, bus, service, path, manager, method, id, key, job,
+       interactive] {
+        const QDBusPendingReply<> subscribed = *subscription;
+        subscription->deleteLater();
+        if (m_actions.value(key) != job)
+          return;
+        if (subscribed.isError() &&
+            subscribed.error().name() !=
+                QStringLiteral("org.freedesktop.systemd1.AlreadySubscribed")) {
+          const auto error = subscribed.error();
+          finishAction(key, job, actionErrorCode(error, false), {},
+                       error.message());
+          return;
+        }
 
-    auto request = QDBusMessage::createMethodCall(service, path, manager, method);
-    request.setInteractiveAuthorizationAllowed(interactive);
-    request << id.unitName << QStringLiteral("fail");
-    job->requestSent = true;
-    auto *watcher = new QDBusPendingCallWatcher(bus.asyncCall(request, 85000), this);
-    connect(watcher, &QDBusPendingCallWatcher::finished, this,
-            [this, watcher, key, job] {
-      const QDBusPendingReply<QDBusObjectPath> response = *watcher;
-      watcher->deleteLater();
-      if (m_actions.value(key) != job)
-        return;
-      if (response.isError()) {
-        const auto error = response.error();
-        finishAction(key, job, actionErrorCode(error, true), {}, error.message());
-        return;
-      }
-      job->path = response.value().path();
-      const QString early = job->earlyResults.take(job->path);
-      job->earlyResults.clear();
-      if (!early.isEmpty())
-        finishAction(key, job, early == QStringLiteral("done") ? QStringLiteral("ok")
-                                                               : QStringLiteral("job_failed"),
-                     early);
-    });
-  });
+        auto request =
+            QDBusMessage::createMethodCall(service, path, manager, method);
+        request.setInteractiveAuthorizationAllowed(interactive);
+        request << id.unitName << QStringLiteral("fail");
+        job->requestSent = true;
+        auto *watcher =
+            new QDBusPendingCallWatcher(bus.asyncCall(request, 85000), this);
+        connect(watcher, &QDBusPendingCallWatcher::finished, this,
+                [this, watcher, key, job] {
+                  const QDBusPendingReply<QDBusObjectPath> response = *watcher;
+                  watcher->deleteLater();
+                  if (m_actions.value(key) != job)
+                    return;
+                  if (response.isError()) {
+                    const auto error = response.error();
+                    finishAction(key, job, actionErrorCode(error, true), {},
+                                 error.message());
+                    return;
+                  }
+                  job->path = response.value().path();
+                  const QString early = job->earlyResults.take(job->path);
+                  job->earlyResults.clear();
+                  if (!early.isEmpty())
+                    finishAction(key, job,
+                                 early == QStringLiteral("done")
+                                     ? QStringLiteral("ok")
+                                     : QStringLiteral("job_failed"),
+                                 early);
+                });
+      });
   return true;
 }
 
@@ -317,82 +332,94 @@ void SystemdProvider::changeUnitFileState(
       service, path, manager, QStringLiteral("GetUnitFileState"));
   status << id.unitName;
   auto *reader = new QDBusPendingCallWatcher(bus.asyncCall(status), this);
-  connect(reader, &QDBusPendingCallWatcher::finished, this,
-          [this, bus, status, key, job, id, interactive, reader] {
-    const QDBusPendingReply<QString> state = *reader;
-    reader->deleteLater();
-    if (m_actions.value(key) != job)
-      return;
-    if (state.isError()) {
-      const auto error = state.error();
-      finishAction(key, job, actionErrorCode(error, false), {}, error.message());
-      return;
-    }
-    const bool enable = job->action == QStringLiteral("enable");
-    const QString expected = enable ? QStringLiteral("enabled")
-                                    : QStringLiteral("disabled");
-    const QString previous = enable ? QStringLiteral("disabled")
-                                    : QStringLiteral("enabled");
-    if (state.value() == expected) {
-      finishAction(key, job, QStringLiteral("ok"));
-      return;
-    }
-    if (state.value() != previous) {
-      finishAction(key, job, QStringLiteral("unsupported_state"), {}, state.value());
-      return;
-    }
-
-    auto request = QDBusMessage::createMethodCall(
-        status.service(), status.path(), status.interface(),
-        enable ? QStringLiteral("EnableUnitFiles")
-               : QStringLiteral("DisableUnitFiles"));
-    request.setInteractiveAuthorizationAllowed(interactive);
-    request << QStringList{id.unitName} << false; // persistent unit files
-    if (enable)
-      request << false; // preserve existing symlinks
-
-    job->requestSent = true;
-    auto *writer = new QDBusPendingCallWatcher(bus.asyncCall(request, 85000), this);
-    connect(writer, &QDBusPendingCallWatcher::finished, this,
-            [this, bus, status, expected, key, job, writer] {
-      const auto reply = writer->reply();
-      writer->deleteLater();
-      if (m_actions.value(key) != job)
-        return;
-      if (reply.type() == QDBusMessage::ErrorMessage) {
-        const QDBusError error(reply);
-        finishAction(key, job, actionErrorCode(error, true), {}, error.message());
-        return;
-      }
-      auto *verification = new QDBusPendingCallWatcher(bus.asyncCall(status), this);
-      connect(verification, &QDBusPendingCallWatcher::finished, this,
-              [this, expected, key, job, verification] {
-        const QDBusPendingReply<QString> verified = *verification;
-        verification->deleteLater();
-        if (verified.isError())
-          finishAction(key, job, QStringLiteral("outcome_unknown"), {},
-                       verified.error().message());
-        else if (verified.value() != expected)
-          finishAction(key, job, QStringLiteral("verification_failed"), {},
-                       verified.value());
-        else
+  connect(
+      reader, &QDBusPendingCallWatcher::finished, this,
+      [this, bus, status, key, job, id, interactive, reader] {
+        const QDBusPendingReply<QString> state = *reader;
+        reader->deleteLater();
+        if (m_actions.value(key) != job)
+          return;
+        if (state.isError()) {
+          const auto error = state.error();
+          finishAction(key, job, actionErrorCode(error, false), {},
+                       error.message());
+          return;
+        }
+        const bool enable = job->action == QStringLiteral("enable");
+        const QString expected =
+            enable ? QStringLiteral("enabled") : QStringLiteral("disabled");
+        const QString previous =
+            enable ? QStringLiteral("disabled") : QStringLiteral("enabled");
+        if (state.value() == expected) {
           finishAction(key, job, QStringLiteral("ok"));
+          return;
+        }
+        if (state.value() != previous) {
+          finishAction(key, job, QStringLiteral("unsupported_state"), {},
+                       state.value());
+          return;
+        }
+
+        auto request = QDBusMessage::createMethodCall(
+            status.service(), status.path(), status.interface(),
+            enable ? QStringLiteral("EnableUnitFiles")
+                   : QStringLiteral("DisableUnitFiles"));
+        request.setInteractiveAuthorizationAllowed(interactive);
+        request << QStringList{id.unitName} << false; // persistent unit files
+        if (enable)
+          request << false; // preserve existing symlinks
+
+        job->requestSent = true;
+        auto *writer =
+            new QDBusPendingCallWatcher(bus.asyncCall(request, 85000), this);
+        connect(
+            writer, &QDBusPendingCallWatcher::finished, this,
+            [this, bus, status, expected, key, job, writer] {
+              const auto reply = writer->reply();
+              writer->deleteLater();
+              if (m_actions.value(key) != job)
+                return;
+              if (reply.type() == QDBusMessage::ErrorMessage) {
+                const QDBusError error(reply);
+                finishAction(key, job, actionErrorCode(error, true), {},
+                             error.message());
+                return;
+              }
+              auto *verification =
+                  new QDBusPendingCallWatcher(bus.asyncCall(status), this);
+              connect(
+                  verification, &QDBusPendingCallWatcher::finished, this,
+                  [this, expected, key, job, verification] {
+                    const QDBusPendingReply<QString> verified = *verification;
+                    verification->deleteLater();
+                    if (verified.isError())
+                      finishAction(key, job, QStringLiteral("outcome_unknown"),
+                                   {}, verified.error().message());
+                    else if (verified.value() != expected)
+                      finishAction(key, job,
+                                   QStringLiteral("verification_failed"), {},
+                                   verified.value());
+                    else
+                      finishAction(key, job, QStringLiteral("ok"));
+                  });
+            });
       });
-    });
-  });
 }
 
 void SystemdProvider::systemJobRemoved(quint32, const QDBusObjectPath &path,
-                                       const QString &unit, const QString &result) {
+                                       const QString &unit,
+                                       const QString &result) {
   jobRemoved(ServiceScope::System, path, unit, result);
 }
 
 void SystemdProvider::userJobRemoved(quint32, const QDBusObjectPath &path,
-                                     const QString &unit, const QString &result) {
+                                     const QString &unit,
+                                     const QString &result) {
   jobRemoved(ServiceScope::User, path, unit, result);
 }
 
-void SystemdProvider::jobRemoved(ServiceScope scope, const QDBusObjectPath &path,
+void SystemdProvider::jobRemoved(ServiceScope scope,
+                                 const QDBusObjectPath &path,
                                  const QString &unit, const QString &result) {
   const auto pending = m_actions;
   for (auto it = pending.cbegin(); it != pending.cend(); ++it) {
@@ -406,8 +433,9 @@ void SystemdProvider::jobRemoved(ServiceScope scope, const QDBusObjectPath &path
         job->earlyResults.insert(path.path(), result);
     } else if (job->path == path.path()) {
       finishAction(it.key(), job,
-                   result == QStringLiteral("done") ? QStringLiteral("ok")
-                                                    : QStringLiteral("job_failed"),
+                   result == QStringLiteral("done")
+                       ? QStringLiteral("ok")
+                       : QStringLiteral("job_failed"),
                    result);
     }
   }
@@ -415,7 +443,8 @@ void SystemdProvider::jobRemoved(ServiceScope scope, const QDBusObjectPath &path
 
 void SystemdProvider::finishAction(const QString &key,
                                    const std::shared_ptr<ServiceAction> &job,
-                                   const QString &result, const QString &jobResult,
+                                   const QString &result,
+                                   const QString &jobResult,
                                    const QString &error) {
   if (m_actions.value(key) != job)
     return;
@@ -437,7 +466,8 @@ void SystemdProvider::fetchServices(ServiceScope scope, quint64 requestId) {
         QStringLiteral("D-Bus connection to systemd (%1) is unavailable.")
             .arg(serviceScopeToString(scope));
     QMetaObject::invokeMethod(
-        this, [this, requestId, res]() { emit servicesFetched(requestId, res); },
+        this,
+        [this, requestId, res]() { emit servicesFetched(requestId, res); },
         Qt::QueuedConnection);
     return;
   }
@@ -513,9 +543,8 @@ void SystemdProvider::fetchServices(ServiceScope scope, quint64 requestId) {
               const QDBusError err = reply.error();
               state->unitsErrorKind =
                   classifyDBusError(err.name(), err.message());
-              state->unitsErrorMessage = err.message().isEmpty()
-                                             ? err.name()
-                                             : err.message();
+              state->unitsErrorMessage =
+                  err.message().isEmpty() ? err.name() : err.message();
             } else {
               state->unitsOk = true;
               state->loadedUnits = reply.value();
@@ -540,9 +569,8 @@ void SystemdProvider::fetchServices(ServiceScope scope, quint64 requestId) {
               const QDBusError err = reply.error();
               state->filesErrorKind =
                   classifyDBusError(err.name(), err.message());
-              state->filesErrorMessage = err.message().isEmpty()
-                                             ? err.name()
-                                             : err.message();
+              state->filesErrorMessage =
+                  err.message().isEmpty() ? err.name() : err.message();
             } else {
               state->filesOk = true;
               state->unitFiles = reply.value();
@@ -594,196 +622,184 @@ void SystemdProvider::fetchServiceDetail(const ServiceId &serviceId,
   auto *loadWatcher =
       new QDBusPendingCallWatcher(bus.asyncCall(loadMsg, 10000), this);
 
-  connect(loadWatcher, &QDBusPendingCallWatcher::finished, this,
-          [guard, bus, serviceId, requestId, loadWatcher]() {
-            QDBusPendingReply<QDBusObjectPath> reply = *loadWatcher;
-            loadWatcher->deleteLater();
-            if (!guard) {
-              return;
+  connect(
+      loadWatcher, &QDBusPendingCallWatcher::finished, this,
+      [guard, bus, serviceId, requestId, loadWatcher]() {
+        QDBusPendingReply<QDBusObjectPath> reply = *loadWatcher;
+        loadWatcher->deleteLater();
+        if (!guard) {
+          return;
+        }
+
+        if (reply.isError()) {
+          ServiceDetailResult res;
+          res.ok = false;
+          res.serviceId = serviceId;
+          const QDBusError err = reply.error();
+          res.errorKind = classifyDBusError(err.name(), err.message());
+          res.errorMessage =
+              err.message().isEmpty() ? err.name() : err.message();
+          if (res.errorKind == ProviderErrorKind::Disconnected) {
+            guard->markDisconnected(serviceId.scope);
+          }
+          emit guard->serviceDetailFetched(requestId, res);
+          return;
+        }
+
+        const QString unitPath = reply.value().path();
+        if (unitPath.isEmpty()) {
+          ServiceDetailResult res;
+          res.ok = false;
+          res.serviceId = serviceId;
+          res.errorKind = ProviderErrorKind::NotFound;
+          res.errorMessage = QStringLiteral("Service unit '%1' was not found.")
+                                 .arg(serviceId.unitName);
+          emit guard->serviceDetailFetched(requestId, res);
+          return;
+        }
+
+        struct PendingDetailState {
+          bool unitDone = false;
+          bool serviceDone = false;
+          bool unitOk = false;
+          bool serviceOk = false;
+          ProviderErrorKind unitErrorKind = ProviderErrorKind::None;
+          QString unitErrorMessage;
+          QVariantMap unitProps;
+          QVariantMap serviceProps;
+        };
+
+        auto state = std::make_shared<PendingDetailState>();
+
+        auto finalizeDetail = [guard, serviceId, requestId, unitPath, state]() {
+          if (!guard || !state->unitDone || !state->serviceDone) {
+            return;
+          }
+
+          ServiceDetailResult res;
+          res.serviceId = serviceId;
+
+          if (!state->unitOk) {
+            res.ok = false;
+            res.errorKind = state->unitErrorKind;
+            res.errorMessage = state->unitErrorMessage;
+            if (res.errorKind == ProviderErrorKind::Disconnected) {
+              guard->markDisconnected(serviceId.scope);
             }
+            emit guard->serviceDetailFetched(requestId, res);
+            return;
+          }
 
-            if (reply.isError()) {
-              ServiceDetailResult res;
-              res.ok = false;
-              res.serviceId = serviceId;
-              const QDBusError err = reply.error();
-              res.errorKind = classifyDBusError(err.name(), err.message());
-              res.errorMessage =
-                  err.message().isEmpty() ? err.name() : err.message();
-              if (res.errorKind == ProviderErrorKind::Disconnected) {
-                guard->markDisconnected(serviceId.scope);
-              }
-              emit guard->serviceDetailFetched(requestId, res);
-              return;
-            }
+          const QString loadState =
+              state->unitProps.value(QStringLiteral("LoadState")).toString();
+          const QString unitFileState =
+              state->unitProps.value(QStringLiteral("UnitFileState"))
+                  .toString();
 
-            const QString unitPath = reply.value().path();
-            if (unitPath.isEmpty()) {
-              ServiceDetailResult res;
-              res.ok = false;
-              res.serviceId = serviceId;
-              res.errorKind = ProviderErrorKind::NotFound;
-              res.errorMessage =
-                  QStringLiteral("Service unit '%1' was not found.")
-                      .arg(serviceId.unitName);
-              emit guard->serviceDetailFetched(requestId, res);
-              return;
-            }
+          if (loadState == QStringLiteral("not-found") &&
+              unitFileState.isEmpty()) {
+            res.ok = false;
+            res.errorKind = ProviderErrorKind::NotFound;
+            res.errorMessage =
+                QStringLiteral("Service unit '%1' could not be found.")
+                    .arg(serviceId.unitName);
+            emit guard->serviceDetailFetched(requestId, res);
+            return;
+          }
 
-            struct PendingDetailState {
-              bool unitDone = false;
-              bool serviceDone = false;
-              bool unitOk = false;
-              bool serviceOk = false;
-              ProviderErrorKind unitErrorKind = ProviderErrorKind::None;
-              QString unitErrorMessage;
-              QVariantMap unitProps;
-              QVariantMap serviceProps;
-            };
+          ServiceDetail detail;
+          detail.summary.id = serviceId.toKey();
+          detail.summary.scope = serviceId.scope;
+          detail.summary.name =
+              state->unitProps.value(QStringLiteral("Id")).toString();
+          if (detail.summary.name.isEmpty()) {
+            detail.summary.name = serviceId.unitName;
+          }
+          detail.summary.description =
+              state->unitProps.value(QStringLiteral("Description")).toString();
+          detail.summary.loadState = loadState;
+          detail.summary.activeState =
+              state->unitProps.value(QStringLiteral("ActiveState")).toString();
+          detail.summary.subState =
+              state->unitProps.value(QStringLiteral("SubState")).toString();
+          detail.summary.unitFileState = unitFileState.isEmpty()
+                                             ? QStringLiteral("unknown")
+                                             : unitFileState;
+          detail.summary.objectPath = unitPath;
+          detail.summary.loaded = (loadState == QStringLiteral("loaded"));
 
-            auto state = std::make_shared<PendingDetailState>();
+          detail.unitFilePreset =
+              state->unitProps.value(QStringLiteral("UnitFilePreset"))
+                  .toString();
+          detail.fragmentPath =
+              state->unitProps.value(QStringLiteral("FragmentPath")).toString();
+          detail.activeEnterTime = formatTimestampUsec(
+              state->unitProps.value(QStringLiteral("ActiveEnterTimestamp"))
+                  .toULongLong());
 
-            auto finalizeDetail = [guard, serviceId, requestId, unitPath,
-                                   state]() {
-              if (!guard || !state->unitDone || !state->serviceDone) {
-                return;
-              }
+          if (state->serviceOk) {
+            detail.result =
+                state->serviceProps.value(QStringLiteral("Result")).toString();
+            detail.mainPid =
+                state->serviceProps.value(QStringLiteral("MainPID")).toUInt();
+            detail.execMainStatus =
+                state->serviceProps.value(QStringLiteral("ExecMainStatus"))
+                    .toInt();
+          }
 
-              ServiceDetailResult res;
-              res.serviceId = serviceId;
+          res.ok = true;
+          res.errorKind = ProviderErrorKind::None;
+          res.detail = detail;
+          emit guard->serviceDetailFetched(requestId, res);
+        };
 
-              if (!state->unitOk) {
-                res.ok = false;
-                res.errorKind = state->unitErrorKind;
-                res.errorMessage = state->unitErrorMessage;
-                if (res.errorKind == ProviderErrorKind::Disconnected) {
-                  guard->markDisconnected(serviceId.scope);
-                }
-                emit guard->serviceDetailFetched(requestId, res);
-                return;
-              }
+        // Async Properties.GetAll for Unit interface
+        QDBusMessage unitPropsMsg = QDBusMessage::createMethodCall(
+            QString::fromLatin1(kSystemdService), unitPath,
+            QString::fromLatin1(kPropertiesInterface),
+            QStringLiteral("GetAll"));
+        unitPropsMsg << QString::fromLatin1(kUnitInterface);
+        auto *unitPropsWatcher = new QDBusPendingCallWatcher(
+            bus.asyncCall(unitPropsMsg, 10000), guard);
+        connect(unitPropsWatcher, &QDBusPendingCallWatcher::finished, guard,
+                [state, unitPropsWatcher, finalizeDetail]() {
+                  QDBusPendingReply<QVariantMap> propsReply = *unitPropsWatcher;
+                  unitPropsWatcher->deleteLater();
+                  state->unitDone = true;
+                  if (propsReply.isError()) {
+                    state->unitOk = false;
+                    const QDBusError err = propsReply.error();
+                    state->unitErrorKind =
+                        classifyDBusError(err.name(), err.message());
+                    state->unitErrorMessage =
+                        err.message().isEmpty() ? err.name() : err.message();
+                  } else {
+                    state->unitOk = true;
+                    state->unitProps = propsReply.value();
+                  }
+                  finalizeDetail();
+                });
 
-              const QString loadState =
-                  state->unitProps.value(QStringLiteral("LoadState"))
-                      .toString();
-              const QString unitFileState =
-                  state->unitProps.value(QStringLiteral("UnitFileState"))
-                      .toString();
-
-              if (loadState == QStringLiteral("not-found") &&
-                  unitFileState.isEmpty()) {
-                res.ok = false;
-                res.errorKind = ProviderErrorKind::NotFound;
-                res.errorMessage =
-                    QStringLiteral("Service unit '%1' could not be found.")
-                        .arg(serviceId.unitName);
-                emit guard->serviceDetailFetched(requestId, res);
-                return;
-              }
-
-              ServiceDetail detail;
-              detail.summary.id = serviceId.toKey();
-              detail.summary.scope = serviceId.scope;
-              detail.summary.name =
-                  state->unitProps.value(QStringLiteral("Id"))
-                      .toString();
-              if (detail.summary.name.isEmpty()) {
-                detail.summary.name = serviceId.unitName;
-              }
-              detail.summary.description =
-                  state->unitProps.value(QStringLiteral("Description"))
-                      .toString();
-              detail.summary.loadState = loadState;
-              detail.summary.activeState =
-                  state->unitProps.value(QStringLiteral("ActiveState"))
-                      .toString();
-              detail.summary.subState =
-                  state->unitProps.value(QStringLiteral("SubState")).toString();
-              detail.summary.unitFileState =
-                  unitFileState.isEmpty() ? QStringLiteral("unknown")
-                                          : unitFileState;
-              detail.summary.objectPath = unitPath;
-              detail.summary.loaded = (loadState == QStringLiteral("loaded"));
-
-              detail.unitFilePreset =
-                  state->unitProps.value(QStringLiteral("UnitFilePreset"))
-                      .toString();
-              detail.fragmentPath =
-                  state->unitProps.value(QStringLiteral("FragmentPath"))
-                      .toString();
-              detail.activeEnterTime = formatTimestampUsec(
-                  state->unitProps
-                      .value(QStringLiteral("ActiveEnterTimestamp"))
-                      .toULongLong());
-
-              if (state->serviceOk) {
-                detail.result =
-                    state->serviceProps.value(QStringLiteral("Result"))
-                        .toString();
-                detail.mainPid =
-                    state->serviceProps.value(QStringLiteral("MainPID"))
-                        .toUInt();
-                detail.execMainStatus =
-                    state->serviceProps.value(QStringLiteral("ExecMainStatus"))
-                        .toInt();
-              }
-
-              res.ok = true;
-              res.errorKind = ProviderErrorKind::None;
-              res.detail = detail;
-              emit guard->serviceDetailFetched(requestId, res);
-            };
-
-            // Async Properties.GetAll for Unit interface
-            QDBusMessage unitPropsMsg = QDBusMessage::createMethodCall(
-                QString::fromLatin1(kSystemdService), unitPath,
-                QString::fromLatin1(kPropertiesInterface),
-                QStringLiteral("GetAll"));
-            unitPropsMsg << QString::fromLatin1(kUnitInterface);
-            auto *unitPropsWatcher = new QDBusPendingCallWatcher(
-                bus.asyncCall(unitPropsMsg, 10000), guard);
-            connect(unitPropsWatcher, &QDBusPendingCallWatcher::finished, guard,
-                    [state, unitPropsWatcher, finalizeDetail]() {
-                      QDBusPendingReply<QVariantMap> propsReply =
-                          *unitPropsWatcher;
-                      unitPropsWatcher->deleteLater();
-                      state->unitDone = true;
-                      if (propsReply.isError()) {
-                        state->unitOk = false;
-                        const QDBusError err = propsReply.error();
-                        state->unitErrorKind =
-                            classifyDBusError(err.name(), err.message());
-                        state->unitErrorMessage = err.message().isEmpty()
-                                                      ? err.name()
-                                                      : err.message();
-                      } else {
-                        state->unitOk = true;
-                        state->unitProps = propsReply.value();
-                      }
-                      finalizeDetail();
-                    });
-
-            // Async Properties.GetAll for Service interface
-            QDBusMessage svcPropsMsg = QDBusMessage::createMethodCall(
-                QString::fromLatin1(kSystemdService), unitPath,
-                QString::fromLatin1(kPropertiesInterface),
-                QStringLiteral("GetAll"));
-            svcPropsMsg << QString::fromLatin1(kServiceInterface);
-            auto *svcPropsWatcher = new QDBusPendingCallWatcher(
-                bus.asyncCall(svcPropsMsg, 10000), guard);
-            connect(svcPropsWatcher, &QDBusPendingCallWatcher::finished, guard,
-                    [state, svcPropsWatcher, finalizeDetail]() {
-                      QDBusPendingReply<QVariantMap> propsReply =
-                          *svcPropsWatcher;
-                      svcPropsWatcher->deleteLater();
-                      state->serviceDone = true;
-                      if (!propsReply.isError()) {
-                        state->serviceOk = true;
-                        state->serviceProps = propsReply.value();
-                      }
-                      finalizeDetail();
-                    });
-          });
+        // Async Properties.GetAll for Service interface
+        QDBusMessage svcPropsMsg = QDBusMessage::createMethodCall(
+            QString::fromLatin1(kSystemdService), unitPath,
+            QString::fromLatin1(kPropertiesInterface),
+            QStringLiteral("GetAll"));
+        svcPropsMsg << QString::fromLatin1(kServiceInterface);
+        auto *svcPropsWatcher = new QDBusPendingCallWatcher(
+            bus.asyncCall(svcPropsMsg, 10000), guard);
+        connect(svcPropsWatcher, &QDBusPendingCallWatcher::finished, guard,
+                [state, svcPropsWatcher, finalizeDetail]() {
+                  QDBusPendingReply<QVariantMap> propsReply = *svcPropsWatcher;
+                  svcPropsWatcher->deleteLater();
+                  state->serviceDone = true;
+                  if (!propsReply.isError()) {
+                    state->serviceOk = true;
+                    state->serviceProps = propsReply.value();
+                  }
+                  finalizeDetail();
+                });
+      });
 }
 
 void SystemdProvider::resolveServiceByPid(quint32 pid, quint64 requestId) {
@@ -824,8 +840,8 @@ void SystemdProvider::resolveServiceByPid(quint32 pid, quint64 requestId) {
 
   auto probeScope = [this, guard, pid, state,
                      finalizeIfReady](ServiceScope scope) {
-    auto finishScope = [guard, scope, state, finalizeIfReady](
-                           const ScopePidProbeResult &probe) {
+    auto finishScope = [guard, scope, state,
+                        finalizeIfReady](const ScopePidProbeResult &probe) {
       if (!guard) {
         return;
       }
@@ -858,77 +874,74 @@ void SystemdProvider::resolveServiceByPid(quint32 pid, quint64 requestId) {
 
     QDBusMessage getUnitMsg = QDBusMessage::createMethodCall(
         QString::fromLatin1(kSystemdService), QString::fromLatin1(kSystemdPath),
-        QString::fromLatin1(kManagerInterface),
-        QStringLiteral("GetUnitByPID"));
+        QString::fromLatin1(kManagerInterface), QStringLiteral("GetUnitByPID"));
     getUnitMsg << pid;
 
     auto *unitWatcher =
         new QDBusPendingCallWatcher(bus.asyncCall(getUnitMsg, 5000), this);
-    connect(unitWatcher, &QDBusPendingCallWatcher::finished, this,
-            [guard, bus, finishScope, unitWatcher]() {
-              QDBusPendingReply<QDBusObjectPath> reply = *unitWatcher;
-              unitWatcher->deleteLater();
-              if (!guard) {
-                return;
-              }
+    connect(
+        unitWatcher, &QDBusPendingCallWatcher::finished, this,
+        [guard, bus, finishScope, unitWatcher]() {
+          QDBusPendingReply<QDBusObjectPath> reply = *unitWatcher;
+          unitWatcher->deleteLater();
+          if (!guard) {
+            return;
+          }
 
-              if (reply.isError()) {
-                ScopePidProbeResult probe;
-                probe.ok = false;
-                const QDBusError err = reply.error();
-                probe.errorKind = classifyDBusError(err.name(), err.message());
-                probe.errorMessage =
-                    err.message().isEmpty() ? err.name() : err.message();
-                finishScope(probe);
-                return;
-              }
+          if (reply.isError()) {
+            ScopePidProbeResult probe;
+            probe.ok = false;
+            const QDBusError err = reply.error();
+            probe.errorKind = classifyDBusError(err.name(), err.message());
+            probe.errorMessage =
+                err.message().isEmpty() ? err.name() : err.message();
+            finishScope(probe);
+            return;
+          }
 
-              const QString unitPath = reply.value().path();
-              if (unitPath.isEmpty()) {
-                ScopePidProbeResult probe;
-                probe.ok = false;
-                probe.errorKind = ProviderErrorKind::NotFound;
-                finishScope(probe);
-                return;
-              }
+          const QString unitPath = reply.value().path();
+          if (unitPath.isEmpty()) {
+            ScopePidProbeResult probe;
+            probe.ok = false;
+            probe.errorKind = ProviderErrorKind::NotFound;
+            finishScope(probe);
+            return;
+          }
 
-              // Read Unit.Id property to obtain the canonical unit name.
-              QDBusMessage idMsg = QDBusMessage::createMethodCall(
-                  QString::fromLatin1(kSystemdService), unitPath,
-                  QString::fromLatin1(kPropertiesInterface),
-                  QStringLiteral("Get"));
-              idMsg << QString::fromLatin1(kUnitInterface)
-                    << QStringLiteral("Id");
+          // Read Unit.Id property to obtain the canonical unit name.
+          QDBusMessage idMsg = QDBusMessage::createMethodCall(
+              QString::fromLatin1(kSystemdService), unitPath,
+              QString::fromLatin1(kPropertiesInterface), QStringLiteral("Get"));
+          idMsg << QString::fromLatin1(kUnitInterface) << QStringLiteral("Id");
 
-              auto *idWatcher = new QDBusPendingCallWatcher(
-                  bus.asyncCall(idMsg, 5000), guard);
-              connect(idWatcher, &QDBusPendingCallWatcher::finished, guard,
-                      [finishScope, idWatcher]() {
-                        QDBusPendingReply<QDBusVariant> idReply = *idWatcher;
-                        idWatcher->deleteLater();
-                        ScopePidProbeResult probe;
-                        if (idReply.isError()) {
-                          probe.ok = false;
-                          const QDBusError err = idReply.error();
-                          probe.errorKind =
-                              classifyDBusError(err.name(), err.message());
-                          probe.errorMessage = err.message().isEmpty()
-                                                   ? err.name()
-                                                   : err.message();
-                        } else {
-                          const QString id =
-                              idReply.value().variant().toString().trimmed();
-                          if (id.isEmpty()) {
-                            probe.ok = false;
-                            probe.errorKind = ProviderErrorKind::NotFound;
-                          } else {
-                            probe.ok = true;
-                            probe.unitName = id;
-                          }
-                        }
-                        finishScope(probe);
-                      });
-            });
+          auto *idWatcher =
+              new QDBusPendingCallWatcher(bus.asyncCall(idMsg, 5000), guard);
+          connect(idWatcher, &QDBusPendingCallWatcher::finished, guard,
+                  [finishScope, idWatcher]() {
+                    QDBusPendingReply<QDBusVariant> idReply = *idWatcher;
+                    idWatcher->deleteLater();
+                    ScopePidProbeResult probe;
+                    if (idReply.isError()) {
+                      probe.ok = false;
+                      const QDBusError err = idReply.error();
+                      probe.errorKind =
+                          classifyDBusError(err.name(), err.message());
+                      probe.errorMessage =
+                          err.message().isEmpty() ? err.name() : err.message();
+                    } else {
+                      const QString id =
+                          idReply.value().variant().toString().trimmed();
+                      if (id.isEmpty()) {
+                        probe.ok = false;
+                        probe.errorKind = ProviderErrorKind::NotFound;
+                      } else {
+                        probe.ok = true;
+                        probe.unitName = id;
+                      }
+                    }
+                    finishScope(probe);
+                  });
+        });
   };
 
   probeScope(ServiceScope::User);

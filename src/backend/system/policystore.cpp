@@ -11,10 +11,8 @@ namespace RoControl {
 namespace {
 
 const QStringList kMigratedGroups = {
-    QStringLiteral("FanControl"),
-    QStringLiteral("FanControl_cpu"),
-    QStringLiteral("FanControl_sys"),
-    QStringLiteral("Power"),
+    QStringLiteral("FanControl"),     QStringLiteral("FanControl_cpu"),
+    QStringLiteral("FanControl_sys"), QStringLiteral("Power"),
     QStringLiteral("HealthGuard"),
 };
 

@@ -47,12 +47,12 @@ public:
 // host OS:
 //
 //   <tmp>/stat              -> totals line ("cpu  ...")
-//   <tmp>/123/stat          -> process 123 (comm "fixture-a", utime+stime=800, start=1000)
-//   <tmp>/123/cmdline       -> "/usr/bin/fixture-a\0--flag\0"
+//   <tmp>/123/stat          -> process 123 (comm "fixture-a", utime+stime=800,
+//   start=1000) <tmp>/123/cmdline       -> "/usr/bin/fixture-a\0--flag\0"
 //   <tmp>/123/io            -> read_bytes/write_bytes
-//   <tmp>/456/stat          -> process 456 (comm "fixture-b", utime+stime=100, start=2000)
-//   <tmp>/456/cmdline       -> "/usr/bin/fixture-b\0"
-//   <tmp>/456/io            -> read_bytes/write_bytes
+//   <tmp>/456/stat          -> process 456 (comm "fixture-b", utime+stime=100,
+//   start=2000) <tmp>/456/cmdline       -> "/usr/bin/fixture-b\0" <tmp>/456/io
+//   -> read_bytes/write_bytes
 class TestProcessMonitor : public QObject {
   Q_OBJECT
 
@@ -151,8 +151,10 @@ private slots:
     const auto cpuTop = pm.cpuTopProcesses();
     QVERIFY(!cpuTop.isEmpty());
     for (int i = 1; i < cpuTop.size(); ++i) {
-      const double prev =
-          cpuTop.at(i - 1).toMap().value(QStringLiteral("cpuPercent")).toDouble();
+      const double prev = cpuTop.at(i - 1)
+                              .toMap()
+                              .value(QStringLiteral("cpuPercent"))
+                              .toDouble();
       const double cur =
           cpuTop.at(i).toMap().value(QStringLiteral("cpuPercent")).toDouble();
       QVERIFY(prev >= cur);
@@ -221,8 +223,9 @@ private slots:
              16384LL * sysconf(_SC_PAGESIZE));
     QCOMPARE(a.value(QStringLiteral("nice")).toInt(), 0);
     QCOMPARE(a.value(QStringLiteral("threadCount")).toInt(), 1);
-    QVERIFY(a.value(QStringLiteral("cmdline")).toString().contains(
-        QStringLiteral("fixture-a")));
+    QVERIFY(a.value(QStringLiteral("cmdline"))
+                .toString()
+                .contains(QStringLiteral("fixture-a")));
     QCOMPARE(a.value(QStringLiteral("readBytes")).toLongLong(), 4096);
     QCOMPARE(a.value(QStringLiteral("writeBytes")).toLongLong(), 8192);
   }
@@ -257,14 +260,22 @@ private slots:
     pm.setSearchText(QStringLiteral("needle"));
     QCOMPARE(pm.matchedProcessCount(), 1);
     QCOMPARE(pm.displayedProcessCount(), 1);
-    QCOMPARE(pm.filteredProcesses().first().toMap().value(QStringLiteral("pid")).toInt(),
+    QCOMPARE(pm.filteredProcesses()
+                 .first()
+                 .toMap()
+                 .value(QStringLiteral("pid"))
+                 .toInt(),
              701);
 
     // Search by PID finds PID 703 even though it was outside top 2!
     pm.setSearchText(QStringLiteral("703"));
     QCOMPARE(pm.matchedProcessCount(), 1);
     QCOMPARE(pm.displayedProcessCount(), 1);
-    QCOMPARE(pm.filteredProcesses().first().toMap().value(QStringLiteral("name")).toString(),
+    QCOMPARE(pm.filteredProcesses()
+                 .first()
+                 .toMap()
+                 .value(QStringLiteral("name"))
+                 .toString(),
              QStringLiteral("z-tail"));
   }
 
@@ -292,7 +303,11 @@ private slots:
     pm.refresh();
 
     // Verify 456 moved to row 0 AND selection is preserved.
-    QCOMPARE(pm.filteredProcesses().first().toMap().value(QStringLiteral("pid")).toInt(),
+    QCOMPARE(pm.filteredProcesses()
+                 .first()
+                 .toMap()
+                 .value(QStringLiteral("pid"))
+                 .toInt(),
              456);
     QVERIFY(pm.hasSelection());
     QCOMPARE(pm.selectedPid(), 456);
@@ -309,7 +324,8 @@ private slots:
     // 1. Exit case: remove /proc/456 -> selection must clear.
     pm.selectProcess(456, 2000);
     QVERIFY(pm.hasSelection());
-    QVERIFY(QDir(m_procDir.filePath(QStringLiteral("456"))).removeRecursively());
+    QVERIFY(
+        QDir(m_procDir.filePath(QStringLiteral("456"))).removeRecursively());
     pm.refresh();
     QVERIFY(!pm.hasSelection());
     QCOMPARE(pm.selectedPid(), -1);
@@ -354,9 +370,8 @@ private slots:
     RoControl::ProcessServiceResult staleRes;
     staleRes.pid = 123;
     staleRes.status = RoControl::ProcessServiceLookupStatus::Found;
-    staleRes.serviceId =
-        RoControl::ServiceId{RoControl::ServiceScope::System,
-                             QStringLiteral("stale.service")};
+    staleRes.serviceId = RoControl::ServiceId{RoControl::ServiceScope::System,
+                                              QStringLiteral("stale.service")};
     staleRes.unitName = QStringLiteral("stale.service");
     provider.deliver(req1, staleRes);
 
@@ -367,9 +382,8 @@ private slots:
     RoControl::ProcessServiceResult freshRes;
     freshRes.pid = 456;
     freshRes.status = RoControl::ProcessServiceLookupStatus::Found;
-    freshRes.serviceId =
-        RoControl::ServiceId{RoControl::ServiceScope::User,
-                             QStringLiteral("pipewire.service")};
+    freshRes.serviceId = RoControl::ServiceId{
+        RoControl::ServiceScope::User, QStringLiteral("pipewire.service")};
     freshRes.unitName = QStringLiteral("pipewire.service");
     provider.deliver(req2, freshRes);
 
@@ -398,7 +412,8 @@ private slots:
     pm.refresh();
 
     // Non-existent PID -> process_exited
-    const QVariantMap exitedKill = pm.killProcessVerified(999999, 1000, SIGTERM);
+    const QVariantMap exitedKill =
+        pm.killProcessVerified(999999, 1000, SIGTERM);
     QVERIFY(!exitedKill.value(QStringLiteral("ok")).toBool());
     QCOMPARE(exitedKill.value(QStringLiteral("status")).toString(),
              QStringLiteral("process_exited"));
@@ -442,9 +457,11 @@ private slots:
       const QVariantMap map = entry.toMap();
       const int pid = map.value(QStringLiteral("pid")).toInt();
       if (pid == childPid) {
-        childStartTicks = map.value(QStringLiteral("startTimeTicks")).toLongLong();
+        childStartTicks =
+            map.value(QStringLiteral("startTimeTicks")).toLongLong();
       } else if (pid == 1) {
-        pid1StartTicks = map.value(QStringLiteral("startTimeTicks")).toLongLong();
+        pid1StartTicks =
+            map.value(QStringLiteral("startTimeTicks")).toLongLong();
       }
     }
     QVERIFY(childStartTicks > 0);

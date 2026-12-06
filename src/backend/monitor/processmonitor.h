@@ -21,7 +21,8 @@ class ProcessMonitor : public QObject {
   Q_PROPERTY(bool running READ running NOTIFY runningChanged)
   Q_PROPERTY(bool available READ available NOTIFY availableChanged)
   Q_PROPERTY(int processCount READ processCount NOTIFY processesChanged)
-  Q_PROPERTY(QVariantList allProcesses READ allProcesses NOTIFY processesChanged)
+  Q_PROPERTY(
+      QVariantList allProcesses READ allProcesses NOTIFY processesChanged)
   Q_PROPERTY(QVariantList filteredProcesses READ filteredProcesses NOTIFY
                  filteredProcessesChanged)
   Q_PROPERTY(int matchedProcessCount READ matchedProcessCount NOTIFY
@@ -30,24 +31,26 @@ class ProcessMonitor : public QObject {
                  filteredProcessesChanged)
   Q_PROPERTY(QString searchText READ searchText WRITE setSearchText NOTIFY
                  searchTextChanged)
-  Q_PROPERTY(int sortMode READ sortMode WRITE setSortMode NOTIFY sortModeChanged)
-  Q_PROPERTY(int listLimit READ listLimit WRITE setListLimit NOTIFY
-                 listLimitChanged)
+  Q_PROPERTY(
+      int sortMode READ sortMode WRITE setSortMode NOTIFY sortModeChanged)
+  Q_PROPERTY(
+      int listLimit READ listLimit WRITE setListLimit NOTIFY listLimitChanged)
   Q_PROPERTY(
       QVariantList cpuTopProcesses READ cpuTopProcesses NOTIFY processesChanged)
   Q_PROPERTY(QVariantList memoryTopProcesses READ memoryTopProcesses NOTIFY
                  processesChanged)
   Q_PROPERTY(int updateInterval READ updateInterval WRITE setUpdateInterval
                  NOTIFY updateIntervalChanged)
-  Q_PROPERTY(QString statusMessage READ statusMessage NOTIFY statusMessageChanged)
+  Q_PROPERTY(
+      QString statusMessage READ statusMessage NOTIFY statusMessageChanged)
 
   // Persistent process selection (PID + /proc/<pid>/stat startTimeTicks)
   Q_PROPERTY(bool hasSelection READ hasSelection NOTIFY selectionChanged)
   Q_PROPERTY(int selectedPid READ selectedPid NOTIFY selectionChanged)
   Q_PROPERTY(qint64 selectedStartTimeTicks READ selectedStartTimeTicks NOTIFY
                  selectionChanged)
-  Q_PROPERTY(QVariantMap selectedProcess READ selectedProcess NOTIFY
-                 selectionChanged)
+  Q_PROPERTY(
+      QVariantMap selectedProcess READ selectedProcess NOTIFY selectionChanged)
 
   // Async systemd service lookup for the currently selected process
   Q_PROPERTY(QString selectedServiceState READ selectedServiceState NOTIFY

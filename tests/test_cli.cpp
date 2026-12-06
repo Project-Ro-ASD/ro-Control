@@ -51,7 +51,8 @@ private slots:
           arguments, QStringLiteral("ro-control"), kAppVersion,
           QStringLiteral("CLI test"));
     };
-    const auto list = parse({QStringLiteral("services"), QStringLiteral("list")});
+    const auto list =
+        parse({QStringLiteral("services"), QStringLiteral("list")});
     QCOMPARE(list.action, RoControlCli::CommandAction::Services);
     QCOMPARE(list.serviceScope, QStringLiteral("system"));
 
@@ -72,10 +73,12 @@ private slots:
     QCOMPARE(enable.serviceAction, QStringLiteral("enable"));
 
     QCOMPARE(parse({QStringLiteral("services"), QStringLiteral("restart"),
-                    QStringLiteral("example.socket")}).action,
+                    QStringLiteral("example.socket")})
+                 .action,
              RoControlCli::CommandAction::Invalid);
     QCOMPARE(parse({QStringLiteral("services"), QStringLiteral("list"),
-                    QStringLiteral("--scope"), QStringLiteral("other")}).action,
+                    QStringLiteral("--scope"), QStringLiteral("other")})
+                 .action,
              RoControlCli::CommandAction::Invalid);
   }
 

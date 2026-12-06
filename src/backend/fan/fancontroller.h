@@ -82,13 +82,13 @@ class FanController : public QObject {
                  NOTIFY hysteresisTempCChanged)
   Q_PROPERTY(bool serviceAvailable READ serviceAvailable NOTIFY
                  serviceAvailableChanged)
-  Q_PROPERTY(bool requestInFlight READ requestInFlight NOTIFY
-                 requestInFlightChanged)
+  Q_PROPERTY(
+      bool requestInFlight READ requestInFlight NOTIFY requestInFlightChanged)
   Q_PROPERTY(QString lastOperationCode READ lastOperationCode NOTIFY
                  lastOperationCodeChanged)
   Q_PROPERTY(QString appliedMode READ appliedMode NOTIFY appliedModeChanged)
-  Q_PROPERTY(bool sampleAvailable READ sampleAvailable NOTIFY
-                 sampleAvailableChanged)
+  Q_PROPERTY(
+      bool sampleAvailable READ sampleAvailable NOTIFY sampleAvailableChanged)
   Q_PROPERTY(QString primaryDeviceId READ primaryDeviceId NOTIFY
                  primaryDeviceIdChanged)
 
@@ -165,7 +165,8 @@ public:
   QString resolveDeviceId(const QString &deviceId) const;
   QJsonObject toStateJson() const;
   QJsonObject toCapabilitiesJson() const;
-  void setExternalThermalOverride(bool active, const QString &reason = QString());
+  void setExternalThermalOverride(bool active,
+                                  const QString &reason = QString());
   bool setCustomCurvePoints(const QVector<FanCurvePoint> &points);
   void setThermalThresholdC(int tempC);
   bool applyCurrentPolicyNow();
@@ -291,7 +292,8 @@ private:
   void setAppliedMode(const QString &mode);
   void setSampleAvailable(bool available);
   void setPrimaryDeviceId(const QString &deviceId);
-  bool readBackHardwareState(QString *appliedModeOut, int *appliedSpeedOut) const;
+  bool readBackHardwareState(QString *appliedModeOut,
+                             int *appliedSpeedOut) const;
 
   QTimer m_timer;
   RoControl::ControlClient *m_controlClient = nullptr;

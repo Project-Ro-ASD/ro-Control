@@ -13,8 +13,8 @@
 #include <memory>
 #include <thread>
 
-#include "nvidia/installer.h"
 #include "monitor/devicemanagement.h"
+#include "nvidia/installer.h"
 #include "system/capabilityprobe.h"
 #include "system/commandrunner.h"
 #include "system/dnfmanager.h"
@@ -50,6 +50,7 @@ public:
     else
       qputenv(m_name, m_previous);
   }
+
 private:
   const char *m_name;
   QByteArray m_previous;
@@ -98,7 +99,9 @@ printf '%s\n' '{"smart_status":{"passed":true},"temperature":{"current":32}}'
     const CommandOverride disksOverride("RO_CONTROL_COMMAND_UDISKSCTL", udisks);
     const CommandOverride smartOverride("RO_CONTROL_COMMAND_SMARTCTL", smart);
     DeviceManagement manager;
-    const auto busy = [&] { return manager.storage().value(QStringLiteral("busy")).toBool(); };
+    const auto busy = [&] {
+      return manager.storage().value(QStringLiteral("busy")).toBool();
+    };
     manager.refreshStorage();
     QTRY_VERIFY(!busy());
     const auto rows = manager.storage().value(QStringLiteral("rows")).toList();
@@ -109,13 +112,17 @@ printf '%s\n' '{"smart_status":{"passed":true},"temperature":{"current":32}}'
     QVERIFY(!internal.value(QStringLiteral("mountable")).toBool());
     QVERIFY(external.value(QStringLiteral("mountable")).toBool());
 
-    manager.storageAction(internal.value(QStringLiteral("id")).toString(), QStringLiteral("unmount"));
+    manager.storageAction(internal.value(QStringLiteral("id")).toString(),
+                          QStringLiteral("unmount"));
     QTRY_VERIFY(!busy());
     QVERIFY(manager.storage().contains(QStringLiteral("error")));
 
     manager.storageAction(id, QStringLiteral("smart"));
     QTRY_VERIFY(!busy());
-    QVERIFY(manager.storage().value(QStringLiteral("message")).toString().contains(QStringLiteral("32")));
+    QVERIFY(manager.storage()
+                .value(QStringLiteral("message"))
+                .toString()
+                .contains(QStringLiteral("32")));
 
     manager.storageAction(id, QStringLiteral("mount"));
     QTRY_VERIFY(!busy());
@@ -143,9 +150,11 @@ printf '%s\n' '{"smart_status":{"passed":true},"temperature":{"current":32}}'
   void powerSnapshotReadsBatteryAndHardwareSensors() {
     const auto fixture = createExecutableTempDir();
     QVERIFY(fixture.isValid());
-    const auto write = [&fixture](const QString &path, const QByteArray &value) {
+    const auto write = [&fixture](const QString &path,
+                                  const QByteArray &value) {
       QFile file(fixture.filePath(path));
-      return file.open(QIODevice::WriteOnly) && file.write(value) == value.size();
+      return file.open(QIODevice::WriteOnly) &&
+             file.write(value) == value.size();
     };
     QVERIFY(QDir(fixture.path()).mkpath(QStringLiteral("power/BAT0")));
     QVERIFY(QDir(fixture.path()).mkpath(QStringLiteral("sensors/hwmon0")));
@@ -156,27 +165,46 @@ printf '%s\n' '{"smart_status":{"passed":true},"temperature":{"current":32}}'
     QVERIFY(write(QStringLiteral("sensors/hwmon0/name"), "test-chip"));
     QVERIFY(write(QStringLiteral("sensors/hwmon0/temp1_input"), "42500"));
     QVERIFY(write(QStringLiteral("sensors/hwmon0/temp2_input"), "invalid"));
-    const CommandOverride batteryRoot("RO_CONTROL_POWER_SUPPLY_ROOT", fixture.filePath(QStringLiteral("power")));
-    const CommandOverride sensorRoot("RO_CONTROL_HARDWARE_SENSORS_ROOT", fixture.filePath(QStringLiteral("sensors")));
+    const CommandOverride batteryRoot(
+        "RO_CONTROL_POWER_SUPPLY_ROOT",
+        fixture.filePath(QStringLiteral("power")));
+    const CommandOverride sensorRoot(
+        "RO_CONTROL_HARDWARE_SENSORS_ROOT",
+        fixture.filePath(QStringLiteral("sensors")));
     DeviceManagement manager;
     manager.refreshPower();
-    QTRY_VERIFY_WITH_TIMEOUT(!manager.power().value(QStringLiteral("busy")).toBool(), 12000);
-    const auto batteries = manager.power().value(QStringLiteral("batteries")).toList();
+    QTRY_VERIFY_WITH_TIMEOUT(
+        !manager.power().value(QStringLiteral("busy")).toBool(), 12000);
+    const auto batteries =
+        manager.power().value(QStringLiteral("batteries")).toList();
     QCOMPARE(batteries.size(), 1);
-    QCOMPARE(batteries.first().toMap().value(QStringLiteral("percent")).toInt(), 76);
-    QCOMPARE(batteries.first().toMap().value(QStringLiteral("healthPercent")).toDouble(), 80.0);
-    const auto sensors = manager.power().value(QStringLiteral("sensors")).toList();
+    QCOMPARE(batteries.first().toMap().value(QStringLiteral("percent")).toInt(),
+             76);
+    QCOMPARE(batteries.first()
+                 .toMap()
+                 .value(QStringLiteral("healthPercent"))
+                 .toDouble(),
+             80.0);
+    const auto sensors =
+        manager.power().value(QStringLiteral("sensors")).toList();
     QCOMPARE(sensors.size(), 1);
-    QCOMPARE(sensors.first().toMap().value(QStringLiteral("celsius")).toDouble(), 42.5);
-    const QString profile = manager.power().value(QStringLiteral("activeProfile")).toString();
+    QCOMPARE(
+        sensors.first().toMap().value(QStringLiteral("celsius")).toDouble(),
+        42.5);
+    const QString profile =
+        manager.power().value(QStringLiteral("activeProfile")).toString();
     if (!profile.isEmpty())
-      QVERIFY(manager.power().value(QStringLiteral("profiles")).toList().contains(profile));
+      QVERIFY(manager.power()
+                  .value(QStringLiteral("profiles"))
+                  .toList()
+                  .contains(profile));
   }
 
   void powerProfilesRejectUnsupportedSelection() {
     DeviceManagement manager;
     manager.setPowerProfile(QStringLiteral("invalid-profile"));
-    QTRY_VERIFY_WITH_TIMEOUT(!manager.power().value(QStringLiteral("busy")).toBool(), 12000);
+    QTRY_VERIFY_WITH_TIMEOUT(
+        !manager.power().value(QStringLiteral("busy")).toBool(), 12000);
     QVERIFY(manager.power().contains(QStringLiteral("error")));
     QVERIFY(!manager.power().contains(QStringLiteral("message")));
   }
@@ -189,7 +217,9 @@ printf '%s\n' '{"smart_status":{"passed":true},"temperature":{"current":32}}'
       QSKIP("Requires an isolated mock PowerProfiles service.");
 
     DeviceManagement manager;
-    const auto busy = [&] { return manager.power().value(QStringLiteral("busy")).toBool(); };
+    const auto busy = [&] {
+      return manager.power().value(QStringLiteral("busy")).toBool();
+    };
     manager.refreshPower();
     QTRY_VERIFY_WITH_TIMEOUT(!busy(), 12000);
     QCOMPARE(manager.power().value(QStringLiteral("activeProfile")).toString(),
@@ -232,20 +262,26 @@ fi
 )sh"));
     const CommandOverride override("RO_CONTROL_COMMAND_NMCLI", nmcli);
     DeviceManagement manager;
-    const auto busy = [&] { return manager.network().value(QStringLiteral("busy")).toBool(); };
+    const auto busy = [&] {
+      return manager.network().value(QStringLiteral("busy")).toBool();
+    };
     manager.refreshNetwork(true);
     QTRY_VERIFY(!busy());
     auto rows = manager.network().value(QStringLiteral("rows")).toList();
     QCOMPARE(rows.size(), 1);
-    QCOMPARE(rows.first().toMap().value(QStringLiteral("name")).toString(), QStringLiteral("Office:WiFi"));
-    QCOMPARE(manager.network().value(QStringLiteral("wifi")).toList().size(), 1);
-    const auto uuid = rows.first().toMap().value(QStringLiteral("uuid")).toString();
+    QCOMPARE(rows.first().toMap().value(QStringLiteral("name")).toString(),
+             QStringLiteral("Office:WiFi"));
+    QCOMPARE(manager.network().value(QStringLiteral("wifi")).toList().size(),
+             1);
+    const auto uuid =
+        rows.first().toMap().value(QStringLiteral("uuid")).toString();
 
     manager.networkAction(uuid, true);
     QTRY_VERIFY(!busy());
     QVERIFY(manager.network().contains(QStringLiteral("message")));
     rows = manager.network().value(QStringLiteral("rows")).toList();
-    QCOMPARE(rows.first().toMap().value(QStringLiteral("device")).toString(), QStringLiteral("wlan0"));
+    QCOMPARE(rows.first().toMap().value(QStringLiteral("device")).toString(),
+             QStringLiteral("wlan0"));
 
     manager.networkAction(uuid, false);
     QTRY_VERIFY(!busy());

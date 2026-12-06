@@ -1,14 +1,14 @@
+#include <QFile>
 #include <QGuiApplication>
+#include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
-#include <QJsonArray>
 #include <QQmlComponent>
 #include <QQmlEngine>
 #include <QQuickItem>
 #include <QSignalSpy>
-#include <QTest>
 #include <QTemporaryDir>
-#include <QFile>
+#include <QTest>
 #include <QUrl>
 
 #include "logs/journalprovider.h"
@@ -54,8 +54,7 @@ public:
     res.serviceId = query.serviceId;
     res.isOlderPage = !query.beforeCursor.isEmpty();
     QMetaObject::invokeMethod(
-        this,
-        [this, generation, res]() { emit pageFetched(generation, res); },
+        this, [this, generation, res]() { emit pageFetched(generation, res); },
         Qt::QueuedConnection);
   }
 
@@ -130,10 +129,9 @@ private slots:
 void LogsTest::supportReportRequiresOptInForMessages() {
   MockJournalProvider provider;
   provider.nextResult.ok = true;
-  provider.nextResult.entries = {
-      makeEntry(QStringLiteral("internal-cursor"), 1796580000123456ULL,
-                6, QStringLiteral("example message"),
-                QStringLiteral("demo.service"))};
+  provider.nextResult.entries = {makeEntry(
+      QStringLiteral("internal-cursor"), 1796580000123456ULL, 6,
+      QStringLiteral("example message"), QStringLiteral("demo.service"))};
   LogManager manager(&provider);
   manager.openForService(QStringLiteral("system:demo.service"));
   QTRY_COMPARE(manager.entryCount(), 1);
@@ -145,25 +143,32 @@ void LogsTest::supportReportRequiresOptInForMessages() {
   QVERIFY(!metadata.contains(QStringLiteral("records")));
 
   const QString report = manager.supportReport(true);
-  const auto records = QJsonDocument::fromJson(report.toUtf8()).object()
-                           .value(QStringLiteral("records")).toArray();
+  const auto records = QJsonDocument::fromJson(report.toUtf8())
+                           .object()
+                           .value(QStringLiteral("records"))
+                           .toArray();
   QCOMPARE(records.size(), 1);
-  QCOMPARE(records.first().toObject().value(QStringLiteral("message")).toString(),
-           QStringLiteral("example message"));
+  QCOMPARE(
+      records.first().toObject().value(QStringLiteral("message")).toString(),
+      QStringLiteral("example message"));
   QVERIFY(!report.contains(QStringLiteral("internal-cursor")));
 
   QTemporaryDir directory;
   QVERIFY(directory.isValid());
   QFile saved(directory.filePath(QStringLiteral("support.json")));
-  QVERIFY(manager.saveSupportReport(QUrl::fromLocalFile(saved.fileName()), report));
+  QVERIFY(
+      manager.saveSupportReport(QUrl::fromLocalFile(saved.fileName()), report));
   QVERIFY(saved.open(QIODevice::ReadOnly));
   QCOMPARE(saved.readAll(), report.toUtf8());
-  QVERIFY(!(saved.permissions() & (QFileDevice::ReadGroup | QFileDevice::ReadOther)));
-  QVERIFY(!manager.saveSupportReport(QUrl(QStringLiteral("https://example.org")), report));
+  QVERIFY(!(saved.permissions() &
+            (QFileDevice::ReadGroup | QFileDevice::ReadOther)));
+  QVERIFY(!manager.saveSupportReport(
+      QUrl(QStringLiteral("https://example.org")), report));
 }
 
 void LogsTest::sameTimestampEntriesPaginateWithoutSkippingOrDuplicating() {
-  // Five entries sharing the EXACT same timestamp across two pages (pageSize=3).
+  // Five entries sharing the EXACT same timestamp across two pages
+  // (pageSize=3).
   const quint64 sharedTs = 1796580000123456ULL;
   const QVector<LogEntry> dataset = {
       makeEntry(QStringLiteral("c=5"), sharedTs, 6, QStringLiteral("msg-5"),
@@ -214,9 +219,9 @@ void LogsTest::sameTimestampEntriesPaginateWithoutSkippingOrDuplicating() {
       QStringLiteral("msg-2"), QStringLiteral("msg-1")};
   const QAbstractItemModel *model = manager.entriesModel();
   for (int i = 0; i < expectedMessages.size(); ++i) {
-    QCOMPARE(model->data(model->index(i, 0), LogListModel::MessageRole)
-                 .toString(),
-             expectedMessages.at(i));
+    QCOMPARE(
+        model->data(model->index(i, 0), LogListModel::MessageRole).toString(),
+        expectedMessages.at(i));
   }
 }
 
@@ -242,11 +247,11 @@ void LogsTest::sameUnitNameInSystemAndUserScopesRemainIsolated() {
   provider.deliver(provider.recordedGenerations.last(), sysRes);
 
   QCOMPARE(manager.entryCount(), 1);
-  QCOMPARE(manager.entriesModel()
-               ->data(manager.entriesModel()->index(0, 0),
-                      LogListModel::MessageRole)
-               .toString(),
-           QStringLiteral("system-only-log"));
+  QCOMPARE(
+      manager.entriesModel()
+          ->data(manager.entriesModel()->index(0, 0), LogListModel::MessageRole)
+          .toString(),
+      QStringLiteral("system-only-log"));
 
   // Switch to user service with the exact same unit name.
   manager.openForService(QStringLiteral("user:dbus-broker.service"));
@@ -267,11 +272,11 @@ void LogsTest::sameUnitNameInSystemAndUserScopesRemainIsolated() {
 
   QCOMPARE(manager.entryCount(), 1);
   QCOMPARE(manager.accessScope(), QStringLiteral("current_user_only"));
-  QCOMPARE(manager.entriesModel()
-               ->data(manager.entriesModel()->index(0, 0),
-                      LogListModel::MessageRole)
-               .toString(),
-           QStringLiteral("user-only-log"));
+  QCOMPARE(
+      manager.entriesModel()
+          ->data(manager.entriesModel()->index(0, 0), LogListModel::MessageRole)
+          .toString(),
+      QStringLiteral("user-only-log"));
 }
 
 void LogsTest::filterChangeDuringInFlightQueryIgnoresStaleResponse() {
@@ -312,11 +317,11 @@ void LogsTest::filterChangeDuringInFlightQueryIgnoresStaleResponse() {
 
   QCOMPARE(manager.state(), QStringLiteral("ready"));
   QCOMPARE(manager.entryCount(), 1);
-  QCOMPARE(manager.entriesModel()
-               ->data(manager.entriesModel()->index(0, 0),
-                      LogListModel::MessageRole)
-               .toString(),
-           QStringLiteral("fresh-error-log"));
+  QCOMPARE(
+      manager.entriesModel()
+          ->data(manager.entriesModel()->index(0, 0), LogListModel::MessageRole)
+          .toString(),
+      QStringLiteral("fresh-error-log"));
 }
 
 void LogsTest::concurrentLoadOlderRequestsAreSerialized() {
@@ -503,8 +508,8 @@ void LogsTest::logsPageAndServicesOpenLogsActionLoadCleanly() {
 void LogsTest::liveJournaldSystemAndUserScopeVerification() {
   // 1. Live System service query (dbus-broker.service)
   JournalQuery sysQ;
-  sysQ.serviceId = ServiceId{ServiceScope::System,
-                             QStringLiteral("dbus-broker.service")};
+  sysQ.serviceId =
+      ServiceId{ServiceScope::System, QStringLiteral("dbus-broker.service")};
   sysQ.bootFilter = JournalBootFilter::Current;
   sysQ.pageSize = 5;
 
@@ -549,9 +554,9 @@ void LogsTest::liveJournaldSystemAndUserScopeVerification() {
 
   // 3. Real libsystemd invalid cursor detection
   JournalQuery badCursorQ = usrQ;
-  badCursorQ.beforeCursor = QStringLiteral(
-      "s=00000000000000000000000000000000;i=1;"
-      "b=00000000000000000000000000000000;m=1;t=1;x=0");
+  badCursorQ.beforeCursor =
+      QStringLiteral("s=00000000000000000000000000000000;i=1;"
+                     "b=00000000000000000000000000000000;m=1;t=1;x=0");
   const JournalPageResult badRes =
       JournalProvider::executeQuerySync(badCursorQ);
   QVERIFY(!badRes.ok);

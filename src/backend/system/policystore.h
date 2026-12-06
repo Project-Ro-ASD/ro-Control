@@ -13,8 +13,9 @@ public:
   static constexpr int kCurrentSchemaVersion = 1;
 
   // Resolves the machine policy INI path.
-  // Uses RO_CONTROL_POLICY_FILE when set, otherwise /var/lib/ro-control/policy.conf
-  // when running as root (or writable), otherwise falls back to app config.
+  // Uses RO_CONTROL_POLICY_FILE when set, otherwise
+  // /var/lib/ro-control/policy.conf when running as root (or writable),
+  // otherwise falls back to app config.
   static QString defaultPolicyFilePath();
 
   explicit PolicyStore(const QString &policyFilePath = QString());

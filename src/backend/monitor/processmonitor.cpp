@@ -239,8 +239,8 @@ void ProcessMonitor::selectProcess(int pid, qint64 startTimeTicks) {
     return;
   }
 
-  const bool identityChanged = (m_selectedPid != pid) ||
-                               (m_selectedStartTimeTicks != startTimeTicks);
+  const bool identityChanged =
+      (m_selectedPid != pid) || (m_selectedStartTimeTicks != startTimeTicks);
   m_selectedPid = pid;
   m_selectedStartTimeTicks = startTimeTicks;
   m_selectedProcess = processToMap(*found);
@@ -252,8 +252,8 @@ void ProcessMonitor::selectProcess(int pid, qint64 startTimeTicks) {
 }
 
 void ProcessMonitor::clearSelection() {
-  const bool hadSelection = hasSelection() || m_selectedPid > 0 ||
-                            m_selectedStartTimeTicks > 0;
+  const bool hadSelection =
+      hasSelection() || m_selectedPid > 0 || m_selectedStartTimeTicks > 0;
   m_selectedPid = -1;
   m_selectedStartTimeTicks = 0;
   m_selectedProcess.clear();
@@ -424,9 +424,9 @@ bool ProcessMonitor::killProcess(int pid, int signal) {
   }
 
   CommandRunner runner;
-  auto result = runner.run(
-      QStringLiteral("kill"),
-      {QStringLiteral("-%1").arg(signal), QString::number(pid)});
+  auto result =
+      runner.run(QStringLiteral("kill"),
+                 {QStringLiteral("-%1").arg(signal), QString::number(pid)});
   if (!result.success()) {
     // If regular kill fails (e.g. process belongs to another user or daemon),
     // retry via Polkit root helper.
@@ -439,11 +439,10 @@ bool ProcessMonitor::killProcess(int pid, int signal) {
   }
 
   const QString detail = result.stderr.trimmed();
-  setStatusMessage(detail.isEmpty()
-                       ? tr("Failed to send signal %1 to process %2.")
-                             .arg(signal)
-                             .arg(pid)
-                       : detail);
+  setStatusMessage(
+      detail.isEmpty()
+          ? tr("Failed to send signal %1 to process %2.").arg(signal).arg(pid)
+          : detail);
   return false;
 }
 
@@ -626,20 +625,18 @@ bool ProcessMonitor::setProcessPriority(int pid, int niceValue) {
   // Negative nice (higher priority) or renicing another user's process requires
   // root.
   if (niceValue < 0) {
-    result = runner.runAsRoot(
-        QStringLiteral("renice"),
-        {QStringLiteral("-n"), QString::number(niceValue), QStringLiteral("-p"),
-         QString::number(pid)});
+    result = runner.runAsRoot(QStringLiteral("renice"),
+                              {QStringLiteral("-n"), QString::number(niceValue),
+                               QStringLiteral("-p"), QString::number(pid)});
   } else {
-    result = runner.run(
-        QStringLiteral("renice"),
-        {QStringLiteral("-n"), QString::number(niceValue), QStringLiteral("-p"),
-         QString::number(pid)});
+    result = runner.run(QStringLiteral("renice"),
+                        {QStringLiteral("-n"), QString::number(niceValue),
+                         QStringLiteral("-p"), QString::number(pid)});
     if (!result.success()) {
-      result = runner.runAsRoot(
-          QStringLiteral("renice"),
-          {QStringLiteral("-n"), QString::number(niceValue),
-           QStringLiteral("-p"), QString::number(pid)});
+      result =
+          runner.runAsRoot(QStringLiteral("renice"),
+                           {QStringLiteral("-n"), QString::number(niceValue),
+                            QStringLiteral("-p"), QString::number(pid)});
     }
   }
 
@@ -648,11 +645,10 @@ bool ProcessMonitor::setProcessPriority(int pid, int niceValue) {
   }
 
   const QString detail = result.stderr.trimmed();
-  setStatusMessage(detail.isEmpty()
-                       ? tr("Failed to renice process %1 to %2.")
-                             .arg(pid)
-                             .arg(niceValue)
-                       : detail);
+  setStatusMessage(
+      detail.isEmpty()
+          ? tr("Failed to renice process %1 to %2.").arg(pid).arg(niceValue)
+          : detail);
   return false;
 }
 
@@ -700,8 +696,7 @@ QVariantMap ProcessMonitor::setProcessPriorityVerified(
   }
 
   errno = 0;
-  const int rc =
-      ::setpriority(PRIO_PROCESS, static_cast<id_t>(pid), niceValue);
+  const int rc = ::setpriority(PRIO_PROCESS, static_cast<id_t>(pid), niceValue);
   const int savedErrno = errno;
 
   if (rc == 0) {
@@ -970,9 +965,9 @@ void ProcessMonitor::startSelectedServiceLookup() {
   }
 
   if (!m_systemdProvider) {
-    setSelectedServiceState(
-        QStringLiteral("disconnected"), QString(), QString(), QString(),
-        tr("Systemd provider is not attached."));
+    setSelectedServiceState(QStringLiteral("disconnected"), QString(),
+                            QString(), QString(),
+                            tr("Systemd provider is not attached."));
     return;
   }
 
@@ -1047,18 +1042,18 @@ void ProcessMonitor::onProcessServiceResolved(
         tr("No systemd service is associated with this process."));
     break;
   case RoControl::ProcessServiceLookupStatus::AccessDenied:
-    setSelectedServiceState(
-        QStringLiteral("access_denied"), QString(), QString(), QString(),
-        result.errorMessage.isEmpty()
-            ? tr("Access denied while querying systemd.")
-            : result.errorMessage);
+    setSelectedServiceState(QStringLiteral("access_denied"), QString(),
+                            QString(), QString(),
+                            result.errorMessage.isEmpty()
+                                ? tr("Access denied while querying systemd.")
+                                : result.errorMessage);
     break;
   case RoControl::ProcessServiceLookupStatus::Disconnected:
-    setSelectedServiceState(
-        QStringLiteral("disconnected"), QString(), QString(), QString(),
-        result.errorMessage.isEmpty()
-            ? tr("Connection to systemd is unavailable.")
-            : result.errorMessage);
+    setSelectedServiceState(QStringLiteral("disconnected"), QString(),
+                            QString(), QString(),
+                            result.errorMessage.isEmpty()
+                                ? tr("Connection to systemd is unavailable.")
+                                : result.errorMessage);
     break;
   case RoControl::ProcessServiceLookupStatus::Error:
     setSelectedServiceState(

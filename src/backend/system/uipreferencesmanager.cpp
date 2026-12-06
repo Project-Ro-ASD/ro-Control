@@ -63,18 +63,19 @@ UiPreferencesManager::UiPreferencesManager(QObject *parent) : QObject(parent) {
   m_showAdvancedInfo =
       settings.value(QStringLiteral("ui/showAdvancedInfo"), m_showAdvancedInfo)
           .toBool();
-  m_monitorRefreshInterval = settings
-                                 .value(QStringLiteral("ui/monitorRefreshInterval"),
-                                        m_monitorRefreshInterval)
-                                 .toInt();
-  m_processRefreshInterval = settings
-                                 .value(QStringLiteral("ui/processRefreshInterval"),
-                                        m_processRefreshInterval)
-                                 .toInt();
-  m_processListLimit = settings
-                           .value(QStringLiteral("ui/processListLimit"),
-                                  m_processListLimit)
-                           .toInt();
+  m_monitorRefreshInterval =
+      settings
+          .value(QStringLiteral("ui/monitorRefreshInterval"),
+                 m_monitorRefreshInterval)
+          .toInt();
+  m_processRefreshInterval =
+      settings
+          .value(QStringLiteral("ui/processRefreshInterval"),
+                 m_processRefreshInterval)
+          .toInt();
+  m_processListLimit =
+      settings.value(QStringLiteral("ui/processListLimit"), m_processListLimit)
+          .toInt();
 }
 
 qreal UiPreferencesManager::animationDurationFactor() const {

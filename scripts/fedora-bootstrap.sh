@@ -21,6 +21,7 @@ build_reqs=(
   qt6-qtwayland-devel
   kf6-qqc2-desktop-style
   polkit-devel
+  systemd-devel
 )
 
 runtime_tools=(

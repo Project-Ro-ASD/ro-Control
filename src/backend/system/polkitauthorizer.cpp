@@ -96,7 +96,8 @@ PolkitAuthorizer::authorize(const QString &callerBusName,
               .reason = QStringLiteral("Authentication dialog dismissed.")};
     }
     if (mockMode == QStringLiteral("allow_read_deny_write")) {
-      if (actionId == QStringLiteral("io.github.ProjectRoASD.rocontrol.read-status")) {
+      if (actionId ==
+          QStringLiteral("io.github.ProjectRoASD.rocontrol.read-status")) {
         return {.authorized = true, .dismissed = false, .reason = {}};
       }
       return {.authorized = false,
@@ -113,7 +114,8 @@ PolkitAuthorizer::authorize(const QString &callerBusName,
   // subject registered with polkitd. On the real system bus, always query
   // org.freedesktop.PolicyKit1.Authority.
   if (bus.name() != QDBusConnection::systemBus().name()) {
-    if (actionId == QStringLiteral("io.github.ProjectRoASD.rocontrol.read-status")) {
+    if (actionId ==
+        QStringLiteral("io.github.ProjectRoASD.rocontrol.read-status")) {
       return {.authorized = true, .dismissed = false, .reason = {}};
     }
     return {.authorized = false,
@@ -144,8 +146,8 @@ PolkitAuthorizer::authorize(const QString &callerBusName,
   if (reply.type() == QDBusMessage::ErrorMessage) {
     return {.authorized = false,
             .dismissed = false,
-            .reason = QStringLiteral("Polkit error: %1")
-                          .arg(reply.errorMessage())};
+            .reason =
+                QStringLiteral("Polkit error: %1").arg(reply.errorMessage())};
   }
 
   if (reply.arguments().isEmpty()) {
@@ -169,8 +171,8 @@ PolkitAuthorizer::authorize(const QString &callerBusName,
           .dismissed = dismissed,
           .reason = dismissed
                         ? QStringLiteral("Authentication canceled by user.")
-                        : QStringLiteral(
-                              "Not authorized for action '%1'.").arg(actionId)};
+                        : QStringLiteral("Not authorized for action '%1'.")
+                              .arg(actionId)};
 }
 
 } // namespace RoControl

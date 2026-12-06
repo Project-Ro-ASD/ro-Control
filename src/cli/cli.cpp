@@ -98,20 +98,23 @@ QString buildHelpText(const QString &applicationName,
             "processes.\n";
   stream << "  kill-process <pid>         Terminate a running GPU process.\n";
   stream << "  gpus [--json]              List detected GPU adapters.\n";
-  stream
-      << "  select-gpu <index>         Select active GPU device by index.\n";
+  stream << "  select-gpu <index>         Select active GPU device by index.\n";
   stream << "  renice <nice> <pid>        Adjust the scheduling priority "
             "(nice) of a process (-20 to 19).\n";
   stream << "  process-list [--json]      List all system processes sorted by "
             "CPU usage.\n";
-  stream << "  disk [--json]              List mounted filesystems, I/O counters "
-            "and usage.\n";
+  stream
+      << "  disk [--json]              List mounted filesystems, I/O counters "
+         "and usage.\n";
   stream << "  network [--json]           List network interfaces with "
             "rx/tx throughput and errors.\n";
-  stream << "  updates preview [--refresh] [--json]  Show DNF5 transaction output with confirmation declined.\n";
-  stream << "  updates status [--refresh] [--json]   List DNF5 update candidates.\n";
+  stream << "  updates preview [--refresh] [--json]  Show DNF5 transaction "
+            "output with confirmation declined.\n";
+  stream << "  updates status [--refresh] [--json]   List DNF5 update "
+            "candidates.\n";
   stream << "  services list [--scope system|user] [--json]\n";
-  stream << "  services status|start|stop|restart|enable|disable UNIT [--scope system|user] [--json]\n";
+  stream << "  services status|start|stop|restart|enable|disable UNIT [--scope "
+            "system|user] [--json]\n";
   stream << "  resources [--json]         Show a consolidated CPU / RAM / disk "
             "/ network / process overview.\n\n";
   stream << "Driver install options:\n";
@@ -171,12 +174,12 @@ void configureParser(QCommandLineParser &parser, const QString &applicationName,
       {QStringLiteral("session-bridge")},
       QStringLiteral(
           "Run ro-Control user session D-Bus compatibility bridge.")));
-  parser.addOption(QCommandLineOption(
-      {QStringLiteral("system")},
-      QStringLiteral("Bind daemon to the system D-Bus.")));
-  parser.addOption(QCommandLineOption(
-      {QStringLiteral("session")},
-      QStringLiteral("Bind daemon to the session D-Bus.")));
+  parser.addOption(
+      QCommandLineOption({QStringLiteral("system")},
+                         QStringLiteral("Bind daemon to the system D-Bus.")));
+  parser.addOption(
+      QCommandLineOption({QStringLiteral("session")},
+                         QStringLiteral("Bind daemon to the session D-Bus.")));
   parser.addOption(QCommandLineOption(
       {QStringLiteral("proprietary")},
       QStringLiteral("Use the proprietary NVIDIA driver install path.")));
@@ -191,7 +194,8 @@ void configureParser(QCommandLineParser &parser, const QString &applicationName,
       QStringLiteral("scope"), QStringLiteral("Service manager scope."),
       QStringLiteral("system|user"), QStringLiteral("system")));
   parser.addOption(QCommandLineOption(
-      QStringLiteral("refresh"), QStringLiteral("Refresh package repository metadata.")));
+      QStringLiteral("refresh"),
+      QStringLiteral("Refresh package repository metadata.")));
   parser.addPositionalArgument(QStringLiteral("command"),
                                QStringLiteral("CLI command to execute."));
   parser.addPositionalArgument(
@@ -255,11 +259,14 @@ ParsedCommand parseArguments(const QStringList &arguments,
        (positional.value(1).toLower() != QStringLiteral("status") &&
         positional.value(1).toLower() != QStringLiteral("preview")) ||
        daemonFlag || sessionBridgeFlag || diagnosticsFlag))
-    return invalidCommand(QStringLiteral("--refresh requires updates status or updates preview."));
+    return invalidCommand(QStringLiteral(
+        "--refresh requires updates status or updates preview."));
 
   if (parser.isSet(QStringLiteral("scope")) &&
-      positional.value(0).compare(QStringLiteral("services"), Qt::CaseInsensitive) != 0)
-    return invalidCommand(QStringLiteral("--scope requires the services command."));
+      positional.value(0).compare(QStringLiteral("services"),
+                                  Qt::CaseInsensitive) != 0)
+    return invalidCommand(
+        QStringLiteral("--scope requires the services command."));
 
   if (daemonFlag && sessionBridgeFlag) {
     return invalidCommand(QStringLiteral(
@@ -355,10 +362,13 @@ ParsedCommand parseArguments(const QStringList &arguments,
 
   if (commandName == QStringLiteral("updates")) {
     const bool preview = subcommand == QStringLiteral("preview");
-    if ((!preview && subcommand != QStringLiteral("status")) || positional.size() != 2)
-      return invalidCommand(QStringLiteral("Use updates status|preview [--refresh] [--json]."));
+    if ((!preview && subcommand != QStringLiteral("status")) ||
+        positional.size() != 2)
+      return invalidCommand(
+          QStringLiteral("Use updates status|preview [--refresh] [--json]."));
     ParsedCommand command;
-    command.action = preview ? CommandAction::UpgradePreview : CommandAction::UpdateCandidates;
+    command.action = preview ? CommandAction::UpgradePreview
+                             : CommandAction::UpdateCandidates;
     command.json = json;
     command.refreshMetadata = refreshMetadata;
     return command;
@@ -367,15 +377,19 @@ ParsedCommand parseArguments(const QStringList &arguments,
   if (commandName == QStringLiteral("services")) {
     const QString scope = parser.value(QStringLiteral("scope"));
     if (scope != QStringLiteral("system") && scope != QStringLiteral("user"))
-      return invalidCommand(QStringLiteral("Service scope must be system or user."));
+      return invalidCommand(
+          QStringLiteral("Service scope must be system or user."));
     const bool list = subcommand == QStringLiteral("list");
-    const QStringList actions{QStringLiteral("status"), QStringLiteral("start"),
-                              QStringLiteral("stop"), QStringLiteral("restart"),
-                              QStringLiteral("enable"), QStringLiteral("disable")};
+    const QStringList actions{
+        QStringLiteral("status"), QStringLiteral("start"),
+        QStringLiteral("stop"),   QStringLiteral("restart"),
+        QStringLiteral("enable"), QStringLiteral("disable")};
     if ((list && positional.size() != 2) ||
         (!list && (!actions.contains(subcommand) || positional.size() != 3 ||
                    !positional.value(2).endsWith(QStringLiteral(".service")))))
-      return invalidCommand(QStringLiteral("Use services list or services status|start|stop|restart|enable|disable UNIT.service."));
+      return invalidCommand(QStringLiteral(
+          "Use services list or services "
+          "status|start|stop|restart|enable|disable UNIT.service."));
     ParsedCommand command;
     command.action = CommandAction::Services;
     command.payload = positional.value(2);

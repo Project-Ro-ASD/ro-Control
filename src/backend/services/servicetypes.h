@@ -37,8 +37,7 @@ struct ServiceId {
 };
 
 QString serviceScopeToString(ServiceScope scope);
-ServiceScope serviceScopeFromString(const QString &value,
-                                    bool *ok = nullptr);
+ServiceScope serviceScopeFromString(const QString &value, bool *ok = nullptr);
 QString makeServiceIdKey(ServiceScope scope, const QString &unitName);
 
 // Raw systemd Manager.ListUnits() tuple: (ssssssouso)
@@ -66,9 +65,10 @@ struct ServiceSummary {
   ServiceScope scope = ServiceScope::System;
   QString name;
   QString description;
-  QString loadState;     // loaded, unloaded, masked, not-found, etc.
-  QString activeState;   // Runtime state: active, failed, inactive, activating, ...
-  QString subState;      // running, dead, exited, failed, ...
+  QString loadState; // loaded, unloaded, masked, not-found, etc.
+  QString
+      activeState;  // Runtime state: active, failed, inactive, activating, ...
+  QString subState; // running, dead, exited, failed, ...
   QString unitFileState; // Boot state: enabled, disabled, static, masked, ...
   QString objectPath;
   bool loaded = false;
@@ -76,12 +76,12 @@ struct ServiceSummary {
 
 struct ServiceDetail {
   ServiceSummary summary;
-  QString result;            // Service.Result (e.g. "success", "exit-code")
-  quint32 mainPid = 0;       // Service.MainPID (0 if none)
-  int execMainStatus = 0;    // Service.ExecMainStatus
-  QString fragmentPath;      // Unit.FragmentPath
-  QString unitFilePreset;    // Unit.UnitFilePreset
-  QString activeEnterTime;   // Formatted timestamp when unit entered active state
+  QString result;          // Service.Result (e.g. "success", "exit-code")
+  quint32 mainPid = 0;     // Service.MainPID (0 if none)
+  int execMainStatus = 0;  // Service.ExecMainStatus
+  QString fragmentPath;    // Unit.FragmentPath
+  QString unitFilePreset;  // Unit.UnitFilePreset
+  QString activeEnterTime; // Formatted timestamp when unit entered active state
 };
 
 struct ServiceListResult {
@@ -130,16 +130,15 @@ struct ProcessServiceResult {
 };
 
 // Pure resolution helper combining User and System GetUnitByPID probe results.
-ProcessServiceResult resolveProcessServiceOutcome(
-    quint32 pid,
-    const ScopePidProbeResult &userProbe,
-    const ScopePidProbeResult &systemProbe);
+ProcessServiceResult
+resolveProcessServiceOutcome(quint32 pid, const ScopePidProbeResult &userProbe,
+                             const ScopePidProbeResult &systemProbe);
 
 // Pure merge function combining ListUnits and ListUnitFiles for a given scope.
-QVector<ServiceSummary> mergeUnitsAndUnitFiles(
-    ServiceScope scope,
-    const QVector<SystemdUnitRecord> &loadedUnits,
-    const QVector<SystemdUnitFileRecord> &unitFiles);
+QVector<ServiceSummary>
+mergeUnitsAndUnitFiles(ServiceScope scope,
+                       const QVector<SystemdUnitRecord> &loadedUnits,
+                       const QVector<SystemdUnitFileRecord> &unitFiles);
 
 ProviderErrorKind classifyDBusError(const QString &errorName,
                                     const QString &errorMessage = QString());

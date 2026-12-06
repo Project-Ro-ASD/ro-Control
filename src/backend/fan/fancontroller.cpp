@@ -374,8 +374,7 @@ void FanController::attachControlClient(RoControl::ControlClient *client) {
               refresh();
             } else {
               setLastOperationCode(QStringLiteral("service_unavailable"));
-              setStatusMessage(
-                  tr("ro-Control system service is unavailable."));
+              setStatusMessage(tr("ro-Control system service is unavailable."));
             }
           });
 
@@ -398,8 +397,8 @@ void FanController::applyRemoteState(const QJsonObject &state) {
   }
 
   setSupported(state.value(QStringLiteral("supported")).toBool(m_supported));
-  setControlSupported(
-      state.value(QStringLiteral("controlSupported")).toBool(m_controlSupported));
+  setControlSupported(state.value(QStringLiteral("controlSupported"))
+                          .toBool(m_controlSupported));
   const QString capStr = state.value(QStringLiteral("capability")).toString();
   if (!capStr.isEmpty()) {
     ControlCapability cap = ControlCapability::Unsupported;
@@ -449,40 +448,35 @@ void FanController::applyRemoteState(const QJsonObject &state) {
     emit currentFanSpeedPercentChanged();
   }
 
-  const int nextRpm =
-      state.value(QStringLiteral("fanRpm")).toInt(m_currentRpm);
+  const int nextRpm = state.value(QStringLiteral("fanRpm")).toInt(m_currentRpm);
   if (m_currentRpm != nextRpm) {
     m_currentRpm = nextRpm;
     emit currentRpmChanged();
   }
 
-  const int nextTarget =
-      state.value(QStringLiteral("targetFanSpeedPercent"))
-          .toInt(m_targetFanSpeedPercent);
+  const int nextTarget = state.value(QStringLiteral("targetFanSpeedPercent"))
+                             .toInt(m_targetFanSpeedPercent);
   if (m_targetFanSpeedPercent != nextTarget) {
     m_targetFanSpeedPercent = nextTarget;
     emit targetFanSpeedPercentChanged();
   }
 
-  const int nextManual =
-      state.value(QStringLiteral("manualFanSpeedPercent"))
-          .toInt(m_manualFanSpeedPercent);
+  const int nextManual = state.value(QStringLiteral("manualFanSpeedPercent"))
+                             .toInt(m_manualFanSpeedPercent);
   if (m_manualFanSpeedPercent != nextManual) {
     m_manualFanSpeedPercent = nextManual;
     emit manualFanSpeedPercentChanged();
   }
 
-  const bool nextOverride =
-      state.value(QStringLiteral("safetyOverrideActive"))
-          .toBool(m_safetyOverrideActive);
+  const bool nextOverride = state.value(QStringLiteral("safetyOverrideActive"))
+                                .toBool(m_safetyOverrideActive);
   if (m_safetyOverrideActive != nextOverride) {
     m_safetyOverrideActive = nextOverride;
     emit safetyOverrideActiveChanged();
   }
 
-  const int nextThreshold =
-      state.value(QStringLiteral("thermalThresholdC"))
-          .toInt(m_thermalThresholdC);
+  const int nextThreshold = state.value(QStringLiteral("thermalThresholdC"))
+                                .toInt(m_thermalThresholdC);
   if (m_thermalThresholdC != nextThreshold) {
     m_thermalThresholdC = nextThreshold;
     emit thermalThresholdCChanged();
@@ -495,20 +489,17 @@ void FanController::applyRemoteState(const QJsonObject &state) {
     emit gpuTemperatureCChanged();
   }
 
-  const bool nextSmooth =
-      state.value(QStringLiteral("smoothingEnabled"))
-          .toBool(m_smoothingEnabled);
+  const bool nextSmooth = state.value(QStringLiteral("smoothingEnabled"))
+                              .toBool(m_smoothingEnabled);
   if (m_smoothingEnabled != nextSmooth) {
     m_smoothingEnabled = nextSmooth;
     emit smoothingEnabledChanged();
   }
 
-  const int nextRampUp =
-      state.value(QStringLiteral("rampUpRatePercent"))
-          .toInt(m_rampUpRatePercent);
-  const int nextRampDown =
-      state.value(QStringLiteral("rampDownRatePercent"))
-          .toInt(m_rampDownRatePercent);
+  const int nextRampUp = state.value(QStringLiteral("rampUpRatePercent"))
+                             .toInt(m_rampUpRatePercent);
+  const int nextRampDown = state.value(QStringLiteral("rampDownRatePercent"))
+                               .toInt(m_rampDownRatePercent);
   if (m_rampUpRatePercent != nextRampUp ||
       m_rampDownRatePercent != nextRampDown) {
     m_rampUpRatePercent = nextRampUp;
@@ -603,7 +594,8 @@ QJsonObject FanController::toStateJson() const {
   obj.insert(QStringLiteral("effectiveMode"),
              m_safetyOverrideActive ? QStringLiteral("safety_override")
                                     : m_appliedMode);
-  obj.insert(QStringLiteral("currentFanSpeedPercent"), m_currentFanSpeedPercent);
+  obj.insert(QStringLiteral("currentFanSpeedPercent"),
+             m_currentFanSpeedPercent);
   obj.insert(QStringLiteral("gpuFanSpeedPercent"), m_currentFanSpeedPercent);
   obj.insert(QStringLiteral("targetFanSpeedPercent"), m_targetFanSpeedPercent);
   obj.insert(QStringLiteral("appliedSpeedPercent"), m_appliedSpeedPercent);
@@ -2274,9 +2266,9 @@ bool FanController::readBackHardwareState(QString *appliedModeOut,
         if (enableVal == QStringLiteral("2")) {
           *appliedModeOut = QStringLiteral("auto");
         } else if (enableVal == QStringLiteral("1")) {
-          *appliedModeOut =
-              m_safetyOverrideActive ? QStringLiteral("safety_override")
-                                     : fanMode();
+          *appliedModeOut = m_safetyOverrideActive
+                                ? QStringLiteral("safety_override")
+                                : fanMode();
         }
       }
       return true;
@@ -2285,8 +2277,8 @@ bool FanController::readBackHardwareState(QString *appliedModeOut,
   }
 
   if (appliedModeOut) {
-    *appliedModeOut = m_safetyOverrideActive ? QStringLiteral("safety_override")
-                                             : fanMode();
+    *appliedModeOut =
+        m_safetyOverrideActive ? QStringLiteral("safety_override") : fanMode();
   }
   if (appliedSpeedOut) {
     *appliedSpeedOut = m_targetFanSpeedPercent;
@@ -2308,8 +2300,7 @@ bool FanController::executeSetFanSpeed(int percent, bool isAutoMode) {
   if (qEnvironmentVariable("RO_CONTROL_MOCK_FAN_WRITE_ERROR").trimmed() ==
       QStringLiteral("1")) {
     m_lastWriteSucceeded = false;
-    setStatusMessage(
-        tr("Transient hardware error while applying fan speed."));
+    setStatusMessage(tr("Transient hardware error while applying fan speed."));
     emit fanSpeedApplied(percent, false);
     return false;
   }
@@ -2377,9 +2368,9 @@ bool FanController::executeSetFanSpeed(int percent, bool isAutoMode) {
     bool enableOk = true;
     if (!m_verifiedHwmonPwmEnablePath.isEmpty() &&
         QFile::exists(m_verifiedHwmonPwmEnablePath)) {
-      enableOk = writeTextFile(m_verifiedHwmonPwmEnablePath,
-                               isAutoMode ? QStringLiteral("2")
-                                          : QStringLiteral("1"));
+      enableOk =
+          writeTextFile(m_verifiedHwmonPwmEnablePath,
+                        isAutoMode ? QStringLiteral("2") : QStringLiteral("1"));
     }
     if (!enableOk) {
       success = false;

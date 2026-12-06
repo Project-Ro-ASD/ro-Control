@@ -16,8 +16,7 @@ class ControlClient : public QObject {
                  serviceAvailableChanged)
 
 public:
-  explicit ControlClient(QObject *parent = nullptr,
-                         bool forceSystemBus = false,
+  explicit ControlClient(QObject *parent = nullptr, bool forceSystemBus = false,
                          bool forceSessionBus = false);
   ~ControlClient() override = default;
 

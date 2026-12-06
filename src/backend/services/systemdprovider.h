@@ -2,10 +2,10 @@
 
 #include <QDBusConnection>
 #include <QDBusServiceWatcher>
-#include <QObject>
 #include <QHash>
-#include <memory>
+#include <QObject>
 #include <QTimer>
+#include <memory>
 
 #include "services/servicetypes.h"
 
@@ -57,7 +57,8 @@ private:
                            bool interactive);
   void jobRemoved(ServiceScope scope, const QDBusObjectPath &path,
                   const QString &unit, const QString &result);
-  void finishAction(const QString &key, const std::shared_ptr<ServiceAction> &job,
+  void finishAction(const QString &key,
+                    const std::shared_ptr<ServiceAction> &job,
                     const QString &result, const QString &jobResult = {},
                     const QString &error = {});
   QHash<QString, std::shared_ptr<ServiceAction>> m_actions;
