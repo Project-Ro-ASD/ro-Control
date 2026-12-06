@@ -47,6 +47,7 @@ Recommends:     /usr/sbin/grubby
 Recommends:     /usr/bin/nmcli
 Recommends:     /usr/bin/udisksctl
 Recommends:     /usr/bin/smartctl
+Recommends:     /usr/bin/pactl
 
 %description
 ro-Control is the central hardware management utility developed for Ro-ASD.

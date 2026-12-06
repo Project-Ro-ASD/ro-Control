@@ -201,6 +201,91 @@ printf '%s\n' '{"smart_status":{"passed":true},"temperature":{"current":32}}'
              QStringLiteral("power-saver"));
   }
 
+  void desktopAudioWritesAreVerified() {
+    const auto fixture = createExecutableTempDir();
+    QVERIFY(fixture.isValid());
+    const auto pactl = fixture.filePath(QStringLiteral("pactl"));
+    QVERIFY(writeCommandFixture(pactl, R"sh(#!/bin/sh
+cd "$(dirname "$0")" || exit 1
+case "$1" in
+  --format=json)
+    test "$2" = list && test "$3" = sinks || exit 1
+    volume=32768
+    mute=false
+    test ! -f lower || volume=16384
+    test ! -f muted || mute=true
+    printf '[{"name":"analog","description":"Speakers","mute":%s,"volume":{"left":{"value":%s}}},{"name":"hdmi","description":"HDMI","mute":false,"volume":{"left":{"value":65536}}}]\n' "$mute" "$volume"
+    ;;
+  get-default-sink)
+    if [ -f hdmi ]; then printf '%s\n' hdmi; else printf '%s\n' analog; fi
+    ;;
+  set-sink-volume)
+    test "$2:$3" = analog:25% && touch lower
+    ;;
+  set-sink-mute)
+    test "$2:$3" = analog:1 && touch muted
+    ;;
+  set-default-sink)
+    test "$2" = hdmi && touch hdmi
+    ;;
+  *) exit 1 ;;
+esac
+)sh"));
+    const CommandOverride audio("RO_CONTROL_COMMAND_PACTL", pactl);
+    DeviceManagement manager;
+    const auto busy = [&] { return manager.desktop().value(QStringLiteral("busy")).toBool(); };
+    manager.refreshDesktop();
+    QTRY_VERIFY(!busy());
+    QCOMPARE(manager.desktop().value(QStringLiteral("defaultSink")).toString(), QStringLiteral("analog"));
+    const auto analog = [&] {
+      return manager.desktop().value(QStringLiteral("sinks")).toList().value(0).toMap();
+    };
+    QCOMPARE(analog().value(QStringLiteral("volume")).toInt(), 50);
+
+    manager.setDesktopAudio(QStringLiteral("analog"), QStringLiteral("volume"), 25);
+    QTRY_VERIFY(!busy());
+    QCOMPARE(analog().value(QStringLiteral("volume")).toInt(), 25);
+    QVERIFY(manager.desktop().contains(QStringLiteral("message")));
+
+    manager.setDesktopAudio(QStringLiteral("analog"), QStringLiteral("mute"), 1);
+    QTRY_VERIFY(!busy());
+    QVERIFY(analog().value(QStringLiteral("muted")).toBool());
+    QVERIFY(manager.desktop().contains(QStringLiteral("message")));
+
+    manager.setDesktopAudio(QStringLiteral("hdmi"), QStringLiteral("default"), 0);
+    QTRY_VERIFY(!busy());
+    QCOMPARE(manager.desktop().value(QStringLiteral("defaultSink")).toString(), QStringLiteral("hdmi"));
+    QVERIFY(manager.desktop().contains(QStringLiteral("message")));
+
+    manager.setDesktopAudio(QStringLiteral("unknown"), QStringLiteral("default"), 0);
+    QTRY_VERIFY(!busy());
+    QVERIFY(manager.desktop().contains(QStringLiteral("error")));
+  }
+
+  void desktopBrightnessVerifiesWritesOnIsolatedBus() {
+    if (qEnvironmentVariableIsEmpty("RO_CONTROL_TEST_DESKTOP_WRITES") ||
+        qEnvironmentVariableIsEmpty("DBUS_SYSTEM_BUS_ADDRESS") ||
+        qEnvironmentVariable("DBUS_SYSTEM_BUS_ADDRESS") != qEnvironmentVariable("DBUS_SESSION_BUS_ADDRESS"))
+      QSKIP("Requires an isolated mock login1 service.");
+
+    const CommandOverride audio("RO_CONTROL_COMMAND_PACTL", QStringLiteral("/usr/bin/false"));
+    DeviceManagement manager;
+    const auto busy = [&] { return manager.desktop().value(QStringLiteral("busy")).toBool(); };
+    manager.refreshDesktop();
+    QTRY_VERIFY(!busy());
+    QCOMPARE(manager.desktop().value(QStringLiteral("displays")).toList().size(), 1);
+    manager.setDesktopBrightness(QStringLiteral("test-panel"), 25);
+    QTRY_VERIFY(!busy());
+    const auto display = manager.desktop().value(QStringLiteral("displays")).toList().value(0).toMap();
+    QCOMPARE(display.value(QStringLiteral("level")).toUInt(), 30U);
+    QCOMPARE(display.value(QStringLiteral("percent")).toInt(), 25);
+    QVERIFY(manager.desktop().contains(QStringLiteral("message")));
+
+    manager.setDesktopBrightness(QStringLiteral("test-panel"), 0);
+    QTRY_VERIFY(!busy());
+    QVERIFY(manager.desktop().contains(QStringLiteral("error")));
+  }
+
   void networkOperationsVerifyProfileState() {
     const auto fixture = createExecutableTempDir();
     QVERIFY(fixture.isValid());

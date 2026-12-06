@@ -266,6 +266,152 @@ Item {
     }
 
     Dialog {
+        id: desktopDialog
+        title: qsTr("Desktop Controls")
+        anchors.centerIn: parent
+        width: Math.min(page.width, 640)
+        height: Math.min(page.height, 530)
+        modal: true
+        standardButtons: Dialog.Close
+
+        readonly property var snapshot: page.deviceManagement ? page.deviceManagement.desktop : ({})
+        readonly property var outputs: snapshot.sinks || []
+        readonly property var displays: snapshot.displays || []
+        readonly property var defaultOutput: outputs.find(output => output.id === snapshot.defaultSink) || ({})
+        onAboutToShow: page.deviceManagement.refreshDesktop()
+
+        ScrollView {
+            anchors.fill: parent
+            contentWidth: availableWidth
+
+            ColumnLayout {
+                width: parent.width
+                spacing: 12
+
+                Label {
+                    text: qsTr("Sound")
+                    font.weight: Font.DemiBold
+                }
+
+                Label {
+                    Layout.fillWidth: true
+                    visible: !!desktopDialog.snapshot.audioError || (!desktopDialog.snapshot.busy && desktopDialog.outputs.length === 0)
+                    text: desktopDialog.snapshot.audioError || qsTr("No audio outputs found.")
+                    textFormat: Text.PlainText
+                    wrapMode: Text.Wrap
+                }
+
+                ComboBox {
+                    id: audioOutputSelector
+                    objectName: "desktopAudioOutput"
+                    Layout.fillWidth: true
+                    visible: desktopDialog.outputs.length > 0
+                    enabled: !desktopDialog.snapshot.busy
+                    model: desktopDialog.outputs
+                    textRole: "label"
+                    currentIndex: desktopDialog.outputs.findIndex(output => output.id === desktopDialog.snapshot.defaultSink)
+                    onActivated: index => page.deviceManagement.setDesktopAudio(desktopDialog.outputs[index].id, "default", 0)
+                    Accessible.name: qsTr("Default audio output")
+                }
+
+                RowLayout {
+                    Layout.fillWidth: true
+                    visible: !!desktopDialog.defaultOutput.id
+                    enabled: !desktopDialog.snapshot.busy
+
+                    Label {
+                        text: qsTr("Volume")
+                    }
+                    Slider {
+                        id: desktopVolume
+                        objectName: "desktopVolume"
+                        Layout.fillWidth: true
+                        from: 0
+                        to: 100
+                        stepSize: 1
+                        value: desktopDialog.defaultOutput.volume || 0
+                        Accessible.name: qsTr("Output volume")
+                        enabled: desktopDialog.defaultOutput.volume !== undefined
+                    }
+                    Label { text: qsTr("%1%").arg(Math.round(desktopVolume.value)) }
+                    Button {
+                        text: qsTr("Apply")
+                        enabled: desktopVolume.enabled && Math.round(desktopVolume.value) !== desktopDialog.defaultOutput.volume
+                        onClicked: page.deviceManagement.setDesktopAudio(desktopDialog.defaultOutput.id, "volume", Math.round(desktopVolume.value))
+                    }
+                    Button {
+                        text: desktopDialog.defaultOutput.muted ? qsTr("Unmute") : qsTr("Mute")
+                        onClicked: page.deviceManagement.setDesktopAudio(desktopDialog.defaultOutput.id, "mute",
+                                                                          desktopDialog.defaultOutput.muted ? 0 : 1)
+                    }
+                }
+
+                Label {
+                    text: qsTr("Display Brightness")
+                    font.weight: Font.DemiBold
+                }
+
+                Label {
+                    Layout.fillWidth: true
+                    visible: !desktopDialog.snapshot.busy && desktopDialog.displays.length === 0
+                    text: qsTr("No hardware backlight found.")
+                    wrapMode: Text.Wrap
+                }
+
+                Repeater {
+                    model: desktopDialog.displays
+                    delegate: RowLayout {
+                        id: displayRow
+                        required property var modelData
+                        Layout.fillWidth: true
+                        enabled: !desktopDialog.snapshot.busy
+                        Label {
+                            text: displayRow.modelData.id
+                            textFormat: Text.PlainText
+                        }
+                        Slider {
+                            id: displayBrightness
+                            Layout.fillWidth: true
+                            from: displayRow.modelData.minimumPercent
+                            to: 100
+                            stepSize: 1
+                            value: displayRow.modelData.percent
+                            Accessible.name: qsTr("Brightness for %1").arg(displayRow.modelData.id)
+                        }
+                        Label { text: qsTr("%1%").arg(Math.round(displayBrightness.value)) }
+                        Button {
+                            text: qsTr("Apply")
+                            enabled: Math.round(displayBrightness.value) !== displayRow.modelData.percent
+                            onClicked: page.deviceManagement.setDesktopBrightness(displayRow.modelData.id,
+                                                                                  Math.round(displayBrightness.value))
+                        }
+                    }
+                }
+
+                Label {
+                    Layout.fillWidth: true
+                    visible: text.length > 0
+                    text: desktopDialog.snapshot.error || desktopDialog.snapshot.message || ""
+                    textFormat: Text.PlainText
+                    wrapMode: Text.Wrap
+                }
+
+                RowLayout {
+                    Button {
+                        text: qsTr("Refresh")
+                        enabled: !desktopDialog.snapshot.busy
+                        onClicked: page.deviceManagement.refreshDesktop()
+                    }
+                    BusyIndicator {
+                        running: !!desktopDialog.snapshot.busy
+                        visible: running
+                    }
+                }
+            }
+        }
+    }
+
+    Dialog {
         id: hardwarePowerDialog
         title: qsTr("Hardware and Power")
         anchors.centerIn: parent
@@ -529,6 +675,11 @@ Item {
                 RowLayout { anchors.fill: parent; anchors.margins: Style.RoTokens.spaceMd; spacing: Style.RoTokens.spaceMd
                     Label { text: qsTr("System health"); color: page.textColor; font.weight: Font.DemiBold }
                     Label { Layout.fillWidth: true; text: page.systemHealthSummary(); color: page.softTextColor; elide: Text.ElideRight }
+                    Button {
+                        visible: page.deviceManagement !== null
+                        text: qsTr("Desktop Controls")
+                        onClicked: desktopDialog.open()
+                    }
                     Button {
                         visible: page.deviceManagement !== null
                         text: qsTr("Hardware and Power")

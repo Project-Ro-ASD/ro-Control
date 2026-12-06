@@ -163,3 +163,8 @@ Servisler ve Günlükler ekranları, süreçten servise geçiş, çalışma zama
 - Güvenli Çıkar işlemi, kullanılmayan çıkarılabilir USB diskleri UDisks üzerinden kapatır. Bağlı bir dosya sistemi veya etkin eşleme varken işlem engellenir. Başarı, diskin aygıt listesinden kaybolmasıyla doğrulanır.
 - Sistem sayfasındaki Donanım ve Güç ekranı, modern ve eski PowerProfiles D-Bus sağlayıcılarından sunulan sistem profillerini okur. Profil değişiklikleri sağlayıcının yetkileriyle yürütülür ve etkin profil tekrar okunur. Batarya şarjı, kapasite sağlığı, döngü sayısı ve güç sensörleri desteklendiğinde gösterilir. GPU ve fan politikaları mevcut ro-Control sistem servisinde kalır.
 - Fiziksel USB, farklı SMART aygıtları, gerçek batarya ve fan, NVIDIA, askıdan dönüş ve etkileşimli yetki doğrulaması hedef donanımda açık. Bölümleme ve biçimlendirme ürün planında 1.0 sonrası kapsamda.
+
+## 14. Masaüstü denetimleri
+
+- Sistem sayfasındaki Masaüstü Denetimleri, kullanıcı oturumunun ses çıkışlarını listeler. Varsayılan çıkış seçimi, ses düzeyi ve sessize alma işlemleri ses sunucusunun kullanıcı oturumu üzerinden yürütülür. Her değişiklikten sonra çıkış durumu yeniden okunur.
+- Sistem tarafından sunulan donanım arka ışıkları listelenir. Parlaklık değişikliği logind üzerinden yerel oturum yetkisiyle gönderilir, ardından aygıtın sonucu doğrulanır. Harici DDC/CI monitörleri bu sağlayıcının kapsamı dışında.
