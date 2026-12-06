@@ -84,10 +84,12 @@ QString ControlResult::toJsonString() const {
 
 ControlResult ControlResult::fromJsonObject(const QJsonObject &obj) {
   ControlResult result;
-  result.code = resultCodeFromString(obj.value(QStringLiteral("code")).toString());
+  result.code =
+      resultCodeFromString(obj.value(QStringLiteral("code")).toString());
   result.message = obj.value(QStringLiteral("message")).toString();
   result.deviceId = obj.value(QStringLiteral("deviceId")).toString();
-  result.requestedValue = obj.value(QStringLiteral("requestedValue")).toString();
+  result.requestedValue =
+      obj.value(QStringLiteral("requestedValue")).toString();
   result.appliedValue = obj.value(QStringLiteral("appliedValue")).toString();
   if (obj.value(QStringLiteral("data")).isObject()) {
     result.data = obj.value(QStringLiteral("data")).toObject();

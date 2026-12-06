@@ -81,16 +81,18 @@ ControlResult ControlClient::callStringMethod(const QString &method,
   const QDBusMessage reply = m_bus.call(call, QDBus::Block, timeoutMs);
   if (reply.type() == QDBusMessage::ErrorMessage) {
     const QString errName = reply.errorName();
-    if (errName == QStringLiteral("org.freedesktop.DBus.Error.ServiceUnknown") ||
-        errName == QStringLiteral("org.freedesktop.DBus.Error.NameHasNoOwner") ||
+    if (errName ==
+            QStringLiteral("org.freedesktop.DBus.Error.ServiceUnknown") ||
+        errName ==
+            QStringLiteral("org.freedesktop.DBus.Error.NameHasNoOwner") ||
         errName == QStringLiteral("org.freedesktop.DBus.Error.Disconnected") ||
         errName == QStringLiteral("org.freedesktop.DBus.Error.NoReply")) {
       setServiceAvailable(false);
       ControlResult result;
       result.code = ControlResultCode::ServiceUnavailable;
-      result.message = QStringLiteral(
-                           "ro-Control system service is unavailable (%1).")
-                           .arg(reply.errorMessage());
+      result.message =
+          QStringLiteral("ro-Control system service is unavailable (%1).")
+              .arg(reply.errorMessage());
       return result;
     }
     ControlResult result;
@@ -131,8 +133,8 @@ ControlResult ControlClient::setFanSpeed(const QString &deviceId, int percent) {
 
 ControlResult ControlClient::setFanCurve(const QString &deviceId,
                                          const QJsonArray &curvePoints) {
-  const QString curveJson =
-      QString::fromUtf8(QJsonDocument(curvePoints).toJson(QJsonDocument::Compact));
+  const QString curveJson = QString::fromUtf8(
+      QJsonDocument(curvePoints).toJson(QJsonDocument::Compact));
   return callStringMethod(QStringLiteral("SetFanCurve"), {deviceId, curveJson});
 }
 

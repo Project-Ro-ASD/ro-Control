@@ -2,8 +2,8 @@
 
 #include <QElapsedTimer>
 #include <QObject>
-#include <QTimer>
 #include <QStringList>
+#include <QTimer>
 #include <QVariantList>
 #include <QVariantMap>
 
@@ -15,13 +15,15 @@ class NetworkMonitor : public QObject {
   Q_PROPERTY(bool available READ available NOTIFY availableChanged)
   Q_PROPERTY(bool running READ running NOTIFY runningChanged)
   Q_PROPERTY(int interfaceCount READ interfaceCount NOTIFY networkStatsChanged)
-  Q_PROPERTY(quint64 totalRxBytesPerSec READ totalRxBytesPerSec NOTIFY networkStatsChanged)
-  Q_PROPERTY(quint64 totalTxBytesPerSec READ totalTxBytesPerSec NOTIFY networkStatsChanged)
+  Q_PROPERTY(quint64 totalRxBytesPerSec READ totalRxBytesPerSec NOTIFY
+                 networkStatsChanged)
+  Q_PROPERTY(quint64 totalTxBytesPerSec READ totalTxBytesPerSec NOTIFY
+                 networkStatsChanged)
   Q_PROPERTY(QVariantList interfaces READ interfaces NOTIFY networkStatsChanged)
   Q_PROPERTY(int updateInterval READ updateInterval WRITE setUpdateInterval
                  NOTIFY updateIntervalChanged)
-  Q_PROPERTY(QString statusMessage READ statusMessage NOTIFY
-                 statusMessageChanged)
+  Q_PROPERTY(
+      QString statusMessage READ statusMessage NOTIFY statusMessageChanged)
 
 public:
   struct NetworkInterfaceStats {
@@ -29,8 +31,8 @@ public:
     QString linkState = QStringLiteral("unknown");
     QStringList addresses;
     int mtu = 0;
-    quint64 rxBytes = 0;   // since boot
-    quint64 txBytes = 0;   // since boot
+    quint64 rxBytes = 0; // since boot
+    quint64 txBytes = 0; // since boot
     quint64 rxBytesPerSec = 0;
     quint64 txBytesPerSec = 0;
     quint64 rxPackets = 0;

@@ -121,8 +121,7 @@ public:
                                 GpuMonitor *gpu, RamMonitor *ram,
                                 DiskMonitor *disk, NetworkMonitor *network,
                                 FanController *fan, PowerController *power,
-                                HealthGuard *guard,
-                                bool forceSystemBus = false,
+                                HealthGuard *guard, bool forceSystemBus = false,
                                 bool forceSessionBus = false);
   ~RoControlDBusService() override;
 

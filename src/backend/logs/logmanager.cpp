@@ -1,11 +1,11 @@
 #include "logs/logmanager.h"
 
-#include <algorithm>
 #include <QCoreApplication>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QSaveFile>
+#include <algorithm>
 
 namespace RoControl {
 
@@ -123,9 +123,11 @@ QString LogManager::supportReport(bool includeLogs) const {
           {QStringLiteral("messageTruncated"), entry.message.size() > 8192}});
     }
     report.insert(QStringLiteral("records"), records);
-    report.insert(QStringLiteral("moreRecords"), hasMore() || entries.size() > count);
+    report.insert(QStringLiteral("moreRecords"),
+                  hasMore() || entries.size() > count);
   }
-  return QString::fromUtf8(QJsonDocument(report).toJson(QJsonDocument::Compact));
+  return QString::fromUtf8(
+      QJsonDocument(report).toJson(QJsonDocument::Compact));
 }
 
 bool LogManager::saveSupportReport(const QUrl &destination,
@@ -136,7 +138,8 @@ bool LogManager::saveSupportReport(const QUrl &destination,
   QSaveFile file(destination.toLocalFile());
   const QByteArray data = report.toUtf8();
   return file.open(QIODevice::WriteOnly) &&
-         file.setPermissions(QFileDevice::ReadOwner | QFileDevice::WriteOwner) &&
+         file.setPermissions(QFileDevice::ReadOwner |
+                             QFileDevice::WriteOwner) &&
          file.write(data) == data.size() && file.commit();
 }
 

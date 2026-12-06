@@ -10,7 +10,8 @@ class SystemInfoProvider : public QObject {
   Q_PROPERTY(QString osName READ osName NOTIFY infoChanged)
   Q_PROPERTY(
       QString desktopEnvironment READ desktopEnvironment NOTIFY infoChanged)
-  Q_PROPERTY(QVariantMap upgradePreview READ upgradePreview NOTIFY upgradePreviewChanged)
+  Q_PROPERTY(QVariantMap upgradePreview READ upgradePreview NOTIFY
+                 upgradePreviewChanged)
   Q_PROPERTY(QVariantMap updates READ updates NOTIFY updatesChanged)
   Q_PROPERTY(QString selinuxMode READ selinuxMode NOTIFY infoChanged)
   Q_PROPERTY(QString kernelVersion READ kernelVersion NOTIFY infoChanged)

@@ -4,11 +4,11 @@
 #include <QObject>
 #include <QSortFilterProxyModel>
 #include <QString>
-#include <QVector>
 #include <QVariantMap>
+#include <QVector>
 
-#include "services/systemdprovider.h"
 #include "services/servicetypes.h"
+#include "services/systemdprovider.h"
 
 namespace RoControl {
 
@@ -143,7 +143,8 @@ private:
 
 class ServiceManager : public QObject {
   Q_OBJECT
-  Q_PROPERTY(QVariantMap selectedAction READ selectedAction NOTIFY selectedActionChanged)
+  Q_PROPERTY(QVariantMap selectedAction READ selectedAction NOTIFY
+                 selectedActionChanged)
   Q_PROPERTY(QAbstractItemModel *servicesModel READ servicesModel CONSTANT)
   Q_PROPERTY(RoControl::ServiceDetailModel *detail READ detail CONSTANT)
   Q_PROPERTY(QString providerState READ providerState NOTIFY stateChanged)
@@ -186,7 +187,8 @@ public:
 
   QVariantMap selectedAction() const;
   Q_INVOKABLE bool canManageService(const QString &serviceId) const;
-  Q_INVOKABLE void runServiceAction(const QString &serviceId, const QString &action);
+  Q_INVOKABLE void runServiceAction(const QString &serviceId,
+                                    const QString &action);
   Q_INVOKABLE void refresh();
   Q_INVOKABLE void selectService(const QString &serviceId);
   Q_INVOKABLE void openService(const QString &serviceId);

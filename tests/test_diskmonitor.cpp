@@ -1,7 +1,7 @@
-#include <QSignalSpy>
-#include <QTest>
 #include <QFile>
+#include <QSignalSpy>
 #include <QTemporaryDir>
+#include <QTest>
 
 #include "monitor/diskmonitor.h"
 
@@ -71,7 +71,8 @@ private slots:
     const auto previousMounts = qgetenv("RO_CONTROL_MOUNTS_PATH");
     const auto previousCounters = qgetenv("RO_CONTROL_DISKSTATS_PATH");
     qputenv("RO_CONTROL_MOUNTS_PATH", QFile::encodeName(mounts.fileName()));
-    qputenv("RO_CONTROL_DISKSTATS_PATH", QFile::encodeName(counters.fileName()));
+    qputenv("RO_CONTROL_DISKSTATS_PATH",
+            QFile::encodeName(counters.fileName()));
     DiskMonitor monitor;
     monitor.stop();
     const auto disks = monitor.diskStats();
@@ -90,7 +91,8 @@ private slots:
              QStringLiteral("ro-test-nvme0n1p2"));
     QVERIFY(partition.value(QStringLiteral("readOnlyMount")).toBool());
     QVERIFY(partition.value(QStringLiteral("ioAvailable")).toBool());
-    QCOMPARE(partition.value(QStringLiteral("readBytes")).toULongLong(), 20ULL * 512);
+    QCOMPARE(partition.value(QStringLiteral("readBytes")).toULongLong(),
+             20ULL * 512);
     const auto missing = disks.at(1).toMap();
     QCOMPARE(missing.value(QStringLiteral("mountPoint")).toString(),
              QStringLiteral("/missing mount"));

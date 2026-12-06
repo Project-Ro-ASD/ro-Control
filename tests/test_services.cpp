@@ -13,8 +13,8 @@
 #include "monitor/processmonitor.h"
 #include "monitor/rammonitor.h"
 #include "services/servicemanager.h"
-#include "services/systemdprovider.h"
 #include "services/servicetypes.h"
+#include "services/systemdprovider.h"
 #include "system/healthguard.h"
 
 using namespace RoControl;
@@ -40,7 +40,8 @@ public:
     ServiceListResult res = nextListResult;
     res.scope = scope;
     QMetaObject::invokeMethod(
-        this, [this, requestId, res]() { emit servicesFetched(requestId, res); },
+        this,
+        [this, requestId, res]() { emit servicesFetched(requestId, res); },
         Qt::QueuedConnection);
   }
 
@@ -99,11 +100,11 @@ ServiceSummary makeSummary(ServiceScope scope, const QString &name,
   s.description = desc;
   s.loadState = loaded ? QStringLiteral("loaded") : QStringLiteral("unloaded");
   s.activeState = activeState;
-  s.subState = activeState == QStringLiteral("active")
-                   ? QStringLiteral("running")
-                   : (activeState == QStringLiteral("failed")
-                          ? QStringLiteral("failed")
-                          : QStringLiteral("dead"));
+  s.subState =
+      activeState == QStringLiteral("active")
+          ? QStringLiteral("running")
+          : (activeState == QStringLiteral("failed") ? QStringLiteral("failed")
+                                                     : QStringLiteral("dead"));
   s.unitFileState = unitFileState;
   s.loaded = loaded;
   return s;
@@ -245,8 +246,10 @@ void ServicesTest::compositeServiceIdPreventsSystemAndUserCollision() {
   });
 
   QCOMPARE(listModel.rowCount(), 2);
-  const auto *foundSys = listModel.findById(QStringLiteral("system:backup.service"));
-  const auto *foundUsr = listModel.findById(QStringLiteral("user:backup.service"));
+  const auto *foundSys =
+      listModel.findById(QStringLiteral("system:backup.service"));
+  const auto *foundUsr =
+      listModel.findById(QStringLiteral("user:backup.service"));
   QVERIFY(foundSys != nullptr);
   QVERIFY(foundUsr != nullptr);
   QCOMPARE(foundSys->description, QStringLiteral("System backup"));
@@ -263,11 +266,11 @@ void ServicesTest::searchAndStatusFiltersKeepRuntimeAndBootStatesSeparate() {
                   QStringLiteral("OpenSSH server daemon"),
                   QStringLiteral("active"), QStringLiteral("enabled"), true),
       makeSummary(ServiceScope::System, QStringLiteral("cups.service"),
-                  QStringLiteral("CUPS Scheduler"),
-                  QStringLiteral("inactive"), QStringLiteral("disabled"), false),
+                  QStringLiteral("CUPS Scheduler"), QStringLiteral("inactive"),
+                  QStringLiteral("disabled"), false),
       makeSummary(ServiceScope::System, QStringLiteral("broken.service"),
-                  QStringLiteral("Broken daemon"),
-                  QStringLiteral("failed"), QStringLiteral("enabled"), true),
+                  QStringLiteral("Broken daemon"), QStringLiteral("failed"),
+                  QStringLiteral("enabled"), true),
       makeSummary(ServiceScope::System, QStringLiteral("masked-svc.service"),
                   QStringLiteral("Masked test unit"),
                   QStringLiteral("inactive"), QStringLiteral("masked"), false),
@@ -343,7 +346,8 @@ void ServicesTest::serviceDetailPopulatesResultAndMainPid() {
   QCOMPARE(manager.detail()->state(), QStringLiteral("loading"));
 
   QTRY_COMPARE(manager.detail()->state(), QStringLiteral("ready"));
-  QCOMPARE(manager.detail()->serviceId(), QStringLiteral("system:sshd.service"));
+  QCOMPARE(manager.detail()->serviceId(),
+           QStringLiteral("system:sshd.service"));
   QCOMPARE(manager.detail()->scope(), QStringLiteral("system"));
   QCOMPARE(manager.detail()->name(), QStringLiteral("sshd.service"));
   QCOMPARE(manager.detail()->result(), QStringLiteral("success"));
@@ -508,23 +512,23 @@ void ServicesTest::liveSystemdDBusSmokeTest() {
 
   if (manager.providerState() == QStringLiteral("disconnected") ||
       manager.providerState() == QStringLiteral("access_denied")) {
-    QSKIP("systemd D-Bus service is unavailable or restricted in this environment.");
+    QSKIP("systemd D-Bus service is unavailable or restricted in this "
+          "environment.");
   }
 
   QCOMPARE(manager.providerState(), QStringLiteral("ready"));
   QVERIFY(manager.totalCount() > 0);
 
   // Pick the first service and fetch its detail over live D-Bus.
-  const QString firstId =
-      manager.servicesModel()
-          ->data(manager.servicesModel()->index(0, 0),
-                 ServiceListModel::ServiceIdRole)
-          .toString();
+  const QString firstId = manager.servicesModel()
+                              ->data(manager.servicesModel()->index(0, 0),
+                                     ServiceListModel::ServiceIdRole)
+                              .toString();
   QVERIFY(firstId.startsWith(QStringLiteral("system:")));
 
   manager.selectService(firstId);
-  QTRY_VERIFY_WITH_TIMEOUT(manager.detail()->state() != QStringLiteral("loading"),
-                           5000);
+  QTRY_VERIFY_WITH_TIMEOUT(
+      manager.detail()->state() != QStringLiteral("loading"), 5000);
   QCOMPARE(manager.detail()->state(), QStringLiteral("ready"));
   QCOMPARE(manager.detail()->serviceId(), firstId);
   QVERIFY(!manager.detail()->name().isEmpty());
@@ -548,7 +552,8 @@ void ServicesTest::resolveProcessServiceOutcomeRules() {
   {
     ScopePidProbeResult userProbe{false, QString(), ProviderErrorKind::NotFound,
                                   QString()};
-    ScopePidProbeResult sysProbe{true, QStringLiteral("systemd-journald.service"),
+    ScopePidProbeResult sysProbe{true,
+                                 QStringLiteral("systemd-journald.service"),
                                  ProviderErrorKind::None, QString()};
     const ProcessServiceResult res =
         resolveProcessServiceOutcome(461, userProbe, sysProbe);
@@ -721,8 +726,10 @@ void ServicesTest::systemMonitorAndOverviewPagesLoadAndNavigate() {
     QCOMPARE(comp.status(), QQmlComponent::Ready);
 
     QVariantMap props;
-    props.insert(QStringLiteral("cpuMonitor"), QVariant::fromValue(&cpuMonitor));
-    props.insert(QStringLiteral("ramMonitor"), QVariant::fromValue(&ramMonitor));
+    props.insert(QStringLiteral("cpuMonitor"),
+                 QVariant::fromValue(&cpuMonitor));
+    props.insert(QStringLiteral("ramMonitor"),
+                 QVariant::fromValue(&ramMonitor));
     props.insert(QStringLiteral("diskMonitor"),
                  QVariant::fromValue(&diskMonitor));
     props.insert(QStringLiteral("networkMonitor"),
@@ -816,7 +823,8 @@ void ServicesTest::liveProcessToServiceToLogsChain() {
           logManager.state() == QStringLiteral("empty") ||
           logManager.state() == QStringLiteral("access_denied"));
 
-  // --- 2. Live User Service chain (find any active user service with MainPID) ---
+  // --- 2. Live User Service chain (find any active user service with MainPID)
+  // ---
   serviceManager.setActiveScope(QStringLiteral("user"));
   QTRY_VERIFY_WITH_TIMEOUT(
       serviceManager.providerState() != QStringLiteral("loading"), 5000);
@@ -834,10 +842,9 @@ void ServicesTest::liveProcessToServiceToLogsChain() {
             .toString() != QStringLiteral("active")) {
       continue;
     }
-    const QString candidateId =
-        serviceManager.servicesModel()
-            ->data(idx, ServiceListModel::ServiceIdRole)
-            .toString();
+    const QString candidateId = serviceManager.servicesModel()
+                                    ->data(idx, ServiceListModel::ServiceIdRole)
+                                    .toString();
     serviceManager.selectService(candidateId);
     QTRY_VERIFY_WITH_TIMEOUT(
         serviceManager.detail()->state() != QStringLiteral("loading"), 5000);

@@ -1,7 +1,7 @@
-#include <QSignalSpy>
-#include <QTest>
-#include <QTemporaryFile>
 #include <QFile>
+#include <QSignalSpy>
+#include <QTemporaryFile>
+#include <QTest>
 
 #include "monitor/networkmonitor.h"
 
@@ -81,13 +81,15 @@ private slots:
     NetworkMonitor monitor;
     monitor.stop();
     QTest::qWait(5);
-    const bool updated = sample(" ro-fixture: 20 0 0 0 0 0 0 0 20 0 0 0 0 0 0 0\n");
+    const bool updated =
+        sample(" ro-fixture: 20 0 0 0 0 0 0 0 20 0 0 0 0 0 0 0\n");
     monitor.refresh();
     const auto available = monitor.interfaces();
     const bool removed = sample({});
     monitor.refresh();
     QTest::qWait(5);
-    const bool returned = sample(" ro-fixture: 50 0 0 0 0 0 0 0 50 0 0 0 0 0 0 0\n");
+    const bool returned =
+        sample(" ro-fixture: 50 0 0 0 0 0 0 0 50 0 0 0 0 0 0 0\n");
     monitor.refresh();
     if (original.isNull())
       qunsetenv("RO_CONTROL_NET_DEV_PATH");

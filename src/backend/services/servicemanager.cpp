@@ -81,14 +81,10 @@ QVariant ServiceListModel::data(const QModelIndex &index, int role) const {
 
 QHash<int, QByteArray> ServiceListModel::roleNames() const {
   return {
-      {ServiceIdRole, "serviceId"},
-      {ScopeRole, "scope"},
-      {NameRole, "name"},
-      {DescriptionRole, "description"},
-      {LoadStateRole, "loadState"},
-      {ActiveStateRole, "activeState"},
-      {SubStateRole, "subState"},
-      {UnitFileStateRole, "unitFileState"},
+      {ServiceIdRole, "serviceId"}, {ScopeRole, "scope"},
+      {NameRole, "name"},           {DescriptionRole, "description"},
+      {LoadStateRole, "loadState"}, {ActiveStateRole, "activeState"},
+      {SubStateRole, "subState"},   {UnitFileStateRole, "unitFileState"},
       {LoadedRole, "loaded"},
   };
 }
@@ -108,8 +104,8 @@ void ServiceListModel::clear() {
   endResetModel();
 }
 
-const ServiceSummary *ServiceListModel::findById(
-    const QString &serviceId) const {
+const ServiceSummary *
+ServiceListModel::findById(const QString &serviceId) const {
   for (const auto &item : m_services) {
     if (item.id == serviceId) {
       return &item;
@@ -327,20 +323,21 @@ ServiceManager::ServiceManager(SystemdProvider *provider, QObject *parent)
 
   connect(this, &ServiceManager::selectedServiceIdChanged, this,
           &ServiceManager::selectedActionChanged);
-  connect(m_provider, &SystemdProvider::serviceActionFinished, this,
-          [this](const QString &key, const QString &action, const QString &result,
-                 const QString &jobResult, const QString &error) {
-    m_serviceActions.insert(key, {{QStringLiteral("action"), action},
-                                  {QStringLiteral("result"), result},
-                                  {QStringLiteral("jobResult"), jobResult},
-                                  {QStringLiteral("error"), error}});
-    if (m_selectedServiceId == key) {
-      emit selectedActionChanged();
-      selectService(key);
-    }
-    if (ServiceId::fromKey(key).scope == m_activeScope)
-      refresh();
-  });
+  connect(
+      m_provider, &SystemdProvider::serviceActionFinished, this,
+      [this](const QString &key, const QString &action, const QString &result,
+             const QString &jobResult, const QString &error) {
+        m_serviceActions.insert(key, {{QStringLiteral("action"), action},
+                                      {QStringLiteral("result"), result},
+                                      {QStringLiteral("jobResult"), jobResult},
+                                      {QStringLiteral("error"), error}});
+        if (m_selectedServiceId == key) {
+          emit selectedActionChanged();
+          selectService(key);
+        }
+        if (ServiceId::fromKey(key).scope == m_activeScope)
+          refresh();
+      });
 
   connect(&m_proxyModel, &ServiceFilterProxyModel::searchTextChanged, this,
           &ServiceManager::searchTextChanged);
@@ -363,9 +360,9 @@ void ServiceManager::runServiceAction(const QString &serviceId,
   const auto id = ServiceId::fromKey(serviceId);
   if (!m_provider->runServiceAction(id, action, true))
     return;
-  m_serviceActions.insert(id.toKey(),
-                          {{QStringLiteral("action"), action},
-                           {QStringLiteral("result"), QStringLiteral("pending")}});
+  m_serviceActions.insert(
+      id.toKey(), {{QStringLiteral("action"), action},
+                   {QStringLiteral("result"), QStringLiteral("pending")}});
   if (m_selectedServiceId == id.toKey())
     emit selectedActionChanged();
 }
@@ -502,8 +499,8 @@ void ServiceManager::onServicesFetched(quint64 requestId,
   }
 }
 
-void ServiceManager::onServiceDetailFetched(
-    quint64 requestId, const ServiceDetailResult &result) {
+void ServiceManager::onServiceDetailFetched(quint64 requestId,
+                                            const ServiceDetailResult &result) {
   if (requestId != m_detailRequestId) {
     return;
   }
@@ -526,11 +523,10 @@ void ServiceManager::onConnectionStateChanged(ServiceScope scope,
 
   if (!connected) {
     ++m_listRequestId;
-    setProviderState(
-        QStringLiteral("disconnected"),
-        QStringLiteral("Connection to systemd (%1) was lost.")
-            .arg(serviceScopeToString(scope)),
-        false);
+    setProviderState(QStringLiteral("disconnected"),
+                     QStringLiteral("Connection to systemd (%1) was lost.")
+                         .arg(serviceScopeToString(scope)),
+                     false);
     if (!m_selectedServiceId.isEmpty() &&
         m_detailModel.state() == QStringLiteral("loading")) {
       m_detailModel.setError(

@@ -2,8 +2,8 @@
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
-#include <QTextStream>
 #include <QRegularExpression>
+#include <QTextStream>
 
 #include <sys/stat.h>
 #include <sys/statvfs.h>
@@ -40,17 +40,18 @@ bool isBelow(const QString &path, const QString &directory) {
 void resolveBlockDevice(DiskMonitor::DiskStats &disk) {
   const QFileInfo source(disk.device);
   const QString canonical = source.canonicalFilePath();
-  disk.blockDevice = canonical.isEmpty() ? source.fileName()
-                                         : QFileInfo(canonical).fileName();
+  disk.blockDevice =
+      canonical.isEmpty() ? source.fileName() : QFileInfo(canonical).fileName();
 
-  struct stat info {};
+  struct stat info{};
   if (stat(QFile::encodeName(disk.device).constData(), &info) != 0 ||
       !S_ISBLK(info.st_mode))
     return;
 
   const QString sysPath = QFileInfo(QStringLiteral("/sys/dev/block/%1:%2")
                                         .arg(major(info.st_rdev))
-                                        .arg(minor(info.st_rdev))).canonicalFilePath();
+                                        .arg(minor(info.st_rdev)))
+                              .canonicalFilePath();
   if (sysPath.isEmpty())
     return;
   const QFileInfo node(sysPath);
@@ -90,17 +91,11 @@ QString DiskMonitor::diskstatsPath() {
                        QStringLiteral("/proc/diskstats"));
 }
 
-bool DiskMonitor::available() const {
-  return m_available;
-}
+bool DiskMonitor::available() const { return m_available; }
 
-bool DiskMonitor::running() const {
-  return m_timer.isActive();
-}
+bool DiskMonitor::running() const { return m_timer.isActive(); }
 
-int DiskMonitor::diskCount() const {
-  return static_cast<int>(m_disks.size());
-}
+int DiskMonitor::diskCount() const { return static_cast<int>(m_disks.size()); }
 
 QVariantList DiskMonitor::diskStats() const {
   QVariantList list;
@@ -120,7 +115,8 @@ QVariantList DiskMonitor::diskStats() const {
                QVariant::fromValue<quint64>(d.totalBytes));
     map.insert(QStringLiteral("freeBytes"),
                QVariant::fromValue<quint64>(d.freeBytes));
-    map.insert(QStringLiteral("availableBytes"), QVariant::fromValue(d.availableBytes));
+    map.insert(QStringLiteral("availableBytes"),
+               QVariant::fromValue(d.availableBytes));
     map.insert(QStringLiteral("usedBytes"),
                QVariant::fromValue<quint64>(d.usedBytes));
     map.insert(QStringLiteral("usagePercent"), d.usagePercent);
@@ -137,9 +133,7 @@ QVariantList DiskMonitor::diskStats() const {
   return list;
 }
 
-int DiskMonitor::updateInterval() const {
-  return m_timer.interval();
-}
+int DiskMonitor::updateInterval() const { return m_timer.interval(); }
 
 void DiskMonitor::setUpdateInterval(int intervalMs) {
   if (intervalMs < kMinUpdateIntervalMs || m_timer.interval() == intervalMs) {
@@ -149,9 +143,7 @@ void DiskMonitor::setUpdateInterval(int intervalMs) {
   emit updateIntervalChanged();
 }
 
-QString DiskMonitor::statusMessage() const {
-  return m_statusMessage;
-}
+QString DiskMonitor::statusMessage() const { return m_statusMessage; }
 
 void DiskMonitor::start() {
   if (m_timer.isActive()) {
@@ -207,12 +199,12 @@ void DiskMonitor::refresh() {
     if (!device.startsWith(QLatin1String("/dev/"))) {
       continue;
     }
-    if (isBelow(mountPoint, QStringLiteral("/proc"))
-        || isBelow(mountPoint, QStringLiteral("/sys"))
-        || isBelow(mountPoint, QStringLiteral("/dev"))
-        || isBelow(mountPoint, QStringLiteral("/run"))
-        || fsType.startsWith(QLatin1String("fuse"))
-        || fsType == QLatin1String("autofs")) {
+    if (isBelow(mountPoint, QStringLiteral("/proc")) ||
+        isBelow(mountPoint, QStringLiteral("/sys")) ||
+        isBelow(mountPoint, QStringLiteral("/dev")) ||
+        isBelow(mountPoint, QStringLiteral("/run")) ||
+        fsType.startsWith(QLatin1String("fuse")) ||
+        fsType == QLatin1String("autofs")) {
       continue;
     }
 
@@ -220,7 +212,8 @@ void DiskMonitor::refresh() {
     disk.device = device;
     disk.mountPoint = mountPoint;
     disk.fsType = fsType;
-    disk.readOnlyMount = parts.value(3).split(QLatin1Char(',')).contains(QStringLiteral("ro"));
+    disk.readOnlyMount =
+        parts.value(3).split(QLatin1Char(',')).contains(QStringLiteral("ro"));
     resolveBlockDevice(disk);
     fresh.append(disk);
   }
@@ -238,10 +231,11 @@ void DiskMonitor::refresh() {
     disk.totalBytes = static_cast<quint64>(st.f_blocks) * blockSize;
     disk.freeBytes = static_cast<quint64>(st.f_bfree) * blockSize;
     disk.availableBytes = static_cast<quint64>(st.f_bavail) * blockSize;
-    disk.usedBytes = disk.totalBytes > disk.freeBytes ? disk.totalBytes - disk.freeBytes : 0;
+    disk.usedBytes =
+        disk.totalBytes > disk.freeBytes ? disk.totalBytes - disk.freeBytes : 0;
     disk.usagePercent = (disk.totalBytes > 0)
-                            ? (100.0 * static_cast<double>(disk.usedBytes)
-                               / static_cast<double>(disk.totalBytes))
+                            ? (100.0 * static_cast<double>(disk.usedBytes) /
+                               static_cast<double>(disk.totalBytes))
                             : 0.0;
   }
 
@@ -265,7 +259,7 @@ void DiskMonitor::refresh() {
         continue;
       }
 
-      const QString deviceName = parts.at(2);   // e.g. "sda", "nvme0n1"
+      const QString deviceName = parts.at(2); // e.g. "sda", "nvme0n1"
       bool ok = false;
       const quint64 sectorsRead = parts.at(5).toULongLong(&ok);
       if (!ok) {
