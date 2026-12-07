@@ -1136,7 +1136,7 @@ Item {
                                         implicitWidth: Math.round(44 * page.uiScale)
                                         implicitHeight: Math.round(24 * page.uiScale)
                                         radius: Math.round(Style.RoTokens.radiusMd * page.uiScale)
-                                        color: smoothingSwitch.checked ? page.accentColor : (theme.hoverMuted)
+                                        color: smoothingSwitch.checked ? page.accentColor : theme.hover
                                         border.width: 1
                                         border.color: smoothingSwitch.checked ? page.accentColor : page.borderColor
 
@@ -1209,7 +1209,7 @@ Item {
                                         implicitWidth: Math.round(44 * page.uiScale)
                                         implicitHeight: Math.round(24 * page.uiScale)
                                         radius: Math.round(Style.RoTokens.radiusMd * page.uiScale)
-                                        color: batterySyncSwitch.checked ? page.accentColor : (theme.hoverMuted)
+                                        color: batterySyncSwitch.checked ? page.accentColor : theme.hover
                                         border.width: 1
                                         border.color: batterySyncSwitch.checked ? page.accentColor : page.borderColor
 

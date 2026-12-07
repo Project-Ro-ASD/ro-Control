@@ -116,6 +116,7 @@ Item {
         property string actionLabel: ""
         anchors.centerIn: parent
         modal: true
+        width: Math.max(0, Math.min(page.width - Math.round(48 * page.uiScale), Math.round(420 * page.uiScale)))
         title: actionLabel
         standardButtons: Dialog.Ok | Dialog.Cancel
         contentItem: Label {

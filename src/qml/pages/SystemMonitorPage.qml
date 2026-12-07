@@ -51,6 +51,7 @@ Item {
             id: confirmation
             anchors.centerIn: parent
             modal: true
+            width: Math.max(0, Math.min(panel.width - Math.round(48 * page.uiScale), Math.round(420 * page.uiScale)))
             title: qsTr("Confirm %1").arg(panel.targetAction)
             standardButtons: Dialog.Ok | Dialog.Cancel
             contentItem: Label {
