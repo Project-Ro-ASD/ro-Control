@@ -7,8 +7,10 @@
 #include <QPointer>
 #include <QtConcurrent/QtConcurrentRun>
 
+#ifdef RO_CONTROL_HAS_LIBSYSTEMD
 #include <systemd/sd-id128.h>
 #include <systemd/sd-journal.h>
+#endif
 
 #include <algorithm>
 #include <cerrno>
@@ -19,6 +21,7 @@
 
 namespace RoControl {
 
+#ifdef RO_CONTROL_HAS_LIBSYSTEMD
 namespace {
 
 struct JournalCloser {
@@ -225,6 +228,7 @@ bool applyQueryMatches(sd_journal *j, const JournalQuery &query,
 }
 
 } // namespace
+#endif
 
 JournalProvider::JournalProvider(QObject *parent) : QObject(parent) {
   registerJournalMetaTypes();
@@ -258,6 +262,13 @@ JournalPageResult JournalProvider::executeQuerySync(const JournalQuery &query) {
     result.errorMessage = QStringLiteral("Invalid service identifier.");
     return result;
   }
+
+#ifndef RO_CONTROL_HAS_LIBSYSTEMD
+  result.errorKind = JournalErrorKind::SourceError;
+  result.errorMessage =
+      QStringLiteral("systemd journal is not available on this platform.");
+  return result;
+#else
 
   const int pageSize = std::clamp(query.pageSize, 1, 1000);
   const bool isRoot = (::geteuid() == 0);
@@ -445,6 +456,7 @@ JournalPageResult JournalProvider::executeQuerySync(const JournalQuery &query) {
   }
   result.ok = true;
   return result;
+#endif
 }
 
 } // namespace RoControl

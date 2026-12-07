@@ -73,8 +73,15 @@ find_package(Qt6 REQUIRED COMPONENTS
 
 find_package(Qt6 QUIET COMPONENTS LinguistTools)
 
-find_package(PkgConfig REQUIRED)
-pkg_check_modules(LIBSYSTEMD REQUIRED IMPORTED_TARGET libsystemd)
+if(APPLE)
+    find_package(PkgConfig QUIET)
+    if(PkgConfig_FOUND)
+        pkg_check_modules(LIBSYSTEMD QUIET IMPORTED_TARGET libsystemd)
+    endif()
+else()
+    find_package(PkgConfig REQUIRED)
+    pkg_check_modules(LIBSYSTEMD REQUIRED IMPORTED_TARGET libsystemd)
+endif()
 
 option(REQUIRE_TRANSLATIONS
     "Fail configuration when Qt Linguist tools are unavailable"
@@ -159,8 +166,12 @@ target_link_libraries(ro-control-backend PUBLIC
     Qt6::DBus
     Qt6::Gui
     Qt6::Qml
-    PkgConfig::LIBSYSTEMD
 )
+
+if(LIBSYSTEMD_FOUND)
+    target_link_libraries(ro-control-backend PUBLIC PkgConfig::LIBSYSTEMD)
+    target_compile_definitions(ro-control-backend PUBLIC RO_CONTROL_HAS_LIBSYSTEMD=1)
+endif()
 
 target_compile_options(ro-control-backend PRIVATE
     -Wall
