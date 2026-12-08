@@ -211,7 +211,7 @@ jobs:
         run: |
           set -euo pipefail
           dnf install -y python3 /usr/bin/flock python3-jsonschema rpm rpmlint dnf-plugins-core
-          python3 -m unittest discover -s packaging/tests -v
+          python3 packaging/scripts/run-packaging-tests.py
           (cd release-assets && sha256sum -- *.rpm > SHA256SUMS)
           # ID 1 is an explicit preflight placeholder, never a release identity.
           python3 packaging/scripts/build-ro-repo-manifest.py \
@@ -248,7 +248,7 @@ jobs:
         run: |
           set -euo pipefail
           dnf install -y python3 /usr/bin/flock rpm rpmlint
-          python3 -m unittest discover -s packaging/tests -v
+          python3 packaging/scripts/run-packaging-tests.py
           python3 packaging/scripts/build-compatibility-report.py compatibility-assets
           (cd compatibility-assets && sha256sum --check SHA256SUMS)
           rpmlint compatibility-assets/*.rpm

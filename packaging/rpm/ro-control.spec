@@ -74,7 +74,7 @@ tar -xzf %{SOURCE0} --strip-components=1
 %cmake_install
 
 %check
-python3 -m unittest discover -s packaging/tests -v
+python3 packaging/scripts/run-packaging-tests.py
 export QT_QPA_PLATFORM=offscreen
 export QT_QUICK_CONTROLS_STYLE=Basic
 %ctest --output-on-failure
