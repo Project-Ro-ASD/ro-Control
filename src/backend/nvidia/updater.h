@@ -13,6 +13,10 @@ namespace SessionUtil {
 struct SessionInfo;
 }
 
+namespace RoControl {
+class DriverTransactionManager;
+}
+
 // NvidiaUpdater compares the installed driver state with newer available
 // builds.
 class NvidiaUpdater : public QObject {
@@ -27,10 +31,17 @@ class NvidiaUpdater : public QObject {
   Q_PROPERTY(QStringList availableVersions READ availableVersions NOTIFY
                  availableVersionsChanged)
   Q_PROPERTY(bool busy READ busy NOTIFY busyChanged)
+  Q_PROPERTY(QObject *transaction READ transaction CONSTANT)
 
 public:
   friend class TestUpdater;
   explicit NvidiaUpdater(QObject *parent = nullptr);
+
+  void setTransactionManager(RoControl::DriverTransactionManager *manager);
+  RoControl::DriverTransactionManager *transactionManager() const {
+    return m_transaction;
+  }
+  QObject *transaction() const;
 
   bool updateAvailable() const { return m_updateAvailable; }
   QString currentVersion() const { return m_currentVersion; }
@@ -80,4 +91,5 @@ private:
   QStringList m_availableVersions;
   bool m_busy = false;
   std::shared_ptr<std::atomic_bool> m_cancelRequested;
+  RoControl::DriverTransactionManager *m_transaction = nullptr;
 };

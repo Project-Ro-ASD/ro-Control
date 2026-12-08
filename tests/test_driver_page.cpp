@@ -9,6 +9,8 @@
 #include <QTest>
 #include <QtQuickControls2/QQuickStyle>
 
+#include "nvidia/drivertransaction.h"
+
 class DetectorMock : public QObject {
   Q_OBJECT
   Q_PROPERTY(bool gpuFound READ gpuFound WRITE setGpuFound NOTIFY infoChanged)
@@ -200,8 +202,11 @@ class InstallerMock : public QObject {
       QString proprietaryAgreementText READ proprietaryAgreementText WRITE
           setProprietaryAgreementText NOTIFY proprietaryAgreementChanged)
   Q_PROPERTY(bool busy READ busy WRITE setBusy NOTIFY busyChanged)
+  Q_PROPERTY(QObject *transaction READ transaction CONSTANT)
 
 public:
+  void setTransaction(QObject *tx) { m_transaction = tx; }
+  QObject *transaction() const { return m_transaction; }
   bool proprietaryAgreementRequired() const {
     return m_proprietaryAgreementRequired;
   }
@@ -254,6 +259,7 @@ private:
   bool m_proprietaryAgreementRequired = false;
   QString m_proprietaryAgreementText;
   bool m_busy = false;
+  QObject *m_transaction = nullptr;
 };
 
 class UpdaterMock : public QObject {
@@ -267,8 +273,11 @@ class UpdaterMock : public QObject {
   Q_PROPERTY(QStringList availableVersions READ availableVersions WRITE
                  setAvailableVersions NOTIFY availableVersionsChanged)
   Q_PROPERTY(bool busy READ busy WRITE setBusy NOTIFY busyChanged)
+  Q_PROPERTY(QObject *transaction READ transaction CONSTANT)
 
 public:
+  void setTransaction(QObject *tx) { m_transaction = tx; }
+  QObject *transaction() const { return m_transaction; }
   bool updateAvailable() const { return m_updateAvailable; }
   QString currentVersion() const { return m_currentVersion; }
   QString latestVersion() const { return m_latestVersion; }
@@ -341,6 +350,7 @@ private:
   QStringList m_availableVersions;
   bool m_busy = false;
   int m_applyUpdateCount = 0;
+  QObject *m_transaction = nullptr;
 };
 
 class TestDriverPage : public QObject {
@@ -353,6 +363,7 @@ private slots:
   void testCompletedInstallImmediatelyUpdatesDriverState();
   void testUpdateActionInvokesUpdater();
   void testWaylandRequirementIsExposedToPage();
+  void testTransactionRecoveryAndRebootExposedToPage();
 
 private:
   QObject *createPage(DetectorMock *detector, InstallerMock *installer,
@@ -610,6 +621,74 @@ void TestDriverPage::testWaylandRequirementIsExposedToPage() {
   QVERIFY(QMetaObject::invokeMethod(page.get(), "driverMutationBlockedReason",
                                     Q_RETURN_ARG(QVariant, reason)));
   QVERIFY(!reason.toString().isEmpty());
+}
+
+void TestDriverPage::testTransactionRecoveryAndRebootExposedToPage() {
+  QTemporaryDir stateDir;
+  QVERIFY(stateDir.isValid());
+
+  RoControl::DriverTransactionManager tx;
+  tx.setStateDirectory(stateDir.path());
+  tx.setSystemProbe(
+      [](RoControl::DriverTransactionManager::Operation, const QString &) {
+        RoControl::DriverTransactionManager::SystemSnapshot s;
+        s.fedoraRelease = QStringLiteral("44");
+        s.distroSupported = true;
+        s.gpuFound = true;
+        s.driverPackageInstalled = true;
+        s.sessionType = QStringLiteral("wayland");
+        s.runningKernel = QStringLiteral("6.14.0-200.fc44.x86_64");
+        s.kernelHeadersInstalled = true;
+        s.dnfAvailable = true;
+        s.rpmAvailable = true;
+        s.rootFreeMiB = 4096;
+        s.bootFreeMiB = 512;
+        s.bootId = QStringLiteral("boot-test-1");
+        return s;
+      });
+  tx.setActionExecutor(
+      [](const QList<CommandRunner::PrivilegedAction> &,
+         const RoControl::DriverTransactionManager::ExecutionCallbacks &cb) {
+        cb.onErrorLine(QStringLiteral(
+            "ro-control-helper: action: nvidia-install-proprietary"));
+        cb.onErrorLine(QStringLiteral(
+            "ro-control-helper: action-done: nvidia-install-proprietary"));
+        cb.onErrorLine(
+            QStringLiteral("ro-control-helper: action: nvidia-build-akmods"));
+        cb.onErrorLine(QStringLiteral(
+            "ro-control-helper: action-failed: nvidia-build-akmods 1"));
+        CommandRunner::Result r;
+        r.exitCode = 1;
+        r.stderr = QStringLiteral("akmods failed");
+        return r;
+      });
+
+  const auto failRes = tx.executeTransaction(
+      RoControl::DriverTransactionManager::Operation::InstallProprietary,
+      QString(),
+      {{QStringLiteral("nvidia-install-proprietary"), {}},
+       {QStringLiteral("nvidia-build-akmods"), {}}},
+      std::make_shared<std::atomic_bool>(false), {}, true);
+  QVERIFY(!failRes.success);
+  QVERIFY(failRes.partialFailure);
+
+  QQmlEngine engine;
+  DetectorMock detector;
+  InstallerMock installer;
+  installer.setTransaction(&tx);
+  UpdaterMock updater;
+  detector.setGpuFound(true);
+  detector.setSessionType(QStringLiteral("wayland"));
+
+  QScopedPointer<QObject> page(
+      createPage(&detector, &installer, &updater, &engine));
+  QTRY_VERIFY(page->property("transactionVisible").toBool());
+  QVERIFY(!page->property("transactionRebootRequired").toBool());
+
+  QObject *card =
+      page->findChild<QObject *>(QStringLiteral("driverTransactionCard"));
+  QVERIFY(card != nullptr);
+  QVERIFY(card->property("visible").toBool());
 }
 
 int main(int argc, char **argv) {

@@ -32,7 +32,10 @@ Item {
     property string pendingDriverStateText: ""
     property string pendingDriverStateTone: "info"
     property bool postOperationRefreshPending: false
-    readonly property bool backendBusy: page.nvidiaInstaller.busy || page.nvidiaUpdater.busy
+    readonly property var driverTransaction: page.nvidiaInstaller && page.nvidiaInstaller.transaction ? page.nvidiaInstaller.transaction : null
+    readonly property bool transactionVisible: !!(driverTransaction && driverTransaction.hasVisibleStatus)
+    readonly property bool transactionRebootRequired: !!(driverTransaction && driverTransaction.rebootRequired)
+    readonly property bool backendBusy: page.nvidiaInstaller.busy || page.nvidiaUpdater.busy || !!(driverTransaction && driverTransaction.active)
     readonly property bool operationRunning: page.operationActive || page.backendBusy
     readonly property bool remoteDriverCatalogAvailable: page.nvidiaUpdater.latestVersion.length > 0 || page.nvidiaUpdater.availableVersions.length > 0
     readonly property bool canInstallLatestRemoteDriver: page.nvidiaDetector.gpuFound && remoteDriverCatalogAvailable
@@ -381,9 +384,44 @@ Item {
         postOperationRefreshPending = true;
         page.appendLog(qsTr("System"), qsTr("Refreshing driver status shown on this page..."));
         page.nvidiaDetector.refresh();
+        if (page.driverTransaction && page.driverTransaction.reconcileWithSystem)
+            page.driverTransaction.reconcileWithSystem();
         page.suppressPassiveStatus = true;
         page.nvidiaUpdater.checkForUpdate();
         page.nvidiaInstaller.refreshProprietaryAgreement();
+    }
+
+    function triggerRecoveryOption(optionId) {
+        if (optionId === "restart") {
+            restartPopup.open();
+            return;
+        }
+        if (optionId === "rebuild_kernel_modules") {
+            page.openDriverActionInfo("rebuild");
+            return;
+        }
+        if (optionId === "deep_clean") {
+            page.openDriverActionInfo("clean");
+            return;
+        }
+        if (optionId === "retry" && page.driverTransaction) {
+            const op = page.driverTransaction.operation || "";
+            if (page.driverTransaction.partialState) {
+                page.openDriverActionInfo("rebuild");
+                return;
+            }
+            if (op === "install_proprietary") {
+                page.continueClosedSourceInstall();
+            } else if (op === "install_open_source") {
+                page.openDriverActionInfo("open");
+            } else if (op === "update_driver" || op === "switch_version") {
+                page.openDriverActionInfo("update");
+            } else if (op === "deep_clean" || op === "remove_driver") {
+                page.openDriverActionInfo("clean");
+            } else if (op === "rebuild_kernel_modules") {
+                page.openDriverActionInfo("rebuild");
+            }
+        }
     }
 
     function closedSourceDriverAlreadyCurrent() {
@@ -642,8 +680,186 @@ Item {
             width: pageScroll.availableWidth
             spacing: Style.RoTokens.spaceMd
 
-            Rectangle { visible: page.nvidiaDetector && page.nvidiaDetector.activeDriver.indexOf("Restart Required") !== -1; Layout.fillWidth: true; implicitHeight: 44; radius: Style.RoTokens.radiusSm; color: page.warningBg; border.width: 1; border.color: page.theme.warning
-                Label { anchors.fill: parent; anchors.margins: Style.RoTokens.spaceMd; text: qsTr("Restart required — the installed NVIDIA driver will be active after reboot."); color: page.textColor; verticalAlignment: Text.AlignVCenter; font.weight: Font.DemiBold }
+            Rectangle {
+                visible: (page.nvidiaDetector && page.nvidiaDetector.activeDriver.indexOf("Restart Required") !== -1) || page.transactionRebootRequired
+                Layout.fillWidth: true
+                implicitHeight: 44
+                radius: Style.RoTokens.radiusSm
+                color: page.warningBg
+                border.width: 1
+                border.color: page.theme.warning
+
+                RowLayout {
+                    anchors.fill: parent
+                    anchors.leftMargin: Style.RoTokens.spaceMd
+                    anchors.rightMargin: Style.RoTokens.spaceSm
+                    spacing: Style.RoTokens.spaceSm
+
+                    Label {
+                        Layout.fillWidth: true
+                        text: qsTr("Restart required — the prepared NVIDIA driver will be active after reboot.")
+                        color: page.textColor
+                        verticalAlignment: Text.AlignVCenter
+                        font.weight: Font.DemiBold
+                        elide: Text.ElideRight
+                    }
+
+                    ModernMiniButton {
+                        text: qsTr("Restart Now")
+                        tone: "primary"
+                        onClicked: restartPopup.open()
+                    }
+                }
+            }
+
+            Rectangle {
+                id: driverTransactionCard
+                objectName: "driverTransactionCard"
+                visible: page.transactionVisible
+                Layout.fillWidth: true
+                implicitHeight: txCol.implicitHeight + Math.round(24 * page.uiScale)
+                radius: Style.RoTokens.radiusMd
+                color: page.cardColor
+                border.width: 1
+                border.color: !page.driverTransaction ? page.borderColor
+                              : page.driverTransaction.statusTone === "error" ? theme.danger
+                              : page.driverTransaction.statusTone === "warning" ? theme.warning
+                              : page.driverTransaction.statusTone === "success" ? theme.success
+                              : page.accentColor
+
+                ColumnLayout {
+                    id: txCol
+                    anchors.fill: parent
+                    anchors.margins: Math.round(Style.RoTokens.spaceMd * page.uiScale)
+                    spacing: Math.round(Style.RoTokens.spaceSm * page.uiScale)
+
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: Style.RoTokens.spaceSm
+
+                        Label {
+                            Layout.fillWidth: true
+                            text: page.driverTransaction ? page.driverTransaction.operationLabel : ""
+                            color: page.textColor
+                            font.pixelSize: Math.round(14 * page.uiScale)
+                            font.weight: Font.DemiBold
+                            elide: Text.ElideRight
+                        }
+
+                        Rectangle {
+                            implicitHeight: Math.round(22 * page.uiScale)
+                            implicitWidth: txStageLabel.implicitWidth + Math.round(14 * page.uiScale)
+                            radius: Style.RoTokens.radiusXs
+                            color: !page.driverTransaction ? page.infoBg
+                                   : page.driverTransaction.statusTone === "error" ? page.dangerBg
+                                   : page.driverTransaction.statusTone === "warning" ? page.warningBg
+                                   : page.driverTransaction.statusTone === "success" ? page.successBg
+                                   : page.infoBg
+                            border.width: 1
+                            border.color: driverTransactionCard.border.color
+
+                            Label {
+                                id: txStageLabel
+                                anchors.centerIn: parent
+                                text: page.driverTransaction ? page.driverTransaction.stageLabel : ""
+                                color: page.textColor
+                                font.pixelSize: Math.round(11 * page.uiScale)
+                                font.weight: Font.Bold
+                            }
+                        }
+
+                        Label {
+                            visible: !!(page.driverTransaction && page.driverTransaction.active)
+                            text: page.driverTransaction ? (page.driverTransaction.progressPercent + "%") : ""
+                            color: page.softTextColor
+                            font.pixelSize: Math.round(11 * page.uiScale)
+                            font.weight: Font.DemiBold
+                        }
+                    }
+
+                    ProgressBar {
+                        Layout.fillWidth: true
+                        from: 0
+                        to: 100
+                        value: page.driverTransaction ? page.driverTransaction.progressPercent : 0
+                        visible: !!(page.driverTransaction && (page.driverTransaction.active || page.driverTransaction.progressPercent > 0))
+                    }
+
+                    Label {
+                        Layout.fillWidth: true
+                        visible: !!(page.driverTransaction && page.driverTransaction.completedStages && page.driverTransaction.completedStages.length > 0)
+                        text: page.driverTransaction ? qsTr("Completed stages: %1").arg(page.driverTransaction.completedStages.join(" → ")) : ""
+                        color: page.softTextColor
+                        font.pixelSize: Math.round(11 * page.uiScale)
+                        wrapMode: Text.Wrap
+                    }
+
+                    Label {
+                        Layout.fillWidth: true
+                        visible: !!(page.driverTransaction && page.driverTransaction.failedStageLabel && page.driverTransaction.failedStageLabel.length > 0)
+                        text: page.driverTransaction ? qsTr("Failed stage: %1").arg(page.driverTransaction.failedStageLabel) : ""
+                        color: theme.danger
+                        font.pixelSize: Math.round(12 * page.uiScale)
+                        font.weight: Font.DemiBold
+                        wrapMode: Text.Wrap
+                    }
+
+                    Label {
+                        Layout.fillWidth: true
+                        visible: !!(page.driverTransaction && page.driverTransaction.errorMessage && page.driverTransaction.errorMessage.length > 0)
+                        text: page.driverTransaction ? page.driverTransaction.errorMessage : ""
+                        color: page.textColor
+                        font.pixelSize: Math.round(12 * page.uiScale)
+                        wrapMode: Text.Wrap
+                    }
+
+                    Label {
+                        Layout.fillWidth: true
+                        visible: !!(page.driverTransaction && page.driverTransaction.systemStateSummary && page.driverTransaction.systemStateSummary.length > 0)
+                        text: page.driverTransaction ? qsTr("System state: %1").arg(page.driverTransaction.systemStateSummary) : ""
+                        color: page.softTextColor
+                        font.pixelSize: Math.round(11 * page.uiScale)
+                        wrapMode: Text.Wrap
+                    }
+
+                    Label {
+                        Layout.fillWidth: true
+                        visible: !!(page.driverTransaction && page.driverTransaction.rollbackNotice && page.driverTransaction.rollbackNotice.length > 0)
+                        text: page.driverTransaction ? page.driverTransaction.rollbackNotice : ""
+                        color: theme.warning
+                        font.pixelSize: Math.round(11 * page.uiScale)
+                        wrapMode: Text.Wrap
+                    }
+
+                    RowLayout {
+                        Layout.fillWidth: true
+                        visible: !!(page.driverTransaction && !page.driverTransaction.active && ((page.driverTransaction.recoveryOptions && page.driverTransaction.recoveryOptions.length > 0) || page.driverTransaction.hasVisibleStatus))
+                        spacing: Style.RoTokens.spaceSm
+
+                        Repeater {
+                            model: page.driverTransaction && page.driverTransaction.recoveryOptions ? page.driverTransaction.recoveryOptions : []
+                            delegate: ModernMiniButton {
+                                required property var modelData
+                                text: modelData.label || ""
+                                tone: modelData.recommended ? "primary" : (modelData.id === "deep_clean" ? "danger" : "neutral")
+                                enabled: !page.operationRunning
+                                onClicked: page.triggerRecoveryOption(modelData.id)
+                            }
+                        }
+
+                        Item { Layout.fillWidth: true }
+
+                        ModernMiniButton {
+                            text: qsTr("Dismiss")
+                            tone: "neutral"
+                            visible: !!(page.driverTransaction && !page.driverTransaction.active && !page.driverTransaction.partialState)
+                            onClicked: {
+                                if (page.driverTransaction && page.driverTransaction.dismissStatus)
+                                    page.driverTransaction.dismissStatus();
+                            }
+                        }
+                    }
+                }
             }
 
             GridLayout {
@@ -1268,6 +1484,9 @@ Item {
     Component.onCompleted: {
         page.nvidiaDetector.refresh();
         page.nvidiaInstaller.refreshProprietaryAgreement();
+        if (page.driverTransaction && page.driverTransaction.reconcileWithSystem) {
+            page.driverTransaction.reconcileWithSystem();
+        }
         if (!page.catalogAvailable && page.nvidiaDetector.gpuFound) {
             page.nvidiaUpdater.checkForUpdate();
         }

@@ -2,6 +2,7 @@
 
 #include "asyncrunner.h"
 #include "detector.h"
+#include "drivertransaction.h"
 #include "system/capabilityprobe.h"
 #include "system/commandrunner.h"
 #include "system/sessionutil.h"
@@ -32,57 +33,6 @@ const QStringList kOpenSourceNvidiaUserspacePackages = {
     QStringLiteral("mesa-dri-drivers"),
     QStringLiteral("mesa-vulkan-drivers"),
 };
-
-QString commandError(const CommandRunner::Result &result,
-                     const QString &fallback = QString()) {
-  const QString stderrText = result.stderr.trimmed();
-  if (!stderrText.isEmpty()) {
-    return stderrText;
-  }
-
-  const QString stdoutText = result.stdout.trimmed();
-  if (!stdoutText.isEmpty()) {
-    return stdoutText;
-  }
-
-  return fallback;
-}
-
-bool commandCanceled(const CommandRunner::Result &result) {
-  return result.exitCode == -3;
-}
-
-QString missingNvidiaHardwareMessage() {
-  NvidiaDetector detector;
-  if (detector.hasNvidiaGpu() || detector.isDriverInstalled()) {
-    return {};
-  }
-
-  return NvidiaInstaller::tr(
-      "No NVIDIA GPU or installed NVIDIA driver was detected. In a virtual "
-      "machine, attach or passthrough an NVIDIA GPU before starting driver "
-      "installation.");
-}
-
-QString blockedDriverSwitchMessage(const QString &targetSource) {
-  NvidiaDetector detector;
-  const auto info = detector.detect();
-
-  if (targetSource == QStringLiteral("closed-source") &&
-      info.openSourceDriverInstalled) {
-    return NvidiaInstaller::tr(
-        "NVIDIA Open Kernel Modules detected. Run Deep Clean before installing "
-        "the proprietary NVIDIA kernel module.");
-  }
-  if (targetSource == QStringLiteral("open-source") &&
-      info.closedSourceDriverInstalled) {
-    return NvidiaInstaller::tr(
-        "Proprietary NVIDIA kernel module detected. Run Deep Clean before "
-        "installing NVIDIA Open Kernel Modules.");
-  }
-
-  return {};
-}
 
 QStringList buildDriverInstallTargets(const QString &kernelPackageName,
                                       const QString &) {
@@ -117,12 +67,35 @@ buildSessionSpecificPrivilegedActions(const QString &sessionType) {
   return actions;
 }
 
+QString detectFedoraReleaseVersion() {
+  CommandRunner rpmRunner;
+  const auto platformVersionResult = rpmRunner.run(
+      QStringLiteral("rpm"), {QStringLiteral("-E"), QStringLiteral("%fedora")});
+  const QString platformVersion = platformVersionResult.stdout.trimmed();
+  return isValidFedoraRelease(platformVersion) ? platformVersion : QString();
+}
+
 } // namespace
 
-NvidiaInstaller::NvidiaInstaller(QObject *parent) : QObject(parent) {
+NvidiaInstaller::NvidiaInstaller(QObject *parent)
+    : QObject(parent),
+      m_transaction(new RoControl::DriverTransactionManager(this)) {
   m_cancelRequested = std::make_shared<std::atomic_bool>(false);
   refreshProprietaryAgreement();
 }
+
+void NvidiaInstaller::setTransactionManager(
+    RoControl::DriverTransactionManager *manager) {
+  if (!manager || m_transaction == manager) {
+    return;
+  }
+  if (m_transaction && m_transaction->parent() == this) {
+    m_transaction->deleteLater();
+  }
+  m_transaction = manager;
+}
+
+QObject *NvidiaInstaller::transaction() const { return m_transaction; }
 
 void NvidiaInstaller::setBusy(bool busy) {
   if (m_busy == busy) {
@@ -134,7 +107,7 @@ void NvidiaInstaller::setBusy(bool busy) {
 }
 
 void NvidiaInstaller::runAsyncTask(const std::function<void()> &task) {
-  if (m_busy) {
+  if (m_busy || (m_transaction && m_transaction->active())) {
     emit progressMessage(tr("Another driver operation is already running."));
     return;
   }
@@ -202,141 +175,48 @@ void NvidiaInstaller::install() { installProprietary(false); }
 void NvidiaInstaller::installProprietary(bool agreementAccepted) {
   refreshProprietaryAgreement();
 
-  const QString hardwareMessage = missingNvidiaHardwareMessage();
-  if (!hardwareMessage.isEmpty()) {
-    emit installFinished(false, hardwareMessage);
+  if (m_busy || (m_transaction && m_transaction->active())) {
+    emit installFinished(false,
+                         tr("Another driver operation is already running."));
     return;
   }
 
-  const QString switchMessage =
-      blockedDriverSwitchMessage(QStringLiteral("closed-source"));
-  if (!switchMessage.isEmpty()) {
-    emit installFinished(false, switchMessage);
-    return;
-  }
-
-  if (m_proprietaryAgreementRequired && !agreementAccepted) {
-    emit installFinished(
-        false, tr("NVIDIA license review confirmation is required before "
-                  "installation."));
-    return;
-  }
-
-  const QString architectureSupportMessage =
-      CapabilityProbe::roAsdNvidiaDriverFlowSupportMessage();
-  if (!architectureSupportMessage.isEmpty()) {
-    emit installFinished(false, architectureSupportMessage);
-    return;
-  }
-
+  const bool accepted = !m_proprietaryAgreementRequired || agreementAccepted;
   QPointer<NvidiaInstaller> guard(this);
-  runAsyncTask([guard]() {
-    if (!guard) {
+  runAsyncTask([guard, accepted]() {
+    if (!guard || !guard->m_transaction) {
       return;
     }
 
-    CommandRunner runner;
-    attachRunnerLogging(runner, guard);
-    CommandRunner::RunOptions runOptions;
-    runOptions.cancelRequested = guard->m_cancelRequested;
+    const QString platformVersion = detectFedoraReleaseVersion();
+    const QString sessionType = QStringLiteral("wayland");
 
     emitProgressAsync(
-        guard, NvidiaInstaller::tr("Checking RPM Fusion repositories..."));
-
-    CommandRunner rpmRunner;
-    const auto platformVersionResult =
-        rpmRunner.run(QStringLiteral("rpm"),
-                      {QStringLiteral("-E"), QStringLiteral("%fedora")});
-
-    const QString platformVersion = platformVersionResult.stdout.trimmed();
-    if (!isValidFedoraRelease(platformVersion)) {
-      QMetaObject::invokeMethod(
-          guard,
-          [guard]() {
-            if (guard) {
-              emit guard->installFinished(
-                  false, NvidiaInstaller::tr(
-                             "Platform version could not be detected."));
-            }
-          },
-          Qt::QueuedConnection);
-      return;
-    }
-
-    const SessionUtil::SessionInfo sessionInfo =
-        SessionUtil::detectSessionInfo();
-    const QString sessionType = sessionInfo.type.trimmed().toLower();
-    if (sessionType != QStringLiteral("wayland")) {
-      QMetaObject::invokeMethod(
-          guard,
-          [guard]() {
-            if (guard) {
-              emit guard->installFinished(
-                  false, NvidiaInstaller::tr(
-                             "The active display session could not be detected "
-                             "as Wayland. ro-Control supports Wayland driver "
-                             "setup only."));
-            }
-          },
-          Qt::QueuedConnection);
-      return;
-    }
-
-    emitProgressAsync(
-        guard,
-        NvidiaInstaller::tr(
-            "Installing the closed-source NVIDIA driver with one privileged "
-            "authorization..."));
-    const QString installPackagesMessage =
-        NvidiaInstaller::tr("Closed-source install packages for %1: %2")
-            .arg(NvidiaInstaller::tr("Wayland"))
-            .arg(quotedList(buildDriverInstallTargets(
-                QStringLiteral("akmod-nvidia"), sessionType)));
-    emitProgressAsync(guard, installPackagesMessage);
+        guard, NvidiaInstaller::tr("Closed-source install packages for %1: %2")
+                   .arg(NvidiaInstaller::tr("Wayland"))
+                   .arg(quotedList(buildDriverInstallTargets(
+                       QStringLiteral("akmod-nvidia"), sessionType))));
 
     QList<CommandRunner::PrivilegedAction> actions;
-    actions.append(
-        {QStringLiteral("nvidia-enable-rpmfusion"), {platformVersion}});
+    if (!platformVersion.isEmpty()) {
+      actions.append(
+          {QStringLiteral("nvidia-enable-rpmfusion"), {platformVersion}});
+    }
     actions.append({QStringLiteral("nvidia-install-proprietary"), {}});
     actions.append({QStringLiteral("nvidia-build-akmods"), {}});
     actions.append(buildSessionSpecificPrivilegedActions(sessionType));
 
-    const QString detectedSessionMessage =
-        NvidiaInstaller::tr("Detected %1 session via %2.")
-            .arg(sessionType == QStringLiteral("wayland")
-                     ? NvidiaInstaller::tr("Wayland")
-                     : sessionType,
-                 sessionInfo.source.isEmpty()
-                     ? NvidiaInstaller::tr("session probe")
-                     : sessionInfo.source);
-    emitProgressAsync(guard, detectedSessionMessage);
-
-    auto result = runner.runPrivilegedActionBatch(actions, runOptions);
-    if (!result.success()) {
-      const QString error =
-          commandCanceled(result)
-              ? NvidiaInstaller::tr("Operation canceled by user.")
-              : NvidiaInstaller::tr("Installation failed: ") +
-                    commandError(result);
-      QMetaObject::invokeMethod(
-          guard,
-          [guard, error]() {
-            if (guard) {
-              emit guard->installFinished(false, error);
-            }
-          },
-          Qt::QueuedConnection);
-      return;
-    }
+    const auto txResult = guard->m_transaction->executeTransaction(
+        RoControl::DriverTransactionManager::Operation::InstallProprietary,
+        QString(), actions, guard->m_cancelRequested,
+        [guard](const QString &line) { emitProgressAsync(guard, line); },
+        accepted);
 
     QMetaObject::invokeMethod(
         guard,
-        [guard]() {
+        [guard, txResult]() {
           if (guard) {
-            emit guard->installFinished(
-                true, NvidiaInstaller::tr(
-                          "The closed-source NVIDIA driver was installed "
-                          "successfully. Please restart the system."));
+            emit guard->installFinished(txResult.success, txResult.message);
           }
         },
         Qt::QueuedConnection);
@@ -344,76 +224,20 @@ void NvidiaInstaller::installProprietary(bool agreementAccepted) {
 }
 
 void NvidiaInstaller::installOpenSource() {
-  const QString hardwareMessage = missingNvidiaHardwareMessage();
-  if (!hardwareMessage.isEmpty()) {
-    emit installFinished(false, hardwareMessage);
-    return;
-  }
-
-  const QString switchMessage =
-      blockedDriverSwitchMessage(QStringLiteral("open-source"));
-  if (!switchMessage.isEmpty()) {
-    emit installFinished(false, switchMessage);
-    return;
-  }
-
-  const QString architectureSupportMessage =
-      CapabilityProbe::roAsdNvidiaDriverFlowSupportMessage();
-  if (!architectureSupportMessage.isEmpty()) {
-    emit installFinished(false, architectureSupportMessage);
+  if (m_busy || (m_transaction && m_transaction->active())) {
+    emit installFinished(false,
+                         tr("Another driver operation is already running."));
     return;
   }
 
   QPointer<NvidiaInstaller> guard(this);
   runAsyncTask([guard]() {
-    if (!guard) {
+    if (!guard || !guard->m_transaction) {
       return;
     }
 
-    CommandRunner runner;
-    attachRunnerLogging(runner, guard);
-    CommandRunner::RunOptions runOptions;
-    runOptions.cancelRequested = guard->m_cancelRequested;
-
-    emitProgressAsync(
-        guard, NvidiaInstaller::tr("Installing NVIDIA Open Kernel Modules..."));
-
-    CommandRunner rpmRunner;
-    const auto platformVersionResult =
-        rpmRunner.run(QStringLiteral("rpm"),
-                      {QStringLiteral("-E"), QStringLiteral("%fedora")});
-    const QString platformVersion = platformVersionResult.stdout.trimmed();
-    if (!isValidFedoraRelease(platformVersion)) {
-      QMetaObject::invokeMethod(
-          guard,
-          [guard]() {
-            if (guard)
-              emit guard->installFinished(
-                  false, NvidiaInstaller::tr(
-                             "Platform version could not be detected."));
-          },
-          Qt::QueuedConnection);
-      return;
-    }
-
-    const SessionUtil::SessionInfo sessionInfo =
-        SessionUtil::detectSessionInfo();
-    const QString sessionType = sessionInfo.type.trimmed().toLower();
-    if (sessionType != QStringLiteral("wayland")) {
-      QMetaObject::invokeMethod(
-          guard,
-          [guard]() {
-            if (guard) {
-              emit guard->installFinished(
-                  false, NvidiaInstaller::tr(
-                             "The active display session could not be detected "
-                             "as Wayland. ro-Control supports Wayland driver "
-                             "setup only."));
-            }
-          },
-          Qt::QueuedConnection);
-      return;
-    }
+    const QString platformVersion = detectFedoraReleaseVersion();
+    const QString sessionType = QStringLiteral("wayland");
 
     emitProgressAsync(
         guard,
@@ -421,49 +245,24 @@ void NvidiaInstaller::installOpenSource() {
             .arg(quotedList(buildOpenSourceDriverInstallTargets(sessionType))));
 
     QList<CommandRunner::PrivilegedAction> actions;
-    actions.append(
-        {QStringLiteral("nvidia-enable-rpmfusion"), {platformVersion}});
+    if (!platformVersion.isEmpty()) {
+      actions.append(
+          {QStringLiteral("nvidia-enable-rpmfusion"), {platformVersion}});
+    }
     actions.append({QStringLiteral("nvidia-install-open"), {}});
     actions.append({QStringLiteral("nvidia-build-akmods"), {}});
     actions.append(buildSessionSpecificPrivilegedActions(sessionType));
 
-    const QString detectedSessionMessage =
-        NvidiaInstaller::tr("Detected %1 session via %2.")
-            .arg(sessionType == QStringLiteral("wayland")
-                     ? NvidiaInstaller::tr("Wayland")
-                     : sessionType,
-                 sessionInfo.source.isEmpty()
-                     ? NvidiaInstaller::tr("session probe")
-                     : sessionInfo.source);
-    emitProgressAsync(guard, detectedSessionMessage);
-
-    auto result = runner.runPrivilegedActionBatch(actions, runOptions);
-    if (!result.success()) {
-      const QString error =
-          commandCanceled(result)
-              ? NvidiaInstaller::tr("Operation canceled by user.")
-              : NvidiaInstaller::tr(
-                    "NVIDIA Open Kernel Modules installation failed: ") +
-                    commandError(result, NvidiaInstaller::tr("unknown error"));
-      QMetaObject::invokeMethod(
-          guard,
-          [guard, error]() {
-            if (guard) {
-              emit guard->installFinished(false, error);
-            }
-          },
-          Qt::QueuedConnection);
-      return;
-    }
+    const auto txResult = guard->m_transaction->executeTransaction(
+        RoControl::DriverTransactionManager::Operation::InstallOpenSource,
+        QString(), actions, guard->m_cancelRequested,
+        [guard](const QString &line) { emitProgressAsync(guard, line); }, true);
 
     QMetaObject::invokeMethod(
         guard,
-        [guard]() {
+        [guard, txResult]() {
           if (guard) {
-            emit guard->installFinished(
-                true, NvidiaInstaller::tr(
-                          "NVIDIA Open Kernel Modules were prepared "
-                          "successfully. Please restart the system."));
+            emit guard->installFinished(txResult.success, txResult.message);
           }
         },
         Qt::QueuedConnection);
@@ -471,42 +270,31 @@ void NvidiaInstaller::installOpenSource() {
 }
 
 void NvidiaInstaller::remove() {
-  const QString architectureSupportMessage =
-      CapabilityProbe::roAsdNvidiaDriverFlowSupportMessage();
-  if (!architectureSupportMessage.isEmpty()) {
-    emit removeFinished(false, architectureSupportMessage);
+  if (m_busy || (m_transaction && m_transaction->active())) {
+    emit removeFinished(false,
+                        tr("Another driver operation is already running."));
     return;
   }
 
   QPointer<NvidiaInstaller> guard(this);
   runAsyncTask([guard]() {
-    if (!guard) {
+    if (!guard || !guard->m_transaction) {
       return;
     }
 
-    CommandRunner runner;
-    attachRunnerLogging(runner, guard);
-    CommandRunner::RunOptions runOptions;
-    runOptions.cancelRequested = guard->m_cancelRequested;
+    QList<CommandRunner::PrivilegedAction> actions;
+    actions.append({QStringLiteral("nvidia-remove-driver"), {}});
 
-    emitProgressAsync(guard,
-                      NvidiaInstaller::tr("Removing the NVIDIA driver..."));
+    const auto txResult = guard->m_transaction->executeTransaction(
+        RoControl::DriverTransactionManager::Operation::RemoveDriver, QString(),
+        actions, guard->m_cancelRequested,
+        [guard](const QString &line) { emitProgressAsync(guard, line); }, true);
 
-    const auto result = runner.runPrivilegedAction(
-        QStringLiteral("nvidia-remove-driver"), {}, runOptions);
-
-    const bool success = result.success();
-    const QString message =
-        success ? NvidiaInstaller::tr("Driver removed successfully.")
-                : (commandCanceled(result)
-                       ? NvidiaInstaller::tr("Operation canceled by user.")
-                       : NvidiaInstaller::tr("Removal failed: ") +
-                             result.stderr.trimmed());
     QMetaObject::invokeMethod(
         guard,
-        [guard, success, message]() {
+        [guard, txResult]() {
           if (guard) {
-            emit guard->removeFinished(success, message);
+            emit guard->removeFinished(txResult.success, txResult.message);
           }
         },
         Qt::QueuedConnection);
@@ -514,56 +302,31 @@ void NvidiaInstaller::remove() {
 }
 
 void NvidiaInstaller::deepClean() {
-  const QString architectureSupportMessage =
-      CapabilityProbe::roAsdNvidiaDriverFlowSupportMessage();
-  if (!architectureSupportMessage.isEmpty()) {
-    emit removeFinished(false, architectureSupportMessage);
+  if (m_busy || (m_transaction && m_transaction->active())) {
+    emit removeFinished(false,
+                        tr("Another driver operation is already running."));
     return;
   }
 
   QPointer<NvidiaInstaller> guard(this);
   runAsyncTask([guard]() {
-    if (!guard) {
+    if (!guard || !guard->m_transaction) {
       return;
     }
 
-    CommandRunner runner;
-    attachRunnerLogging(runner, guard);
-    CommandRunner::RunOptions runOptions;
-    runOptions.cancelRequested = guard->m_cancelRequested;
+    QList<CommandRunner::PrivilegedAction> actions;
+    actions.append({QStringLiteral("nvidia-deep-clean"), {}});
 
-    emitProgressAsync(
-        guard, NvidiaInstaller::tr("Cleaning legacy driver leftovers..."));
-
-    const auto cleanResult = runner.runPrivilegedAction(
-        QStringLiteral("nvidia-deep-clean"), {}, runOptions);
-
-    if (!cleanResult.success()) {
-      const QString error =
-          commandCanceled(cleanResult)
-              ? NvidiaInstaller::tr("Operation canceled by user.")
-              : NvidiaInstaller::tr("Deep clean failed: ") +
-                    commandError(cleanResult,
-                                 NvidiaInstaller::tr("unknown error"));
-      QMetaObject::invokeMethod(
-          guard,
-          [guard, error]() {
-            if (guard) {
-              emit guard->removeFinished(false, error);
-            }
-          },
-          Qt::QueuedConnection);
-      return;
-    }
+    const auto txResult = guard->m_transaction->executeTransaction(
+        RoControl::DriverTransactionManager::Operation::DeepClean, QString(),
+        actions, guard->m_cancelRequested,
+        [guard](const QString &line) { emitProgressAsync(guard, line); }, true);
 
     QMetaObject::invokeMethod(
         guard,
-        [guard]() {
+        [guard, txResult]() {
           if (guard) {
-            emit guard->progressMessage(
-                NvidiaInstaller::tr("Deep clean completed."));
-            emit guard->removeFinished(
-                true, NvidiaInstaller::tr("Legacy NVIDIA cleanup completed."));
+            emit guard->removeFinished(txResult.success, txResult.message);
           }
         },
         Qt::QueuedConnection);
@@ -571,64 +334,65 @@ void NvidiaInstaller::deepClean() {
 }
 
 void NvidiaInstaller::rebuildKernelModules() {
-  const QString architectureSupportMessage =
-      CapabilityProbe::roAsdNvidiaDriverFlowSupportMessage();
-  if (!architectureSupportMessage.isEmpty()) {
-    emit installFinished(false, architectureSupportMessage);
+  if (m_busy || (m_transaction && m_transaction->active())) {
+    emit installFinished(false,
+                         tr("Another driver operation is already running."));
     return;
   }
 
   QPointer<NvidiaInstaller> guard(this);
   runAsyncTask([guard]() {
-    if (!guard) {
+    if (!guard || !guard->m_transaction) {
       return;
     }
-
-    CommandRunner runner;
-    attachRunnerLogging(runner, guard);
-    CommandRunner::RunOptions runOptions;
-    runOptions.timeoutMs = 180000;
-    runOptions.cancelRequested = guard->m_cancelRequested;
-
-    emitProgressAsync(guard,
-                      NvidiaInstaller::tr(
-                          "Rebuilding NVIDIA kernel modules and initramfs..."));
 
     QList<CommandRunner::PrivilegedAction> actions;
     actions.append(
         {QStringLiteral("nvidia-build-akmods"), {QStringLiteral("--rebuild")}});
     actions.append({QStringLiteral("nvidia-rebuild-initramfs"), {}});
 
-    const auto batchResult =
-        runner.runPrivilegedActionBatch(actions, runOptions);
-    if (!batchResult.success()) {
-      const QString error =
-          commandCanceled(batchResult)
-              ? NvidiaInstaller::tr("Kernel module rebuild canceled by user.")
-              : NvidiaInstaller::tr("Kernel module rebuild failed: ") +
-                    batchResult.stderr.trimmed();
-      QMetaObject::invokeMethod(
-          guard,
-          [guard, error]() {
-            if (guard) {
-              emit guard->installFinished(false, error);
-            }
-          },
-          Qt::QueuedConnection);
-      return;
-    }
+    const auto txResult = guard->m_transaction->executeTransaction(
+        RoControl::DriverTransactionManager::Operation::RebuildKernelModules,
+        QString(), actions, guard->m_cancelRequested,
+        [guard](const QString &line) { emitProgressAsync(guard, line); }, true,
+        180000);
 
     QMetaObject::invokeMethod(
         guard,
-        [guard]() {
+        [guard, txResult]() {
           if (guard) {
-            emit guard->progressMessage(NvidiaInstaller::tr(
-                "Kernel modules and initramfs rebuilt successfully."));
-            emit guard->installFinished(
-                true, NvidiaInstaller::tr(
-                          "NVIDIA kernel modules rebuilt successfully."));
+            emit guard->installFinished(txResult.success, txResult.message);
           }
         },
         Qt::QueuedConnection);
   });
+}
+
+void NvidiaInstaller::retryLastOperation(bool agreementAccepted) {
+  if (!m_transaction) {
+    return;
+  }
+
+  using Op = RoControl::DriverTransactionManager::Operation;
+  const Op nextOp = m_transaction->recommendedRetryOperation();
+  switch (nextOp) {
+  case Op::InstallProprietary:
+    installProprietary(agreementAccepted);
+    break;
+  case Op::InstallOpenSource:
+    installOpenSource();
+    break;
+  case Op::RemoveDriver:
+    remove();
+    break;
+  case Op::DeepClean:
+    deepClean();
+    break;
+  case Op::RebuildKernelModules:
+    rebuildKernelModules();
+    break;
+  default:
+    emit progressMessage(tr("No retryable installer operation is recorded."));
+    break;
+  }
 }

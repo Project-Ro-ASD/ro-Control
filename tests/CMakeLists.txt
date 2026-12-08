@@ -47,6 +47,20 @@ target_link_libraries(test_updater PRIVATE
 
 ro_control_register_test(test_updater)
 
+# ─── Driver Transaction & Recovery Tests ────────────────────────────────────
+qt_add_executable(test_driver_transaction
+    test_driver_transaction.cpp
+)
+
+ro_control_configure_test(test_driver_transaction)
+
+target_link_libraries(test_driver_transaction PRIVATE
+    Qt6::Test
+    ro-control-backend
+)
+
+ro_control_register_test(test_driver_transaction)
+
 # ─── Monitor Tests ───────────────────────────────────────────────────────────
 qt_add_executable(test_monitor
     test_monitor.cpp
@@ -207,6 +221,7 @@ target_link_libraries(test_driver_page PRIVATE
     Qt6::Quick
     Qt6::QuickControls2
     Qt6::Test
+    ro-control-backend
 )
 
 ro_control_register_test(test_driver_page)

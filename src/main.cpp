@@ -1492,6 +1492,8 @@ int main(int argc, char *argv[]) {
     trayIcon.show();
   }
 
+  updater.setTransactionManager(installer.transactionManager());
+
   QVariantMap initialProperties;
   initialProperties.insert(QStringLiteral("nvidiaDetector"),
                            QVariant::fromValue(&detector));

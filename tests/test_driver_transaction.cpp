@@ -1,0 +1,678 @@
+#include <QFile>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QTemporaryDir>
+#include <QTest>
+#include <QThread>
+
+#include <atomic>
+#include <condition_variable>
+#include <mutex>
+
+#include "nvidia/drivertransaction.h"
+
+using RoControl::DriverTransactionManager;
+
+namespace {
+
+DriverTransactionManager::SystemSnapshot healthySnapshot(bool installed = false,
+                                                         bool loaded = false) {
+  DriverTransactionManager::SystemSnapshot s;
+  s.fedoraRelease = QStringLiteral("44");
+  s.distroSupported = true;
+  s.gpuFound = true;
+  s.driverPackageInstalled = installed;
+  s.driverLoaded = loaded;
+  s.installedDriverSource =
+      installed ? QStringLiteral("closed-source") : QStringLiteral("none");
+  s.installedDriverVersion =
+      installed ? QStringLiteral("580.126.18") : QString();
+  s.sessionType = QStringLiteral("wayland");
+  s.sessionSource = QStringLiteral("XDG_SESSION_TYPE");
+  s.runningKernel = QStringLiteral("6.14.0-200.fc44.x86_64");
+  s.kernelHeadersInstalled = true;
+  s.dnfAvailable = true;
+  s.rpmAvailable = true;
+  s.packageAvailable = true;
+  s.secureBootKnown = true;
+  s.secureBootEnabled = false;
+  s.rootFreeMiB = 8192;
+  s.bootFreeMiB = 512;
+  s.packageManagerBusy = false;
+  s.bootId = QStringLiteral("boot-id-1111");
+  return s;
+}
+
+QList<CommandRunner::PrivilegedAction> proprietaryInstallActions() {
+  return {
+      {QStringLiteral("nvidia-enable-rpmfusion"), {QStringLiteral("44")}},
+      {QStringLiteral("nvidia-install-proprietary"), {}},
+      {QStringLiteral("nvidia-build-akmods"), {}},
+      {QStringLiteral("nvidia-rebuild-initramfs"), {}},
+      {QStringLiteral("nvidia-install-wayland-support"), {}},
+      {QStringLiteral("nvidia-configure-boot-args"), {}},
+  };
+}
+
+} // namespace
+
+class TestDriverTransaction : public QObject {
+  Q_OBJECT
+
+private slots:
+  void testSuccessfulInstallAndUpdateWithVerification() {
+    QTemporaryDir stateDir;
+    QVERIFY(stateDir.isValid());
+
+    DriverTransactionManager mgr;
+    mgr.setStateDirectory(stateDir.path());
+
+    bool packagesInstalled = false;
+    mgr.setSystemProbe(
+        [&](DriverTransactionManager::Operation, const QString &) {
+          return healthySnapshot(packagesInstalled, false);
+        });
+    mgr.setActionExecutor(
+        [&](const QList<CommandRunner::PrivilegedAction> &acts,
+            const DriverTransactionManager::ExecutionCallbacks &cb) {
+          for (const auto &a : acts) {
+            cb.onErrorLine(QStringLiteral("ro-control-helper: action: ") +
+                           a.action);
+            if (a.action == QStringLiteral("nvidia-install-proprietary")) {
+              packagesInstalled = true;
+            }
+            cb.onErrorLine(QStringLiteral("ro-control-helper: action-done: ") +
+                           a.action);
+          }
+          CommandRunner::Result r;
+          r.exitCode = 0;
+          r.stdout = QStringLiteral("Complete!\n");
+          return r;
+        });
+
+    const auto installRes = mgr.executeTransaction(
+        DriverTransactionManager::Operation::InstallProprietary, QString(),
+        proprietaryInstallActions(), std::make_shared<std::atomic_bool>(false),
+        {}, true);
+
+    QVERIFY(installRes.success);
+    QVERIFY(installRes.rebootRequired);
+    QCOMPARE(installRes.finalStage,
+             DriverTransactionManager::Stage::CompletedRebootRequired);
+    QCOMPARE(mgr.stage(),
+             DriverTransactionManager::Stage::CompletedRebootRequired);
+    QVERIFY(mgr.rebootRequired());
+    QVERIFY(!mgr.partialState());
+    QVERIFY(mgr.completedStageIds().contains(QStringLiteral("preflight")));
+    QVERIFY(mgr.completedStageIds().contains(
+        QStringLiteral("package_transaction")));
+    QVERIFY(mgr.completedStageIds().contains(
+        QStringLiteral("kernel_module_build")));
+    QVERIFY(
+        mgr.completedStageIds().contains(QStringLiteral("initramfs_rebuild")));
+    QVERIFY(
+        mgr.completedStageIds().contains(QStringLiteral("post_verification")));
+    QCOMPARE(mgr.progressPercent(), 100);
+
+    // Update transaction succeeds and verifies.
+    QList<CommandRunner::PrivilegedAction> updateActions = {
+        {QStringLiteral("nvidia-update-driver"),
+         {QStringLiteral("distro-sync"), QStringLiteral("akmod-nvidia"),
+          QStringLiteral("3:580.126.18-1.fc44")}},
+        {QStringLiteral("nvidia-build-akmods"), {}},
+        {QStringLiteral("nvidia-rebuild-initramfs"), {}},
+        {QStringLiteral("nvidia-install-wayland-support"), {}},
+        {QStringLiteral("nvidia-configure-boot-args"), {}},
+    };
+    const auto updateRes = mgr.executeTransaction(
+        DriverTransactionManager::Operation::UpdateDriver,
+        QStringLiteral("3:580.126.18-1.fc44"), updateActions,
+        std::make_shared<std::atomic_bool>(false), {}, true);
+    QVERIFY(updateRes.success);
+    QVERIFY(updateRes.rebootRequired);
+    QCOMPARE(mgr.operation(),
+             DriverTransactionManager::Operation::UpdateDriver);
+
+    // Post-verification failure: helper returns 0, but packages not detected.
+    packagesInstalled = false;
+    mgr.setActionExecutor(
+        [](const QList<CommandRunner::PrivilegedAction> &acts,
+           const DriverTransactionManager::ExecutionCallbacks &cb) {
+          for (const auto &a : acts) {
+            cb.onErrorLine(QStringLiteral("ro-control-helper: action: ") +
+                           a.action);
+            cb.onErrorLine(QStringLiteral("ro-control-helper: action-done: ") +
+                           a.action);
+          }
+          CommandRunner::Result r;
+          r.exitCode = 0;
+          return r;
+        });
+    const auto verifyFail = mgr.executeTransaction(
+        DriverTransactionManager::Operation::InstallProprietary, QString(),
+        proprietaryInstallActions(), std::make_shared<std::atomic_bool>(false),
+        {}, true);
+    QVERIFY(!verifyFail.success);
+    QCOMPARE(verifyFail.errorCategory,
+             DriverTransactionManager::ErrorCategory::VerificationFailed);
+    QCOMPARE(mgr.stage(), DriverTransactionManager::Stage::PartialFailure);
+    QVERIFY(!mgr.rebootRequired());
+  }
+
+  void testPreflightChecksCatchAllRequirements() {
+    DriverTransactionManager mgr;
+    QString reason;
+
+    // 1. Unsupported distro
+    auto s = healthySnapshot();
+    s.distroSupported = false;
+    mgr.evaluatePreflight(
+        DriverTransactionManager::Operation::InstallProprietary, s, true,
+        &reason);
+    QVERIFY(!reason.isEmpty());
+
+    // 2. Missing GPU
+    s = healthySnapshot();
+    s.gpuFound = false;
+    mgr.evaluatePreflight(
+        DriverTransactionManager::Operation::InstallProprietary, s, true,
+        &reason);
+    QVERIFY(!reason.isEmpty());
+
+    // 3. Missing Wayland
+    s = healthySnapshot();
+    s.sessionType = QStringLiteral("x11");
+    mgr.evaluatePreflight(
+        DriverTransactionManager::Operation::InstallProprietary, s, true,
+        &reason);
+    QVERIFY(!reason.isEmpty());
+
+    // 4. License not accepted
+    s = healthySnapshot();
+    mgr.evaluatePreflight(
+        DriverTransactionManager::Operation::InstallProprietary, s, false,
+        &reason);
+    QVERIFY(!reason.isEmpty());
+
+    // 5. Missing kernel headers
+    s = healthySnapshot();
+    s.kernelHeadersInstalled = false;
+    mgr.evaluatePreflight(
+        DriverTransactionManager::Operation::InstallProprietary, s, true,
+        &reason);
+    QVERIFY(!reason.isEmpty());
+
+    // 6. Insufficient disk space on /
+    s = healthySnapshot();
+    s.rootFreeMiB = 256;
+    mgr.evaluatePreflight(
+        DriverTransactionManager::Operation::InstallProprietary, s, true,
+        &reason);
+    QVERIFY(!reason.isEmpty());
+
+    // 7. Insufficient disk space on /boot
+    s = healthySnapshot();
+    s.bootFreeMiB = 32;
+    mgr.evaluatePreflight(
+        DriverTransactionManager::Operation::InstallProprietary, s, true,
+        &reason);
+    QVERIFY(!reason.isEmpty());
+
+    // 8. Ongoing package operation
+    s = healthySnapshot();
+    s.packageManagerBusy = true;
+    mgr.evaluatePreflight(
+        DriverTransactionManager::Operation::InstallProprietary, s, true,
+        &reason);
+    QVERIFY(!reason.isEmpty());
+
+    // 9. Secure Boot enabled produces advisory warning, not a hard block
+    s = healthySnapshot();
+    s.secureBootEnabled = true;
+    const auto checks = mgr.evaluatePreflight(
+        DriverTransactionManager::Operation::InstallProprietary, s, true,
+        &reason);
+    QVERIFY(reason.isEmpty());
+    bool foundSbWarning = false;
+    for (const auto &c : checks) {
+      if (c.id == QStringLiteral("secure_boot") && c.warning) {
+        foundSbWarning = true;
+      }
+    }
+    QVERIFY(foundSbWarning);
+  }
+
+  void testFailedPackageTransaction() {
+    QTemporaryDir stateDir;
+    QVERIFY(stateDir.isValid());
+
+    DriverTransactionManager mgr;
+    mgr.setStateDirectory(stateDir.path());
+    mgr.setSystemProbe(
+        [](DriverTransactionManager::Operation, const QString &) {
+          return healthySnapshot(false, false);
+        });
+    mgr.setActionExecutor([](const QList<CommandRunner::PrivilegedAction> &,
+                             const DriverTransactionManager::ExecutionCallbacks
+                                 &cb) {
+      cb.onErrorLine(
+          QStringLiteral("ro-control-helper: action: nvidia-enable-rpmfusion"));
+      cb.onErrorLine(QStringLiteral(
+          "ro-control-helper: action-done: nvidia-enable-rpmfusion"));
+      cb.onErrorLine(QStringLiteral(
+          "ro-control-helper: action: nvidia-install-proprietary"));
+      cb.onErrorLine(QStringLiteral(
+          "ro-control-helper: action-failed: nvidia-install-proprietary 1"));
+      CommandRunner::Result r;
+      r.exitCode = 1;
+      r.stderr = QStringLiteral("Error: Unable to find a match: akmod-nvidia");
+      return r;
+    });
+
+    const auto res = mgr.executeTransaction(
+        DriverTransactionManager::Operation::InstallProprietary, QString(),
+        proprietaryInstallActions(), std::make_shared<std::atomic_bool>(false),
+        {}, true);
+
+    QVERIFY(!res.success);
+    QCOMPARE(res.errorCategory,
+             DriverTransactionManager::ErrorCategory::PackageTransactionFailed);
+    QCOMPARE(mgr.failedStageId(), QStringLiteral("package_transaction"));
+    QVERIFY(
+        mgr.completedStageIds().contains(QStringLiteral("repository_setup")));
+    QVERIFY(!mgr.completedStageIds().contains(
+        QStringLiteral("package_transaction")));
+    QVERIFY(!mgr.safeRollbackAvailable());
+    QVERIFY(!mgr.rollbackNotice().isEmpty());
+    QVERIFY(mgr.canRetry());
+
+    bool hasRetry = false;
+    bool hasDeepClean = false;
+    for (const QVariant &v : mgr.recoveryOptions()) {
+      const QVariantMap m = v.toMap();
+      if (m.value(QStringLiteral("id")).toString() == QStringLiteral("retry")) {
+        hasRetry = true;
+        QVERIFY(m.value(QStringLiteral("requiresConfirmation")).toBool());
+      }
+      if (m.value(QStringLiteral("id")).toString() ==
+          QStringLiteral("deep_clean")) {
+        hasDeepClean = true;
+        QVERIFY(m.value(QStringLiteral("requiresConfirmation")).toBool());
+      }
+    }
+    QVERIFY(hasRetry);
+    QVERIFY(hasDeepClean);
+  }
+
+  void testFailedKernelModuleBuildProducesPartialStateAndSmartRetry() {
+    QTemporaryDir stateDir;
+    QVERIFY(stateDir.isValid());
+
+    DriverTransactionManager mgr;
+    mgr.setStateDirectory(stateDir.path());
+
+    bool packagesInstalled = false;
+    mgr.setSystemProbe(
+        [&](DriverTransactionManager::Operation, const QString &) {
+          return healthySnapshot(packagesInstalled, false);
+        });
+    mgr.setActionExecutor(
+        [&](const QList<CommandRunner::PrivilegedAction> &,
+            const DriverTransactionManager::ExecutionCallbacks &cb) {
+          cb.onErrorLine(QStringLiteral(
+              "ro-control-helper: action: nvidia-enable-rpmfusion"));
+          cb.onErrorLine(QStringLiteral(
+              "ro-control-helper: action-done: nvidia-enable-rpmfusion"));
+          cb.onErrorLine(QStringLiteral(
+              "ro-control-helper: action: nvidia-install-proprietary"));
+          packagesInstalled = true;
+          cb.onErrorLine(QStringLiteral(
+              "ro-control-helper: action-done: nvidia-install-proprietary"));
+          cb.onErrorLine(
+              QStringLiteral("ro-control-helper: action: nvidia-build-akmods"));
+          cb.onErrorLine(QStringLiteral(
+              "ro-control-helper: action-failed: nvidia-build-akmods 1"));
+          CommandRunner::Result r;
+          r.exitCode = 1;
+          r.stderr = QStringLiteral("akmodsbuild failed for kernel");
+          return r;
+        });
+
+    const auto failRes = mgr.executeTransaction(
+        DriverTransactionManager::Operation::InstallProprietary, QString(),
+        proprietaryInstallActions(), std::make_shared<std::atomic_bool>(false),
+        {}, true);
+
+    QVERIFY(!failRes.success);
+    QVERIFY(failRes.partialFailure);
+    QCOMPARE(mgr.stage(), DriverTransactionManager::Stage::PartialFailure);
+    QCOMPARE(failRes.errorCategory,
+             DriverTransactionManager::ErrorCategory::KernelModuleBuildFailed);
+    QCOMPARE(mgr.failedStageId(), QStringLiteral("kernel_module_build"));
+    QVERIFY(mgr.completedStageIds().contains(
+        QStringLiteral("package_transaction")));
+    QVERIFY(!mgr.safeRollbackAvailable());
+    QVERIFY(mgr.shouldResumeFromKernelRebuild());
+    QCOMPARE(mgr.recommendedRetryOperation(),
+             DriverTransactionManager::Operation::RebuildKernelModules);
+
+    bool hasRebuild = false;
+    for (const QVariant &v : mgr.recoveryOptions()) {
+      const QVariantMap m = v.toMap();
+      if (m.value(QStringLiteral("id")).toString() ==
+          QStringLiteral("rebuild_kernel_modules")) {
+        hasRebuild = true;
+        QVERIFY(m.value(QStringLiteral("recommended")).toBool());
+        QVERIFY(m.value(QStringLiteral("requiresConfirmation")).toBool());
+      }
+    }
+    QVERIFY(hasRebuild);
+
+    // Safe retry resumes with RebuildKernelModules instead of reinstalling.
+    mgr.setActionExecutor(
+        [](const QList<CommandRunner::PrivilegedAction> &acts,
+           const DriverTransactionManager::ExecutionCallbacks &cb) {
+          for (const auto &a : acts) {
+            cb.onErrorLine(QStringLiteral("ro-control-helper: action: ") +
+                           a.action);
+            cb.onErrorLine(QStringLiteral("ro-control-helper: action-done: ") +
+                           a.action);
+          }
+          CommandRunner::Result r;
+          r.exitCode = 0;
+          return r;
+        });
+    const QList<CommandRunner::PrivilegedAction> rebuildActions = {
+        {QStringLiteral("nvidia-build-akmods"), {QStringLiteral("--rebuild")}},
+        {QStringLiteral("nvidia-rebuild-initramfs"), {}},
+    };
+    const auto retryRes = mgr.executeTransaction(
+        mgr.recommendedRetryOperation(), QString(), rebuildActions,
+        std::make_shared<std::atomic_bool>(false), {}, true);
+    QVERIFY(retryRes.success);
+    QVERIFY(retryRes.rebootRequired);
+    QCOMPARE(mgr.stage(),
+             DriverTransactionManager::Stage::CompletedRebootRequired);
+    QVERIFY(!mgr.partialState());
+  }
+
+  void testFailedInitramfsProducesPartialState() {
+    QTemporaryDir stateDir;
+    QVERIFY(stateDir.isValid());
+
+    DriverTransactionManager mgr;
+    mgr.setStateDirectory(stateDir.path());
+    mgr.setSystemProbe(
+        [](DriverTransactionManager::Operation, const QString &) {
+          return healthySnapshot(true, false);
+        });
+    mgr.setActionExecutor(
+        [](const QList<CommandRunner::PrivilegedAction> &,
+           const DriverTransactionManager::ExecutionCallbacks &cb) {
+          cb.onErrorLine(QStringLiteral(
+              "ro-control-helper: action: nvidia-install-proprietary"));
+          cb.onErrorLine(QStringLiteral(
+              "ro-control-helper: action-done: nvidia-install-proprietary"));
+          cb.onErrorLine(
+              QStringLiteral("ro-control-helper: action: nvidia-build-akmods"));
+          cb.onErrorLine(QStringLiteral(
+              "ro-control-helper: action-done: nvidia-build-akmods"));
+          cb.onErrorLine(QStringLiteral(
+              "ro-control-helper: action: nvidia-rebuild-initramfs"));
+          cb.onErrorLine(QStringLiteral(
+              "ro-control-helper: action-failed: nvidia-rebuild-initramfs 1"));
+          CommandRunner::Result r;
+          r.exitCode = 1;
+          r.stderr = QStringLiteral("dracut: No space left on device");
+          return r;
+        });
+
+    const auto res = mgr.executeTransaction(
+        DriverTransactionManager::Operation::InstallProprietary, QString(),
+        proprietaryInstallActions(), std::make_shared<std::atomic_bool>(false),
+        {}, true);
+    QVERIFY(!res.success);
+    QVERIFY(res.partialFailure);
+    QCOMPARE(res.errorCategory,
+             DriverTransactionManager::ErrorCategory::InitramfsFailed);
+    QCOMPARE(mgr.failedStageId(), QStringLiteral("initramfs_rebuild"));
+    QVERIFY(mgr.shouldResumeFromKernelRebuild());
+  }
+
+  void testAuthorizationDeniedAndCanceled() {
+    QTemporaryDir stateDir;
+    QVERIFY(stateDir.isValid());
+
+    DriverTransactionManager mgr;
+    mgr.setStateDirectory(stateDir.path());
+    mgr.setSystemProbe(
+        [](DriverTransactionManager::Operation, const QString &) {
+          return healthySnapshot(false, false);
+        });
+
+    // Denied
+    mgr.setActionExecutor(
+        [](const QList<CommandRunner::PrivilegedAction> &,
+           const DriverTransactionManager::ExecutionCallbacks &) {
+          CommandRunner::Result r;
+          r.exitCode = 127;
+          r.stderr = QStringLiteral(
+              "Error executing command as another user: Not authorized");
+          return r;
+        });
+    const auto deniedRes = mgr.executeTransaction(
+        DriverTransactionManager::Operation::InstallProprietary, QString(),
+        proprietaryInstallActions(), std::make_shared<std::atomic_bool>(false),
+        {}, true);
+    QVERIFY(!deniedRes.success);
+    QVERIFY(!deniedRes.partialFailure);
+    QCOMPARE(deniedRes.errorCategory,
+             DriverTransactionManager::ErrorCategory::AuthorizationDenied);
+    QCOMPARE(mgr.failedStageId(), QStringLiteral("authorization"));
+
+    // Canceled / dismissed
+    mgr.setActionExecutor(
+        [](const QList<CommandRunner::PrivilegedAction> &,
+           const DriverTransactionManager::ExecutionCallbacks &) {
+          CommandRunner::Result r;
+          r.exitCode = 126;
+          r.stderr = QStringLiteral(
+              "Error executing command as another user: Request dismissed");
+          return r;
+        });
+    const auto canceledRes = mgr.executeTransaction(
+        DriverTransactionManager::Operation::InstallProprietary, QString(),
+        proprietaryInstallActions(), std::make_shared<std::atomic_bool>(false),
+        {}, true);
+    QVERIFY(!canceledRes.success);
+    QVERIFY(!canceledRes.partialFailure);
+    QCOMPARE(canceledRes.errorCategory,
+             DriverTransactionManager::ErrorCategory::AuthorizationCanceled);
+    QCOMPARE(mgr.stage(), DriverTransactionManager::Stage::Canceled);
+  }
+
+  void testPersistenceAndPostRebootReconciliation() {
+    QTemporaryDir stateDir;
+    QVERIFY(stateDir.isValid());
+
+    // 1. Complete an install (CompletedRebootRequired with bootId =
+    // boot-id-1111)
+    {
+      DriverTransactionManager mgr;
+      mgr.setStateDirectory(stateDir.path());
+      bool installed = false;
+      mgr.setSystemProbe(
+          [&](DriverTransactionManager::Operation, const QString &) {
+            return healthySnapshot(installed, false);
+          });
+      mgr.setActionExecutor(
+          [&](const QList<CommandRunner::PrivilegedAction> &acts,
+              const DriverTransactionManager::ExecutionCallbacks &cb) {
+            for (const auto &a : acts) {
+              cb.onErrorLine(QStringLiteral("ro-control-helper: action: ") +
+                             a.action);
+              if (a.action == QStringLiteral("nvidia-install-proprietary")) {
+                installed = true;
+              }
+              cb.onErrorLine(
+                  QStringLiteral("ro-control-helper: action-done: ") +
+                  a.action);
+            }
+            CommandRunner::Result r;
+            r.exitCode = 0;
+            return r;
+          });
+      const auto res = mgr.executeTransaction(
+          DriverTransactionManager::Operation::InstallProprietary, QString(),
+          proprietaryInstallActions(),
+          std::make_shared<std::atomic_bool>(false), {}, true);
+      QVERIFY(res.success);
+      QVERIFY(res.rebootRequired);
+    }
+
+    // 2. Reload after reboot where driver IS loaded -> transitions to Completed
+    {
+      DriverTransactionManager reloaded;
+      reloaded.setStateDirectory(stateDir.path());
+      QCOMPARE(reloaded.stage(),
+               DriverTransactionManager::Stage::CompletedRebootRequired);
+
+      reloaded.setSystemProbe(
+          [](DriverTransactionManager::Operation, const QString &) {
+            auto s = healthySnapshot(true, true);
+            s.bootId = QStringLiteral("boot-id-2222");
+            return s;
+          });
+      reloaded.reconcileWithSystem();
+      QCOMPARE(reloaded.stage(), DriverTransactionManager::Stage::Completed);
+      QVERIFY(!reloaded.rebootRequired());
+    }
+
+    // 3. Reload after reboot where driver is installed but NOT loaded (e.g.
+    // Secure Boot MOK) -> transitions to PartialFailure with recovery options
+    {
+      DriverTransactionManager mgr;
+      mgr.setStateDirectory(stateDir.path());
+      mgr.setSystemProbe(
+          [](DriverTransactionManager::Operation, const QString &) {
+            return healthySnapshot(true, false);
+          });
+      mgr.setActionExecutor(
+          [](const QList<CommandRunner::PrivilegedAction> &,
+             const DriverTransactionManager::ExecutionCallbacks &) {
+            CommandRunner::Result r;
+            r.exitCode = 0;
+            return r;
+          });
+      QVERIFY(mgr.executeTransaction(
+                     DriverTransactionManager::Operation::RebuildKernelModules,
+                     QString(),
+                     {{QStringLiteral("nvidia-build-akmods"),
+                       {QStringLiteral("--rebuild")}},
+                      {QStringLiteral("nvidia-rebuild-initramfs"), {}}},
+                     std::make_shared<std::atomic_bool>(false), {}, true)
+                  .success);
+
+      DriverTransactionManager afterReboot;
+      afterReboot.setStateDirectory(stateDir.path());
+      afterReboot.setSystemProbe(
+          [](DriverTransactionManager::Operation, const QString &) {
+            auto s = healthySnapshot(true, false);
+            s.bootId = QStringLiteral("boot-id-3333");
+            s.secureBootEnabled = true;
+            return s;
+          });
+      afterReboot.reconcileWithSystem();
+      QCOMPARE(afterReboot.stage(),
+               DriverTransactionManager::Stage::PartialFailure);
+      QVERIFY(afterReboot.partialState());
+      QVERIFY(
+          afterReboot.errorMessage().contains(QStringLiteral("Secure Boot")));
+    }
+  }
+
+  void testConcurrentOperationBlocked() {
+    QTemporaryDir stateDir;
+    QVERIFY(stateDir.isValid());
+
+    DriverTransactionManager mgr;
+    mgr.setStateDirectory(stateDir.path());
+    mgr.setSystemProbe(
+        [](DriverTransactionManager::Operation, const QString &) {
+          return healthySnapshot(true, false);
+        });
+
+    std::mutex mu;
+    std::condition_variable cv;
+    bool inExecutor = false;
+    bool releaseExecutor = false;
+
+    mgr.setActionExecutor(
+        [&](const QList<CommandRunner::PrivilegedAction> &,
+            const DriverTransactionManager::ExecutionCallbacks &) {
+          {
+            std::lock_guard<std::mutex> lk(mu);
+            inExecutor = true;
+          }
+          cv.notify_all();
+
+          std::unique_lock<std::mutex> lk(mu);
+          cv.wait(lk, [&]() { return releaseExecutor; });
+
+          CommandRunner::Result r;
+          r.exitCode = 0;
+          return r;
+        });
+
+    DriverTransactionManager::TransactionResult firstResult;
+    QThread *worker = QThread::create([&]() {
+      firstResult = mgr.executeTransaction(
+          DriverTransactionManager::Operation::RebuildKernelModules, QString(),
+          {{QStringLiteral("nvidia-build-akmods"),
+            {QStringLiteral("--rebuild")}}},
+          std::make_shared<std::atomic_bool>(false), {}, true);
+    });
+    worker->start();
+
+    {
+      std::unique_lock<std::mutex> lk(mu);
+      QVERIFY(cv.wait_for(lk, std::chrono::seconds(3),
+                          [&]() { return inExecutor; }));
+    }
+
+    // 1. Same manager rejects concurrent transaction.
+    const auto secondRes = mgr.executeTransaction(
+        DriverTransactionManager::Operation::DeepClean, QString(),
+        {{QStringLiteral("nvidia-deep-clean"), {}}},
+        std::make_shared<std::atomic_bool>(false), {}, true);
+    QVERIFY(!secondRes.success);
+    QCOMPARE(secondRes.errorCategory,
+             DriverTransactionManager::ErrorCategory::ConcurrencyBlocked);
+    QVERIFY(mgr.active());
+
+    // 2. Separate manager sharing state directory is blocked by lockfile.
+    DriverTransactionManager otherInstance;
+    otherInstance.setStateDirectory(stateDir.path());
+    const auto crossInstanceRes = otherInstance.executeTransaction(
+        DriverTransactionManager::Operation::DeepClean, QString(),
+        {{QStringLiteral("nvidia-deep-clean"), {}}},
+        std::make_shared<std::atomic_bool>(false), {}, true);
+    QVERIFY(!crossInstanceRes.success);
+    QCOMPARE(crossInstanceRes.errorCategory,
+             DriverTransactionManager::ErrorCategory::ConcurrencyBlocked);
+
+    {
+      std::lock_guard<std::mutex> lk(mu);
+      releaseExecutor = true;
+    }
+    cv.notify_all();
+    QVERIFY(worker->wait(3000));
+    delete worker;
+
+    QVERIFY(firstResult.success);
+    QVERIFY(!mgr.active());
+  }
+};
+
+QTEST_MAIN(TestDriverTransaction)
+#include "test_driver_transaction.moc"

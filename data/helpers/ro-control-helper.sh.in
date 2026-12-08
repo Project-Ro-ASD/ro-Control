@@ -188,6 +188,11 @@ exec_with_signal_forward() {
   fi
   child_pid=""
   trap - INT TERM
+  if [ "${status}" -eq 0 ]; then
+    echo "ro-control-helper: action-done: ${action_label}" >&2
+  else
+    echo "ro-control-helper: action-failed: ${action_label} ${status}" >&2
+  fi
   return "${status}"
 }
 
@@ -259,6 +264,7 @@ EOF
   fi
   mv -f "${tmp_file}" "${conf_file}"
   trap - EXIT INT TERM
+  echo "ro-control-helper: action-done: nvidia-enable-coolbits" >&2
   return 0
 }
 

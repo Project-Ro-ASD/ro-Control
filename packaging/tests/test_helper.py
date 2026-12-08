@@ -70,12 +70,14 @@ class HelperSecurityTests(unittest.TestCase):
         env = dict(self.env, TEST_TOOL_EXIT='42')
         res = self.run_helper('dnf-version', env=env)
         self.assertEqual(res.returncode, 42)
+        self.assertIn('ro-control-helper: action-failed: dnf-version 42', res.stderr)
         self.assertIn('locale=C\n', res.stdout)
         self.assertIn('lc_all=C\n', res.stdout)
         self.assertIn('arg=--version\n', res.stdout)
 
         install = self.run_helper('dnf-install', 'mesa-vulkan-drivers', 'gcc-c++')
         self.assertEqual(install.returncode, 0, install.stderr)
+        self.assertIn('ro-control-helper: action-done: dnf-install', install.stderr)
         self.assertIn('arg=install\narg=-y\narg=--\narg=mesa-vulkan-drivers\narg=gcc-c++\n',
                       install.stdout)
 

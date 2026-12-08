@@ -1,6 +1,7 @@
 #include "updater.h"
 #include "asyncrunner.h"
 #include "detector.h"
+#include "drivertransaction.h"
 #include "system/capabilityprobe.h"
 #include "system/commandrunner.h"
 #include "system/sessionutil.h"
@@ -22,38 +23,6 @@ QStringList floatingDriverPackages() {
       QStringLiteral("nvidia-persistenced"),
       QStringLiteral("nvidia-settings"),
   };
-}
-
-QString commandError(const CommandRunner::Result &result,
-                     const QString &fallback) {
-  const QString stderrText = result.stderr.trimmed();
-  const QString stdoutText = result.stdout.trimmed();
-
-  if (!stderrText.isEmpty()) {
-    return stderrText;
-  }
-
-  if (!stdoutText.isEmpty()) {
-    return stdoutText;
-  }
-
-  return fallback;
-}
-
-bool commandCanceled(const CommandRunner::Result &result) {
-  return result.exitCode == -3;
-}
-
-QString missingNvidiaHardwareMessage() {
-  NvidiaDetector detector;
-  if (detector.hasNvidiaGpu() || detector.isDriverInstalled()) {
-    return {};
-  }
-
-  return NvidiaUpdater::tr(
-      "No NVIDIA GPU or installed NVIDIA driver was detected. In a virtual "
-      "machine, attach or passthrough an NVIDIA GPU before starting driver "
-      "updates.");
 }
 
 QString normalizedTransactionOutput(const CommandRunner::Result &result) {
@@ -310,9 +279,24 @@ UpdateStatusSnapshot collectUpdateStatus() {
 
 } // namespace
 
-NvidiaUpdater::NvidiaUpdater(QObject *parent) : QObject(parent) {
+NvidiaUpdater::NvidiaUpdater(QObject *parent)
+    : QObject(parent),
+      m_transaction(new RoControl::DriverTransactionManager(this)) {
   m_cancelRequested = std::make_shared<std::atomic_bool>(false);
 }
+
+void NvidiaUpdater::setTransactionManager(
+    RoControl::DriverTransactionManager *manager) {
+  if (!manager || m_transaction == manager) {
+    return;
+  }
+  if (m_transaction && m_transaction->parent() == this) {
+    m_transaction->deleteLater();
+  }
+  m_transaction = manager;
+}
+
+QObject *NvidiaUpdater::transaction() const { return m_transaction; }
 
 void NvidiaUpdater::setBusy(bool busy) {
   if (m_busy == busy) {
@@ -519,66 +503,18 @@ void NvidiaUpdater::checkForUpdate() {
 void NvidiaUpdater::applyUpdate() { applyVersion(QString()); }
 
 void NvidiaUpdater::applyVersion(const QString &version) {
+  if (m_busy || (m_transaction && m_transaction->active())) {
+    emit updateFinished(false,
+                        tr("Another driver operation is already running."));
+    return;
+  }
+
   const QString trimmedVersion = version.trimmed();
   const QStringList knownVersions = m_availableVersions;
-  const QString hardwareMessage = missingNvidiaHardwareMessage();
-  if (!hardwareMessage.isEmpty()) {
-    emit updateFinished(false, hardwareMessage);
-    return;
-  }
-
-  const QString architectureSupportMessage =
-      CapabilityProbe::roAsdNvidiaDriverFlowSupportMessage();
-
-  if (!architectureSupportMessage.isEmpty()) {
-    emit updateFinished(false, architectureSupportMessage);
-    return;
-  }
-
   QPointer<NvidiaUpdater> guard(this);
 
   runAsyncTask([guard, trimmedVersion, knownVersions]() {
-    if (!guard) {
-      return;
-    }
-
-    CommandRunner runner;
-    attachRunnerLogging(runner, guard);
-    CommandRunner::RunOptions runOptions;
-    runOptions.cancelRequested = guard->m_cancelRequested;
-
-    if (QStandardPaths::findExecutable(QStringLiteral("dnf")).isEmpty()) {
-      QMetaObject::invokeMethod(
-          guard,
-          [guard]() {
-            if (guard) {
-              emit guard->updateFinished(false,
-                                         NvidiaUpdater::tr("dnf not found."));
-            }
-          },
-          Qt::QueuedConnection);
-      return;
-    }
-
-    NvidiaDetector detector;
-    const QString installedVersion = detector.installedDriverVersion();
-    const SessionUtil::SessionInfo sessionInfo = guard->detectSessionInfo();
-    const QString sessionType = sessionInfo.type.trimmed().toLower();
-    const QString kernelPackageName = guard->detectInstalledKernelPackageName();
-
-    if (sessionType != QStringLiteral("wayland")) {
-      QMetaObject::invokeMethod(
-          guard,
-          [guard]() {
-            if (guard) {
-              emit guard->updateFinished(
-                  false, NvidiaUpdater::tr(
-                             "The active display session could not be detected "
-                             "as Wayland. ro-Control supports Wayland driver "
-                             "setup only."));
-            }
-          },
-          Qt::QueuedConnection);
+    if (!guard || !guard->m_transaction) {
       return;
     }
 
@@ -595,6 +531,11 @@ void NvidiaUpdater::applyVersion(const QString &version) {
           Qt::QueuedConnection);
       return;
     }
+
+    NvidiaDetector detector;
+    const QString installedVersion = detector.installedDriverVersion();
+    const QString sessionType = QStringLiteral("wayland");
+    const QString kernelPackageName = guard->detectInstalledKernelPackageName();
 
     emitProgressAsync(
         guard, trimmedVersion.isEmpty()
@@ -632,23 +573,16 @@ void NvidiaUpdater::applyVersion(const QString &version) {
     actions.append({QStringLiteral("nvidia-build-akmods"), {}});
     actions.append(buildSessionSpecificPrivilegedActions(sessionType));
 
-    const QString detectedSessionMessage =
-        NvidiaUpdater::tr("Detected %1 session via %2.")
-            .arg(sessionType == QStringLiteral("wayland")
-                     ? NvidiaUpdater::tr("Wayland")
-                     : sessionType,
-                 sessionInfo.source.isEmpty()
-                     ? NvidiaUpdater::tr("session probe")
-                     : sessionInfo.source);
-    emitProgressAsync(guard, detectedSessionMessage);
+    const auto op =
+        trimmedVersion.isEmpty()
+            ? RoControl::DriverTransactionManager::Operation::UpdateDriver
+            : RoControl::DriverTransactionManager::Operation::SwitchVersion;
+    const auto txResult = guard->m_transaction->executeTransaction(
+        op, targetVersion, actions, guard->m_cancelRequested,
+        [guard](const QString &line) { emitProgressAsync(guard, line); }, true);
 
-    auto result = runner.runPrivilegedActionBatch(actions, runOptions);
-    if (!result.success()) {
-      const QString error =
-          commandCanceled(result)
-              ? NvidiaUpdater::tr("Operation canceled by user.")
-              : NvidiaUpdater::tr("Update failed: ") +
-                    commandError(result, NvidiaUpdater::tr("unknown error"));
+    if (!txResult.success) {
+      const QString error = txResult.message;
       QMetaObject::invokeMethod(
           guard,
           [guard, error]() {
@@ -660,7 +594,8 @@ void NvidiaUpdater::applyVersion(const QString &version) {
       return;
     }
 
-    if (!guard->transactionChanged(result)) {
+    if (txResult.noChange ||
+        !guard->transactionChanged(txResult.commandResult)) {
       const UpdateStatusSnapshot snapshot = collectUpdateStatus();
       const QString noChangeMessage =
           trimmedVersion.isEmpty()
@@ -695,15 +630,7 @@ void NvidiaUpdater::applyVersion(const QString &version) {
     }
 
     const UpdateStatusSnapshot snapshot = collectUpdateStatus();
-    const QString successMessage =
-        trimmedVersion.isEmpty()
-            ? (installedVersion.isEmpty()
-                   ? NvidiaUpdater::tr("Latest version installed successfully. "
-                                       "Please restart the system.")
-                   : NvidiaUpdater::tr("Driver updated successfully. "
-                                       "Please restart the system."))
-            : NvidiaUpdater::tr("Selected version applied successfully. "
-                                "Please restart the system.");
+    const QString successMessage = txResult.message;
 
     QMetaObject::invokeMethod(
         guard,

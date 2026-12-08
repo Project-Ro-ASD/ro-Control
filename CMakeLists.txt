@@ -105,6 +105,7 @@ endif()
 # ─── Source Files ─────────────────────────────────────────────────────────────
 set(BACKEND_SOURCES
     src/backend/nvidia/detector.cpp
+    src/backend/nvidia/drivertransaction.cpp
     src/backend/nvidia/installer.cpp
     src/backend/nvidia/updater.cpp
     src/backend/nvidia/versionparser.cpp

@@ -8,6 +8,10 @@
 
 class CommandRunner;
 
+namespace RoControl {
+class DriverTransactionManager;
+}
+
 // NvidiaInstaller manages NVIDIA driver install and removal flows via DNF.
 // Privileged operations are routed through polkit-backed helper execution.
 class NvidiaInstaller : public QObject {
@@ -18,9 +22,16 @@ class NvidiaInstaller : public QObject {
   Q_PROPERTY(QString proprietaryAgreementText READ proprietaryAgreementText
                  NOTIFY proprietaryAgreementChanged)
   Q_PROPERTY(bool busy READ busy NOTIFY busyChanged)
+  Q_PROPERTY(QObject *transaction READ transaction CONSTANT)
 
 public:
   explicit NvidiaInstaller(QObject *parent = nullptr);
+
+  void setTransactionManager(RoControl::DriverTransactionManager *manager);
+  RoControl::DriverTransactionManager *transactionManager() const {
+    return m_transaction;
+  }
+  QObject *transaction() const;
 
   bool proprietaryAgreementRequired() const {
     return m_proprietaryAgreementRequired;
@@ -51,6 +62,10 @@ public:
   // Rebuild NVIDIA kernel modules via akmods and dracut.
   Q_INVOKABLE void rebuildKernelModules();
 
+  // Retry the last failed or partial operation safely, respecting completed
+  // stages (only invoked on explicit user confirmation).
+  Q_INVOKABLE void retryLastOperation(bool agreementAccepted = false);
+
   // Best-effort cancellation for the active install or removal flow.
   Q_INVOKABLE void cancelOperation();
 
@@ -74,4 +89,5 @@ private:
   QString m_proprietaryAgreementText;
   bool m_busy = false;
   std::shared_ptr<std::atomic_bool> m_cancelRequested;
+  RoControl::DriverTransactionManager *m_transaction = nullptr;
 };
