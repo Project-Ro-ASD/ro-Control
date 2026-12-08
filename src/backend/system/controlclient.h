@@ -5,8 +5,11 @@
 #include <QElapsedTimer>
 #include <QHash>
 #include <QJsonArray>
+#include <QList>
 #include <QObject>
+#include <QPointer>
 #include <QString>
+#include <functional>
 
 #include "controltypes.h"
 
@@ -49,6 +52,20 @@ public:
   ControlResult setClockOffsets(const QString &deviceId, int coreMhz,
                                 int memMhz);
 
+  // Async non-blocking read-only operations (with TTL caching and request
+  // coalescing so GUI event loops do not block on D-Bus round-trips).
+  using ResultCallback = std::function<void(const ControlResult &)>;
+  void getFanCapabilitiesAsync(const QString &deviceId, QObject *context,
+                               ResultCallback callback);
+  void getFanStatusAsync(const QString &deviceId, QObject *context,
+                         ResultCallback callback);
+  void getPowerStatusAsync(const QString &deviceId, QObject *context,
+                           ResultCallback callback);
+  void callCachedReadAsync(const QString &method, const QString &deviceId,
+                           int timeoutMs, qint64 ttlMs, QObject *context,
+                           ResultCallback callback);
+  int inFlightReadCount() const;
+
   // Audit
   ControlResult getAuditLog(int limit = 50);
 
@@ -84,9 +101,17 @@ private:
   QElapsedTimer m_cacheClock;
   QHash<QString, CachedRead> m_readCache;
 
+  ControlResult parseMethodReply(const QDBusMessage &reply);
   ControlResult callCachedRead(const QString &method, const QString &deviceId,
                                int timeoutMs, qint64 ttlMs);
   void invalidateReadCache(const QString &prefix = QString());
+
+  struct PendingReadCallback {
+    QPointer<QObject> context;
+    bool hasContext = false;
+    ResultCallback callback;
+  };
+  QHash<QString, QList<PendingReadCallback>> m_inFlightReads;
 };
 
 } // namespace RoControl

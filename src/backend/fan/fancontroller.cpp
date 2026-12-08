@@ -1020,9 +1020,11 @@ void FanController::stop() {
 void FanController::refresh() {
   if (m_controlClient) {
     setRequestInFlight(true);
-    const auto res = m_controlClient->getFanStatus(m_primaryDeviceId);
-    setRequestInFlight(false);
-    applyRemoteResult(res);
+    m_controlClient->getFanStatusAsync(
+        m_primaryDeviceId, this, [this](const RoControl::ControlResult &res) {
+          setRequestInFlight(false);
+          applyRemoteResult(res);
+        });
     return;
   }
   detectHardwareCapabilities();

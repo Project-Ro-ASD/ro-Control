@@ -2,6 +2,7 @@
 
 #include "system/capabilityprobe.h"
 #include "system/commandrunner.h"
+#include "system/hardwareprobe.h"
 #include "system/sessionutil.h"
 #include "system/systeminfoprovider.h"
 
@@ -289,32 +290,7 @@ QString NvidiaDetector::detectGpuNameFromProc() {
 }
 
 QString queryLspciMachineReadable() {
-  static QMutex cacheMutex;
-  static QElapsedTimer cacheTimer;
-  static bool cacheValid = false;
-  static QString cachedPath;
-  static QString cachedOutput;
-
-  const QString lspciPath =
-      CommandRunner::resolveProgramPath(QStringLiteral("lspci"));
-  if (lspciPath.isEmpty()) {
-    return {};
-  }
-
-  QMutexLocker locker(&cacheMutex);
-  if (cacheValid && cachedPath == lspciPath && cacheTimer.isValid() &&
-      cacheTimer.elapsed() < 15000) {
-    return cachedOutput;
-  }
-
-  CommandRunner runner;
-  const auto result =
-      runner.run(QStringLiteral("lspci"), {QStringLiteral("-mm")});
-  cachedOutput = result.success() ? result.stdout : QString();
-  cachedPath = lspciPath;
-  cacheTimer.start();
-  cacheValid = true;
-  return cachedOutput;
+  return RoControl::HardwareProbe::queryLspciMachineReadable();
 }
 
 QString NvidiaDetector::detectDisplayAdapterName() const {
@@ -433,41 +409,7 @@ QString NvidiaDetector::detectDriverVersion() const {
       return result.stdout.trimmed();
   }
 
-  const QString modinfoPath =
-      CommandRunner::resolveProgramPath(QStringLiteral("modinfo"));
-  if (modinfoPath.isEmpty()) {
-    return {};
-  }
-
-  static QMutex modinfoMutex;
-  static QElapsedTimer modinfoTimer;
-  static bool modinfoCacheValid = false;
-  static QString cachedModinfoPath;
-  static QString cachedModinfoVersion;
-
-  {
-    QMutexLocker locker(&modinfoMutex);
-    if (modinfoCacheValid && cachedModinfoPath == modinfoPath &&
-        modinfoTimer.isValid() && modinfoTimer.elapsed() < 10000) {
-      return cachedModinfoVersion;
-    }
-
-    const auto modinfo =
-        runner.run(QStringLiteral("modinfo"), {QStringLiteral("nvidia")});
-    QString version;
-    if (modinfo.success()) {
-      static const QRegularExpression re(QStringLiteral("^version:\\s+(.+)$"),
-                                         QRegularExpression::MultilineOption);
-      const auto match = re.match(modinfo.stdout);
-      if (match.hasMatch())
-        version = match.captured(1).trimmed();
-    }
-    cachedModinfoVersion = version;
-    cachedModinfoPath = modinfoPath;
-    modinfoTimer.start();
-    modinfoCacheValid = true;
-    return cachedModinfoVersion;
-  }
+  return RoControl::HardwareProbe::queryModuleVersion(QStringLiteral("nvidia"));
 }
 
 struct InstalledPackagesSnapshot {
@@ -476,64 +418,25 @@ struct InstalledPackagesSnapshot {
 };
 
 InstalledPackagesSnapshot queryInstalledDriverPackages() {
-  static InstalledPackagesSnapshot cached;
-  static QElapsedTimer cacheTimer;
-  static bool cacheValid = false;
-  static QMutex cacheMutex;
-  static QString cachedRpmPath;
+  static const QStringList kNvidiaPackages = {
+      QStringLiteral("akmod-nvidia"),
+      QStringLiteral("akmod-nvidia-open"),
+      QStringLiteral("xorg-x11-drv-nvidia"),
+      QStringLiteral("xorg-x11-drv-nvidia-open"),
+  };
 
-  QMutexLocker locker(&cacheMutex);
-  const QString rpmPath =
-      CommandRunner::resolveProgramPath(QStringLiteral("rpm"));
-  if (cacheValid && cachedRpmPath == rpmPath && cacheTimer.isValid() &&
-      cacheTimer.elapsed() < 5000) {
-    return cached;
-  }
-
-  cached.installedPackages.clear();
-  cached.detectedVersion.clear();
-
-  if (rpmPath.isEmpty()) {
-    cacheValid = false;
-    cachedRpmPath.clear();
-    return cached;
-  }
-
-  CommandRunner runner;
-  CommandRunner::RunOptions opts;
-  opts.timeoutMs = 1200;
-  const auto result = runner.run(
-      QStringLiteral("rpm"),
-      {QStringLiteral("-q"), QStringLiteral("--qf"),
-       QStringLiteral("%{NAME}|%{EPOCH}:%{VERSION}-%{RELEASE}\n"),
-       QStringLiteral("akmod-nvidia"), QStringLiteral("akmod-nvidia-open"),
-       QStringLiteral("xorg-x11-drv-nvidia"),
-       QStringLiteral("xorg-x11-drv-nvidia-open")},
-      opts);
-
-  if (result.success() || !result.stdout.isEmpty()) {
-    const QStringList lines =
-        result.stdout.split(QLatin1Char('\n'), Qt::SkipEmptyParts);
-    for (const QString &line : lines) {
-      if (line.contains(QStringLiteral("is not installed"))) {
-        continue;
-      }
-      const QStringList parts = line.split(QLatin1Char('|'));
-      if (parts.size() >= 2) {
-        const QString pkgName = parts.at(0).trimmed();
-        const QString rawVer = parts.at(1).trimmed();
-        cached.installedPackages.insert(pkgName);
-        if (cached.detectedVersion.isEmpty()) {
-          cached.detectedVersion = normalizedRpmDriverVersion(rawVer);
-        }
-      }
+  const auto rpmSnap =
+      RoControl::HardwareProbe::queryRpmPackages(kNvidiaPackages);
+  InstalledPackagesSnapshot snapshot;
+  snapshot.installedPackages = rpmSnap.installedPackages;
+  for (const QString &pkg : kNvidiaPackages) {
+    const auto it = rpmSnap.installedVersions.constFind(pkg);
+    if (it != rpmSnap.installedVersions.cend() && !it->isEmpty()) {
+      snapshot.detectedVersion = normalizedRpmDriverVersion(*it);
+      break;
     }
   }
-
-  cacheTimer.start();
-  cachedRpmPath = rpmPath;
-  cacheValid = true;
-  return cached;
+  return snapshot;
 }
 
 QString NvidiaDetector::detectDriverPackageVersion() const {
@@ -602,19 +505,7 @@ bool NvidiaDetector::isPackageInstalled(const QString &packageName) const {
 }
 
 bool NvidiaDetector::isModuleLoaded(const QString &moduleName) const {
-  QFile modules(overriddenSystemPath("RO_CONTROL_PROC_MODULES_PATH",
-                                     QStringLiteral("/proc/modules")));
-  if (!modules.open(QIODevice::ReadOnly | QIODevice::Text))
-    return false;
-
-  QTextStream stream(&modules);
-  while (!stream.atEnd()) {
-    const QString line = stream.readLine();
-    if (line.startsWith(moduleName + QLatin1Char(' ')))
-      return true;
-  }
-
-  return false;
+  return RoControl::HardwareProbe::isKernelModuleLoaded(moduleName);
 }
 
 bool NvidiaDetector::detectSecureBoot(bool *known) const {

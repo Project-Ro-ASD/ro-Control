@@ -2,6 +2,7 @@
 
 #include "detector.h"
 #include "system/capabilityprobe.h"
+#include "system/hardwareprobe.h"
 #include "system/sessionutil.h"
 
 #include <QDateTime>
@@ -972,6 +973,7 @@ DriverTransactionManager::executeTransaction(
   };
 
   const CommandRunner::Result cmdRes = execFn(actions, callbacks);
+  RoControl::HardwareProbe::invalidateDriverCaches();
   result.commandResult = cmdRes;
 
   // Handle execution failure or cancellation
@@ -1095,6 +1097,9 @@ DriverTransactionManager::executeTransaction(
                    onProgress);
 
   // Stage 3: Post-operation verification (NEVER report success before this!)
+  // Invalidate shared driver/RPM/module caches so post-verification and
+  // subsequent detector/updater calls observe the freshly modified system.
+  RoControl::HardwareProbe::invalidateDriverCaches();
   const SystemSnapshot postSnapshot = probeFn(operation, targetVersion);
   const bool noOpUpdate = (operation == Operation::UpdateDriver ||
                            operation == Operation::SwitchVersion) &&

@@ -122,6 +122,9 @@ set(BACKEND_SOURCES
     src/backend/system/commandrunner.cpp
     src/backend/system/sessionutil.cpp
     src/backend/system/capabilityprobe.cpp
+    src/backend/system/hardwareprobe.cpp
+    src/backend/system/providercontract.cpp
+    src/backend/system/telemetryserializer.cpp
     src/backend/system/languagemanager.cpp
     src/backend/system/uipreferencesmanager.cpp
     src/backend/system/systeminfoprovider.cpp
@@ -145,6 +148,7 @@ set(BACKEND_SOURCES
 set(APP_SOURCES
     src/main.cpp
     src/cli/cli.cpp
+    src/cli/clirunner.cpp
 )
 
 # ─── Install Paths ────────────────────────────────────────────────────────────
@@ -250,6 +254,7 @@ qt_add_qml_module(ro-control
         src/qml/components/DetailRow.qml
         src/qml/components/SectionPanel.qml
         src/qml/components/StatusBanner.qml
+        src/qml/components/TelemetrySparkline.qml
         src/qml/components/StatCard.qml
         src/qml/components/SidebarMenu.qml
         src/qml/components/FanSettingsPopup.qml

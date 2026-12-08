@@ -4,6 +4,7 @@
 #include "drivertransaction.h"
 #include "system/capabilityprobe.h"
 #include "system/commandrunner.h"
+#include "system/hardwareprobe.h"
 #include "system/sessionutil.h"
 #include "versionparser.h"
 
@@ -71,18 +72,13 @@ QString firstNonEmptyLine(const QString &text) {
 }
 
 QString detectInstalledKernelPackageName() {
-  if (!CapabilityProbe::isToolAvailable(QStringLiteral("rpm"))) {
-    return QStringLiteral("akmod-nvidia");
-  }
-
-  CommandRunner runner;
-  const auto openResult =
-      runner.run(QStringLiteral("rpm"),
-                 {QStringLiteral("-q"), QStringLiteral("akmod-nvidia-open")});
-  if (openResult.success()) {
+  const auto snap = RoControl::HardwareProbe::queryRpmPackages(
+      {QStringLiteral("akmod-nvidia"), QStringLiteral("akmod-nvidia-open"),
+       QStringLiteral("xorg-x11-drv-nvidia"),
+       QStringLiteral("xorg-x11-drv-nvidia-open")});
+  if (snap.installedPackages.contains(QStringLiteral("akmod-nvidia-open"))) {
     return QStringLiteral("akmod-nvidia-open");
   }
-
   return QStringLiteral("akmod-nvidia");
 }
 
