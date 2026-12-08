@@ -44,7 +44,8 @@ public:
   void authorizeAsync(const DBusCaller &caller, const QString &actionId,
                       const QString &cancellationId, QObject *context,
                       std::function<bool()> active,
-                      std::function<void(AuthorizationDecision)> done) const;
+                      std::function<void(AuthorizationDecision)> done,
+                      bool allowUserInteraction = true) const;
   void cancel(const DBusCaller &caller, const QString &cancellationId) const;
 
 private:

@@ -91,4 +91,30 @@
         </defaults>
     </action>
 
+    <action id="io.github.ProjectRoASD.rocontrol.manage-processes">
+        <description>Signal or change priority of system processes with ro-Control</description>
+        <description xml:lang="tr">ro-Control ile sistem süreçlerine sinyal gönder veya önceliğini değiştir</description>
+        <message>Administrator authentication is required to signal or renice another process</message>
+        <message xml:lang="tr">Başka bir sürece sinyal göndermek veya önceliğini değiştirmek için yönetici kimlik doğrulaması gerekli</message>
+        <icon_name>io.github.projectroasd.rocontrol</icon_name>
+        <defaults>
+            <allow_any>auth_admin</allow_any>
+            <allow_inactive>auth_admin</allow_inactive>
+            <allow_active>auth_admin</allow_active>
+        </defaults>
+    </action>
+
+    <action id="io.github.ProjectRoASD.rocontrol.system-reboot">
+        <description>Reboot the system or enter firmware setup with ro-Control</description>
+        <description xml:lang="tr">ro-Control ile sistemi yeniden başlat veya UEFI/BIOS kurulumuna gir</description>
+        <message>Administrator authentication is required to reboot the system</message>
+        <message xml:lang="tr">Sistemi yeniden başlatmak için yönetici kimlik doğrulaması gerekli</message>
+        <icon_name>io.github.projectroasd.rocontrol</icon_name>
+        <defaults>
+            <allow_any>auth_admin</allow_any>
+            <allow_inactive>auth_admin</allow_inactive>
+            <allow_active>auth_admin</allow_active>
+        </defaults>
+    </action>
+
 </policyconfig>

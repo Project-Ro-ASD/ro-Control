@@ -220,6 +220,11 @@ public:
   Q_INVOKABLE void setRampUpRatePercent(int percent);
   Q_INVOKABLE void setRampDownRatePercent(int percent);
   Q_INVOKABLE void setHysteresisTempC(int degrees);
+  void setSmoothingSettings(bool enabled, int rampUp, int rampDown,
+                            int hysteresis);
+  void setDeferredSettingsPersistence(bool defer);
+  bool lastPersistenceSucceeded() const { return m_lastPersistenceOk; }
+  QMap<QString, QVariantMap> capturePolicySnapshot() const;
 
   // Profile JSON export / import API
   Q_INVOKABLE bool exportProfile(const QString &profileName,
@@ -284,7 +289,7 @@ signals:
 
 private:
   void loadSettings();
-  void saveSettings();
+  bool saveSettings();
   void detectHardwareCapabilities(bool force = false);
   void evaluateAndApplyFanSpeed(bool force = false);
   bool executeSetFanSpeed(int percent, bool isAutoMode);
@@ -308,6 +313,8 @@ private:
   QTimer m_timer;
   RoControl::ControlClient *m_controlClient = nullptr;
   bool m_serviceAvailable = true;
+  bool m_deferSettingsPersistence = false;
+  bool m_lastPersistenceOk = true;
   bool m_requestInFlight = false;
   QString m_lastOperationCode = QStringLiteral("ok");
   QString m_appliedMode = QStringLiteral("auto");

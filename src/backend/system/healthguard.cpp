@@ -120,25 +120,20 @@ void HealthGuard::loadSettings() {
   settings.endGroup();
 }
 
-void HealthGuard::saveSettings() {
+bool HealthGuard::saveSettings() {
   const QString policyFile =
       qEnvironmentVariable("RO_CONTROL_POLICY_FILE").trimmed();
-  std::unique_ptr<QSettings> settingsPtr =
-      policyFile.isEmpty() ? std::make_unique<QSettings>()
-                           : RoControl::PolicyStore(policyFile).openSettings();
-  QSettings &settings = *settingsPtr;
-  settings.beginGroup(QString::fromLatin1(kSettingsGroup));
-  settings.setValue(QString::fromLatin1(kKeyNotifications),
-                    m_notificationsEnabled);
-  settings.setValue(QString::fromLatin1(kKeyGpuWarning),
-                    m_gpuWarningThresholdC);
-  settings.setValue(QString::fromLatin1(kKeyGpuCritical),
-                    m_gpuCriticalThresholdC);
-  settings.setValue(QString::fromLatin1(kKeyCpuWarning),
-                    m_cpuWarningThresholdC);
-  settings.setValue(QString::fromLatin1(kKeyCpuCritical),
-                    m_cpuCriticalThresholdC);
-  settings.endGroup();
+  QMap<QString, QVariantMap> groups;
+  QVariantMap hg;
+  hg.insert(QString::fromLatin1(kKeyNotifications), m_notificationsEnabled);
+  hg.insert(QString::fromLatin1(kKeyGpuWarning), m_gpuWarningThresholdC);
+  hg.insert(QString::fromLatin1(kKeyGpuCritical), m_gpuCriticalThresholdC);
+  hg.insert(QString::fromLatin1(kKeyCpuWarning), m_cpuWarningThresholdC);
+  hg.insert(QString::fromLatin1(kKeyCpuCritical), m_cpuCriticalThresholdC);
+  groups.insert(QString::fromLatin1(kSettingsGroup), hg);
+  m_lastPersistenceOk =
+      RoControl::PolicyStore::writeGroupsAtomically(policyFile, groups);
+  return m_lastPersistenceOk;
 }
 
 void HealthGuard::updateGpuTemperature(int tempC, QDeadlineTimer deadline) {

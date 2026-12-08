@@ -1,6 +1,7 @@
 #include <QFile>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QScopeGuard>
 #include <QTemporaryDir>
 #include <QTest>
 #include <QThread>
@@ -8,6 +9,11 @@
 #include <atomic>
 #include <condition_variable>
 #include <mutex>
+#ifdef Q_OS_LINUX
+#include <fcntl.h>
+#include <sys/file.h>
+#include <unistd.h>
+#endif
 
 #include "nvidia/drivertransaction.h"
 
@@ -671,6 +677,66 @@ private slots:
 
     QVERIFY(firstResult.success);
     QVERIFY(!mgr.active());
+  }
+
+  void testMachineWideLockAndHelperConcurrencyExit75() {
+    QTemporaryDir stateDir;
+    QVERIFY(stateDir.isValid());
+
+    // 1. Helper exit code 75 maps cleanly to ConcurrencyBlocked with no partial
+    // state.
+    DriverTransactionManager mgr;
+    mgr.setStateDirectory(stateDir.path());
+    mgr.setSystemProbe(
+        [](DriverTransactionManager::Operation, const QString &) {
+          return healthySnapshot(false, false);
+        });
+    mgr.setActionExecutor(
+        [](const QList<CommandRunner::PrivilegedAction> &,
+           const DriverTransactionManager::ExecutionCallbacks &) {
+          CommandRunner::Result r;
+          r.exitCode = 75;
+          r.stderr = QStringLiteral(
+              "ro-control-helper: another driver transaction is already in "
+              "progress");
+          return r;
+        });
+
+    const auto res = mgr.executeTransaction(
+        DriverTransactionManager::Operation::InstallProprietary, QString(),
+        proprietaryInstallActions(), std::make_shared<std::atomic_bool>(false),
+        {}, true);
+    QVERIFY(!res.success);
+    QCOMPARE(res.errorCategory,
+             DriverTransactionManager::ErrorCategory::ConcurrencyBlocked);
+    QVERIFY(!res.partialFailure);
+    QVERIFY(mgr.canRetry());
+    QVERIFY(mgr.lastPersistenceSucceeded());
+
+#ifdef Q_OS_LINUX
+    // 2. Machine-wide flock held by another process is detected by preflight
+    // probe in isolated test mode.
+    const QString lockPath =
+        stateDir.filePath(QStringLiteral("machine-driver.lock"));
+    const int fd =
+        ::open(QFile::encodeName(lockPath).constData(), O_CREAT | O_RDWR, 0644);
+    QVERIFY(fd >= 0);
+    QCOMPARE(::flock(fd, LOCK_EX | LOCK_NB), 0);
+    qputenv("RO_CONTROL_TEST_MODE", "1");
+    qputenv("RO_CONTROL_DRIVER_MACHINE_LOCK_PATH", lockPath.toUtf8());
+    const auto cleanupLock = qScopeGuard([&] {
+      ::flock(fd, LOCK_UN);
+      ::close(fd);
+      qunsetenv("RO_CONTROL_TEST_MODE");
+      qunsetenv("RO_CONTROL_DRIVER_MACHINE_LOCK_PATH");
+    });
+
+    const auto snap = DriverTransactionManager::defaultSystemProbe(
+        DriverTransactionManager::Operation::InstallProprietary, QString());
+    QVERIFY(snap.packageManagerBusy);
+    QVERIFY(snap.packageManagerBusyDetail.contains(
+        QStringLiteral("machine-wide driver transaction lock")));
+#endif
   }
 };
 

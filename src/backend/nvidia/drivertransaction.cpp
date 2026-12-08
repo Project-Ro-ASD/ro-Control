@@ -20,6 +20,13 @@
 #include <QStorageInfo>
 #include <QSysInfo>
 #include <QUuid>
+#ifdef Q_OS_LINUX
+#include <cerrno>
+#include <fcntl.h>
+#include <sys/file.h>
+#include <sys/stat.h>
+#include <unistd.h>
+#endif
 
 namespace RoControl {
 
@@ -58,7 +65,64 @@ bool operationIsInstallOrUpdate(DriverTransactionManager::Operation op) {
          op == Op::UpdateDriver || op == Op::SwitchVersion;
 }
 
+bool checkMachineDriverLockHeld(QString *detail) {
+#ifdef Q_OS_LINUX
+  bool usingTestOverride = false;
+  QString lockPath =
+      QStringLiteral("/run/lock/ro-control/driver-transaction.lock");
+  if (::geteuid() != 0 &&
+      qEnvironmentVariable("RO_CONTROL_TEST_MODE") == QStringLiteral("1")) {
+    const QString envPath =
+        qEnvironmentVariable("RO_CONTROL_DRIVER_MACHINE_LOCK_PATH").trimmed();
+    if (!envPath.isEmpty()) {
+      lockPath = envPath;
+      usingTestOverride = true;
+    }
+  }
+
+  const QByteArray nativePath = QFile::encodeName(lockPath);
+  const int fd =
+      ::open(nativePath.constData(), O_RDONLY | O_NOFOLLOW | O_CLOEXEC);
+  if (fd < 0) {
+    return false;
+  }
+
+  struct stat st{};
+  if (::fstat(fd, &st) != 0 || !S_ISREG(st.st_mode) ||
+      (!usingTestOverride && st.st_uid != 0)) {
+    ::close(fd);
+    return false;
+  }
+
+  const int rc = ::flock(fd, LOCK_SH | LOCK_NB);
+  const int savedErrno = errno;
+  if (rc == 0) {
+    ::flock(fd, LOCK_UN);
+    ::close(fd);
+    return false;
+  }
+  ::close(fd);
+  if (savedErrno == EWOULDBLOCK || savedErrno == EAGAIN) {
+    if (detail) {
+      *detail =
+          DriverTransactionManager::tr("Another user or process holds the "
+                                       "machine-wide driver transaction "
+                                       "lock (%1).")
+              .arg(lockPath);
+    }
+    return true;
+  }
+#else
+  Q_UNUSED(detail);
+#endif
+  return false;
+}
+
 bool checkActivePackageManagerProcess(QString *detail) {
+  if (checkMachineDriverLockHeld(detail)) {
+    return true;
+  }
+
   // Check well-known DNF/RPM lock files without creating or modifying them.
   const QStringList lockFiles = {
       QStringLiteral("/var/cache/libdnf5/transaction_lock"),
@@ -247,6 +311,11 @@ QString DriverTransactionManager::failedStageLabel() const {
 QString DriverTransactionManager::errorCategoryId() const {
   QMutexLocker locker(&m_mutex);
   return errorCategoryToString(m_errorCategory);
+}
+
+bool DriverTransactionManager::lastPersistenceSucceeded() const {
+  QMutexLocker locker(&m_mutex);
+  return m_lastPersistenceOk;
 }
 
 QVariantList DriverTransactionManager::preflightChecks() const {
@@ -665,6 +734,12 @@ DriverTransactionManager::classifyHelperFailure(
   if (res.exitCode == -3 || res.exitCode == 130) {
     return ErrorCategory::UserCanceled;
   }
+  if (res.exitCode == 75 ||
+      res.stderr.contains(
+          QStringLiteral("another driver transaction is already in progress"),
+          Qt::CaseInsensitive)) {
+    return ErrorCategory::ConcurrencyBlocked;
+  }
   if (isAuthorizationCanceled(res)) {
     return ErrorCategory::AuthorizationCanceled;
   }
@@ -933,6 +1008,12 @@ DriverTransactionManager::executeTransaction(
                      "restarting.")
                       .arg(stageToLabel(failedStage))
                 : tr("Operation canceled by user.");
+      } else if (cat == ErrorCategory::ConcurrencyBlocked) {
+        m_stage = Stage::Failed;
+        m_partialState = false;
+        m_errorMessage =
+            tr("Another user or process is already running a driver "
+               "transaction. Wait for it to finish before retrying.");
       } else if (cat == ErrorCategory::AuthorizationCanceled) {
         m_stage = Stage::Canceled;
         m_errorMessage =
@@ -1318,8 +1399,11 @@ void DriverTransactionManager::updateRecoveryOptionsLocked() {
   }
 }
 
-void DriverTransactionManager::persistStateLocked() {
-  QDir().mkpath(m_stateDirectory);
+bool DriverTransactionManager::persistStateLocked() {
+  if (m_stateDirectory.isEmpty() || !QDir().mkpath(m_stateDirectory)) {
+    m_lastPersistenceOk = false;
+    return false;
+  }
   const QString path =
       QDir(m_stateDirectory)
           .filePath(QStringLiteral("driver-transaction-state.json"));
@@ -1349,14 +1433,18 @@ void DriverTransactionManager::persistStateLocked() {
   QSaveFile file(path);
   file.setDirectWriteFallback(false);
   if (!file.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
-    return;
+    m_lastPersistenceOk = false;
+    return false;
   }
   const QByteArray payload = QJsonDocument(obj).toJson(QJsonDocument::Compact);
   if (file.write(payload) != payload.size()) {
     file.cancelWriting();
-    return;
+    m_lastPersistenceOk = false;
+    return false;
   }
-  file.commit();
+  const bool committed = file.commit();
+  m_lastPersistenceOk = committed;
+  return committed;
 }
 
 void DriverTransactionManager::loadPersistedState() {

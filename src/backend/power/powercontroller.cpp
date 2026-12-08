@@ -365,21 +365,36 @@ void PowerController::loadSettings() {
   settings.endGroup();
 }
 
-void PowerController::saveSettings() {
-  if (m_controlClient) {
-    return;
+void PowerController::setDeferredSettingsPersistence(bool defer) {
+  m_deferSettingsPersistence = defer;
+}
+
+QMap<QString, QVariantMap> PowerController::capturePolicySnapshot() const {
+  QMap<QString, QVariantMap> groups;
+  QVariantMap power;
+  power.insert(QString::fromLatin1(kKeyPreset), m_powerPreset);
+  power.insert(QString::fromLatin1(kKeyPersistenceMode),
+               m_persistenceModeEnabled);
+  power.insert(QString::fromLatin1(kKeyLastTargetWatts), m_powerLimitW);
+  power.insert(QStringLiteral("CoreClockOffset"), m_coreClockOffsetMHz);
+  power.insert(QStringLiteral("MemoryClockOffset"), m_memoryClockOffsetMHz);
+  groups.insert(QString::fromLatin1(kSettingsGroup), power);
+  return groups;
+}
+
+bool PowerController::saveSettings() {
+  if (m_controlClient || m_deferSettingsPersistence) {
+    return true;
   }
-  auto settingsPtr = openPowerPolicySettings();
-  QSettings &settings = *settingsPtr;
-  settings.beginGroup(QString::fromLatin1(kSettingsGroup));
-  settings.setValue(QString::fromLatin1(kKeyPreset), m_powerPreset);
-  settings.setValue(QString::fromLatin1(kKeyPersistenceMode),
-                    m_persistenceModeEnabled);
-  settings.setValue(QString::fromLatin1(kKeyLastTargetWatts), m_powerLimitW);
-  settings.setValue(QStringLiteral("CoreClockOffset"), m_coreClockOffsetMHz);
-  settings.setValue(QStringLiteral("MemoryClockOffset"),
-                    m_memoryClockOffsetMHz);
-  settings.endGroup();
+  const QString policyFile =
+      qEnvironmentVariable("RO_CONTROL_POLICY_FILE").trimmed();
+  QString err;
+  m_lastPersistenceOk = RoControl::PolicyStore::writeGroupsAtomically(
+      policyFile, capturePolicySnapshot(), &err);
+  if (!m_lastPersistenceOk && !err.isEmpty()) {
+    setStatusMessage(err);
+  }
+  return m_lastPersistenceOk;
 }
 
 void PowerController::detectCapabilities() {

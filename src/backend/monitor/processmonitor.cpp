@@ -423,16 +423,29 @@ bool ProcessMonitor::killProcess(int pid, int signal) {
     return false;
   }
 
+  qint64 startTimeTicks = 0;
+  const bool hasIdentity =
+      readCurrentStartTimeTicks(pid, startTimeTicks, procPath());
+
   CommandRunner runner;
   auto result =
       runner.run(QStringLiteral("kill"),
                  {QStringLiteral("-%1").arg(signal), QString::number(pid)});
   if (!result.success() && pid > 1) {
+    if (!hasIdentity || startTimeTicks <= 0) {
+      setStatusMessage(
+          tr("Cannot verify process identity for PID %1; privileged signal "
+             "aborted.")
+              .arg(pid));
+      return false;
+    }
     // If regular kill fails (e.g. process belongs to another user or daemon),
-    // retry via Polkit root helper using the strict process-signal action.
-    result = runner.runPrivilegedAction(
-        QStringLiteral("process-signal"),
-        {QString::number(signal), QString::number(pid)});
+    // retry via Polkit root helper using the strict process-signal action with
+    // verified /proc/<pid>/stat start-time identity.
+    result = runner.runPrivilegedAction(QStringLiteral("process-signal"),
+                                        {QString::number(signal),
+                                         QString::number(pid),
+                                         QString::number(startTimeTicks)});
   }
   if (result.success()) {
     return true;
@@ -619,22 +632,42 @@ bool ProcessMonitor::setProcessPriority(int pid, int niceValue) {
     return false;
   }
 
+  qint64 startTimeTicks = 0;
+  const bool hasIdentity =
+      readCurrentStartTimeTicks(pid, startTimeTicks, procPath());
+
   CommandRunner runner;
   CommandRunner::Result result;
   // Negative nice (higher priority) or renicing another user's process requires
-  // root.
+  // root and verified process start-time identity.
   if (niceValue < 0) {
-    result = runner.runPrivilegedAction(
-        QStringLiteral("process-renice"),
-        {QString::number(niceValue), QString::number(pid)});
+    if (!hasIdentity || startTimeTicks <= 0) {
+      setStatusMessage(
+          tr("Cannot verify process identity for PID %1; privileged renice "
+             "aborted.")
+              .arg(pid));
+      return false;
+    }
+    result = runner.runPrivilegedAction(QStringLiteral("process-renice"),
+                                        {QString::number(niceValue),
+                                         QString::number(pid),
+                                         QString::number(startTimeTicks)});
   } else {
     result = runner.run(QStringLiteral("renice"),
                         {QStringLiteral("-n"), QString::number(niceValue),
                          QStringLiteral("-p"), QString::number(pid)});
     if (!result.success() && pid > 1) {
-      result = runner.runPrivilegedAction(
-          QStringLiteral("process-renice"),
-          {QString::number(niceValue), QString::number(pid)});
+      if (!hasIdentity || startTimeTicks <= 0) {
+        setStatusMessage(
+            tr("Cannot verify process identity for PID %1; privileged renice "
+               "aborted.")
+                .arg(pid));
+        return false;
+      }
+      result = runner.runPrivilegedAction(QStringLiteral("process-renice"),
+                                          {QString::number(niceValue),
+                                           QString::number(pid),
+                                           QString::number(startTimeTicks)});
     }
   }
 

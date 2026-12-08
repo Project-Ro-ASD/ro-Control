@@ -31,6 +31,7 @@
 #include "monitor/gpumonitor.h"
 #include "monitor/networkmonitor.h"
 #include "monitor/rammonitor.h"
+#include "policystore.h"
 #include "power/powercontroller.h"
 
 namespace {
@@ -39,6 +40,10 @@ constexpr int kMaxAuditEntries = 200;
 constexpr int kMaxAuditActionLength = 64;
 constexpr int kMaxAuditTargetLength = 128;
 constexpr int kMaxAuditDetailLength = 256;
+constexpr int kMaxPendingOperations = 32;
+constexpr int kMaxPendingPerCaller = 8;
+constexpr int kInteractiveAuthTimeoutMs = 30000;
+constexpr int kNonInteractiveAuthTimeoutMs = 5000;
 
 QString sanitizeAuditField(const QString &value, int maxLen) {
   QString cleaned;
@@ -85,6 +90,16 @@ bool isValidPowerPresetName(const QString &preset) {
          lower == QStringLiteral("custom");
 }
 
+QThreadPool &policyPersistencePool() {
+  static QThreadPool pool;
+  static const bool configured = [] {
+    pool.setMaxThreadCount(1);
+    return true;
+  }();
+  Q_UNUSED(configured);
+  return pool;
+}
+
 struct DeviceLockGuard {
   QSet<QString> &busySet;
   QString key;
@@ -124,110 +139,215 @@ RoControlControl1Adaptor::RoControlControl1Adaptor(
 }
 
 QString RoControlControl1Adaptor::GetFanCapabilities(const QString &deviceId) {
-  return m_service
-      ->handleGetFanCapabilities(m_service->externalCaller(), deviceId)
-      .toJsonString();
+  return m_service->dispatchControl1DataRead(
+      RoControl::DataAccessTier::GeneralTelemetry,
+      QStringLiteral("fan.get_capabilities"),
+      sanitizeAuditTarget(deviceId, QStringLiteral("fan")),
+      [this, deviceId](const RoControl::DBusCaller &caller) {
+        return m_service->handleGetFanCapabilities(caller, deviceId);
+      });
 }
 
 QString RoControlControl1Adaptor::GetFanStatus(const QString &deviceId) {
-  return m_service->handleGetFanStatus(m_service->externalCaller(), deviceId)
-      .toJsonString();
+  return m_service->dispatchControl1DataRead(
+      RoControl::DataAccessTier::GeneralTelemetry,
+      QStringLiteral("fan.get_status"),
+      sanitizeAuditTarget(deviceId, QStringLiteral("fan")),
+      [this, deviceId](const RoControl::DBusCaller &caller) {
+        return m_service->handleGetFanStatus(caller, deviceId);
+      });
 }
 
 QString RoControlControl1Adaptor::SetFanMode(const QString &deviceId,
                                              const QString &mode) {
-  return m_service
-      ->handleSetFanMode(m_service->externalCaller(), deviceId, mode)
-      .toJsonString();
+  const QString target = m_service->m_fan
+                             ? m_service->m_fan->resolveDeviceId(deviceId)
+                             : deviceId.trimmed();
+  return m_service->dispatchControl1Operation(
+      QString::fromLatin1(RoControl::kPolkitActionManageFan),
+      QStringLiteral("fan.set_mode"), target, true,
+      [this, deviceId, mode](const RoControl::DBusCaller &caller) {
+        return m_service->handleSetFanMode(caller, deviceId, mode);
+      },
+      RoControlDBusService::PolicyDomain::Fan);
 }
 
 QString RoControlControl1Adaptor::SetFanSpeed(const QString &deviceId,
                                               int percent) {
-  return m_service
-      ->handleSetFanSpeed(m_service->externalCaller(), deviceId, percent)
-      .toJsonString();
+  const QString target = m_service->m_fan
+                             ? m_service->m_fan->resolveDeviceId(deviceId)
+                             : deviceId.trimmed();
+  return m_service->dispatchControl1Operation(
+      QString::fromLatin1(RoControl::kPolkitActionManageFan),
+      QStringLiteral("fan.set_speed"), target, true,
+      [this, deviceId, percent](const RoControl::DBusCaller &caller) {
+        return m_service->handleSetFanSpeed(caller, deviceId, percent);
+      },
+      RoControlDBusService::PolicyDomain::Fan);
 }
 
 QString RoControlControl1Adaptor::SetFanCurve(const QString &deviceId,
                                               const QString &curveJson) {
-  return m_service
-      ->handleSetFanCurve(m_service->externalCaller(), deviceId, curveJson)
-      .toJsonString();
+  const QString target = m_service->m_fan
+                             ? m_service->m_fan->resolveDeviceId(deviceId)
+                             : deviceId.trimmed();
+  return m_service->dispatchControl1Operation(
+      QString::fromLatin1(RoControl::kPolkitActionManageFan),
+      QStringLiteral("fan.set_curve"), target, true,
+      [this, deviceId, curveJson](const RoControl::DBusCaller &caller) {
+        return m_service->handleSetFanCurve(caller, deviceId, curveJson);
+      },
+      RoControlDBusService::PolicyDomain::Fan);
 }
 
 QString
 RoControlControl1Adaptor::ApplyFanCurvePreset(const QString &deviceId,
                                               const QString &presetName) {
-  return m_service
-      ->handleApplyFanCurvePreset(m_service->externalCaller(), deviceId,
-                                  presetName)
-      .toJsonString();
+  const QString target = m_service->m_fan
+                             ? m_service->m_fan->resolveDeviceId(deviceId)
+                             : deviceId.trimmed();
+  return m_service->dispatchControl1Operation(
+      QString::fromLatin1(RoControl::kPolkitActionManageFan),
+      QStringLiteral("fan.apply_curve_preset"), target, true,
+      [this, deviceId, presetName](const RoControl::DBusCaller &caller) {
+        return m_service->handleApplyFanCurvePreset(caller, deviceId,
+                                                    presetName);
+      },
+      RoControlDBusService::PolicyDomain::Fan);
 }
 
 QString RoControlControl1Adaptor::ResetFanCurve(const QString &deviceId) {
-  return m_service->handleResetFanCurve(m_service->externalCaller(), deviceId)
-      .toJsonString();
+  const QString target = m_service->m_fan
+                             ? m_service->m_fan->resolveDeviceId(deviceId)
+                             : deviceId.trimmed();
+  return m_service->dispatchControl1Operation(
+      QString::fromLatin1(RoControl::kPolkitActionManageFan),
+      QStringLiteral("fan.reset_curve"), target, true,
+      [this, deviceId](const RoControl::DBusCaller &caller) {
+        return m_service->handleResetFanCurve(caller, deviceId);
+      },
+      RoControlDBusService::PolicyDomain::Fan);
 }
 
 QString RoControlControl1Adaptor::SetFanSmoothing(const QString &deviceId,
                                                   bool enabled, int rampUp,
                                                   int rampDown,
                                                   int hysteresis) {
-  return m_service
-      ->handleSetFanSmoothing(m_service->externalCaller(), deviceId, enabled,
-                              rampUp, rampDown, hysteresis)
-      .toJsonString();
+  const QString target = m_service->m_fan
+                             ? m_service->m_fan->resolveDeviceId(deviceId)
+                             : deviceId.trimmed();
+  return m_service->dispatchControl1Operation(
+      QString::fromLatin1(RoControl::kPolkitActionManageFan),
+      QStringLiteral("fan.set_smoothing"), target, true,
+      [this, deviceId, enabled, rampUp, rampDown,
+       hysteresis](const RoControl::DBusCaller &caller) {
+        return m_service->handleSetFanSmoothing(caller, deviceId, enabled,
+                                                rampUp, rampDown, hysteresis);
+      },
+      RoControlDBusService::PolicyDomain::Fan);
 }
 
 QString RoControlControl1Adaptor::SetThermalThreshold(const QString &deviceId,
                                                       int tempC) {
-  return m_service
-      ->handleSetThermalThreshold(m_service->externalCaller(), deviceId, tempC)
-      .toJsonString();
+  const QString target = m_service->m_fan
+                             ? m_service->m_fan->resolveDeviceId(deviceId)
+                             : deviceId.trimmed();
+  return m_service->dispatchControl1Operation(
+      QString::fromLatin1(RoControl::kPolkitActionManageFan),
+      QStringLiteral("fan.set_thermal_threshold"), target, true,
+      [this, deviceId, tempC](const RoControl::DBusCaller &caller) {
+        return m_service->handleSetThermalThreshold(caller, deviceId, tempC);
+      },
+      RoControlDBusService::PolicyDomain::Fan);
 }
 
 QString RoControlControl1Adaptor::ResetFanToAuto(const QString &deviceId) {
-  return m_service->handleResetFanToAuto(m_service->externalCaller(), deviceId)
-      .toJsonString();
+  const QString target = m_service->m_fan
+                             ? m_service->m_fan->resolveDeviceId(deviceId)
+                             : deviceId.trimmed();
+  return m_service->dispatchControl1Operation(
+      QString::fromLatin1(RoControl::kPolkitActionManageFan),
+      QStringLiteral("fan.set_mode"), target, true,
+      [this, deviceId](const RoControl::DBusCaller &caller) {
+        return m_service->handleResetFanToAuto(caller, deviceId);
+      },
+      RoControlDBusService::PolicyDomain::Fan);
 }
 
 QString RoControlControl1Adaptor::GetPowerStatus(const QString &deviceId) {
-  return m_service->handleGetPowerStatus(m_service->externalCaller(), deviceId)
-      .toJsonString();
+  return m_service->dispatchControl1DataRead(
+      RoControl::DataAccessTier::GeneralTelemetry,
+      QStringLiteral("power.get_status"),
+      sanitizeAuditTarget(deviceId, QStringLiteral("power")),
+      [this, deviceId](const RoControl::DBusCaller &caller) {
+        return m_service->handleGetPowerStatus(caller, deviceId);
+      });
 }
 
 QString RoControlControl1Adaptor::SetPowerLimit(const QString &deviceId,
                                                 double watts) {
-  return m_service
-      ->handleSetPowerLimit(m_service->externalCaller(), deviceId, watts)
-      .toJsonString();
+  const QString target = m_service->m_power
+                             ? m_service->m_power->primaryDeviceId()
+                             : deviceId.trimmed();
+  return m_service->dispatchControl1Operation(
+      QString::fromLatin1(RoControl::kPolkitActionManagePower),
+      QStringLiteral("power.set_limit"), target, true,
+      [this, deviceId, watts](const RoControl::DBusCaller &caller) {
+        return m_service->handleSetPowerLimit(caller, deviceId, watts);
+      },
+      RoControlDBusService::PolicyDomain::Power);
 }
 
 QString RoControlControl1Adaptor::SetPowerPreset(const QString &deviceId,
                                                  const QString &preset) {
-  return m_service
-      ->handleSetPowerPreset(m_service->externalCaller(), deviceId, preset)
-      .toJsonString();
+  const QString target = m_service->m_power
+                             ? m_service->m_power->primaryDeviceId()
+                             : deviceId.trimmed();
+  return m_service->dispatchControl1Operation(
+      QString::fromLatin1(RoControl::kPolkitActionManagePower),
+      QStringLiteral("power.set_preset"), target, true,
+      [this, deviceId, preset](const RoControl::DBusCaller &caller) {
+        return m_service->handleSetPowerPreset(caller, deviceId, preset);
+      },
+      RoControlDBusService::PolicyDomain::Power);
 }
 
 QString RoControlControl1Adaptor::SetPersistenceMode(const QString &deviceId,
                                                      bool enabled) {
-  return m_service
-      ->handleSetPersistenceMode(m_service->externalCaller(), deviceId, enabled)
-      .toJsonString();
+  const QString target = m_service->m_power
+                             ? m_service->m_power->primaryDeviceId()
+                             : deviceId.trimmed();
+  return m_service->dispatchControl1Operation(
+      QString::fromLatin1(RoControl::kPolkitActionManagePower),
+      QStringLiteral("power.set_persistence"), target, true,
+      [this, deviceId, enabled](const RoControl::DBusCaller &caller) {
+        return m_service->handleSetPersistenceMode(caller, deviceId, enabled);
+      },
+      RoControlDBusService::PolicyDomain::Power);
 }
 
 QString RoControlControl1Adaptor::SetClockOffsets(const QString &deviceId,
                                                   int coreMhz, int memMhz) {
-  return m_service
-      ->handleSetClockOffsets(m_service->externalCaller(), deviceId, coreMhz,
-                              memMhz)
-      .toJsonString();
+  const QString target = m_service->m_power
+                             ? m_service->m_power->primaryDeviceId()
+                             : deviceId.trimmed();
+  return m_service->dispatchControl1Operation(
+      QString::fromLatin1(RoControl::kPolkitActionManagePower),
+      QStringLiteral("power.set_clocks"), target, true,
+      [this, deviceId, coreMhz, memMhz](const RoControl::DBusCaller &caller) {
+        return m_service->handleSetClockOffsets(caller, deviceId, coreMhz,
+                                                memMhz);
+      },
+      RoControlDBusService::PolicyDomain::Power);
 }
 
 QString RoControlControl1Adaptor::GetAuditLog(int limit) {
-  return m_service->handleGetAuditLog(m_service->externalCaller(), limit)
-      .toJsonString();
+  return m_service->dispatchControl1DataRead(
+      RoControl::DataAccessTier::AuditRecords, QStringLiteral("audit.read"),
+      QStringLiteral("service"),
+      [this, limit](const RoControl::DBusCaller &caller) {
+        return m_service->handleGetAuditLog(caller, limit);
+      });
 }
 
 // ─── RoControlDBusAdaptor (Legacy Compatibility) ─────────────────────────────
@@ -280,240 +400,269 @@ RoControlDBusAdaptor::RoControlDBusAdaptor(
 }
 
 QString RoControlDBusAdaptor::GetTelemetry() {
-  if (m_service &&
-      !m_service->authorizeLegacyRead(
-          RoControl::DataAccessTier::GeneralTelemetry,
-          QStringLiteral("telemetry.get"), QStringLiteral("system"))) {
-    return {};
-  }
-  QJsonObject root;
-  root.insert(QStringLiteral("timestamp"),
-              QDateTime::currentDateTimeUtc().toString(Qt::ISODate));
+  auto build = [this]() -> QString {
+    QJsonObject root;
+    root.insert(QStringLiteral("timestamp"),
+                QDateTime::currentDateTimeUtc().toString(Qt::ISODate));
 
-  QJsonObject cpuObj;
-  if (m_cpu) {
-    cpuObj.insert(QStringLiteral("available"), m_cpu->available());
-    cpuObj.insert(QStringLiteral("usagePercent"), m_cpu->usagePercent());
-    cpuObj.insert(QStringLiteral("temperatureC"), m_cpu->temperatureC());
-  }
-
-  QJsonObject gpuObj;
-  if (m_gpu) {
-    gpuObj.insert(QStringLiteral("available"), m_gpu->available());
-    gpuObj.insert(QStringLiteral("name"), m_gpu->gpuName());
-    gpuObj.insert(QStringLiteral("temperatureC"), m_gpu->temperatureC());
-    gpuObj.insert(QStringLiteral("temperatureValid"),
-                  m_gpu->thermalSample().isValid());
-    gpuObj.insert(QStringLiteral("hotspotTemperatureC"),
-                  m_gpu->hotspotTemperatureC());
-    gpuObj.insert(QStringLiteral("memoryTemperatureC"),
-                  m_gpu->memoryTemperatureC());
-    gpuObj.insert(QStringLiteral("utilizationPercent"),
-                  m_gpu->utilizationPercent());
-    gpuObj.insert(QStringLiteral("memoryUsedMiB"), m_gpu->memoryUsedMiB());
-    gpuObj.insert(QStringLiteral("memoryTotalMiB"), m_gpu->memoryTotalMiB());
-    gpuObj.insert(QStringLiteral("memoryUsagePercent"),
-                  m_gpu->memoryUsagePercent());
-    gpuObj.insert(QStringLiteral("fanSpeedPercent"), m_gpu->fanSpeedPercent());
-    gpuObj.insert(QStringLiteral("powerDrawW"), m_gpu->powerDrawW());
-    gpuObj.insert(QStringLiteral("powerLimitW"), m_gpu->powerLimitW());
-    gpuObj.insert(QStringLiteral("graphicsClockMHz"),
-                  m_gpu->graphicsClockMHz());
-    gpuObj.insert(QStringLiteral("memoryClockMHz"), m_gpu->memoryClockMHz());
-    gpuObj.insert(QStringLiteral("pcieLinkStatus"), m_gpu->pcieLinkStatus());
-    gpuObj.insert(QStringLiteral("processCount"), m_gpu->gpuProcessCount());
-    gpuObj.insert(QStringLiteral("gpuCount"), m_gpu->gpuCount());
-    gpuObj.insert(QStringLiteral("selectedGpuIndex"),
-                  m_gpu->selectedGpuIndex());
-  }
-
-  QJsonObject ramObj;
-  if (m_ram) {
-    ramObj.insert(QStringLiteral("available"), m_ram->available());
-    ramObj.insert(QStringLiteral("totalMiB"), m_ram->totalMiB());
-    ramObj.insert(QStringLiteral("usedMiB"), m_ram->usedMiB());
-    ramObj.insert(QStringLiteral("usagePercent"), m_ram->usagePercent());
-    ramObj.insert(QStringLiteral("zramAvailable"), m_ram->zramAvailable());
-    ramObj.insert(QStringLiteral("zramTotalMiB"), m_ram->zramTotalMiB());
-    ramObj.insert(QStringLiteral("zramUsedMiB"), m_ram->zramUsedMiB());
-    ramObj.insert(QStringLiteral("zramPhysicalMiB"), m_ram->zramPhysicalMiB());
-    ramObj.insert(QStringLiteral("zramCompressionRatio"),
-                  m_ram->zramCompressionRatio());
-    ramObj.insert(QStringLiteral("zswapEnabled"), m_ram->zswapEnabled());
-  }
-
-  QJsonObject diskObj;
-  if (m_disk) {
-    const auto diskStats = m_disk->diskStats();
-    QJsonArray diskArray;
-    for (const auto &stat : diskStats) {
-      diskArray.append(QJsonObject::fromVariantMap(stat.toMap()));
+    QJsonObject cpuObj;
+    if (m_cpu) {
+      cpuObj.insert(QStringLiteral("available"), m_cpu->available());
+      cpuObj.insert(QStringLiteral("usagePercent"), m_cpu->usagePercent());
+      cpuObj.insert(QStringLiteral("temperatureC"), m_cpu->temperatureC());
     }
-    diskObj.insert(QStringLiteral("available"), m_disk->available());
-    diskObj.insert(QStringLiteral("disks"), diskArray);
-  }
 
-  QJsonObject netObj;
-  if (m_network) {
-    const auto netIfaces = m_network->interfaces();
-    QJsonArray netArray;
-    for (const auto &stat : netIfaces) {
-      netArray.append(QJsonObject::fromVariantMap(stat.toMap()));
+    QJsonObject gpuObj;
+    if (m_gpu) {
+      gpuObj.insert(QStringLiteral("available"), m_gpu->available());
+      gpuObj.insert(QStringLiteral("name"), m_gpu->gpuName());
+      gpuObj.insert(QStringLiteral("temperatureC"), m_gpu->temperatureC());
+      gpuObj.insert(QStringLiteral("temperatureValid"),
+                    m_gpu->thermalSample().isValid());
+      gpuObj.insert(QStringLiteral("hotspotTemperatureC"),
+                    m_gpu->hotspotTemperatureC());
+      gpuObj.insert(QStringLiteral("memoryTemperatureC"),
+                    m_gpu->memoryTemperatureC());
+      gpuObj.insert(QStringLiteral("utilizationPercent"),
+                    m_gpu->utilizationPercent());
+      gpuObj.insert(QStringLiteral("memoryUsedMiB"), m_gpu->memoryUsedMiB());
+      gpuObj.insert(QStringLiteral("memoryTotalMiB"), m_gpu->memoryTotalMiB());
+      gpuObj.insert(QStringLiteral("memoryUsagePercent"),
+                    m_gpu->memoryUsagePercent());
+      gpuObj.insert(QStringLiteral("fanSpeedPercent"),
+                    m_gpu->fanSpeedPercent());
+      gpuObj.insert(QStringLiteral("powerDrawW"), m_gpu->powerDrawW());
+      gpuObj.insert(QStringLiteral("powerLimitW"), m_gpu->powerLimitW());
+      gpuObj.insert(QStringLiteral("graphicsClockMHz"),
+                    m_gpu->graphicsClockMHz());
+      gpuObj.insert(QStringLiteral("memoryClockMHz"), m_gpu->memoryClockMHz());
+      gpuObj.insert(QStringLiteral("pcieLinkStatus"), m_gpu->pcieLinkStatus());
+      gpuObj.insert(QStringLiteral("processCount"), m_gpu->gpuProcessCount());
+      gpuObj.insert(QStringLiteral("gpuCount"), m_gpu->gpuCount());
+      gpuObj.insert(QStringLiteral("selectedGpuIndex"),
+                    m_gpu->selectedGpuIndex());
     }
-    netObj.insert(QStringLiteral("available"), m_network->available());
-    netObj.insert(QStringLiteral("interfaces"), netArray);
+
+    QJsonObject ramObj;
+    if (m_ram) {
+      ramObj.insert(QStringLiteral("available"), m_ram->available());
+      ramObj.insert(QStringLiteral("totalMiB"), m_ram->totalMiB());
+      ramObj.insert(QStringLiteral("usedMiB"), m_ram->usedMiB());
+      ramObj.insert(QStringLiteral("usagePercent"), m_ram->usagePercent());
+      ramObj.insert(QStringLiteral("zramAvailable"), m_ram->zramAvailable());
+      ramObj.insert(QStringLiteral("zramTotalMiB"), m_ram->zramTotalMiB());
+      ramObj.insert(QStringLiteral("zramUsedMiB"), m_ram->zramUsedMiB());
+      ramObj.insert(QStringLiteral("zramPhysicalMiB"),
+                    m_ram->zramPhysicalMiB());
+      ramObj.insert(QStringLiteral("zramCompressionRatio"),
+                    m_ram->zramCompressionRatio());
+      ramObj.insert(QStringLiteral("zswapEnabled"), m_ram->zswapEnabled());
+    }
+
+    QJsonObject diskObj;
+    if (m_disk) {
+      const auto diskStats = m_disk->diskStats();
+      QJsonArray diskArray;
+      for (const auto &stat : diskStats) {
+        diskArray.append(QJsonObject::fromVariantMap(stat.toMap()));
+      }
+      diskObj.insert(QStringLiteral("available"), m_disk->available());
+      diskObj.insert(QStringLiteral("disks"), diskArray);
+    }
+
+    QJsonObject netObj;
+    if (m_network) {
+      const auto netIfaces = m_network->interfaces();
+      QJsonArray netArray;
+      for (const auto &stat : netIfaces) {
+        netArray.append(QJsonObject::fromVariantMap(stat.toMap()));
+      }
+      netObj.insert(QStringLiteral("available"), m_network->available());
+      netObj.insert(QStringLiteral("interfaces"), netArray);
+    }
+
+    QJsonObject fanObj;
+    if (m_fan) {
+      fanObj.insert(QStringLiteral("supported"), m_fan->supported());
+      fanObj.insert(QStringLiteral("controlSupported"),
+                    m_fan->controlSupported());
+      fanObj.insert(QStringLiteral("mode"), m_fan->fanMode());
+      fanObj.insert(QStringLiteral("appliedMode"), m_fan->appliedMode());
+      fanObj.insert(QStringLiteral("targetSpeedPercent"),
+                    m_fan->targetFanSpeedPercent());
+      fanObj.insert(QStringLiteral("rpm"), m_fan->currentRpm());
+      fanObj.insert(QStringLiteral("safetyOverride"),
+                    m_fan->safetyOverrideActive());
+      fanObj.insert(QStringLiteral("smoothingEnabled"),
+                    m_fan->smoothingEnabled());
+      fanObj.insert(QStringLiteral("hysteresisTempC"),
+                    m_fan->hysteresisTempC());
+    }
+
+    QJsonObject powerObj;
+    if (m_power) {
+      powerObj.insert(QStringLiteral("supported"), m_power->supported());
+      powerObj.insert(QStringLiteral("controlSupported"),
+                      m_power->controlSupported());
+      powerObj.insert(QStringLiteral("powerDrawW"),
+                      m_power->currentPowerDrawW());
+      powerObj.insert(QStringLiteral("powerLimitW"), m_power->powerLimitW());
+      powerObj.insert(QStringLiteral("minLimitW"), m_power->minPowerLimitW());
+      powerObj.insert(QStringLiteral("maxLimitW"), m_power->maxPowerLimitW());
+      powerObj.insert(QStringLiteral("preset"), m_power->powerPreset());
+      powerObj.insert(QStringLiteral("persistenceMode"),
+                      m_power->persistenceModeEnabled());
+      powerObj.insert(QStringLiteral("coreClockOffsetMHz"),
+                      m_power->coreClockOffsetMHz());
+      powerObj.insert(QStringLiteral("memoryClockOffsetMHz"),
+                      m_power->memoryClockOffsetMHz());
+    }
+
+    root.insert(QStringLiteral("cpu"), cpuObj);
+    root.insert(QStringLiteral("gpu"), gpuObj);
+    root.insert(QStringLiteral("ram"), ramObj);
+    root.insert(QStringLiteral("fan"), fanObj);
+    root.insert(QStringLiteral("power"), powerObj);
+    root.insert(QStringLiteral("disk"), diskObj);
+    root.insert(QStringLiteral("network"), netObj);
+
+    return QString::fromUtf8(
+        QJsonDocument(root).toJson(QJsonDocument::Indented));
+  };
+  if (!m_service) {
+    return build();
   }
-
-  QJsonObject fanObj;
-  if (m_fan) {
-    fanObj.insert(QStringLiteral("supported"), m_fan->supported());
-    fanObj.insert(QStringLiteral("controlSupported"),
-                  m_fan->controlSupported());
-    fanObj.insert(QStringLiteral("mode"), m_fan->fanMode());
-    fanObj.insert(QStringLiteral("appliedMode"), m_fan->appliedMode());
-    fanObj.insert(QStringLiteral("targetSpeedPercent"),
-                  m_fan->targetFanSpeedPercent());
-    fanObj.insert(QStringLiteral("rpm"), m_fan->currentRpm());
-    fanObj.insert(QStringLiteral("safetyOverride"),
-                  m_fan->safetyOverrideActive());
-    fanObj.insert(QStringLiteral("smoothingEnabled"),
-                  m_fan->smoothingEnabled());
-    fanObj.insert(QStringLiteral("hysteresisTempC"), m_fan->hysteresisTempC());
-  }
-
-  QJsonObject powerObj;
-  if (m_power) {
-    powerObj.insert(QStringLiteral("supported"), m_power->supported());
-    powerObj.insert(QStringLiteral("controlSupported"),
-                    m_power->controlSupported());
-    powerObj.insert(QStringLiteral("powerDrawW"), m_power->currentPowerDrawW());
-    powerObj.insert(QStringLiteral("powerLimitW"), m_power->powerLimitW());
-    powerObj.insert(QStringLiteral("minLimitW"), m_power->minPowerLimitW());
-    powerObj.insert(QStringLiteral("maxLimitW"), m_power->maxPowerLimitW());
-    powerObj.insert(QStringLiteral("preset"), m_power->powerPreset());
-    powerObj.insert(QStringLiteral("persistenceMode"),
-                    m_power->persistenceModeEnabled());
-    powerObj.insert(QStringLiteral("coreClockOffsetMHz"),
-                    m_power->coreClockOffsetMHz());
-    powerObj.insert(QStringLiteral("memoryClockOffsetMHz"),
-                    m_power->memoryClockOffsetMHz());
-  }
-
-  root.insert(QStringLiteral("cpu"), cpuObj);
-  root.insert(QStringLiteral("gpu"), gpuObj);
-  root.insert(QStringLiteral("ram"), ramObj);
-  root.insert(QStringLiteral("fan"), fanObj);
-  root.insert(QStringLiteral("power"), powerObj);
-  root.insert(QStringLiteral("disk"), diskObj);
-  root.insert(QStringLiteral("network"), netObj);
-
-  return QString::fromUtf8(QJsonDocument(root).toJson(QJsonDocument::Indented));
+  m_service->dispatchLegacyRead(
+      RoControl::DataAccessTier::GeneralTelemetry,
+      QStringLiteral("telemetry.get"), QStringLiteral("system"),
+      [build]() { return QVariant::fromValue(build()); });
+  return {};
 }
 
 QString RoControlDBusAdaptor::GetThermalStatus() {
-  if (m_service &&
-      !m_service->authorizeLegacyRead(
-          RoControl::DataAccessTier::GeneralTelemetry,
-          QStringLiteral("telemetry.get_thermal"), QStringLiteral("thermal"))) {
-    return {};
+  auto build = [this]() -> QString {
+    QJsonObject root;
+    root.insert(QStringLiteral("gpuTemperatureC"),
+                m_gpu ? m_gpu->temperatureC() : 0);
+    root.insert(QStringLiteral("gpuTemperatureValid"),
+                m_gpu && m_gpu->thermalSample().isValid());
+    root.insert(QStringLiteral("fanControlTemperatureValid"),
+                m_fan && m_fan->gpuTemperatureValid());
+    root.insert(QStringLiteral("gpuTemperatureStatus"),
+                m_gpu ? m_gpu->statusMessage()
+                      : QStringLiteral("GPU monitor unavailable."));
+    root.insert(QStringLiteral("gpuHotspotTemperatureC"),
+                m_gpu ? m_gpu->hotspotTemperatureC() : 0);
+    root.insert(QStringLiteral("gpuMemoryTemperatureC"),
+                m_gpu ? m_gpu->memoryTemperatureC() : 0);
+    root.insert(QStringLiteral("cpuTemperatureC"),
+                m_cpu ? m_cpu->temperatureC() : 0);
+    root.insert(QStringLiteral("fanRpm"), m_fan ? m_fan->currentRpm() : 0);
+    root.insert(QStringLiteral("fanSpeedPercent"),
+                m_fan ? m_fan->currentFanSpeedPercent() : 0);
+    root.insert(QStringLiteral("alertActive"),
+                m_guard ? m_guard->alertActive() : false);
+    root.insert(QStringLiteral("lastAlertTitle"),
+                m_guard ? m_guard->lastAlertTitle() : QString{});
+    root.insert(QStringLiteral("lastAlertSeverity"),
+                m_guard ? m_guard->lastAlertSeverity()
+                        : QStringLiteral("normal"));
+    return QString::fromUtf8(
+        QJsonDocument(root).toJson(QJsonDocument::Indented));
+  };
+  if (!m_service) {
+    return build();
   }
-  QJsonObject root;
-  root.insert(QStringLiteral("gpuTemperatureC"),
-              m_gpu ? m_gpu->temperatureC() : 0);
-  root.insert(QStringLiteral("gpuTemperatureValid"),
-              m_gpu && m_gpu->thermalSample().isValid());
-  root.insert(QStringLiteral("fanControlTemperatureValid"),
-              m_fan && m_fan->gpuTemperatureValid());
-  root.insert(QStringLiteral("gpuTemperatureStatus"),
-              m_gpu ? m_gpu->statusMessage()
-                    : QStringLiteral("GPU monitor unavailable."));
-  root.insert(QStringLiteral("gpuHotspotTemperatureC"),
-              m_gpu ? m_gpu->hotspotTemperatureC() : 0);
-  root.insert(QStringLiteral("gpuMemoryTemperatureC"),
-              m_gpu ? m_gpu->memoryTemperatureC() : 0);
-  root.insert(QStringLiteral("cpuTemperatureC"),
-              m_cpu ? m_cpu->temperatureC() : 0);
-  root.insert(QStringLiteral("fanRpm"), m_fan ? m_fan->currentRpm() : 0);
-  root.insert(QStringLiteral("fanSpeedPercent"),
-              m_fan ? m_fan->currentFanSpeedPercent() : 0);
-  root.insert(QStringLiteral("alertActive"),
-              m_guard ? m_guard->alertActive() : false);
-  root.insert(QStringLiteral("lastAlertTitle"),
-              m_guard ? m_guard->lastAlertTitle() : QString{});
-  root.insert(QStringLiteral("lastAlertSeverity"),
-              m_guard ? m_guard->lastAlertSeverity()
-                      : QStringLiteral("normal"));
-  return QString::fromUtf8(QJsonDocument(root).toJson(QJsonDocument::Indented));
+  m_service->dispatchLegacyRead(
+      RoControl::DataAccessTier::GeneralTelemetry,
+      QStringLiteral("telemetry.get_thermal"), QStringLiteral("thermal"),
+      [build]() { return QVariant::fromValue(build()); });
+  return {};
 }
 
 QString RoControlDBusAdaptor::GetGpuHealth() {
-  if (m_service &&
-      !m_service->authorizeLegacyRead(
-          RoControl::DataAccessTier::GeneralTelemetry,
-          QStringLiteral("telemetry.get_gpu_health"), QStringLiteral("gpu"))) {
-    return {};
+  auto build = [this]() -> QString {
+    QJsonObject root;
+    if (m_gpu) {
+      root.insert(QStringLiteral("gpuName"), m_gpu->gpuName());
+      root.insert(QStringLiteral("temperatureC"), m_gpu->temperatureC());
+      root.insert(QStringLiteral("temperatureValid"),
+                  m_gpu->thermalSample().isValid());
+      root.insert(QStringLiteral("hotspotTemperatureC"),
+                  m_gpu->hotspotTemperatureC());
+      root.insert(QStringLiteral("memoryTemperatureC"),
+                  m_gpu->memoryTemperatureC());
+      root.insert(QStringLiteral("utilizationPercent"),
+                  m_gpu->utilizationPercent());
+      root.insert(QStringLiteral("powerDrawW"), m_gpu->powerDrawW());
+      root.insert(QStringLiteral("powerLimitW"), m_gpu->powerLimitW());
+      root.insert(QStringLiteral("pcieLinkStatus"), m_gpu->pcieLinkStatus());
+      root.insert(QStringLiteral("processCount"), m_gpu->gpuProcessCount());
+      root.insert(QStringLiteral("gpuCount"), m_gpu->gpuCount());
+    }
+    return QString::fromUtf8(
+        QJsonDocument(root).toJson(QJsonDocument::Indented));
+  };
+  if (!m_service) {
+    return build();
   }
-  QJsonObject root;
-  if (m_gpu) {
-    root.insert(QStringLiteral("gpuName"), m_gpu->gpuName());
-    root.insert(QStringLiteral("temperatureC"), m_gpu->temperatureC());
-    root.insert(QStringLiteral("temperatureValid"),
-                m_gpu->thermalSample().isValid());
-    root.insert(QStringLiteral("hotspotTemperatureC"),
-                m_gpu->hotspotTemperatureC());
-    root.insert(QStringLiteral("memoryTemperatureC"),
-                m_gpu->memoryTemperatureC());
-    root.insert(QStringLiteral("utilizationPercent"),
-                m_gpu->utilizationPercent());
-    root.insert(QStringLiteral("powerDrawW"), m_gpu->powerDrawW());
-    root.insert(QStringLiteral("powerLimitW"), m_gpu->powerLimitW());
-    root.insert(QStringLiteral("pcieLinkStatus"), m_gpu->pcieLinkStatus());
-    root.insert(QStringLiteral("processCount"), m_gpu->gpuProcessCount());
-    root.insert(QStringLiteral("gpuCount"), m_gpu->gpuCount());
-  }
-  return QString::fromUtf8(QJsonDocument(root).toJson(QJsonDocument::Indented));
+  m_service->dispatchLegacyRead(
+      RoControl::DataAccessTier::GeneralTelemetry,
+      QStringLiteral("telemetry.get_gpu_health"), QStringLiteral("gpu"),
+      [build]() { return QVariant::fromValue(build()); });
+  return {};
 }
 
 QString RoControlDBusAdaptor::GetGpuProcesses() {
-  if (m_service && !m_service->authorizeLegacyRead(
-                       RoControl::DataAccessTier::SensitiveProcesses,
-                       QStringLiteral("telemetry.get_gpu_processes"),
-                       QStringLiteral("gpu"))) {
-    return {};
-  }
-  QJsonObject root;
-  QJsonArray arr;
-  if (m_gpu) {
-    const auto procs = m_gpu->gpuProcesses();
-    for (const auto &p : procs) {
-      arr.append(QJsonObject::fromVariantMap(p.toMap()));
+  auto build = [this]() -> QString {
+    QJsonObject root;
+    QJsonArray arr;
+    if (m_gpu) {
+      const auto procs = m_gpu->gpuProcesses();
+      for (const auto &p : procs) {
+        arr.append(QJsonObject::fromVariantMap(p.toMap()));
+      }
     }
+    root.insert(QStringLiteral("processes"), arr);
+    root.insert(QStringLiteral("count"), arr.size());
+    return QString::fromUtf8(
+        QJsonDocument(root).toJson(QJsonDocument::Indented));
+  };
+  if (!m_service) {
+    return build();
   }
-  root.insert(QStringLiteral("processes"), arr);
-  root.insert(QStringLiteral("count"), arr.size());
-  return QString::fromUtf8(QJsonDocument(root).toJson(QJsonDocument::Indented));
+  m_service->dispatchLegacyRead(
+      RoControl::DataAccessTier::SensitiveProcesses,
+      QStringLiteral("telemetry.get_gpu_processes"), QStringLiteral("gpu"),
+      [build]() { return QVariant::fromValue(build()); });
+  return {};
 }
 
 QString RoControlDBusAdaptor::GetGpuDevices() {
-  if (m_service &&
-      !m_service->authorizeLegacyRead(
-          RoControl::DataAccessTier::GeneralTelemetry,
-          QStringLiteral("telemetry.get_gpu_devices"), QStringLiteral("gpu"))) {
-    return {};
-  }
-  QJsonObject root;
-  QJsonArray arr;
-  if (m_gpu) {
-    const auto devs = m_gpu->gpuDevices();
-    for (const auto &d : devs) {
-      arr.append(QJsonObject::fromVariantMap(d.toMap()));
+  auto build = [this]() -> QString {
+    QJsonObject root;
+    QJsonArray arr;
+    if (m_gpu) {
+      const auto devs = m_gpu->gpuDevices();
+      for (const auto &d : devs) {
+        arr.append(QJsonObject::fromVariantMap(d.toMap()));
+      }
     }
+    root.insert(QStringLiteral("devices"), arr);
+    root.insert(QStringLiteral("count"), arr.size());
+    root.insert(QStringLiteral("selectedIndex"),
+                m_gpu ? m_gpu->selectedGpuIndex() : 0);
+    return QString::fromUtf8(
+        QJsonDocument(root).toJson(QJsonDocument::Indented));
+  };
+  if (!m_service) {
+    return build();
   }
-  root.insert(QStringLiteral("devices"), arr);
-  root.insert(QStringLiteral("count"), arr.size());
-  root.insert(QStringLiteral("selectedIndex"),
-              m_gpu ? m_gpu->selectedGpuIndex() : 0);
-  return QString::fromUtf8(QJsonDocument(root).toJson(QJsonDocument::Indented));
+  m_service->dispatchLegacyRead(
+      RoControl::DataAccessTier::GeneralTelemetry,
+      QStringLiteral("telemetry.get_gpu_devices"), QStringLiteral("gpu"),
+      [build]() { return QVariant::fromValue(build()); });
+  return {};
 }
 
 bool RoControlDBusAdaptor::SelectGpu(int index) {
@@ -524,92 +673,107 @@ bool RoControlDBusAdaptor::SetFanMode(const QString &mode) {
   if (!m_service) {
     return false;
   }
-  return m_service
-      ->handleSetFanMode(m_service->externalCaller(), QString(), mode)
-      .isOk();
+  const QString target = m_fan ? m_fan->resolveDeviceId(QString()) : QString();
+  return m_service->dispatchLegacyBoolMutation(
+      QString::fromLatin1(RoControl::kPolkitActionManageFan),
+      QStringLiteral("fan.set_mode"), target,
+      [this, mode](const RoControl::DBusCaller &caller) {
+        return m_service->handleSetFanMode(caller, QString(), mode);
+      },
+      RoControlDBusService::PolicyDomain::Fan);
 }
 
 QString RoControlDBusAdaptor::CycleFanMode() {
-  const QString current = m_fan ? m_fan->fanMode() : QStringLiteral("auto");
-  QString next = QStringLiteral("auto");
-  if (current == QStringLiteral("auto")) {
-    next = QStringLiteral("silent");
-  } else if (current == QStringLiteral("silent")) {
-    next = QStringLiteral("balanced");
-  } else if (current == QStringLiteral("balanced")) {
-    next = QStringLiteral("performance");
-  } else if (current == QStringLiteral("performance")) {
-    next = QStringLiteral("manual");
-  } else if (current == QStringLiteral("manual")) {
-    next = QStringLiteral("custom");
-  }
   if (!m_service) {
-    return current;
+    return m_fan ? m_fan->fanMode() : QStringLiteral("auto");
   }
-  const auto res =
-      m_service->handleSetFanMode(m_service->externalCaller(), QString(), next);
-  return res.isOk() ? next : (m_fan ? m_fan->fanMode() : current);
+  return m_service->dispatchLegacyCycleFanMode();
 }
 
 bool RoControlDBusAdaptor::ApplyFanCurvePreset(const QString &presetName) {
   if (!m_service) {
     return false;
   }
-  return m_service
-      ->handleApplyFanCurvePreset(m_service->externalCaller(), QString(),
-                                  presetName)
-      .isOk();
+  const QString target = m_fan ? m_fan->resolveDeviceId(QString()) : QString();
+  return m_service->dispatchLegacyBoolMutation(
+      QString::fromLatin1(RoControl::kPolkitActionManageFan),
+      QStringLiteral("fan.apply_curve_preset"), target,
+      [this, presetName](const RoControl::DBusCaller &caller) {
+        return m_service->handleApplyFanCurvePreset(caller, QString(),
+                                                    presetName);
+      },
+      RoControlDBusService::PolicyDomain::Fan);
 }
 
 QStringList RoControlDBusAdaptor::GetFanModes() {
-  if (m_service &&
-      !m_service->authorizeLegacyRead(
-          RoControl::DataAccessTier::GeneralTelemetry,
-          QStringLiteral("fan.get_modes"), QStringLiteral("fan"))) {
-    return {};
+  auto build = [this]() -> QStringList {
+    return m_fan ? m_fan->availableModes() : QStringList{};
+  };
+  if (!m_service) {
+    return build();
   }
-  if (!m_fan) {
-    return {};
-  }
-  return m_fan->availableModes();
+  m_service->dispatchLegacyRead(
+      RoControl::DataAccessTier::GeneralTelemetry,
+      QStringLiteral("fan.get_modes"), QStringLiteral("fan"),
+      [build]() { return QVariant::fromValue(build()); });
+  return {};
 }
 
 bool RoControlDBusAdaptor::SetFanSpeed(int percent) {
   if (!m_service) {
     return false;
   }
-  return m_service
-      ->handleSetFanSpeed(m_service->externalCaller(), QString(), percent)
-      .isOk();
+  const QString target = m_fan ? m_fan->resolveDeviceId(QString()) : QString();
+  return m_service->dispatchLegacyBoolMutation(
+      QString::fromLatin1(RoControl::kPolkitActionManageFan),
+      QStringLiteral("fan.set_speed"), target,
+      [this, percent](const RoControl::DBusCaller &caller) {
+        return m_service->handleSetFanSpeed(caller, QString(), percent);
+      },
+      RoControlDBusService::PolicyDomain::Fan);
 }
 
 bool RoControlDBusAdaptor::SetPowerLimit(double watts) {
   if (!m_service) {
     return false;
   }
-  return m_service
-      ->handleSetPowerLimit(m_service->externalCaller(), QString(), watts)
-      .isOk();
+  const QString target = m_power ? m_power->primaryDeviceId() : QString();
+  return m_service->dispatchLegacyBoolMutation(
+      QString::fromLatin1(RoControl::kPolkitActionManagePower),
+      QStringLiteral("power.set_limit"), target,
+      [this, watts](const RoControl::DBusCaller &caller) {
+        return m_service->handleSetPowerLimit(caller, QString(), watts);
+      },
+      RoControlDBusService::PolicyDomain::Power);
 }
 
 bool RoControlDBusAdaptor::SetPersistenceMode(bool enabled) {
   if (!m_service) {
     return false;
   }
-  return m_service
-      ->handleSetPersistenceMode(m_service->externalCaller(), QString(),
-                                 enabled)
-      .isOk();
+  const QString target = m_power ? m_power->primaryDeviceId() : QString();
+  return m_service->dispatchLegacyBoolMutation(
+      QString::fromLatin1(RoControl::kPolkitActionManagePower),
+      QStringLiteral("power.set_persistence"), target,
+      [this, enabled](const RoControl::DBusCaller &caller) {
+        return m_service->handleSetPersistenceMode(caller, QString(), enabled);
+      },
+      RoControlDBusService::PolicyDomain::Power);
 }
 
 bool RoControlDBusAdaptor::SetClockOffsets(int coreMhz, int memMhz) {
   if (!m_service) {
     return false;
   }
-  return m_service
-      ->handleSetClockOffsets(m_service->externalCaller(), QString(), coreMhz,
-                              memMhz)
-      .isOk();
+  const QString target = m_power ? m_power->primaryDeviceId() : QString();
+  return m_service->dispatchLegacyBoolMutation(
+      QString::fromLatin1(RoControl::kPolkitActionManagePower),
+      QStringLiteral("power.set_clocks"), target,
+      [this, coreMhz, memMhz](const RoControl::DBusCaller &caller) {
+        return m_service->handleSetClockOffsets(caller, QString(), coreMhz,
+                                                memMhz);
+      },
+      RoControlDBusService::PolicyDomain::Power);
 }
 
 bool RoControlDBusAdaptor::SetFanSmoothing(bool enabled, int rampUp,
@@ -617,10 +781,16 @@ bool RoControlDBusAdaptor::SetFanSmoothing(bool enabled, int rampUp,
   if (!m_service) {
     return false;
   }
-  return m_service
-      ->handleSetFanSmoothing(m_service->externalCaller(), QString(), enabled,
-                              rampUp, rampDown, hysteresis)
-      .isOk();
+  const QString target = m_fan ? m_fan->resolveDeviceId(QString()) : QString();
+  return m_service->dispatchLegacyBoolMutation(
+      QString::fromLatin1(RoControl::kPolkitActionManageFan),
+      QStringLiteral("fan.set_smoothing"), target,
+      [this, enabled, rampUp, rampDown,
+       hysteresis](const RoControl::DBusCaller &caller) {
+        return m_service->handleSetFanSmoothing(caller, QString(), enabled,
+                                                rampUp, rampDown, hysteresis);
+      },
+      RoControlDBusService::PolicyDomain::Fan);
 }
 
 // ─── RoControlDBusService ────────────────────────────────────────────────────
@@ -711,6 +881,25 @@ RoControlDBusService::RoControlDBusService(
   }
 }
 
+struct RoControlDBusService::PendingOperation : QObject {
+  using QObject::QObject;
+  RoControl::DBusCaller caller;
+  QDBusMessage call;
+  QString actionId;
+  QString auditAction;
+  QString target;
+  QString cancellationId = QUuid::createUuid().toString(QUuid::WithoutBraces);
+  bool allowUserInteraction = true;
+  bool authorizing = true;
+  bool completed = false;
+  QDeadlineTimer deadline{kInteractiveAuthTimeoutMs, Qt::PreciseTimer};
+  std::function<void(const RoControl::DBusCaller &, const QDBusMessage &)>
+      onAuthorized;
+  std::function<void(const RoControl::DBusCaller &, const QDBusMessage &,
+                     RoControl::ControlResultCode, const QString &)>
+      onRejected;
+};
+
 struct RoControlDBusService::GpuSelection : QObject {
   using QObject::QObject;
   RoControl::DBusCaller caller;
@@ -726,6 +915,9 @@ struct RoControlDBusService::GpuSelection : QObject {
 };
 
 RoControlDBusService::~RoControlDBusService() {
+  cancelAllPendingOperations(
+      RoControl::ControlResultCode::ServiceUnavailable,
+      QStringLiteral("Operation canceled because the service is stopping."));
   finishGpuSelection(RoControl::ControlResultCode::ServiceUnavailable,
                      QStringLiteral("GPU selection stopped with the service."));
   if (m_objectRegistered) {
@@ -760,53 +952,379 @@ RoControl::DBusCaller RoControlDBusService::externalCaller() const {
   return {};
 }
 
-bool RoControlDBusService::checkAuthorization(
-    const RoControl::DBusCaller &caller, const QString &actionId,
-    const QString &auditAction, const QString &target,
-    RoControl::ControlResult *errorOut, bool allowUserInteraction) {
-  const auto decision =
-      m_authorizer.authorize(caller, actionId, allowUserInteraction);
-  if (decision.authorized) {
-    return true;
-  }
-
-  const QString msg = decision.reason.isEmpty()
-                          ? QStringLiteral("Authorization denied.")
-                          : decision.reason;
-  recordAudit(caller, auditAction, target,
-              RoControl::ControlResultCode::Unauthorized, msg);
-  if (errorOut) {
-    errorOut->code = RoControl::ControlResultCode::Unauthorized;
-    errorOut->message = msg;
-    errorOut->deviceId = target;
-  }
-  return false;
+bool RoControlDBusService::isPendingOperationActive(
+    const PendingOperation *op) const {
+  return op && !op->completed && m_pendingOperations.contains(op) &&
+         !op->deadline.hasExpired();
 }
 
-bool RoControlDBusService::authorizeDataAccess(
-    const RoControl::DBusCaller &caller, RoControl::DataAccessTier tier,
-    const QString &auditAction, const QString &target,
-    RoControl::ControlResult *errorOut) {
-  return checkAuthorization(caller, RoControl::polkitActionForDataTier(tier),
-                            auditAction, target, errorOut,
-                            RoControl::allowsInteractiveAuthForDataTier(tier));
+void RoControlDBusService::finishPendingOperation(
+    PendingOperation *op, bool authorized,
+    RoControl::ControlResultCode failCode, const QString &failReason) {
+  if (!op || op->completed) {
+    return;
+  }
+  op->completed = true;
+  m_pendingOperations.removeOne(op);
+
+  if (op->authorizing) {
+    op->authorizing = false;
+    if (!authorized) {
+      m_authorizer.cancel(op->caller, op->cancellationId);
+    }
+  }
+
+  if (authorized) {
+    if (op->onAuthorized) {
+      op->onAuthorized(op->caller, op->call);
+    }
+  } else {
+    const QString msg = failReason.isEmpty()
+                            ? QStringLiteral("Authorization denied.")
+                            : failReason;
+    recordAudit(op->caller, op->auditAction, op->target, failCode, msg);
+    if (op->onRejected) {
+      op->onRejected(op->caller, op->call, failCode, msg);
+    }
+  }
+  op->deleteLater();
 }
 
-bool RoControlDBusService::authorizeLegacyRead(RoControl::DataAccessTier tier,
-                                               const QString &auditAction,
-                                               const QString &target) {
-  RoControl::ControlResult errorResult;
-  if (authorizeDataAccess(externalCaller(), tier, auditAction, target,
-                          &errorResult)) {
-    return true;
+void RoControlDBusService::cancelAllPendingOperations(
+    RoControl::ControlResultCode code, const QString &reason) {
+  const auto pending = m_pendingOperations;
+  for (PendingOperation *op : pending) {
+    finishPendingOperation(op, false, code, reason);
   }
-  if (calledFromDBus()) {
+}
+
+bool RoControlDBusService::dispatchAsyncOperation(
+    const QString &actionId, const QString &auditAction, const QString &target,
+    bool allowUserInteraction,
+    std::function<void(const RoControl::DBusCaller &, const QDBusMessage &)>
+        onAuthorized,
+    std::function<void(const RoControl::DBusCaller &, const QDBusMessage &,
+                       RoControl::ControlResultCode, const QString &)>
+        onRejected,
+    RoControl::ControlResult *immediateErrorOut) {
+  const auto caller = externalCaller();
+  if (!calledFromDBus() || !caller.isValid()) {
+    const QString msg = QStringLiteral("Unverified D-Bus caller.");
+    recordAudit(caller, auditAction, target,
+                RoControl::ControlResultCode::Unauthorized, msg);
+    if (immediateErrorOut) {
+      immediateErrorOut->code = RoControl::ControlResultCode::Unauthorized;
+      immediateErrorOut->message = msg;
+      immediateErrorOut->deviceId = target;
+    }
+    return false;
+  }
+
+  int callerPending = 0;
+  for (const PendingOperation *existing : m_pendingOperations) {
+    if (existing && existing->caller.sender() == caller.sender()) {
+      ++callerPending;
+    }
+  }
+  if (m_pendingOperations.size() >= kMaxPendingOperations ||
+      callerPending >= kMaxPendingPerCaller) {
+    const QString msg =
+        QStringLiteral("Too many concurrent authorization requests in flight.");
+    recordAudit(caller, auditAction, target, RoControl::ControlResultCode::Busy,
+                msg);
+    if (immediateErrorOut) {
+      immediateErrorOut->code = RoControl::ControlResultCode::Busy;
+      immediateErrorOut->message = msg;
+      immediateErrorOut->deviceId = target;
+    }
+    return false;
+  }
+
+  auto *op = new PendingOperation(this);
+  op->caller = caller;
+  op->call = message();
+  setDelayedReply(true);
+  op->call.setDelayedReply(true);
+  op->actionId = actionId;
+  op->auditAction = auditAction;
+  op->target = target;
+  op->allowUserInteraction = allowUserInteraction;
+  op->deadline =
+      QDeadlineTimer(allowUserInteraction ? kInteractiveAuthTimeoutMs
+                                          : kNonInteractiveAuthTimeoutMs,
+                     Qt::PreciseTimer);
+  op->onAuthorized = std::move(onAuthorized);
+  op->onRejected = std::move(onRejected);
+  m_pendingOperations.append(op);
+
+  auto *disconnectWatcher = new QDBusServiceWatcher(
+      caller.sender(), m_bus, QDBusServiceWatcher::WatchForUnregistration, op);
+  connect(disconnectWatcher, &QDBusServiceWatcher::serviceUnregistered, op,
+          [this, op] {
+            if (isPendingOperationActive(op)) {
+              finishPendingOperation(
+                  op, false, RoControl::ControlResultCode::Unauthorized,
+                  QStringLiteral("D-Bus caller disconnected."));
+            }
+          });
+
+  QTimer::singleShot(
+      op->deadline.remainingTime(), Qt::PreciseTimer, op, [this, op] {
+        if (m_pendingOperations.contains(op) && !op->completed) {
+          finishPendingOperation(
+              op, false, RoControl::ControlResultCode::ServiceUnavailable,
+              QStringLiteral("Authorization timed out."));
+        }
+      });
+
+  m_authorizer.authorizeAsync(
+      caller, actionId, op->cancellationId, op,
+      [this, op] { return isPendingOperationActive(op); },
+      [this, op](const RoControl::AuthorizationDecision &decision) {
+        if (!isPendingOperationActive(op)) {
+          return;
+        }
+        op->authorizing = false;
+        if (!decision.authorized) {
+          finishPendingOperation(op, false,
+                                 RoControl::ControlResultCode::Unauthorized,
+                                 decision.reason);
+          return;
+        }
+        finishPendingOperation(op, true, RoControl::ControlResultCode::Ok, {});
+      },
+      allowUserInteraction);
+
+  return true;
+}
+
+void RoControlDBusService::persistAndFinishMutation(
+    const RoControl::DBusCaller &caller, const QDBusMessage &call,
+    const QString &auditAction, const QString &target, PolicyDomain domain,
+    RoControl::ControlResult res,
+    std::function<void(const RoControl::ControlResult &)> sendReply) {
+  Q_UNUSED(call);
+  if (!res.isOk() || domain == PolicyDomain::None) {
+    sendReply(res);
+    return;
+  }
+
+  QMap<QString, QVariantMap> snapshot;
+  if (domain == PolicyDomain::Fan && m_fan) {
+    snapshot = m_fan->capturePolicySnapshot();
+  } else if (domain == PolicyDomain::Power && m_power) {
+    snapshot = m_power->capturePolicySnapshot();
+  } else {
+    recordAudit(caller, auditAction, target, res.code, res.message);
+    sendReply(res);
+    return;
+  }
+
+  const QString policyFile =
+      qEnvironmentVariable("RO_CONTROL_POLICY_FILE").trimmed();
+  using PersistResult = std::pair<bool, QString>;
+  auto *watcher = new QFutureWatcher<PersistResult>(this);
+  connect(watcher, &QFutureWatcher<PersistResult>::finished, this,
+          [this, watcher, caller, auditAction, target, domain,
+           res = std::move(res), sendReply = std::move(sendReply)]() mutable {
+            const auto [ok, err] = watcher->result();
+            watcher->deleteLater();
+            if (!ok) {
+              res.code = RoControl::ControlResultCode::ProviderError;
+              res.message =
+                  QStringLiteral(
+                      "Policy change could not be persisted atomically: %1")
+                      .arg(err.isEmpty() ? QStringLiteral("storage error")
+                                         : err);
+              recordAudit(caller, auditAction, target, res.code, res.message);
+              sendReply(res);
+              return;
+            }
+            recordAudit(caller, auditAction, target, res.code, res.message);
+            if (domain == PolicyDomain::Fan) {
+              emitFanState();
+            } else if (domain == PolicyDomain::Power) {
+              emitPowerState();
+            }
+            sendReply(res);
+          });
+  watcher->setFuture(QtConcurrent::run(
+      &policyPersistencePool(),
+      [policyFile, snapshot = std::move(snapshot)]() -> PersistResult {
+        QString err;
+        const bool ok = RoControl::PolicyStore::writeGroupsAtomically(
+            policyFile, snapshot, &err);
+        return {ok, err};
+      }));
+}
+
+QString RoControlDBusService::dispatchControl1Operation(
+    const QString &actionId, const QString &auditAction, const QString &target,
+    bool allowUserInteraction,
+    std::function<RoControl::ControlResult(const RoControl::DBusCaller &)>
+        operation,
+    PolicyDomain persistDomain) {
+  RoControl::ControlResult immediateError;
+  const bool dispatched = dispatchAsyncOperation(
+      actionId, auditAction, target, allowUserInteraction,
+      [this, auditAction, target, persistDomain,
+       operation = std::move(operation)](const RoControl::DBusCaller &caller,
+                                         const QDBusMessage &call) {
+        const auto restoreDefer = qScopeGuard([this, persistDomain] {
+          if (persistDomain == PolicyDomain::Fan && m_fan) {
+            m_fan->setDeferredSettingsPersistence(false);
+          } else if (persistDomain == PolicyDomain::Power && m_power) {
+            m_power->setDeferredSettingsPersistence(false);
+          }
+        });
+        if (persistDomain == PolicyDomain::Fan && m_fan) {
+          m_fan->setDeferredSettingsPersistence(true);
+        } else if (persistDomain == PolicyDomain::Power && m_power) {
+          m_power->setDeferredSettingsPersistence(true);
+        }
+        const auto res = operation(caller);
+        persistAndFinishMutation(
+            caller, call, auditAction, target, persistDomain, res,
+            [this, call](const RoControl::ControlResult &finalRes) {
+              m_bus.send(call.createReply(finalRes.toJsonString()));
+            });
+      },
+      [this, target](const RoControl::DBusCaller &, const QDBusMessage &call,
+                     RoControl::ControlResultCode code, const QString &reason) {
+        RoControl::ControlResult err;
+        err.code = code;
+        err.message = reason;
+        err.deviceId = target;
+        m_bus.send(call.createReply(err.toJsonString()));
+      },
+      &immediateError);
+  if (!dispatched) {
+    return immediateError.toJsonString();
+  }
+  return {};
+}
+
+QString RoControlDBusService::dispatchControl1DataRead(
+    RoControl::DataAccessTier tier, const QString &auditAction,
+    const QString &target,
+    std::function<RoControl::ControlResult(const RoControl::DBusCaller &)>
+        operation) {
+  return dispatchControl1Operation(
+      RoControl::polkitActionForDataTier(tier), auditAction, target,
+      RoControl::allowsInteractiveAuthForDataTier(tier), std::move(operation));
+}
+
+bool RoControlDBusService::dispatchLegacyRead(
+    RoControl::DataAccessTier tier, const QString &auditAction,
+    const QString &target, std::function<QVariant()> buildReply) {
+  RoControl::ControlResult immediateError;
+  const bool dispatched = dispatchAsyncOperation(
+      RoControl::polkitActionForDataTier(tier), auditAction, target,
+      RoControl::allowsInteractiveAuthForDataTier(tier),
+      [this, buildReply = std::move(buildReply)](const RoControl::DBusCaller &,
+                                                 const QDBusMessage &call) {
+        m_bus.send(call.createReply(buildReply()));
+      },
+      [this](const RoControl::DBusCaller &, const QDBusMessage &call,
+             RoControl::ControlResultCode, const QString &reason) {
+        m_bus.send(call.createErrorReply(
+            QDBusError::AccessDenied,
+            reason.isEmpty() ? QStringLiteral("Not authorized.") : reason));
+      },
+      &immediateError);
+  if (!dispatched && calledFromDBus()) {
     sendErrorReply(QDBusError::AccessDenied,
-                   errorResult.message.isEmpty()
+                   immediateError.message.isEmpty()
                        ? QStringLiteral("Not authorized.")
-                       : errorResult.message);
+                       : immediateError.message);
   }
+  return dispatched;
+}
+
+bool RoControlDBusService::dispatchLegacyBoolMutation(
+    const QString &actionId, const QString &auditAction, const QString &target,
+    std::function<RoControl::ControlResult(const RoControl::DBusCaller &)>
+        operation,
+    PolicyDomain persistDomain) {
+  const bool dispatched = dispatchAsyncOperation(
+      actionId, auditAction, target, true,
+      [this, auditAction, target, persistDomain,
+       operation = std::move(operation)](const RoControl::DBusCaller &caller,
+                                         const QDBusMessage &call) {
+        const auto restoreDefer = qScopeGuard([this, persistDomain] {
+          if (persistDomain == PolicyDomain::Fan && m_fan) {
+            m_fan->setDeferredSettingsPersistence(false);
+          } else if (persistDomain == PolicyDomain::Power && m_power) {
+            m_power->setDeferredSettingsPersistence(false);
+          }
+        });
+        if (persistDomain == PolicyDomain::Fan && m_fan) {
+          m_fan->setDeferredSettingsPersistence(true);
+        } else if (persistDomain == PolicyDomain::Power && m_power) {
+          m_power->setDeferredSettingsPersistence(true);
+        }
+        const auto res = operation(caller);
+        persistAndFinishMutation(
+            caller, call, auditAction, target, persistDomain, res,
+            [this, call](const RoControl::ControlResult &finalRes) {
+              m_bus.send(call.createReply(finalRes.isOk()));
+            });
+      },
+      [this](const RoControl::DBusCaller &, const QDBusMessage &call,
+             RoControl::ControlResultCode,
+             const QString &) { m_bus.send(call.createReply(false)); });
+  Q_UNUSED(dispatched);
   return false;
+}
+
+QString RoControlDBusService::dispatchLegacyCycleFanMode() {
+  const QString target = m_fan ? m_fan->resolveDeviceId(QString()) : QString();
+  const QString fallback = m_fan ? m_fan->fanMode() : QStringLiteral("auto");
+  const bool dispatched = dispatchAsyncOperation(
+      QString::fromLatin1(RoControl::kPolkitActionManageFan),
+      QStringLiteral("fan.set_mode"), target, true,
+      [this, target](const RoControl::DBusCaller &caller,
+                     const QDBusMessage &call) {
+        const QString current =
+            m_fan ? m_fan->fanMode() : QStringLiteral("auto");
+        QString next = QStringLiteral("auto");
+        if (current == QStringLiteral("auto")) {
+          next = QStringLiteral("silent");
+        } else if (current == QStringLiteral("silent")) {
+          next = QStringLiteral("balanced");
+        } else if (current == QStringLiteral("balanced")) {
+          next = QStringLiteral("performance");
+        } else if (current == QStringLiteral("performance")) {
+          next = QStringLiteral("manual");
+        } else if (current == QStringLiteral("manual")) {
+          next = QStringLiteral("custom");
+        }
+        const auto restoreDefer = qScopeGuard([this] {
+          if (m_fan) {
+            m_fan->setDeferredSettingsPersistence(false);
+          }
+        });
+        if (m_fan) {
+          m_fan->setDeferredSettingsPersistence(true);
+        }
+        const auto res = handleSetFanMode(caller, QString(), next);
+        persistAndFinishMutation(
+            caller, call, QStringLiteral("fan.set_mode"), target,
+            PolicyDomain::Fan, res,
+            [this, call, next,
+             current](const RoControl::ControlResult &finalRes) {
+              const QString applied =
+                  finalRes.isOk() ? next : (m_fan ? m_fan->fanMode() : current);
+              m_bus.send(call.createReply(applied));
+            });
+      },
+      [this](const RoControl::DBusCaller &, const QDBusMessage &call,
+             RoControl::ControlResultCode, const QString &) {
+        const QString current =
+            m_fan ? m_fan->fanMode() : QStringLiteral("auto");
+        m_bus.send(call.createReply(current));
+      });
+  return dispatched ? QString{} : fallback;
 }
 
 void RoControlDBusService::recordAudit(const RoControl::DBusCaller &caller,
@@ -1006,13 +1524,8 @@ void RoControlDBusService::finishGpuSelection(RoControl::ControlResultCode code,
 
 RoControl::ControlResult RoControlDBusService::handleGetFanCapabilities(
     const RoControl::DBusCaller &caller, const QString &deviceId) {
+  Q_UNUSED(caller);
   RoControl::ControlResult result;
-  if (!authorizeDataAccess(caller, RoControl::DataAccessTier::GeneralTelemetry,
-                           QStringLiteral("fan.get_capabilities"),
-                           sanitizeAuditTarget(deviceId, QStringLiteral("fan")),
-                           &result)) {
-    return result;
-  }
   if (!m_fan) {
     result.code = RoControl::ControlResultCode::ServiceUnavailable;
     result.message = QStringLiteral("Fan controller is not initialized.");
@@ -1034,13 +1547,8 @@ RoControl::ControlResult RoControlDBusService::handleGetFanCapabilities(
 RoControl::ControlResult
 RoControlDBusService::handleGetFanStatus(const RoControl::DBusCaller &caller,
                                          const QString &deviceId) {
+  Q_UNUSED(caller);
   RoControl::ControlResult result;
-  if (!authorizeDataAccess(caller, RoControl::DataAccessTier::GeneralTelemetry,
-                           QStringLiteral("fan.get_status"),
-                           sanitizeAuditTarget(deviceId, QStringLiteral("fan")),
-                           &result)) {
-    return result;
-  }
   if (!m_fan) {
     result.code = RoControl::ControlResultCode::ServiceUnavailable;
     result.message = QStringLiteral("Fan controller is not initialized.");
@@ -1071,11 +1579,6 @@ RoControlDBusService::handleSetFanMode(const RoControl::DBusCaller &caller,
   result.deviceId = target;
   result.requestedValue = normalizedMode;
 
-  if (!checkAuthorization(
-          caller, QString::fromLatin1(RoControl::kPolkitActionManageFan),
-          QStringLiteral("fan.set_mode"), target, &result)) {
-    return result;
-  }
   if (!m_fan) {
     result.code = RoControl::ControlResultCode::ServiceUnavailable;
     result.message = QStringLiteral("Fan controller is not initialized.");
@@ -1174,9 +1677,6 @@ RoControlDBusService::handleSetFanMode(const RoControl::DBusCaller &caller,
     result.message =
         QStringLiteral("Fan mode set to '%1'.").arg(normalizedMode);
   }
-  recordAudit(caller, QStringLiteral("fan.set_mode"), target, result.code,
-              result.message);
-  emitFanState();
   return result;
 }
 
@@ -1189,11 +1689,6 @@ RoControlDBusService::handleSetFanSpeed(const RoControl::DBusCaller &caller,
   result.deviceId = target;
   result.requestedValue = QString::number(percent);
 
-  if (!checkAuthorization(
-          caller, QString::fromLatin1(RoControl::kPolkitActionManageFan),
-          QStringLiteral("fan.set_speed"), target, &result)) {
-    return result;
-  }
   if (!m_fan) {
     result.code = RoControl::ControlResultCode::ServiceUnavailable;
     result.message = QStringLiteral("Fan controller is not initialized.");
@@ -1275,9 +1770,6 @@ RoControlDBusService::handleSetFanSpeed(const RoControl::DBusCaller &caller,
   result.code = RoControl::ControlResultCode::Ok;
   result.message =
       QStringLiteral("Fan speed set to %1% (manual mode).").arg(percent);
-  recordAudit(caller, QStringLiteral("fan.set_speed"), target, result.code,
-              result.message);
-  emitFanState();
   return result;
 }
 
@@ -1285,16 +1777,12 @@ RoControl::ControlResult
 RoControlDBusService::handleSetFanCurve(const RoControl::DBusCaller &caller,
                                         const QString &deviceId,
                                         const QString &curveJson) {
+  Q_UNUSED(caller);
   RoControl::ControlResult result;
   const QString target =
       m_fan ? m_fan->resolveDeviceId(deviceId) : deviceId.trimmed();
   result.deviceId = target;
 
-  if (!checkAuthorization(
-          caller, QString::fromLatin1(RoControl::kPolkitActionManageFan),
-          QStringLiteral("fan.set_curve"), target, &result)) {
-    return result;
-  }
   if (!m_fan) {
     result.code = RoControl::ControlResultCode::ServiceUnavailable;
     result.message = QStringLiteral("Fan controller is not initialized.");
@@ -1343,26 +1831,19 @@ RoControlDBusService::handleSetFanCurve(const RoControl::DBusCaller &caller,
   result.code = RoControl::ControlResultCode::Ok;
   result.data = m_fan->toStateJson();
   result.message = QStringLiteral("Fan curve updated.");
-  recordAudit(caller, QStringLiteral("fan.set_curve"), target, result.code,
-              result.message);
-  emitFanState();
   return result;
 }
 
 RoControl::ControlResult RoControlDBusService::handleApplyFanCurvePreset(
     const RoControl::DBusCaller &caller, const QString &deviceId,
     const QString &presetName) {
+  Q_UNUSED(caller);
   RoControl::ControlResult result;
   const QString target =
       m_fan ? m_fan->resolveDeviceId(deviceId) : deviceId.trimmed();
   result.deviceId = target;
   result.requestedValue = presetName;
 
-  if (!checkAuthorization(
-          caller, QString::fromLatin1(RoControl::kPolkitActionManageFan),
-          QStringLiteral("fan.apply_curve_preset"), target, &result)) {
-    return result;
-  }
   if (!m_fan) {
     result.code = RoControl::ControlResultCode::ServiceUnavailable;
     result.message = QStringLiteral("Fan controller is not initialized.");
@@ -1387,25 +1868,18 @@ RoControl::ControlResult RoControlDBusService::handleApplyFanCurvePreset(
   result.data = m_fan->toStateJson();
   result.message =
       QStringLiteral("Fan curve preset '%1' applied.").arg(presetName);
-  recordAudit(caller, QStringLiteral("fan.apply_curve_preset"), target,
-              result.code, result.message);
-  emitFanState();
   return result;
 }
 
 RoControl::ControlResult
 RoControlDBusService::handleResetFanCurve(const RoControl::DBusCaller &caller,
                                           const QString &deviceId) {
+  Q_UNUSED(caller);
   RoControl::ControlResult result;
   const QString target =
       m_fan ? m_fan->resolveDeviceId(deviceId) : deviceId.trimmed();
   result.deviceId = target;
 
-  if (!checkAuthorization(
-          caller, QString::fromLatin1(RoControl::kPolkitActionManageFan),
-          QStringLiteral("fan.reset_curve"), target, &result)) {
-    return result;
-  }
   if (!m_fan) {
     result.code = RoControl::ControlResultCode::ServiceUnavailable;
     result.message = QStringLiteral("Fan controller is not initialized.");
@@ -1422,25 +1896,18 @@ RoControlDBusService::handleResetFanCurve(const RoControl::DBusCaller &caller,
   result.code = RoControl::ControlResultCode::Ok;
   result.data = m_fan->toStateJson();
   result.message = QStringLiteral("Fan curve reset to default.");
-  recordAudit(caller, QStringLiteral("fan.reset_curve"), target, result.code,
-              result.message);
-  emitFanState();
   return result;
 }
 
 RoControl::ControlResult RoControlDBusService::handleSetFanSmoothing(
     const RoControl::DBusCaller &caller, const QString &deviceId, bool enabled,
     int rampUp, int rampDown, int hysteresis) {
+  Q_UNUSED(caller);
   RoControl::ControlResult result;
   const QString target =
       m_fan ? m_fan->resolveDeviceId(deviceId) : deviceId.trimmed();
   result.deviceId = target;
 
-  if (!checkAuthorization(
-          caller, QString::fromLatin1(RoControl::kPolkitActionManageFan),
-          QStringLiteral("fan.set_smoothing"), target, &result)) {
-    return result;
-  }
   if (!m_fan) {
     result.code = RoControl::ControlResultCode::ServiceUnavailable;
     result.message = QStringLiteral("Fan controller is not initialized.");
@@ -1459,16 +1926,7 @@ RoControl::ControlResult RoControlDBusService::handleSetFanSmoothing(
     return result;
   }
 
-  m_fan->setSmoothingEnabled(enabled);
-  if (rampUp > 0) {
-    m_fan->setRampUpRatePercent(rampUp);
-  }
-  if (rampDown > 0) {
-    m_fan->setRampDownRatePercent(rampDown);
-  }
-  if (hysteresis >= 0) {
-    m_fan->setHysteresisTempC(hysteresis);
-  }
+  m_fan->setSmoothingSettings(enabled, rampUp, rampDown, hysteresis);
 
   result.code = RoControl::ControlResultCode::Ok;
   result.data = m_fan->toStateJson();
@@ -1479,24 +1937,17 @@ RoControl::ControlResult RoControlDBusService::handleSetFanSmoothing(
           .arg(m_fan->rampUpRatePercent())
           .arg(m_fan->rampDownRatePercent())
           .arg(m_fan->hysteresisTempC());
-  recordAudit(caller, QStringLiteral("fan.set_smoothing"), target, result.code,
-              result.message);
-  emitFanState();
   return result;
 }
 
 RoControl::ControlResult RoControlDBusService::handleSetThermalThreshold(
     const RoControl::DBusCaller &caller, const QString &deviceId, int tempC) {
+  Q_UNUSED(caller);
   RoControl::ControlResult result;
   const QString target =
       m_fan ? m_fan->resolveDeviceId(deviceId) : deviceId.trimmed();
   result.deviceId = target;
 
-  if (!checkAuthorization(
-          caller, QString::fromLatin1(RoControl::kPolkitActionManageFan),
-          QStringLiteral("fan.set_thermal_threshold"), target, &result)) {
-    return result;
-  }
   if (!m_fan) {
     result.code = RoControl::ControlResultCode::ServiceUnavailable;
     result.message = QStringLiteral("Fan controller is not initialized.");
@@ -1521,9 +1972,6 @@ RoControl::ControlResult RoControlDBusService::handleSetThermalThreshold(
   result.appliedValue = QString::number(m_fan->thermalThresholdC());
   result.data = m_fan->toStateJson();
   result.message = QStringLiteral("Thermal threshold set to %1 C.").arg(tempC);
-  recordAudit(caller, QStringLiteral("fan.set_thermal_threshold"), target,
-              result.code, result.message);
-  emitFanState();
   return result;
 }
 
@@ -1536,13 +1984,8 @@ RoControlDBusService::handleResetFanToAuto(const RoControl::DBusCaller &caller,
 RoControl::ControlResult
 RoControlDBusService::handleGetPowerStatus(const RoControl::DBusCaller &caller,
                                            const QString &deviceId) {
+  Q_UNUSED(caller);
   RoControl::ControlResult result;
-  if (!authorizeDataAccess(
-          caller, RoControl::DataAccessTier::GeneralTelemetry,
-          QStringLiteral("power.get_status"),
-          sanitizeAuditTarget(deviceId, QStringLiteral("power")), &result)) {
-    return result;
-  }
   if (!m_power) {
     result.code = RoControl::ControlResultCode::ServiceUnavailable;
     result.message = QStringLiteral("Power controller is not initialized.");
@@ -1572,11 +2015,6 @@ RoControlDBusService::handleSetPowerLimit(const RoControl::DBusCaller &caller,
   result.deviceId = target;
   result.requestedValue = QString::number(watts, 'f', 1);
 
-  if (!checkAuthorization(
-          caller, QString::fromLatin1(RoControl::kPolkitActionManagePower),
-          QStringLiteral("power.set_limit"), target, &result)) {
-    return result;
-  }
   if (!m_power) {
     result.code = RoControl::ControlResultCode::ServiceUnavailable;
     result.message = QStringLiteral("Power controller is not initialized.");
@@ -1628,9 +2066,6 @@ RoControlDBusService::handleSetPowerLimit(const RoControl::DBusCaller &caller,
   result.appliedValue = QString::number(m_power->powerLimitW(), 'f', 1);
   result.data = m_power->toStateJson();
   result.message = m_power->statusMessage();
-  recordAudit(caller, QStringLiteral("power.set_limit"), target, result.code,
-              result.message);
-  emitPowerState();
   return result;
 }
 
@@ -1645,11 +2080,6 @@ RoControlDBusService::handleSetPowerPreset(const RoControl::DBusCaller &caller,
   result.deviceId = target;
   result.requestedValue = normalized;
 
-  if (!checkAuthorization(
-          caller, QString::fromLatin1(RoControl::kPolkitActionManagePower),
-          QStringLiteral("power.set_preset"), target, &result)) {
-    return result;
-  }
   if (!m_power) {
     result.code = RoControl::ControlResultCode::ServiceUnavailable;
     result.message = QStringLiteral("Power controller is not initialized.");
@@ -1683,9 +2113,6 @@ RoControlDBusService::handleSetPowerPreset(const RoControl::DBusCaller &caller,
   result.appliedValue = m_power->powerPreset();
   result.data = m_power->toStateJson();
   result.message = m_power->statusMessage();
-  recordAudit(caller, QStringLiteral("power.set_preset"), target, result.code,
-              result.message);
-  emitPowerState();
   return result;
 }
 
@@ -1698,11 +2125,6 @@ RoControl::ControlResult RoControlDBusService::handleSetPersistenceMode(
   result.deviceId = target;
   result.requestedValue = enabled ? QStringLiteral("1") : QStringLiteral("0");
 
-  if (!checkAuthorization(
-          caller, QString::fromLatin1(RoControl::kPolkitActionManagePower),
-          QStringLiteral("power.set_persistence"), target, &result)) {
-    return result;
-  }
   if (!m_power) {
     result.code = RoControl::ControlResultCode::ServiceUnavailable;
     result.message = QStringLiteral("Power controller is not initialized.");
@@ -1729,9 +2151,6 @@ RoControl::ControlResult RoControlDBusService::handleSetPersistenceMode(
                                                           : QStringLiteral("0");
   result.data = m_power->toStateJson();
   result.message = m_power->statusMessage();
-  recordAudit(caller, QStringLiteral("power.set_persistence"), target,
-              result.code, result.message);
-  emitPowerState();
   return result;
 }
 
@@ -1745,11 +2164,6 @@ RoControlDBusService::handleSetClockOffsets(const RoControl::DBusCaller &caller,
   result.deviceId = target;
   result.requestedValue = QStringLiteral("%1:%2").arg(coreMhz).arg(memMhz);
 
-  if (!checkAuthorization(
-          caller, QString::fromLatin1(RoControl::kPolkitActionManagePower),
-          QStringLiteral("power.set_clocks"), target, &result)) {
-    return result;
-  }
   if (!m_power) {
     result.code = RoControl::ControlResultCode::ServiceUnavailable;
     result.message = QStringLiteral("Power controller is not initialized.");
@@ -1796,21 +2210,14 @@ RoControlDBusService::handleSetClockOffsets(const RoControl::DBusCaller &caller,
                             .arg(m_power->memoryClockOffsetMHz());
   result.data = m_power->toStateJson();
   result.message = m_power->statusMessage();
-  recordAudit(caller, QStringLiteral("power.set_clocks"), target, result.code,
-              result.message);
-  emitPowerState();
   return result;
 }
 
 RoControl::ControlResult
 RoControlDBusService::handleGetAuditLog(const RoControl::DBusCaller &caller,
                                         int limit) {
+  Q_UNUSED(caller);
   RoControl::ControlResult result;
-  if (!authorizeDataAccess(caller, RoControl::DataAccessTier::AuditRecords,
-                           QStringLiteral("audit.read"),
-                           QStringLiteral("service"), &result)) {
-    return result;
-  }
 
   const int clampedLimit =
       std::clamp(limit <= 0 ? 50 : limit, 1, kMaxAuditEntries);

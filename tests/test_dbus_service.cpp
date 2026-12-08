@@ -1796,6 +1796,114 @@ esac
         boundedAudit.data.value(QStringLiteral("entries")).toArray().size(),
         200);
   }
+
+  void testAsyncAuthContinuityDisconnectAndPersistenceFailure() {
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const QString policyPath = dir.filePath(QStringLiteral("policy.conf"));
+    qputenv("RO_CONTROL_POLICY_FILE", policyPath.toUtf8());
+    qputenv("RO_CONTROL_MOCK_FAN_CAPABILITY", "controllable");
+    const auto restoreEnv = qScopeGuard([] {
+      qunsetenv("RO_CONTROL_POLICY_FILE");
+      qunsetenv("RO_CONTROL_MOCK_FAN_CAPABILITY");
+    });
+
+    QProcess authority;
+    const auto stopAuthority = qScopeGuard([&] { stopChild(authority); });
+    startAuthority(authority, QStringLiteral("allow 600"));
+    FanController fan;
+    fan.stop();
+    fan.updateTemperature(48);
+    RoControlDBusService service(nullptr, nullptr, nullptr, nullptr, nullptr,
+                                 nullptr, &fan, nullptr, nullptr, true);
+    QVERIFY(service.isRegistered());
+    QSignalSpy audit(&service, &RoControlDBusService::auditEventBroadcast);
+
+    // 1. Slow Polkit authorization (600 ms) must NOT block the daemon event
+    // loop (thermal/safety timers keep firing smoothly).
+    QTimer tickTimer;
+    tickTimer.setInterval(40);
+    int ticks = 0;
+    QElapsedTimer gapTimer;
+    qint64 maxGapMs = 0;
+    gapTimer.start();
+    QObject::connect(&tickTimer, &QTimer::timeout, [&] {
+      maxGapMs = std::max(maxGapMs, gapTimer.restart());
+      ++ticks;
+    });
+    tickTimer.start();
+
+    const auto modeRes = controlCall(QStringLiteral("SetFanMode"),
+                                     {QString(), QStringLiteral("balanced")});
+    tickTimer.stop();
+    QVERIFY2(modeRes.isOk(), qPrintable(modeRes.message));
+    QCOMPARE(fan.fanMode(), QStringLiteral("balanced"));
+    QVERIFY2(ticks >= 6,
+             qPrintable(QStringLiteral("Expected >= 6 event-loop ticks during "
+                                       "600ms auth wait, got %1")
+                            .arg(ticks)));
+    QVERIFY2(maxGapMs < 350,
+             qPrintable(QStringLiteral("Event loop stalled for %1 ms during "
+                                       "async auth")
+                            .arg(maxGapMs)));
+
+    // 2. Caller disconnecting during pending Polkit auth cancels the check and
+    // leaves controller state unchanged.
+    const QString modePath = m_environment.filePath("authority-mode");
+    const QString logPath = m_environment.filePath("authority-log");
+    const QString cancelPath = m_environment.filePath("authority-cancel");
+    writeFile(modePath, QStringLiteral("allow 2500"));
+    QFile::remove(logPath);
+    QFile::remove(cancelPath);
+    QByteArray payload;
+    QDataStream out(&payload, QIODevice::WriteOnly);
+    out << QString::fromLatin1(RoControl::kDBusControlInterface)
+        << QStringLiteral("SetFanMode")
+        << QVariantList{QString(), QStringLiteral("performance")};
+    QProcess client;
+    client.start(QCoreApplication::applicationFilePath(),
+                 {QStringLiteral("--ipc-client"),
+                  QString::fromLatin1(payload.toBase64()),
+                  QStringLiteral("system")});
+    QVERIFY(client.waitForStarted());
+    QTRY_VERIFY_WITH_TIMEOUT(readFile(logPath).contains(QString::fromLatin1(
+                                 RoControl::kPolkitActionManageFan)),
+                             2000);
+    client.kill();
+    QVERIFY(client.waitForFinished(2000));
+    QTRY_VERIFY_WITH_TIMEOUT(!readFile(cancelPath).isEmpty(), 2000);
+    QCOMPARE(fan.fanMode(), QStringLiteral("balanced"));
+
+    // 3. Unwritable policy file must fail atomically and NOT report Ok.
+    writeFile(modePath, QStringLiteral("allow"));
+    const QString roDir = dir.filePath(QStringLiteral("readonly"));
+    QVERIFY(QDir().mkpath(roDir));
+    QFile::setPermissions(roDir,
+                          QFileDevice::ReadOwner | QFileDevice::ExeOwner);
+    const auto restorePerms = qScopeGuard([&] {
+      QFile::setPermissions(roDir, QFileDevice::ReadOwner |
+                                       QFileDevice::WriteOwner |
+                                       QFileDevice::ExeOwner);
+    });
+    qputenv("RO_CONTROL_POLICY_FILE",
+            QDir(roDir).filePath(QStringLiteral("policy.conf")).toUtf8());
+    const auto failPersist = controlCall(QStringLiteral("SetFanMode"),
+                                         {QString(), QStringLiteral("silent")});
+    QCOMPARE(failPersist.code, RoControl::ControlResultCode::ProviderError);
+    QVERIFY(failPersist.message.contains(QStringLiteral("persisted")));
+    QCOMPARE(auditObject(audit).value(QStringLiteral("code")).toString(),
+             QStringLiteral("provider_error"));
+
+    // 4. Restoring writable policy file allows SetFanSmoothing to persist once
+    // and succeed cleanly.
+    qputenv("RO_CONTROL_POLICY_FILE", policyPath.toUtf8());
+    const auto smoothRes = controlCall(QStringLiteral("SetFanSmoothing"),
+                                       {QString(), true, 12, 6, 3});
+    QVERIFY2(smoothRes.isOk(), qPrintable(smoothRes.message));
+    QCOMPARE(fan.rampUpRatePercent(), 12);
+    QCOMPARE(fan.rampDownRatePercent(), 6);
+    QCOMPARE(fan.hysteresisTempC(), 3);
+  }
 };
 
 int main(int argc, char **argv) {

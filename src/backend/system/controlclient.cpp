@@ -192,7 +192,7 @@ ControlResult ControlClient::setClockOffsets(const QString &deviceId,
 }
 
 ControlResult ControlClient::getAuditLog(int limit) {
-  return callStringMethod(QStringLiteral("GetAuditLog"), {limit}, 5000);
+  return callStringMethod(QStringLiteral("GetAuditLog"), {limit}, 30000);
 }
 
 void ControlClient::onFanStateChanged(const QString &deviceId,

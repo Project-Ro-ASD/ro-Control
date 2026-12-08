@@ -4,9 +4,10 @@ set -eu
 set -f
 umask 022
 
-# Capture effective UID before sanitizing environment.
+# Capture effective UID and pkexec caller UID before sanitizing environment.
 # Test mode overrides are strictly disabled whenever running as root (UID 0).
 euid="$(/usr/bin/id -u 2>/dev/null || id -u)"
+CALLER_PKEXEC_UID="${PKEXEC_UID:-}"
 TEST_MODE=0
 TEST_BIN_DIR=""
 TEST_ROOT=""
@@ -14,6 +15,9 @@ if [ "${euid}" -ne 0 ] && [ "${RO_CONTROL_HELPER_TEST_MODE:-0}" = "1" ]; then
   TEST_MODE=1
   TEST_BIN_DIR="${RO_CONTROL_HELPER_TEST_BIN_DIR:-}"
   TEST_ROOT="${RO_CONTROL_HELPER_TEST_ROOT:-}"
+  if [ -n "${RO_CONTROL_HELPER_TEST_PKEXEC_UID:-}" ]; then
+    CALLER_PKEXEC_UID="${RO_CONTROL_HELPER_TEST_PKEXEC_UID}"
+  fi
 fi
 
 # Sanitize execution environment unconditionally.
@@ -22,7 +26,10 @@ export PATH
 unset IFS ENV BASH_ENV CDPATH GLOBIGNORE \
       LD_PRELOAD LD_LIBRARY_PATH LD_AUDIT \
       PYTHONPATH PYTHONHOME PERL5OPT \
-      RO_CONTROL_HELPER_TEST_MODE RO_CONTROL_HELPER_TEST_BIN_DIR RO_CONTROL_HELPER_TEST_ROOT
+      RO_CONTROL_HELPER_TEST_MODE RO_CONTROL_HELPER_TEST_BIN_DIR \
+      RO_CONTROL_HELPER_TEST_ROOT RO_CONTROL_HELPER_TEST_PKEXEC_UID
+
+DRIVER_LOCK_HELD=0
 
 readonly MAX_BATCH_ACTIONS=16
 readonly MAX_BATCH_LINE_LEN=4096
@@ -155,6 +162,206 @@ is_valid_power_limit() {
     0*) return 1 ;;
   esac
   [ "${watts}" -ge 1 ] && [ "${watts}" -le 2000 ]
+}
+
+is_valid_start_time() {
+  ticks="$1"
+  is_uint "${ticks}" || return 1
+  [ "${#ticks}" -le 20 ] || return 1
+  case "${ticks}" in
+    0*) return 1 ;;
+  esac
+  return 0
+}
+
+read_proc_start_time() {
+  target_pid="$1"
+  proc_root="/proc"
+  if [ "${TEST_MODE}" -eq 1 ] && [ -n "${TEST_ROOT}" ]; then
+    proc_root="${TEST_ROOT}/proc"
+  fi
+  stat_path="${proc_root}/${target_pid}/stat"
+  if [ -L "${stat_path}" ] || [ ! -r "${stat_path}" ]; then
+    return 1
+  fi
+  IFS= read -r stat_line < "${stat_path}" || return 1
+  # Strip up to and including the last ') ' so comm names with spaces/parens are safe.
+  case "${stat_line}" in
+    *') '*)
+      after_comm="${stat_line##*) }"
+      ;;
+    *)
+      return 1
+      ;;
+  esac
+  # Field 3 (state) is $1 after ') '; field 22 (starttime) is $20.
+  # shellcheck disable=SC2086
+  set -- ${after_comm}
+  if [ "$#" -lt 20 ]; then
+    return 1
+  fi
+  shift 19
+  is_valid_start_time "$1" || return 1
+  printf '%s\n' "$1"
+  return 0
+}
+
+verify_process_identity() {
+  target_pid="$1"
+  expected_ticks="$2"
+  if [ "${target_pid}" = "$$" ] || [ "${target_pid}" = "${PPID:-0}" ]; then
+    echo "ro-control-helper: refusing to target helper or parent process" >&2
+    exit 75
+  fi
+  actual_ticks="$(read_proc_start_time "${target_pid}" || true)"
+  if [ -z "${actual_ticks}" ]; then
+    echo "ro-control-helper: target process exited or is unreadable" >&2
+    exit 66
+  fi
+  if [ "${actual_ticks}" != "${expected_ticks}" ]; then
+    echo "ro-control-helper: process identity mismatch (PID reused)" >&2
+    exit 75
+  fi
+  return 0
+}
+
+polkit_action_for_helper_action() {
+  case "$1" in
+    nvidia-enable-coolbits)
+      printf '%s\n' "io.github.ProjectRoASD.rocontrol.manage-fan"
+      ;;
+    gpu-set-power-limit|gpu-set-persistence-mode|power-set-tuned-profile)
+      printf '%s\n' "io.github.ProjectRoASD.rocontrol.manage-power"
+      ;;
+    process-signal|process-renice)
+      printf '%s\n' "io.github.ProjectRoASD.rocontrol.manage-processes"
+      ;;
+    system-reboot|system-reboot-firmware)
+      printf '%s\n' "io.github.ProjectRoASD.rocontrol.system-reboot"
+      ;;
+    *)
+      printf '%s\n' "io.github.ProjectRoASD.rocontrol.manage-drivers"
+      ;;
+  esac
+}
+
+enforce_category_policy() {
+  helper_action="$1"
+  # Only enforce secondary category policy when invoked via pkexec by a non-root user
+  # (or in explicit non-root test mode when TEST_PKEXEC_UID is set).
+  if [ -z "${CALLER_PKEXEC_UID}" ] || [ "${CALLER_PKEXEC_UID}" = "0" ]; then
+    return 0
+  fi
+  required_policy="$(polkit_action_for_helper_action "${helper_action}")"
+  if [ "${required_policy}" = "io.github.ProjectRoASD.rocontrol.manage-drivers" ]; then
+    # Already authorized by pkexec via org.freedesktop.policykit.exec.path.
+    return 0
+  fi
+
+  pkcheck_bin="$(resolve_trusted_binary pkcheck /usr/bin/pkcheck || true)"
+  if [ -z "${pkcheck_bin}" ]; then
+    echo "ro-control-helper: policy check unavailable for ${required_policy}" >&2
+    exit 126
+  fi
+
+  caller_pid="${PPID:-$$}"
+  if [ "${euid}" -eq 0 ] && [ -r "/proc/${PPID:-0}/stat" ]; then
+    IFS= read -r pp_stat < "/proc/${PPID}/stat" || pp_stat=""
+    case "${pp_stat}" in
+      *') '*)
+        pp_after="${pp_stat##*) }"
+        # shellcheck disable=SC2086
+        set -- ${pp_after}
+        if [ "$#" -ge 2 ] && is_valid_pid "$2"; then
+          caller_pid="$2"
+        fi
+        ;;
+    esac
+  fi
+
+  if ! "${pkcheck_bin}" --action-id "${required_policy}" \
+        --process "${caller_pid}" --allow-user-interaction >/dev/null 2>&1; then
+    echo "ro-control-helper: authorization denied for policy: ${required_policy}" >&2
+    exit 126
+  fi
+  return 0
+}
+
+action_requires_driver_lock() {
+  case "$1" in
+    dnf-clean-all|\
+    dnf-install|\
+    dnf-remove|\
+    dnf-update|\
+    nvidia-enable-rpmfusion|\
+    nvidia-install-proprietary|\
+    nvidia-install-open|\
+    nvidia-update-driver|\
+    nvidia-install-wayland-support|\
+    nvidia-remove-driver|\
+    nvidia-deep-clean|\
+    nvidia-build-akmods|\
+    nvidia-rebuild-initramfs|\
+    nvidia-configure-boot-args)
+      return 0
+      ;;
+    *)
+      return 1
+      ;;
+  esac
+}
+
+acquire_machine_driver_lock() {
+  if [ "${DRIVER_LOCK_HELD}" -eq 1 ]; then
+    return 0
+  fi
+
+  lock_dir=""
+  if [ "${TEST_MODE}" -eq 1 ] && [ -n "${TEST_ROOT}" ]; then
+    if [ ! -d "${TEST_ROOT}" ] || [ -L "${TEST_ROOT}" ]; then
+      fail_usage "invalid test root"
+    fi
+    lock_dir="${TEST_ROOT}/run/lock/ro-control"
+  elif [ "${euid}" -eq 0 ]; then
+    lock_dir="/run/lock/ro-control"
+  else
+    # Unprivileged direct invocation outside test mode cannot write /run/lock.
+    return 0
+  fi
+
+  lock_file="${lock_dir}/driver-transaction.lock"
+  if [ -L "${lock_dir}" ] || [ -L "${lock_file}" ]; then
+    echo "ro-control-helper: refusing symlink path for driver transaction lock" >&2
+    exit 73
+  fi
+
+  mkdir -p "${lock_dir}"
+  chmod 0755 "${lock_dir}"
+  if [ -L "${lock_dir}" ] || [ ! -d "${lock_dir}" ]; then
+    echo "ro-control-helper: invalid driver transaction lock directory" >&2
+    exit 73
+  fi
+
+  flock_bin="$(resolve_trusted_binary flock /usr/bin/flock /bin/flock || true)"
+  if [ -z "${flock_bin}" ]; then
+    echo "ro-control-helper: required tool not found: flock" >&2
+    exit 127
+  fi
+
+  if [ -L "${lock_file}" ]; then
+    echo "ro-control-helper: refusing symlink driver transaction lock file" >&2
+    exit 73
+  fi
+
+  # Open in append mode so an active holder's lock file is never truncated.
+  exec 9>>"${lock_file}"
+  chmod 0644 "${lock_file}" 2>/dev/null || true
+  if ! "${flock_bin}" -n 9; then
+    echo "ro-control-helper: another driver transaction is already in progress" >&2
+    exit 75
+  fi
+  DRIVER_LOCK_HELD=1
+  return 0
 }
 
 exec_with_signal_forward() {
@@ -296,6 +503,10 @@ run_action() {
 
   action="$1"
   shift
+
+  if action_requires_driver_lock "${action}"; then
+    acquire_machine_driver_lock
+  fi
 
   case "${action}" in
     auth-check)
@@ -470,6 +681,7 @@ run_action() {
 
     nvidia-enable-coolbits)
       [ "$#" -eq 0 ] || fail_usage "invalid arguments for action: nvidia-enable-coolbits"
+      enforce_category_policy "nvidia-enable-coolbits"
       enable_nvidia_coolbits
       return "$?"
       ;;
@@ -478,6 +690,7 @@ run_action() {
       [ "$#" -eq 2 ] || fail_usage "invalid arguments for action: gpu-set-power-limit"
       is_valid_gpu_index "$1" || fail_usage "invalid gpu index for action: gpu-set-power-limit"
       is_valid_power_limit "$2" || fail_usage "invalid power limit for action: gpu-set-power-limit"
+      enforce_category_policy "gpu-set-power-limit"
       smi_bin="$(resolve_trusted_binary nvidia-smi /usr/bin/nvidia-smi || true)"
       if [ -z "${smi_bin}" ]; then
         echo "ro-control-helper: required tool not found: nvidia-smi" >&2
@@ -494,6 +707,7 @@ run_action() {
         0|1) ;;
         *) fail_usage "invalid persistence flag for action: gpu-set-persistence-mode" ;;
       esac
+      enforce_category_policy "gpu-set-persistence-mode"
       smi_bin="$(resolve_trusted_binary nvidia-smi /usr/bin/nvidia-smi || true)"
       if [ -z "${smi_bin}" ]; then
         echo "ro-control-helper: required tool not found: nvidia-smi" >&2
@@ -509,6 +723,7 @@ run_action() {
         powersave|balanced|throughput-performance) ;;
         *) fail_usage "invalid profile for action: power-set-tuned-profile" ;;
       esac
+      enforce_category_policy "power-set-tuned-profile"
       tuned_bin="$(resolve_trusted_binary tuned-adm /usr/sbin/tuned-adm /usr/bin/tuned-adm || true)"
       if [ -z "${tuned_bin}" ]; then
         echo "ro-control-helper: required tool not found: tuned-adm" >&2
@@ -519,9 +734,13 @@ run_action() {
       ;;
 
     process-signal)
-      [ "$#" -eq 2 ] || fail_usage "invalid arguments for action: process-signal"
+      [ "$#" -eq 3 ] || fail_usage "invalid arguments for action: process-signal"
       is_valid_signal "$1" || fail_usage "invalid signal for action: process-signal"
       is_valid_pid "$2" || fail_usage "invalid pid for action: process-signal"
+      is_valid_start_time "$3" || fail_usage "invalid start time for action: process-signal"
+      verify_process_identity "$2" "$3"
+      enforce_category_policy "process-signal"
+      verify_process_identity "$2" "$3"
       kill_bin="$(resolve_trusted_binary kill /usr/bin/kill /bin/kill || true)"
       if [ -z "${kill_bin}" ]; then
         echo "ro-control-helper: required tool not found: kill" >&2
@@ -532,9 +751,13 @@ run_action() {
       ;;
 
     process-renice)
-      [ "$#" -eq 2 ] || fail_usage "invalid arguments for action: process-renice"
+      [ "$#" -eq 3 ] || fail_usage "invalid arguments for action: process-renice"
       is_valid_nice "$1" || fail_usage "invalid nice value for action: process-renice"
       is_valid_pid "$2" || fail_usage "invalid pid for action: process-renice"
+      is_valid_start_time "$3" || fail_usage "invalid start time for action: process-renice"
+      verify_process_identity "$2" "$3"
+      enforce_category_policy "process-renice"
+      verify_process_identity "$2" "$3"
       renice_bin="$(resolve_trusted_binary renice /usr/bin/renice || true)"
       if [ -z "${renice_bin}" ]; then
         echo "ro-control-helper: required tool not found: renice" >&2
@@ -546,6 +769,7 @@ run_action() {
 
     system-reboot)
       [ "$#" -eq 0 ] || fail_usage "invalid arguments for action: system-reboot"
+      enforce_category_policy "system-reboot"
       systemctl_bin="$(resolve_trusted_binary systemctl /usr/bin/systemctl || true)"
       if [ -n "${systemctl_bin}" ]; then
         exec_with_signal_forward "system-reboot" 0 "${systemctl_bin}" reboot
@@ -562,6 +786,7 @@ run_action() {
 
     system-reboot-firmware)
       [ "$#" -eq 0 ] || fail_usage "invalid arguments for action: system-reboot-firmware"
+      enforce_category_policy "system-reboot-firmware"
       systemctl_bin="$(resolve_trusted_binary systemctl /usr/bin/systemctl || true)"
       if [ -z "${systemctl_bin}" ]; then
         echo "ro-control-helper: required tool not found: systemctl" >&2

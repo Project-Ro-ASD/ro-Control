@@ -198,6 +198,7 @@ public:
   bool canRetry() const { return m_canRetry; }
   bool safeRollbackAvailable() const { return m_safeRollbackAvailable; }
   QString rollbackNotice() const { return m_rollbackNotice; }
+  bool lastPersistenceSucceeded() const;
   QVariantList preflightChecks() const;
   QVariantList recoveryOptions() const;
   QString targetVersion() const { return m_targetVersion; }
@@ -250,7 +251,7 @@ signals:
 private:
   bool tryAcquireConcurrencyLock(QString *reason);
   void releaseConcurrencyLock();
-  void persistStateLocked();
+  bool persistStateLocked();
   void loadPersistedState();
   void updateRecoveryOptionsLocked();
   void emitStateChangedSafe();
@@ -288,6 +289,7 @@ private:
   bool m_canRetry = false;
   bool m_safeRollbackAvailable = false;
   QString m_rollbackNotice;
+  bool m_lastPersistenceOk = true;
   QList<PreflightCheck> m_preflightChecks;
   QList<RecoveryOption> m_recoveryOptions;
 };

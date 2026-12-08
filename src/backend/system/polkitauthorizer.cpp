@@ -117,10 +117,33 @@ void PolkitAuthorizer::authorizeAsync(
     const DBusCaller &caller, const QString &actionId,
     const QString &cancellationId, QObject *context,
     std::function<bool()> active,
-    std::function<void(AuthorizationDecision)> done) const {
+    std::function<void(AuthorizationDecision)> done,
+    bool allowUserInteraction) const {
+  auto finishDeferred = [context, active,
+                         done](AuthorizationDecision decision) {
+    if (!context) {
+      if (!active || active()) {
+        done(std::move(decision));
+      }
+      return;
+    }
+    QMetaObject::invokeMethod(
+        context,
+        [active, done, decision = std::move(decision)]() mutable {
+          if (!active || active()) {
+            done(std::move(decision));
+          }
+        },
+        Qt::QueuedConnection);
+  };
+
+  if (!caller.isValid()) {
+    finishDeferred({.reason = QStringLiteral("Unverified D-Bus caller.")});
+    return;
+  }
   if (!isSystemCaller(caller)) {
-    done({.reason =
-              QStringLiteral("Polkit authorization requires system D-Bus.")});
+    finishDeferred({.reason = QStringLiteral(
+                        "Polkit authorization requires system D-Bus.")});
     return;
   }
   const auto bus = *caller.m_connection;
@@ -135,20 +158,25 @@ void PolkitAuthorizer::authorizeAsync(
   QObject::connect(uid, &QDBusPendingCallWatcher::finished, context, [=] {
     const QDBusPendingReply<uint> reply = *uid;
     uid->deleteLater();
-    if (!active()) {
+    if (active && !active()) {
       return;
     }
     if (reply.isError()) {
       done({.reason = QStringLiteral("D-Bus caller credentials unavailable.")});
       return;
     }
+    const int checkTimeoutMs = allowUserInteraction ? 31000 : 5000;
     auto *check = new QDBusPendingCallWatcher(
-        bus.asyncCall(authorizationCall(caller, actionId, true, cancellationId),
-                      31000),
+        bus.asyncCall(authorizationCall(caller, actionId, allowUserInteraction,
+                                        cancellationId),
+                      checkTimeoutMs),
         context);
     QObject::connect(check, &QDBusPendingCallWatcher::finished, context, [=] {
       const auto decision = readDecision(check->reply(), actionId);
       check->deleteLater();
+      if (active && !active()) {
+        return;
+      }
       done(decision);
     });
   });

@@ -88,6 +88,9 @@ public:
   bool isValidDeviceTarget(const QString &deviceId) const;
   void attachControlClient(RoControl::ControlClient *client);
   QJsonObject toStateJson() const;
+  void setDeferredSettingsPersistence(bool defer);
+  bool lastPersistenceSucceeded() const { return m_lastPersistenceOk; }
+  QMap<QString, QVariantMap> capturePolicySnapshot() const;
 
   Q_INVOKABLE void refresh();
   Q_INVOKABLE bool setPowerLimit(double watts);
@@ -125,7 +128,7 @@ private:
   void querySystemPowerProfile();
   bool applySystemPowerProfile(const QString &preset);
   void loadSettings();
-  void saveSettings();
+  bool saveSettings();
   void setStatusMessage(const QString &msg);
   void applyRemoteState(const QJsonObject &state);
   void applyRemoteResult(const RoControl::ControlResult &result);
@@ -135,6 +138,8 @@ private:
   QTimer m_timer;
   RoControl::ControlClient *m_controlClient = nullptr;
   bool m_serviceAvailable = true;
+  bool m_deferSettingsPersistence = false;
+  bool m_lastPersistenceOk = true;
   bool m_requestInFlight = false;
   QString m_lastOperationCode = QStringLiteral("ok");
   QString m_primaryDeviceId = QStringLiteral("gpu_0");

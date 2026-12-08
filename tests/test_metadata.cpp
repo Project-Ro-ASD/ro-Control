@@ -86,6 +86,10 @@ private slots:
         QStringLiteral("io.github.ProjectRoASD.rocontrol.manage-fan")));
     QVERIFY(policy.contains(
         QStringLiteral("io.github.ProjectRoASD.rocontrol.manage-power")));
+    QVERIFY(policy.contains(
+        QStringLiteral("io.github.ProjectRoASD.rocontrol.manage-processes")));
+    QVERIFY(policy.contains(
+        QStringLiteral("io.github.ProjectRoASD.rocontrol.system-reboot")));
 
     const QString dbusConf = readFile(
         QStringLiteral("data/dbus/io.github.ProjectRoASD.rocontrol.conf"));

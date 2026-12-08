@@ -61,8 +61,10 @@ signals:
 
 private:
   void loadSettings();
-  void saveSettings();
+  bool saveSettings();
   void evaluateAlerts();
+
+  bool m_lastPersistenceOk = true;
 
   bool m_notificationsEnabled = true;
   int m_gpuWarningThresholdC = 82;

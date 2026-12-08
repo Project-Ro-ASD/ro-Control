@@ -1388,71 +1388,100 @@ void FanController::loadSettings() {
   settings.endGroup();
 }
 
-void FanController::saveSettings() {
-  if (m_controlClient) {
-    return;
+void FanController::setDeferredSettingsPersistence(bool defer) {
+  m_deferSettingsPersistence = defer;
+}
+
+void FanController::setSmoothingSettings(bool enabled, int rampUp, int rampDown,
+                                         int hysteresis) {
+  const bool prevDefer = m_deferSettingsPersistence;
+  m_deferSettingsPersistence = true;
+  setSmoothingEnabled(enabled);
+  if (rampUp > 0) {
+    setRampUpRatePercent(rampUp);
   }
-  auto settingsPtr = openFanPolicySettings();
-  QSettings &settings = *settingsPtr;
-  settings.beginGroup(QStringLiteral("FanControl"));
+  if (rampDown > 0) {
+    setRampDownRatePercent(rampDown);
+  }
+  if (hysteresis >= 0) {
+    setHysteresisTempC(hysteresis);
+  }
+  m_deferSettingsPersistence = prevDefer;
+  if (!m_deferSettingsPersistence) {
+    saveSettings();
+  }
+}
 
-  settings.setValue(QStringLiteral("mode"), modeToString(m_mode));
-  settings.setValue(QStringLiteral("manualSpeed"), m_manualFanSpeedPercent);
-  settings.setValue(QStringLiteral("thermalThreshold"), m_thermalThresholdC);
-  settings.setValue(QStringLiteral("smoothingEnabled"), m_smoothingEnabled);
-  settings.setValue(QStringLiteral("hardwareSetupComplete"),
-                    m_hardwareSetupComplete);
-  settings.setValue(QStringLiteral("batteryProfileSyncEnabled"),
-                    m_batteryProfileSyncEnabled);
-  settings.setValue(QStringLiteral("rampUpRate"), m_rampUpRatePercent);
-  settings.setValue(QStringLiteral("rampDownRate"), m_rampDownRatePercent);
-  settings.setValue(QStringLiteral("hysteresisTempC"), m_hysteresisTempC);
-  settings.setValue(QStringLiteral("displayName"), m_gpuDisplayName);
-  settings.setValue(QStringLiteral("curveCount"), m_customCurve.size());
+QMap<QString, QVariantMap> FanController::capturePolicySnapshot() const {
+  QMap<QString, QVariantMap> groups;
 
+  QVariantMap gpu;
+  gpu.insert(QStringLiteral("mode"), modeToString(m_mode));
+  gpu.insert(QStringLiteral("manualSpeed"), m_manualFanSpeedPercent);
+  gpu.insert(QStringLiteral("thermalThreshold"), m_thermalThresholdC);
+  gpu.insert(QStringLiteral("smoothingEnabled"), m_smoothingEnabled);
+  gpu.insert(QStringLiteral("hardwareSetupComplete"), m_hardwareSetupComplete);
+  gpu.insert(QStringLiteral("batteryProfileSyncEnabled"),
+             m_batteryProfileSyncEnabled);
+  gpu.insert(QStringLiteral("rampUpRate"), m_rampUpRatePercent);
+  gpu.insert(QStringLiteral("rampDownRate"), m_rampDownRatePercent);
+  gpu.insert(QStringLiteral("hysteresisTempC"), m_hysteresisTempC);
+  gpu.insert(QStringLiteral("displayName"), m_gpuDisplayName);
+  gpu.insert(QStringLiteral("curveCount"), m_customCurve.size());
   for (qsizetype i = 0; i < m_customCurve.size(); ++i) {
-    settings.setValue(QStringLiteral("curveTemp_%1").arg(i),
-                      m_customCurve.at(i).temperatureC);
-    settings.setValue(QStringLiteral("curveSpeed_%1").arg(i),
-                      m_customCurve.at(i).fanSpeedPercent);
+    gpu.insert(QStringLiteral("curveTemp_%1").arg(i),
+               m_customCurve.at(i).temperatureC);
+    gpu.insert(QStringLiteral("curveSpeed_%1").arg(i),
+               m_customCurve.at(i).fanSpeedPercent);
   }
-  settings.endGroup();
+  groups.insert(QStringLiteral("FanControl"), gpu);
 
-  // CPU
-  settings.beginGroup(QStringLiteral("FanControl_cpu"));
-  settings.setValue(QStringLiteral("mode"), modeToString(m_cpuProfile.mode));
-  settings.setValue(QStringLiteral("manualSpeed"),
-                    m_cpuProfile.manualSpeedPercent);
-  settings.setValue(QStringLiteral("thermalThreshold"),
-                    m_cpuProfile.thermalThresholdC);
-  settings.setValue(QStringLiteral("displayName"), m_cpuProfile.name);
-  settings.setValue(QStringLiteral("curveCount"),
-                    m_cpuProfile.customCurve.size());
+  QVariantMap cpu;
+  cpu.insert(QStringLiteral("mode"), modeToString(m_cpuProfile.mode));
+  cpu.insert(QStringLiteral("manualSpeed"), m_cpuProfile.manualSpeedPercent);
+  cpu.insert(QStringLiteral("thermalThreshold"),
+             m_cpuProfile.thermalThresholdC);
+  cpu.insert(QStringLiteral("displayName"), m_cpuProfile.name);
+  cpu.insert(QStringLiteral("curveCount"), m_cpuProfile.customCurve.size());
   for (qsizetype i = 0; i < m_cpuProfile.customCurve.size(); ++i) {
-    settings.setValue(QStringLiteral("curveTemp_%1").arg(i),
-                      m_cpuProfile.customCurve.at(i).temperatureC);
-    settings.setValue(QStringLiteral("curveSpeed_%1").arg(i),
-                      m_cpuProfile.customCurve.at(i).fanSpeedPercent);
+    cpu.insert(QStringLiteral("curveTemp_%1").arg(i),
+               m_cpuProfile.customCurve.at(i).temperatureC);
+    cpu.insert(QStringLiteral("curveSpeed_%1").arg(i),
+               m_cpuProfile.customCurve.at(i).fanSpeedPercent);
   }
-  settings.endGroup();
+  groups.insert(QStringLiteral("FanControl_cpu"), cpu);
 
-  // SYS
-  settings.beginGroup(QStringLiteral("FanControl_sys"));
-  settings.setValue(QStringLiteral("mode"), modeToString(m_sysProfile.mode));
-  settings.setValue(QStringLiteral("manualSpeed"),
-                    m_sysProfile.manualSpeedPercent);
-  settings.setValue(QStringLiteral("thermalThreshold"),
-                    m_sysProfile.thermalThresholdC);
-  settings.setValue(QStringLiteral("displayName"), m_sysProfile.name);
-  settings.setValue(QStringLiteral("curveCount"),
-                    m_sysProfile.customCurve.size());
+  QVariantMap sys;
+  sys.insert(QStringLiteral("mode"), modeToString(m_sysProfile.mode));
+  sys.insert(QStringLiteral("manualSpeed"), m_sysProfile.manualSpeedPercent);
+  sys.insert(QStringLiteral("thermalThreshold"),
+             m_sysProfile.thermalThresholdC);
+  sys.insert(QStringLiteral("displayName"), m_sysProfile.name);
+  sys.insert(QStringLiteral("curveCount"), m_sysProfile.customCurve.size());
   for (qsizetype i = 0; i < m_sysProfile.customCurve.size(); ++i) {
-    settings.setValue(QStringLiteral("curveTemp_%1").arg(i),
-                      m_sysProfile.customCurve.at(i).temperatureC);
-    settings.setValue(QStringLiteral("curveSpeed_%1").arg(i),
-                      m_sysProfile.customCurve.at(i).fanSpeedPercent);
+    sys.insert(QStringLiteral("curveTemp_%1").arg(i),
+               m_sysProfile.customCurve.at(i).temperatureC);
+    sys.insert(QStringLiteral("curveSpeed_%1").arg(i),
+               m_sysProfile.customCurve.at(i).fanSpeedPercent);
   }
-  settings.endGroup();
+  groups.insert(QStringLiteral("FanControl_sys"), sys);
+
+  return groups;
+}
+
+bool FanController::saveSettings() {
+  if (m_controlClient || m_deferSettingsPersistence) {
+    return true;
+  }
+  const QString policyFile =
+      qEnvironmentVariable("RO_CONTROL_POLICY_FILE").trimmed();
+  QString err;
+  m_lastPersistenceOk = RoControl::PolicyStore::writeGroupsAtomically(
+      policyFile, capturePolicySnapshot(), &err);
+  if (!m_lastPersistenceOk && !err.isEmpty()) {
+    setStatusMessage(err);
+  }
+  return m_lastPersistenceOk;
 }
 
 void FanController::detectHardwareCapabilities(bool force) {

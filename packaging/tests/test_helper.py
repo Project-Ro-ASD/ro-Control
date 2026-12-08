@@ -1,6 +1,8 @@
 """Exercise ro-control-helper's action boundary without privileges or system writes."""
+import fcntl
 import os
 import pathlib
+import shutil
 import stat
 import subprocess
 import tempfile
@@ -23,6 +25,12 @@ class HelperSecurityTests(unittest.TestCase):
         for tool in ('dnf', 'akmods', 'dracut', 'grubby', 'nvidia-smi',
                      'kill', 'renice', 'systemctl', 'reboot', 'tuned-adm'):
             self._install_fake_tool(tool)
+
+        real_flock = shutil.which('flock') or '/usr/bin/flock'
+        if os.path.exists(real_flock):
+            (self.bin_dir / 'flock').symlink_to(real_flock)
+
+        self._write_fake_proc_stat(1234, 987654, comm='demo (worker)')
 
         self.env = dict(
             os.environ,
@@ -49,6 +57,13 @@ class HelperSecurityTests(unittest.TestCase):
             'exit "${TEST_TOOL_EXIT:-0}"\n'
         )
         script.chmod(0o755)
+
+    def _write_fake_proc_stat(self, pid, start_ticks, comm='proc'):
+        proc_dir = self.test_root / 'proc' / str(pid)
+        proc_dir.mkdir(parents=True, exist_ok=True)
+        # Fields 3..21 (19 fields) followed by field 22 (starttime).
+        fields = ['S'] + ['0'] * 18 + [str(start_ticks)]
+        (proc_dir / 'stat').write_text(f'{pid} ({comm}) ' + ' '.join(fields) + '\n')
 
     def run_helper(self, *args, stdin=None, env=None):
         return subprocess.run(
@@ -132,11 +147,11 @@ class HelperSecurityTests(unittest.TestCase):
         self.assertEqual(self.run_helper('gpu-set-persistence-mode', '0', '1').returncode, 0)
         self.assertEqual(self.run_helper('power-set-tuned-profile', 'balanced').returncode, 0)
 
-        sig = self.run_helper('process-signal', '15', '1234')
+        sig = self.run_helper('process-signal', '15', '1234', '987654')
         self.assertEqual(sig.returncode, 0, sig.stderr)
         self.assertIn('arg=-15\narg=--\narg=1234\n', sig.stdout)
 
-        ren = self.run_helper('process-renice', '-5', '1234')
+        ren = self.run_helper('process-renice', '-5', '1234', '987654')
         self.assertEqual(ren.returncode, 0, ren.stderr)
         self.assertIn('arg=-n\narg=-5\narg=-p\narg=1234\n', ren.stdout)
 
@@ -200,13 +215,17 @@ class HelperSecurityTests(unittest.TestCase):
             ('gpu-set-power-limit', '-1', '200'),
             ('gpu-set-persistence-mode', '0', '2'),
             ('power-set-tuned-profile', 'custom-evil'),
-            ('process-signal', '9', '1'),
-            ('process-signal', '9', '0'),
-            ('process-signal', '9', '-1'),
-            ('process-signal', '10', '1234'),
-            ('process-renice', '-21', '1234'),
-            ('process-renice', '20', '1234'),
-            ('process-renice', '-5', '1'),
+            ('process-signal', '9', '1', '987654'),
+            ('process-signal', '9', '0', '987654'),
+            ('process-signal', '9', '-1', '987654'),
+            ('process-signal', '10', '1234', '987654'),
+            ('process-signal', '15', '1234'),
+            ('process-signal', '15', '1234', '0'),
+            ('process-renice', '-21', '1234', '987654'),
+            ('process-renice', '20', '1234', '987654'),
+            ('process-renice', '-5', '1', '987654'),
+            ('process-renice', '-5', '1234'),
+            ('process-renice', '-5', '1234', '0'),
             ('system-reboot', '--force'),
             ('unknown-action', 'SECRET_TOKEN_VALUE'),
         ]
@@ -265,6 +284,86 @@ class HelperSecurityTests(unittest.TestCase):
         res = self.run_helper('nvidia-configure-boot-args')
         self.assertEqual(res.returncode, 127)
         self.assertIn('required tool not found: grubby', res.stderr)
+
+    def test_process_identity_verification_blocks_pid_reuse_and_exited(self):
+        # Mismatched start time (simulated PID reuse) must abort without invoking kill/renice.
+        sig_mismatch = self.run_helper('process-signal', '15', '1234', '111111')
+        self.assertEqual(sig_mismatch.returncode, 75)
+        self.assertIn('process identity mismatch', sig_mismatch.stderr)
+
+        ren_mismatch = self.run_helper('process-renice', '-5', '1234', '111111')
+        self.assertEqual(ren_mismatch.returncode, 75)
+        self.assertIn('process identity mismatch', ren_mismatch.stderr)
+
+        # Missing /proc/<pid>/stat (exited process) must abort cleanly.
+        sig_exited = self.run_helper('process-signal', '15', '9999', '987654')
+        self.assertEqual(sig_exited.returncode, 66)
+        self.assertIn('exited', sig_exited.stderr)
+
+        self.assertFalse(self.log_file.exists())
+
+    def test_category_polkit_enforcement_isolates_privileged_actions(self):
+        pkcheck_log = self.root / 'pkcheck.log'
+        pkcheck_script = self.bin_dir / 'pkcheck'
+        pkcheck_script.write_text(
+            '#!/bin/sh\n'
+            f'printf "%s\\n" "$*" >> "{pkcheck_log}"\n'
+            'exit "${TEST_PKCHECK_EXIT:-0}"\n'
+        )
+        pkcheck_script.chmod(0o755)
+
+        # Denied by category policy -> exit 126 and never run target tool.
+        deny_env = dict(self.env, RO_CONTROL_HELPER_TEST_PKEXEC_UID='1000', TEST_PKCHECK_EXIT='1')
+        for args, expected_policy in [
+            (('system-reboot',), 'io.github.ProjectRoASD.rocontrol.system-reboot'),
+            (('process-signal', '15', '1234', '987654'), 'io.github.ProjectRoASD.rocontrol.manage-processes'),
+            (('gpu-set-power-limit', '0', '250'), 'io.github.ProjectRoASD.rocontrol.manage-power'),
+            (('nvidia-enable-coolbits',), 'io.github.ProjectRoASD.rocontrol.manage-fan'),
+        ]:
+            with self.subTest(args=args):
+                res = self.run_helper(*args, env=deny_env)
+                self.assertEqual(res.returncode, 126)
+                self.assertIn(expected_policy, res.stderr)
+        self.assertFalse(self.log_file.exists())
+
+        # Allowed by category policy -> succeeds and logs exact action-id.
+        allow_env = dict(self.env, RO_CONTROL_HELPER_TEST_PKEXEC_UID='1000', TEST_PKCHECK_EXIT='0')
+        res = self.run_helper('system-reboot', env=allow_env)
+        self.assertEqual(res.returncode, 0, res.stderr)
+        self.assertIn('--action-id io.github.ProjectRoASD.rocontrol.system-reboot', pkcheck_log.read_text())
+
+        # Driver actions do not redundantly invoke pkcheck (already authorized by pkexec).
+        pkcheck_log.unlink()
+        drv = self.run_helper('dnf-clean-all', env=allow_env)
+        self.assertEqual(drv.returncode, 0, drv.stderr)
+        self.assertFalse(pkcheck_log.exists())
+
+    def test_machine_wide_driver_lock_blocks_concurrent_transactions(self):
+        lock_dir = self.test_root / 'run/lock/ro-control'
+        lock_dir.mkdir(parents=True, exist_ok=True)
+        lock_file = lock_dir / 'driver-transaction.lock'
+        with lock_file.open('a+') as fh:
+            fcntl.flock(fh.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+            try:
+                blocked = self.run_helper('dnf-clean-all')
+                self.assertEqual(blocked.returncode, 75)
+                self.assertIn('another driver transaction is already in progress', blocked.stderr)
+                self.assertFalse(self.log_file.exists())
+            finally:
+                fcntl.flock(fh.fileno(), fcntl.LOCK_UN)
+
+        # After lock release, driver transaction proceeds normally.
+        ok = self.run_helper('dnf-clean-all')
+        self.assertEqual(ok.returncode, 0, ok.stderr)
+
+        # Symlink at lock file path must be rejected.
+        sentinel = self.root / 'lock-sentinel'
+        sentinel.write_text('safe')
+        lock_file.unlink()
+        lock_file.symlink_to(sentinel)
+        sym = self.run_helper('dnf-clean-all')
+        self.assertEqual(sym.returncode, 73)
+        self.assertEqual(sentinel.read_text(), 'safe')
 
 
 if __name__ == '__main__':

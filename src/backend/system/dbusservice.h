@@ -9,6 +9,7 @@
 #include <QSet>
 #include <QString>
 #include <QStringList>
+#include <functional>
 
 #include "controltypes.h"
 #include "polkitauthorizer.h"
@@ -193,6 +194,51 @@ private:
   handleGetAuditLog(const RoControl::DBusCaller &caller, int limit);
 
   RoControl::DBusCaller externalCaller() const;
+  struct PendingOperation;
+  bool isPendingOperationActive(const PendingOperation *op) const;
+  void finishPendingOperation(PendingOperation *op, bool authorized,
+                              RoControl::ControlResultCode failCode,
+                              const QString &failReason);
+  void cancelAllPendingOperations(RoControl::ControlResultCode code,
+                                  const QString &reason);
+  bool dispatchAsyncOperation(
+      const QString &actionId, const QString &auditAction,
+      const QString &target, bool allowUserInteraction,
+      std::function<void(const RoControl::DBusCaller &, const QDBusMessage &)>
+          onAuthorized,
+      std::function<void(const RoControl::DBusCaller &, const QDBusMessage &,
+                         RoControl::ControlResultCode, const QString &)>
+          onRejected,
+      RoControl::ControlResult *immediateErrorOut = nullptr);
+  enum class PolicyDomain { None, Fan, Power };
+
+  QString dispatchControl1Operation(
+      const QString &actionId, const QString &auditAction,
+      const QString &target, bool allowUserInteraction,
+      std::function<RoControl::ControlResult(const RoControl::DBusCaller &)>
+          operation,
+      PolicyDomain persistDomain = PolicyDomain::None);
+  QString dispatchControl1DataRead(
+      RoControl::DataAccessTier tier, const QString &auditAction,
+      const QString &target,
+      std::function<RoControl::ControlResult(const RoControl::DBusCaller &)>
+          operation);
+  bool dispatchLegacyRead(RoControl::DataAccessTier tier,
+                          const QString &auditAction, const QString &target,
+                          std::function<QVariant()> buildReply);
+  bool dispatchLegacyBoolMutation(
+      const QString &actionId, const QString &auditAction,
+      const QString &target,
+      std::function<RoControl::ControlResult(const RoControl::DBusCaller &)>
+          operation,
+      PolicyDomain persistDomain = PolicyDomain::None);
+  QString dispatchLegacyCycleFanMode();
+  void persistAndFinishMutation(
+      const RoControl::DBusCaller &caller, const QDBusMessage &call,
+      const QString &auditAction, const QString &target, PolicyDomain domain,
+      RoControl::ControlResult res,
+      std::function<void(const RoControl::ControlResult &)> sendReply);
+
   struct GpuSelection;
   bool handleSelectGpu(int index);
   bool isGpuSelectionActive(const GpuSelection *request) const;
@@ -203,17 +249,6 @@ private:
                          const QVariantList &inventory);
   void finishGpuSelection(RoControl::ControlResultCode code,
                           const QString &detail);
-  bool checkAuthorization(const RoControl::DBusCaller &caller,
-                          const QString &actionId, const QString &auditAction,
-                          const QString &target,
-                          RoControl::ControlResult *errorOut,
-                          bool allowUserInteraction = true);
-  bool authorizeDataAccess(const RoControl::DBusCaller &caller,
-                           RoControl::DataAccessTier tier,
-                           const QString &auditAction, const QString &target,
-                           RoControl::ControlResult *errorOut = nullptr);
-  bool authorizeLegacyRead(RoControl::DataAccessTier tier,
-                           const QString &auditAction, const QString &target);
   void recordAudit(const RoControl::DBusCaller &caller, const QString &action,
                    const QString &target, RoControl::ControlResultCode code,
                    const QString &detail);
@@ -238,6 +273,7 @@ private:
   RoControlDBusAdaptor *m_adaptor = nullptr;
   RoControlControl1Adaptor *m_control1Adaptor = nullptr;
   RoControl::PolkitAuthorizer m_authorizer;
+  QList<PendingOperation *> m_pendingOperations;
   GpuSelection *m_gpuSelection = nullptr;
   bool m_gpuInventoryPending = false;
   QSet<QString> m_busyDevices;
