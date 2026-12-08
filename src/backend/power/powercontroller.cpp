@@ -623,8 +623,8 @@ bool PowerController::applySystemPowerProfile(const QString &preset) {
                                     ? QStringLiteral("throughput-performance")
                                     : QStringLiteral("balanced");
     PolkitHelper polkit;
-    const auto result = polkit.runPrivileged(
-        QStringLiteral("tuned-adm"), {QStringLiteral("profile"), tunedTarget});
+    const auto result = polkit.runPrivilegedAction(
+        QStringLiteral("power-set-tuned-profile"), {tunedTarget});
     success = result.success();
     error = result.stderr.trimmed();
   }
@@ -681,9 +681,8 @@ bool PowerController::setPowerLimit(double watts) {
                            QStringLiteral("-pl"), wattsStr});
     } else {
       PolkitHelper polkit;
-      result = polkit.runPrivileged(QStringLiteral("nvidia-smi"),
-                                    {QStringLiteral("-i"), QStringLiteral("0"),
-                                     QStringLiteral("-pl"), wattsStr});
+      result = polkit.runPrivilegedAction(QStringLiteral("gpu-set-power-limit"),
+                                          {QStringLiteral("0"), wattsStr});
     }
     success = result.success();
     errorMessage = result.stderr.trimmed();
@@ -729,9 +728,9 @@ bool PowerController::setPersistenceMode(bool enabled) {
                            QStringLiteral("-pm"), flag});
     } else {
       PolkitHelper polkit;
-      result = polkit.runPrivileged(QStringLiteral("nvidia-smi"),
-                                    {QStringLiteral("-i"), QStringLiteral("0"),
-                                     QStringLiteral("-pm"), flag});
+      result =
+          polkit.runPrivilegedAction(QStringLiteral("gpu-set-persistence-mode"),
+                                     {QStringLiteral("0"), flag});
     }
     success = result.success();
     errorMessage = result.stderr.trimmed();
@@ -856,7 +855,6 @@ bool PowerController::setClockOffsets(int coreOffsetMHz, int memoryOffsetMHz) {
   const int clampedMem =
       std::clamp(memoryOffsetMHz, minMemoryOffsetMHz(), maxMemoryOffsetMHz());
 
-  PolkitHelper polkit;
   CommandRunner runner;
   CommandRunner::RunOptions options;
   options.timeoutMs = 2000;
@@ -876,18 +874,6 @@ bool PowerController::setClockOffsets(int coreOffsetMHz, int memoryOffsetMHz) {
                         .arg(clampedMem)},
                    options);
     success = result.success();
-  }
-
-  if (!success) {
-    const auto privRes = polkit.runPrivileged(
-        QStringLiteral("nvidia-settings"),
-        {QStringLiteral("-a"),
-         QStringLiteral("[gpu:0]/GPUGraphicsClockOffset[3]=%1")
-             .arg(clampedCore),
-         QStringLiteral("-a"),
-         QStringLiteral("[gpu:0]/GPUMemoryTransferRateOffset[3]=%1")
-             .arg(clampedMem)});
-    success = privRes.success();
   }
 
   if (qEnvironmentVariableIsSet("RO_CONTROL_MOCK_POWER_CONTROL") ||

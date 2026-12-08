@@ -165,6 +165,26 @@ public:
 
   static QString actionStatusToString(ActionStatus status);
 
+protected:
+  enum class SignalDispatchOutcome {
+    Delivered,
+    ProcessExited,
+    IdentityMismatch,
+    PermissionDenied,
+    DisabledInSimulatedProc,
+    Failed,
+  };
+
+  struct SignalDispatchResult {
+    SignalDispatchOutcome outcome = SignalDispatchOutcome::Failed;
+    bool usedPidfd = false;
+    int errorNumber = 0;
+  };
+
+  virtual SignalDispatchResult
+  deliverSignalToVerifiedPid(int pid, qint64 expectedStartTimeTicks, int signal,
+                             const QString &procRoot);
+
 signals:
   void runningChanged();
   void availableChanged();

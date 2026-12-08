@@ -427,12 +427,12 @@ bool ProcessMonitor::killProcess(int pid, int signal) {
   auto result =
       runner.run(QStringLiteral("kill"),
                  {QStringLiteral("-%1").arg(signal), QString::number(pid)});
-  if (!result.success()) {
+  if (!result.success() && pid > 1) {
     // If regular kill fails (e.g. process belongs to another user or daemon),
-    // retry via Polkit root helper.
-    result = runner.runAsRoot(
-        QStringLiteral("kill"),
-        {QStringLiteral("-%1").arg(signal), QString::number(pid)});
+    // retry via Polkit root helper using the strict process-signal action.
+    result = runner.runPrivilegedAction(
+        QStringLiteral("process-signal"),
+        {QString::number(signal), QString::number(pid)});
   }
   if (result.success()) {
     return true;
@@ -474,12 +474,69 @@ QVariantMap ProcessMonitor::killProcessVerified(int pid,
     return makeActionResult(ActionStatus::IdentityMismatch, msg);
   }
 
-  if (procRoot != QStringLiteral("/proc")) {
+  const SignalDispatchResult dispatch =
+      deliverSignalToVerifiedPid(pid, expectedStartTimeTicks, signal, procRoot);
+
+  switch (dispatch.outcome) {
+  case SignalDispatchOutcome::Delivered: {
+    const QString msg =
+        tr("Signal %1 sent to process PID %2.").arg(signal).arg(pid);
+    setStatusMessage(msg);
+    refresh();
+    return makeActionResult(ActionStatus::Success, msg, dispatch.usedPidfd);
+  }
+  case SignalDispatchOutcome::ProcessExited: {
+    const QString msg =
+        tr("Process PID %1 exited before the signal was delivered.").arg(pid);
+    setStatusMessage(msg);
+    refresh();
+    return makeActionResult(ActionStatus::ProcessExited, msg,
+                            dispatch.usedPidfd);
+  }
+  case SignalDispatchOutcome::IdentityMismatch: {
+    const QString msg =
+        tr("PID %1 was reused by another process before signal delivery. "
+           "Termination aborted.")
+            .arg(pid);
+    setStatusMessage(msg);
+    refresh();
+    return makeActionResult(ActionStatus::IdentityMismatch, msg,
+                            dispatch.usedPidfd);
+  }
+  case SignalDispatchOutcome::PermissionDenied: {
+    const QString msg =
+        tr("Permission denied while terminating process PID %1.").arg(pid);
+    setStatusMessage(msg);
+    refresh();
+    return makeActionResult(ActionStatus::PermissionDenied, msg,
+                            dispatch.usedPidfd);
+  }
+  case SignalDispatchOutcome::DisabledInSimulatedProc: {
     const QString msg =
         tr("Signal delivery is disabled when using a simulated /proc root.");
     setStatusMessage(msg);
     refresh();
-    return makeActionResult(ActionStatus::Failed, msg);
+    return makeActionResult(ActionStatus::Failed, msg, false);
+  }
+  case SignalDispatchOutcome::Failed:
+  default: {
+    const QString msg =
+        tr("Failed to send signal %1 to PID %2: %3")
+            .arg(signal)
+            .arg(pid)
+            .arg(QString::fromLocal8Bit(std::strerror(dispatch.errorNumber)));
+    setStatusMessage(msg);
+    refresh();
+    return makeActionResult(ActionStatus::Failed, msg, dispatch.usedPidfd);
+  }
+  }
+}
+
+ProcessMonitor::SignalDispatchResult ProcessMonitor::deliverSignalToVerifiedPid(
+    int pid, qint64 expectedStartTimeTicks, int signal,
+    const QString &procRoot) {
+  if (procRoot != QStringLiteral("/proc")) {
+    return {SignalDispatchOutcome::DisabledInSimulatedProc, false, 0};
   }
 
   bool usedPidfd = false;
@@ -496,23 +553,12 @@ QVariantMap ProcessMonitor::killProcessVerified(int pid,
     qint64 pinnedStartTicks = 0;
     if (!readCurrentStartTimeTicks(pid, pinnedStartTicks, procRoot)) {
       ::close(pidfd);
-      const QString msg =
-          tr("Process PID %1 exited before the signal could be delivered.")
-              .arg(pid);
-      setStatusMessage(msg);
-      refresh();
-      return makeActionResult(ActionStatus::ProcessExited, msg, true);
+      return {SignalDispatchOutcome::ProcessExited, true, ESRCH};
     }
 
     if (pinnedStartTicks != expectedStartTimeTicks) {
       ::close(pidfd);
-      const QString msg =
-          tr("PID %1 was reused by another process before signal delivery. "
-             "Termination aborted.")
-              .arg(pid);
-      setStatusMessage(msg);
-      refresh();
-      return makeActionResult(ActionStatus::IdentityMismatch, msg, true);
+      return {SignalDispatchOutcome::IdentityMismatch, true, 0};
     }
 
     usedPidfd = true;
@@ -523,18 +569,10 @@ QVariantMap ProcessMonitor::killProcessVerified(int pid,
   } else {
     savedErrno = errno;
     if (savedErrno == ESRCH) {
-      const QString msg =
-          tr("Process PID %1 has already exited. No signal was sent.").arg(pid);
-      setStatusMessage(msg);
-      refresh();
-      return makeActionResult(ActionStatus::ProcessExited, msg);
+      return {SignalDispatchOutcome::ProcessExited, false, savedErrno};
     }
     if (savedErrno == EPERM || savedErrno == EACCES) {
-      const QString msg =
-          tr("Permission denied while opening process PID %1.").arg(pid);
-      setStatusMessage(msg);
-      refresh();
-      return makeActionResult(ActionStatus::PermissionDenied, msg);
+      return {SignalDispatchOutcome::PermissionDenied, false, savedErrno};
     }
     if (savedErrno == ENOSYS) {
       // Fallback when kernel does not support pidfd_open. Note: a narrow
@@ -542,32 +580,15 @@ QVariantMap ProcessMonitor::killProcessVerified(int pid,
       // pidfd.
       qint64 recheckTicks = 0;
       if (!readCurrentStartTimeTicks(pid, recheckTicks, procRoot)) {
-        const QString msg =
-            tr("Process PID %1 has already exited. No signal was sent.")
-                .arg(pid);
-        setStatusMessage(msg);
-        refresh();
-        return makeActionResult(ActionStatus::ProcessExited, msg);
+        return {SignalDispatchOutcome::ProcessExited, false, ESRCH};
       }
       if (recheckTicks != expectedStartTimeTicks) {
-        const QString msg =
-            tr("PID %1 now belongs to a different process. Termination "
-               "aborted.")
-                .arg(pid);
-        setStatusMessage(msg);
-        refresh();
-        return makeActionResult(ActionStatus::IdentityMismatch, msg);
+        return {SignalDispatchOutcome::IdentityMismatch, false, 0};
       }
       sendResult = ::kill(static_cast<pid_t>(pid), signal);
       savedErrno = errno;
     } else {
-      const QString msg =
-          tr("Failed to open PID %1: %2")
-              .arg(pid)
-              .arg(QString::fromLocal8Bit(std::strerror(savedErrno)));
-      setStatusMessage(msg);
-      refresh();
-      return makeActionResult(ActionStatus::Failed, msg);
+      return {SignalDispatchOutcome::Failed, false, savedErrno};
     }
   }
 #else
@@ -576,37 +597,15 @@ QVariantMap ProcessMonitor::killProcessVerified(int pid,
 #endif
 
   if (sendResult == 0) {
-    const QString msg =
-        tr("Signal %1 sent to process PID %2.").arg(signal).arg(pid);
-    setStatusMessage(msg);
-    refresh();
-    return makeActionResult(ActionStatus::Success, msg, usedPidfd);
+    return {SignalDispatchOutcome::Delivered, usedPidfd, 0};
   }
-
   if (savedErrno == ESRCH) {
-    const QString msg =
-        tr("Process PID %1 exited before the signal was delivered.").arg(pid);
-    setStatusMessage(msg);
-    refresh();
-    return makeActionResult(ActionStatus::ProcessExited, msg, usedPidfd);
+    return {SignalDispatchOutcome::ProcessExited, usedPidfd, savedErrno};
   }
-
   if (savedErrno == EPERM || savedErrno == EACCES) {
-    const QString msg =
-        tr("Permission denied while terminating process PID %1.").arg(pid);
-    setStatusMessage(msg);
-    refresh();
-    return makeActionResult(ActionStatus::PermissionDenied, msg, usedPidfd);
+    return {SignalDispatchOutcome::PermissionDenied, usedPidfd, savedErrno};
   }
-
-  const QString msg =
-      tr("Failed to send signal %1 to PID %2: %3")
-          .arg(signal)
-          .arg(pid)
-          .arg(QString::fromLocal8Bit(std::strerror(savedErrno)));
-  setStatusMessage(msg);
-  refresh();
-  return makeActionResult(ActionStatus::Failed, msg, usedPidfd);
+  return {SignalDispatchOutcome::Failed, usedPidfd, savedErrno};
 }
 
 bool ProcessMonitor::setProcessPriority(int pid, int niceValue) {
@@ -625,18 +624,17 @@ bool ProcessMonitor::setProcessPriority(int pid, int niceValue) {
   // Negative nice (higher priority) or renicing another user's process requires
   // root.
   if (niceValue < 0) {
-    result = runner.runAsRoot(QStringLiteral("renice"),
-                              {QStringLiteral("-n"), QString::number(niceValue),
-                               QStringLiteral("-p"), QString::number(pid)});
+    result = runner.runPrivilegedAction(
+        QStringLiteral("process-renice"),
+        {QString::number(niceValue), QString::number(pid)});
   } else {
     result = runner.run(QStringLiteral("renice"),
                         {QStringLiteral("-n"), QString::number(niceValue),
                          QStringLiteral("-p"), QString::number(pid)});
-    if (!result.success()) {
-      result =
-          runner.runAsRoot(QStringLiteral("renice"),
-                           {QStringLiteral("-n"), QString::number(niceValue),
-                            QStringLiteral("-p"), QString::number(pid)});
+    if (!result.success() && pid > 1) {
+      result = runner.runPrivilegedAction(
+          QStringLiteral("process-renice"),
+          {QString::number(niceValue), QString::number(pid)});
     }
   }
 

@@ -74,6 +74,14 @@ private slots:
         policy.contains(QStringLiteral("@RO_CONTROL_HELPER_INSTALL_PATH@")));
     QVERIFY(policy.contains(QStringLiteral(
         "<icon_name>io.github.projectroasd.rocontrol</icon_name>")));
+    QVERIFY(!policy.contains(
+        QStringLiteral("org.freedesktop.policykit.exec.allow_gui")));
+    QVERIFY(policy.contains(
+        QStringLiteral("io.github.ProjectRoASD.rocontrol.read-status")));
+    QVERIFY(policy.contains(
+        QStringLiteral("io.github.ProjectRoASD.rocontrol.manage-fan")));
+    QVERIFY(policy.contains(
+        QStringLiteral("io.github.ProjectRoASD.rocontrol.manage-power")));
   }
 
   void testDesktopAndAppStreamIdsStayAligned() {

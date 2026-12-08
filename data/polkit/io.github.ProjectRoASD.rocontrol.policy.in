@@ -24,7 +24,6 @@
             <allow_active>auth_admin_keep</allow_active>
         </defaults>
         <annotate key="org.freedesktop.policykit.exec.path">@RO_CONTROL_HELPER_INSTALL_PATH@</annotate>
-        <annotate key="org.freedesktop.policykit.exec.allow_gui">true</annotate>
     </action>
 
     <action id="io.github.ProjectRoASD.rocontrol.read-status">

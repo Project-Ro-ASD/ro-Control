@@ -4,7 +4,41 @@
 #include "capabilityprobe.h"
 #include "commandrunner.h"
 
+#include <QRegularExpression>
+
 namespace {
+
+constexpr int kMaxPackageArguments = 64;
+
+bool isValidPackageName(const QString &packageName) {
+  static const QRegularExpression kPattern(
+      QStringLiteral("^[A-Za-z0-9][A-Za-z0-9._+-]{0,127}$"));
+  return kPattern.match(packageName).hasMatch();
+}
+
+CommandRunner::Result validatePackageList(const QStringList &packages,
+                                          bool requireNonEmpty,
+                                          const QString &emptyError) {
+  if (requireNonEmpty && packages.isEmpty()) {
+    return CommandRunner::Result{
+        .exitCode = -1, .stdout = {}, .stderr = emptyError};
+  }
+  if (packages.size() > kMaxPackageArguments) {
+    return CommandRunner::Result{
+        .exitCode = 64,
+        .stdout = {},
+        .stderr = QStringLiteral("Too many package arguments provided.")};
+  }
+  for (const QString &pkg : packages) {
+    if (!isValidPackageName(pkg)) {
+      return CommandRunner::Result{
+          .exitCode = 64,
+          .stdout = {},
+          .stderr = QStringLiteral("Invalid package name provided.")};
+    }
+  }
+  return CommandRunner::Result{.exitCode = 0, .stdout = {}, .stderr = {}};
+}
 
 CommandRunner::Result dnfUnavailableResult() {
   return CommandRunner::Result{
@@ -110,8 +144,15 @@ CommandRunner::Result DnfManager::checkUpdates(const QStringList &packages) {
     return dnfUnavailableResult();
   }
 
+  const auto validation = validatePackageList(packages, false, {});
+  if (!validation.success()) {
+    return validation;
+  }
+
   QStringList args{QStringLiteral("check-update")};
-  args << packages;
+  if (!packages.isEmpty()) {
+    args << QStringLiteral("--") << packages;
+  }
   return m_runner.run(QStringLiteral("dnf"), args);
 }
 
@@ -120,16 +161,13 @@ CommandRunner::Result DnfManager::installPackages(const QStringList &packages) {
     return dnfUnavailableResult();
   }
 
-  if (packages.isEmpty()) {
-    return CommandRunner::Result{
-        .exitCode = -1,
-        .stdout = {},
-        .stderr = QStringLiteral("No packages provided for install.")};
+  const auto validation = validatePackageList(
+      packages, true, QStringLiteral("No packages provided for install."));
+  if (!validation.success()) {
+    return validation;
   }
 
-  QStringList args{QStringLiteral("install"), QStringLiteral("-y")};
-  args << packages;
-  return m_runner.runAsRoot(QStringLiteral("dnf"), args);
+  return m_runner.runPrivilegedAction(QStringLiteral("dnf-install"), packages);
 }
 
 CommandRunner::Result DnfManager::removePackages(const QStringList &packages) {
@@ -137,16 +175,13 @@ CommandRunner::Result DnfManager::removePackages(const QStringList &packages) {
     return dnfUnavailableResult();
   }
 
-  if (packages.isEmpty()) {
-    return CommandRunner::Result{
-        .exitCode = -1,
-        .stdout = {},
-        .stderr = QStringLiteral("No packages provided for remove.")};
+  const auto validation = validatePackageList(
+      packages, true, QStringLiteral("No packages provided for remove."));
+  if (!validation.success()) {
+    return validation;
   }
 
-  QStringList args{QStringLiteral("remove"), QStringLiteral("-y")};
-  args << packages;
-  return m_runner.runAsRoot(QStringLiteral("dnf"), args);
+  return m_runner.runPrivilegedAction(QStringLiteral("dnf-remove"), packages);
 }
 
 CommandRunner::Result DnfManager::updatePackages(const QStringList &packages) {
@@ -154,9 +189,12 @@ CommandRunner::Result DnfManager::updatePackages(const QStringList &packages) {
     return dnfUnavailableResult();
   }
 
-  QStringList args{QStringLiteral("update"), QStringLiteral("-y")};
-  args << packages;
-  return m_runner.runAsRoot(QStringLiteral("dnf"), args);
+  const auto validation = validatePackageList(packages, false, {});
+  if (!validation.success()) {
+    return validation;
+  }
+
+  return m_runner.runPrivilegedAction(QStringLiteral("dnf-update"), packages);
 }
 
 CommandRunner::Result DnfManager::cleanAll() {
@@ -164,6 +202,5 @@ CommandRunner::Result DnfManager::cleanAll() {
     return dnfUnavailableResult();
   }
 
-  return m_runner.runAsRoot(QStringLiteral("dnf"),
-                            {QStringLiteral("clean"), QStringLiteral("all")});
+  return m_runner.runPrivilegedAction(QStringLiteral("dnf-clean-all"));
 }

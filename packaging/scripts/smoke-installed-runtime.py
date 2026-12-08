@@ -24,11 +24,15 @@ helper = str(root / 'usr/libexec/ro-control-helper')
 # Pure queries and no privileged driver/package modifications.
 for command in ('status', 'diagnostics'):
     assert isinstance(json.loads(run(binary, command, '--json')), dict)
-run(helper, 'env', 'LANG=C', 'dnf', '--version')
+run(helper, 'dnf-version')
+rejected = subprocess.run([helper, 'env', 'LANG=C', 'dnf', '--version'],
+                          capture_output=True, text=True, timeout=60)
+assert rejected.returncode == 64
 policy = ET.parse(root / 'usr/share/polkit-1/actions/io.github.ProjectRoASD.rocontrol.policy')
 action = policy.find("action[@id='io.github.ProjectRoASD.rocontrol.manage-drivers']")
 assert action is not None
 assert action.find("annotate[@key='org.freedesktop.policykit.exec.path']").text == '/usr/libexec/ro-control-helper'
+assert action.find("annotate[@key='org.freedesktop.policykit.exec.allow_gui']") is None
 bus_policy = ET.parse(root / 'usr/share/dbus-1/system.d/io.github.ProjectRoASD.rocontrol.conf')
 assert bus_policy.find("policy[@user='root']/allow[@own='io.github.ProjectRoASD.rocontrol']") is not None
 for scope, arguments in (('system', '--daemon --system'), ('user', '--session-bridge')):

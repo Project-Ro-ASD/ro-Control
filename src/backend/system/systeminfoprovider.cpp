@@ -322,13 +322,8 @@ bool SystemInfoProvider::requestRestart() {
   CommandRunner::RunOptions options;
   options.timeoutMs = 30000;
   const auto result =
-      runner.runAsRoot(QStringLiteral("systemctl"), {QStringLiteral("reboot")});
+      runner.runPrivilegedAction(QStringLiteral("system-reboot"), {}, options);
   if (result.success()) {
-    return true;
-  }
-
-  const auto rebootResult = runner.runAsRoot(QStringLiteral("reboot"), {});
-  if (rebootResult.success()) {
     return true;
   }
 
@@ -344,9 +339,8 @@ bool SystemInfoProvider::requestRebootToFirmware() {
   CommandRunner runner;
   CommandRunner::RunOptions options;
   options.timeoutMs = 30000;
-  const auto result = runner.runAsRoot(
-      QStringLiteral("systemctl"),
-      {QStringLiteral("reboot"), QStringLiteral("--firmware-setup")});
+  const auto result = runner.runPrivilegedAction(
+      QStringLiteral("system-reboot-firmware"), {}, options);
   if (result.success()) {
     return true;
   }

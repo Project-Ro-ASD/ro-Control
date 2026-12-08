@@ -6,10 +6,21 @@
 #include "system/commandrunner.h"
 #include "system/sessionutil.h"
 
+#include <QRegularExpression>
 #include <QThread>
 #include <QtGlobal>
 
 namespace {
+
+bool isValidFedoraRelease(const QString &value) {
+  static const QRegularExpression kPattern(QStringLiteral("^[1-9][0-9]{1,2}$"));
+  if (!kPattern.match(value).hasMatch()) {
+    return false;
+  }
+  bool ok = false;
+  const int num = value.toInt(&ok);
+  return ok && num >= 30 && num <= 999;
+}
 
 const QStringList kCommonNvidiaUserspacePackages = {
     QStringLiteral("nvidia-modprobe"),
@@ -20,18 +31,6 @@ const QStringList kCommonNvidiaUserspacePackages = {
 const QStringList kOpenSourceNvidiaUserspacePackages = {
     QStringLiteral("mesa-dri-drivers"),
     QStringLiteral("mesa-vulkan-drivers"),
-};
-
-const QStringList kKernelPackageCleanupTargets = {
-    QStringLiteral("akmod-nvidia"),
-    QStringLiteral("akmod-nvidia-open"),
-};
-
-const QStringList kNvidiaKernelModules = {
-    QStringLiteral("nvidia"),
-    QStringLiteral("nvidia_modeset"),
-    QStringLiteral("nvidia_uvm"),
-    QStringLiteral("nvidia_drm"),
 };
 
 QString commandError(const CommandRunner::Result &result,
@@ -108,24 +107,14 @@ QString quotedList(const QStringList &values) {
   return quoted.join(QStringLiteral(", "));
 }
 
-QList<CommandRunner::RootCommand>
-buildSessionSpecificRootCommands(const QString &sessionType) {
+QList<CommandRunner::PrivilegedAction>
+buildSessionSpecificPrivilegedActions(const QString &sessionType) {
   Q_UNUSED(sessionType);
-  QList<CommandRunner::RootCommand> commands;
-  commands.append({QStringLiteral("dracut"),
-                   {QStringLiteral("--force"), QStringLiteral("--add-drivers"),
-                    kNvidiaKernelModules.join(QLatin1Char(' '))}});
-
-  commands.append({QStringLiteral("env"),
-                   {QStringLiteral("LANG=C"), QStringLiteral("dnf"),
-                    QStringLiteral("install"), QStringLiteral("-y"),
-                    QStringLiteral("egl-wayland")}});
-  commands.append({QStringLiteral("grubby"),
-                   {QStringLiteral("--update-kernel=ALL"),
-                    QStringLiteral("--args=nvidia-drm.modeset=1 "
-                                   "nvidia-drm.fbdev=1")}});
-
-  return commands;
+  QList<CommandRunner::PrivilegedAction> actions;
+  actions.append({QStringLiteral("nvidia-rebuild-initramfs"), {}});
+  actions.append({QStringLiteral("nvidia-install-wayland-support"), {}});
+  actions.append({QStringLiteral("nvidia-configure-boot-args"), {}});
+  return actions;
 }
 
 } // namespace
@@ -260,7 +249,7 @@ void NvidiaInstaller::installProprietary(bool agreementAccepted) {
                       {QStringLiteral("-E"), QStringLiteral("%fedora")});
 
     const QString platformVersion = platformVersionResult.stdout.trimmed();
-    if (platformVersion.isEmpty()) {
+    if (!isValidFedoraRelease(platformVersion)) {
       QMetaObject::invokeMethod(
           guard,
           [guard]() {
@@ -305,37 +294,12 @@ void NvidiaInstaller::installProprietary(bool agreementAccepted) {
                 QStringLiteral("akmod-nvidia"), sessionType)));
     emitProgressAsync(guard, installPackagesMessage);
 
-    QStringList installArgs{QStringLiteral("install"), QStringLiteral("-y"),
-                            QStringLiteral("--refresh"),
-                            QStringLiteral("--best"),
-                            QStringLiteral("--allowerasing")};
-    installArgs << buildDriverInstallTargets(QStringLiteral("akmod-nvidia"),
-                                             sessionType);
-
-    QList<CommandRunner::RootCommand> rootCommands;
-    {
-      QStringList rpmFusionLangArgs = {
-          QStringLiteral("LANG=C"),
-          QStringLiteral("dnf"),
-          QStringLiteral("install"),
-          QStringLiteral("-y"),
-          QStringLiteral("https://mirrors.rpmfusion.org/free/fedora/"
-                         "rpmfusion-free-release-%1.noarch.rpm")
-              .arg(platformVersion),
-          QStringLiteral("https://mirrors.rpmfusion.org/nonfree/fedora/"
-                         "rpmfusion-nonfree-release-%1.noarch.rpm")
-              .arg(platformVersion)};
-      rootCommands.append({QStringLiteral("env"), rpmFusionLangArgs});
-    }
-    {
-      QStringList installLangArgs = {QStringLiteral("LANG=C"),
-                                     QStringLiteral("dnf")};
-      installLangArgs.append(installArgs);
-      rootCommands.append({QStringLiteral("env"), installLangArgs});
-    }
-    rootCommands.append(
-        {QStringLiteral("akmods"), {QStringLiteral("--force")}});
-    rootCommands.append(buildSessionSpecificRootCommands(sessionType));
+    QList<CommandRunner::PrivilegedAction> actions;
+    actions.append(
+        {QStringLiteral("nvidia-enable-rpmfusion"), {platformVersion}});
+    actions.append({QStringLiteral("nvidia-install-proprietary"), {}});
+    actions.append({QStringLiteral("nvidia-build-akmods"), {}});
+    actions.append(buildSessionSpecificPrivilegedActions(sessionType));
 
     const QString detectedSessionMessage =
         NvidiaInstaller::tr("Detected %1 session via %2.")
@@ -347,7 +311,7 @@ void NvidiaInstaller::installProprietary(bool agreementAccepted) {
                      : sessionInfo.source);
     emitProgressAsync(guard, detectedSessionMessage);
 
-    auto result = runner.runAsRootBatch(rootCommands, runOptions);
+    auto result = runner.runPrivilegedActionBatch(actions, runOptions);
     if (!result.success()) {
       const QString error =
           commandCanceled(result)
@@ -419,7 +383,7 @@ void NvidiaInstaller::installOpenSource() {
         rpmRunner.run(QStringLiteral("rpm"),
                       {QStringLiteral("-E"), QStringLiteral("%fedora")});
     const QString platformVersion = platformVersionResult.stdout.trimmed();
-    if (platformVersion.isEmpty()) {
+    if (!isValidFedoraRelease(platformVersion)) {
       QMetaObject::invokeMethod(
           guard,
           [guard]() {
@@ -456,32 +420,12 @@ void NvidiaInstaller::installOpenSource() {
         NvidiaInstaller::tr("NVIDIA Open Kernel Modules packages: %1")
             .arg(quotedList(buildOpenSourceDriverInstallTargets(sessionType))));
 
-    QStringList installArgs{QStringLiteral("install"), QStringLiteral("-y"),
-                            QStringLiteral("--refresh"),
-                            QStringLiteral("--best"),
-                            QStringLiteral("--allowerasing")};
-    installArgs << buildOpenSourceDriverInstallTargets(sessionType);
-
-    QList<CommandRunner::RootCommand> rootCommands;
-    rootCommands.append(
-        {QStringLiteral("env"),
-         {QStringLiteral("LANG=C"), QStringLiteral("dnf"),
-          QStringLiteral("install"), QStringLiteral("-y"),
-          QStringLiteral("https://mirrors.rpmfusion.org/free/fedora/"
-                         "rpmfusion-free-release-%1.noarch.rpm")
-              .arg(platformVersion),
-          QStringLiteral("https://mirrors.rpmfusion.org/nonfree/fedora/"
-                         "rpmfusion-nonfree-release-%1.noarch.rpm")
-              .arg(platformVersion)}});
-    {
-      QStringList installLangArgs = {QStringLiteral("LANG=C"),
-                                     QStringLiteral("dnf")};
-      installLangArgs.append(installArgs);
-      rootCommands.append({QStringLiteral("env"), installLangArgs});
-    }
-    rootCommands.append(
-        {QStringLiteral("akmods"), {QStringLiteral("--force")}});
-    rootCommands.append(buildSessionSpecificRootCommands(sessionType));
+    QList<CommandRunner::PrivilegedAction> actions;
+    actions.append(
+        {QStringLiteral("nvidia-enable-rpmfusion"), {platformVersion}});
+    actions.append({QStringLiteral("nvidia-install-open"), {}});
+    actions.append({QStringLiteral("nvidia-build-akmods"), {}});
+    actions.append(buildSessionSpecificPrivilegedActions(sessionType));
 
     const QString detectedSessionMessage =
         NvidiaInstaller::tr("Detected %1 session via %2.")
@@ -493,7 +437,7 @@ void NvidiaInstaller::installOpenSource() {
                      : sessionInfo.source);
     emitProgressAsync(guard, detectedSessionMessage);
 
-    auto result = runner.runAsRootBatch(rootCommands, runOptions);
+    auto result = runner.runPrivilegedActionBatch(actions, runOptions);
     if (!result.success()) {
       const QString error =
           commandCanceled(result)
@@ -548,11 +492,8 @@ void NvidiaInstaller::remove() {
     emitProgressAsync(guard,
                       NvidiaInstaller::tr("Removing the NVIDIA driver..."));
 
-    const auto result = runner.runAsRoot(
-        QStringLiteral("dnf"),
-        {QStringLiteral("remove"), QStringLiteral("-y"),
-         QStringLiteral("akmod-nvidia"), QStringLiteral("akmod-nvidia-open")},
-        runOptions);
+    const auto result = runner.runPrivilegedAction(
+        QStringLiteral("nvidia-remove-driver"), {}, runOptions);
 
     const bool success = result.success();
     const QString message =
@@ -594,40 +535,16 @@ void NvidiaInstaller::deepClean() {
     emitProgressAsync(
         guard, NvidiaInstaller::tr("Cleaning legacy driver leftovers..."));
 
-    const auto removeResult = runner.runAsRoot(
-        QStringLiteral("dnf"),
-        {QStringLiteral("remove"), QStringLiteral("-y"),
-         QStringLiteral("akmod-nvidia"), QStringLiteral("akmod-nvidia-open"),
-         QStringLiteral("xorg-x11-drv-nvidia*"),
-         QStringLiteral("nvidia-settings")},
-        runOptions);
+    const auto cleanResult = runner.runPrivilegedAction(
+        QStringLiteral("nvidia-deep-clean"), {}, runOptions);
 
-    if (!removeResult.success()) {
-      const QString error =
-          commandCanceled(removeResult)
-              ? NvidiaInstaller::tr("Operation canceled by user.")
-              : NvidiaInstaller::tr("Deep clean failed: ") +
-                    removeResult.stderr.trimmed();
-      QMetaObject::invokeMethod(
-          guard,
-          [guard, error]() {
-            if (guard) {
-              emit guard->removeFinished(false, error);
-            }
-          },
-          Qt::QueuedConnection);
-      return;
-    }
-
-    const auto cleanResult = runner.runAsRoot(
-        QStringLiteral("dnf"), {QStringLiteral("clean"), QStringLiteral("all")},
-        runOptions);
     if (!cleanResult.success()) {
       const QString error =
           commandCanceled(cleanResult)
               ? NvidiaInstaller::tr("Operation canceled by user.")
-              : NvidiaInstaller::tr("DNF cache cleanup failed: ") +
-                    cleanResult.stderr.trimmed();
+              : NvidiaInstaller::tr("Deep clean failed: ") +
+                    commandError(cleanResult,
+                                 NvidiaInstaller::tr("unknown error"));
       QMetaObject::invokeMethod(
           guard,
           [guard, error]() {
@@ -677,15 +594,13 @@ void NvidiaInstaller::rebuildKernelModules() {
                       NvidiaInstaller::tr(
                           "Rebuilding NVIDIA kernel modules and initramfs..."));
 
-    QList<CommandRunner::RootCommand> commands;
-    commands.append({QStringLiteral("akmods"),
-                     {QStringLiteral("--force"), QStringLiteral("--rebuild")}});
-    commands.append(
-        {QStringLiteral("dracut"),
-         {QStringLiteral("--force"), QStringLiteral("--add-drivers"),
-          kNvidiaKernelModules.join(QLatin1Char(' '))}});
+    QList<CommandRunner::PrivilegedAction> actions;
+    actions.append(
+        {QStringLiteral("nvidia-build-akmods"), {QStringLiteral("--rebuild")}});
+    actions.append({QStringLiteral("nvidia-rebuild-initramfs"), {}});
 
-    const auto batchResult = runner.runAsRootBatch(commands, runOptions);
+    const auto batchResult =
+        runner.runPrivilegedActionBatch(actions, runOptions);
     if (!batchResult.success()) {
       const QString error =
           commandCanceled(batchResult)

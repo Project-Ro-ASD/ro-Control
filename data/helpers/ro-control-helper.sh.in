@@ -2,65 +2,166 @@
 
 set -eu
 set -f
+umask 022
 
-run_allowed_command() {
-  if [ "$#" -lt 1 ]; then
-    echo "ro-control-helper: missing command" >&2
-    exit 64
-  fi
+# Capture effective UID before sanitizing environment.
+# Test mode overrides are strictly disabled whenever running as root (UID 0).
+euid="$(/usr/bin/id -u 2>/dev/null || id -u)"
+TEST_MODE=0
+TEST_BIN_DIR=""
+TEST_ROOT=""
+if [ "${euid}" -ne 0 ] && [ "${RO_CONTROL_HELPER_TEST_MODE:-0}" = "1" ]; then
+  TEST_MODE=1
+  TEST_BIN_DIR="${RO_CONTROL_HELPER_TEST_BIN_DIR:-}"
+  TEST_ROOT="${RO_CONTROL_HELPER_TEST_ROOT:-}"
+fi
 
-  command_name="$1"
+# Sanitize execution environment unconditionally.
+PATH="/usr/sbin:/usr/bin:/sbin:/bin"
+export PATH
+unset IFS ENV BASH_ENV CDPATH GLOBIGNORE \
+      LD_PRELOAD LD_LIBRARY_PATH LD_AUDIT \
+      PYTHONPATH PYTHONHOME PERL5OPT \
+      RO_CONTROL_HELPER_TEST_MODE RO_CONTROL_HELPER_TEST_BIN_DIR RO_CONTROL_HELPER_TEST_ROOT
+
+readonly MAX_BATCH_ACTIONS=16
+readonly MAX_BATCH_LINE_LEN=4096
+readonly MAX_DNF_PACKAGES=64
+
+fail_usage() {
+  echo "ro-control-helper: $1" >&2
+  exit 64
+}
+
+resolve_trusted_binary() {
+  bin_name="$1"
   shift
 
-  case "$command_name" in
-    env)
-      # The installer pins DNF output to C locale. Never allow arbitrary env
-      # assignments, command execution, or PATH changes through the helper.
-      if [ "$#" -lt 2 ] || [ "$1" != "LANG=C" ] || [ "$2" != "dnf" ]; then
-        echo "ro-control-helper: only env LANG=C dnf is allowed" >&2
-        exit 64
-      fi
-      shift 2
-      LANG=C run_allowed_command dnf "$@"
-      return "$?"
-      ;;
-    dnf|/usr/bin/dnf)
-      resolved_path="$(command -v dnf 2>/dev/null || true)"
-      ;;
-    akmods|/usr/sbin/akmods|/usr/bin/akmods)
-      resolved_path="$(command -v akmods 2>/dev/null || true)"
-      ;;
-    dracut|/usr/bin/dracut)
-      resolved_path="$(command -v dracut 2>/dev/null || true)"
-      ;;
-    grubby|/usr/sbin/grubby|/usr/bin/grubby)
-      resolved_path="$(command -v grubby 2>/dev/null || true)"
-      ;;
-    nvidia-smi|/usr/bin/nvidia-smi)
-      resolved_path="$(command -v nvidia-smi 2>/dev/null || true)"
-      ;;
-    kill|/usr/bin/kill|/bin/kill)
-      resolved_path="$(command -v kill 2>/dev/null || true)"
-      ;;
-    renice|/usr/bin/renice)
-      resolved_path="$(command -v renice 2>/dev/null || true)"
-      ;;
-    systemctl|/usr/bin/systemctl)
-      resolved_path="$(command -v systemctl 2>/dev/null || true)"
-      ;;
-    reboot|/usr/sbin/reboot|/usr/bin/reboot)
-      resolved_path="$(command -v reboot 2>/dev/null || true)"
+  if [ "${TEST_MODE}" -eq 1 ] && [ -n "${TEST_BIN_DIR}" ]; then
+    candidate="${TEST_BIN_DIR}/${bin_name}"
+    if [ -f "${candidate}" ] && [ -x "${candidate}" ]; then
+      printf '%s\n' "${candidate}"
+      return 0
+    fi
+    return 1
+  fi
+
+  for candidate in "$@"; do
+    if [ -f "${candidate}" ] && [ -x "${candidate}" ]; then
+      printf '%s\n' "${candidate}"
+      return 0
+    fi
+  done
+  return 1
+}
+
+is_uint() {
+  case "$1" in
+    ''|*[!0-9]*) return 1 ;;
+    *) return 0 ;;
+  esac
+}
+
+is_int() {
+  case "$1" in
+    ''|'-') return 1 ;;
+    -*)
+      rest="${1#-}"
+      is_uint "${rest}"
       ;;
     *)
-      echo "ro-control-helper: command not allowed: ${command_name}" >&2
-      exit 64
+      is_uint "$1"
       ;;
   esac
+}
 
-  if [ -z "${resolved_path}" ] || [ ! -x "${resolved_path}" ]; then
-    echo "ro-control-helper: command not found: ${command_name}" >&2
-    exit 127
-  fi
+is_valid_fedora_release() {
+  val="$1"
+  case "${val}" in
+    [0-9][0-9]|[0-9][0-9][0-9]) ;;
+    *) return 1 ;;
+  esac
+  # Strip leading zeros safely via base-10 check
+  case "${val}" in
+    0*) return 1 ;;
+  esac
+  [ "${val}" -ge 30 ] && [ "${val}" -le 999 ]
+}
+
+is_valid_pkg_name() {
+  pkg="$1"
+  [ -n "${pkg}" ] || return 1
+  [ "${#pkg}" -le 128 ] || return 1
+  case "${pkg}" in
+    [A-Za-z0-9]*) ;;
+    *) return 1 ;;
+  esac
+  case "${pkg}" in
+    *[!A-Za-z0-9._+-]*) return 1 ;;
+    *) return 0 ;;
+  esac
+}
+
+is_valid_rpm_version() {
+  ver="$1"
+  [ -n "${ver}" ] || return 1
+  [ "${#ver}" -le 64 ] || return 1
+  case "${ver}" in
+    [0-9]*) ;;
+    *) return 1 ;;
+  esac
+  case "${ver}" in
+    *[!0-9A-Za-z._+~:-]*) return 1 ;;
+    *) return 0 ;;
+  esac
+}
+
+is_valid_pid() {
+  pid="$1"
+  is_uint "${pid}" || return 1
+  [ "${#pid}" -le 10 ] || return 1
+  case "${pid}" in
+    0*) return 1 ;;
+  esac
+  [ "${pid}" -ge 2 ]
+}
+
+is_valid_signal() {
+  case "$1" in
+    1|2|9|15|18|19) return 0 ;;
+    *) return 1 ;;
+  esac
+}
+
+is_valid_nice() {
+  nice_val="$1"
+  is_int "${nice_val}" || return 1
+  [ "${#nice_val}" -le 3 ] || return 1
+  [ "${nice_val}" -ge -20 ] && [ "${nice_val}" -le 19 ]
+}
+
+is_valid_gpu_index() {
+  idx="$1"
+  is_uint "${idx}" || return 1
+  [ "${#idx}" -le 2 ] || return 1
+  [ "${idx}" -ge 0 ] && [ "${idx}" -le 63 ]
+}
+
+is_valid_power_limit() {
+  watts="$1"
+  is_uint "${watts}" || return 1
+  [ "${#watts}" -le 4 ] || return 1
+  case "${watts}" in
+    0*) return 1 ;;
+  esac
+  [ "${watts}" -ge 1 ] && [ "${watts}" -le 2000 ]
+}
+
+exec_with_signal_forward() {
+  action_label="$1"
+  use_c_locale="$2"
+  resolved_path="$3"
+  shift 3
 
   child_pid=""
   terminate_child() {
@@ -73,8 +174,12 @@ run_allowed_command() {
 
   trap terminate_child INT TERM
 
-  echo "ro-control-helper: running: ${command_name} $*" >&2
-  "${resolved_path}" "$@" &
+  echo "ro-control-helper: action: ${action_label}" >&2
+  if [ "${use_c_locale}" = "1" ]; then
+    LANG=C LC_ALL=C "${resolved_path}" "$@" &
+  else
+    "${resolved_path}" "$@" &
+  fi
   child_pid="$!"
   if wait "${child_pid}"; then
     status=0
@@ -86,23 +191,434 @@ run_allowed_command() {
   return "${status}"
 }
 
-if [ "$#" -ge 1 ] && [ "$1" = "--batch" ]; then
-  tab="$(printf '\t')"
+run_dnf() {
+  action_label="$1"
+  shift
+  dnf_bin="$(resolve_trusted_binary dnf /usr/bin/dnf || true)"
+  if [ -z "${dnf_bin}" ]; then
+    echo "ro-control-helper: required tool not found: dnf" >&2
+    exit 127
+  fi
+  exec_with_signal_forward "${action_label}" 1 "${dnf_bin}" "$@"
+}
 
-  # Each batch line is tab-separated: command<TAB>arg1<TAB>arg2...
+enable_nvidia_coolbits() {
+  target_root=""
+  if [ "${TEST_MODE}" -eq 1 ] && [ -n "${TEST_ROOT}" ]; then
+    if [ ! -d "${TEST_ROOT}" ] || [ -L "${TEST_ROOT}" ]; then
+      fail_usage "invalid test root"
+    fi
+    target_root="${TEST_ROOT}"
+  fi
+
+  etc_dir="${target_root}/etc"
+  x11_dir="${etc_dir}/X11"
+  conf_dir="${x11_dir}/xorg.conf.d"
+  conf_file="${conf_dir}/99-nvidia-coolbits.conf"
+
+  for check_path in "${etc_dir}" "${x11_dir}" "${conf_dir}" "${conf_file}"; do
+    if [ -L "${check_path}" ]; then
+      echo "ro-control-helper: refusing symlink path during coolbits configuration" >&2
+      exit 73
+    fi
+  done
+
+  echo "ro-control-helper: action: nvidia-enable-coolbits" >&2
+  mkdir -p "${conf_dir}"
+
+  if [ -L "${conf_dir}" ] || [ ! -d "${conf_dir}" ]; then
+    echo "ro-control-helper: invalid configuration directory" >&2
+    exit 73
+  fi
+
+  tmp_file="$(mktemp "${conf_dir}/.99-nvidia-coolbits.conf.XXXXXX")"
+  cleanup_tmp() {
+    rm -f "${tmp_file}" 2>/dev/null || true
+  }
+  trap cleanup_tmp EXIT INT TERM
+
+  cat << 'EOF' > "${tmp_file}"
+Section "OutputClass"
+    Identifier "nvidia"
+    MatchDriver "nvidia-drm"
+    Driver "nvidia"
+    Option "Coolbits" "28"
+EndSection
+
+Section "Device"
+    Identifier "NvidiaCard"
+    Driver "nvidia"
+    Option "Coolbits" "28"
+EndSection
+EOF
+
+  chmod 0644 "${tmp_file}"
+  if [ -L "${conf_file}" ]; then
+    echo "ro-control-helper: refusing to overwrite symlink" >&2
+    exit 73
+  fi
+  mv -f "${tmp_file}" "${conf_file}"
+  trap - EXIT INT TERM
+  return 0
+}
+
+is_batch_allowed_action() {
+  case "$1" in
+    dnf-clean-all|\
+    nvidia-enable-rpmfusion|\
+    nvidia-install-proprietary|\
+    nvidia-install-open|\
+    nvidia-update-driver|\
+    nvidia-install-wayland-support|\
+    nvidia-remove-driver|\
+    nvidia-deep-clean|\
+    nvidia-build-akmods|\
+    nvidia-rebuild-initramfs|\
+    nvidia-configure-boot-args)
+      return 0
+      ;;
+    *)
+      return 1
+      ;;
+  esac
+}
+
+run_action() {
+  if [ "$#" -lt 1 ]; then
+    fail_usage "missing action"
+  fi
+
+  action="$1"
+  shift
+
+  case "${action}" in
+    auth-check)
+      [ "$#" -eq 0 ] || fail_usage "invalid arguments for action: auth-check"
+      echo "ro-control-helper: action: auth-check" >&2
+      return 0
+      ;;
+
+    dnf-version)
+      [ "$#" -eq 0 ] || fail_usage "invalid arguments for action: dnf-version"
+      run_dnf "dnf-version" --version
+      return "$?"
+      ;;
+
+    dnf-clean-all)
+      [ "$#" -eq 0 ] || fail_usage "invalid arguments for action: dnf-clean-all"
+      run_dnf "dnf-clean-all" clean all
+      return "$?"
+      ;;
+
+    dnf-install)
+      [ "$#" -ge 1 ] && [ "$#" -le "${MAX_DNF_PACKAGES}" ] || \
+        fail_usage "invalid package count for action: dnf-install"
+      for pkg in "$@"; do
+        is_valid_pkg_name "${pkg}" || fail_usage "invalid package name for action: dnf-install"
+      done
+      run_dnf "dnf-install" install -y -- "$@"
+      return "$?"
+      ;;
+
+    dnf-remove)
+      [ "$#" -ge 1 ] && [ "$#" -le "${MAX_DNF_PACKAGES}" ] || \
+        fail_usage "invalid package count for action: dnf-remove"
+      for pkg in "$@"; do
+        is_valid_pkg_name "${pkg}" || fail_usage "invalid package name for action: dnf-remove"
+      done
+      run_dnf "dnf-remove" remove -y -- "$@"
+      return "$?"
+      ;;
+
+    dnf-update)
+      [ "$#" -le "${MAX_DNF_PACKAGES}" ] || \
+        fail_usage "invalid package count for action: dnf-update"
+      for pkg in "$@"; do
+        is_valid_pkg_name "${pkg}" || fail_usage "invalid package name for action: dnf-update"
+      done
+      if [ "$#" -eq 0 ]; then
+        run_dnf "dnf-update" update -y
+      else
+        run_dnf "dnf-update" update -y -- "$@"
+      fi
+      return "$?"
+      ;;
+
+    nvidia-enable-rpmfusion)
+      [ "$#" -eq 1 ] || fail_usage "invalid arguments for action: nvidia-enable-rpmfusion"
+      fedora_rel="$1"
+      is_valid_fedora_release "${fedora_rel}" || \
+        fail_usage "invalid fedora release for action: nvidia-enable-rpmfusion"
+      run_dnf "nvidia-enable-rpmfusion" install -y \
+        "https://mirrors.rpmfusion.org/free/fedora/rpmfusion-free-release-${fedora_rel}.noarch.rpm" \
+        "https://mirrors.rpmfusion.org/nonfree/fedora/rpmfusion-nonfree-release-${fedora_rel}.noarch.rpm"
+      return "$?"
+      ;;
+
+    nvidia-install-proprietary)
+      [ "$#" -eq 0 ] || fail_usage "invalid arguments for action: nvidia-install-proprietary"
+      run_dnf "nvidia-install-proprietary" install -y --refresh --best --allowerasing \
+        akmod-nvidia nvidia-modprobe nvidia-persistenced nvidia-settings
+      return "$?"
+      ;;
+
+    nvidia-install-open)
+      [ "$#" -eq 0 ] || fail_usage "invalid arguments for action: nvidia-install-open"
+      run_dnf "nvidia-install-open" install -y --refresh --best --allowerasing \
+        akmod-nvidia-open nvidia-modprobe nvidia-persistenced nvidia-settings \
+        mesa-dri-drivers mesa-vulkan-drivers
+      return "$?"
+      ;;
+
+    nvidia-update-driver)
+      [ "$#" -eq 2 ] || [ "$#" -eq 3 ] || \
+        fail_usage "invalid arguments for action: nvidia-update-driver"
+      mode="$1"
+      kernel_pkg="$2"
+      target_ver="${3:-}"
+      case "${mode}" in
+        install|distro-sync) ;;
+        *) fail_usage "invalid mode for action: nvidia-update-driver" ;;
+      esac
+      case "${kernel_pkg}" in
+        akmod-nvidia|akmod-nvidia-open) ;;
+        *) fail_usage "invalid kernel package for action: nvidia-update-driver" ;;
+      esac
+      if [ -n "${target_ver}" ]; then
+        is_valid_rpm_version "${target_ver}" || \
+          fail_usage "invalid version for action: nvidia-update-driver"
+        kernel_spec="${kernel_pkg}-${target_ver}"
+      else
+        kernel_spec="${kernel_pkg}"
+      fi
+      if [ "${mode}" = "distro-sync" ]; then
+        run_dnf "nvidia-update-driver" distro-sync -y --refresh --best --allowerasing \
+          "${kernel_spec}" nvidia-modprobe nvidia-persistenced nvidia-settings
+      else
+        run_dnf "nvidia-update-driver" install -y --refresh --best \
+          "${kernel_spec}" nvidia-modprobe nvidia-persistenced nvidia-settings
+      fi
+      return "$?"
+      ;;
+
+    nvidia-install-wayland-support)
+      [ "$#" -eq 0 ] || fail_usage "invalid arguments for action: nvidia-install-wayland-support"
+      run_dnf "nvidia-install-wayland-support" install -y egl-wayland
+      return "$?"
+      ;;
+
+    nvidia-remove-driver)
+      [ "$#" -eq 0 ] || fail_usage "invalid arguments for action: nvidia-remove-driver"
+      run_dnf "nvidia-remove-driver" remove -y akmod-nvidia akmod-nvidia-open
+      return "$?"
+      ;;
+
+    nvidia-deep-clean)
+      [ "$#" -eq 0 ] || fail_usage "invalid arguments for action: nvidia-deep-clean"
+      run_dnf "nvidia-deep-clean" remove -y akmod-nvidia akmod-nvidia-open \
+        'xorg-x11-drv-nvidia*' nvidia-settings
+      run_dnf "nvidia-deep-clean" clean all
+      return "$?"
+      ;;
+
+    nvidia-build-akmods)
+      akmods_bin="$(resolve_trusted_binary akmods /usr/sbin/akmods /usr/bin/akmods || true)"
+      if [ -z "${akmods_bin}" ]; then
+        echo "ro-control-helper: required tool not found: akmods" >&2
+        exit 127
+      fi
+      if [ "$#" -eq 0 ]; then
+        exec_with_signal_forward "nvidia-build-akmods" 0 "${akmods_bin}" --force
+        return "$?"
+      elif [ "$#" -eq 1 ] && [ "$1" = "--rebuild" ]; then
+        exec_with_signal_forward "nvidia-build-akmods" 0 "${akmods_bin}" --force --rebuild
+        return "$?"
+      else
+        fail_usage "invalid arguments for action: nvidia-build-akmods"
+      fi
+      ;;
+
+    nvidia-rebuild-initramfs)
+      [ "$#" -eq 0 ] || fail_usage "invalid arguments for action: nvidia-rebuild-initramfs"
+      dracut_bin="$(resolve_trusted_binary dracut /usr/bin/dracut || true)"
+      if [ -z "${dracut_bin}" ]; then
+        echo "ro-control-helper: required tool not found: dracut" >&2
+        exit 127
+      fi
+      exec_with_signal_forward "nvidia-rebuild-initramfs" 0 "${dracut_bin}" \
+        --force --add-drivers "nvidia nvidia_modeset nvidia_uvm nvidia_drm"
+      return "$?"
+      ;;
+
+    nvidia-configure-boot-args)
+      [ "$#" -eq 0 ] || fail_usage "invalid arguments for action: nvidia-configure-boot-args"
+      grubby_bin="$(resolve_trusted_binary grubby /usr/sbin/grubby /usr/bin/grubby || true)"
+      if [ -z "${grubby_bin}" ]; then
+        echo "ro-control-helper: required tool not found: grubby" >&2
+        exit 127
+      fi
+      exec_with_signal_forward "nvidia-configure-boot-args" 0 "${grubby_bin}" \
+        --update-kernel=ALL --args="nvidia-drm.modeset=1 nvidia-drm.fbdev=1"
+      return "$?"
+      ;;
+
+    nvidia-enable-coolbits)
+      [ "$#" -eq 0 ] || fail_usage "invalid arguments for action: nvidia-enable-coolbits"
+      enable_nvidia_coolbits
+      return "$?"
+      ;;
+
+    gpu-set-power-limit)
+      [ "$#" -eq 2 ] || fail_usage "invalid arguments for action: gpu-set-power-limit"
+      is_valid_gpu_index "$1" || fail_usage "invalid gpu index for action: gpu-set-power-limit"
+      is_valid_power_limit "$2" || fail_usage "invalid power limit for action: gpu-set-power-limit"
+      smi_bin="$(resolve_trusted_binary nvidia-smi /usr/bin/nvidia-smi || true)"
+      if [ -z "${smi_bin}" ]; then
+        echo "ro-control-helper: required tool not found: nvidia-smi" >&2
+        exit 127
+      fi
+      exec_with_signal_forward "gpu-set-power-limit" 0 "${smi_bin}" -i "$1" -pl "$2"
+      return "$?"
+      ;;
+
+    gpu-set-persistence-mode)
+      [ "$#" -eq 2 ] || fail_usage "invalid arguments for action: gpu-set-persistence-mode"
+      is_valid_gpu_index "$1" || fail_usage "invalid gpu index for action: gpu-set-persistence-mode"
+      case "$2" in
+        0|1) ;;
+        *) fail_usage "invalid persistence flag for action: gpu-set-persistence-mode" ;;
+      esac
+      smi_bin="$(resolve_trusted_binary nvidia-smi /usr/bin/nvidia-smi || true)"
+      if [ -z "${smi_bin}" ]; then
+        echo "ro-control-helper: required tool not found: nvidia-smi" >&2
+        exit 127
+      fi
+      exec_with_signal_forward "gpu-set-persistence-mode" 0 "${smi_bin}" -i "$1" -pm "$2"
+      return "$?"
+      ;;
+
+    power-set-tuned-profile)
+      [ "$#" -eq 1 ] || fail_usage "invalid arguments for action: power-set-tuned-profile"
+      case "$1" in
+        powersave|balanced|throughput-performance) ;;
+        *) fail_usage "invalid profile for action: power-set-tuned-profile" ;;
+      esac
+      tuned_bin="$(resolve_trusted_binary tuned-adm /usr/sbin/tuned-adm /usr/bin/tuned-adm || true)"
+      if [ -z "${tuned_bin}" ]; then
+        echo "ro-control-helper: required tool not found: tuned-adm" >&2
+        exit 127
+      fi
+      exec_with_signal_forward "power-set-tuned-profile" 0 "${tuned_bin}" profile "$1"
+      return "$?"
+      ;;
+
+    process-signal)
+      [ "$#" -eq 2 ] || fail_usage "invalid arguments for action: process-signal"
+      is_valid_signal "$1" || fail_usage "invalid signal for action: process-signal"
+      is_valid_pid "$2" || fail_usage "invalid pid for action: process-signal"
+      kill_bin="$(resolve_trusted_binary kill /usr/bin/kill /bin/kill || true)"
+      if [ -z "${kill_bin}" ]; then
+        echo "ro-control-helper: required tool not found: kill" >&2
+        exit 127
+      fi
+      exec_with_signal_forward "process-signal" 0 "${kill_bin}" "-$1" -- "$2"
+      return "$?"
+      ;;
+
+    process-renice)
+      [ "$#" -eq 2 ] || fail_usage "invalid arguments for action: process-renice"
+      is_valid_nice "$1" || fail_usage "invalid nice value for action: process-renice"
+      is_valid_pid "$2" || fail_usage "invalid pid for action: process-renice"
+      renice_bin="$(resolve_trusted_binary renice /usr/bin/renice || true)"
+      if [ -z "${renice_bin}" ]; then
+        echo "ro-control-helper: required tool not found: renice" >&2
+        exit 127
+      fi
+      exec_with_signal_forward "process-renice" 0 "${renice_bin}" -n "$1" -p "$2"
+      return "$?"
+      ;;
+
+    system-reboot)
+      [ "$#" -eq 0 ] || fail_usage "invalid arguments for action: system-reboot"
+      systemctl_bin="$(resolve_trusted_binary systemctl /usr/bin/systemctl || true)"
+      if [ -n "${systemctl_bin}" ]; then
+        exec_with_signal_forward "system-reboot" 0 "${systemctl_bin}" reboot
+        return "$?"
+      fi
+      reboot_bin="$(resolve_trusted_binary reboot /usr/sbin/reboot /usr/bin/reboot || true)"
+      if [ -n "${reboot_bin}" ]; then
+        exec_with_signal_forward "system-reboot" 0 "${reboot_bin}"
+        return "$?"
+      fi
+      echo "ro-control-helper: required tool not found: systemctl/reboot" >&2
+      exit 127
+      ;;
+
+    system-reboot-firmware)
+      [ "$#" -eq 0 ] || fail_usage "invalid arguments for action: system-reboot-firmware"
+      systemctl_bin="$(resolve_trusted_binary systemctl /usr/bin/systemctl || true)"
+      if [ -z "${systemctl_bin}" ]; then
+        echo "ro-control-helper: required tool not found: systemctl" >&2
+        exit 127
+      fi
+      exec_with_signal_forward "system-reboot-firmware" 0 "${systemctl_bin}" reboot --firmware-setup
+      return "$?"
+      ;;
+
+    *)
+      fail_usage "unsupported action"
+      ;;
+  esac
+}
+
+if [ "$#" -ge 1 ] && [ "$1" = "--batch" ]; then
+  if [ "$#" -ne 1 ]; then
+    fail_usage "unexpected arguments with --batch"
+  fi
+
+  tab="$(printf '\t')"
+  cr="$(printf '\r')"
+  action_count=0
+
+  # Each batch line is tab-separated: action_id[<TAB>arg1<TAB>arg2...]
   while IFS= read -r command_line || [ -n "${command_line}" ]; do
     [ -z "${command_line}" ] && continue
 
-    old_ifs="${IFS}"
+    if [ "${#command_line}" -gt "${MAX_BATCH_LINE_LEN}" ]; then
+      fail_usage "batch line exceeds maximum length"
+    fi
+
+    case "${command_line}" in
+      *"${cr}"*)
+        fail_usage "malformed batch line"
+        ;;
+      "${tab}"*|*"${tab}"|*"${tab}${tab}"*)
+        fail_usage "malformed batch line"
+        ;;
+    esac
+
+    action_count=$((action_count + 1))
+    if [ "${action_count}" -gt "${MAX_BATCH_ACTIONS}" ]; then
+      fail_usage "batch action limit exceeded"
+    fi
+
     IFS="${tab}"
     # shellcheck disable=SC2086
     set -- ${command_line}
-    IFS="${old_ifs}"
+    unset IFS
 
-    run_allowed_command "$@"
+    if ! is_batch_allowed_action "$1"; then
+      fail_usage "action not permitted in batch mode"
+    fi
+
+    run_action "$@"
   done
+
+  if [ "${action_count}" -eq 0 ]; then
+    fail_usage "empty batch"
+  fi
 
   exit 0
 fi
 
-run_allowed_command "$@"
+run_action "$@"

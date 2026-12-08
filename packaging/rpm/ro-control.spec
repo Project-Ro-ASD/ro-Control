@@ -113,8 +113,8 @@ fi
 %{_datadir}/bash-completion/completions/ro-control
 %{_datadir}/zsh/site-functions/_ro-control
 %{_datadir}/fish/vendor_completions.d/ro-control.fish
-%{_libexecdir}/ro-control-helper
-%{_datadir}/polkit-1/actions/io.github.ProjectRoASD.rocontrol.policy
+%attr(0755,root,root) %{_libexecdir}/ro-control-helper
+%attr(0644,root,root) %{_datadir}/polkit-1/actions/io.github.ProjectRoASD.rocontrol.policy
 %{_datadir}/dbus-1/system.d/io.github.ProjectRoASD.rocontrol.conf
 %{_prefix}/lib/systemd/system/ro-control.service
 %{_prefix}/lib/systemd/user/ro-control.service

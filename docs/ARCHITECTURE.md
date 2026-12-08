@@ -99,3 +99,15 @@ the separate daemon mode do not acquire this GUI lock.
 
 `test_gui_instance` covers real subprocess exclusion, simultaneous startup, crash recovery,
 early activation, hidden/minimized restoration and unusable lock paths.
+
+---
+
+## 5. Privileged Helper Security Model (`ro-control-helper`)
+
+Privileged administrative operations are executed through `pkexec` targeting `/usr/libexec/ro-control-helper` under the Polkit action `io.github.ProjectRoASD.rocontrol.manage-drivers` (`auth_admin` / `auth_admin_keep`, without `allow_gui` X11 environment exposure).
+
+- **Explicit Action Dispatch:** `ro-control-helper` is not a general-purpose command proxy. It accepts only documented action IDs (`auth-check`, `dnf-version`, `dnf-clean-all`, `dnf-install`, `dnf-remove`, `dnf-update`, `nvidia-enable-rpmfusion`, `nvidia-install-proprietary`, `nvidia-install-open`, `nvidia-update-driver`, `nvidia-install-wayland-support`, `nvidia-remove-driver`, `nvidia-deep-clean`, `nvidia-build-akmods`, `nvidia-rebuild-initramfs`, `nvidia-configure-boot-args`, `nvidia-enable-coolbits`, `gpu-set-power-limit`, `gpu-set-persistence-mode`, `power-set-tuned-profile`, `process-signal`, `process-renice`, `system-reboot`, `system-reboot-firmware`) with strict per-action argument validation. Raw commands (`sh`, `env`, `dnf`, `systemctl`, etc.) are rejected with exit code `64`.
+- **Constrained Batch Mode:** `--batch` reads tab-separated action lines (at most 16 actions, 4096 bytes per line) restricted strictly to driver and kernel transaction actions, failing fast on malformed input or step failure.
+- **Trusted Execution Environment:** The helper pins `PATH=/usr/sbin:/usr/bin:/sbin:/bin`, sets `umask 022`, strips `LD_*`, `IFS`, `ENV`, `BASH_ENV`, and test variables, resolves binaries only from fixed system paths, and refuses symlink traversal when writing `/etc/X11/xorg.conf.d/99-nvidia-coolbits.conf`.
+- **Production vs. Test Isolation:** Helper test overrides (`RO_CONTROL_HELPER_TEST_MODE=1`, `RO_CONTROL_HELPER_TEST_BIN_DIR`, `RO_CONTROL_HELPER_TEST_ROOT`) and `CommandRunner` command/helper overrides are disabled whenever running as UID 0 (root) and require explicit opt-in during unprivileged automated testing.
+- **Defense in Depth:** `CommandRunner::runPrivilegedAction` / `runPrivilegedActionBatch` and `DnfManager` validate action IDs, arguments, and package names before invoking `pkexec`, never auto-retry on Polkit authorization denial (`exit 126`), and avoid logging raw untrusted arguments.

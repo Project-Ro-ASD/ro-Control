@@ -7,6 +7,7 @@
 #include <QTemporaryDir>
 #include <QTest>
 
+#include <cerrno>
 #include <csignal>
 #include <unistd.h>
 
@@ -15,6 +16,46 @@
 #include "services/systemdprovider.h"
 
 namespace {
+
+class MockSignalProcessMonitor : public ProcessMonitor {
+  Q_OBJECT
+
+public:
+  using ProcessMonitor::SignalDispatchOutcome;
+  using ProcessMonitor::SignalDispatchResult;
+
+  explicit MockSignalProcessMonitor(QObject *parent = nullptr)
+      : ProcessMonitor(parent) {}
+
+  void setNextDispatch(SignalDispatchResult result) { m_nextDispatch = result; }
+
+  int dispatchCalls() const { return m_dispatchCalls; }
+  int lastPid() const { return m_lastPid; }
+  qint64 lastExpectedStartTimeTicks() const {
+    return m_lastExpectedStartTimeTicks;
+  }
+  int lastSignal() const { return m_lastSignal; }
+
+protected:
+  SignalDispatchResult
+  deliverSignalToVerifiedPid(int pid, qint64 expectedStartTimeTicks, int signal,
+                             const QString &procRoot) override {
+    Q_UNUSED(procRoot)
+    ++m_dispatchCalls;
+    m_lastPid = pid;
+    m_lastExpectedStartTimeTicks = expectedStartTimeTicks;
+    m_lastSignal = signal;
+    return m_nextDispatch;
+  }
+
+private:
+  SignalDispatchResult m_nextDispatch{SignalDispatchOutcome::Delivered, true,
+                                      0};
+  int m_dispatchCalls = 0;
+  int m_lastPid = -1;
+  qint64 m_lastExpectedStartTimeTicks = 0;
+  int m_lastSignal = 0;
+};
 
 class MockPidSystemdProvider : public RoControl::SystemdProvider {
   Q_OBJECT
@@ -434,11 +475,67 @@ private slots:
         pm.setProcessPriorityVerified(123, 5555, 5);
     QCOMPARE(mismatchRenice.value(QStringLiteral("status")).toString(),
              QStringLiteral("identity_mismatch"));
+
+    // Default ProcessMonitor refuses signal delivery under simulated /proc.
+    const QVariantMap simKill = pm.killProcessVerified(123, 1000, SIGTERM);
+    QVERIFY(!simKill.value(QStringLiteral("ok")).toBool());
+    QCOMPARE(simKill.value(QStringLiteral("status")).toString(),
+             QStringLiteral("failed"));
+  }
+
+  void testVerifiedKillProviderOutcomesWithoutSystemSignals() {
+    MockSignalProcessMonitor pm;
+    pm.stop();
+    pm.refresh();
+
+    // Permission denied (EPERM) mapped without signaling PID 1 or any system
+    // process (safe in PID namespaces and sandboxes).
+    pm.setNextDispatch(
+        {MockSignalProcessMonitor::SignalDispatchOutcome::PermissionDenied,
+         true, EPERM});
+    const QVariantMap denied = pm.killProcessVerified(123, 1000, SIGTERM);
+    QVERIFY(!denied.value(QStringLiteral("ok")).toBool());
+    QCOMPARE(denied.value(QStringLiteral("status")).toString(),
+             QStringLiteral("permission_denied"));
+    QVERIFY(denied.value(QStringLiteral("usedPidfd")).toBool());
+    QCOMPARE(pm.dispatchCalls(), 1);
+    QCOMPARE(pm.lastPid(), 123);
+    QCOMPARE(pm.lastExpectedStartTimeTicks(), 1000LL);
+    QCOMPARE(pm.lastSignal(), SIGTERM);
+
+    // Pinned pidfd identity mismatch mapped cleanly.
+    pm.setNextDispatch(
+        {MockSignalProcessMonitor::SignalDispatchOutcome::IdentityMismatch,
+         true, 0});
+    const QVariantMap raceMismatch = pm.killProcessVerified(123, 1000, SIGTERM);
+    QVERIFY(!raceMismatch.value(QStringLiteral("ok")).toBool());
+    QCOMPARE(raceMismatch.value(QStringLiteral("status")).toString(),
+             QStringLiteral("identity_mismatch"));
+    QVERIFY(raceMismatch.value(QStringLiteral("usedPidfd")).toBool());
+
+    // Process exited before signal delivery mapped cleanly.
+    pm.setNextDispatch(
+        {MockSignalProcessMonitor::SignalDispatchOutcome::ProcessExited, true,
+         ESRCH});
+    const QVariantMap exited = pm.killProcessVerified(123, 1000, SIGTERM);
+    QVERIFY(!exited.value(QStringLiteral("ok")).toBool());
+    QCOMPARE(exited.value(QStringLiteral("status")).toString(),
+             QStringLiteral("process_exited"));
+
+    // Pre-dispatch identity mismatch must abort before reaching the signal
+    // provider.
+    const int callsBefore = pm.dispatchCalls();
+    const QVariantMap preMismatch = pm.killProcessVerified(123, 9999, SIGTERM);
+    QVERIFY(!preMismatch.value(QStringLiteral("ok")).toBool());
+    QCOMPARE(preMismatch.value(QStringLiteral("status")).toString(),
+             QStringLiteral("identity_mismatch"));
+    QCOMPARE(pm.dispatchCalls(), callsBefore);
   }
 
   void testVerifiedKillAndReniceRealProcessWithPidfd() {
     // Temporarily switch to real /proc to test real pidfd_open +
-    // pidfd_send_signal + setpriority on a disposable child process.
+    // pidfd_send_signal + setpriority EXCLUSIVELY on a disposable child
+    // process spawned by this test.
     qunsetenv("RO_CONTROL_PROC_PATH");
 
     QProcess child;
@@ -446,22 +543,20 @@ private slots:
     QVERIFY(child.waitForStarted(3000));
     const int childPid = static_cast<int>(child.processId());
     QVERIFY(childPid > 0);
+    QVERIFY(childPid != 1);
 
     ProcessMonitor pm;
     pm.stop();
     pm.refresh();
 
     qint64 childStartTicks = 0;
-    qint64 pid1StartTicks = 0;
     for (const QVariant &entry : pm.allProcesses()) {
       const QVariantMap map = entry.toMap();
       const int pid = map.value(QStringLiteral("pid")).toInt();
       if (pid == childPid) {
         childStartTicks =
             map.value(QStringLiteral("startTimeTicks")).toLongLong();
-      } else if (pid == 1) {
-        pid1StartTicks =
-            map.value(QStringLiteral("startTimeTicks")).toLongLong();
+        break;
       }
     }
     QVERIFY(childStartTicks > 0);
@@ -488,21 +583,13 @@ private slots:
     QCOMPARE(okRenice.value(QStringLiteral("status")).toString(),
              QStringLiteral("success"));
 
-    // 4. Permission denied checks when running as non-root.
+    // 4. Permission denied renice check on own child when running as non-root.
     if (geteuid() != 0) {
       const QVariantMap deniedRenice =
           pm.setProcessPriorityVerified(childPid, childStartTicks, -5);
       QVERIFY(!deniedRenice.value(QStringLiteral("ok")).toBool());
       QCOMPARE(deniedRenice.value(QStringLiteral("status")).toString(),
                QStringLiteral("permission_denied"));
-
-      if (pid1StartTicks > 0) {
-        const QVariantMap deniedKill =
-            pm.killProcessVerified(1, pid1StartTicks, SIGTERM);
-        QVERIFY(!deniedKill.value(QStringLiteral("ok")).toBool());
-        QCOMPARE(deniedKill.value(QStringLiteral("status")).toString(),
-                 QStringLiteral("permission_denied"));
-      }
     }
 
     // 5. Valid verified kill via pidfd terminates child cleanly.

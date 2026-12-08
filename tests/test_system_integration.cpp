@@ -789,6 +789,152 @@ fi
     QCOMPARE(SystemInfoProvider::localizeGpuName(QStringLiteral("")),
              QStringLiteral(""));
   }
+
+  void testPrivilegedActionAllowlistRejectsRawCommandsBeforePkexec() {
+    QTemporaryDir tempDir = createExecutableTempDir();
+    QVERIFY(tempDir.isValid());
+    const QString markerPath = tempDir.filePath(QStringLiteral("pkexec-ran"));
+    const QString fakePkexec = tempDir.filePath(QStringLiteral("fake-pkexec"));
+    QVERIFY(writeCommandFixture(fakePkexec,
+                                QByteArrayLiteral("#!/bin/sh\necho ran > \"") +
+                                    markerPath.toUtf8() +
+                                    QByteArrayLiteral("\"\nexit 0\n")));
+
+    const CommandOverride pkexecOverride("RO_CONTROL_COMMAND_PKEXEC",
+                                         fakePkexec);
+    CommandRunner runner;
+
+    const auto shRes = runner.runAsRoot(
+        QStringLiteral("sh"), {QStringLiteral("-c"), QStringLiteral("true")});
+    QCOMPARE(shRes.exitCode, 64);
+    QVERIFY(shRes.stderr.contains(QStringLiteral("Unsupported")));
+
+    const auto rawDnfRes = runner.runPrivilegedAction(
+        QStringLiteral("dnf"), {QStringLiteral("install"), QStringLiteral("-y"),
+                                QStringLiteral("vim")});
+    QCOMPARE(rawDnfRes.exitCode, 64);
+
+    const auto ctrlArgRes = runner.runPrivilegedAction(
+        QStringLiteral("dnf-install"), {QStringLiteral("vim\n--nogpgcheck")});
+    QCOMPARE(ctrlArgRes.exitCode, 64);
+
+    const auto badBatchRes = runner.runPrivilegedActionBatch(
+        {{QStringLiteral("system-reboot"), {}}});
+    QCOMPARE(badBatchRes.exitCode, 64);
+
+    const auto emptyBatchRes = runner.runPrivilegedActionBatch({});
+    QCOMPARE(emptyBatchRes.exitCode, 64);
+
+    QVERIFY(!QFile::exists(markerPath));
+  }
+
+  void testPolkitDenialPreservesStateAndDoesNotRetry() {
+    QTemporaryDir tempDir = createExecutableTempDir();
+    QVERIFY(tempDir.isValid());
+    const QString countPath = tempDir.filePath(QStringLiteral("attempts.log"));
+    const QString statePath = tempDir.filePath(QStringLiteral("state.txt"));
+    {
+      QFile stateFile(statePath);
+      QVERIFY(stateFile.open(QIODevice::WriteOnly));
+      stateFile.write("unchanged");
+    }
+
+    const QString fakePkexec = tempDir.filePath(QStringLiteral("fake-pkexec"));
+    QVERIFY(writeCommandFixture(
+        fakePkexec, QByteArrayLiteral("#!/bin/sh\necho attempt >> \"") +
+                        countPath.toUtf8() +
+                        QByteArrayLiteral("\"\nexit 126\n")));
+
+    const CommandOverride pkexecOverride("RO_CONTROL_COMMAND_PKEXEC",
+                                         fakePkexec);
+    CommandRunner runner;
+    CommandRunner::RunOptions options;
+    options.retries = 3;
+    const auto res = runner.runPrivilegedAction(QStringLiteral("dnf-clean-all"),
+                                                {}, options);
+    QCOMPARE(res.exitCode, 126);
+    QVERIFY(res.stderr.contains(QStringLiteral("denied")));
+
+    QFile countFile(countPath);
+    QVERIFY(countFile.open(QIODevice::ReadOnly));
+    const QStringList lines = QString::fromUtf8(countFile.readAll())
+                                  .split(QLatin1Char('\n'), Qt::SkipEmptyParts);
+    QCOMPARE(lines.size(), 1);
+
+    QFile stateFile(statePath);
+    QVERIFY(stateFile.open(QIODevice::ReadOnly));
+    QCOMPARE(stateFile.readAll(), QByteArrayLiteral("unchanged"));
+  }
+
+  void testPrivilegedActionsThroughIsolatedHelperAndDnfValidation() {
+    QTemporaryDir tempDir = createExecutableTempDir();
+    QVERIFY(tempDir.isValid());
+    const QString binDir = tempDir.filePath(QStringLiteral("bin"));
+    QVERIFY(QDir().mkpath(binDir));
+    const QString dnfLog = tempDir.filePath(QStringLiteral("dnf.log"));
+
+    const QString fakeDnf = binDir + QStringLiteral("/dnf");
+    QVERIFY(writeCommandFixture(
+        fakeDnf, QByteArrayLiteral("#!/bin/sh\nprintf '%s\\n' \"$*\" >> \"") +
+                     dnfLog.toUtf8() +
+                     QByteArrayLiteral("\"\nprintf 'ok:%s\\n' \"$*\"\n")));
+
+    // Fake pkexec forwards directly to the helper (strip
+    // --disable-internal-agent).
+    const QString fakePkexec = tempDir.filePath(QStringLiteral("fake-pkexec"));
+    QVERIFY(writeCommandFixture(
+        fakePkexec,
+        QByteArrayLiteral("#!/bin/sh\n"
+                          "if [ \"$1\" = \"--disable-internal-agent\" ]; then "
+                          "shift; fi\n"
+                          "exec \"$@\"\n")));
+
+    const CommandOverride pkexecOverride("RO_CONTROL_COMMAND_PKEXEC",
+                                         fakePkexec);
+    const CommandOverride dnfOverride("RO_CONTROL_COMMAND_DNF", fakeDnf);
+    const CommandOverride testModeOverride("RO_CONTROL_HELPER_TEST_MODE",
+                                           QStringLiteral("1"));
+    const CommandOverride testBinOverride("RO_CONTROL_HELPER_TEST_BIN_DIR",
+                                          binDir);
+
+    PolkitHelper polkit;
+    QVERIFY(polkit.canAcquirePrivilege());
+    const auto authRes =
+        polkit.runPrivilegedAction(QStringLiteral("auth-check"));
+    QVERIFY(authRes.success());
+
+    DnfManager dnf;
+    const auto badPkg =
+        dnf.installPackages({QStringLiteral("--nogpgcheck"),
+                             QStringLiteral("mesa-vulkan-drivers")});
+    QCOMPARE(badPkg.exitCode, 64);
+    QVERIFY(!QFile::exists(dnfLog));
+
+    const auto okPkg =
+        dnf.installPackages({QStringLiteral("mesa-vulkan-drivers")});
+    QVERIFY2(okPkg.success(), qPrintable(okPkg.stderr));
+    QVERIFY(okPkg.stdout.contains(QStringLiteral("mesa-vulkan-drivers")));
+  }
+
+  void testProductionAndTestHelperPathSeparation() {
+    QTemporaryDir tempDir = createExecutableTempDir();
+    QVERIFY(tempDir.isValid());
+    const QString customHelper =
+        tempDir.filePath(QStringLiteral("custom-helper"));
+    QVERIFY(writeCommandFixture(customHelper,
+                                QByteArrayLiteral("#!/bin/sh\nexit 0\n")));
+
+    // Without RO_CONTROL_TEST_MODE=1, RO_CONTROL_HELPER_TEST_PATH is ignored.
+    const CommandOverride helperPathEnv("RO_CONTROL_HELPER_TEST_PATH",
+                                        customHelper);
+    const CommandOverride testModeOff("RO_CONTROL_TEST_MODE",
+                                      QStringLiteral("0"));
+    QVERIFY(CommandRunner::resolvedHelperPath() != customHelper);
+
+    const CommandOverride testModeOn("RO_CONTROL_TEST_MODE",
+                                     QStringLiteral("1"));
+    QCOMPARE(CommandRunner::resolvedHelperPath(), customHelper);
+  }
 };
 
 QTEST_MAIN(TestSystemIntegration)

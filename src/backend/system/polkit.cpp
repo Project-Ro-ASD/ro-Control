@@ -15,15 +15,21 @@ bool PolkitHelper::isPkexecAvailable() const {
   return CapabilityProbe::isToolAvailable(QStringLiteral("pkexec"));
 }
 
-CommandRunner::Result PolkitHelper::runPrivileged(const QString &program,
-                                                  const QStringList &args) {
+CommandRunner::Result
+PolkitHelper::runPrivilegedAction(const QString &action,
+                                  const QStringList &args) {
   if (!isPkexecAvailable()) {
     return CommandRunner::Result{.exitCode = -1,
                                  .stdout = {},
                                  .stderr = QStringLiteral("pkexec not found.")};
   }
 
-  return m_runner.runAsRoot(program, args);
+  return m_runner.runPrivilegedAction(action, args);
+}
+
+CommandRunner::Result PolkitHelper::runPrivileged(const QString &program,
+                                                  const QStringList &args) {
+  return runPrivilegedAction(program, args);
 }
 
 bool PolkitHelper::canAcquirePrivilege() {
@@ -31,15 +37,20 @@ bool PolkitHelper::canAcquirePrivilege() {
     return false;
   }
 
+  const QString helper = CommandRunner::resolvedHelperPath();
+  if (helper.isEmpty()) {
+    return false;
+  }
+
   CommandRunner::RunOptions options;
   options.timeoutMs = 4000;
-  const auto result = m_runner.run(
-      QStringLiteral("pkexec"),
-      {QStringLiteral("--disable-internal-agent"), QStringLiteral("true")},
-      options);
+  options.retries = 0;
+  const auto result = m_runner.run(QStringLiteral("pkexec"),
+                                   {QStringLiteral("--disable-internal-agent"),
+                                    helper, QStringLiteral("auth-check")},
+                                   options);
 
-  // Success means privilege was acquired. Exit code 126 means "not executable"
-  // and 127 means "not found"; neither indicates pkexec is usable, so both are
-  // treated as not available.
+  // Success means privilege was acquired. Exit code 126 means authorization was
+  // dismissed/denied and 127 means not authorized or executable not found.
   return result.exitCode == 0;
 }

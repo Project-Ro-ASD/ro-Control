@@ -851,24 +851,8 @@ bool FanController::enableNvidiaCoolbits() {
     return false;
   }
 
-  const QString configScript = QStringLiteral(
-      "mkdir -p /etc/X11/xorg.conf.d && "
-      "cat << 'EOF' > /etc/X11/xorg.conf.d/99-nvidia-coolbits.conf\n"
-      "Section \"OutputClass\"\n"
-      "    Identifier \"nvidia\"\n"
-      "    MatchDriver \"nvidia-drm\"\n"
-      "    Driver \"nvidia\"\n"
-      "    Option \"Coolbits\" \"28\"\n"
-      "EndSection\n\n"
-      "Section \"Device\"\n"
-      "    Identifier \"NvidiaCard\"\n"
-      "    Driver \"nvidia\"\n"
-      "    Option \"Coolbits\" \"28\"\n"
-      "EndSection\n"
-      "EOF\n");
-
-  const auto result = polkit.runPrivileged(
-      QStringLiteral("sh"), {QStringLiteral("-c"), configScript});
+  const auto result =
+      polkit.runPrivilegedAction(QStringLiteral("nvidia-enable-coolbits"));
   if (result.success()) {
     setStatusMessage(tr("Coolbits enabled successfully! A session restart or "
                         "reboot is required to activate manual fan control."));
