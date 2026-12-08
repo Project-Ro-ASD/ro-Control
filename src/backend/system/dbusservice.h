@@ -3,6 +3,7 @@
 #include <QDBusAbstractAdaptor>
 #include <QDBusConnection>
 #include <QDBusContext>
+#include <QElapsedTimer>
 #include <QList>
 #include <QObject>
 #include <QPointer>
@@ -113,6 +114,7 @@ private:
   PowerController *m_power;
   HealthGuard *m_guard;
   RoControlDBusService *m_service = nullptr;
+  QElapsedTimer m_onDemandRefreshTimer;
 };
 
 class RoControlDBusService : public QObject, protected QDBusContext {

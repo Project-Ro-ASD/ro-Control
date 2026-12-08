@@ -1154,12 +1154,18 @@ int main(int argc, char *argv[]) {
     CpuMonitor cpuMonitor;
     GpuMonitor gpuMonitor;
     RamMonitor ramMonitor;
-    ProcessMonitor processMonitor;
     DiskMonitor diskMonitor;
     NetworkMonitor networkMonitor;
     FanController fanController;
     PowerController powerController;
     HealthGuard healthGuard;
+
+    // Keep thermal, fan, power, and HealthGuard monitors at full cadence.
+    // RAM, disk, and network are refreshed on-demand (with 1s TTL) when
+    // D-Bus clients query GetTelemetry(), eliminating idle daemon polling.
+    ramMonitor.stop();
+    diskMonitor.stop();
+    networkMonitor.stop();
 
     QObject::connect(
         &cpuMonitor, &CpuMonitor::temperatureCChanged, &fanController, [&]() {
@@ -1543,40 +1549,107 @@ int main(int argc, char *argv[]) {
   if (!rootObjects.isEmpty()) {
     if (auto *window = qobject_cast<QQuickWindow *>(rootObjects.first())) {
       guiInstance.setWindow(window);
-      // Desynchronize the 1s telemetry timers so they never fire back-to-back
-      // inside the same event-loop iteration / QML frame.
-      cpuMonitor.stop();
-      gpuMonitor.stop();
-      ramMonitor.stop();
-      processMonitor.stop();
-      diskMonitor.stop();
-      networkMonitor.stop();
-      QTimer::singleShot(0, &gpuMonitor, &GpuMonitor::start);
-      QTimer::singleShot(333, &cpuMonitor, &CpuMonitor::start);
-      QTimer::singleShot(666, &ramMonitor, &RamMonitor::start);
-      QTimer::singleShot(111, &processMonitor, &ProcessMonitor::start);
-      QTimer::singleShot(444, &diskMonitor, &DiskMonitor::start);
-      QTimer::singleShot(999, &networkMonitor, &NetworkMonitor::start);
 
-      // Throttle telemetry to 5s when the window is hidden (tray mode); the
-      // daemon path never touches these monitors, so D-Bus clients keep a
-      // full 1s cadence.
-      const QList<std::function<void(int)>> throttlers{
-          [&](int ms) { cpuMonitor.setUpdateInterval(ms); },
-          [&](int ms) { gpuMonitor.setUpdateInterval(ms); },
-          [&](int ms) { ramMonitor.setUpdateInterval(ms); },
-          [&](int ms) { processMonitor.setUpdateInterval(ms); },
-          [&](int ms) { diskMonitor.setUpdateInterval(ms); },
-          [&](int ms) { networkMonitor.setUpdateInterval(ms); }};
-      const auto applyVisibility = [throttlers](bool visible) {
-        for (const auto &throttler : throttlers) {
-          throttler(visible ? 1000 : 5000);
+      // Page-aware, preference-respecting telemetry scheduling:
+      // - CPU/GPU stay active for HealthGuard and tray tooltip (throttled when
+      //   hidden to tray; daemon keeps full thermal cadence independently).
+      // - RAM/Disk/Network/Process monitors pause when hidden or on tabs that
+      //   do not display them, and resume immediately when their tab opens.
+      auto syncMonitorScheduling = [&, window](bool initialStagger) {
+        const bool visible = window->isVisible();
+        const int tab = window->property("activeTabIndex").toInt();
+        const int userMonitorMs = uiPreferencesManager.monitorRefreshInterval();
+        const int userProcessMs = uiPreferencesManager.processRefreshInterval();
+
+        const int coreMs =
+            visible ? userMonitorMs : std::max(5000, userMonitorMs);
+        cpuMonitor.setUpdateInterval(coreMs);
+        gpuMonitor.setUpdateInterval(coreMs);
+
+        const bool needRam = visible && (tab == 0 || tab == 2 || tab == 4);
+        const bool needDiskNet = visible && (tab == 0 || tab == 5);
+        const bool needProcess = visible && (tab == 0 || tab == 5);
+
+        ramMonitor.setUpdateInterval(userMonitorMs);
+        diskMonitor.setUpdateInterval(std::max(2000, userMonitorMs));
+        networkMonitor.setUpdateInterval(std::max(2000, userMonitorMs));
+        processMonitor.setUpdateInterval(
+            tab == 5 ? userProcessMs : std::max(3000, userProcessMs));
+
+        if (initialStagger) {
+          cpuMonitor.stop();
+          gpuMonitor.stop();
+          ramMonitor.stop();
+          processMonitor.stop();
+          diskMonitor.stop();
+          networkMonitor.stop();
+          QTimer::singleShot(0, &gpuMonitor, &GpuMonitor::start);
+          QTimer::singleShot(333, &cpuMonitor, &CpuMonitor::start);
+          if (needRam) {
+            QTimer::singleShot(666, &ramMonitor, &RamMonitor::start);
+          }
+          if (needProcess) {
+            QTimer::singleShot(111, &processMonitor, &ProcessMonitor::start);
+          }
+          if (needDiskNet) {
+            QTimer::singleShot(444, &diskMonitor, &DiskMonitor::start);
+            QTimer::singleShot(999, &networkMonitor, &NetworkMonitor::start);
+          }
+          return;
+        }
+
+        if (needRam) {
+          if (!ramMonitor.running()) {
+            ramMonitor.refresh();
+            ramMonitor.start();
+          }
+        } else {
+          ramMonitor.stop();
+        }
+
+        if (needDiskNet) {
+          if (!diskMonitor.running()) {
+            diskMonitor.refresh();
+            diskMonitor.start();
+          }
+          if (!networkMonitor.running()) {
+            networkMonitor.refresh();
+            networkMonitor.start();
+          }
+        } else {
+          diskMonitor.stop();
+          networkMonitor.stop();
+        }
+
+        if (needProcess) {
+          if (!processMonitor.running()) {
+            processMonitor.refreshAsync();
+            processMonitor.start();
+          }
+        } else {
+          processMonitor.stop();
         }
       };
+
       QObject::connect(
           window, &QQuickWindow::visibleChanged, window,
-          [applyVisibility](bool visible) { applyVisibility(visible); });
-      applyVisibility(window->isVisible());
+          [syncMonitorScheduling](bool) { syncMonitorScheduling(false); });
+      auto *tabSyncAction = new QAction(window);
+      QObject::connect(
+          tabSyncAction, &QAction::triggered, window,
+          [syncMonitorScheduling]() { syncMonitorScheduling(false); });
+      QObject::connect(window, SIGNAL(activeTabIndexChanged()), tabSyncAction,
+                       SLOT(trigger()));
+      QObject::connect(
+          &uiPreferencesManager,
+          &UiPreferencesManager::monitorRefreshIntervalChanged, window,
+          [syncMonitorScheduling]() { syncMonitorScheduling(false); });
+      QObject::connect(
+          &uiPreferencesManager,
+          &UiPreferencesManager::processRefreshIntervalChanged, window,
+          [syncMonitorScheduling]() { syncMonitorScheduling(false); });
+
+      syncMonitorScheduling(true);
     }
   }
 

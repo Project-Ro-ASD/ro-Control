@@ -1368,9 +1368,9 @@ Item {
 
     Timer {
         id: historySampler
-        interval: 1000
+        interval: page.cpuMonitor ? Math.max(500, page.cpuMonitor.updateInterval) : 1000
         repeat: true
-        running: true
+        running: page.visible
         onTriggered: page.pushTelemetryHistory()
     }
 

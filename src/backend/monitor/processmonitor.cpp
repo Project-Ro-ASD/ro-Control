@@ -7,7 +7,9 @@
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
+#include <QFutureWatcher>
 #include <QTextStream>
+#include <QtConcurrent>
 
 #include <algorithm>
 #include <cerrno>
@@ -51,7 +53,7 @@ QVariantMap makeActionResult(ProcessMonitor::ActionStatus status,
 ProcessMonitor::ProcessMonitor(QObject *parent) : QObject(parent) {
   m_timer.setInterval(2000);
   m_timer.setTimerType(Qt::VeryCoarseTimer);
-  connect(&m_timer, &QTimer::timeout, this, &ProcessMonitor::refresh);
+  connect(&m_timer, &QTimer::timeout, this, &ProcessMonitor::refreshAsync);
 
   m_sampleTimer.start();
   start();
@@ -280,27 +282,26 @@ void ProcessMonitor::refreshSelectedService() {
   startSelectedServiceLookup();
 }
 
-void ProcessMonitor::refresh() {
-  const QString procRoot = procPath();
+ProcessMonitor::ScanSnapshot ProcessMonitor::scanSnapshot(
+    const QString &procRoot,
+    const QHash<QPair<int, qint64>, qint64> &prevCpuTicks,
+    qint64 prevTotalCpuTicks, qint64 elapsedMs) {
+  ScanSnapshot snapshot;
   if (!QFileInfo::exists(procRoot)) {
-    setAvailable(false);
-    clearProcesses();
-    return;
+    return snapshot;
   }
 
   const qint64 totalTicks = readTotalCpuTicks();
-  const qint64 elapsedMs =
-      m_sampleTimer.isValid() ? m_sampleTimer.elapsed() : kMinimumSampleMs;
   const int cpuCount = onlineCpuCount();
 
   QDir procDir(procRoot);
   const QFileInfoList entries =
       procDir.entryInfoList(QDir::Dirs | QDir::NoDotAndDotDot);
 
-  QVector<ProcessInfo> processes;
-  processes.reserve(entries.size());
-  QHash<QPair<int, qint64>, qint64> currentTicks;
-  currentTicks.reserve(entries.size());
+  snapshot.processes.reserve(entries.size());
+  snapshot.cpuTicks.reserve(entries.size());
+  QHash<uint, QString> uidOwnerCache;
+  uidOwnerCache.reserve(16);
 
   for (const QFileInfo &entry : entries) {
     bool pidOk = false;
@@ -311,7 +312,16 @@ void ProcessMonitor::refresh() {
 
     ProcessInfo info;
     info.pid = pid;
-    info.user = entry.owner().isEmpty() ? QStringLiteral("?") : entry.owner();
+    const uint ownerId = entry.ownerId();
+    const auto ownerIt = uidOwnerCache.constFind(ownerId);
+    if (ownerIt != uidOwnerCache.cend()) {
+      info.user = *ownerIt;
+    } else {
+      const QString resolved =
+          entry.owner().isEmpty() ? QStringLiteral("?") : entry.owner();
+      uidOwnerCache.insert(ownerId, resolved);
+      info.user = resolved;
+    }
 
     qint64 rssBytes = 0;
     if (!parseProcStat(pid, info, rssBytes, procRoot)) {
@@ -361,10 +371,10 @@ void ProcessMonitor::refresh() {
     // normalized per logical CPU (top/htop style, 100% == one full core).
     // Keyed by (pid, startTimeTicks) so PID reuse never produces bogus deltas.
     const QPair<int, qint64> identityKey(pid, info.startTimeTicks);
-    const qint64 prevTicks = m_prevCpuTicks.value(identityKey, 0);
-    if (m_prevTotalCpuTicks > 0 && totalTicks > m_prevTotalCpuTicks &&
+    const qint64 prevTicks = prevCpuTicks.value(identityKey, 0);
+    if (prevTotalCpuTicks > 0 && totalTicks > prevTotalCpuTicks &&
         prevTicks > 0 && info.totalCpuTicks >= prevTicks && elapsedMs > 0) {
-      const qint64 deltaTotal = totalTicks - m_prevTotalCpuTicks;
+      const qint64 deltaTotal = totalTicks - prevTotalCpuTicks;
       const qint64 deltaProc = info.totalCpuTicks - prevTicks;
       if (deltaTotal > 0) {
         const double value =
@@ -374,13 +384,25 @@ void ProcessMonitor::refresh() {
       }
     }
 
-    currentTicks.insert(identityKey, info.totalCpuTicks);
-    processes.append(info);
+    snapshot.cpuTicks.insert(identityKey, info.totalCpuTicks);
+    snapshot.processes.append(std::move(info));
   }
 
-  m_processes = processes;
-  m_prevCpuTicks = currentTicks;
-  m_prevTotalCpuTicks = totalTicks;
+  snapshot.totalCpuTicks = totalTicks;
+  snapshot.available = true;
+  return snapshot;
+}
+
+void ProcessMonitor::applySnapshot(ScanSnapshot snapshot) {
+  if (!snapshot.available) {
+    setAvailable(false);
+    clearProcesses();
+    return;
+  }
+
+  m_processes = std::move(snapshot.processes);
+  m_prevCpuTicks = std::move(snapshot.cpuTicks);
+  m_prevTotalCpuTicks = snapshot.totalCpuTicks;
   m_sampleTimer.restart();
 
   setAvailable(true);
@@ -388,6 +410,36 @@ void ProcessMonitor::refresh() {
   rebuildFilteredProcesses();
   reconcileSelection();
   emit processesChanged();
+}
+
+void ProcessMonitor::refresh() {
+  const qint64 elapsedMs =
+      m_sampleTimer.isValid() ? m_sampleTimer.elapsed() : kMinimumSampleMs;
+  applySnapshot(
+      scanSnapshot(procPath(), m_prevCpuTicks, m_prevTotalCpuTicks, elapsedMs));
+}
+
+void ProcessMonitor::refreshAsync() {
+  if (m_asyncRefreshInFlight) {
+    return;
+  }
+  m_asyncRefreshInFlight = true;
+  const QString root = procPath();
+  const auto prevTicks = m_prevCpuTicks;
+  const qint64 prevTotal = m_prevTotalCpuTicks;
+  const qint64 elapsedMs =
+      m_sampleTimer.isValid() ? m_sampleTimer.elapsed() : kMinimumSampleMs;
+
+  auto *watcher = new QFutureWatcher<ScanSnapshot>(this);
+  connect(watcher, &QFutureWatcher<ScanSnapshot>::finished, this,
+          [this, watcher]() {
+            auto snapshot = watcher->result();
+            watcher->deleteLater();
+            m_asyncRefreshInFlight = false;
+            applySnapshot(std::move(snapshot));
+          });
+  watcher->setFuture(QtConcurrent::run(&ProcessMonitor::scanSnapshot, root,
+                                       prevTicks, prevTotal, elapsedMs));
 }
 
 void ProcessMonitor::setUpdateInterval(int intervalMs) {

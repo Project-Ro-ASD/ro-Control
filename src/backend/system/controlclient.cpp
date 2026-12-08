@@ -40,6 +40,7 @@ ControlClient::ControlClient(QObject *parent, bool forceSystemBus,
                   SLOT(onAuditEvent(QString)));
   }
 
+  m_cacheClock.start();
   refreshServiceAvailability();
 }
 
@@ -58,8 +59,42 @@ void ControlClient::refreshServiceAvailability() {
 void ControlClient::setServiceAvailable(bool available) {
   if (m_serviceAvailable != available) {
     m_serviceAvailable = available;
+    invalidateReadCache();
     emit serviceAvailableChanged(available);
   }
+}
+
+void ControlClient::invalidateReadCache(const QString &prefix) {
+  if (prefix.isEmpty()) {
+    m_readCache.clear();
+    return;
+  }
+  for (auto it = m_readCache.begin(); it != m_readCache.end();) {
+    if (it.key().startsWith(prefix)) {
+      it = m_readCache.erase(it);
+    } else {
+      ++it;
+    }
+  }
+}
+
+ControlResult ControlClient::callCachedRead(const QString &method,
+                                            const QString &deviceId,
+                                            int timeoutMs, qint64 ttlMs) {
+  const QString key = method + QLatin1Char('|') + deviceId;
+  const qint64 now = m_cacheClock.elapsed();
+  const auto it = m_readCache.constFind(key);
+  if (it != m_readCache.cend() && (now - it->capturedMs) < ttlMs) {
+    return it->result;
+  }
+
+  ControlResult result = callStringMethod(method, {deviceId}, timeoutMs);
+  if (result.isOk()) {
+    m_readCache.insert(key, {result, m_cacheClock.elapsed()});
+  } else {
+    m_readCache.remove(key);
+  }
+  return result;
 }
 
 ControlResult ControlClient::callStringMethod(const QString &method,
@@ -114,25 +149,28 @@ ControlResult ControlClient::callStringMethod(const QString &method,
 }
 
 ControlResult ControlClient::getFanCapabilities(const QString &deviceId) {
-  return callStringMethod(QStringLiteral("GetFanCapabilities"), {deviceId},
-                          5000);
+  return callCachedRead(QStringLiteral("GetFanCapabilities"), deviceId, 5000,
+                        15000);
 }
 
 ControlResult ControlClient::getFanStatus(const QString &deviceId) {
-  return callStringMethod(QStringLiteral("GetFanStatus"), {deviceId}, 5000);
+  return callCachedRead(QStringLiteral("GetFanStatus"), deviceId, 5000, 1000);
 }
 
 ControlResult ControlClient::setFanMode(const QString &deviceId,
                                         const QString &mode) {
+  invalidateReadCache(QStringLiteral("GetFan"));
   return callStringMethod(QStringLiteral("SetFanMode"), {deviceId, mode});
 }
 
 ControlResult ControlClient::setFanSpeed(const QString &deviceId, int percent) {
+  invalidateReadCache(QStringLiteral("GetFan"));
   return callStringMethod(QStringLiteral("SetFanSpeed"), {deviceId, percent});
 }
 
 ControlResult ControlClient::setFanCurve(const QString &deviceId,
                                          const QJsonArray &curvePoints) {
+  invalidateReadCache(QStringLiteral("GetFan"));
   const QString curveJson = QString::fromUtf8(
       QJsonDocument(curvePoints).toJson(QJsonDocument::Compact));
   return callStringMethod(QStringLiteral("SetFanCurve"), {deviceId, curveJson});
@@ -140,53 +178,62 @@ ControlResult ControlClient::setFanCurve(const QString &deviceId,
 
 ControlResult ControlClient::applyFanCurvePreset(const QString &deviceId,
                                                  const QString &presetName) {
+  invalidateReadCache(QStringLiteral("GetFan"));
   return callStringMethod(QStringLiteral("ApplyFanCurvePreset"),
                           {deviceId, presetName});
 }
 
 ControlResult ControlClient::resetFanCurve(const QString &deviceId) {
+  invalidateReadCache(QStringLiteral("GetFan"));
   return callStringMethod(QStringLiteral("ResetFanCurve"), {deviceId});
 }
 
 ControlResult ControlClient::setFanSmoothing(const QString &deviceId,
                                              bool enabled, int rampUp,
                                              int rampDown, int hysteresis) {
+  invalidateReadCache(QStringLiteral("GetFan"));
   return callStringMethod(QStringLiteral("SetFanSmoothing"),
                           {deviceId, enabled, rampUp, rampDown, hysteresis});
 }
 
 ControlResult ControlClient::setThermalThreshold(const QString &deviceId,
                                                  int tempC) {
+  invalidateReadCache(QStringLiteral("GetFan"));
   return callStringMethod(QStringLiteral("SetThermalThreshold"),
                           {deviceId, tempC});
 }
 
 ControlResult ControlClient::resetFanToAuto(const QString &deviceId) {
+  invalidateReadCache(QStringLiteral("GetFan"));
   return callStringMethod(QStringLiteral("ResetFanToAuto"), {deviceId});
 }
 
 ControlResult ControlClient::getPowerStatus(const QString &deviceId) {
-  return callStringMethod(QStringLiteral("GetPowerStatus"), {deviceId}, 5000);
+  return callCachedRead(QStringLiteral("GetPowerStatus"), deviceId, 5000, 1000);
 }
 
 ControlResult ControlClient::setPowerLimit(const QString &deviceId,
                                            double watts) {
+  invalidateReadCache(QStringLiteral("GetPower"));
   return callStringMethod(QStringLiteral("SetPowerLimit"), {deviceId, watts});
 }
 
 ControlResult ControlClient::setPowerPreset(const QString &deviceId,
                                             const QString &preset) {
+  invalidateReadCache(QStringLiteral("GetPower"));
   return callStringMethod(QStringLiteral("SetPowerPreset"), {deviceId, preset});
 }
 
 ControlResult ControlClient::setPersistenceMode(const QString &deviceId,
                                                 bool enabled) {
+  invalidateReadCache(QStringLiteral("GetPower"));
   return callStringMethod(QStringLiteral("SetPersistenceMode"),
                           {deviceId, enabled});
 }
 
 ControlResult ControlClient::setClockOffsets(const QString &deviceId,
                                              int coreMhz, int memMhz) {
+  invalidateReadCache(QStringLiteral("GetPower"));
   return callStringMethod(QStringLiteral("SetClockOffsets"),
                           {deviceId, coreMhz, memMhz});
 }
@@ -197,6 +244,7 @@ ControlResult ControlClient::getAuditLog(int limit) {
 
 void ControlClient::onFanStateChanged(const QString &deviceId,
                                       const QString &stateJson) {
+  invalidateReadCache(QStringLiteral("GetFan"));
   const QJsonDocument doc = QJsonDocument::fromJson(stateJson.toUtf8());
   if (doc.isObject()) {
     emit fanStateChanged(deviceId, doc.object());
@@ -205,6 +253,7 @@ void ControlClient::onFanStateChanged(const QString &deviceId,
 
 void ControlClient::onPowerStateChanged(const QString &deviceId,
                                         const QString &stateJson) {
+  invalidateReadCache(QStringLiteral("GetPower"));
   const QJsonDocument doc = QJsonDocument::fromJson(stateJson.toUtf8());
   if (doc.isObject()) {
     emit powerStateChanged(deviceId, doc.object());

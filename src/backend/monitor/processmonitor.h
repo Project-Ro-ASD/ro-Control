@@ -135,6 +135,7 @@ public:
   Q_INVOKABLE void start();
   Q_INVOKABLE void stop();
   Q_INVOKABLE void refresh();
+  Q_INVOKABLE void refreshAsync();
 
   Q_INVOKABLE void setSearchText(const QString &text);
   Q_INVOKABLE void setSortMode(int mode);
@@ -221,7 +222,20 @@ private:
   void setStatusMessage(const QString &value);
   void clearProcesses();
 
+  struct ScanSnapshot {
+    bool available = false;
+    QVector<ProcessInfo> processes;
+    QHash<QPair<int, qint64>, qint64> cpuTicks;
+    qint64 totalCpuTicks = 0;
+  };
+  static ScanSnapshot
+  scanSnapshot(const QString &procRoot,
+               const QHash<QPair<int, qint64>, qint64> &prevCpuTicks,
+               qint64 prevTotalCpuTicks, qint64 elapsedMs);
+  void applySnapshot(ScanSnapshot snapshot);
+
   QTimer m_timer;
+  bool m_asyncRefreshInFlight = false;
   bool m_available = false;
   QString m_statusMessage;
   QVector<ProcessInfo> m_processes;

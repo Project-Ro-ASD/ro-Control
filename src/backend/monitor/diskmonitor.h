@@ -75,6 +75,14 @@ private:
   bool m_available = false;
   QString m_statusMessage;
   QList<DiskStats> m_disks;
+  QVariantList m_cachedDiskStats;
+
+  struct CachedBlockMeta {
+    QString blockDevice;
+    QString parentDevice;
+    QString encryption;
+  };
+  QHash<QString, CachedBlockMeta> m_blockMetaCache;
 
   // Previous I/O counters (per base device name) for rate computation.
   QHash<QString, quint64> m_prevReadSectors;

@@ -399,12 +399,14 @@ bool PowerController::saveSettings() {
 
 void PowerController::detectCapabilities() {
   querySystemPowerProfile();
-  NvidiaDetector detector;
-  detector.refresh();
 
-  const bool hasNvidiaGpu = detector.gpuFound();
   const bool hasNvidiaSmi =
       CapabilityProbe::isToolAvailable(QStringLiteral("nvidia-smi"));
+  bool hasNvidiaGpu = false;
+  if (hasNvidiaSmi) {
+    NvidiaDetector detector;
+    hasNvidiaGpu = detector.hasNvidiaGpu();
+  }
 
   const bool nextSupported = hasNvidiaGpu && hasNvidiaSmi;
   if (m_supported != nextSupported) {

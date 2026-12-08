@@ -79,8 +79,18 @@ private:
   bool m_available = false;
   QString m_statusMessage;
   QList<NetworkInterfaceStats> m_interfaces;
+  QVariantList m_cachedInterfaces;
   quint64 m_totalRxBytesPerSec = 0;
   quint64 m_totalTxBytesPerSec = 0;
+
+  struct CachedLinkMeta {
+    QString linkState = QStringLiteral("unknown");
+    QStringList addresses;
+    int mtu = 0;
+  };
+  QHash<QString, CachedLinkMeta> m_cachedLinkMeta;
+  QStringList m_lastInterfaceNames;
+  QElapsedTimer m_linkInfoTimer;
 
   // Previous samples for rate computation
   QHash<QString, quint64> m_prevRxBytes;

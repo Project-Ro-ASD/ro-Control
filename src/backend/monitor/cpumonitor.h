@@ -44,9 +44,15 @@ private:
   void setTemperatureC(int value);
   void setStatusMessage(const QString &value);
   void setAvailable(bool value);
+  void scheduleExternalTemperatureProbe();
 
   QTimer m_timer;
   QElapsedTimer m_sampleTimer;
+  QElapsedTimer m_externalProbeCooldown;
+  int m_externalProbeBackoffMs = 15000;
+  bool m_externalTempProbeInFlight = false;
+  int m_lastExternalTempC = 0;
+  bool m_hasExternalTempSample = false;
   double m_usagePercent = 0.0;
   int m_temperatureC = 0;
   QString m_statusMessage;

@@ -44,6 +44,7 @@ ApplicationWindow {
     readonly property int tabResources: 5
     readonly property int tabServices: 6
     readonly property int tabLogs: 7
+    readonly property int activeTabIndex: tabBar.currentIndex
     readonly property string themeMode: (hasUiPreferences && root.uiPreferences.themeMode)
                                         ? root.uiPreferences.themeMode
                                         : "light"

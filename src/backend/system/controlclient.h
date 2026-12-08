@@ -2,6 +2,8 @@
 
 #include <QDBusConnection>
 #include <QDBusServiceWatcher>
+#include <QElapsedTimer>
+#include <QHash>
 #include <QJsonArray>
 #include <QObject>
 #include <QString>
@@ -74,6 +76,17 @@ private:
   QString m_serviceName;
   QDBusServiceWatcher m_watcher;
   bool m_serviceAvailable = false;
+
+  struct CachedRead {
+    ControlResult result;
+    qint64 capturedMs = 0;
+  };
+  QElapsedTimer m_cacheClock;
+  QHash<QString, CachedRead> m_readCache;
+
+  ControlResult callCachedRead(const QString &method, const QString &deviceId,
+                               int timeoutMs, qint64 ttlMs);
+  void invalidateReadCache(const QString &prefix = QString());
 };
 
 } // namespace RoControl

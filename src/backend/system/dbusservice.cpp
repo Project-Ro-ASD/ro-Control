@@ -31,6 +31,7 @@
 #include "monitor/gpumonitor.h"
 #include "monitor/networkmonitor.h"
 #include "monitor/rammonitor.h"
+#include "monitor/telemetrycontract.h"
 #include "policystore.h"
 #include "power/powercontroller.h"
 
@@ -401,24 +402,52 @@ RoControlDBusAdaptor::RoControlDBusAdaptor(
 
 QString RoControlDBusAdaptor::GetTelemetry() {
   auto build = [this]() -> QString {
+    // Refresh on-demand monitors (e.g. daemon idle mode where RAM/disk/network
+    // timers are paused) with a 1s freshness window so burst callers reuse
+    // the latest snapshot without redundant /proc scans.
+    const bool needsOnDemandRefresh = !m_onDemandRefreshTimer.isValid() ||
+                                      m_onDemandRefreshTimer.elapsed() >= 1000;
+    if (needsOnDemandRefresh) {
+      if (m_ram && !m_ram->running()) {
+        m_ram->refresh();
+      }
+      if (m_disk && !m_disk->running()) {
+        m_disk->refresh();
+      }
+      if (m_network && !m_network->running()) {
+        m_network->refresh();
+      }
+      m_onDemandRefreshTimer.start();
+    }
+
     QJsonObject root;
-    root.insert(QStringLiteral("timestamp"),
-                QDateTime::currentDateTimeUtc().toString(Qt::ISODate));
+    const QDateTime nowUtc = QDateTime::currentDateTimeUtc();
+    root.insert(QStringLiteral("timestamp"), nowUtc.toString(Qt::ISODate));
+    root.insert(QStringLiteral("schemaVersion"),
+                RoControl::kTelemetrySchemaVersion);
+    root.insert(
+        QStringLiteral("scope"),
+        RoControl::telemetryScopeToString(RoControl::TelemetryScope::General));
+    root.insert(QStringLiteral("capturedAtUtcMs"), nowUtc.toMSecsSinceEpoch());
 
     QJsonObject cpuObj;
     if (m_cpu) {
       cpuObj.insert(QStringLiteral("available"), m_cpu->available());
       cpuObj.insert(QStringLiteral("usagePercent"), m_cpu->usagePercent());
       cpuObj.insert(QStringLiteral("temperatureC"), m_cpu->temperatureC());
+      cpuObj.insert(QStringLiteral("temperatureValid"),
+                    m_cpu->temperatureC() > 0);
     }
 
     QJsonObject gpuObj;
     if (m_gpu) {
+      const auto thermal = m_gpu->thermalSample();
       gpuObj.insert(QStringLiteral("available"), m_gpu->available());
       gpuObj.insert(QStringLiteral("name"), m_gpu->gpuName());
+      gpuObj.insert(QStringLiteral("hardwareId"), thermal.deviceId);
+      gpuObj.insert(QStringLiteral("pciAddress"), thermal.pciAddress);
       gpuObj.insert(QStringLiteral("temperatureC"), m_gpu->temperatureC());
-      gpuObj.insert(QStringLiteral("temperatureValid"),
-                    m_gpu->thermalSample().isValid());
+      gpuObj.insert(QStringLiteral("temperatureValid"), thermal.isValid());
       gpuObj.insert(QStringLiteral("hotspotTemperatureC"),
                     m_gpu->hotspotTemperatureC());
       gpuObj.insert(QStringLiteral("memoryTemperatureC"),

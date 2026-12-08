@@ -1272,7 +1272,7 @@ Item {
         id: historySampler
         interval: 400
         repeat: true
-        running: true
+        running: page.visible
         onTriggered: page.pushFanHistory()
     }
 }

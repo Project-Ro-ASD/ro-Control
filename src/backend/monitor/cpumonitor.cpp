@@ -1,13 +1,16 @@
 // CPU istatistikleri
 
 #include "cpumonitor.h"
+#include "system/capabilityprobe.h"
 #include "system/commandrunner.h"
 
 #include <QDir>
 #include <QElapsedTimer>
 #include <QFile>
+#include <QFutureWatcher>
 #include <QRegularExpression>
 #include <QTextStream>
+#include <QtConcurrent>
 
 #include <algorithm>
 
@@ -141,6 +144,9 @@ int parseTemperatureFromPlainText(const QString &text) {
 }
 
 int readCpuTemperatureFromSensors() {
+  if (!CapabilityProbe::isToolAvailable(QStringLiteral("sensors"))) {
+    return 0;
+  }
   CommandRunner runner;
   auto result = runner.run(QStringLiteral("sensors"), {QStringLiteral("-u")});
   if (result.success()) {
@@ -187,6 +193,9 @@ int readCpuTemperatureFromSensors() {
 }
 
 int readCpuTemperatureFromAcpi() {
+  if (!CapabilityProbe::isToolAvailable(QStringLiteral("acpi"))) {
+    return 0;
+  }
   CommandRunner runner;
   const auto result =
       runner.run(QStringLiteral("acpi"), {QStringLiteral("-t")});
@@ -194,13 +203,33 @@ int readCpuTemperatureFromAcpi() {
 }
 
 int readCpuTemperatureFromVcgencmd() {
+  if (!CapabilityProbe::isToolAvailable(QStringLiteral("vcgencmd"))) {
+    return 0;
+  }
   CommandRunner runner;
   const auto result =
       runner.run(QStringLiteral("vcgencmd"), {QStringLiteral("measure_temp")});
   return result.success() ? parseTemperatureFromPlainText(result.stdout) : 0;
 }
 
-int readCpuTemperatureC() {
+int readCpuTemperatureFromSysfs() {
+  const QString rootsKey =
+      pathOverrideOrDefault("RO_CONTROL_THERMAL_ROOT",
+                            QStringLiteral("/sys/class/thermal")) +
+      QLatin1Char('|') +
+      pathOverrideOrDefault("RO_CONTROL_HWMON_ROOT",
+                            QStringLiteral("/sys/class/hwmon"));
+
+  static QString s_lastRootsKey;
+  static QElapsedTimer s_negativeSysfsTimer;
+  static bool s_negativeSysfsCached = false;
+
+  if (s_lastRootsKey != rootsKey) {
+    s_cachedCpuTempPath.clear();
+    s_negativeSysfsCached = false;
+    s_lastRootsKey = rootsKey;
+  }
+
   if (!s_cachedCpuTempPath.isEmpty()) {
     const int cachedTemp = parseMilliCelsius(readFileText(s_cachedCpuTempPath));
     if (cachedTemp > 0) {
@@ -209,35 +238,38 @@ int readCpuTemperatureC() {
     s_cachedCpuTempPath.clear();
   }
 
+  if (s_negativeSysfsCached && s_negativeSysfsTimer.isValid() &&
+      s_negativeSysfsTimer.elapsed() < 60000) {
+    return 0;
+  }
+
   const int thermalZoneTemperature = readCpuTemperatureFromThermalZones();
   if (thermalZoneTemperature > 0) {
+    s_negativeSysfsCached = false;
     return thermalZoneTemperature;
   }
 
   const int hwmonTemperature = readCpuTemperatureFromHwmon();
   if (hwmonTemperature > 0) {
+    s_negativeSysfsCached = false;
     return hwmonTemperature;
   }
 
-  static int s_cachedSpawnedTemp = 0;
-  static QElapsedTimer s_spawnedCacheTimer;
-  static bool s_spawnedCacheValid = false;
-  if (s_spawnedCacheValid && s_spawnedCacheTimer.isValid() &&
-      s_spawnedCacheTimer.elapsed() < kSensorsCacheWindowMs) {
-    return s_cachedSpawnedTemp;
-  }
+  s_negativeSysfsCached = true;
+  s_negativeSysfsTimer.start();
+  return 0;
+}
 
+int probeExternalCpuTemperature() {
   const int sensorsTemperature = readCpuTemperatureFromSensors();
-  const int acpiTemperature = sensorsTemperature > 0
-                                  ? sensorsTemperature
-                                  : readCpuTemperatureFromAcpi();
-  const int finalTemp =
-      acpiTemperature > 0 ? acpiTemperature : readCpuTemperatureFromVcgencmd();
-
-  s_cachedSpawnedTemp = finalTemp;
-  s_spawnedCacheTimer.start();
-  s_spawnedCacheValid = true;
-  return finalTemp;
+  if (sensorsTemperature > 0) {
+    return sensorsTemperature;
+  }
+  const int acpiTemperature = readCpuTemperatureFromAcpi();
+  if (acpiTemperature > 0) {
+    return acpiTemperature;
+  }
+  return readCpuTemperatureFromVcgencmd();
 }
 
 } // namespace
@@ -332,13 +364,48 @@ void CpuMonitor::refresh() {
     m_sampleTimer.restart();
   }
 
-  const int temperatureC = readCpuTemperatureC();
+  int temperatureC = readCpuTemperatureFromSysfs();
+  if (temperatureC <= 0) {
+    if (m_hasExternalTempSample) {
+      temperatureC = m_lastExternalTempC;
+    }
+    scheduleExternalTemperatureProbe();
+  }
   setTemperatureC(temperatureC);
   setStatusMessage(
       temperatureC > 0
           ? tr("CPU temperature is being read from system sensors.")
           : tr("CPU temperature sensor is not exposed by the kernel."));
   setAvailable(true);
+}
+
+void CpuMonitor::scheduleExternalTemperatureProbe() {
+  if (m_externalTempProbeInFlight) {
+    return;
+  }
+  if (m_externalProbeCooldown.isValid() &&
+      m_externalProbeCooldown.elapsed() < m_externalProbeBackoffMs) {
+    return;
+  }
+  m_externalTempProbeInFlight = true;
+  m_externalProbeCooldown.start();
+  auto *watcher = new QFutureWatcher<int>(this);
+  connect(watcher, &QFutureWatcher<int>::finished, this, [this, watcher]() {
+    const int tempC = watcher->result();
+    watcher->deleteLater();
+    m_externalTempProbeInFlight = false;
+    m_hasExternalTempSample = true;
+    m_lastExternalTempC = tempC;
+    if (tempC > 0) {
+      m_externalProbeBackoffMs = kSensorsCacheWindowMs;
+      setTemperatureC(tempC);
+      setStatusMessage(
+          tr("CPU temperature is being read from system sensors."));
+    } else {
+      m_externalProbeBackoffMs = std::min(m_externalProbeBackoffMs * 2, 60000);
+    }
+  });
+  watcher->setFuture(QtConcurrent::run(&probeExternalCpuTemperature));
 }
 
 void CpuMonitor::start() {

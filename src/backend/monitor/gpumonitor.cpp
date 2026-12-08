@@ -1,5 +1,6 @@
 #include "gpumonitor.h"
 #include "nvidia/detector.h"
+#include "system/capabilityprobe.h"
 #include "system/commandrunner.h"
 
 #include <QDir>
@@ -486,21 +487,25 @@ GpuMonitor::Sample GpuMonitor::fetchSample(int index, const QString &uuid,
   const auto format = QStringLiteral("--format=csv,noheader,nounits");
   const auto thermalQuery =
       QStringLiteral("--query-gpu=index,name,uuid,pci.bus_id,temperature.gpu");
-  auto telemetry = runner.run(
-      program,
-      {thermalQuery +
-           QStringLiteral(",utilization.gpu,memory.used,memory.total,fan.speed,"
-                          "power.draw,power.limit,clocks.current.graphics,"
-                          "clocks.current.memory,pcie.link.gen.current,"
-                          "pcie.link.gen.max,pcie.link.width.current,"
-                          "pcie.link.width.max,temperature.gpu.tlimit"),
-       format},
-      options);
+  CommandRunner::Result telemetry;
   int columns = 18;
-  if (telemetry.exitCode > 0 && drmDevice.isEmpty()) {
-    // Older providers can reject optional fields in the extended query.
-    telemetry = runner.run(program, {thermalQuery, format}, options);
-    columns = 5;
+  if (CapabilityProbe::isToolAvailable(program)) {
+    telemetry = runner.run(
+        program,
+        {thermalQuery +
+             QStringLiteral(
+                 ",utilization.gpu,memory.used,memory.total,fan.speed,"
+                 "power.draw,power.limit,clocks.current.graphics,"
+                 "clocks.current.memory,pcie.link.gen.current,"
+                 "pcie.link.gen.max,pcie.link.width.current,"
+                 "pcie.link.width.max,temperature.gpu.tlimit"),
+         format},
+        options);
+    if (telemetry.exitCode > 0 && drmDevice.isEmpty()) {
+      // Older providers can reject optional fields in the extended query.
+      telemetry = runner.run(program, {thermalQuery, format}, options);
+      columns = 5;
+    }
   }
   Sample sample;
   sample.deadline = deadline;

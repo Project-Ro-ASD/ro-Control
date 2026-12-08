@@ -340,3 +340,15 @@ target_link_libraries(test_logs PRIVATE
     ro-control-backend
 )
 ro_control_register_test(test_logs)
+
+# ─── Telemetry & Performance Regression Tests ───────────────────────────────
+qt_add_executable(test_performance
+    test_performance.cpp
+)
+ro_control_configure_test(test_performance)
+target_link_libraries(test_performance PRIVATE
+    Qt6::DBus
+    Qt6::Test
+    ro-control-backend
+)
+ro_control_register_test(test_performance)

@@ -101,41 +101,7 @@ bool DiskMonitor::running() const { return m_timer.isActive(); }
 
 int DiskMonitor::diskCount() const { return static_cast<int>(m_disks.size()); }
 
-QVariantList DiskMonitor::diskStats() const {
-  QVariantList list;
-  list.reserve(m_disks.size());
-  for (const auto &d : m_disks) {
-    QVariantMap map;
-    map.insert(QStringLiteral("device"), d.device);
-    map.insert(QStringLiteral("mountPoint"), d.mountPoint);
-    map.insert(QStringLiteral("fsType"), d.fsType);
-    map.insert(QStringLiteral("blockDevice"), d.blockDevice);
-    map.insert(QStringLiteral("parentDevice"), d.parentDevice);
-    map.insert(QStringLiteral("encryption"), d.encryption);
-    map.insert(QStringLiteral("capacityAvailable"), d.capacityAvailable);
-    map.insert(QStringLiteral("ioAvailable"), d.ioAvailable);
-    map.insert(QStringLiteral("readOnlyMount"), d.readOnlyMount);
-    map.insert(QStringLiteral("totalBytes"),
-               QVariant::fromValue<quint64>(d.totalBytes));
-    map.insert(QStringLiteral("freeBytes"),
-               QVariant::fromValue<quint64>(d.freeBytes));
-    map.insert(QStringLiteral("availableBytes"),
-               QVariant::fromValue(d.availableBytes));
-    map.insert(QStringLiteral("usedBytes"),
-               QVariant::fromValue<quint64>(d.usedBytes));
-    map.insert(QStringLiteral("usagePercent"), d.usagePercent);
-    map.insert(QStringLiteral("readBytes"),
-               QVariant::fromValue<quint64>(d.readBytes));
-    map.insert(QStringLiteral("writeBytes"),
-               QVariant::fromValue<quint64>(d.writeBytes));
-    map.insert(QStringLiteral("readBytesPerSec"),
-               QVariant::fromValue<quint64>(d.readBytesPerSec));
-    map.insert(QStringLiteral("writeBytesPerSec"),
-               QVariant::fromValue<quint64>(d.writeBytesPerSec));
-    list.append(map);
-  }
-  return list;
-}
+QVariantList DiskMonitor::diskStats() const { return m_cachedDiskStats; }
 
 int DiskMonitor::updateInterval() const { return m_timer.interval(); }
 
@@ -171,6 +137,8 @@ void DiskMonitor::refresh() {
   if (!mountsFile.open(QIODevice::ReadOnly | QIODevice::Text)) {
     setStatusMessage(QStringLiteral("Cannot read /proc/mounts"));
     m_disks.clear();
+    m_cachedDiskStats.clear();
+    m_blockMetaCache.clear();
     m_prevReadSectors.clear();
     m_prevWriteSectors.clear();
     m_sampleTimer.restart();
@@ -218,7 +186,16 @@ void DiskMonitor::refresh() {
     disk.fsType = fsType;
     disk.readOnlyMount =
         parts.value(3).split(QLatin1Char(',')).contains(QStringLiteral("ro"));
-    resolveBlockDevice(disk);
+    const auto cachedIt = m_blockMetaCache.constFind(device);
+    if (cachedIt != m_blockMetaCache.cend()) {
+      disk.blockDevice = cachedIt->blockDevice;
+      disk.parentDevice = cachedIt->parentDevice;
+      disk.encryption = cachedIt->encryption;
+    } else {
+      resolveBlockDevice(disk);
+      m_blockMetaCache.insert(
+          device, {disk.blockDevice, disk.parentDevice, disk.encryption});
+    }
     fresh.append(disk);
   }
   mountsFile.close();
@@ -309,6 +286,39 @@ void DiskMonitor::refresh() {
   }
 
   m_disks = fresh;
+  QVariantList projected;
+  projected.reserve(m_disks.size());
+  for (const auto &d : m_disks) {
+    QVariantMap map;
+    map.insert(QStringLiteral("device"), d.device);
+    map.insert(QStringLiteral("mountPoint"), d.mountPoint);
+    map.insert(QStringLiteral("fsType"), d.fsType);
+    map.insert(QStringLiteral("blockDevice"), d.blockDevice);
+    map.insert(QStringLiteral("parentDevice"), d.parentDevice);
+    map.insert(QStringLiteral("encryption"), d.encryption);
+    map.insert(QStringLiteral("capacityAvailable"), d.capacityAvailable);
+    map.insert(QStringLiteral("ioAvailable"), d.ioAvailable);
+    map.insert(QStringLiteral("readOnlyMount"), d.readOnlyMount);
+    map.insert(QStringLiteral("totalBytes"),
+               QVariant::fromValue<quint64>(d.totalBytes));
+    map.insert(QStringLiteral("freeBytes"),
+               QVariant::fromValue<quint64>(d.freeBytes));
+    map.insert(QStringLiteral("availableBytes"),
+               QVariant::fromValue(d.availableBytes));
+    map.insert(QStringLiteral("usedBytes"),
+               QVariant::fromValue<quint64>(d.usedBytes));
+    map.insert(QStringLiteral("usagePercent"), d.usagePercent);
+    map.insert(QStringLiteral("readBytes"),
+               QVariant::fromValue<quint64>(d.readBytes));
+    map.insert(QStringLiteral("writeBytes"),
+               QVariant::fromValue<quint64>(d.writeBytes));
+    map.insert(QStringLiteral("readBytesPerSec"),
+               QVariant::fromValue<quint64>(d.readBytesPerSec));
+    map.insert(QStringLiteral("writeBytesPerSec"),
+               QVariant::fromValue<quint64>(d.writeBytesPerSec));
+    projected.append(map);
+  }
+  m_cachedDiskStats = std::move(projected);
   m_sampleTimer.restart();
 
   setAvailable(!m_disks.isEmpty());

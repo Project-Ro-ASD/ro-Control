@@ -47,9 +47,35 @@ quint64 NetworkMonitor::totalTxBytesPerSec() const {
   return m_totalTxBytesPerSec;
 }
 
-QVariantList NetworkMonitor::interfaces() const {
-  QVariantList list;
-  list.reserve(m_interfaces.size());
+QVariantList NetworkMonitor::interfaces() const { return m_cachedInterfaces; }
+
+int NetworkMonitor::updateInterval() const { return m_timer.interval(); }
+
+QString NetworkMonitor::statusMessage() const { return m_statusMessage; }
+
+void NetworkMonitor::start() {
+  if (m_timer.isActive()) {
+    return;
+  }
+  m_timer.start();
+  emit runningChanged();
+}
+
+void NetworkMonitor::stop() {
+  if (!m_timer.isActive()) {
+    return;
+  }
+  m_timer.stop();
+  emit runningChanged();
+}
+
+void NetworkMonitor::refresh() {
+  parseNetDev();
+  computeDeltas();
+  readLinkInfo();
+
+  QVariantList projected;
+  projected.reserve(m_interfaces.size());
   for (const auto &iface : m_interfaces) {
     QVariantMap map;
     map.insert(QStringLiteral("name"), iface.name);
@@ -76,35 +102,9 @@ QVariantList NetworkMonitor::interfaces() const {
                QVariant::fromValue<quint64>(iface.rxDropped));
     map.insert(QStringLiteral("txDropped"),
                QVariant::fromValue<quint64>(iface.txDropped));
-    list.append(map);
+    projected.append(map);
   }
-  return list;
-}
-
-int NetworkMonitor::updateInterval() const { return m_timer.interval(); }
-
-QString NetworkMonitor::statusMessage() const { return m_statusMessage; }
-
-void NetworkMonitor::start() {
-  if (m_timer.isActive()) {
-    return;
-  }
-  m_timer.start();
-  emit runningChanged();
-}
-
-void NetworkMonitor::stop() {
-  if (!m_timer.isActive()) {
-    return;
-  }
-  m_timer.stop();
-  emit runningChanged();
-}
-
-void NetworkMonitor::refresh() {
-  parseNetDev();
-  computeDeltas();
-  readLinkInfo();
+  m_cachedInterfaces = std::move(projected);
 
   setAvailable(!m_interfaces.isEmpty());
   emit networkStatsChanged();
@@ -219,32 +219,55 @@ void NetworkMonitor::parseNetDev() {
 }
 
 void NetworkMonitor::readLinkInfo() {
-  QHash<QString, QNetworkInterface> devices;
-  for (const auto &device : QNetworkInterface::allInterfaces())
-    devices.insert(device.name(), device);
+  QStringList currentNames;
+  currentNames.reserve(m_interfaces.size());
+  for (const auto &iface : m_interfaces) {
+    currentNames.append(iface.name);
+  }
+
+  const bool namesChanged = (currentNames != m_lastInterfaceNames);
+  const bool cacheFresh = !namesChanged && m_linkInfoTimer.isValid() &&
+                          m_linkInfoTimer.elapsed() < 5000;
+
+  if (!cacheFresh) {
+    m_cachedLinkMeta.clear();
+    for (const auto &device : QNetworkInterface::allInterfaces()) {
+      if (!device.isValid()) {
+        continue;
+      }
+      CachedLinkMeta meta;
+      const auto flags = device.flags();
+      meta.linkState = !flags.testFlag(QNetworkInterface::IsUp)
+                           ? QStringLiteral("down")
+                       : flags.testFlag(QNetworkInterface::IsRunning)
+                           ? QStringLiteral("up")
+                           : QStringLiteral("no_carrier");
+      meta.mtu = qMax(0, device.maximumTransmissionUnit());
+      for (const auto &entry : device.addressEntries()) {
+        const auto address = entry.ip();
+        if (address.isNull())
+          continue;
+        QString cidr = address.toString();
+        if (entry.prefixLength() >= 0)
+          cidr += QStringLiteral("/%1").arg(entry.prefixLength());
+        meta.addresses.append(cidr);
+      }
+      meta.addresses.removeDuplicates();
+      meta.addresses.sort();
+      m_cachedLinkMeta.insert(device.name(), std::move(meta));
+    }
+    m_lastInterfaceNames = currentNames;
+    m_linkInfoTimer.start();
+  }
 
   for (auto &iface : m_interfaces) {
-    const auto device = devices.value(iface.name);
-    if (!device.isValid())
+    const auto it = m_cachedLinkMeta.constFind(iface.name);
+    if (it == m_cachedLinkMeta.cend()) {
       continue;
-    const auto flags = device.flags();
-    iface.linkState = !flags.testFlag(QNetworkInterface::IsUp)
-                          ? QStringLiteral("down")
-                      : flags.testFlag(QNetworkInterface::IsRunning)
-                          ? QStringLiteral("up")
-                          : QStringLiteral("no_carrier");
-    iface.mtu = qMax(0, device.maximumTransmissionUnit());
-    for (const auto &entry : device.addressEntries()) {
-      const auto address = entry.ip();
-      if (address.isNull())
-        continue;
-      QString cidr = address.toString();
-      if (entry.prefixLength() >= 0)
-        cidr += QStringLiteral("/%1").arg(entry.prefixLength());
-      iface.addresses.append(cidr);
     }
-    iface.addresses.removeDuplicates();
-    iface.addresses.sort();
+    iface.linkState = it->linkState;
+    iface.mtu = it->mtu;
+    iface.addresses = it->addresses;
   }
 }
 
