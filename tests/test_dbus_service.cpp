@@ -989,19 +989,21 @@ esac
     QCOMPARE(selected.size(), 1);
     const auto committed = readFile(file);
 
-    const QFileInfo dir(QFileInfo(file).absolutePath());
-    const auto permissions = dir.permissions();
+    const QString backup = file + QStringLiteral(".backup");
+    QVERIFY(QFile::rename(file, backup));
     {
-      QVERIFY(QFile::setPermissions(dir.absoluteFilePath(),
-                                    QFileDevice::ReadOwner |
-                                        QFileDevice::ExeOwner));
-      const auto restore = qScopeGuard(
-          [&] { QFile::setPermissions(dir.absoluteFilePath(), permissions); });
+      const auto restore = qScopeGuard([&] {
+        QDir().rmdir(file);
+        QFile::rename(backup, file);
+      });
+      // A directory at the destination blocks QSaveFile even in root CI.
+      QVERIFY(QDir().mkdir(file));
       QCOMPARE(select(0), QVariant(false));
       QCOMPARE(gpu.selectedGpuIndex(), 1);
       QCOMPARE(gpu.temperatureC(), 62);
-      QCOMPARE(readFile(file), committed);
+      QCOMPARE(readFile(backup), committed);
     }
+    QCOMPARE(readFile(file), committed);
 
     const auto first = QStringLiteral(
         "0, Test Zero, GPU-00000000-0000-0000-0000-000000000000, "
@@ -1876,17 +1878,12 @@ esac
 
     // 3. Unwritable policy file must fail atomically and NOT report Ok.
     writeFile(modePath, QStringLiteral("allow"));
-    const QString roDir = dir.filePath(QStringLiteral("readonly"));
-    QVERIFY(QDir().mkpath(roDir));
-    QFile::setPermissions(roDir,
-                          QFileDevice::ReadOwner | QFileDevice::ExeOwner);
-    const auto restorePerms = qScopeGuard([&] {
-      QFile::setPermissions(roDir, QFileDevice::ReadOwner |
-                                       QFileDevice::WriteOwner |
-                                       QFileDevice::ExeOwner);
-    });
-    qputenv("RO_CONTROL_POLICY_FILE",
-            QDir(roDir).filePath(QStringLiteral("policy.conf")).toUtf8());
+    const QString blockedPolicy =
+        dir.filePath(QStringLiteral("blocked-policy"));
+    QVERIFY(QDir().mkdir(blockedPolicy));
+    const auto restorePolicy = qScopeGuard(
+        [&] { qputenv("RO_CONTROL_POLICY_FILE", policyPath.toUtf8()); });
+    qputenv("RO_CONTROL_POLICY_FILE", blockedPolicy.toUtf8());
     const auto failPersist = controlCall(QStringLiteral("SetFanMode"),
                                          {QString(), QStringLiteral("silent")});
     QCOMPARE(failPersist.code, RoControl::ControlResultCode::ProviderError);
