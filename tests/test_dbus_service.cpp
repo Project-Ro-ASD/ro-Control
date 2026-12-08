@@ -57,7 +57,8 @@ QString readFile(const QString &path) {
 
 QVariant ipcCall(const QString &interface, const QString &method,
                  const QVariantList &arguments, bool session = false,
-                 QString *clientSender = nullptr) {
+                 QString *clientSender = nullptr, QString *errorName = nullptr,
+                 QString *errorMessage = nullptr) {
   QByteArray request;
   QDataStream output(&request, QIODevice::WriteOnly);
   output << interface << method << arguments;
@@ -83,11 +84,26 @@ QVariant ipcCall(const QString &interface, const QString &method,
     return {};
   }
   QDataStream reply(child.readAllStandardOutput());
+  bool isError = false;
   QVariant value;
   QString sender;
-  reply >> value >> sender;
+  QString errName;
+  QString errMsg;
+  reply >> isError >> value >> sender >> errName >> errMsg;
   if (clientSender) {
     *clientSender = sender;
+  }
+  if (errorName) {
+    *errorName = errName;
+  }
+  if (errorMessage) {
+    *errorMessage = errMsg;
+  }
+  if (isError) {
+    if (!errorName) {
+      qWarning() << method << errName << errMsg;
+    }
+    return {};
   }
   return value;
 }
@@ -115,17 +131,23 @@ int runIpcClient(const QStringList &args) {
                        ? QDBusConnection::sessionBus()
                        : QDBusConnection::systemBus();
   const auto result = bus.call(call, QDBus::Block, 4000);
-  if (result.type() != QDBusMessage::ReplyMessage ||
-      result.arguments().size() != 1) {
-    qWarning() << result.errorName() << result.errorMessage();
-    return 1;
-  }
   QFile stdoutFile;
   if (!stdoutFile.open(stdout, QIODevice::WriteOnly)) {
     return 1;
   }
   QDataStream reply(&stdoutFile);
-  reply << result.arguments().first() << bus.baseService();
+  if (result.type() == QDBusMessage::ErrorMessage) {
+    reply << true << QVariant() << bus.baseService() << result.errorName()
+          << result.errorMessage();
+    return 0;
+  }
+  if (result.type() != QDBusMessage::ReplyMessage ||
+      result.arguments().size() != 1) {
+    qWarning() << result.errorName() << result.errorMessage();
+    return 1;
+  }
+  reply << false << result.arguments().first() << bus.baseService() << QString()
+        << QString();
   return 0;
 }
 
@@ -189,6 +211,10 @@ public:
       delay = fields.value(1).toInt();
       writeFile(qEnvironmentVariable("RO_CONTROL_TEST_AUTH_LOG"),
                 sender + QLatin1Char(' ') + action);
+      if (qEnvironmentVariableIsSet("RO_CONTROL_TEST_AUTH_FLAGS")) {
+        writeFile(qEnvironmentVariable("RO_CONTROL_TEST_AUTH_FLAGS"),
+                  QString::number(message.arguments().at(3).toUInt()));
+      }
       if (mode == QStringLiteral("replace")) {
         writeFile(qEnvironmentVariable("RO_CONTROL_TEST_GPU_LIST"),
                   QStringLiteral(
@@ -242,6 +268,14 @@ private:
 };
 
 } // namespace
+
+class AuditSignalListener : public QObject {
+  Q_OBJECT
+public:
+  int count = 0;
+public slots:
+  void onAudit(const QString &) { ++count; }
+};
 
 class TestDBusService : public QObject {
   Q_OBJECT
@@ -313,6 +347,8 @@ private slots:
             m_environment.filePath("authority-mode").toUtf8());
     qputenv("RO_CONTROL_TEST_AUTH_LOG",
             m_environment.filePath("authority-log").toUtf8());
+    qputenv("RO_CONTROL_TEST_AUTH_FLAGS",
+            m_environment.filePath("authority-flags").toUtf8());
     qputenv("RO_CONTROL_TEST_AUTH_CANCEL",
             m_environment.filePath("authority-cancel").toUtf8());
     qputenv("RO_CONTROL_TEST_GPU_DELAY",
@@ -754,38 +790,52 @@ esac
           }
           ++mutationCalls;
           audit.clear();
+          QFile::remove(m_environment.filePath("authority-log"));
           QString clientSender;
+          QString errName;
+          QString errMessage;
           const auto reply = ipcCall(
               QString::fromLatin1(route == 0 ? RoControl::kDBusControlInterface
                                              : RoControl::kDBusLegacyInterface),
-              name, method.args, route == 2, &clientSender);
-          QVERIFY2(reply.isValid(), method.name);
-          if (route == 0) {
-            const auto result =
-                RoControl::ControlResult::fromJsonString(reply.toString());
-            QCOMPARE(result.code, RoControl::ControlResultCode::Unauthorized);
-            QVERIFY(result.message.contains(
-                cancel ? QStringLiteral("canceled")
-                       : QStringLiteral("Not authorized")));
-          } else if (name == QStringLiteral("CycleFanMode")) {
-            QCOMPARE(reply.toString(), fan.fanMode());
-          } else {
-            QCOMPARE(reply.metaType(), QMetaType::fromType<bool>());
-            QVERIFY(!reply.toBool());
-          }
-          const auto checked = readFile(m_environment.filePath("authority-log"))
-                                   .split(QLatin1Char(' '));
-          QCOMPARE(checked.size(), 2);
-          const auto checkedSender = checked.first();
-          QCOMPARE(checked.last(), QString::fromLatin1(method.action));
-          QCOMPARE(audit.size(), 1);
-          const auto event = auditObject(audit);
-          QCOMPARE(event.value("caller").toString(), checkedSender);
-          QCOMPARE(event.value("code").toString(),
-                   QStringLiteral("unauthorized"));
+              name, method.args, route == 2, &clientSender, &errName,
+              &errMessage);
           if (route == 2) {
-            QCOMPARE(checkedSender, bridgeSender);
+            // Session bridge must reject all privileged state-mutating calls
+            // locally with AccessDenied, without forwarding to the system bus
+            // or invoking Polkit under the bridge's identity.
+            QVERIFY(!reply.isValid());
+            QCOMPARE(errName,
+                     QStringLiteral("org.freedesktop.DBus.Error.AccessDenied"));
+            QVERIFY(errMessage.contains(QStringLiteral("Control1")));
+            QVERIFY(
+                readFile(m_environment.filePath("authority-log")).isEmpty());
+            QCOMPARE(audit.size(), 0);
           } else {
+            QVERIFY2(reply.isValid(), method.name);
+            if (route == 0) {
+              const auto result =
+                  RoControl::ControlResult::fromJsonString(reply.toString());
+              QCOMPARE(result.code, RoControl::ControlResultCode::Unauthorized);
+              QVERIFY(result.message.contains(
+                  cancel ? QStringLiteral("canceled")
+                         : QStringLiteral("Not authorized")));
+            } else if (name == QStringLiteral("CycleFanMode")) {
+              QCOMPARE(reply.toString(), fan.fanMode());
+            } else {
+              QCOMPARE(reply.metaType(), QMetaType::fromType<bool>());
+              QVERIFY(!reply.toBool());
+            }
+            const auto checked =
+                readFile(m_environment.filePath("authority-log"))
+                    .split(QLatin1Char(' '));
+            QCOMPARE(checked.size(), 2);
+            const auto checkedSender = checked.first();
+            QCOMPARE(checked.last(), QString::fromLatin1(method.action));
+            QCOMPARE(audit.size(), 1);
+            const auto event = auditObject(audit);
+            QCOMPARE(event.value("caller").toString(), checkedSender);
+            QCOMPARE(event.value("code").toString(),
+                     QStringLiteral("unauthorized"));
             QCOMPARE(checkedSender, clientSender);
             QVERIFY(!externalSenders.contains(checkedSender));
             externalSenders.insert(checkedSender);
@@ -1440,6 +1490,311 @@ esac
              72);
     QCOMPARE(settings->value(QStringLiteral("Power/Preset")).toString(),
              QStringLiteral("eco"));
+  }
+
+  void testSessionBridgePrivilegeSeparationAndReadOnlyTelemetry() {
+    FanController fan;
+    fan.stop();
+    PowerController power;
+    GpuMonitor gpu;
+    gpu.stop();
+    RoControlDBusService service(nullptr, nullptr, &gpu, nullptr, nullptr,
+                                 nullptr, &fan, &power, nullptr, true);
+    QVERIFY(service.isRegistered());
+    QSignalSpy audit(&service, &RoControlDBusService::auditEventBroadcast);
+
+    QProcess authority;
+    const auto stopAuthority = qScopeGuard([&] { stopChild(authority); });
+    // Even if Polkit would allow everything for the bridge's system identity,
+    // the session bridge must refuse every state-mutating call locally.
+    startAuthority(authority, QStringLiteral("allow"));
+
+    QProcess bridge;
+    bridge.start(QCoreApplication::applicationFilePath(),
+                 {QStringLiteral("--bridge")});
+    QVERIFY(bridge.waitForStarted());
+    QVERIFY(bridge.waitForReadyRead());
+    const QString bridgeSender = QString::fromUtf8(bridge.readLine()).trimmed();
+    QVERIFY(bridgeSender.startsWith(':'));
+    const auto stopBridge = qScopeGuard([&] { stopChild(bridge); });
+
+    const auto fanBefore = fan.toStateJson();
+    const auto powerBefore = power.toStateJson();
+
+    const QList<QPair<QString, QVariantList>> mutations{
+        {QStringLiteral("SetFanMode"), {QStringLiteral("performance")}},
+        {QStringLiteral("CycleFanMode"), {}},
+        {QStringLiteral("ApplyFanCurvePreset"), {QStringLiteral("stealth")}},
+        {QStringLiteral("SetFanSpeed"), {80}},
+        {QStringLiteral("SetPowerLimit"), {180.0}},
+        {QStringLiteral("SetPersistenceMode"), {true}},
+        {QStringLiteral("SetClockOffsets"), {10, 10}},
+        {QStringLiteral("SetFanSmoothing"), {true, 20, 10, 3}},
+    };
+
+    for (const auto &[method, args] : mutations) {
+      audit.clear();
+      QFile::remove(m_environment.filePath("authority-log"));
+      QString errName;
+      QString errMsg;
+      const auto reply =
+          ipcCall(QString::fromLatin1(RoControl::kDBusLegacyInterface), method,
+                  args, true, nullptr, &errName, &errMsg);
+      QVERIFY2(!reply.isValid(), qPrintable(method));
+      QCOMPARE(errName,
+               QStringLiteral("org.freedesktop.DBus.Error.AccessDenied"));
+      QVERIFY(errMsg.contains(QStringLiteral("Control1")));
+      QVERIFY(readFile(m_environment.filePath("authority-log")).isEmpty());
+      QCOMPARE(audit.size(), 0);
+    }
+
+    QCOMPARE(fan.toStateJson(), fanBefore);
+    QCOMPARE(power.toStateJson(), powerBefore);
+
+    // Read-only session bridge operations continue to work under read-only
+    // Polkit policy without triggering interactive authentication.
+    writeFile(m_environment.filePath("authority-mode"),
+              QStringLiteral("read-only"));
+    QFile::remove(m_environment.filePath("authority-flags"));
+
+    QString errName;
+    const auto telemetry =
+        ipcCall(QString::fromLatin1(RoControl::kDBusLegacyInterface),
+                QStringLiteral("GetTelemetry"), {}, true, nullptr, &errName);
+    QVERIFY2(telemetry.isValid(), qPrintable(errName));
+    const auto telemetryObj =
+        QJsonDocument::fromJson(telemetry.toString().toUtf8()).object();
+    QVERIFY(telemetryObj.contains(QStringLiteral("timestamp")));
+    QVERIFY(telemetryObj.contains(QStringLiteral("fan")));
+    QVERIFY(telemetryObj.contains(QStringLiteral("power")));
+    QCOMPARE(readFile(m_environment.filePath("authority-flags")),
+             QStringLiteral("0"));
+
+    const auto thermal = ipcCall(
+        QString::fromLatin1(RoControl::kDBusLegacyInterface),
+        QStringLiteral("GetThermalStatus"), {}, true, nullptr, &errName);
+    QVERIFY2(thermal.isValid(), qPrintable(errName));
+    QVERIFY(QJsonDocument::fromJson(thermal.toString().toUtf8())
+                .object()
+                .contains(QStringLiteral("fanRpm")));
+
+    const auto modes =
+        ipcCall(QString::fromLatin1(RoControl::kDBusLegacyInterface),
+                QStringLiteral("GetFanModes"), {}, true, nullptr, &errName);
+    QVERIFY2(modes.isValid(), qPrintable(errName));
+    QCOMPARE(modes.toStringList().size(), 6);
+
+    // Direct in-process calls without a verified session D-Bus context must
+    // fail closed.
+    RoControl::ControlClient directClient(nullptr, true);
+    RoControlSessionBridge directBridge(&directClient);
+    QVERIFY(directBridge.GetTelemetry().isEmpty());
+    QVERIFY(directBridge.GetThermalStatus().isEmpty());
+    QVERIFY(directBridge.GetFanModes().isEmpty());
+    QVERIFY(!directBridge.SetFanMode(QStringLiteral("silent")));
+  }
+
+  void testTelemetryAccessPolicyTiers() {
+    CpuMonitor cpu;
+    GpuMonitor gpu;
+    gpu.stop();
+    RamMonitor ram;
+    DiskMonitor disk;
+    NetworkMonitor network;
+    FanController fan;
+    fan.stop();
+    PowerController power;
+    HealthGuard guard;
+
+    RoControlDBusService service(nullptr, &cpu, &gpu, &ram, &disk, &network,
+                                 &fan, &power, &guard, true);
+    QVERIFY(service.isRegistered());
+    QSignalSpy audit(&service, &RoControlDBusService::auditEventBroadcast);
+
+    QProcess authority;
+    const auto stopAuthority = qScopeGuard([&] { stopChild(authority); });
+    startAuthority(authority, QStringLiteral("read-only"));
+
+    // 1. General telemetry on Control1 and legacy system bus must succeed in
+    // read-only mode with allowUserInteraction == false (flags == 0).
+    for (const QString &method :
+         {QStringLiteral("GetFanCapabilities"), QStringLiteral("GetFanStatus"),
+          QStringLiteral("GetPowerStatus")}) {
+      QFile::remove(m_environment.filePath("authority-flags"));
+      const auto res = controlCall(method, {QString()});
+      QVERIFY2(res.isOk(), qPrintable(method + ": " + res.message));
+      QCOMPARE(readFile(m_environment.filePath("authority-flags")),
+               QStringLiteral("0"));
+    }
+
+    for (const QString &method :
+         {QStringLiteral("GetTelemetry"), QStringLiteral("GetThermalStatus"),
+          QStringLiteral("GetGpuHealth"), QStringLiteral("GetGpuDevices"),
+          QStringLiteral("GetFanModes")}) {
+      QFile::remove(m_environment.filePath("authority-flags"));
+      QString errName;
+      const auto reply =
+          ipcCall(QString::fromLatin1(RoControl::kDBusLegacyInterface), method,
+                  {}, false, nullptr, &errName);
+      QVERIFY2(reply.isValid(), qPrintable(method + ": " + errName));
+      QCOMPARE(readFile(m_environment.filePath("authority-flags")),
+               QStringLiteral("0"));
+    }
+
+    // 2. Sensitive process telemetry (GetGpuProcesses) must be denied in
+    // read-only mode, require read-processes, and audit the verified caller.
+    audit.clear();
+    QString clientSender;
+    QString errName;
+    const auto deniedProcs = ipcCall(
+        QString::fromLatin1(RoControl::kDBusLegacyInterface),
+        QStringLiteral("GetGpuProcesses"), {}, false, &clientSender, &errName);
+    QVERIFY(!deniedProcs.isValid());
+    QCOMPARE(errName,
+             QStringLiteral("org.freedesktop.DBus.Error.AccessDenied"));
+    const auto checked = readFile(m_environment.filePath("authority-log"))
+                             .split(QLatin1Char(' '));
+    QCOMPARE(checked.size(), 2);
+    QCOMPARE(checked.first(), clientSender);
+    QCOMPARE(checked.last(),
+             QString::fromLatin1(RoControl::kPolkitActionReadProcesses));
+    QCOMPARE(readFile(m_environment.filePath("authority-flags")),
+             QStringLiteral("1"));
+    QCOMPARE(audit.size(), 1);
+    QCOMPARE(auditObject(audit).value(QStringLiteral("caller")).toString(),
+             clientSender);
+    QCOMPARE(auditObject(audit).value(QStringLiteral("code")).toString(),
+             QStringLiteral("unauthorized"));
+
+    // 3. When Polkit denies all actions, even general legacy telemetry must be
+    // denied fail-closed.
+    writeFile(m_environment.filePath("authority-mode"), QStringLiteral("deny"));
+    for (const QString &method :
+         {QStringLiteral("GetTelemetry"), QStringLiteral("GetThermalStatus"),
+          QStringLiteral("GetGpuHealth"), QStringLiteral("GetGpuDevices"),
+          QStringLiteral("GetFanModes"), QStringLiteral("GetGpuProcesses")}) {
+      QString denyErr;
+      const auto reply =
+          ipcCall(QString::fromLatin1(RoControl::kDBusLegacyInterface), method,
+                  {}, false, nullptr, &denyErr);
+      QVERIFY2(!reply.isValid(), qPrintable(method));
+      QCOMPARE(denyErr,
+               QStringLiteral("org.freedesktop.DBus.Error.AccessDenied"));
+    }
+
+    // 4. When authorized, GetGpuProcesses succeeds and returns valid JSON.
+    writeFile(m_environment.filePath("authority-mode"),
+              QStringLiteral("allow"));
+    QString allowErr;
+    const auto allowedProcs = ipcCall(
+        QString::fromLatin1(RoControl::kDBusLegacyInterface),
+        QStringLiteral("GetGpuProcesses"), {}, false, nullptr, &allowErr);
+    QVERIFY2(allowedProcs.isValid(), qPrintable(allowErr));
+    const auto procObj =
+        QJsonDocument::fromJson(allowedProcs.toString().toUtf8()).object();
+    QVERIFY(procObj.contains(QStringLiteral("processes")));
+    QVERIFY(procObj.contains(QStringLiteral("count")));
+  }
+
+  void testAuditAccessControlNoPublicBroadcastAndSanitization() {
+    FanController fan;
+    fan.stop();
+    RoControlDBusService service(nullptr, nullptr, nullptr, nullptr, nullptr,
+                                 nullptr, &fan, nullptr, nullptr, true);
+    QVERIFY(service.isRegistered());
+    QSignalSpy internalAudit(&service,
+                             &RoControlDBusService::auditEventBroadcast);
+
+    // Subscribe an independent listener on the isolated system bus to verify
+    // AuditEvent is never broadcast publicly to unauthorized clients.
+    const auto address = qEnvironmentVariable("DBUS_SYSTEM_BUS_ADDRESS");
+    auto listenerBus = QDBusConnection::connectToBus(
+        address, QStringLiteral("audit-eavesdropper"));
+    const auto disconnectListener = qScopeGuard([] {
+      QDBusConnection::disconnectFromBus(QStringLiteral("audit-eavesdropper"));
+    });
+    AuditSignalListener eavesdropper;
+    QVERIFY(listenerBus.connect(
+        RoControl::resolvedDBusServiceName(),
+        QString::fromLatin1(RoControl::kDBusObjectPath),
+        QString::fromLatin1(RoControl::kDBusControlInterface),
+        QStringLiteral("AuditEvent"), &eavesdropper, SLOT(onAudit(QString))));
+
+    QProcess authority;
+    const auto stopAuthority = qScopeGuard([&] { stopChild(authority); });
+    startAuthority(authority, QStringLiteral("read-only"));
+
+    // 1. GetAuditLog must be denied in read-only mode (requires read-audit).
+    const auto deniedAudit = controlCall(QStringLiteral("GetAuditLog"), {20});
+    QCOMPARE(deniedAudit.code, RoControl::ControlResultCode::Unauthorized);
+    QVERIFY(deniedAudit.data.isEmpty());
+    const auto checked = readFile(m_environment.filePath("authority-log"))
+                             .split(QLatin1Char(' '));
+    QCOMPARE(checked.size(), 2);
+    QCOMPARE(checked.last(),
+             QString::fromLatin1(RoControl::kPolkitActionReadAudit));
+
+    // 2. Sanitization: pass untrusted sensitive/multiline arguments and verify
+    // they are not leaked into audit records and field lengths stay bounded.
+    writeFile(m_environment.filePath("authority-mode"),
+              QStringLiteral("allow"));
+    const QString secretMode =
+        QStringLiteral("token=super-secret-123\r\nFAKE_LOG_ENTRY ") +
+        QString(400, QLatin1Char('X'));
+    const QString badDevice =
+        QStringLiteral("dev-secret-456\n\t") + QString(300, QLatin1Char('Y'));
+
+    const auto invalidModeRes =
+        controlCall(QStringLiteral("SetFanMode"), {QString(), secretMode});
+    QCOMPARE(invalidModeRes.code,
+             RoControl::ControlResultCode::InvalidArgument);
+
+    const auto invalidTargetRes = controlCall(
+        QStringLiteral("SetFanMode"), {badDevice, QStringLiteral("auto")});
+    QCOMPARE(invalidTargetRes.code,
+             RoControl::ControlResultCode::InvalidTarget);
+
+    // Process events to ensure any D-Bus signal would have been delivered.
+    QTest::qWait(150);
+    QCOMPARE(eavesdropper.count, 0);
+    QVERIFY(internalAudit.size() >= 3);
+
+    // 3. Authorized GetAuditLog returns sanitized entries with verified caller
+    // attribution and no leaked raw secrets or control characters.
+    const auto allowedAudit = controlCall(QStringLiteral("GetAuditLog"), {20});
+    QVERIFY2(allowedAudit.isOk(), qPrintable(allowedAudit.message));
+    const QJsonArray entries =
+        allowedAudit.data.value(QStringLiteral("entries")).toArray();
+    QVERIFY(entries.size() >= 3);
+    for (const QJsonValue &val : entries) {
+      const QJsonObject obj = val.toObject();
+      const QString action = obj.value(QStringLiteral("action")).toString();
+      const QString target = obj.value(QStringLiteral("target")).toString();
+      const QString detail = obj.value(QStringLiteral("detail")).toString();
+      const QString caller = obj.value(QStringLiteral("caller")).toString();
+      QVERIFY(action.size() <= 64);
+      QVERIFY(target.size() <= 128);
+      QVERIFY(detail.size() <= 256);
+      QVERIFY(!detail.contains(QStringLiteral("super-secret-123")));
+      QVERIFY(!detail.contains(QStringLiteral("FAKE_LOG_ENTRY")));
+      QVERIFY(!target.contains(QStringLiteral("dev-secret-456")));
+      QVERIFY(!detail.contains(QLatin1Char('\n')));
+      QVERIFY(!detail.contains(QLatin1Char('\r')));
+      QVERIFY(caller.startsWith(QLatin1Char(':')) ||
+              caller == QStringLiteral("unverified"));
+    }
+
+    // 4. Ring buffer cap: record > 205 entries and verify GetAuditLog stays
+    // bounded at 200 entries.
+    for (int i = 0; i < 205; ++i) {
+      service.control1Adaptor()->SetFanMode(QString(), QStringLiteral("auto"));
+    }
+    const auto boundedAudit = controlCall(QStringLiteral("GetAuditLog"), {500});
+    QVERIFY(boundedAudit.isOk());
+    QCOMPARE(boundedAudit.data.value(QStringLiteral("count")).toInt(), 200);
+    QCOMPARE(
+        boundedAudit.data.value(QStringLiteral("entries")).toArray().size(),
+        200);
   }
 };
 

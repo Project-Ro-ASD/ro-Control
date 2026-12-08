@@ -27,8 +27,8 @@
     </action>
 
     <action id="io.github.ProjectRoASD.rocontrol.read-status">
-        <description>Read ro-Control hardware fan and power status</description>
-        <description xml:lang="tr">ro-Control donanım fan ve güç durumunu oku</description>
+        <description>Read ro-Control hardware fan, power, and general system telemetry</description>
+        <description xml:lang="tr">ro-Control donanım fan, güç ve genel sistem telemetrisini oku</description>
         <message>Authentication is required to read ro-Control hardware status</message>
         <message xml:lang="tr">ro-Control donanım durumunu okumak için kimlik doğrulama gerekli</message>
         <icon_name>io.github.projectroasd.rocontrol</icon_name>
@@ -36,6 +36,32 @@
             <allow_any>auth_admin</allow_any>
             <allow_inactive>yes</allow_inactive>
             <allow_active>yes</allow_active>
+        </defaults>
+    </action>
+
+    <action id="io.github.ProjectRoASD.rocontrol.read-processes">
+        <description>Read system-wide GPU process telemetry from ro-Control</description>
+        <description xml:lang="tr">ro-Control sistem genelindeki GPU süreç telemetrisini oku</description>
+        <message>Authentication is required to inspect system-wide GPU processes</message>
+        <message xml:lang="tr">Sistem genelindeki GPU süreçlerini incelemek için kimlik doğrulama gerekli</message>
+        <icon_name>io.github.projectroasd.rocontrol</icon_name>
+        <defaults>
+            <allow_any>auth_admin</allow_any>
+            <allow_inactive>auth_admin</allow_inactive>
+            <allow_active>auth_admin_keep</allow_active>
+        </defaults>
+    </action>
+
+    <action id="io.github.ProjectRoASD.rocontrol.read-audit">
+        <description>Read ro-Control privileged operation audit log</description>
+        <description xml:lang="tr">ro-Control ayrıcalıklı işlem denetim günlüğünü oku</description>
+        <message>Authentication is required to read the ro-Control audit log</message>
+        <message xml:lang="tr">ro-Control denetim günlüğünü okumak için kimlik doğrulama gerekli</message>
+        <icon_name>io.github.projectroasd.rocontrol</icon_name>
+        <defaults>
+            <allow_any>auth_admin</allow_any>
+            <allow_inactive>auth_admin</allow_inactive>
+            <allow_active>auth_admin_keep</allow_active>
         </defaults>
     </action>
 

@@ -15,10 +15,26 @@ constexpr auto kDBusLegacyInterface = "io.github.ProjectRoASD.rocontrol";
 
 constexpr auto kPolkitActionReadStatus =
     "io.github.ProjectRoASD.rocontrol.read-status";
+constexpr auto kPolkitActionReadProcesses =
+    "io.github.ProjectRoASD.rocontrol.read-processes";
+constexpr auto kPolkitActionReadAudit =
+    "io.github.ProjectRoASD.rocontrol.read-audit";
 constexpr auto kPolkitActionManageFan =
     "io.github.ProjectRoASD.rocontrol.manage-fan";
 constexpr auto kPolkitActionManagePower =
     "io.github.ProjectRoASD.rocontrol.manage-power";
+
+// Extensible data-access classification for Control1, legacy telemetry, and
+// future Sentinel integration boundaries.
+enum class DataAccessTier {
+  GeneralTelemetry,
+  SensitiveProcesses,
+  AuditRecords,
+  HardwareControl
+};
+
+QString polkitActionForDataTier(DataAccessTier tier);
+bool allowsInteractiveAuthForDataTier(DataAccessTier tier);
 
 enum class ControlResultCode {
   Ok,

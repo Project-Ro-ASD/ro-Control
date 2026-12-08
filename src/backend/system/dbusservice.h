@@ -206,7 +206,14 @@ private:
   bool checkAuthorization(const RoControl::DBusCaller &caller,
                           const QString &actionId, const QString &auditAction,
                           const QString &target,
-                          RoControl::ControlResult *errorOut);
+                          RoControl::ControlResult *errorOut,
+                          bool allowUserInteraction = true);
+  bool authorizeDataAccess(const RoControl::DBusCaller &caller,
+                           RoControl::DataAccessTier tier,
+                           const QString &auditAction, const QString &target,
+                           RoControl::ControlResult *errorOut = nullptr);
+  bool authorizeLegacyRead(RoControl::DataAccessTier tier,
+                           const QString &auditAction, const QString &target);
   void recordAudit(const RoControl::DBusCaller &caller, const QString &action,
                    const QString &target, RoControl::ControlResultCode code,
                    const QString &detail);
@@ -237,9 +244,12 @@ private:
   QList<RoControl::AuditRecord> m_auditLog;
 };
 
-// Session D-Bus compatibility bridge: forwards legacy session D-Bus calls to
-// the system service via ControlClient without touching hardware directly.
-class RoControlSessionBridge : public QObject {
+// Session D-Bus compatibility bridge: provides read-only telemetry and thermal
+// alert relay on the user session bus without touching hardware directly.
+// Privileged state-mutating calls are intentionally rejected on the session
+// bridge to prevent cross-client authority transfer; clients must call
+// Control1 on the system bus directly.
+class RoControlSessionBridge : public QObject, protected QDBusContext {
   Q_OBJECT
   Q_CLASSINFO("D-Bus Interface", "io.github.ProjectRoASD.rocontrol")
 
@@ -269,6 +279,9 @@ signals:
   void TelemetryUpdated();
 
 private:
+  bool verifySessionCaller(QString *reason = nullptr) const;
+  void rejectPrivilegedBridgeCall(const QString &operation) const;
+
   RoControl::ControlClient *m_client = nullptr;
   QDBusConnection m_sessionBus;
   QString m_serviceName;
