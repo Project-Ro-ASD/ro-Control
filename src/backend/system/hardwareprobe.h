@@ -1,0 +1,140 @@
+#pragma once
+
+#include <QHash>
+#include <QJsonArray>
+#include <QJsonObject>
+#include <QList>
+#include <QSet>
+#include <QString>
+#include <QStringList>
+#include <QtGlobal>
+
+#include "capabilityprobe.h"
+
+namespace RoControl {
+
+// Shared, thread-safe, cache-aware hardware and platform discovery layer.
+// Centralizes PCI, DMI, GPU identity, kernel/distro, RPM/module, and tool
+// probes so NvidiaDetector, SystemInfoProvider, DriverTransactionManager,
+// NvidiaUpdater, and future multi-vendor providers do not duplicate
+// subprocesses or parsing.
+namespace HardwareProbe {
+
+struct PciDeviceInfo {
+  QString slot;        // e.g. "00:02.0" or "0000:01:00.0"
+  QString deviceClass; // e.g. "VGA compatible controller"
+  QString vendorName;  // e.g. "NVIDIA Corporation"
+  QString deviceName;  // e.g. "AD104 [GeForce RTX 4070]"
+  QString vendorId;    // e.g. "0x10de" (from sysfs when available)
+  QString deviceId;    // e.g. "0x2786" (from sysfs when available)
+  bool isDisplayController = false;
+
+  QJsonObject toJson() const;
+};
+
+struct GpuHardwareIdentity {
+  QString hardwareId;  // Stable ID: "pci:<slot>" or "pci:<vendor>:<device>"
+  QString pciSlot;     // Normalized PCI slot
+  QString vendor;      // Canonical vendor: "NVIDIA", "AMD", "Intel", or raw
+  QString vendorId;    // Hex PCI vendor ID if known (e.g. "0x10de")
+  QString deviceId;    // Hex PCI device ID if known
+  QString model;       // Cleaned display model name
+  QString rawName;     // Raw lspci device field
+  bool integrated = false;
+
+  QJsonObject toJson() const;
+};
+
+struct DmiInfo {
+  QString boardVendor;
+  QString boardName;
+  QString sysVendor;
+  QString productName;
+  QString biosVersion;
+  QString biosDate;
+  QString chassisType;
+  QString chassisVendor;
+
+  QJsonObject toJson() const;
+};
+
+struct SystemPlatformInfo {
+  QString osPrettyName;
+  QString distroId;
+  QString distroVersion;
+  QString kernelRelease;
+  QString architecture;
+  bool isRoKernel = false;
+
+  QJsonObject toJson() const;
+};
+
+struct RpmPackageSnapshot {
+  QHash<QString, QString> installedVersions; // pkgName -> raw EVR string
+  QSet<QString> installedPackages;
+  bool rpmAvailable = false;
+  qint64 capturedAtUtcMs = 0;
+};
+
+struct HardwareCapabilities {
+  int gpuCount = 0;
+  bool hasNvidiaGpu = false;
+  bool hasAmdGpu = false;
+  bool hasIntelGpu = false;
+  bool hasNvidiaSmi = false;
+  bool hasLspci = false;
+  bool hasRpm = false;
+  bool hasDnf = false;
+  bool supportsRoAsdNvidiaDriverFlow = false;
+  QString architecture;
+
+  QJsonObject toJson() const;
+};
+
+// Raw cached `lspci -mm` output (15s TTL, invalidated automatically when
+// resolved lspci path changes or invalidateHardwareCaches() is called).
+QString queryLspciMachineReadable(bool forceRefresh = false);
+
+// Parsed PCI devices from shared lspci cache, enriched with sysfs vendor/device
+// IDs when present.
+QList<PciDeviceInfo> queryPciDevices(bool forceRefresh = false);
+
+// Display / VGA / 3D controller identities with stable hardware IDs.
+QList<GpuHardwareIdentity> queryGpuIdentities(bool forceRefresh = false);
+
+// Cached static DMI manufacturer/model/BIOS/chassis info.
+DmiInfo queryDmiInfo(bool forceRefresh = false);
+
+// Cached static OS/distro/kernel/architecture info.
+SystemPlatformInfo queryPlatformInfo(bool forceRefresh = false);
+
+// Kernel module state (/proc/modules with RO_CONTROL_PROC_MODULES_PATH
+// override support) and version (/sys/module/<name>/version + cached modinfo).
+bool isKernelModuleLoaded(const QString &moduleName);
+QString queryModuleVersion(const QString &moduleName,
+                           bool forceRefresh = false);
+
+// Batched RPM query with short TTL cache (5s), keyed on resolved rpm path and
+// sorted package list. Safe for mock overrides in tests.
+RpmPackageSnapshot queryRpmPackages(const QStringList &packageNames,
+                                    bool forceRefresh = false);
+
+// Tool availability via CapabilityProbe.
+CapabilityProbe::ToolStatus probeTool(const QString &program);
+bool isToolAvailable(const QString &program);
+
+// Aggregated hardware & tooling capability snapshot.
+HardwareCapabilities queryCapabilities(bool forceRefresh = false);
+
+// Granular cache invalidation hooks.
+void invalidateDriverCaches();
+void invalidateHardwareCaches();
+void invalidateAllCaches();
+
+// Monotonic invalidation counters for diagnostics and unit tests.
+quint64 driverCacheGeneration();
+quint64 hardwareCacheGeneration();
+
+} // namespace HardwareProbe
+
+} // namespace RoControl

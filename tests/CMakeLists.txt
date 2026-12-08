@@ -352,3 +352,15 @@ target_link_libraries(test_performance PRIVATE
     ro-control-backend
 )
 ro_control_register_test(test_performance)
+
+# ─── Modular Architecture & Shared Provider Tests ───────────────────────────
+qt_add_executable(test_architecture
+    test_architecture.cpp
+)
+ro_control_configure_test(test_architecture)
+target_link_libraries(test_architecture PRIVATE
+    Qt6::DBus
+    Qt6::Test
+    ro-control-backend
+)
+ro_control_register_test(test_architecture)

@@ -7,3 +7,4 @@ SectionPanel 1.0 SectionPanel.qml
 SidebarMenu 1.0 SidebarMenu.qml
 StatCard 1.0 StatCard.qml
 StatusBanner 1.0 StatusBanner.qml
+TelemetrySparkline 1.0 TelemetrySparkline.qml

@@ -2,7 +2,9 @@
 
 #include <QDBusConnectionInterface>
 #include <QDBusMessage>
+#include <QDBusPendingCallWatcher>
 #include <QJsonDocument>
+#include <QMetaObject>
 
 namespace RoControl {
 
@@ -97,23 +99,7 @@ ControlResult ControlClient::callCachedRead(const QString &method,
   return result;
 }
 
-ControlResult ControlClient::callStringMethod(const QString &method,
-                                              const QVariantList &args,
-                                              int timeoutMs) {
-  if (!m_bus.isConnected()) {
-    setServiceAvailable(false);
-    ControlResult result;
-    result.code = ControlResultCode::ServiceUnavailable;
-    result.message = QStringLiteral("D-Bus connection is not available.");
-    return result;
-  }
-
-  QDBusMessage call = QDBusMessage::createMethodCall(
-      m_serviceName, QString::fromLatin1(kDBusObjectPath),
-      QString::fromLatin1(kDBusControlInterface), method);
-  call.setArguments(args);
-
-  const QDBusMessage reply = m_bus.call(call, QDBus::Block, timeoutMs);
+ControlResult ControlClient::parseMethodReply(const QDBusMessage &reply) {
   if (reply.type() == QDBusMessage::ErrorMessage) {
     const QString errName = reply.errorName();
     if (errName == QStringLiteral("org.freedesktop.DBus.Error.NoReply")) {
@@ -159,6 +145,131 @@ ControlResult ControlClient::callStringMethod(const QString &method,
   }
 
   return ControlResult::fromJsonString(reply.arguments().first().toString());
+}
+
+ControlResult ControlClient::callStringMethod(const QString &method,
+                                              const QVariantList &args,
+                                              int timeoutMs) {
+  if (!m_bus.isConnected()) {
+    setServiceAvailable(false);
+    ControlResult result;
+    result.code = ControlResultCode::ServiceUnavailable;
+    result.message = QStringLiteral("D-Bus connection is not available.");
+    return result;
+  }
+
+  QDBusMessage call = QDBusMessage::createMethodCall(
+      m_serviceName, QString::fromLatin1(kDBusObjectPath),
+      QString::fromLatin1(kDBusControlInterface), method);
+  call.setArguments(args);
+
+  const QDBusMessage reply = m_bus.call(call, QDBus::Block, timeoutMs);
+  return parseMethodReply(reply);
+}
+
+void ControlClient::callCachedReadAsync(const QString &method,
+                                        const QString &deviceId, int timeoutMs,
+                                        qint64 ttlMs, QObject *context,
+                                        ResultCallback callback) {
+  if (!callback) {
+    return;
+  }
+
+  auto deliverDeferred = [this, context](ResultCallback cb,
+                                         ControlResult result) {
+    QPointer<QObject> guard(context);
+    const bool hasCtx = (context != nullptr);
+    QMetaObject::invokeMethod(
+        this,
+        [guard, hasCtx, cb = std::move(cb), res = std::move(result)]() mutable {
+          if (hasCtx && guard.isNull()) {
+            return;
+          }
+          cb(res);
+        },
+        Qt::QueuedConnection);
+  };
+
+  const QString key = method + QLatin1Char('|') + deviceId;
+  const qint64 now = m_cacheClock.elapsed();
+  const auto it = m_readCache.constFind(key);
+  if (it != m_readCache.cend() && (now - it->capturedMs) < ttlMs) {
+    deliverDeferred(std::move(callback), it->result);
+    return;
+  }
+
+  if (!m_bus.isConnected()) {
+    setServiceAvailable(false);
+    ControlResult result;
+    result.code = ControlResultCode::ServiceUnavailable;
+    result.message = QStringLiteral("D-Bus connection is not available.");
+    deliverDeferred(std::move(callback), result);
+    return;
+  }
+
+  PendingReadCallback entry;
+  entry.context = context;
+  entry.hasContext = (context != nullptr);
+  entry.callback = std::move(callback);
+
+  auto inFlightIt = m_inFlightReads.find(key);
+  if (inFlightIt != m_inFlightReads.end()) {
+    // Coalesce identical concurrent reads onto the single in-flight D-Bus call.
+    inFlightIt->append(std::move(entry));
+    return;
+  }
+
+  m_inFlightReads.insert(key, {std::move(entry)});
+
+  QDBusMessage call = QDBusMessage::createMethodCall(
+      m_serviceName, QString::fromLatin1(kDBusObjectPath),
+      QString::fromLatin1(kDBusControlInterface), method);
+  call.setArguments({deviceId});
+
+  auto *watcher =
+      new QDBusPendingCallWatcher(m_bus.asyncCall(call, timeoutMs), this);
+  connect(watcher, &QDBusPendingCallWatcher::finished, this,
+          [this, watcher, key]() {
+            const ControlResult result = parseMethodReply(watcher->reply());
+            watcher->deleteLater();
+            if (result.isOk()) {
+              m_readCache.insert(key, {result, m_cacheClock.elapsed()});
+            } else {
+              m_readCache.remove(key);
+            }
+            const auto waiters = m_inFlightReads.take(key);
+            for (const auto &waiter : waiters) {
+              if (waiter.hasContext && waiter.context.isNull()) {
+                continue;
+              }
+              if (waiter.callback) {
+                waiter.callback(result);
+              }
+            }
+          });
+}
+
+int ControlClient::inFlightReadCount() const { return m_inFlightReads.size(); }
+
+void ControlClient::getFanCapabilitiesAsync(const QString &deviceId,
+                                            QObject *context,
+                                            ResultCallback callback) {
+  callCachedReadAsync(QStringLiteral("GetFanCapabilities"), deviceId,
+                      kClientReadTimeoutMs, 15000, context,
+                      std::move(callback));
+}
+
+void ControlClient::getFanStatusAsync(const QString &deviceId, QObject *context,
+                                      ResultCallback callback) {
+  callCachedReadAsync(QStringLiteral("GetFanStatus"), deviceId,
+                      kClientReadTimeoutMs, 1000, context, std::move(callback));
+}
+
+void ControlClient::getPowerStatusAsync(const QString &deviceId,
+                                        QObject *context,
+                                        ResultCallback callback) {
+  callCachedReadAsync(QStringLiteral("GetPowerStatus"), deviceId,
+                      kClientReadTimeoutMs, 1000, context, std::move(callback));
 }
 
 ControlResult ControlClient::getFanCapabilities(const QString &deviceId) {

@@ -514,9 +514,11 @@ void PowerController::updatePowerDraw(double watts) {
 void PowerController::refresh() {
   if (m_controlClient) {
     setRequestInFlight(true);
-    const auto res = m_controlClient->getPowerStatus(m_primaryDeviceId);
-    setRequestInFlight(false);
-    applyRemoteResult(res);
+    m_controlClient->getPowerStatusAsync(
+        m_primaryDeviceId, this, [this](const RoControl::ControlResult &res) {
+          setRequestInFlight(false);
+          applyRemoteResult(res);
+        });
     return;
   }
   detectCapabilities();

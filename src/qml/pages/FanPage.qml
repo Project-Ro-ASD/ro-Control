@@ -49,58 +49,6 @@ Item {
     readonly property color successBg: theme.successBg
     readonly property color successText: theme.success
 
-    component TelemetrySparkline: Canvas {
-        id: sparkline
-        property var values: []
-        property color lineColor: page.accentColor
-        property color fillColor: Qt.rgba(lineColor.r, lineColor.g, lineColor.b, 0.15)
-        property real maxValue: 100.0
-
-        renderTarget: Canvas.Image
-        renderStrategy: Canvas.Immediate
-        visible: page.visible
-
-        onValuesChanged: if (page.visible) Qt.callLater(requestPaint)
-        onWidthChanged: if (page.visible) Qt.callLater(requestPaint)
-        onHeightChanged: if (page.visible) Qt.callLater(requestPaint)
-
-        onPaint: {
-            var ctx = getContext("2d");
-            ctx.reset();
-            var w = width;
-            var h = height;
-            if (w <= 0 || h <= 0 || !values || values.length < 2)
-                return;
-
-            ctx.clearRect(0, 0, w, h);
-
-            var len = values.length;
-            var step = w / (len - 1);
-
-            ctx.beginPath();
-            for (var i = 0; i < len; ++i) {
-                var val = Math.max(0, Math.min(maxValue, values[i]));
-                var x = i * step;
-                var y = h - (val / maxValue) * (h - 4) - 2;
-                if (i === 0) {
-                    ctx.moveTo(x, y);
-                } else {
-                    ctx.lineTo(x, y);
-                }
-            }
-
-            ctx.strokeStyle = lineColor;
-            ctx.lineWidth = 1.8;
-            ctx.stroke();
-
-            ctx.lineTo(w, h);
-            ctx.lineTo(0, h);
-            ctx.closePath();
-            ctx.fillStyle = fillColor;
-            ctx.fill();
-        }
-    }
-
     function syncOrderedFans() {
         if (!page.fanController)
             return;
@@ -556,7 +504,9 @@ Item {
                                     }
 
                                     // Real-time sparkline telemetry (per-fan live stream)
-                                    TelemetrySparkline {
+                                    Components.TelemetrySparkline {
+                                        active: page.visible
+                                        visible: page.visible
                                         Layout.fillWidth: true
                                         Layout.preferredHeight: Math.round(28 * page.uiScale)
                                         values: (page.perFanHistories && fanCard.modelData && page.perFanHistories[fanCard.modelData.id])

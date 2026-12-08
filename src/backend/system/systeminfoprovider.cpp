@@ -5,6 +5,7 @@
 #include <QtConcurrentRun>
 
 #include "commandrunner.h"
+#include "hardwareprobe.h"
 
 #include <QClipboard>
 #include <QDir>
@@ -307,6 +308,7 @@ void SystemInfoProvider::refresh() {
 }
 
 void SystemInfoProvider::rescanHardware() {
+  RoControl::HardwareProbe::invalidateHardwareCaches();
   m_staticHardwareLoaded = false;
   initializeStaticInfo();
   QString nextPowerSource;
@@ -510,9 +512,9 @@ QString SystemInfoProvider::generateSystemReport(
 }
 
 QString SystemInfoProvider::detectOsName() const {
-  const QString prettyName = valueFromOsRelease(QStringLiteral("PRETTY_NAME"));
-  if (!prettyName.isEmpty()) {
-    return prettyName;
+  const auto platform = RoControl::HardwareProbe::queryPlatformInfo();
+  if (!platform.osPrettyName.isEmpty()) {
+    return platform.osPrettyName;
   }
 
   const QString productName = QSysInfo::prettyProductName();
@@ -524,12 +526,10 @@ QString SystemInfoProvider::detectOsName() const {
 }
 
 QString SystemInfoProvider::detectKernelVersion() const {
-#if defined(Q_OS_UNIX)
-  utsname name{};
-  if (uname(&name) == 0) {
-    return QString::fromLocal8Bit(name.release);
+  const auto platform = RoControl::HardwareProbe::queryPlatformInfo();
+  if (!platform.kernelRelease.isEmpty()) {
+    return platform.kernelRelease;
   }
-#endif
   return QSysInfo::kernelVersion();
 }
 
@@ -605,27 +605,21 @@ QString SystemInfoProvider::detectCpuModel() const {
 
 QString SystemInfoProvider::detectMotherboardModel() const {
 #if defined(Q_OS_LINUX)
-  const QString vendor =
-      valueFromFile(QStringLiteral("/sys/class/dmi/id/board_vendor")).trimmed();
-  const QString name =
-      valueFromFile(QStringLiteral("/sys/class/dmi/id/board_name")).trimmed();
-  if (!name.isEmpty()) {
-    if (!vendor.isEmpty() && !name.startsWith(vendor, Qt::CaseInsensitive)) {
-      return vendor + QLatin1Char(' ') + name;
+  const auto dmi = RoControl::HardwareProbe::queryDmiInfo();
+  if (!dmi.boardName.isEmpty()) {
+    if (!dmi.boardVendor.isEmpty() &&
+        !dmi.boardName.startsWith(dmi.boardVendor, Qt::CaseInsensitive)) {
+      return dmi.boardVendor + QLatin1Char(' ') + dmi.boardName;
     }
-    return name;
+    return dmi.boardName;
   }
 
-  const QString sysVendor =
-      valueFromFile(QStringLiteral("/sys/class/dmi/id/sys_vendor")).trimmed();
-  const QString prodName =
-      valueFromFile(QStringLiteral("/sys/class/dmi/id/product_name")).trimmed();
-  if (!prodName.isEmpty()) {
-    if (!sysVendor.isEmpty() &&
-        !prodName.startsWith(sysVendor, Qt::CaseInsensitive)) {
-      return sysVendor + QLatin1Char(' ') + prodName;
+  if (!dmi.productName.isEmpty()) {
+    if (!dmi.sysVendor.isEmpty() &&
+        !dmi.productName.startsWith(dmi.sysVendor, Qt::CaseInsensitive)) {
+      return dmi.sysVendor + QLatin1Char(' ') + dmi.productName;
     }
-    return prodName;
+    return dmi.productName;
   }
 #endif
   const QString virt = !m_virtualizationType.isEmpty()
@@ -639,13 +633,11 @@ QString SystemInfoProvider::detectMotherboardModel() const {
 
 QString SystemInfoProvider::detectBiosVersion() const {
 #if defined(Q_OS_LINUX)
-  const QString version =
-      valueFromFile(QStringLiteral("/sys/class/dmi/id/bios_version")).trimmed();
-  const QString date =
-      valueFromFile(QStringLiteral("/sys/class/dmi/id/bios_date")).trimmed();
-  if (!version.isEmpty()) {
-    return !date.isEmpty() ? QStringLiteral("%1 (%2)").arg(version, date)
-                           : version;
+  const auto dmi = RoControl::HardwareProbe::queryDmiInfo();
+  if (!dmi.biosVersion.isEmpty()) {
+    return !dmi.biosDate.isEmpty()
+               ? QStringLiteral("%1 (%2)").arg(dmi.biosVersion, dmi.biosDate)
+               : dmi.biosVersion;
   }
 #endif
   return {};
@@ -731,10 +723,9 @@ QString SystemInfoProvider::detectDeviceType() const {
   }
 
 #if defined(Q_OS_LINUX)
-  const QString chassisType =
-      valueFromFile(QStringLiteral("/sys/class/dmi/id/chassis_type"));
+  const auto dmi = RoControl::HardwareProbe::queryDmiInfo();
   bool ok = false;
-  const int chassis = chassisType.toInt(&ok);
+  const int chassis = dmi.chassisType.toInt(&ok);
   if (ok) {
     static const QList<int> laptopChassisTypes = {8, 9, 10, 14, 30, 31, 32};
     if (laptopChassisTypes.contains(chassis)) {
@@ -750,9 +741,7 @@ QString SystemInfoProvider::detectDeviceType() const {
   }
 
   const QString chassisName =
-      valueFromFile(QStringLiteral("/sys/class/dmi/id/chassis_vendor")) +
-      QLatin1Char(' ') +
-      valueFromFile(QStringLiteral("/sys/class/dmi/id/product_name"));
+      dmi.chassisVendor + QLatin1Char(' ') + dmi.productName;
   if (chassisName.contains(QStringLiteral("laptop"), Qt::CaseInsensitive) ||
       chassisName.contains(QStringLiteral("notebook"), Qt::CaseInsensitive)) {
     return QStringLiteral("Laptop");
@@ -791,29 +780,14 @@ QString SystemInfoProvider::detectDesktopEnvironment() const {
 
 QString SystemInfoProvider::detectIntegratedGpuName() const {
 #if defined(Q_OS_LINUX)
-  CommandRunner runner;
-  CommandRunner::RunOptions options;
-  options.timeoutMs = 1500;
-  const auto result =
-      runner.run(QStringLiteral("lspci"), {QStringLiteral("-mm")}, options);
-  if (!result.success())
-    return {};
-
-  static const QRegularExpression fieldPattern(QStringLiteral("\"([^\"]+)\""));
-  for (const QString &line :
-       result.stdout.split(QLatin1Char('\n'), Qt::SkipEmptyParts)) {
-    if (!line.contains(QStringLiteral("VGA"), Qt::CaseInsensitive) &&
-        !line.contains(QStringLiteral("3D controller"), Qt::CaseInsensitive) &&
-        !line.contains(QStringLiteral("Display controller"),
-                       Qt::CaseInsensitive))
+  const auto devices = RoControl::HardwareProbe::queryPciDevices();
+  for (const auto &dev : devices) {
+    if (!dev.isDisplayController) {
       continue;
-    auto matches = fieldPattern.globalMatch(line);
-    QStringList fields;
-    while (matches.hasNext())
-      fields << matches.next().captured(1);
-    if (fields.size() >= 3 &&
-        isIntegratedGpuDescription(fields.at(1), fields.at(2)))
-      return normalizedGpuDisplayName(fields.at(1), fields.at(2));
+    }
+    if (isIntegratedGpuDescription(dev.vendorName, dev.deviceName)) {
+      return normalizedGpuDisplayName(dev.vendorName, dev.deviceName);
+    }
   }
 #endif
   return {};
