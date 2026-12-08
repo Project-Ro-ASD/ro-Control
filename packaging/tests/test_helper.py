@@ -13,6 +13,7 @@ HELPER = pathlib.Path(__file__).parents[2] / 'data/helpers/ro-control-helper.sh.
 
 class HelperSecurityTests(unittest.TestCase):
     def setUp(self):
+        self.assertNotEqual(os.geteuid(), 0, "Run via packaging/scripts/run-packaging-tests.py")
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
         self.root = pathlib.Path(self.temp.name)
