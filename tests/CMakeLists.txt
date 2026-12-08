@@ -269,6 +269,9 @@ target_link_libraries(test_dbus_service PRIVATE
 )
 
 ro_control_register_test(test_dbus_service)
+# Exercise the 30 s production deadline and measure timer cadence without
+# competing CTest processes.
+set_tests_properties(test_dbus_service PROPERTIES TIMEOUT 60 RUN_SERIAL TRUE)
 
 # Shared palette contrast and real keyboard interaction in Qt Quick controls.
 find_package(Qt6 REQUIRED COMPONENTS QuickTest)

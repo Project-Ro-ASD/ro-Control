@@ -19,7 +19,7 @@
 
 ## 2. Sistem D-Bus, Arayüz Sürümü ve Servis Birimi İlişkisi
 
-- **Sistem D-Bus adı:** `io.github.ProjectRoASD.rocontrol` (sistem veriyolu; testlerde `RO_CONTROL_DBUS_BUS=session` veya `RO_CONTROL_DBUS_SERVICE=<name>` ile yalıtılmış oturum veriyolu desteklenir).
+- **Sistem D-Bus adı:** `io.github.ProjectRoASD.rocontrol` (sistem veriyolu). Testler, sistem bağlantısı için özel bir D-Bus adresi kullanır. Oturum veriyolundaki Control1 çağrıları Polkit yetkisi alamaz.
 - **Nesne yolu:** `/io/github/ProjectRoASD/rocontrol`
 - **Sürümlenmiş kontrol arayüzü:** `io.github.ProjectRoASD.rocontrol.Control1`
   - Yapılandırılmış JSON yanıtları, kararlı cihaz kimlikleri (`deviceId`), işlem sonucu kodları (`ok`, `unauthorized`, `invalid_argument`, `invalid_target`, `unsupported`, `thermal_override_active`, `busy`, `provider_error`, `service_unavailable`), istenen (`requested*`) ve uygulanan (`applied*`) durum ayrımı, örnek kullanılabilirliği (`sampleAvailable`).
@@ -29,6 +29,20 @@
   - `data/systemd/ro-control.service.in`: Sistem birimi (`Type=dbus`, `BusName=io.github.ProjectRoASD.rocontrol`), `ExecStart=@CMAKE_INSTALL_FULL_BINDIR@/ro-control --daemon --system`. D-Bus nesne/ad kaydı başarısız olursa anlaşılır hata mesajıyla sıfır dışı çıkış kodu (`1`) vererek sonlanır.
   - `data/dbus/io.github.ProjectRoASD.rocontrol.conf`: Sistem D-Bus politika dosyası (`root` adın sahibi, yerel kullanıcılar `Control1` ve uyumluluk arayüzlerini çağırabilir; yazma yetkisi servis içinde Polkit ile denetlenir).
   - `data/systemd/ro-control-user.service.in`: Kullanıcı oturumunda yalnızca masaüstü bildirimleri ve geriye dönük uyumlu oturum D-Bus yönlendiricisi olarak çalışır (`--session-bridge`), donanım denetleyicisi başlatmaz. Geçiş süresi 1.x serisi boyunca korunur, 2.0'da kaldırılır.
+
+---
+
+### D-Bus çağıran kimliği ve GPU seçimi
+
+Adaptörler Qt tarafından dışa açılan servis nesnesinde kurulan çağrı bağlamını kullanır. Ortak işlem işleyicilerine bu bağlamdan alınan benzersiz gönderen adı ve D-Bus bağlantısı iletilir. Yetkilendirici sistem veriyolunu ve gönderenin veriyolu kimlik bilgilerini doğrular. Yetki kararı alınamadığında işlem reddedilir. Audit kaydı aynı çağrı bağlamından oluşturulur. Yetkili termal koruma yolu D-Bus işleyicilerinden bağımsız olarak doğrudan `FanController` üzerinden çalışır.
+
+Legacy `SelectGpu(int) → bool`, paylaşılan izleme hedefini değiştirdiği ve seçili GPU'nun sıcaklığı fan ve termal koruma girdilerini etkilediği için `manage-fan` gerektirir. Qt D-Bus gecikmeli yanıtı kullanır. Gönderenin kimlik sorgusu, Polkit çağrısı ve son gönderen kontrolü asenkrondur. Yetki verildikten sonra envanter, termal örnekleme işçisinden ayrı bir Qt iş parçacığı havuzunda okunur. Servis aynı anda tek seçim isteği kabul eder. Bağlantısı kapanan veya 30 saniyelik süresi dolan istek sonlandırılır. Yetkilendirme sürüyorsa Polkit iptal kimliği gönderilir. Geç gelen yanıtlar güncel isteği etkileyemez.
+
+İndeks başvuru anında önbellekteki NVIDIA UUID'sine çözülür. Yetkilendirmeden sonra indeks–UUID eşleşmesi yeniden doğrulanır. GPU telemetrisi indeksi, UUID'yi ve metrikleri aynı sağlayıcı satırından alır. Tekrarlanan indeks, UUID veya PCI adresi sağlayıcı yanıtını geçersiz kılar. Bir seçim değiştiğinde önceki örnekleme nesli atılır. GPU yeniden numaralandırılırsa görünen indeks UUID'ye göre güncellenir. GPU kaybolursa veya sıcaklık geçersizse fan ve HealthGuard son doğrulanmış termal girdilerini korur. UUID ile eşleşmeyen sensör verisi, seçilen NVIDIA GPU'nun sıcaklığı olarak kullanılamaz. GUI'nin GPU görüntüleme seçimi yerel izleyicide kalır.
+
+Seçim kaydı, QSettings konumunun yanındaki `.gpu-selection` dosyasına UUID ve son görülen indeks olarak atomik kaydedilir. Mevcut `gpu/selectedIndex` değeri ilk geçişte doğrulanan bir başlangıç ipucudur. Başarılı kayıttan sonra çalışma zamanı seçimi yayımlanır. Kayıt başarısızlığı `false` döndürür ve audit ayrıntısı kaydedilir. Donanım sorguları tamamlandıktan sonraki dosya commit'i, kayıt ve yayın arasına başka bir seçim veya iptal callback'i girmemesi için servis iş parçacığında yapılır.
+
+Sistem servisi oturum köprüsünden gelen çağrıları köprünün sistem D-Bus kimliğiyle yetkilendirir. Oturum istemcisinin özgün kimliği bu çağrıda taşınmaz. Köprünün geçici Polkit yetkileri veya yerel politika izinleri dolayısıyla bir oturum istemcisinin erişimi diğerinden ayrı değerlendirilemez.
 
 ---
 

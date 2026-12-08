@@ -711,16 +711,18 @@ CliExecutionResult executeCliCommand(const RoControlCli::ParsedCommand &command,
     gpuMonitor.stop();
     gpuMonitor.refresh();
     const int idx = command.payload.toInt();
-    const auto gpus = gpuMonitor.gpuDevices();
-    if (!gpus.isEmpty() && (idx < 0 || idx >= gpus.size())) {
+    const auto selection = gpuMonitor.selectPresentGpu(
+        idx, gpuMonitor.gpuUuidForIndex(idx), gpuMonitor.gpuDevices());
+    if (selection != GpuMonitor::SelectionResult::Applied) {
       result.stderrText =
-          QStringLiteral("Error: GPU index %1 is out of range (0..%2).\n")
-              .arg(idx)
-              .arg(gpus.size() - 1);
+          selection == GpuMonitor::SelectionResult::SettingsError
+              ? QStringLiteral(
+                    "Error: GPU selection could not be saved atomically.\n")
+              : QStringLiteral("Error: GPU index %1 is unavailable.\n")
+                    .arg(idx);
       result.exitCode = 1;
       return result;
     }
-    gpuMonitor.setSelectedGpuIndex(idx);
     result.stdoutText =
         QStringLiteral("Active GPU set to index %1.\n").arg(idx);
     result.exitCode = 0;
@@ -1160,47 +1162,15 @@ int main(int argc, char *argv[]) {
     HealthGuard healthGuard;
 
     QObject::connect(
-        &gpuMonitor, &GpuMonitor::temperatureCChanged, &fanController,
-        [&]() { fanController.updateTemperature(gpuMonitor.temperatureC()); });
-    QObject::connect(&gpuMonitor, &GpuMonitor::fanSpeedPercentChanged,
-                     &fanController, [&]() {
-                       fanController.updateGpuFanSpeed(
-                           gpuMonitor.fanSpeedPercent());
-                     });
-    QObject::connect(&gpuMonitor, &GpuMonitor::thermalLimitTemperatureCChanged,
-                     &fanController, [&]() {
-                       fanController.updateGpuThermalLimit(
-                           gpuMonitor.thermalLimitTemperatureC());
-                     });
-    QObject::connect(
         &cpuMonitor, &CpuMonitor::temperatureCChanged, &fanController, [&]() {
           fanController.updateCpuTemperature(cpuMonitor.temperatureC());
         });
-    QObject::connect(
-        &gpuMonitor, &GpuMonitor::temperatureCChanged, &healthGuard,
-        [&]() { healthGuard.updateGpuTemperature(gpuMonitor.temperatureC()); });
     QObject::connect(
         &cpuMonitor, &CpuMonitor::temperatureCChanged, &healthGuard,
         [&]() { healthGuard.updateCpuTemperature(cpuMonitor.temperatureC()); });
     QObject::connect(
         &gpuMonitor, &GpuMonitor::powerDrawWChanged, &powerController,
         [&]() { powerController.updatePowerDraw(gpuMonitor.powerDrawW()); });
-    QObject::connect(
-        &healthGuard, &HealthGuard::thermalAlertTriggered, &fanController,
-        [&](const QString &title, const QString &message,
-            const QString &severity) {
-          if (severity == QStringLiteral("critical") &&
-              title.contains(QStringLiteral("GPU"), Qt::CaseInsensitive)) {
-            fanController.setExternalThermalOverride(true, message);
-          }
-        });
-    QObject::connect(&healthGuard, &HealthGuard::alertActiveChanged,
-                     &fanController, [&]() {
-                       if (!healthGuard.alertActive()) {
-                         fanController.setExternalThermalOverride(false);
-                       }
-                     });
-
     const bool forceSystem = (command.payload == QStringLiteral("system"));
     const bool forceSession = (command.payload == QStringLiteral("session"));
 
@@ -1315,8 +1285,11 @@ int main(int argc, char *argv[]) {
   powerController.attachControlClient(&controlClient);
 
   QObject::connect(
-      &gpuMonitor, &GpuMonitor::temperatureCChanged, &healthGuard,
-      [&]() { healthGuard.updateGpuTemperature(gpuMonitor.temperatureC()); });
+      &gpuMonitor, &GpuMonitor::thermalSampleChanged, &healthGuard, [&]() {
+        const auto sample = gpuMonitor.thermalSample();
+        healthGuard.updateGpuTemperature(
+            sample.isValid() ? sample.temperatureC : 0, sample.deadline);
+      });
 
   QObject::connect(
       &cpuMonitor, &CpuMonitor::temperatureCChanged, &healthGuard,

@@ -40,6 +40,8 @@ int HealthGuard::cpuCriticalThresholdC() const {
 
 bool HealthGuard::alertActive() const { return m_alertActive; }
 
+bool HealthGuard::lastAlertIsGpu() const { return m_lastAlertIsGpu; }
+
 QString HealthGuard::lastAlertTitle() const { return m_lastAlertTitle; }
 
 QString HealthGuard::lastAlertMessage() const { return m_lastAlertMessage; }
@@ -139,11 +141,9 @@ void HealthGuard::saveSettings() {
   settings.endGroup();
 }
 
-void HealthGuard::updateGpuTemperature(int tempC) {
-  if (tempC <= 0) {
-    return;
-  }
-  m_currentGpuTempC = tempC;
+void HealthGuard::updateGpuTemperature(int tempC, QDeadlineTimer deadline) {
+  m_gpuTemperatureDeadline = deadline;
+  m_currentGpuTempC = qMax(0, tempC);
   evaluateAlerts();
 }
 
@@ -158,10 +158,19 @@ void HealthGuard::updateCpuTemperature(int tempC) {
 void HealthGuard::evaluateAlerts() {
   const qint64 now = QDateTime::currentSecsSinceEpoch();
 
+  if (m_gpuTemperatureDeadline.hasExpired() || m_currentGpuTempC == 0) {
+    m_currentGpuTempC = 0;
+    m_lastGpuAlertTime = 0;
+    if (m_alertActive && m_lastAlertIsGpu) {
+      clearAlert();
+    }
+  }
+
   // GPU check
   if (m_currentGpuTempC >= m_gpuCriticalThresholdC) {
     if (now - m_lastGpuAlertTime > kAlertCooldownSecs) {
       m_lastGpuAlertTime = now;
+      m_lastAlertIsGpu = true;
       m_alertActive = true;
       m_lastAlertTitle = tr("GPU Critical Temperature Alert");
       m_lastAlertMessage =
@@ -180,6 +189,7 @@ void HealthGuard::evaluateAlerts() {
   } else if (m_currentGpuTempC >= m_gpuWarningThresholdC) {
     if (now - m_lastGpuAlertTime > kAlertCooldownSecs) {
       m_lastGpuAlertTime = now;
+      m_lastAlertIsGpu = true;
       m_alertActive = true;
       m_lastAlertTitle = tr("GPU High Temperature Warning");
       m_lastAlertMessage = tr("GPU temperature is %1°C (warning limit: %2°C).")
@@ -196,6 +206,7 @@ void HealthGuard::evaluateAlerts() {
   } else if (m_currentCpuTempC >= m_cpuCriticalThresholdC) {
     if (now - m_lastCpuAlertTime > kAlertCooldownSecs) {
       m_lastCpuAlertTime = now;
+      m_lastAlertIsGpu = false;
       m_alertActive = true;
       m_lastAlertTitle = tr("CPU Critical Temperature Alert");
       m_lastAlertMessage =
@@ -213,6 +224,7 @@ void HealthGuard::evaluateAlerts() {
   } else if (m_currentCpuTempC >= m_cpuWarningThresholdC) {
     if (now - m_lastCpuAlertTime > kAlertCooldownSecs) {
       m_lastCpuAlertTime = now;
+      m_lastAlertIsGpu = false;
       m_alertActive = true;
       m_lastAlertTitle = tr("CPU High Temperature Warning");
       m_lastAlertMessage = tr("CPU temperature is %1°C (warning limit: %2°C).")

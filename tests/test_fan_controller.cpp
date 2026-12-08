@@ -151,6 +151,7 @@ private slots:
   }
 
   void testDirectionalHysteresisAndAntiHunting() {
+    qputenv("RO_CONTROL_MOCK_FAN_CAPABILITY", "controllable");
     FanController fan;
     fan.stop();
     fan.setSmoothingEnabled(false);
@@ -400,7 +401,7 @@ private slots:
     const QString argsLogPath = tempDir.filePath(QStringLiteral("args.log"));
     QFile script(scriptPath);
     QVERIFY(script.open(QIODevice::WriteOnly | QIODevice::Text));
-    script.write("#!/bin/sh\nprintf '%s\\n' \"$@\" > "
+    script.write("#!/bin/sh\nprintf '%s\\n' \"$@\" >> "
                  "\"$RO_CONTROL_NVIDIA_SETTINGS_ARGS_LOG\"\necho 0\nexit 0\n");
     script.close();
     QVERIFY(QFile::setPermissions(scriptPath, QFileDevice::ReadOwner |
@@ -476,6 +477,7 @@ private slots:
     qputenv("RO_CONTROL_COMMAND_NVIDIA_SETTINGS", scriptPath.toUtf8());
     FanController fan;
     fan.stop();
+    fan.updateTemperature(54);
     fan.setFanMode(QStringLiteral("balanced"));
 
     QVERIFY(fan.setFanDisplayName(QStringLiteral("gpu_0"),

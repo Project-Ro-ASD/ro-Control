@@ -1,12 +1,30 @@
+#include <QDBusArgument>
+#include <QDBusConnectionInterface>
+#include <QDBusMessage>
+#include <QDBusPendingCallWatcher>
+#include <QDBusPendingReply>
+#include <QDBusVirtualObject>
+#include <QDataStream>
 #include <QDir>
+#include <QElapsedTimer>
+#include <QEventLoop>
 #include <QFile>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QProcess>
+#include <QSet>
 #include <QSettings>
 #include <QSignalSpy>
 #include <QTemporaryDir>
 #include <QTest>
+#include <QTimer>
+#include <QXmlStreamReader>
+#ifdef Q_OS_LINUX
+#include <cerrno>
+#include <sys/inotify.h>
+#include <unistd.h>
+#endif
 
 #include "fan/fancontroller.h"
 #include "monitor/cpumonitor.h"
@@ -37,12 +55,329 @@ QString readFile(const QString &path) {
   return QString::fromUtf8(f.readAll()).trimmed();
 }
 
+QVariant ipcCall(const QString &interface, const QString &method,
+                 const QVariantList &arguments, bool session = false,
+                 QString *clientSender = nullptr) {
+  QByteArray request;
+  QDataStream output(&request, QIODevice::WriteOnly);
+  output << interface << method << arguments;
+  QProcess child;
+  QEventLoop loop;
+  QTimer watchdog;
+  watchdog.setSingleShot(true);
+  QObject::connect(&child, &QProcess::finished, &loop, &QEventLoop::quit);
+  QObject::connect(&child, &QProcess::errorOccurred, &loop, &QEventLoop::quit);
+  QObject::connect(&watchdog, &QTimer::timeout, &loop, &QEventLoop::quit);
+  child.start(QCoreApplication::applicationFilePath(),
+              {QStringLiteral("--ipc-client"),
+               QString::fromLatin1(request.toBase64()),
+               session ? QStringLiteral("session") : QStringLiteral("system")});
+  watchdog.start(5000);
+  loop.exec();
+  if (child.state() != QProcess::NotRunning) {
+    child.kill();
+    child.waitForFinished();
+  }
+  if (child.exitStatus() != QProcess::NormalExit || child.exitCode() != 0) {
+    qWarning() << method << child.errorString() << child.readAllStandardError();
+    return {};
+  }
+  QDataStream reply(child.readAllStandardOutput());
+  QVariant value;
+  QString sender;
+  reply >> value >> sender;
+  if (clientSender) {
+    *clientSender = sender;
+  }
+  return value;
+}
+
+RoControl::ControlResult controlCall(const QString &method,
+                                     const QVariantList &arguments = {},
+                                     bool session = false) {
+  return RoControl::ControlResult::fromJsonString(
+      ipcCall(QString::fromLatin1(RoControl::kDBusControlInterface), method,
+              arguments, session)
+          .toString());
+}
+
+int runIpcClient(const QStringList &args) {
+  QDataStream request(QByteArray::fromBase64(args.at(2).toLatin1()));
+  QString interface;
+  QString method;
+  QVariantList values;
+  request >> interface >> method >> values;
+  auto call = QDBusMessage::createMethodCall(
+      RoControl::resolvedDBusServiceName(),
+      QString::fromLatin1(RoControl::kDBusObjectPath), interface, method);
+  call.setArguments(values);
+  const auto bus = args.at(3) == QStringLiteral("session")
+                       ? QDBusConnection::sessionBus()
+                       : QDBusConnection::systemBus();
+  const auto result = bus.call(call, QDBus::Block, 4000);
+  if (result.type() != QDBusMessage::ReplyMessage ||
+      result.arguments().size() != 1) {
+    qWarning() << result.errorName() << result.errorMessage();
+    return 1;
+  }
+  QFile stdoutFile;
+  if (!stdoutFile.open(stdout, QIODevice::WriteOnly)) {
+    return 1;
+  }
+  QDataStream reply(&stdoutFile);
+  reply << result.arguments().first() << bus.baseService();
+  return 0;
+}
+
+void stopChild(QProcess &process) {
+  if (process.state() != QProcess::NotRunning) {
+    process.terminate();
+    if (!process.waitForFinished(1000)) {
+      process.kill();
+      process.waitForFinished();
+    }
+  }
+}
+
+QJsonObject auditObject(const QSignalSpy &audit) {
+  return QJsonDocument::fromJson(audit.last().first().toString().toUtf8())
+      .object();
+}
+
+class TestAuthority : public QDBusVirtualObject {
+public:
+  explicit TestAuthority(QString mode) : m_mode(std::move(mode)) {}
+
+  QString introspect(const QString &) const override { return {}; }
+
+  bool handleMessage(const QDBusMessage &message,
+                     const QDBusConnection &bus) override {
+    if (message.member() == QStringLiteral("CancelCheckAuthorization")) {
+      writeFile(qEnvironmentVariable("RO_CONTROL_TEST_AUTH_CANCEL"),
+                message.arguments().first().toString());
+      return bus.send(message.createReply());
+    }
+    if (message.interface() !=
+            QStringLiteral("org.freedesktop.PolicyKit1.Authority") ||
+        message.member() != QStringLiteral("CheckAuthorization") ||
+        message.signature() != QStringLiteral("(sa{sv})sa{ss}us")) {
+      return false;
+    }
+
+    const auto subject = message.arguments().first().value<QDBusArgument>();
+    QString kind;
+    QVariantMap attributes;
+    subject.beginStructure();
+    subject >> kind >> attributes;
+    subject.endStructure();
+    if (kind != QStringLiteral("system-bus-name") ||
+        !bus.interface()
+             ->serviceUid(attributes.value("name").toString())
+             .isValid()) {
+      return false;
+    }
+
+    const auto action = message.arguments().at(1).toString();
+    const auto sender = attributes.value("name").toString();
+    auto mode = m_mode;
+    int delay = 0;
+    if (mode == QStringLiteral("fixture")) {
+      const auto fields =
+          readFile(qEnvironmentVariable("RO_CONTROL_TEST_AUTH_MODE"))
+              .split(QLatin1Char(' '));
+      mode = fields.value(0);
+      delay = fields.value(1).toInt();
+      writeFile(qEnvironmentVariable("RO_CONTROL_TEST_AUTH_LOG"),
+                sender + QLatin1Char(' ') + action);
+      if (mode == QStringLiteral("replace")) {
+        writeFile(qEnvironmentVariable("RO_CONTROL_TEST_GPU_LIST"),
+                  QStringLiteral(
+                      "0, Test Zero, GPU-00000000-0000-0000-0000-000000000000, "
+                      "0000:01:00.0\n"
+                      "1, Replaced, GPU-00000000-0000-0000-0000-000000000002, "
+                      "0000:02:00.0"));
+        mode = QStringLiteral("allow");
+      }
+      if (mode == QStringLiteral("deny-writes") ||
+          mode == QStringLiteral("dismiss-writes")) {
+        mode = action == QString::fromLatin1(RoControl::kPolkitActionReadStatus)
+                   ? QStringLiteral("allow")
+               : mode == QStringLiteral("dismiss-writes")
+                   ? QStringLiteral("dismissed")
+                   : QStringLiteral("deny");
+      }
+      if (mode == QStringLiteral("read-only")) {
+        mode = action == QString::fromLatin1(RoControl::kPolkitActionReadStatus)
+                   ? QStringLiteral("allow")
+                   : QStringLiteral("deny");
+      }
+    }
+    auto send = [mode, bus, message] {
+      QVariantList values;
+      if (mode == QStringLiteral("invalid")) {
+        values.append(true);
+      } else if (mode != QStringLiteral("empty")) {
+        QDBusArgument result;
+        QMap<QString, QString> details;
+        if (mode == QStringLiteral("dismissed")) {
+          details.insert(QStringLiteral("polkit.dismissed"),
+                         QStringLiteral("true"));
+        }
+        result.beginStructure();
+        result << (mode == QStringLiteral("allow") ||
+                   mode == QStringLiteral("challenge") || !details.isEmpty())
+               << (mode == QStringLiteral("challenge")) << details;
+        result.endStructure();
+        values.append(QVariant::fromValue(result));
+      }
+      bus.send(message.createReply(values));
+    };
+    message.setDelayedReply(true);
+    QTimer::singleShot(delay, this, send);
+    return true;
+  }
+
+private:
+  QString m_mode;
+};
+
 } // namespace
 
 class TestDBusService : public QObject {
   Q_OBJECT
 
+  QTemporaryDir m_environment;
+  QProcess m_systemBus;
+  QProcess m_sessionBus;
+
+  void writeGpuInventory() {
+    writeFile(m_environment.filePath("gpu-devices"),
+              QStringLiteral(
+                  "0, Test Zero, GPU-00000000-0000-0000-0000-000000000000, "
+                  "0000:01:00.0\n"
+                  "1, Test One, GPU-00000000-0000-0000-0000-000000000001, "
+                  "0000:02:00.0"));
+  }
+
+  void startAuthority(QProcess &authority, const QString &mode) {
+    writeFile(m_environment.filePath("authority-mode"), mode);
+    authority.start(QCoreApplication::applicationFilePath(),
+                    {QStringLiteral("--authority"), QStringLiteral("fixture")});
+    QVERIFY(authority.waitForStarted());
+    QVERIFY(authority.waitForReadyRead());
+    QCOMPARE(authority.readLine().trimmed(), QByteArray("ready"));
+  }
+
+  QDBusMessage selectCall(int index) {
+    auto call = QDBusMessage::createMethodCall(
+        RoControl::resolvedDBusServiceName(),
+        QString::fromLatin1(RoControl::kDBusObjectPath),
+        QString::fromLatin1(RoControl::kDBusLegacyInterface),
+        QStringLiteral("SelectGpu"));
+    call << index;
+    return call;
+  }
+
+  QByteArray startBus(QProcess &process) {
+    process.start(QStringLiteral("dbus-daemon"),
+                  {QStringLiteral("--nofork"),
+                   QStringLiteral("--print-address=1"),
+                   QStringLiteral("--config-file=") +
+                       m_environment.filePath("bus.conf")});
+    if (!process.waitForStarted() || !process.waitForReadyRead()) {
+      qWarning() << process.errorString() << process.readAllStandardError();
+      return {};
+    }
+    return process.readLine().trimmed();
+  }
+
 private slots:
+  void initTestCase() {
+    QVERIFY(m_environment.isValid());
+    QVERIFY(QDir().mkpath(m_environment.filePath("hwmon")));
+    writeFile(
+        m_environment.filePath("bus.conf"),
+        QStringLiteral("<busconfig><listen>unix:tmpdir=%1</listen>"
+                       "<policy context='default'><allow send_destination='*'/>"
+                       "<allow receive_sender='*'/><allow own='*'/>"
+                       "</policy></busconfig>")
+            .arg(m_environment.path()));
+    const auto systemAddress = startBus(m_systemBus);
+    QVERIFY(!systemAddress.isEmpty());
+    const auto sessionAddress = startBus(m_sessionBus);
+    QVERIFY(!sessionAddress.isEmpty());
+    qputenv("DBUS_SYSTEM_BUS_ADDRESS", systemAddress);
+    qputenv("DBUS_SESSION_BUS_ADDRESS", sessionAddress);
+    writeGpuInventory();
+    qputenv("RO_CONTROL_TEST_AUTH_MODE",
+            m_environment.filePath("authority-mode").toUtf8());
+    qputenv("RO_CONTROL_TEST_AUTH_LOG",
+            m_environment.filePath("authority-log").toUtf8());
+    qputenv("RO_CONTROL_TEST_AUTH_CANCEL",
+            m_environment.filePath("authority-cancel").toUtf8());
+    qputenv("RO_CONTROL_TEST_GPU_DELAY",
+            m_environment.filePath("gpu-delay").toUtf8());
+    qputenv("RO_CONTROL_TEST_GPU_TEMP",
+            m_environment.filePath("gpu-temp").toUtf8());
+    qputenv("RO_CONTROL_TEST_TELEMETRY_DELAY",
+            m_environment.filePath("telemetry-delay").toUtf8());
+    const auto gpuCommand = m_environment.filePath("nvidia-smi");
+    writeFile(gpuCommand, QStringLiteral(R"SH(#!/bin/sh
+case "$1" in
+  --query-gpu=index,name,uuid,pci.bus_id)
+    echo probe >> "$RO_CONTROL_TEST_GPU_LOG"
+    if [ -f "$RO_CONTROL_TEST_GPU_DELAY" ]; then sleep "$(cat "$RO_CONTROL_TEST_GPU_DELAY")"; fi
+    exec cat "$RO_CONTROL_TEST_GPU_LIST" ;;
+  --query-gpu=index,name,uuid,pci.bus_id,temperature.gpu,*)
+    rows=$(cat "$RO_CONTROL_TEST_GPU_LIST")
+    t=54
+    if [ -f "$RO_CONTROL_TEST_GPU_TEMP" ]; then t=$(cat "$RO_CONTROL_TEST_GPU_TEMP"); fi
+    if [ -f "$RO_CONTROL_TEST_TELEMETRY_DELAY" ]; then
+      delay=$(cat "$RO_CONTROL_TEST_TELEMETRY_DELAY")
+      echo captured >> "$RO_CONTROL_TEST_GPU_LOG"
+      sleep "$delay"
+    fi
+    printf '%s\n' "$rows" | while IFS= read -r row; do
+      row_temp=$t
+      case "$row" in 1,*) if [ -f "${RO_CONTROL_TEST_GPU_TEMP}.secondary" ]; then
+        row_temp=$(cat "${RO_CONTROL_TEST_GPU_TEMP}.secondary")
+      fi ;; esac
+      printf '%s, %s, 10, 0, 100, 10, 10, 100, 100, 100, 3, 3, 8, 8, 87\n' "$row" "$row_temp"
+    done ;;
+  *) exit 1 ;;
+esac
+)SH"));
+    QVERIFY(QFile::setPermissions(gpuCommand, QFileDevice::ReadOwner |
+                                                  QFileDevice::WriteOwner |
+                                                  QFileDevice::ExeOwner));
+    qputenv("RO_CONTROL_COMMAND_NVIDIA_SMI", gpuCommand.toUtf8());
+    qputenv("RO_CONTROL_TEST_GPU_LIST",
+            m_environment.filePath("gpu-devices").toUtf8());
+    qputenv("RO_CONTROL_TEST_GPU_LOG",
+            m_environment.filePath("gpu-probes").toUtf8());
+    qputenv("PATH", m_environment.path().toUtf8() + ':' + qgetenv("PATH"));
+    qputenv("RO_CONTROL_FAN_SYSFS_ROOT",
+            m_environment.filePath("hwmon").toUtf8());
+    qputenv("RO_CONTROL_POLICY_FILE",
+            m_environment.filePath("policy.conf").toUtf8());
+    qputenv("RO_CONTROL_MOCK_POWER_CONTROL", "1");
+    QSettings::setDefaultFormat(QSettings::IniFormat);
+    QSettings::setPath(QSettings::IniFormat, QSettings::UserScope,
+                       m_environment.path());
+    QSettings::setPath(QSettings::IniFormat, QSettings::SystemScope,
+                       m_environment.path());
+    QCoreApplication::setOrganizationName(QStringLiteral("ro-control-test"));
+  }
+
+  void cleanupTestCase() {
+    for (auto *process : {&m_sessionBus, &m_systemBus}) {
+      if (process->state() != QProcess::NotRunning) {
+        process->terminate();
+        process->waitForFinished();
+      }
+    }
+  }
+
   void testTelemetryGeneration() {
     CpuMonitor cpu;
     GpuMonitor gpu;
@@ -139,11 +474,8 @@ private slots:
     QVERIFY(devDoc.isObject());
     QVERIFY(devDoc.object().contains(QStringLiteral("devices")));
 
-    QVERIFY(adaptor.SelectGpu(0));
-    QVERIFY(adaptor.SetFanSmoothing(true, 25, 10, 3));
-    QVERIFY(adaptor.SetFanMode(QStringLiteral("silent")));
-    QCOMPARE(adaptor.CycleFanMode(), QStringLiteral("balanced"));
-    QVERIFY(adaptor.ApplyFanCurvePreset(QStringLiteral("stealth")));
+    QVERIFY(!adaptor.SelectGpu(0));
+    QVERIFY(!adaptor.SetFanMode(QStringLiteral("silent")));
     QCOMPARE(adaptor.GetFanModes().size(), 6);
   }
 
@@ -168,10 +500,11 @@ private slots:
     qunsetenv("RO_CONTROL_MOCK_FAN_WRITE_ERROR");
     qunsetenv("RO_CONTROL_MOCK_FAN_READBACK_MISMATCH");
 
-    auto cleanupEnv = qScopeGuard([]() {
-      qunsetenv("RO_CONTROL_FAN_SYSFS_ROOT");
-      qunsetenv("RO_CONTROL_POLICY_FILE");
-      qunsetenv("RO_CONTROL_MOCK_POWER_CONTROL");
+    auto cleanupEnv = qScopeGuard([this]() {
+      qputenv("RO_CONTROL_FAN_SYSFS_ROOT",
+              m_environment.filePath("hwmon").toUtf8());
+      qputenv("RO_CONTROL_POLICY_FILE",
+              m_environment.filePath("policy.conf").toUtf8());
       qunsetenv("RO_CONTROL_MOCK_FAN_WRITE_ERROR");
       qunsetenv("RO_CONTROL_MOCK_FAN_READBACK_MISMATCH");
     });
@@ -187,59 +520,67 @@ private slots:
     QVERIFY(fan.sampleAvailable());
 
     RoControlDBusService service(this, nullptr, nullptr, nullptr, nullptr,
-                                 nullptr, &fan, &power, &guard, false, true);
+                                 nullptr, &fan, &power, &guard, true);
+    QVERIFY2(service.isRegistered(), qPrintable(service.lastError()));
 
     // 1. Authorization scope separation: allow read, deny write.
-    service.authorizer().setCustomChecker([](const QString &,
-                                             const QString &actionId) {
-      if (actionId == QString::fromLatin1(RoControl::kPolkitActionReadStatus)) {
-        return RoControl::AuthorizationDecision{true, false, {}};
-      }
-      return RoControl::AuthorizationDecision{
-          false, false, QStringLiteral("Denied by test policy")};
-    });
+    QProcess authority;
+    const auto stopAuthority = qScopeGuard([&] { stopChild(authority); });
+    startAuthority(authority, QStringLiteral("read-only"));
 
-    const auto statusOk = service.handleGetFanStatus(QString());
+    const auto statusOk =
+        controlCall(QStringLiteral("GetFanStatus"), {QString()});
     QVERIFY(statusOk.isOk());
     QCOMPARE(statusOk.deviceId, QStringLiteral("hwmon:amdgpu:pwm1"));
 
     const auto deniedRes =
-        service.handleSetFanMode(QString(), QStringLiteral("performance"));
+        controlCall(QStringLiteral("SetFanMode"),
+                    {QString(), QStringLiteral("performance")});
     QCOMPARE(deniedRes.code, RoControl::ControlResultCode::Unauthorized);
     // Hardware must remain untouched on unauthorized request.
     QCOMPARE(readFile(hwmon0 + QStringLiteral("/pwm1_enable")),
              QStringLiteral("2"));
 
-    // 2. Allow all actions and test validation & hwmon write + readback.
-    service.authorizer().setCustomChecker([](const QString &, const QString &) {
-      return RoControl::AuthorizationDecision{true, false, {}};
-    });
+    fan.updateTemperature(54);
 
-    QCOMPARE(service.handleSetFanMode(QString(), QStringLiteral("turbo")).code,
+    // 2. Allow all actions and test validation & hwmon write + readback.
+    writeFile(m_environment.filePath("authority-mode"),
+              QStringLiteral("allow"));
+
+    QCOMPARE(controlCall(QStringLiteral("SetFanMode"),
+                         {QString(), QStringLiteral("turbo")})
+                 .code,
              RoControl::ControlResultCode::InvalidArgument);
-    QCOMPARE(service
-                 .handleSetFanMode(QStringLiteral("nonexistent_dev"),
-                                   QStringLiteral("silent"))
+    QCOMPARE(controlCall(
+                 QStringLiteral("SetFanMode"),
+                 {QStringLiteral("nonexistent_dev"), QStringLiteral("silent")})
                  .code,
              RoControl::ControlResultCode::InvalidTarget);
-    QCOMPARE(service.handleSetFanSpeed(QString(), 150).code,
+    QCOMPARE(controlCall(QStringLiteral("SetFanSpeed"), {QString(), 150}).code,
              RoControl::ControlResultCode::InvalidArgument);
 
-    const auto setModeOk = service.handleSetFanMode(
-        QStringLiteral("hwmon:amdgpu:pwm1"), QStringLiteral("performance"));
+    RoControl::ControlClient guiClient(nullptr, true);
+    QVERIFY(guiClient.isServiceAvailable());
+    QSignalSpy fanState(&guiClient, &RoControl::ControlClient::fanStateChanged);
+    const auto setModeOk = controlCall(
+        QStringLiteral("SetFanMode"),
+        {QStringLiteral("hwmon:amdgpu:pwm1"), QStringLiteral("performance")});
     QVERIFY(setModeOk.isOk());
     QCOMPARE(setModeOk.appliedValue, QStringLiteral("performance"));
+    QTRY_VERIFY(!fanState.isEmpty());
+    QCOMPARE(fanState.last().first().toString(), fan.primaryDeviceId());
     QCOMPARE(readFile(hwmon0 + QStringLiteral("/pwm1_enable")),
              QStringLiteral("1"));
 
-    const auto setSpeedOk = service.handleSetFanSpeed(QString(), 80);
+    const auto setSpeedOk =
+        controlCall(QStringLiteral("SetFanSpeed"), {QString(), 80});
     QVERIFY(setSpeedOk.isOk());
     QCOMPARE(readFile(hwmon0 + QStringLiteral("/pwm1")), QStringLiteral("204"));
 
     // 3. Readback mismatch reporting (both requested and applied returned).
     qputenv("RO_CONTROL_MOCK_FAN_READBACK_MISMATCH", QByteArrayLiteral("auto"));
-    const auto mismatchRes =
-        service.handleSetFanMode(QString(), QStringLiteral("silent"));
+    const auto mismatchRes = controlCall(QStringLiteral("SetFanMode"),
+                                         {QString(), QStringLiteral("silent")});
     QVERIFY(mismatchRes.isOk());
     QCOMPARE(mismatchRes.requestedValue, QStringLiteral("silent"));
     QCOMPARE(mismatchRes.appliedValue, QStringLiteral("auto"));
@@ -248,34 +589,47 @@ private slots:
     // 4. Thermal safety override blocks mode/speed changes until recovery.
     fan.updateTemperature(90);
     QVERIFY(fan.safetyOverrideActive());
-    const auto blockedMode =
-        service.handleSetFanMode(QString(), QStringLiteral("silent"));
+    const auto blockedMode = controlCall(QStringLiteral("SetFanMode"),
+                                         {QString(), QStringLiteral("silent")});
     QCOMPARE(blockedMode.code,
              RoControl::ControlResultCode::ThermalOverrideActive);
-    const auto blockedSpeed = service.handleSetFanSpeed(QString(), 30);
+    const auto blockedSpeed =
+        controlCall(QStringLiteral("SetFanSpeed"), {QString(), 30});
     QCOMPARE(blockedSpeed.code,
              RoControl::ControlResultCode::ThermalOverrideActive);
 
     // Recovery below thermalThresholdC - 5 clears override.
     fan.updateTemperature(75);
     QVERIFY(!fan.safetyOverrideActive());
-    QVERIFY(
-        service.handleSetFanMode(QString(), QStringLiteral("balanced")).isOk());
+    QVERIFY(controlCall(QStringLiteral("SetFanMode"),
+                        {QString(), QStringLiteral("balanced")})
+                .isOk());
 
     // 5. Transient hardware error vs unsupported capability.
+    const auto previousPolicy =
+        readFile(qEnvironmentVariable("RO_CONTROL_POLICY_FILE"));
     qputenv("RO_CONTROL_MOCK_FAN_WRITE_ERROR", QByteArrayLiteral("1"));
-    const auto providerErr =
-        service.handleSetFanMode(QString(), QStringLiteral("silent"));
+    const auto providerErr = controlCall(QStringLiteral("SetFanMode"),
+                                         {QString(), QStringLiteral("silent")});
     QCOMPARE(providerErr.code, RoControl::ControlResultCode::ProviderError);
+    QCOMPARE(controlCall(QStringLiteral("SetFanSpeed"), {QString(), 44}).code,
+             RoControl::ControlResultCode::ProviderError);
     qunsetenv("RO_CONTROL_MOCK_FAN_WRITE_ERROR");
+    QCOMPARE(fan.fanMode(), QStringLiteral("balanced"));
+    QCOMPARE(fan.manualFanSpeedPercent(), 80);
+    QCOMPARE(readFile(qEnvironmentVariable("RO_CONTROL_POLICY_FILE")),
+             previousPolicy);
 
     // 6. Power operations + audit log check.
-    QVERIFY(service.handleSetPowerLimit(QString(), 180.0).isOk());
-    QVERIFY(
-        service.handleSetPowerPreset(QString(), QStringLiteral("eco")).isOk());
-    QVERIFY(service.handleSetPersistenceMode(QString(), true).isOk());
+    QVERIFY(controlCall(QStringLiteral("SetPowerLimit"), {QString(), 180.0})
+                .isOk());
+    QVERIFY(controlCall(QStringLiteral("SetPowerPreset"),
+                        {QString(), QStringLiteral("eco")})
+                .isOk());
+    QVERIFY(controlCall(QStringLiteral("SetPersistenceMode"), {QString(), true})
+                .isOk());
 
-    const auto auditRes = service.handleGetAuditLog(20);
+    const auto auditRes = controlCall(QStringLiteral("GetAuditLog"), {20});
     QVERIFY(auditRes.isOk());
     const QJsonArray entries =
         auditRes.data.value(QStringLiteral("entries")).toArray();
@@ -284,6 +638,760 @@ private slots:
     QVERIFY(entries.first().toObject().contains(QStringLiteral("action")));
     QVERIFY(entries.first().toObject().contains(QStringLiteral("target")));
     QVERIFY(entries.first().toObject().contains(QStringLiteral("code")));
+  }
+
+  void testUniqueCallerNameValidation() {
+    QVERIFY(RoControl::DBusCaller::isUniqueBusName(QStringLiteral(":1.42")));
+    for (const auto &invalid :
+         {QString(), QStringLiteral(":"), QStringLiteral(":1"),
+          QStringLiteral(":1..2"), QStringLiteral(":1.2\n"),
+          QStringLiteral("org.example.Caller"),
+          QStringLiteral(":1.") + QString(253, QLatin1Char('1'))}) {
+      QVERIFY(!RoControl::DBusCaller::isUniqueBusName(invalid));
+    }
+  }
+
+  void testMutationDenialsAcrossInterfaces() {
+    const auto hwmon = m_environment.filePath("hwmon/hwmon0");
+    QVERIFY(QDir().mkpath(hwmon));
+    writeFile(hwmon + "/name", QStringLiteral("amdgpu"));
+    writeFile(hwmon + "/pwm1", QStringLiteral("128"));
+    writeFile(hwmon + "/pwm1_enable", QStringLiteral("2"));
+    const auto removeHwmon =
+        qScopeGuard([&] { QDir(hwmon).removeRecursively(); });
+
+    FanController fan;
+    fan.stop();
+    PowerController power;
+    GpuMonitor gpu;
+    gpu.stop();
+    RoControlDBusService service(nullptr, nullptr, &gpu, nullptr, nullptr,
+                                 nullptr, &fan, &power, nullptr, true);
+    QVERIFY(service.isRegistered());
+    QSignalSpy audit(&service, &RoControlDBusService::auditEventBroadcast);
+    QProcess authority;
+    const auto stopAuthority = qScopeGuard([&] { stopChild(authority); });
+    startAuthority(authority, QStringLiteral("deny"));
+
+    QProcess bridge;
+    bridge.start(QCoreApplication::applicationFilePath(),
+                 {QStringLiteral("--bridge")});
+    QVERIFY(bridge.waitForStarted());
+    QVERIFY(bridge.waitForReadyRead());
+    const QString bridgeSender = QString::fromUtf8(bridge.readLine()).trimmed();
+    QVERIFY(bridgeSender.startsWith(':'));
+    const auto stopBridge = qScopeGuard([&] { stopChild(bridge); });
+
+    const QString device;
+    struct Mutation {
+      const char *name;
+      QVariantList args;
+      const char *action = RoControl::kPolkitActionManageFan;
+    };
+    const QList<Mutation> control{
+        {"SetFanMode", {device, QStringLiteral("silent")}},
+        {"SetFanSpeed", {device, 90}},
+        {"SetFanCurve", {device, QStringLiteral("[]")}},
+        {"ApplyFanCurvePreset", {device, QStringLiteral("stealth")}},
+        {"ResetFanCurve", {device}},
+        {"SetFanSmoothing", {device, true, 25, 10, 3}},
+        {"SetThermalThreshold", {device, 85}},
+        {"ResetFanToAuto", {device}},
+        {"SetPowerLimit", {device, 180.0}, RoControl::kPolkitActionManagePower},
+        {"SetPowerPreset",
+         {device, QStringLiteral("eco")},
+         RoControl::kPolkitActionManagePower},
+        {"SetPersistenceMode",
+         {device, true},
+         RoControl::kPolkitActionManagePower},
+        {"SetClockOffsets",
+         {device, 10, 10},
+         RoControl::kPolkitActionManagePower},
+    };
+    const QList<Mutation> legacy{
+        {"SetFanMode", {QStringLiteral("silent")}},
+        {"CycleFanMode", {}},
+        {"ApplyFanCurvePreset", {QStringLiteral("stealth")}},
+        {"SetFanSpeed", {90}},
+        {"SetFanSmoothing", {true, 25, 10, 3}},
+        {"SetPowerLimit", {180.0}, RoControl::kPolkitActionManagePower},
+        {"SetPersistenceMode", {true}, RoControl::kPolkitActionManagePower},
+        {"SetClockOffsets", {10, 10}, RoControl::kPolkitActionManagePower},
+        {"SelectGpu", {1}},
+    };
+    const auto fanBefore = fan.toStateJson();
+    const auto powerBefore = power.toStateJson();
+    const auto policyBefore = readFile(m_environment.filePath("policy.conf"));
+    const auto selectionBefore = gpu.selectedGpuIndex();
+    const auto settingBefore =
+        QSettings().value(QStringLiteral("gpu/selectedIndex"));
+    const auto probeBefore = readFile(m_environment.filePath("gpu-probes"));
+#ifdef Q_OS_LINUX
+    const int writes = inotify_init1(IN_CLOEXEC | IN_NONBLOCK);
+    QVERIFY(writes >= 0);
+    const auto closeWrites = qScopeGuard([&] { close(writes); });
+    for (const auto &name :
+         {QStringLiteral("/pwm1"), QStringLiteral("/pwm1_enable")}) {
+      QVERIFY(inotify_add_watch(writes,
+                                QFile::encodeName(hwmon + name).constData(),
+                                IN_MODIFY | IN_CLOSE_WRITE) >= 0);
+    }
+#endif
+    const auto pwmBefore = readFile(hwmon + "/pwm1");
+    const auto pwmModeBefore = readFile(hwmon + "/pwm1_enable");
+    QSet<QString> externalSenders;
+    int mutationCalls = 0;
+    for (const bool cancel : {false, true}) {
+      writeFile(m_environment.filePath("authority-mode"),
+                cancel ? QStringLiteral("dismiss-writes")
+                       : QStringLiteral("deny-writes"));
+      for (int route = 0; route < 3; ++route) {
+        const auto &methods = route == 0 ? control : legacy;
+        for (const auto &method : methods) {
+          const QString name = QString::fromLatin1(method.name);
+          if (route == 2 && name == QStringLiteral("SelectGpu")) {
+            continue;
+          }
+          ++mutationCalls;
+          audit.clear();
+          QString clientSender;
+          const auto reply = ipcCall(
+              QString::fromLatin1(route == 0 ? RoControl::kDBusControlInterface
+                                             : RoControl::kDBusLegacyInterface),
+              name, method.args, route == 2, &clientSender);
+          QVERIFY2(reply.isValid(), method.name);
+          if (route == 0) {
+            const auto result =
+                RoControl::ControlResult::fromJsonString(reply.toString());
+            QCOMPARE(result.code, RoControl::ControlResultCode::Unauthorized);
+            QVERIFY(result.message.contains(
+                cancel ? QStringLiteral("canceled")
+                       : QStringLiteral("Not authorized")));
+          } else if (name == QStringLiteral("CycleFanMode")) {
+            QCOMPARE(reply.toString(), fan.fanMode());
+          } else {
+            QCOMPARE(reply.metaType(), QMetaType::fromType<bool>());
+            QVERIFY(!reply.toBool());
+          }
+          const auto checked = readFile(m_environment.filePath("authority-log"))
+                                   .split(QLatin1Char(' '));
+          QCOMPARE(checked.size(), 2);
+          const auto checkedSender = checked.first();
+          QCOMPARE(checked.last(), QString::fromLatin1(method.action));
+          QCOMPARE(audit.size(), 1);
+          const auto event = auditObject(audit);
+          QCOMPARE(event.value("caller").toString(), checkedSender);
+          QCOMPARE(event.value("code").toString(),
+                   QStringLiteral("unauthorized"));
+          if (route == 2) {
+            QCOMPARE(checkedSender, bridgeSender);
+          } else {
+            QCOMPARE(checkedSender, clientSender);
+            QVERIFY(!externalSenders.contains(checkedSender));
+            externalSenders.insert(checkedSender);
+          }
+          QCOMPARE(fan.toStateJson(), fanBefore);
+          QCOMPARE(power.toStateJson(), powerBefore);
+          QCOMPARE(readFile(m_environment.filePath("policy.conf")),
+                   policyBefore);
+          QCOMPARE(gpu.selectedGpuIndex(), selectionBefore);
+          QCOMPARE(QSettings().value(QStringLiteral("gpu/selectedIndex")),
+                   settingBefore);
+          QCOMPARE(readFile(m_environment.filePath("gpu-probes")), probeBefore);
+          QCOMPARE(readFile(hwmon + "/pwm1"), pwmBefore);
+          QCOMPARE(readFile(hwmon + "/pwm1_enable"), pwmModeBefore);
+#ifdef Q_OS_LINUX
+          char eventBuffer[4096];
+          QCOMPARE(read(writes, eventBuffer, sizeof(eventBuffer)), ssize_t(-1));
+          QCOMPARE(errno, EAGAIN);
+#endif
+        }
+      }
+    }
+
+    QCOMPARE(mutationCalls, 58);
+    audit.clear();
+    auto *adaptor = service.control1Adaptor();
+    const auto missing = RoControl::ControlResult::fromJsonString(
+        adaptor->SetFanMode(device, QStringLiteral("silent")));
+    QCOMPARE(missing.code, RoControl::ControlResultCode::Unauthorized);
+    QCOMPARE(auditObject(audit).value("caller").toString(),
+             QStringLiteral("unverified"));
+    QCOMPARE(fan.toStateJson(), fanBefore);
+
+    fan.setExternalThermalOverride(true,
+                                   QStringLiteral("Fixture thermal alarm"));
+    QVERIFY(fan.safetyOverrideActive());
+    fan.setExternalThermalOverride(false);
+  }
+
+  void testGpuSelection() {
+    GpuMonitor gpu;
+    gpu.stop();
+    QCOMPARE(gpu.gpuUuidForIndex(1),
+             QStringLiteral("GPU-00000000-0000-0000-0000-000000000001"));
+    RoControlDBusService service(nullptr, nullptr, &gpu, nullptr, nullptr,
+                                 nullptr, nullptr, nullptr, nullptr, true);
+    QVERIFY(service.isRegistered());
+    QSignalSpy selected(&gpu, &GpuMonitor::selectedGpuIndexChanged);
+    QSignalSpy audit(&service, &RoControlDBusService::auditEventBroadcast);
+    QProcess authority;
+    const auto stopAuthority = qScopeGuard([&] { stopChild(authority); });
+    startAuthority(authority, QStringLiteral("allow"));
+    const auto restoreDevices = qScopeGuard([this] { writeGpuInventory(); });
+    const auto settingBefore =
+        QSettings().value(QStringLiteral("gpu/selectedIndex"));
+    const auto probesBefore = readFile(m_environment.filePath("gpu-probes"));
+    auto select = [&](int index) {
+      audit.clear();
+      return ipcCall(QString::fromLatin1(RoControl::kDBusLegacyInterface),
+                     QStringLiteral("SelectGpu"), {index});
+    };
+    for (const int index : {-1, 2}) {
+      QCOMPARE(select(index), QVariant(false));
+      QCOMPARE(audit.size(), 1);
+      QCOMPARE(auditObject(audit).value("action").toString(),
+               QStringLiteral("gpu.select"));
+    }
+    QCOMPARE(readFile(m_environment.filePath("gpu-probes")), probesBefore);
+    writeFile(m_environment.filePath("authority-mode"),
+              QStringLiteral("replace"));
+    QCOMPARE(select(1), QVariant(false));
+    QCOMPARE(audit.size(), 1);
+    QCOMPARE(gpu.selectedGpuIndex(), 0);
+    QCOMPARE(selected.size(), 0);
+    QCOMPARE(QSettings().value(QStringLiteral("gpu/selectedIndex")),
+             settingBefore);
+    writeFile(m_environment.filePath("authority-mode"),
+              QStringLiteral("allow"));
+    writeGpuInventory();
+    {
+      const auto unusablePath = m_environment.filePath("gpu-devices");
+      QSettings::setPath(QSettings::IniFormat, QSettings::UserScope,
+                         unusablePath);
+      const auto restoreSettings = qScopeGuard([this] {
+        QSettings::setPath(QSettings::IniFormat, QSettings::UserScope,
+                           m_environment.path());
+      });
+      QCOMPARE(select(1), QVariant(false));
+      QCOMPARE(audit.size(), 1);
+      QCOMPARE(auditObject(audit).value("code").toString(),
+               QStringLiteral("provider_error"));
+      QCOMPARE(gpu.selectedGpuIndex(), 0);
+      QCOMPARE(selected.size(), 0);
+    }
+    QCOMPARE(select(1), QVariant(true));
+    QCOMPARE(audit.size(), 1);
+    QCOMPARE(auditObject(audit).value("code").toString(), QStringLiteral("ok"));
+    QCOMPARE(gpu.selectedGpuIndex(), 1);
+    QCOMPARE(selected.size(), 1);
+    const auto path = QSettings().fileName() + QStringLiteral(".gpu-selection");
+    const auto cleanup = qScopeGuard([&] { QFile::remove(path); });
+    QCOMPARE(readFile(path),
+             QStringLiteral("1 GPU-00000000-0000-0000-0000-000000000001"));
+    QCOMPARE(auditObject(audit).value("target").toString(),
+             gpu.gpuUuidForIndex(1));
+    GpuMonitor restarted;
+    restarted.stop();
+    QCOMPARE(restarted.selectedGpuIndex(), 1);
+    QCOMPARE(restarted.gpuName(), QStringLiteral("NVIDIA Test One"));
+  }
+
+  void testGpuTelemetryIdentity() {
+    const auto file = QSettings().fileName() + QStringLiteral(".gpu-selection");
+    const auto delay = m_environment.filePath("telemetry-delay");
+    const auto temp = m_environment.filePath("gpu-temp");
+    const auto inventory = m_environment.filePath("gpu-devices");
+    const auto log = m_environment.filePath("gpu-probes");
+    const auto cleanup = qScopeGuard([&] {
+      for (const auto &path : {file, delay, temp}) {
+        QFile::remove(path);
+      }
+      writeGpuInventory();
+    });
+    GpuMonitor gpu;
+    gpu.stop();
+    QCOMPARE(gpu.temperatureC(), 54);
+    QSignalSpy samples(&gpu, &GpuMonitor::temperatureSampled);
+    QSignalSpy selected(&gpu, &GpuMonitor::selectedGpuIndexChanged);
+    QProcess authority;
+    const auto stopAuthority = qScopeGuard([&] { stopChild(authority); });
+    startAuthority(authority, QStringLiteral("allow"));
+    RoControlDBusService service(nullptr, nullptr, &gpu, nullptr, nullptr,
+                                 nullptr, nullptr, nullptr, nullptr, true);
+    QVERIFY(service.isRegistered());
+    const auto select = [&](int index) {
+      return ipcCall(QString::fromLatin1(RoControl::kDBusLegacyInterface),
+                     QStringLiteral("SelectGpu"), {index});
+    };
+    writeFile(temp, QStringLiteral("97"));
+    writeFile(delay, QStringLiteral("0.9"));
+    const auto before = readFile(log);
+    gpu.requestRefresh();
+    QTRY_VERIFY_WITH_TIMEOUT(readFile(log) != before, 500);
+    writeFile(temp, QStringLiteral("62"));
+    QVERIFY(QFile::remove(delay));
+    QCOMPARE(select(1), QVariant(true));
+    QCOMPARE(gpu.temperatureC(), 0);
+    QTRY_COMPARE_WITH_TIMEOUT(gpu.temperatureC(), 62, 1500);
+    QCOMPARE(samples.size(), 1);
+    QCOMPARE(samples.first().first().toInt(), 62);
+    QCOMPARE(selected.size(), 1);
+    const auto committed = readFile(file);
+
+    const QFileInfo dir(QFileInfo(file).absolutePath());
+    const auto permissions = dir.permissions();
+    {
+      QVERIFY(QFile::setPermissions(dir.absoluteFilePath(),
+                                    QFileDevice::ReadOwner |
+                                        QFileDevice::ExeOwner));
+      const auto restore = qScopeGuard(
+          [&] { QFile::setPermissions(dir.absoluteFilePath(), permissions); });
+      QCOMPARE(select(0), QVariant(false));
+      QCOMPARE(gpu.selectedGpuIndex(), 1);
+      QCOMPARE(gpu.temperatureC(), 62);
+      QCOMPARE(readFile(file), committed);
+    }
+
+    const auto first = QStringLiteral(
+        "0, Test Zero, GPU-00000000-0000-0000-0000-000000000000, "
+        "0000:01:00.0\n");
+    const auto remapped =
+        QStringLiteral("4, Test One, GPU-00000000-0000-0000-0000-000000000001, "
+                       "0000:02:00.0\n");
+    writeFile(inventory, first + remapped);
+    gpu.refresh();
+    QCOMPARE(gpu.selectedGpuIndex(), 4);
+    QCOMPARE(gpu.temperatureC(), 62);
+    {
+      GpuMonitor restarted;
+      restarted.stop();
+      QCOMPARE(restarted.selectedGpuIndex(), 4);
+      QCOMPARE(restarted.temperatureC(), 62);
+    }
+    writeFile(temp, QStringLiteral("N/A"));
+    gpu.refresh();
+    QVERIFY(!gpu.available());
+    QCOMPARE(gpu.temperatureC(), 0);
+    writeFile(temp, QStringLiteral("61"));
+
+    writeFile(inventory,
+              first + remapped +
+                  QStringLiteral(
+                      "8, Duplicate, GPU-00000000-0000-0000-0000-000000000001, "
+                      "0000:03:00.0\n"));
+    gpu.refresh();
+    QVERIFY(!gpu.available());
+    QCOMPARE(gpu.temperatureC(), 0);
+    QCOMPARE(select(4), QVariant(false));
+    writeFile(inventory, first);
+    gpu.refresh();
+    QVERIFY(!gpu.available());
+    QCOMPARE(gpu.temperatureC(), 0);
+    QCOMPARE(gpu.selectedGpuIndex(), 4);
+    writeFile(inventory, first + remapped);
+    gpu.refresh();
+    QCOMPARE(gpu.temperatureC(), 61);
+  }
+
+  void testGpuThermalContinuity() {
+    const auto temp = m_environment.filePath("gpu-temp");
+    const auto delay = m_environment.filePath("gpu-delay");
+    const auto probes = m_environment.filePath("gpu-probes");
+    const auto saved =
+        QSettings().fileName() + QStringLiteral(".gpu-selection");
+    const auto cleanup = qScopeGuard([&] {
+      for (const auto &file : {temp, delay, saved}) {
+        QFile::remove(file);
+      }
+      qunsetenv("RO_CONTROL_MOCK_FAN_RPM");
+    });
+    const auto hwmon = m_environment.filePath("hwmon/hwmon9");
+    QVERIFY(QDir().mkpath(hwmon));
+    const auto cleanupFan =
+        qScopeGuard([&] { QDir(hwmon).removeRecursively(); });
+    writeFile(hwmon + "/name", QStringLiteral("amdgpu"));
+    writeFile(hwmon + "/pwm1", QStringLiteral("128"));
+    writeFile(hwmon + "/pwm1_enable", QStringLiteral("2"));
+    qputenv("RO_CONTROL_MOCK_FAN_RPM", "1000");
+    const auto pci = m_environment.filePath("0000:01:00.0");
+    QVERIFY(QDir().mkpath(pci));
+    QVERIFY(QFile::link(pci, hwmon + "/device"));
+    GpuMonitor gpu;
+    gpu.setUpdateInterval(250);
+    FanController fan;
+    fan.stop();
+    HealthGuard guard;
+    guard.setGpuCriticalThresholdC(90);
+    guard.setNotificationsEnabled(true);
+    QSignalSpy alerts(&guard, &HealthGuard::thermalAlertTriggered);
+    RoControlDBusService service(nullptr, nullptr, &gpu, nullptr, nullptr,
+                                 nullptr, &fan, nullptr, &guard, true);
+    QVERIFY(service.isRegistered());
+    QProcess authority;
+    const auto stopAuthority = qScopeGuard([&] { stopChild(authority); });
+    startAuthority(authority, QStringLiteral("allow 2700"));
+
+    QElapsedTimer clock;
+    clock.start();
+    QList<qint64> samples;
+    connect(&gpu, &GpuMonitor::temperatureSampled, &gpu,
+            [&] { samples.append(clock.elapsed()); });
+    QTRY_VERIFY_WITH_TIMEOUT(samples.size() >= 4, 1600);
+    const auto lastBaseline = samples.size() - 1;
+    const auto bus = QDBusConnection::connectToBus(
+        qEnvironmentVariable("DBUS_SYSTEM_BUS_ADDRESS"),
+        QStringLiteral("thermal-client"));
+    const auto disconnect = qScopeGuard([] {
+      QDBusConnection::disconnectFromBus(QStringLiteral("thermal-client"));
+    });
+
+    fan.start();
+    qputenv("RO_CONTROL_MOCK_FAN_RPM", "1200");
+    writeFile(temp, QStringLiteral("92"));
+    QDBusPendingCallWatcher auth(bus.asyncCall(selectCall(1), 5000));
+    QSignalSpy authorized(&auth, &QDBusPendingCallWatcher::finished);
+    QTRY_VERIFY_WITH_TIMEOUT(!alerts.isEmpty(), 900);
+    QVERIFY(fan.safetyOverrideActive());
+    QCOMPARE(readFile(hwmon + "/pwm1"), QStringLiteral("255"));
+    QTRY_COMPARE_WITH_TIMEOUT(fan.currentRpm(), 1200, 2300);
+    QVERIFY(authorized.isEmpty());
+    QTRY_COMPARE_WITH_TIMEOUT(authorized.size(), 1, 1300);
+    QCOMPARE(QDBusPendingReply<bool>(auth).value(), true);
+    const auto lastAuth = samples.size() - 1;
+
+    // Start the probe 500 ms before a normal 2 s fan tick.
+    fan.stop();
+    fan.start();
+    QTest::qWait(1500);
+    writeFile(m_environment.filePath("authority-mode"),
+              QStringLiteral("allow"));
+    writeFile(delay, QStringLiteral("1"));
+    const auto beforeProbe = readFile(probes);
+    QDBusPendingCallWatcher probe(bus.asyncCall(selectCall(0), 5000));
+    QSignalSpy finished(&probe, &QDBusPendingCallWatcher::finished);
+    QTRY_VERIFY_WITH_TIMEOUT(readFile(probes) != beforeProbe, 500);
+    const auto firstProbe = samples.size();
+    qputenv("RO_CONTROL_MOCK_FAN_RPM", "1400");
+    QTRY_COMPARE_WITH_TIMEOUT(fan.currentRpm(), 1400, 800);
+    QVERIFY(finished.isEmpty());
+    QTRY_COMPARE_WITH_TIMEOUT(finished.size(), 1, 900);
+    QCOMPARE(QDBusPendingReply<bool>(probe).value(), true);
+
+    const auto maxGap = [&](qsizetype first, qsizetype last) {
+      qint64 gap = 0;
+      for (auto i = first; i <= last; ++i) {
+        gap = qMax(gap, samples.at(i) - samples.at(i - 1));
+      }
+      return gap;
+    };
+    QVERIFY(lastAuth - lastBaseline >= 8);
+    QVERIFY(samples.size() - firstProbe >= 3);
+    const auto baselineGap = maxGap(1, lastBaseline);
+    const auto authGap = maxGap(lastBaseline + 1, lastAuth);
+    const auto probeGap = maxGap(firstProbe, samples.size() - 1);
+    qInfo() << "Maximum GPU sampling gaps (ms), baseline/auth/inventory:"
+            << baselineGap << authGap << probeGap;
+    // 250 ms cadence, 5% coarse-timer allowance and ~100 ms for the provider
+    // fixture and CI scheduling. A missed 250 ms tick exceeds this budget.
+    QVERIFY(baselineGap < 375);
+    QVERIFY(authGap < 375);
+    QVERIFY(probeGap < 375);
+  }
+
+  void testGpuThermalValidity() {
+    const auto temp = m_environment.filePath("gpu-temp");
+    const auto secondary = temp + QStringLiteral(".secondary");
+    const auto delay = m_environment.filePath("telemetry-delay");
+    const auto probes = m_environment.filePath("gpu-probes");
+    const auto saved =
+        QSettings().fileName() + QStringLiteral(".gpu-selection");
+    const auto hwmon = m_environment.filePath("hwmon/hwmon9");
+    const auto cleanup = qScopeGuard([&] {
+      for (const auto &path : {temp, secondary, delay, saved}) {
+        QFile::remove(path);
+      }
+      QDir(hwmon).removeRecursively();
+    });
+    QVERIFY(QDir().mkpath(hwmon));
+    const auto pci = m_environment.filePath("0000:01:00.0");
+    QVERIFY(QDir().mkpath(pci));
+    QVERIFY(QFile::link(pci, hwmon + "/device"));
+    writeFile(hwmon + "/name", QStringLiteral("amdgpu"));
+    writeFile(hwmon + "/pwm1", QStringLiteral("128"));
+    writeFile(hwmon + "/pwm1_enable", QStringLiteral("2"));
+
+    GpuMonitor gpu;
+    gpu.setUpdateInterval(250);
+    FanController fan;
+    fan.setThermalThresholdC(85);
+    fan.setFanMode(QStringLiteral("balanced"));
+    HealthGuard guard;
+    guard.setGpuCriticalThresholdC(90);
+    RoControlDBusService service(nullptr, nullptr, &gpu, nullptr, nullptr,
+                                 nullptr, &fan, nullptr, &guard, true);
+    QVERIFY(service.isRegistered());
+    QProcess authority;
+    const auto stopAuthority = qScopeGuard([&] { stopChild(authority); });
+    startAuthority(authority, QStringLiteral("allow"));
+    QTRY_VERIFY(fan.gpuTemperatureValid());
+    QCOMPARE(fan.appliedMode(), QStringLiteral("balanced"));
+
+    const auto select = [&](int index) {
+      return ipcCall(QString::fromLatin1(RoControl::kDBusLegacyInterface),
+                     QStringLiteral("SelectGpu"), {index});
+    };
+    const auto primary = gpu.thermalSample();
+    writeFile(secondary, QStringLiteral("63"));
+    QCOMPARE(select(1), QVariant(true));
+    QTRY_COMPARE(gpu.temperatureC(), 63);
+    QCOMPARE(gpu.thermalSample().deviceId, gpu.gpuUuidForIndex(1));
+    QVERIFY(gpu.thermalSample().generation > primary.generation);
+    QVERIFY(!fan.gpuTemperatureValid());
+    QCOMPARE(readFile(hwmon + "/pwm1_enable"), QStringLiteral("2"));
+
+    writeFile(secondary, QStringLiteral("N/A"));
+    QTRY_VERIFY(!gpu.thermalSample().isValid());
+    QCOMPARE(gpu.thermalSample().deviceId, gpu.gpuUuidForIndex(1));
+    QVERIFY(!fan.gpuTemperatureValid());
+    const auto policy =
+        readFile(qEnvironmentVariable("RO_CONTROL_POLICY_FILE"));
+    QCOMPARE(controlCall(QStringLiteral("SetFanSpeed"), {QString(), 25}).code,
+             RoControl::ControlResultCode::ServiceUnavailable);
+    QCOMPARE(controlCall(QStringLiteral("SetFanMode"),
+                         {QString(), QStringLiteral("silent")})
+                 .code,
+             RoControl::ControlResultCode::ServiceUnavailable);
+    QCOMPARE(readFile(qEnvironmentVariable("RO_CONTROL_POLICY_FILE")), policy);
+
+    QCOMPARE(select(0), QVariant(true));
+    QTRY_VERIFY(fan.gpuTemperatureValid());
+    QCOMPARE(fan.appliedMode(), QStringLiteral("balanced"));
+
+    // Selecting a device with no measurement invalidates the old one even
+    // when the provider has not returned a sample for the new device yet.
+    QCOMPARE(select(1), QVariant(true));
+    QCOMPARE(gpu.thermalSample().deviceId, gpu.gpuUuidForIndex(1));
+    QVERIFY(!gpu.thermalSample().isValid());
+    QVERIFY(!fan.gpuTemperatureValid());
+    QCOMPARE(readFile(hwmon + "/pwm1_enable"), QStringLiteral("2"));
+    QCOMPARE(select(0), QVariant(true));
+    QTRY_VERIFY(fan.gpuTemperatureValid());
+
+    qputenv("RO_CONTROL_MOCK_FAN_WRITE_ERROR", "1");
+    const auto restoreWrites =
+        qScopeGuard([] { qunsetenv("RO_CONTROL_MOCK_FAN_WRITE_ERROR"); });
+    writeFile(temp, QStringLiteral("N/A"));
+    QTRY_VERIFY(
+        fan.statusMessage().contains(QStringLiteral("Failed to restore")));
+    QVERIFY(!fan.gpuTemperatureValid());
+    QCOMPARE(readFile(hwmon + "/pwm1_enable"), QStringLiteral("1"));
+    qunsetenv("RO_CONTROL_MOCK_FAN_WRITE_ERROR");
+    fan.refresh();
+    QCOMPARE(readFile(hwmon + "/pwm1_enable"), QStringLiteral("2"));
+
+    writeFile(temp, QStringLiteral("54"));
+    QTRY_VERIFY(fan.gpuTemperatureValid());
+    const auto generation = gpu.thermalSample().generation;
+    writeFile(temp, QStringLiteral("97"));
+    writeFile(delay, QStringLiteral("0.65"));
+    const auto before = readFile(probes);
+    QSignalSpy samples(&gpu, &GpuMonitor::temperatureSampled);
+    QTRY_VERIFY_WITH_TIMEOUT(readFile(probes) != before, 500);
+    writeFile(temp, QStringLiteral("55"));
+    QVERIFY(QFile::remove(delay));
+    QTRY_COMPARE_WITH_TIMEOUT(readFile(hwmon + "/pwm1_enable"),
+                              QStringLiteral("2"), 500);
+    QVERIFY(!fan.gpuTemperatureValid());
+    QCOMPARE(gpu.thermalSample().generation, generation);
+    QTRY_COMPARE_WITH_TIMEOUT(fan.gpuTemperatureC(), 55, 1500);
+    for (const auto &args : samples) {
+      QVERIFY(args.first().toInt() != 97);
+    }
+    QVERIFY(!guard.alertActive());
+
+    writeFile(temp, QStringLiteral("92"));
+    QTRY_VERIFY(fan.safetyOverrideActive());
+    QCOMPARE(readFile(hwmon + "/pwm1"), QStringLiteral("255"));
+    writeFile(temp, QStringLiteral("N/A"));
+    QTRY_VERIFY(!fan.gpuTemperatureValid());
+    QVERIFY(fan.safetyOverrideActive());
+    QCOMPARE(readFile(hwmon + "/pwm1"), QStringLiteral("255"));
+    writeFile(temp, QStringLiteral("55"));
+    QTRY_VERIFY(!fan.safetyOverrideActive());
+    QCOMPARE(fan.appliedMode(), QStringLiteral("balanced"));
+  }
+
+  void testGpuSelectionLifecycle() {
+    const auto mode = m_environment.filePath("authority-mode");
+    const auto authLog = m_environment.filePath("authority-log");
+    const auto canceled = m_environment.filePath("authority-cancel");
+    QFile::remove(canceled);
+    GpuMonitor gpu;
+    gpu.stop();
+    RoControlDBusService service(nullptr, nullptr, &gpu, nullptr, nullptr,
+                                 nullptr, nullptr, nullptr, nullptr, true);
+    QVERIFY(service.isRegistered());
+    QSignalSpy audit(&service, &RoControlDBusService::auditEventBroadcast);
+    QProcess authority;
+    const auto stopAuthority = qScopeGuard([&] { stopChild(authority); });
+    startAuthority(authority, QStringLiteral("allow 1000"));
+    const auto address = qEnvironmentVariable("DBUS_SYSTEM_BUS_ADDRESS");
+    const auto bus = QDBusConnection::connectToBus(
+        address, QStringLiteral("lifecycle-client"));
+    const auto disconnect = qScopeGuard([] {
+      QDBusConnection::disconnectFromBus(QStringLiteral("lifecycle-client"));
+    });
+
+    QByteArray childRequest;
+    QDataStream request(&childRequest, QIODevice::WriteOnly);
+    request << QString::fromLatin1(RoControl::kDBusLegacyInterface)
+            << QStringLiteral("SelectGpu") << QVariantList{1};
+    QProcess child;
+    const auto stopClient = qScopeGuard([&] { stopChild(child); });
+    const auto previousCaller = readFile(authLog);
+    child.start(QCoreApplication::applicationFilePath(),
+                {QStringLiteral("--ipc-client"),
+                 QString::fromLatin1(childRequest.toBase64()),
+                 QStringLiteral("system")});
+    QVERIFY(child.waitForStarted());
+    QTRY_VERIFY_WITH_TIMEOUT(readFile(authLog) != previousCaller, 700);
+
+    QDBusPendingCallWatcher busy(bus.asyncCall(selectCall(0), 2000));
+    QSignalSpy busyFinished(&busy, &QDBusPendingCallWatcher::finished);
+    QTRY_COMPARE_WITH_TIMEOUT(busyFinished.size(), 1, 700);
+    const QDBusPendingReply<bool> busyReply = busy;
+    QVERIFY(!busyReply.isError());
+    QVERIFY(!busyReply.value());
+    QCOMPARE(auditObject(audit).value("code").toString(),
+             QStringLiteral("busy"));
+
+    stopChild(child);
+    QTRY_COMPARE_WITH_TIMEOUT(audit.size(), 2, 700);
+    QTRY_VERIFY_WITH_TIMEOUT(!readFile(canceled).isEmpty(), 700);
+    QCOMPARE(gpu.selectedGpuIndex(), 0);
+
+    // The authority deliberately replies after the service's 30 s deadline.
+    writeFile(mode, QStringLiteral("allow 30800"));
+    QDBusPendingCallWatcher timeout(bus.asyncCall(selectCall(1), 33000));
+    QSignalSpy timedOut(&timeout, &QDBusPendingCallWatcher::finished);
+    QTRY_COMPARE_WITH_TIMEOUT(timedOut.size(), 1, 31500);
+    const QDBusPendingReply<bool> timeoutReply = timeout;
+    QVERIFY(!timeoutReply.isError());
+    QVERIFY(!timeoutReply.value());
+    QCOMPARE(audit.size(), 3);
+    QCOMPARE(auditObject(audit).value("detail").toString(),
+             QStringLiteral("GPU selection timed out."));
+    QTest::qWait(1100);
+    QCOMPARE(audit.size(), 3);
+    QCOMPARE(gpu.selectedGpuIndex(), 0);
+  }
+
+  void testGpuIntrospection() {
+    RoControlDBusService service(nullptr, nullptr, nullptr, nullptr, nullptr,
+                                 nullptr, nullptr, nullptr, nullptr, true);
+    QVERIFY(service.isRegistered());
+    const auto xml =
+        ipcCall(QStringLiteral("org.freedesktop.DBus.Introspectable"),
+                QStringLiteral("Introspect"), {})
+            .toString();
+    QXmlStreamReader reader(xml);
+    QString iface;
+    QString method;
+    QStringList signature;
+    bool found = false;
+    bool control1 = false;
+    while (!reader.atEnd()) {
+      reader.readNext();
+      if (reader.isStartElement()) {
+        const auto attrs = reader.attributes();
+        if (reader.name() == QStringLiteral("interface")) {
+          iface = attrs.value("name").toString();
+          control1 |=
+              iface == QString::fromLatin1(RoControl::kDBusControlInterface);
+        } else if (reader.name() == QStringLiteral("method")) {
+          method = attrs.value("name").toString();
+          if (method == QStringLiteral("SelectGpu")) {
+            QCOMPARE(iface,
+                     QString::fromLatin1(RoControl::kDBusLegacyInterface));
+            QVERIFY(!found);
+            found = true;
+          }
+        } else if (reader.name() == QStringLiteral("arg") &&
+                   method == QStringLiteral("SelectGpu")) {
+          signature.append(attrs.value("direction").toString() +
+                           QLatin1Char(':') + attrs.value("type").toString());
+        }
+      } else if (reader.isEndElement() &&
+                 reader.name() == QStringLiteral("method")) {
+        method.clear();
+      }
+    }
+    QVERIFY2(!reader.hasError(), qPrintable(reader.errorString()));
+    QVERIFY(found && control1);
+    QCOMPARE(signature,
+             QStringList({QStringLiteral("out:b"), QStringLiteral("in:i")}));
+  }
+
+  void testProductionAuthorizer() {
+    const auto method = QStringLiteral("SetFanMode");
+    const QVariantList args{QString(), QStringLiteral("silent")};
+    {
+      RoControlDBusService wrongBus(nullptr, nullptr, nullptr, nullptr, nullptr,
+                                    nullptr, nullptr, nullptr, nullptr, false,
+                                    true);
+      QVERIFY(wrongBus.isRegistered());
+      const auto result = controlCall(method, args, true);
+      QCOMPARE(result.code, RoControl::ControlResultCode::Unauthorized);
+      QVERIFY(result.message.contains(QStringLiteral("requires system D-Bus")));
+    }
+
+    FanController fan;
+    fan.stop();
+    const auto fanBefore = fan.toStateJson();
+    RoControlDBusService service(nullptr, nullptr, nullptr, nullptr, nullptr,
+                                 nullptr, &fan, nullptr, nullptr, true);
+    QVERIFY(service.isRegistered());
+    const auto restoreEnv =
+        qScopeGuard([] { qunsetenv("RO_CONTROL_POLKIT_MOCK"); });
+    for (const char *mode :
+         {"allow", "deny", "dismissed", "allow_read_deny_write"}) {
+      qputenv("RO_CONTROL_POLKIT_MOCK", mode);
+      const auto result = controlCall(method, args);
+      QCOMPARE(result.code, RoControl::ControlResultCode::Unauthorized);
+      QVERIFY(result.message.contains(QStringLiteral("Polkit authority")));
+      QCOMPARE(controlCall(QStringLiteral("GetFanStatus"), {QString()}).code,
+               RoControl::ControlResultCode::Unauthorized);
+      QCOMPARE(fan.toStateJson(), fanBefore);
+    }
+
+    for (const auto &mode :
+         {QStringLiteral("empty"), QStringLiteral("invalid"),
+          QStringLiteral("deny"), QStringLiteral("dismissed"),
+          QStringLiteral("challenge"), QStringLiteral("allow")}) {
+      QProcess authority;
+      authority.start(QCoreApplication::applicationFilePath(),
+                      {QStringLiteral("--authority"), mode});
+      QVERIFY(authority.waitForStarted());
+      const auto stopAuthority = qScopeGuard([&] { stopChild(authority); });
+      QVERIFY(authority.waitForReadyRead());
+      QCOMPARE(authority.readLine().trimmed(), QByteArray("ready"));
+      qputenv("RO_CONTROL_POLKIT_MOCK", "deny");
+      const auto result =
+          controlCall(QStringLiteral("GetFanStatus"), {QString()});
+      if (mode == QStringLiteral("allow")) {
+        QVERIFY2(result.isOk(), qPrintable(result.message));
+      } else {
+        QCOMPARE(result.code, RoControl::ControlResultCode::Unauthorized);
+        if (mode == QStringLiteral("empty") ||
+            mode == QStringLiteral("invalid")) {
+          QVERIFY(result.message.contains(QStringLiteral("Invalid response")));
+        } else if (mode == QStringLiteral("dismissed")) {
+          QVERIFY(result.message.contains(QStringLiteral("canceled")));
+        }
+      }
+      QCOMPARE(fan.toStateJson(), fanBefore);
+    }
   }
 
   void testPolicyStoreLegacyMigrationIsIdempotent() {
@@ -335,5 +1443,36 @@ private slots:
   }
 };
 
-QTEST_MAIN(TestDBusService)
+int main(int argc, char **argv) {
+  QCoreApplication app(argc, argv);
+  if (app.arguments().size() == 4 &&
+      app.arguments().at(1) == QStringLiteral("--ipc-client")) {
+    return runIpcClient(app.arguments());
+  }
+  if (app.arguments().value(1) == QStringLiteral("--bridge")) {
+    RoControl::ControlClient client(nullptr, true);
+    RoControlSessionBridge bridge(&client);
+    if (!bridge.isRegistered()) {
+      return 1;
+    }
+    puts(qPrintable(QDBusConnection::systemBus().baseService()));
+    fflush(stdout);
+    return app.exec();
+  }
+  if (app.arguments().value(1) == QStringLiteral("--authority")) {
+    TestAuthority authority(app.arguments().value(2));
+    auto bus = QDBusConnection::systemBus();
+    if (!bus.registerVirtualObject(
+            QStringLiteral("/org/freedesktop/PolicyKit1/Authority"),
+            &authority) ||
+        !bus.registerService(QStringLiteral("org.freedesktop.PolicyKit1"))) {
+      return 1;
+    }
+    puts("ready");
+    fflush(stdout);
+    return app.exec();
+  }
+  TestDBusService tests;
+  return QTest::qExec(&tests, argc, argv);
+}
 #include "test_dbus_service.moc"

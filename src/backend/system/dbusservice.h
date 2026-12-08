@@ -5,6 +5,7 @@
 #include <QDBusContext>
 #include <QList>
 #include <QObject>
+#include <QPointer>
 #include <QSet>
 #include <QString>
 #include <QStringList>
@@ -103,7 +104,7 @@ signals:
 
 private:
   CpuMonitor *m_cpu;
-  GpuMonitor *m_gpu;
+  QPointer<GpuMonitor> m_gpu;
   RamMonitor *m_ram;
   DiskMonitor *m_disk;
   NetworkMonitor *m_network;
@@ -128,39 +129,7 @@ public:
   bool isRegistered() const;
   QString lastError() const;
   QString serviceName() const;
-  RoControl::PolkitAuthorizer &authorizer();
   RoControlControl1Adaptor *control1Adaptor() const;
-
-  // Service-side validated & authorized operations
-  RoControl::ControlResult handleGetFanCapabilities(const QString &deviceId);
-  RoControl::ControlResult handleGetFanStatus(const QString &deviceId);
-  RoControl::ControlResult handleSetFanMode(const QString &deviceId,
-                                            const QString &mode);
-  RoControl::ControlResult handleSetFanSpeed(const QString &deviceId,
-                                             int percent);
-  RoControl::ControlResult handleSetFanCurve(const QString &deviceId,
-                                             const QString &curveJson);
-  RoControl::ControlResult handleApplyFanCurvePreset(const QString &deviceId,
-                                                     const QString &presetName);
-  RoControl::ControlResult handleResetFanCurve(const QString &deviceId);
-  RoControl::ControlResult handleSetFanSmoothing(const QString &deviceId,
-                                                 bool enabled, int rampUp,
-                                                 int rampDown, int hysteresis);
-  RoControl::ControlResult handleSetThermalThreshold(const QString &deviceId,
-                                                     int tempC);
-  RoControl::ControlResult handleResetFanToAuto(const QString &deviceId);
-
-  RoControl::ControlResult handleGetPowerStatus(const QString &deviceId);
-  RoControl::ControlResult handleSetPowerLimit(const QString &deviceId,
-                                               double watts);
-  RoControl::ControlResult handleSetPowerPreset(const QString &deviceId,
-                                                const QString &preset);
-  RoControl::ControlResult handleSetPersistenceMode(const QString &deviceId,
-                                                    bool enabled);
-  RoControl::ControlResult handleSetClockOffsets(const QString &deviceId,
-                                                 int coreMhz, int memMhz);
-
-  RoControl::ControlResult handleGetAuditLog(int limit);
 
 signals:
   void fanStateBroadcast(const QString &deviceId, const QString &stateJson);
@@ -168,12 +137,79 @@ signals:
   void auditEventBroadcast(const QString &eventJson);
 
 private:
-  QString currentCallerBusName() const;
-  bool checkAuthorization(const QString &actionId, const QString &auditAction,
+  friend class RoControlControl1Adaptor;
+  friend class RoControlDBusAdaptor;
+
+  // Service-side validated & authorized operations
+  RoControl::ControlResult
+  handleGetFanCapabilities(const RoControl::DBusCaller &caller,
+                           const QString &deviceId);
+  RoControl::ControlResult
+  handleGetFanStatus(const RoControl::DBusCaller &caller,
+                     const QString &deviceId);
+  RoControl::ControlResult handleSetFanMode(const RoControl::DBusCaller &caller,
+                                            const QString &deviceId,
+                                            const QString &mode);
+  RoControl::ControlResult
+  handleSetFanSpeed(const RoControl::DBusCaller &caller,
+                    const QString &deviceId, int percent);
+  RoControl::ControlResult
+  handleSetFanCurve(const RoControl::DBusCaller &caller,
+                    const QString &deviceId, const QString &curveJson);
+  RoControl::ControlResult
+  handleApplyFanCurvePreset(const RoControl::DBusCaller &caller,
+                            const QString &deviceId, const QString &presetName);
+  RoControl::ControlResult
+  handleResetFanCurve(const RoControl::DBusCaller &caller,
+                      const QString &deviceId);
+  RoControl::ControlResult
+  handleSetFanSmoothing(const RoControl::DBusCaller &caller,
+                        const QString &deviceId, bool enabled, int rampUp,
+                        int rampDown, int hysteresis);
+  RoControl::ControlResult
+  handleSetThermalThreshold(const RoControl::DBusCaller &caller,
+                            const QString &deviceId, int tempC);
+  RoControl::ControlResult
+  handleResetFanToAuto(const RoControl::DBusCaller &caller,
+                       const QString &deviceId);
+
+  RoControl::ControlResult
+  handleGetPowerStatus(const RoControl::DBusCaller &caller,
+                       const QString &deviceId);
+  RoControl::ControlResult
+  handleSetPowerLimit(const RoControl::DBusCaller &caller,
+                      const QString &deviceId, double watts);
+  RoControl::ControlResult
+  handleSetPowerPreset(const RoControl::DBusCaller &caller,
+                       const QString &deviceId, const QString &preset);
+  RoControl::ControlResult
+  handleSetPersistenceMode(const RoControl::DBusCaller &caller,
+                           const QString &deviceId, bool enabled);
+  RoControl::ControlResult
+  handleSetClockOffsets(const RoControl::DBusCaller &caller,
+                        const QString &deviceId, int coreMhz, int memMhz);
+
+  RoControl::ControlResult
+  handleGetAuditLog(const RoControl::DBusCaller &caller, int limit);
+
+  RoControl::DBusCaller externalCaller() const;
+  struct GpuSelection;
+  bool handleSelectGpu(int index);
+  bool isGpuSelectionActive(const GpuSelection *request) const;
+  void probeGpuSelection(GpuSelection *request);
+  void verifyGpuSelectionCaller(GpuSelection *request,
+                                const QVariantList &inventory);
+  void applyGpuSelection(const GpuSelection &request,
+                         const QVariantList &inventory);
+  void finishGpuSelection(RoControl::ControlResultCode code,
+                          const QString &detail);
+  bool checkAuthorization(const RoControl::DBusCaller &caller,
+                          const QString &actionId, const QString &auditAction,
                           const QString &target,
                           RoControl::ControlResult *errorOut);
-  void recordAudit(const QString &action, const QString &target,
-                   RoControl::ControlResultCode code, const QString &detail);
+  void recordAudit(const RoControl::DBusCaller &caller, const QString &action,
+                   const QString &target, RoControl::ControlResultCode code,
+                   const QString &detail);
   void emitFanState();
   void emitPowerState();
 
@@ -184,7 +220,7 @@ private:
   bool m_objectRegistered = false;
 
   CpuMonitor *m_cpu = nullptr;
-  GpuMonitor *m_gpu = nullptr;
+  QPointer<GpuMonitor> m_gpu;
   RamMonitor *m_ram = nullptr;
   DiskMonitor *m_disk = nullptr;
   NetworkMonitor *m_network = nullptr;
@@ -195,6 +231,8 @@ private:
   RoControlDBusAdaptor *m_adaptor = nullptr;
   RoControlControl1Adaptor *m_control1Adaptor = nullptr;
   RoControl::PolkitAuthorizer m_authorizer;
+  GpuSelection *m_gpuSelection = nullptr;
+  bool m_gpuInventoryPending = false;
   QSet<QString> m_busyDevices;
   QList<RoControl::AuditRecord> m_auditLog;
 };

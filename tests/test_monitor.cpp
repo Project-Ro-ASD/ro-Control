@@ -1,5 +1,6 @@
 #include <QDir>
 #include <QFile>
+#include <QSettings>
 #include <QSignalSpy>
 #include <QTemporaryDir>
 #include <QTest>
@@ -12,7 +13,18 @@
 class TestMonitor : public QObject {
   Q_OBJECT
 
+  QTemporaryDir m_settings;
+
 private slots:
+  void initTestCase() {
+    QVERIFY(m_settings.isValid());
+    QCoreApplication::setOrganizationName(
+        QStringLiteral("ro-control-monitor-test"));
+    QSettings::setDefaultFormat(QSettings::IniFormat);
+    QSettings::setPath(QSettings::IniFormat, QSettings::UserScope,
+                       m_settings.path());
+  }
+
   void testCpuConstruction() {
     CpuMonitor cpu;
     QVERIFY(cpu.running());
@@ -88,7 +100,10 @@ private slots:
 
     QTextStream stream(&script);
     stream << "#!/bin/sh\n";
-    stream << "printf 'NVIDIA GeForce RTX 4080, 61, N/A, 2048, 16384\\n'\n";
+    stream << "printf '0, NVIDIA GeForce RTX 4080, "
+              "GPU-00000000-0000-0000-0000-000000000000, 0000:01:00.0, 61, "
+              "N/A, 2048, 16384, N/A, N/A, N/A, N/A, N/A, N/A, N/A, N/A, N/A, "
+              "N/A\\n'\n";
     script.close();
     QVERIFY(QFile::setPermissions(scriptPath, QFileDevice::ReadOwner |
                                                   QFileDevice::WriteOwner |
@@ -121,8 +136,11 @@ private slots:
 
     QTextStream stream(&script);
     stream << "#!/bin/sh\n";
-    stream << "printf 'NVIDIA GeForce RTX 4090, 58, 85, 6144, 24576, 45, "
-              "215.50 W, 450.00 W, 2520 MHz, 10501 MHz\\n'\n";
+    stream << "printf '0, NVIDIA GeForce RTX 4090, "
+              "GPU-00000000-0000-0000-0000-000000000000, 0000:01:00.0, 58, 85, "
+              "6144, 24576, 45, "
+              "215.50 W, 450.00 W, 2520 MHz, 10501 MHz, N/A, N/A, N/A, N/A, "
+              "N/A\\n'\n";
     script.close();
     QVERIFY(QFile::setPermissions(scriptPath, QFileDevice::ReadOwner |
                                                   QFileDevice::WriteOwner |
@@ -171,50 +189,37 @@ private slots:
     qunsetenv("RO_CONTROL_DRM_ROOT");
   }
 
-  void testGpuTemperatureFallsBackToSensors() {
+  void testGpuTemperatureFallsBackToSingleDrmDevice() {
     QTemporaryDir tempDir;
     QVERIFY(tempDir.isValid());
-
-    const QString scriptPath =
-        tempDir.filePath(QStringLiteral("fake-sensors.sh"));
-    QFile script(scriptPath);
-    QVERIFY(script.open(QIODevice::WriteOnly | QIODevice::Text));
-
-    QTextStream stream(&script);
-    stream << "#!/bin/sh\n";
-    stream << "cat <<'EOF'\n";
-    stream << "nvidia-pci-0100\n";
-    stream << "Adapter: PCI adapter\n";
-    stream << "temp1:\n";
-    stream << "  temp1_input: 52.000\n";
-    stream << "EOF\n";
-    script.close();
-    QVERIFY(QFile::setPermissions(scriptPath, QFileDevice::ReadOwner |
-                                                  QFileDevice::WriteOwner |
-                                                  QFileDevice::ExeOwner));
-
+    const auto hwmon =
+        tempDir.filePath(QStringLiteral("card0/device/hwmon/hwmon0"));
+    QVERIFY(QDir().mkpath(hwmon));
+    QFile input(hwmon + QStringLiteral("/temp1_input"));
+    QVERIFY(input.open(QIODevice::WriteOnly));
+    QCOMPARE(input.write("52000"), 5);
+    input.close();
     qputenv("RO_CONTROL_COMMAND_NVIDIA_SMI",
             QByteArrayLiteral("/definitely/missing/nvidia-smi"));
-    qputenv("RO_CONTROL_COMMAND_SENSORS", scriptPath.toUtf8());
-    qputenv("RO_CONTROL_COMMAND_NVIDIA_SETTINGS",
-            QByteArrayLiteral("/definitely/missing/nvidia-settings"));
-    qputenv("RO_CONTROL_DRM_ROOT",
-            QByteArrayLiteral("/definitely/missing/drm-root"));
+    qputenv("RO_CONTROL_DRM_ROOT", tempDir.path().toUtf8());
+    const auto restoreProvider = qScopeGuard([] {
+      qunsetenv("RO_CONTROL_COMMAND_NVIDIA_SMI");
+      qunsetenv("RO_CONTROL_DRM_ROOT");
+    });
 
     GpuMonitor gpu;
     gpu.stop();
-    gpu.refresh();
-
-    QVERIFY(gpu.available());
     QCOMPARE(gpu.temperatureC(), 52);
+    QVERIFY(gpu.available());
     QCOMPARE(gpu.utilizationPercent(), 0);
     QCOMPARE(gpu.memoryUsedMiB(), 0);
     QCOMPARE(gpu.memoryTotalMiB(), 0);
 
-    qunsetenv("RO_CONTROL_COMMAND_NVIDIA_SMI");
-    qunsetenv("RO_CONTROL_COMMAND_SENSORS");
-    qunsetenv("RO_CONTROL_COMMAND_NVIDIA_SETTINGS");
-    qunsetenv("RO_CONTROL_DRM_ROOT");
+    // A newly enumerated device must not inherit the missing device's target.
+    QVERIFY(QDir().mkpath(tempDir.filePath(QStringLiteral("card1/device"))));
+    gpu.refresh();
+    QVERIFY(!gpu.available());
+    QCOMPARE(gpu.temperatureC(), 0);
   }
 
   void testRamConstruction() {

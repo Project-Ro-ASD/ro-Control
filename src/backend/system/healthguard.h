@@ -1,5 +1,7 @@
 #pragma once
 
+#include <QDeadlineTimer>
+
 #include <QDateTime>
 #include <QObject>
 #include <QString>
@@ -33,6 +35,7 @@ public:
   int cpuWarningThresholdC() const;
   int cpuCriticalThresholdC() const;
   bool alertActive() const;
+  bool lastAlertIsGpu() const;
   QString lastAlertTitle() const;
   QString lastAlertMessage() const;
   QString lastAlertSeverity() const;
@@ -44,7 +47,8 @@ public:
   Q_INVOKABLE void setCpuCriticalThresholdC(int tempC);
   Q_INVOKABLE void clearAlert();
 
-  Q_INVOKABLE void updateGpuTemperature(int tempC);
+  void updateGpuTemperature(int tempC,
+                            QDeadlineTimer deadline = QDeadlineTimer::Forever);
   Q_INVOKABLE void updateCpuTemperature(int tempC);
 
 signals:
@@ -66,9 +70,11 @@ private:
   int m_cpuWarningThresholdC = 85;
   int m_cpuCriticalThresholdC = 95;
 
+  QDeadlineTimer m_gpuTemperatureDeadline;
   int m_currentGpuTempC = 0;
   int m_currentCpuTempC = 0;
   bool m_alertActive = false;
+  bool m_lastAlertIsGpu = false;
   QString m_lastAlertTitle;
   QString m_lastAlertMessage;
   QString m_lastAlertSeverity = QStringLiteral("normal");

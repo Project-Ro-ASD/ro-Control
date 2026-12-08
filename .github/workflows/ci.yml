@@ -45,6 +45,7 @@ jobs:
             qt6-qtwayland-devel \
             kf6-qqc2-desktop-style \
             polkit-devel \
+            dbus-daemon \
             systemd-devel \
             clang-tools-extra \
             desktop-file-utils \
@@ -121,6 +122,7 @@ jobs:
             qt6-qtwayland-devel \
             kf6-qqc2-desktop-style \
             polkit-devel \
+            dbus-daemon \
             systemd-devel \
             desktop-file-utils \
             appstream

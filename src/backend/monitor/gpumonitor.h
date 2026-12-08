@@ -1,5 +1,6 @@
 #pragma once
 
+#include <QDeadlineTimer>
 #include <QObject>
 #include <QTimer>
 
@@ -54,6 +55,19 @@ public:
   bool available() const;
   bool running() const;
   QString gpuName() const;
+  struct ThermalSample {
+    QString deviceId;
+    QString devicePath;
+    QString pciAddress;
+    quint64 generation = 0;
+    int temperatureC = 0;
+    QDeadlineTimer deadline;
+
+    bool isValid() const {
+      return !deviceId.isEmpty() && temperatureC > 0 && !deadline.hasExpired();
+    }
+  };
+  ThermalSample thermalSample() const;
   int temperatureC() const;
   int hotspotTemperatureC() const;
   int memoryTemperatureC() const;
@@ -73,6 +87,12 @@ public:
   int gpuCount() const;
   int selectedGpuIndex() const;
   QVariantList gpuDevices() const;
+  QString gpuUuidForIndex(int index) const;
+  enum class SelectionResult { Applied, InvalidTarget, SettingsError };
+  static QVariantList
+  probeGpuDevices(const std::shared_ptr<std::atomic_bool> &cancelRequested);
+  SelectionResult selectPresentGpu(int index, const QString &expectedUuid,
+                                   const QVariantList &inventory);
   QString statusMessage() const;
   int updateInterval() const;
 
@@ -91,6 +111,8 @@ signals:
   void runningChanged();
   void gpuNameChanged();
   void temperatureCChanged();
+  void thermalSampleChanged();
+  void temperatureSampled(int temperatureC);
   void hotspotTemperatureCChanged();
   void memoryTemperatureCChanged();
   void utilizationPercentChanged();
@@ -111,14 +133,21 @@ signals:
   void updateIntervalChanged();
 
 private:
-  void processRefreshResult(const CommandRunner::Result &result);
+  struct Sample;
+  static Sample fetchSample(int index, const QString &uuid,
+                            const QString &drmDevice, QDeadlineTimer deadline);
+  void publishSample(const Sample &sample);
+  void processRefreshResult(const Sample &sample);
   void clearMetrics();
   void setAvailable(bool value);
   void setStatusMessage(const QString &value);
-  void queryGpuProcesses(bool force = false);
-  void queryGpuDevices(bool force = false);
+  static QVariantList probeGpuProcesses(const QString &uuid);
+  void queryGpuProcesses();
+  bool saveSelection(int index, const QString &uuid);
 
   QTimer m_timer;
+  QTimer m_thermalExpiry;
+  ThermalSample m_thermalSample;
   bool m_available = false;
   QString m_gpuName;
   QString m_statusMessage;
@@ -139,6 +168,11 @@ private:
   QVariantList m_gpuProcesses;
   QVariantList m_gpuDevices;
   int m_selectedGpuIndex = 0;
+  QString m_selectedGpuUuid;
+  QString m_drmDevice;
+  bool m_invalidSelectionFile = false;
+  quint64 m_generation = 0;
+  bool m_processQueryInFlight = false;
   quint64 m_refreshTickCount = 0;
   bool m_asyncRefreshInFlight = false;
 };

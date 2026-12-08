@@ -7,6 +7,8 @@
 #include <QFileInfo>
 #include <QFutureWatcher>
 #include <QRegularExpression>
+#include <QSaveFile>
+#include <QSet>
 #include <QSettings>
 #include <QtConcurrent>
 #include <algorithm>
@@ -116,18 +118,26 @@ bool readIntegerFile(const QString &path, qint64 *value) {
   return true;
 }
 
+QFileInfoList deviceHwmons(const QString &devicePath) {
+  const auto filter = QDir::Dirs | QDir::NoDotAndDotDot;
+  auto entries = QDir(devicePath + QStringLiteral("/hwmon"))
+                     .entryInfoList({QStringLiteral("hwmon*")}, filter);
+  // Some device layouts expose hwmon directories directly.
+  entries.append(
+      QDir(devicePath).entryInfoList({QStringLiteral("hwmon[0-9]*")}, filter));
+  return entries;
+}
+
 bool readFirstTemperatureFromHwmon(const QString &basePath, int *value) {
-  const QFileInfoList hwmonEntries = QDir(basePath).entryInfoList(
-      {QStringLiteral("hwmon*")}, QDir::Dirs | QDir::NoDotAndDotDot,
-      QDir::Name);
-  for (const QFileInfo &entry : hwmonEntries) {
+  for (const QFileInfo &entry : deviceHwmons(basePath)) {
     const QFileInfoList inputs =
         QDir(entry.absoluteFilePath())
             .entryInfoList({QStringLiteral("temp*_input")}, QDir::Files,
                            QDir::Name);
     for (const QFileInfo &input : inputs) {
       qint64 milliC = 0;
-      if (readIntegerFile(input.absoluteFilePath(), &milliC) && milliC > 0) {
+      if (readIntegerFile(input.absoluteFilePath(), &milliC) &&
+          milliC >= 1000 && milliC <= 150000) {
         *value = static_cast<int>(milliC / 1000);
         return true;
       }
@@ -137,402 +147,155 @@ bool readFirstTemperatureFromHwmon(const QString &basePath, int *value) {
   return false;
 }
 
-bool isGpuHwmonName(const QString &name) {
-  const QString lower = name.trimmed().toLower();
-  return lower.contains(QStringLiteral("nvidia")) ||
-         lower.contains(QStringLiteral("gpu"));
+QString singleDrmDevice() {
+  QSet<QString> devices;
+  const auto cards = QDir(drmRootPath())
+                         .entryInfoList({QStringLiteral("card*")},
+                                        QDir::Dirs | QDir::NoDotAndDotDot);
+  static const QRegularExpression cardName(QStringLiteral(R"(^card\d+$)"));
+  for (const auto &card : cards) {
+    if (cardName.match(card.fileName()).hasMatch()) {
+      const auto device =
+          QFileInfo(card.absoluteFilePath() + QStringLiteral("/device"))
+              .canonicalFilePath();
+      if (!device.isEmpty()) {
+        devices.insert(device);
+      }
+    }
+  }
+  return devices.size() == 1 ? *devices.cbegin() : QString();
 }
 
-bool readNvidiaTemperatureFromHwmonClass(int *value) {
-  static QString s_cachedGpuHwmonInput;
-  static bool s_probed = false;
-
-  if (s_probed && !s_cachedGpuHwmonInput.isEmpty()) {
-    qint64 milliC = 0;
-    if (readIntegerFile(s_cachedGpuHwmonInput, &milliC) && milliC > 0) {
-      *value = static_cast<int>(milliC / 1000);
-      return true;
-    }
-  }
-
-  if (!s_probed) {
-    s_probed = true;
-    const QFileInfoList hwmonEntries =
-        QDir(QStringLiteral("/sys/class/hwmon"))
-            .entryInfoList({QStringLiteral("hwmon*")},
-                           QDir::Dirs | QDir::NoDotAndDotDot, QDir::Name);
-    for (const QFileInfo &entry : hwmonEntries) {
-      if (!isGpuHwmonName(readFileText(entry.absoluteFilePath() +
-                                       QStringLiteral("/name")))) {
-        continue;
-      }
-
-      const QFileInfoList inputs =
-          QDir(entry.absoluteFilePath())
-              .entryInfoList({QStringLiteral("temp*_input")}, QDir::Files,
-                             QDir::Name);
-      for (const QFileInfo &input : inputs) {
-        qint64 milliC = 0;
-        if (readIntegerFile(input.absoluteFilePath(), &milliC) && milliC > 0) {
-          s_cachedGpuHwmonInput = input.absoluteFilePath();
-          *value = static_cast<int>(milliC / 1000);
-          return true;
-        }
-      }
-    }
-  }
-
-  return false;
-}
-
-bool readNvidiaTemperatureFromPciHwmon(int *value) {
-  static QString s_cachedPciInput;
-  static bool s_probed = false;
-
-  if (s_probed && !s_cachedPciInput.isEmpty()) {
-    qint64 milliC = 0;
-    if (readIntegerFile(s_cachedPciInput, &milliC) && milliC > 0) {
-      *value = static_cast<int>(milliC / 1000);
-      return true;
-    }
-  }
-
-  if (!s_probed) {
-    s_probed = true;
-    const QFileInfoList deviceEntries =
-        QDir(QStringLiteral("/sys/bus/pci/devices"))
-            .entryInfoList(QDir::Dirs | QDir::NoDotAndDotDot, QDir::Name);
-    for (const QFileInfo &deviceEntry : deviceEntries) {
-      const QString devicePath = deviceEntry.absoluteFilePath();
-      if (readFileText(devicePath + QStringLiteral("/vendor"))
-              .compare(QStringLiteral("0x10de"), Qt::CaseInsensitive) != 0) {
-        continue;
-      }
-
-      const QString deviceClass =
-          readFileText(devicePath + QStringLiteral("/class")).toLower();
-      if (!deviceClass.startsWith(QStringLiteral("0x03")) &&
-          !deviceClass.startsWith(QStringLiteral("0x02"))) {
-        continue;
-      }
-
-      const QFileInfoList hwmonEntries =
-          QDir(devicePath)
-              .entryInfoList({QStringLiteral("hwmon*")},
-                             QDir::Dirs | QDir::NoDotAndDotDot, QDir::Name);
-      for (const QFileInfo &entry : hwmonEntries) {
-        const QFileInfoList inputs =
-            QDir(entry.absoluteFilePath())
-                .entryInfoList({QStringLiteral("temp*_input")}, QDir::Files,
-                               QDir::Name);
-        for (const QFileInfo &input : inputs) {
-          qint64 milliC = 0;
-          if (readIntegerFile(input.absoluteFilePath(), &milliC) &&
-              milliC > 0) {
-            s_cachedPciInput = input.absoluteFilePath();
-            *value = static_cast<int>(milliC / 1000);
-            return true;
-          }
-        }
-      }
-    }
-  }
-
-  return false;
-}
-
-bool readTemperatureFromSensorsOutput(const QString &text, int *value) {
-  static const QRegularExpression chipHeaderPattern(
-      QStringLiteral(R"(^([^\s:][^:]+)$)"));
-  static const QRegularExpression tempInputPattern(
-      QStringLiteral(R"(\btemp\d+_input:\s*([+-]?\d+(?:\.\d+)?))"));
-
-  bool inGpuChip = false;
-  const QStringList lines = text.split(QLatin1Char('\n'));
-  for (const QString &line : lines) {
-    const QString trimmed = line.trimmed();
-    if (trimmed.isEmpty()) {
-      continue;
-    }
-
-    const auto chipMatch = chipHeaderPattern.match(line);
-    if (chipMatch.hasMatch()) {
-      inGpuChip = isGpuHwmonName(chipMatch.captured(1));
-      continue;
-    }
-
-    if (!inGpuChip) {
-      continue;
-    }
-
-    const auto tempMatch = tempInputPattern.match(trimmed);
-    if (tempMatch.hasMatch()) {
-      bool ok = false;
-      const double parsed = tempMatch.captured(1).toDouble(&ok);
-      if (ok && parsed > 0.0) {
-        *value = static_cast<int>(parsed);
-        return true;
-      }
-    }
-  }
-
-  return false;
-}
-
-bool readTemperatureFromSensorsCommand(CommandRunner &runner, int *value) {
-  CommandRunner::RunOptions options;
-  options.timeoutMs = 1500;
-  const auto result =
-      runner.run(QStringLiteral("sensors"), {QStringLiteral("-u")}, options);
-  return result.success() &&
-         readTemperatureFromSensorsOutput(result.stdout, value);
-}
-
-bool readTemperatureFromNvidiaSettings(CommandRunner &runner, int *value) {
-  CommandRunner::RunOptions options;
-  options.timeoutMs = 1500;
-  const auto result =
-      runner.run(QStringLiteral("nvidia-settings"),
-                 {QStringLiteral("-q"), QStringLiteral("[gpu:0]/GPUCoreTemp"),
-                  QStringLiteral("-t")},
-                 options);
-  if (!result.success()) {
-    return false;
-  }
-
-  const QString line =
-      result.stdout.split(QLatin1Char('\n'), Qt::SkipEmptyParts)
-          .value(0)
-          .trimmed();
-  return parseMetricInt(line, value);
-}
-
-bool readNvidiaTemperatureFallback(CommandRunner &runner, int *value) {
-  return readNvidiaTemperatureFromHwmonClass(value) ||
-         readNvidiaTemperatureFromPciHwmon(value) ||
-         readTemperatureFromSensorsCommand(runner, value) ||
-         readTemperatureFromNvidiaSettings(runner, value);
-}
-
-bool readNvidiaHotspotAndMemoryTemps(CommandRunner &runner, int *hotspotC,
-                                     int *memoryC) {
-  if (hotspotC == nullptr || memoryC == nullptr) {
-    return false;
-  }
-
-  static QString s_cachedHotspotPath;
-  static QString s_cachedMemPath;
-  static bool s_hwmonProbed = false;
-
-  if (!s_hwmonProbed) {
-    s_hwmonProbed = true;
-    const QFileInfoList hwmonEntries =
-        QDir(QStringLiteral("/sys/class/hwmon"))
-            .entryInfoList({QStringLiteral("hwmon*")},
-                           QDir::Dirs | QDir::NoDotAndDotDot, QDir::Name);
-    for (const QFileInfo &entry : hwmonEntries) {
-      const QString hwmonPath = entry.absoluteFilePath();
-      if (!isGpuHwmonName(readFileText(hwmonPath + QStringLiteral("/name")))) {
-        continue;
-      }
-
-      const QFileInfoList tempInputs = QDir(hwmonPath).entryInfoList(
-          {QStringLiteral("temp*_input")}, QDir::Files, QDir::Name);
-      for (const QFileInfo &tempFile : tempInputs) {
-        const QString baseName = tempFile.baseName();
-        const QString prefix = baseName.section(QLatin1Char('_'), 0, 0);
-        const QString label = readFileText(hwmonPath + QLatin1Char('/') +
-                                           prefix + QStringLiteral("_label"))
-                                  .toLower();
-
-        if (label.contains(QStringLiteral("junction")) ||
-            label.contains(QStringLiteral("hotspot"))) {
-          s_cachedHotspotPath = tempFile.absoluteFilePath();
-        } else if (label.contains(QStringLiteral("mem")) ||
-                   label.contains(QStringLiteral("vram"))) {
-          s_cachedMemPath = tempFile.absoluteFilePath();
-        }
-      }
-    }
-  }
-
-  if (!s_cachedHotspotPath.isEmpty()) {
-    qint64 milliC = 0;
-    if (readIntegerFile(s_cachedHotspotPath, &milliC) && milliC > 0) {
-      *hotspotC = static_cast<int>(milliC / 1000);
-    }
-  }
-  if (!s_cachedMemPath.isEmpty()) {
-    qint64 milliC = 0;
-    if (readIntegerFile(s_cachedMemPath, &milliC) && milliC > 0) {
-      *memoryC = static_cast<int>(milliC / 1000);
-    }
-  }
-
-  if (*hotspotC > 0 || *memoryC > 0) {
-    return true;
-  }
-
-  static qint64 s_lastSensorsRun = 0;
-  static bool s_sensorsSupported = true;
-  const qint64 now = QDateTime::currentMSecsSinceEpoch();
-  if (!s_sensorsSupported || (now - s_lastSensorsRun < 15000)) {
-    return false;
-  }
-  s_lastSensorsRun = now;
-
-  CommandRunner::RunOptions options;
-  options.timeoutMs = 800;
-  const auto result =
-      runner.run(QStringLiteral("sensors"), {QStringLiteral("-u")}, options);
-  if (!result.success()) {
-    s_sensorsSupported = false;
-    return false;
-  }
-
-  static const QRegularExpression chipHeaderPattern(
-      QStringLiteral(R"(^([^\s:][^:]+)$)"));
-  static const QRegularExpression junctionPattern(
-      QStringLiteral(R"(\b(?:junction|hotspot)_input:\s*([+-]?\d+(?:\.\d+)?))"),
-      QRegularExpression::CaseInsensitiveOption);
-  static const QRegularExpression memPattern(
-      QStringLiteral(R"(\b(?:mem|memory|vram)_input:\s*([+-]?\d+(?:\.\d+)?))"),
-      QRegularExpression::CaseInsensitiveOption);
-
-  bool inGpuChip = false;
-  const QStringList lines = result.stdout.split(QLatin1Char('\n'));
-  for (const QString &line : lines) {
-    const QString trimmed = line.trimmed();
-    if (trimmed.isEmpty()) {
-      continue;
-    }
-
-    const auto chipMatch = chipHeaderPattern.match(line);
-    if (chipMatch.hasMatch()) {
-      inGpuChip = isGpuHwmonName(chipMatch.captured(1));
-      continue;
-    }
-    if (!inGpuChip) {
-      continue;
-    }
-
-    auto matchJunction = junctionPattern.match(trimmed);
-    if (matchJunction.hasMatch()) {
-      bool ok = false;
-      const double val = matchJunction.captured(1).toDouble(&ok);
-      if (ok && val > 0.0) {
-        *hotspotC = static_cast<int>(val);
-      }
-    }
-
-    auto matchMem = memPattern.match(trimmed);
-    if (matchMem.hasMatch()) {
-      bool ok = false;
-      const double val = matchMem.captured(1).toDouble(&ok);
-      if (ok && val > 0.0) {
-        *memoryC = static_cast<int>(val);
-      }
-    }
-  }
-
-  return *hotspotC > 0 || *memoryC > 0;
-}
-
-bool hasNvidiaPciDevice() {
-  const QFileInfoList deviceEntries =
-      QDir(QStringLiteral("/sys/bus/pci/devices"))
-          .entryInfoList(QDir::Dirs | QDir::NoDotAndDotDot, QDir::Name);
-  for (const QFileInfo &deviceEntry : deviceEntries) {
-    if (readFileText(deviceEntry.absoluteFilePath() + QStringLiteral("/vendor"))
-            .compare(QStringLiteral("0x10de"), Qt::CaseInsensitive) == 0) {
-      return true;
-    }
-  }
-
-  return false;
-}
-
-bool readGenericLinuxGpuMetrics(int *temperatureC, int *utilizationPercent,
-                                int *memoryUsedMiB, int *memoryTotalMiB) {
-  const QFileInfoList cardEntries =
-      QDir(drmRootPath())
-          .entryInfoList({QStringLiteral("card*")},
-                         QDir::Dirs | QDir::NoDotAndDotDot, QDir::Name);
-
+bool readGenericLinuxGpuMetrics(const QString &devicePath, int *temperatureC,
+                                int *utilizationPercent, int *memoryUsedMiB,
+                                int *memoryTotalMiB) {
   bool anyMetric = false;
-  for (const QFileInfo &cardEntry : cardEntries) {
-    const QString devicePath =
-        cardEntry.absoluteFilePath() + QStringLiteral("/device");
-    if (!QFile::exists(devicePath)) {
-      continue;
-    }
-
-    int tempValue = 0;
-    if (temperatureC != nullptr &&
-        readFirstTemperatureFromHwmon(devicePath, &tempValue)) {
-      *temperatureC = tempValue;
-      anyMetric = true;
-    }
-
-    qint64 busyPercent = 0;
-    if (utilizationPercent != nullptr &&
-        readIntegerFile(devicePath + QStringLiteral("/gpu_busy_percent"),
-                        &busyPercent)) {
-      *utilizationPercent = std::clamp(static_cast<int>(busyPercent), 0, 100);
-      anyMetric = true;
-    }
-
-    qint64 usedBytes = 0;
-    qint64 totalBytes = 0;
-    const bool usedOk = readIntegerFile(
-        devicePath + QStringLiteral("/mem_info_vram_used"), &usedBytes);
-    const bool totalOk = readIntegerFile(
-        devicePath + QStringLiteral("/mem_info_vram_total"), &totalBytes);
-    if (usedOk && totalOk && totalBytes > 0) {
-      if (memoryUsedMiB != nullptr) {
-        *memoryUsedMiB =
-            std::max(0, static_cast<int>(static_cast<qint64>(usedBytes) /
-                                         (1024 * 1024)));
-      }
-      if (memoryTotalMiB != nullptr) {
-        *memoryTotalMiB =
-            std::max(0, static_cast<int>(static_cast<qint64>(totalBytes) /
-                                         (1024 * 1024)));
-      }
-      anyMetric = true;
-    }
-
-    if (anyMetric) {
-      return true;
-    }
+  int tempValue = 0;
+  if (temperatureC != nullptr &&
+      readFirstTemperatureFromHwmon(devicePath, &tempValue)) {
+    *temperatureC = tempValue;
+    anyMetric = true;
   }
 
-  return false;
+  qint64 busyPercent = 0;
+  if (utilizationPercent != nullptr &&
+      readIntegerFile(devicePath + QStringLiteral("/gpu_busy_percent"),
+                      &busyPercent)) {
+    *utilizationPercent = std::clamp(static_cast<int>(busyPercent), 0, 100);
+    anyMetric = true;
+  }
+
+  qint64 usedBytes = 0;
+  qint64 totalBytes = 0;
+  const bool usedOk = readIntegerFile(
+      devicePath + QStringLiteral("/mem_info_vram_used"), &usedBytes);
+  const bool totalOk = readIntegerFile(
+      devicePath + QStringLiteral("/mem_info_vram_total"), &totalBytes);
+  if (usedOk && totalOk && totalBytes > 0) {
+    if (memoryUsedMiB != nullptr) {
+      *memoryUsedMiB = std::max(
+          0, static_cast<int>(static_cast<qint64>(usedBytes) / (1024 * 1024)));
+    }
+    if (memoryTotalMiB != nullptr) {
+      *memoryTotalMiB = std::max(
+          0, static_cast<int>(static_cast<qint64>(totalBytes) / (1024 * 1024)));
+    }
+    anyMetric = true;
+  }
+
+  return anyMetric && singleDrmDevice() == devicePath;
 }
 
-CommandRunner::Result fetchNvidiaSmiTelemetryCsv(int gpuIndex) {
-  CommandRunner runner;
-  CommandRunner::RunOptions options;
-  options.timeoutMs = 1500;
+QString pciAddress(const QString &busId) {
+  static const QRegularExpression expression(QStringLiteral(
+      R"(\A(?:0000)?([0-9a-f]{4}:[0-9a-f]{2}:[0-9a-f]{2}\.[0-7])\z)"));
+  return expression.match(busId.toLower()).captured(1);
+}
 
-  QStringList queryArgs = {
-      QStringLiteral(
-          "--query-gpu=name,temperature.gpu,utilization.gpu,memory.used,"
-          "memory.total,fan.speed,power.draw,power.limit,"
-          "clocks.current.graphics,clocks.current.memory,"
-          "pcie.link.gen.current,pcie.link.gen.max,"
-          "pcie.link.width.current,pcie.link.width.max,"
-          "temperature.gpu.tlimit"),
-      QStringLiteral("--format=csv,noheader,nounits")};
-
-  if (gpuIndex > 0) {
-    queryArgs.prepend(QStringLiteral("--id=%1").arg(gpuIndex));
+void readAuxiliaryTemperatures(const QString &devicePath, int &hotspot,
+                               int &memory) {
+  for (const auto &hwmon : deviceHwmons(devicePath)) {
+    const auto inputs =
+        QDir(hwmon.absoluteFilePath())
+            .entryInfoList({QStringLiteral("temp*_input")}, QDir::Files);
+    for (const auto &input : inputs) {
+      const auto base = input.absoluteFilePath().chopped(6);
+      const auto label =
+          readFileText(base + QStringLiteral("_label")).toLower();
+      qint64 milliC = 0;
+      if (!readIntegerFile(input.absoluteFilePath(), &milliC) ||
+          milliC < 1000 || milliC > 150000) {
+        continue;
+      }
+      const auto celsius = static_cast<int>(milliC / 1000);
+      if (label.contains(QStringLiteral("junction")) ||
+          label.contains(QStringLiteral("hotspot"))) {
+        hotspot = qMax(hotspot, celsius);
+      } else if (label.contains(QStringLiteral("mem")) ||
+                 label.contains(QStringLiteral("vram"))) {
+        memory = qMax(memory, celsius);
+      }
+    }
   }
+}
 
-  return runner.run(QStringLiteral("nvidia-smi"), queryArgs, options);
+bool validUuid(const QString &uuid) {
+  static const QRegularExpression pattern(
+      QStringLiteral(R"(\AGPU-[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\z)"));
+  return pattern.match(uuid).hasMatch();
+}
+
+QString selectionPath() {
+  return QSettings().fileName() + QStringLiteral(".gpu-selection");
+}
+
+QVariantList parseInventory(const QString &csv, int columns) {
+  QVariantList devices;
+  QSet<int> indexes;
+  QSet<QString> uuids;
+  QSet<QString> pciAddresses;
+  const auto lines = csv.split(QLatin1Char('\n'), Qt::SkipEmptyParts);
+  for (const auto &line : lines) {
+    const auto fields = line.split(QLatin1Char(','));
+    bool ok = false;
+    const int index = fields.value(0).trimmed().toInt(&ok);
+    const auto rawUuid = fields.value(2).trimmed();
+    const auto uuid = QStringLiteral("GPU-") + rawUuid.mid(4).toLower();
+    const auto address = pciAddress(fields.value(3).trimmed());
+    if (fields.size() != columns || !ok || index < 0 ||
+        !rawUuid.startsWith(QStringLiteral("GPU-")) || !validUuid(uuid) ||
+        indexes.contains(index) || uuids.contains(uuid) || address.isEmpty() ||
+        pciAddresses.contains(address)) {
+      return {};
+    }
+    indexes.insert(index);
+    uuids.insert(uuid);
+    pciAddresses.insert(address);
+    devices.append(
+        QVariantMap{{QStringLiteral("index"), index},
+                    {QStringLiteral("name"),
+                     NvidiaDetector::cleanGpuName(fields.at(1).trimmed(),
+                                                  QStringLiteral("NVIDIA"))},
+                    {QStringLiteral("uuid"), uuid},
+                    {QStringLiteral("pciBusId"), fields.at(3).trimmed()}});
+  }
+  return devices;
 }
 
 } // namespace
+
+struct GpuMonitor::Sample {
+  QDeadlineTimer deadline;
+  QString devicePath;
+  QString pciAddress;
+  QVariantList devices;
+  QStringList fields;
+  QString uuid;
+  QString drmDevice;
+  int index = -1;
+  int hotspot = 0;
+  int memory = 0;
+};
 
 GpuMonitor::GpuMonitor(QObject *parent) : QObject(parent) {
   QSettings settings;
@@ -542,12 +305,46 @@ GpuMonitor::GpuMonitor(QObject *parent) : QObject(parent) {
     m_selectedGpuIndex = 0;
   }
 
+  QFile selection(selectionPath());
+  if (selection.exists()) {
+    if (selection.open(QIODevice::ReadOnly)) {
+      const auto fields = QString::fromLatin1(selection.read(128))
+                              .trimmed()
+                              .split(QLatin1Char(' '));
+      bool ok = false;
+      const int index = fields.value(0).toInt(&ok);
+      if (fields.size() == 2 && ok && index >= 0 && validUuid(fields.at(1)) &&
+          selection.atEnd()) {
+        m_selectedGpuIndex = index;
+        m_selectedGpuUuid = fields.at(1);
+      }
+    }
+    m_invalidSelectionFile = m_selectedGpuUuid.isEmpty();
+    if (m_invalidSelectionFile) {
+      qWarning("Could not read the saved GPU selection");
+    }
+  }
+
   m_timer.setInterval(1000);
   m_timer.setTimerType(Qt::CoarseTimer);
   connect(&m_timer, &QTimer::timeout, this, &GpuMonitor::refreshAsync);
 
+  m_thermalExpiry.setSingleShot(true);
+  m_thermalExpiry.setTimerType(Qt::PreciseTimer);
+  connect(&m_thermalExpiry, &QTimer::timeout, this, [this] {
+    clearMetrics();
+    setAvailable(false);
+    setStatusMessage(tr("GPU temperature measurement expired."));
+  });
+
   start();
   refresh();
+  if (!selection.exists() &&
+      settings.contains(QStringLiteral("gpu/selectedIndex")) &&
+      !m_selectedGpuUuid.isEmpty() &&
+      !saveSelection(m_selectedGpuIndex, m_selectedGpuUuid)) {
+    qWarning("Could not migrate GPU selection to a stable identity");
+  }
 }
 
 bool GpuMonitor::available() const { return m_available; }
@@ -558,7 +355,13 @@ QString GpuMonitor::gpuName() const {
   return NvidiaDetector::localizeGpuName(m_gpuName);
 }
 
-int GpuMonitor::temperatureC() const { return m_temperatureC; }
+GpuMonitor::ThermalSample GpuMonitor::thermalSample() const {
+  return m_thermalSample;
+}
+
+int GpuMonitor::temperatureC() const {
+  return m_thermalSample.isValid() ? m_temperatureC : 0;
+}
 
 int GpuMonitor::hotspotTemperatureC() const { return m_hotspotTemperatureC; }
 
@@ -600,28 +403,167 @@ int GpuMonitor::selectedGpuIndex() const { return m_selectedGpuIndex; }
 
 QVariantList GpuMonitor::gpuDevices() const { return m_gpuDevices; }
 
-void GpuMonitor::setSelectedGpuIndex(int index) {
-  if (index < 0 || m_selectedGpuIndex == index) {
-    return;
+namespace {
+
+QString uuidForIndex(const QVariantList &devices, int index) {
+  if (index < 0) {
+    return {};
   }
-  m_selectedGpuIndex = index;
-  QSettings settings;
-  settings.setValue(QStringLiteral("gpu/selectedIndex"), index);
-  emit selectedGpuIndexChanged();
-  // GPU selection is initiated from QML. Keep the potentially slow driver
-  // query off the UI thread.
-  refreshAsync();
+  for (const auto &device : devices) {
+    const auto entry = device.toMap();
+    const auto uuid = entry.value(QStringLiteral("uuid")).toString();
+    if (entry.value(QStringLiteral("index")).toInt() == index &&
+        !uuid.isEmpty() && uuid != QStringLiteral("N/A")) {
+      return uuid;
+    }
+  }
+  return {};
+}
+
+} // namespace
+
+QString GpuMonitor::gpuUuidForIndex(int index) const {
+  return uuidForIndex(m_gpuDevices, index);
+}
+
+GpuMonitor::SelectionResult
+GpuMonitor::selectPresentGpu(int index, const QString &expectedUuid,
+                             const QVariantList &inventory) {
+  if (expectedUuid.isEmpty() || gpuUuidForIndex(index) != expectedUuid ||
+      uuidForIndex(inventory, index) != expectedUuid) {
+    return SelectionResult::InvalidTarget;
+  }
+  if (!saveSelection(index, expectedUuid)) {
+    return SelectionResult::SettingsError;
+  }
+
+  m_invalidSelectionFile = false;
+  const bool indexChanged = m_selectedGpuIndex != index;
+  if (indexChanged || m_selectedGpuUuid != expectedUuid) {
+    ++m_generation;
+    m_selectedGpuIndex = index;
+    m_selectedGpuUuid = expectedUuid;
+    m_drmDevice.clear();
+    clearMetrics();
+    setAvailable(false);
+    setStatusMessage(tr("Waiting for the selected GPU temperature."));
+    if (indexChanged) {
+      emit selectedGpuIndexChanged();
+    }
+    refreshAsync();
+  }
+  return SelectionResult::Applied;
+}
+
+bool GpuMonitor::saveSelection(int index, const QString &uuid) {
+  const auto path = selectionPath();
+  if (!QDir().mkpath(QFileInfo(path).absolutePath())) {
+    return false;
+  }
+  // QSaveFile keeps the committed selection intact on write or rename failure.
+  QSaveFile file(path);
+  file.setDirectWriteFallback(false);
+  const auto record = QByteArray::number(index) + ' ' + uuid.toLatin1() + '\n';
+  return file.open(QIODevice::WriteOnly) &&
+         file.write(record) == record.size() && file.commit();
+}
+
+void GpuMonitor::setSelectedGpuIndex(int index) {
+  selectPresentGpu(index, gpuUuidForIndex(index), m_gpuDevices);
 }
 
 QString GpuMonitor::statusMessage() const { return m_statusMessage; }
 
 int GpuMonitor::updateInterval() const { return m_timer.interval(); }
 
+GpuMonitor::Sample GpuMonitor::fetchSample(int index, const QString &uuid,
+                                           const QString &drmDevice,
+                                           QDeadlineTimer deadline) {
+  CommandRunner runner;
+  CommandRunner::RunOptions options;
+  options.timeoutMs = 1500;
+  const auto program = QStringLiteral("nvidia-smi");
+  const auto format = QStringLiteral("--format=csv,noheader,nounits");
+  const auto thermalQuery =
+      QStringLiteral("--query-gpu=index,name,uuid,pci.bus_id,temperature.gpu");
+  auto telemetry = runner.run(
+      program,
+      {thermalQuery +
+           QStringLiteral(",utilization.gpu,memory.used,memory.total,fan.speed,"
+                          "power.draw,power.limit,clocks.current.graphics,"
+                          "clocks.current.memory,pcie.link.gen.current,"
+                          "pcie.link.gen.max,pcie.link.width.current,"
+                          "pcie.link.width.max,temperature.gpu.tlimit"),
+       format},
+      options);
+  int columns = 18;
+  if (telemetry.exitCode > 0 && drmDevice.isEmpty()) {
+    // Older providers can reject optional fields in the extended query.
+    telemetry = runner.run(program, {thermalQuery, format}, options);
+    columns = 5;
+  }
+  Sample sample;
+  sample.deadline = deadline;
+  if (telemetry.success()) {
+    sample.devices = parseInventory(telemetry.stdout, columns);
+    if (sample.devices.isEmpty() || !drmDevice.isEmpty()) {
+      return sample;
+    }
+    const auto rows =
+        telemetry.stdout.split(QLatin1Char('\n'), Qt::SkipEmptyParts);
+    for (qsizetype row = 0; row < sample.devices.size(); ++row) {
+      const auto device = sample.devices.at(row).toMap();
+      const auto candidate = device.value(QStringLiteral("uuid")).toString();
+      const int candidateIndex = device.value(QStringLiteral("index")).toInt();
+      if (uuid.isEmpty() ? candidateIndex != index : candidate != uuid) {
+        continue;
+      }
+      sample.uuid = candidate;
+      sample.index = candidateIndex;
+      sample.fields = rows.at(row).split(QLatin1Char(','));
+      sample.fields.removeAt(3);
+      sample.fields.removeAt(2);
+      sample.fields.removeAt(0);
+      if (columns == 5) {
+        sample.fields += {QStringLiteral("N/A"), QStringLiteral("N/A"),
+                          QStringLiteral("N/A")};
+      }
+      const auto address =
+          pciAddress(device.value(QStringLiteral("pciBusId")).toString());
+      const auto devicePath = QStringLiteral("/sys/bus/pci/devices/") + address;
+      sample.pciAddress = address;
+      if (readFileText(devicePath + QStringLiteral("/vendor")) ==
+          QStringLiteral("0x10de")) {
+        readAuxiliaryTemperatures(devicePath, sample.hotspot, sample.memory);
+      }
+      break;
+    }
+  } else if (uuid.isEmpty() && index == 0) {
+    // The generic Linux path is usable only when the DRM device is unambiguous.
+    const auto device = singleDrmDevice();
+    int temp = 0, util = 0, used = 0, total = 0;
+    if (!device.isEmpty() && (drmDevice.isEmpty() || drmDevice == device) &&
+        readGenericLinuxGpuMetrics(device, &temp, &util, &used, &total)) {
+      sample.drmDevice = device;
+      sample.devicePath = device;
+      readAuxiliaryTemperatures(device, sample.hotspot, sample.memory);
+      sample.fields = {QStringLiteral("GPU"), QString::number(temp),
+                       QString::number(util), QString::number(used),
+                       QString::number(total)};
+    }
+  }
+  return sample;
+}
+
 void GpuMonitor::refresh() {
-  ++m_refreshTickCount;
-  queryGpuDevices(false);
-  queryGpuProcesses(false);
-  processRefreshResult(fetchNvidiaSmiTelemetryCsv(m_selectedGpuIndex));
+  ++m_generation;
+  publishSample(fetchSample(
+      m_selectedGpuIndex, m_selectedGpuUuid, m_drmDevice,
+      QDeadlineTimer(updateInterval() * 3LL / 2, Qt::PreciseTimer)));
+  if (!m_selectedGpuUuid.isEmpty()) {
+    m_gpuProcesses = probeGpuProcesses(m_selectedGpuUuid);
+    emit gpuProcessesChanged();
+  }
 }
 
 void GpuMonitor::requestRefresh() { refreshAsync(); }
@@ -631,124 +573,70 @@ void GpuMonitor::refreshAsync() {
     return;
   }
   m_asyncRefreshInFlight = true;
-
-  const int gpuIndex = m_selectedGpuIndex;
-  auto *watcher = new QFutureWatcher<CommandRunner::Result>(this);
-  watcher->setFuture(QtConcurrent::run(
-      [gpuIndex] { return fetchNvidiaSmiTelemetryCsv(gpuIndex); }));
-
-  connect(watcher, &QFutureWatcher<CommandRunner::Result>::finished, this,
-          [this, watcher]() {
-            const CommandRunner::Result result = watcher->result();
-            m_asyncRefreshInFlight = false;
-            ++m_refreshTickCount;
-            queryGpuDevices(false);
-            queryGpuProcesses(false);
-            processRefreshResult(result);
+  const auto generation = m_generation;
+  auto *watcher = new QFutureWatcher<Sample>(this);
+  connect(watcher, &QFutureWatcher<Sample>::finished, this,
+          [this, watcher, generation] {
+            const auto sample = watcher->result();
             watcher->deleteLater();
+            m_asyncRefreshInFlight = false;
+            if (generation != m_generation) {
+              refreshAsync();
+              return;
+            }
+            publishSample(sample);
+            queryGpuProcesses();
           });
+  watcher->setFuture(QtConcurrent::run(
+      &GpuMonitor::fetchSample, m_selectedGpuIndex, m_selectedGpuUuid,
+      m_drmDevice,
+      QDeadlineTimer(updateInterval() * 3LL / 2, Qt::PreciseTimer)));
 }
 
-void GpuMonitor::processRefreshResult(const CommandRunner::Result &result) {
-  CommandRunner runner;
-
-  if (!result.success()) {
-    int nextTemp = 0;
-    int nextUtil = 0;
-    int nextUsed = 0;
-    int nextTotal = 0;
-
-    const bool hasGenericMetrics =
-        readGenericLinuxGpuMetrics(&nextTemp, &nextUtil, &nextUsed, &nextTotal);
-    const bool hasTemperatureFallback =
-        nextTemp > 0 || readNvidiaTemperatureFallback(runner, &nextTemp);
-
-    if (!hasGenericMetrics && !hasTemperatureFallback) {
-      setAvailable(false);
-      if (!hasNvidiaPciDevice()) {
-        setStatusMessage(tr("No NVIDIA GPU detected in this session."));
-      } else {
-        setStatusMessage(
-            tr("NVIDIA driver is not exposing telemetry on this system."));
-      }
-      clearMetrics();
-      return;
-    }
-
-    if (m_temperatureC != nextTemp) {
-      m_temperatureC = nextTemp;
-      emit temperatureCChanged();
-    }
-    if (m_utilizationPercent != nextUtil) {
-      m_utilizationPercent = nextUtil;
-      emit utilizationPercentChanged();
-    }
-    if (m_memoryUsedMiB != nextUsed) {
-      m_memoryUsedMiB = nextUsed;
-      emit memoryUsedMiBChanged();
-    }
-    if (m_memoryTotalMiB != nextTotal) {
-      m_memoryTotalMiB = nextTotal;
-      emit memoryTotalMiBChanged();
-    }
-
-    const int usagePercent =
-        nextTotal > 0
-            ? std::clamp(static_cast<int>((static_cast<double>(nextUsed) /
-                                           static_cast<double>(nextTotal)) *
-                                          100.0),
-                         0, 100)
-            : 0;
-    if (m_memoryUsagePercent != usagePercent) {
-      m_memoryUsagePercent = usagePercent;
-      emit memoryUsagePercentChanged();
-    }
-
-    if (m_gpuName.isEmpty()) {
-      const QString detectedName = NvidiaDetector::detectGpuNameFromProc();
-      if (!detectedName.isEmpty() && m_gpuName != detectedName) {
-        m_gpuName = detectedName;
-        emit gpuNameChanged();
-      }
-    }
-
-    int nextHotspot = 0;
-    int nextMemTemp = 0;
-    readNvidiaHotspotAndMemoryTemps(runner, &nextHotspot, &nextMemTemp);
-    if (nextTemp > 0) {
-      if (nextHotspot <= 0 || nextHotspot < nextTemp) {
-        const int loadOffset = (std::clamp(nextUtil, 0, 100) * 10) / 100;
-        nextHotspot = nextTemp + 5 + std::min(10, loadOffset);
-      }
-    }
-    if (m_hotspotTemperatureC != nextHotspot) {
-      m_hotspotTemperatureC = nextHotspot;
-      emit hotspotTemperatureCChanged();
-    }
-    if (m_memoryTemperatureC != nextMemTemp) {
-      m_memoryTemperatureC = nextMemTemp;
-      emit memoryTemperatureCChanged();
-    }
-
-    setAvailable(true);
-    setStatusMessage(
-        hasGenericMetrics
-            ? tr("GPU telemetry is being read from Linux metrics.")
-            : tr("GPU temperature is being read from system sensors."));
-    return;
+void GpuMonitor::publishSample(const Sample &sample) {
+  auto devices = sample.devices;
+  if (devices.isEmpty() && m_selectedGpuUuid.isEmpty()) {
+    devices.append(QVariantMap{
+        {QStringLiteral("index"), 0},
+        {QStringLiteral("name"), QStringLiteral("GPU")},
+        {QStringLiteral("uuid"), QStringLiteral("N/A")},
+        {QStringLiteral("pciBusId"), QStringLiteral("0000:00:00.0")}});
+  }
+  if (m_gpuDevices != devices) {
+    m_gpuDevices = devices;
+    emit gpuDevicesChanged();
   }
 
-  const QString stdoutText = result.stdout;
-  const QString firstLine = stdoutText.split('\n', Qt::SkipEmptyParts).value(0);
-  const QStringList fields = firstLine.split(',', Qt::KeepEmptyParts);
-
-  if (fields.size() < 5) {
-    setAvailable(false);
-    setStatusMessage(tr("GPU telemetry output could not be parsed."));
+  if (sample.deadline.hasExpired()) {
     clearMetrics();
+    setAvailable(false);
+    setStatusMessage(tr("GPU temperature measurement expired."));
+    return;
+  }
+  if (m_invalidSelectionFile || sample.fields.isEmpty()) {
+    clearMetrics();
+    setAvailable(false);
+    setStatusMessage(
+        tr("GPU telemetry is unavailable for the selected device."));
     return;
   }
 
+  if (!sample.uuid.isEmpty()) {
+    if (m_selectedGpuUuid.isEmpty()) {
+      m_selectedGpuUuid = sample.uuid;
+    }
+    if (m_selectedGpuIndex != sample.index) {
+      m_selectedGpuIndex = sample.index;
+      emit selectedGpuIndexChanged();
+    }
+  } else {
+    m_drmDevice = sample.drmDevice;
+  }
+  processRefreshResult(sample);
+}
+
+void GpuMonitor::processRefreshResult(const Sample &sample) {
+  const auto &fields = sample.fields;
   const QString nextName = NvidiaDetector::cleanGpuName(
       fields.at(0).trimmed(), QStringLiteral("NVIDIA"));
   int nextTemp = 0;
@@ -762,8 +650,15 @@ void GpuMonitor::processRefreshResult(const CommandRunner::Result &result) {
   int nextGraphicsClock = 0;
   int nextMemoryClock = 0;
 
-  bool tempAvailable = parseMetricInt(fields.at(1), &nextTemp);
-  const bool utilAvailable = parseMetricInt(fields.at(2), &nextUtil);
+  if (!parseMetricInt(fields.at(1), &nextTemp) || nextTemp <= 0 ||
+      nextTemp > 150) {
+    clearMetrics();
+    setAvailable(false);
+    setStatusMessage(
+        tr("GPU temperature is unavailable for the selected device."));
+    return;
+  }
+  parseMetricInt(fields.at(2), &nextUtil);
   const bool usedAvailable = parseMetricInt(fields.at(3), &nextUsed);
   const bool totalAvailable = parseMetricInt(fields.at(4), &nextTotal);
   if (fields.size() >= 6) {
@@ -810,10 +705,6 @@ void GpuMonitor::processRefreshResult(const CommandRunner::Result &result) {
     parseMetricInt(fields.at(14), &nextTlimit);
   }
 
-  if (!tempAvailable) {
-    tempAvailable = readNvidiaTemperatureFallback(runner, &nextTemp);
-  }
-
   if (nextTotal < 0 || nextUsed < 0) {
     setAvailable(false);
     clearMetrics();
@@ -828,21 +719,19 @@ void GpuMonitor::processRefreshResult(const CommandRunner::Result &result) {
                        0, 100)
           : 0;
 
-  const bool telemetryAvailable = !nextName.isEmpty() || tempAvailable ||
-                                  utilAvailable || usedAvailable ||
-                                  totalAvailable;
-  if (!telemetryAvailable) {
-    setAvailable(false);
-    setStatusMessage(
-        tr("GPU telemetry output did not contain usable metrics."));
-    clearMetrics();
-    return;
-  }
-
   if (m_gpuName != nextName) {
     m_gpuName = nextName;
     emit gpuNameChanged();
   }
+
+  // The deadline starts before the provider call, including worker queue time.
+  m_thermalSample = {sample.uuid.isEmpty() ? sample.drmDevice : sample.uuid,
+                     sample.devicePath,
+                     sample.pciAddress,
+                     m_generation,
+                     nextTemp,
+                     sample.deadline};
+  m_thermalExpiry.start(sample.deadline.remainingTime());
 
   if (m_temperatureC != nextTemp) {
     m_temperatureC = nextTemp;
@@ -874,7 +763,7 @@ void GpuMonitor::processRefreshResult(const CommandRunner::Result &result) {
     emit fanSpeedPercentChanged();
   }
 
-  if (nextTlimit > 0 && m_thermalLimitC != nextTlimit) {
+  if (m_thermalLimitC != nextTlimit) {
     m_thermalLimitC = nextTlimit;
     emit thermalLimitTemperatureCChanged();
   }
@@ -904,16 +793,11 @@ void GpuMonitor::processRefreshResult(const CommandRunner::Result &result) {
     emit pcieLinkStatusChanged();
   }
 
-  int nextHotspot = 0;
-  int nextMemTemp = 0;
-  readNvidiaHotspotAndMemoryTemps(runner, &nextHotspot, &nextMemTemp);
-
-  if (nextTemp > 0) {
-    if (nextHotspot <= 0 || nextHotspot < nextTemp) {
-      const int loadOffset = (std::clamp(nextUtil, 0, 100) * 10) / 100;
-      nextHotspot = nextTemp + 5 + std::min(10, loadOffset);
-    }
-  }
+  const int nextHotspot =
+      sample.hotspot >= nextTemp
+          ? sample.hotspot
+          : nextTemp + 5 + (std::clamp(nextUtil, 0, 100) / 10);
+  const int nextMemTemp = sample.memory;
 
   if (m_hotspotTemperatureC != nextHotspot) {
     m_hotspotTemperatureC = nextHotspot;
@@ -925,10 +809,12 @@ void GpuMonitor::processRefreshResult(const CommandRunner::Result &result) {
     emit memoryTemperatureCChanged();
   }
 
-  queryGpuProcesses();
-
   setAvailable(true);
-  setStatusMessage(tr("GPU telemetry is being read from nvidia-smi."));
+  emit thermalSampleChanged();
+  emit temperatureSampled(nextTemp);
+  setStatusMessage(m_drmDevice.isEmpty()
+                       ? tr("GPU telemetry is being read from nvidia-smi.")
+                       : tr("GPU telemetry is being read from Linux metrics."));
 }
 
 void GpuMonitor::start() {
@@ -959,6 +845,19 @@ void GpuMonitor::setUpdateInterval(int intervalMs) {
 }
 
 void GpuMonitor::clearMetrics() {
+  m_thermalExpiry.stop();
+  const bool changed = m_thermalSample.temperatureC != 0 ||
+                       m_thermalSample.generation != m_generation;
+  m_thermalSample = {m_selectedGpuUuid.isEmpty() ? m_drmDevice
+                                                 : m_selectedGpuUuid,
+                     {},
+                     {},
+                     m_generation,
+                     0,
+                     {}};
+  if (changed) {
+    emit thermalSampleChanged();
+  }
   if (!m_gpuName.isEmpty()) {
     m_gpuName.clear();
     emit gpuNameChanged();
@@ -1064,16 +963,33 @@ bool GpuMonitor::killProcess(int pid) {
                         "and permissions."));
     return false;
   }
-  queryGpuProcesses(true);
+  queryGpuProcesses();
   setStatusMessage(tr("Termination signal sent to the selected GPU process."));
   return true;
 }
 
-void GpuMonitor::queryGpuProcesses(bool force) {
-  if (!force && !m_gpuProcesses.isEmpty() && (m_refreshTickCount % 4 != 1)) {
+void GpuMonitor::queryGpuProcesses() {
+  if (m_processQueryInFlight || !m_available || m_selectedGpuUuid.isEmpty() ||
+      (++m_refreshTickCount % 4 != 1)) {
     return;
   }
+  m_processQueryInFlight = true;
+  auto *watcher = new QFutureWatcher<QVariantList>(this);
+  connect(watcher, &QFutureWatcher<QVariantList>::finished, this,
+          [this, watcher, generation = m_generation] {
+            m_processQueryInFlight = false;
+            if (generation == m_generation && m_available &&
+                m_gpuProcesses != watcher->result()) {
+              m_gpuProcesses = watcher->result();
+              emit gpuProcessesChanged();
+            }
+            watcher->deleteLater();
+          });
+  watcher->setFuture(
+      QtConcurrent::run(&GpuMonitor::probeGpuProcesses, m_selectedGpuUuid));
+}
 
+QVariantList GpuMonitor::probeGpuProcesses(const QString &uuid) {
   CommandRunner runner;
   CommandRunner::RunOptions options;
   options.timeoutMs = 1500;
@@ -1085,7 +1001,7 @@ void GpuMonitor::queryGpuProcesses(bool force) {
   // processes
   const auto smiResult =
       runner.run(QStringLiteral("nvidia-smi"),
-                 {QStringLiteral("--id=%1").arg(m_selectedGpuIndex)}, options);
+                 {QStringLiteral("--id=%1").arg(uuid)}, options);
   if (smiResult.success()) {
     // Matches: |   0   N/A  N/A   204705   G   /usr/lib64/firefox/firefox
     // 168MiB |
@@ -1137,7 +1053,7 @@ void GpuMonitor::queryGpuProcesses(bool force) {
   if (processes.isEmpty()) {
     const auto computeResult = runner.run(
         QStringLiteral("nvidia-smi"),
-        {QStringLiteral("--id=%1").arg(m_selectedGpuIndex),
+        {QStringLiteral("--id=%1").arg(uuid),
          QStringLiteral("--query-compute-apps=pid,process_name,used_memory"),
          QStringLiteral("--format=csv,noheader,nounits")},
         options);
@@ -1190,20 +1106,15 @@ void GpuMonitor::queryGpuProcesses(bool force) {
                      b.toMap().value(QStringLiteral("pid")).toInt();
             });
 
-  if (m_gpuProcesses != processes) {
-    m_gpuProcesses = processes;
-    emit gpuProcessesChanged();
-  }
+  return processes;
 }
 
-void GpuMonitor::queryGpuDevices(bool force) {
-  if (!force && !m_gpuDevices.isEmpty() && (m_refreshTickCount % 30 != 1)) {
-    return;
-  }
-
+QVariantList GpuMonitor::probeGpuDevices(
+    const std::shared_ptr<std::atomic_bool> &cancelRequested) {
   CommandRunner runner;
   CommandRunner::RunOptions options;
   options.timeoutMs = 1200;
+  options.cancelRequested = cancelRequested;
 
   const auto result =
       runner.run(QStringLiteral("nvidia-smi"),
@@ -1211,44 +1122,7 @@ void GpuMonitor::queryGpuDevices(bool force) {
                   QStringLiteral("--format=csv,noheader,nounits")},
                  options);
 
-  QVariantList devices;
-  if (result.success()) {
-    const QStringList lines =
-        result.stdout.split(QLatin1Char('\n'), Qt::SkipEmptyParts);
-    for (const QString &line : lines) {
-      const QStringList cols = line.split(QLatin1Char(','), Qt::KeepEmptyParts);
-      if (cols.size() >= 4) {
-        int idx = 0;
-        parseMetricInt(cols.at(0), &idx);
-        QString name = NvidiaDetector::cleanGpuName(cols.at(1).trimmed(),
-                                                    QStringLiteral("NVIDIA"));
-        QString uuid = cols.at(2).trimmed();
-        QString busId = cols.at(3).trimmed();
-
-        QVariantMap item;
-        item[QStringLiteral("index")] = idx;
-        item[QStringLiteral("name")] = name;
-        item[QStringLiteral("uuid")] = uuid;
-        item[QStringLiteral("pciBusId")] = busId;
-        devices.append(item);
-      }
-    }
-  }
-
-  if (devices.isEmpty()) {
-    QVariantMap defaultItem;
-    defaultItem[QStringLiteral("index")] = 0;
-    defaultItem[QStringLiteral("name")] =
-        m_gpuName.isEmpty() ? QStringLiteral("NVIDIA GPU") : m_gpuName;
-    defaultItem[QStringLiteral("uuid")] = QStringLiteral("N/A");
-    defaultItem[QStringLiteral("pciBusId")] = QStringLiteral("0000:00:00.0");
-    devices.append(defaultItem);
-  }
-
-  if (m_gpuDevices != devices) {
-    m_gpuDevices = devices;
-    emit gpuDevicesChanged();
-  }
+  return result.success() ? parseInventory(result.stdout, 4) : QVariantList{};
 }
 
 void GpuMonitor::setAvailable(bool value) {

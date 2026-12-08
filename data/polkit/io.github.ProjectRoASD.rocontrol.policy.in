@@ -41,10 +41,10 @@
     </action>
 
     <action id="io.github.ProjectRoASD.rocontrol.manage-fan">
-        <description>Change ro-Control fan mode, speed, curve, or thermal threshold</description>
-        <description xml:lang="tr">ro-Control fan modu, hızı, eğrisi veya termal eşiğini değiştir</description>
-        <message>Authentication is required to change system fan control policies</message>
-        <message xml:lang="tr">Sistem fan kontrol politikalarını değiştirmek için kimlik doğrulama gerekli</message>
+        <description>Change ro-Control fan policy or the GPU monitored for thermal control</description>
+        <description xml:lang="tr">ro-Control fan politikasını veya termal kontrol için izlenen GPU’yu değiştir</description>
+        <message>Authentication is required to change system fan control policies or the monitored GPU</message>
+        <message xml:lang="tr">Sistem fan kontrol politikalarını veya izlenen GPU’yu değiştirmek için kimlik doğrulama gerekli</message>
         <icon_name>io.github.projectroasd.rocontrol</icon_name>
         <defaults>
             <allow_any>auth_admin</allow_any>

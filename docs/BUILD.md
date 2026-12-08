@@ -11,7 +11,7 @@ This document details the build prerequisites, compilation steps, test execution
 sudo dnf install -y \
   cmake extra-cmake-modules gcc-c++ ninja-build \
   qt6-qtbase-devel qt6-qtdeclarative-devel qt6-qttools-devel qt6-qtwayland-devel \
-  kf6-qqc2-desktop-style polkit-devel systemd-rpm-macros desktop-file-utils \
+  kf6-qqc2-desktop-style polkit-devel dbus-daemon systemd-rpm-macros desktop-file-utils \
   pciutils mokutil kmod lm_sensors rpm-build
 ```
 
@@ -37,7 +37,7 @@ cmake --build build --parallel $(nproc)
 
 ## 3. Running Tests
 
-The test suite is built on **QtTest** and managed by **CTest** (12 suites covering hardware detection, fan curves, telemetry parsing, Polkit helper, D-Bus service, CLI, and AppStream metadata):
+The test suite uses **QtTest** and **CTest**. The D-Bus tests start private buses with `dbus-daemon` and use temporary policy files, fake hardware providers, and a test Polkit authority.
 
 ```bash
 ctest --test-dir build --output-on-failure --verbose
