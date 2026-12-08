@@ -24,6 +24,22 @@ constexpr auto kPolkitActionManageFan =
 constexpr auto kPolkitActionManagePower =
     "io.github.ProjectRoASD.rocontrol.manage-power";
 
+// Ordered D-Bus / service / Polkit timeout budgets (ms):
+//   Non-interactive reads:
+//     ServiceAuth (5000) < PolkitCall (5500) < ClientRead (8000)
+//   Interactive mutations & audit reads:
+//     ServiceAuth (30000) < PolkitCall (31000) < ClientInteractive (35000)
+// Keeping the service deadline strictly below Polkit lets the service cancel
+// stale Polkit prompts deterministically; keeping the client timeout strictly
+// above the service deadline prevents premature client NoReply while an
+// authorized mutation is applying or persisting atomically.
+constexpr int kNonInteractiveAuthTimeoutMs = 5000;
+constexpr int kPolkitNonInteractiveTimeoutMs = 5500;
+constexpr int kClientReadTimeoutMs = 8000;
+constexpr int kInteractiveAuthTimeoutMs = 30000;
+constexpr int kPolkitInteractiveTimeoutMs = 31000;
+constexpr int kClientInteractiveTimeoutMs = 35000;
+
 // Extensible data-access classification for Control1, legacy telemetry, and
 // future Sentinel integration boundaries.
 enum class DataAccessTier {

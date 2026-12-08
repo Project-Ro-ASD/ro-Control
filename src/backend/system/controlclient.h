@@ -69,7 +69,7 @@ private slots:
 private:
   ControlResult callStringMethod(const QString &method,
                                  const QVariantList &args = {},
-                                 int timeoutMs = 30000);
+                                 int timeoutMs = kClientInteractiveTimeoutMs);
   void setServiceAvailable(bool available);
 
   QDBusConnection m_bus;

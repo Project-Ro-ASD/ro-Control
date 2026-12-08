@@ -116,12 +116,25 @@ ControlResult ControlClient::callStringMethod(const QString &method,
   const QDBusMessage reply = m_bus.call(call, QDBus::Block, timeoutMs);
   if (reply.type() == QDBusMessage::ErrorMessage) {
     const QString errName = reply.errorName();
+    if (errName == QStringLiteral("org.freedesktop.DBus.Error.NoReply")) {
+      // A client-side timeout does not necessarily mean the daemon exited; a
+      // late-completing mutation may still finish and emit state broadcasts.
+      // Clear cached reads and re-verify bus registration so broadcasts remain
+      // active and subsequent reads reconcile with the daemon's real state.
+      invalidateReadCache();
+      refreshServiceAvailability();
+      ControlResult result;
+      result.code = ControlResultCode::ServiceUnavailable;
+      result.message =
+          QStringLiteral("ro-Control system service request timed out (%1).")
+              .arg(reply.errorMessage());
+      return result;
+    }
     if (errName ==
             QStringLiteral("org.freedesktop.DBus.Error.ServiceUnknown") ||
         errName ==
             QStringLiteral("org.freedesktop.DBus.Error.NameHasNoOwner") ||
-        errName == QStringLiteral("org.freedesktop.DBus.Error.Disconnected") ||
-        errName == QStringLiteral("org.freedesktop.DBus.Error.NoReply")) {
+        errName == QStringLiteral("org.freedesktop.DBus.Error.Disconnected")) {
       setServiceAvailable(false);
       ControlResult result;
       result.code = ControlResultCode::ServiceUnavailable;
@@ -149,12 +162,13 @@ ControlResult ControlClient::callStringMethod(const QString &method,
 }
 
 ControlResult ControlClient::getFanCapabilities(const QString &deviceId) {
-  return callCachedRead(QStringLiteral("GetFanCapabilities"), deviceId, 5000,
-                        15000);
+  return callCachedRead(QStringLiteral("GetFanCapabilities"), deviceId,
+                        kClientReadTimeoutMs, 15000);
 }
 
 ControlResult ControlClient::getFanStatus(const QString &deviceId) {
-  return callCachedRead(QStringLiteral("GetFanStatus"), deviceId, 5000, 1000);
+  return callCachedRead(QStringLiteral("GetFanStatus"), deviceId,
+                        kClientReadTimeoutMs, 1000);
 }
 
 ControlResult ControlClient::setFanMode(const QString &deviceId,
@@ -209,7 +223,8 @@ ControlResult ControlClient::resetFanToAuto(const QString &deviceId) {
 }
 
 ControlResult ControlClient::getPowerStatus(const QString &deviceId) {
-  return callCachedRead(QStringLiteral("GetPowerStatus"), deviceId, 5000, 1000);
+  return callCachedRead(QStringLiteral("GetPowerStatus"), deviceId,
+                        kClientReadTimeoutMs, 1000);
 }
 
 ControlResult ControlClient::setPowerLimit(const QString &deviceId,
@@ -239,7 +254,8 @@ ControlResult ControlClient::setClockOffsets(const QString &deviceId,
 }
 
 ControlResult ControlClient::getAuditLog(int limit) {
-  return callStringMethod(QStringLiteral("GetAuditLog"), {limit}, 30000);
+  return callStringMethod(QStringLiteral("GetAuditLog"), {limit},
+                          kClientInteractiveTimeoutMs);
 }
 
 void ControlClient::onFanStateChanged(const QString &deviceId,
