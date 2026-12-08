@@ -101,6 +101,7 @@ jobs:
         run: |
           dnf install -y \
             python3 \
+            /usr/bin/flock \
             git \
             rpm-build \
             rpmlint \

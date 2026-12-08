@@ -13,6 +13,7 @@ Source0:        https://github.com/Project-Ro-ASD/ro-Control/archive/refs/tags/v
 ExclusiveArch:  x86_64 aarch64
 
 BuildRequires:  python3
+BuildRequires:  /usr/bin/flock
 BuildRequires:  cmake
 BuildRequires:  gcc-c++
 BuildRequires:  extra-cmake-modules
@@ -39,6 +40,7 @@ Requires:       /usr/bin/pkexec
 Requires:       /usr/bin/rpm
 Requires:       pciutils
 Requires:       /usr/bin/free
+Requires:       /usr/bin/flock
 Recommends:     mokutil
 Recommends:     kmod
 Recommends:     /usr/bin/sensors
