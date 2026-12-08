@@ -1,4 +1,5 @@
 #include "polkitauthorizer.h"
+#include "controltypes.h"
 
 #include <QDBusArgument>
 #include <QDBusConnectionInterface>
@@ -165,7 +166,9 @@ void PolkitAuthorizer::authorizeAsync(
       done({.reason = QStringLiteral("D-Bus caller credentials unavailable.")});
       return;
     }
-    const int checkTimeoutMs = allowUserInteraction ? 31000 : 5000;
+    const int checkTimeoutMs = allowUserInteraction
+                                   ? kPolkitInteractiveTimeoutMs
+                                   : kPolkitNonInteractiveTimeoutMs;
     auto *check = new QDBusPendingCallWatcher(
         bus.asyncCall(authorizationCall(caller, actionId, allowUserInteraction,
                                         cancellationId),

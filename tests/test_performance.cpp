@@ -155,6 +155,20 @@ private slots:
     const QVariantList n2 = net.interfaces();
     QCOMPARE(n1, n2);
   }
+
+  void testTimeoutBudgetOrdering() {
+    // Non-interactive reads: ServiceAuth < PolkitCall < ClientRead
+    QVERIFY(RoControl::kNonInteractiveAuthTimeoutMs <
+            RoControl::kPolkitNonInteractiveTimeoutMs);
+    QVERIFY(RoControl::kPolkitNonInteractiveTimeoutMs <
+            RoControl::kClientReadTimeoutMs);
+
+    // Interactive mutations: ServiceAuth < PolkitCall < ClientInteractive
+    QVERIFY(RoControl::kInteractiveAuthTimeoutMs <
+            RoControl::kPolkitInteractiveTimeoutMs);
+    QVERIFY(RoControl::kPolkitInteractiveTimeoutMs <
+            RoControl::kClientInteractiveTimeoutMs);
+  }
 };
 
 QTEST_MAIN(TestPerformance)

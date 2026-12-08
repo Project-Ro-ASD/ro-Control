@@ -43,8 +43,9 @@ constexpr int kMaxAuditTargetLength = 128;
 constexpr int kMaxAuditDetailLength = 256;
 constexpr int kMaxPendingOperations = 32;
 constexpr int kMaxPendingPerCaller = 8;
-constexpr int kInteractiveAuthTimeoutMs = 30000;
-constexpr int kNonInteractiveAuthTimeoutMs = 5000;
+constexpr int kInteractiveAuthTimeoutMs = RoControl::kInteractiveAuthTimeoutMs;
+constexpr int kNonInteractiveAuthTimeoutMs =
+    RoControl::kNonInteractiveAuthTimeoutMs;
 
 QString sanitizeAuditField(const QString &value, int maxLen) {
   QString cleaned;
