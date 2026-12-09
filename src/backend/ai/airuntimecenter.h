@@ -331,14 +331,14 @@ class AiRuntimeCenter : public QObject {
                  snapshotChanged)
   Q_PROPERTY(QVariantMap sentinelPermissions READ sentinelPermissions NOTIFY
                  snapshotChanged)
-  Q_PROPERTY(QVariantMap sentinelBoundary READ sentinelBoundary NOTIFY
-                 snapshotChanged)
+  Q_PROPERTY(
+      QVariantMap sentinelBoundary READ sentinelBoundary NOTIFY snapshotChanged)
   Q_PROPERTY(QString overallSummary READ overallSummary NOTIFY snapshotChanged)
   Q_PROPERTY(bool multiGpu READ multiGpu NOTIFY snapshotChanged)
   Q_PROPERTY(bool hybridGraphics READ hybridGraphics NOTIFY snapshotChanged)
   Q_PROPERTY(bool busy READ busy NOTIFY busyChanged)
-  Q_PROPERTY(bool sentinelSelectionBusy READ sentinelSelectionBusy
-                 NOTIFY sentinelSelectionBusyChanged)
+  Q_PROPERTY(bool sentinelSelectionBusy READ sentinelSelectionBusy NOTIFY
+                 sentinelSelectionBusyChanged)
   Q_PROPERTY(
       bool deepProbePerformed READ deepProbePerformed NOTIFY snapshotChanged)
   Q_PROPERTY(QString lastVerifiedDisplay READ lastVerifiedDisplay NOTIFY
@@ -404,8 +404,8 @@ public:
                                               const QString &modelId,
                                               bool confirmed);
   Q_INVOKABLE void selectSentinelModelAsync(const QString &providerId,
-                                           const QString &modelId,
-                                           bool confirmed);
+                                            const QString &modelId,
+                                            bool confirmed);
   bool sentinelSelectionBusy() const { return m_sentinelSelectionBusy; }
   Q_INVOKABLE QVariantMap pullSentinelModel(const QString &modelId,
                                             bool confirmed);

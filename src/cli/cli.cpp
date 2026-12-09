@@ -1424,15 +1424,14 @@ QString renderAiStatusText(const QJsonObject &aiRuntime) {
       aiRuntime.value(QStringLiteral("sentinelConnection")).toObject();
   const auto sentinel = aiRuntime.value(QStringLiteral("sentinel")).toObject();
   out << "sentinel: installed="
-      << boolText(sentinelConn.value(QStringLiteral("installed"))
-                      .toBool(sentinel.value(QStringLiteral("installed"))
-                                  .toBool()))
+      << boolText(
+             sentinelConn.value(QStringLiteral("installed"))
+                 .toBool(sentinel.value(QStringLiteral("installed")).toBool()))
       << " state="
       << dashIfEmpty(
              sentinelConn.value(QStringLiteral("connectionState"))
-                 .toString(
-                     sentinel.value(QStringLiteral("connectionState"))
-                         .toString()))
+                 .toString(sentinel.value(QStringLiteral("connectionState"))
+                               .toString()))
       << " protocol="
       << dashIfEmpty(
              sentinelConn.value(QStringLiteral("protocolVersion")).toString())
@@ -1442,8 +1441,8 @@ QString renderAiStatusText(const QJsonObject &aiRuntime) {
       sentinelConn.value(QStringLiteral("activeModelId")).toString();
   if (!activeModel.isEmpty()) {
     out << "active_model: "
-        << dashIfEmpty(
-               sentinelConn.value(QStringLiteral("activeProviderId")).toString())
+        << dashIfEmpty(sentinelConn.value(QStringLiteral("activeProviderId"))
+                           .toString())
         << '/' << activeModel << '\n';
   }
   const auto perms =

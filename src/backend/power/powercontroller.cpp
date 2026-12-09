@@ -83,7 +83,8 @@ QString presetForSystemProfile(const QString &profile) {
 
 } // namespace
 
-PowerController::PowerController(QObject *parent, RoControl::ControlClient *client)
+PowerController::PowerController(QObject *parent,
+                                 RoControl::ControlClient *client)
     : QObject(parent), m_timer(this) {
   if (client) {
     attachControlClient(client);

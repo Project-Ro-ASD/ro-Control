@@ -1444,8 +1444,10 @@ QVariantMap GpuMonitor::hybridGraphics() const {
 }
 
 QVariantMap GpuMonitor::hardwareCompatibility() const {
-  const auto driverGeneration = RoControl::HardwareProbe::driverCacheGeneration();
-  const auto hardwareGeneration = RoControl::HardwareProbe::hardwareCacheGeneration();
+  const auto driverGeneration =
+      RoControl::HardwareProbe::driverCacheGeneration();
+  const auto hardwareGeneration =
+      RoControl::HardwareProbe::hardwareCacheGeneration();
   // This report probes kernel/package state. Telemetry bindings may read it
   // several times per sample even when device inventory remains unchanged.
   if (m_compatibilityDeadline.hasExpired() ||

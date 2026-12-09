@@ -16,18 +16,21 @@ const QStringList baseIds{
     QStringLiteral("ro-asd-beta-legacy"), QStringLiteral("ro-asd-stable")};
 const QStringList optionalIds{QStringLiteral("ro-asd-test"),
                               QStringLiteral("ro-asd-kernel-experimental")};
-const QStringList ids{
-    QStringLiteral("ro-asd-dev"), QStringLiteral("ro-asd-beta"),
-    QStringLiteral("ro-asd-beta-legacy"), QStringLiteral("ro-asd-stable"),
-    QStringLiteral("ro-asd-test"),
-    QStringLiteral("ro-asd-kernel-experimental")};
+const QStringList ids{QStringLiteral("ro-asd-dev"),
+                      QStringLiteral("ro-asd-beta"),
+                      QStringLiteral("ro-asd-beta-legacy"),
+                      QStringLiteral("ro-asd-stable"),
+                      QStringLiteral("ro-asd-test"),
+                      QStringLiteral("ro-asd-kernel-experimental")};
 
 QString classifyOrigin(const QVariantMap &values) {
   static const QRegularExpression whitespace(QStringLiteral("\\s+"));
   QString origin;
-  for (const auto &key : {QStringLiteral("metalink"), QStringLiteral("mirrorlist"),
-                          QStringLiteral("baseurl")}) {
-    const auto entries = values.value(key).toString().split(whitespace, Qt::SkipEmptyParts);
+  for (const auto &key :
+       {QStringLiteral("metalink"), QStringLiteral("mirrorlist"),
+        QStringLiteral("baseurl")}) {
+    const auto entries =
+        values.value(key).toString().split(whitespace, Qt::SkipEmptyParts);
     for (const QString &entry : entries) {
       const QUrl endpoint(entry, QUrl::StrictMode);
       const QString host = endpoint.host();

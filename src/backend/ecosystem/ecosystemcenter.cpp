@@ -256,7 +256,8 @@ struct EcosystemCenter::AttachedSnapshot {
   OemCenterSnapshot oem;
 };
 
-EcosystemCenter::AttachedSnapshot EcosystemCenter::captureAttachedSnapshot() const {
+EcosystemCenter::AttachedSnapshot
+EcosystemCenter::captureAttachedSnapshot() const {
   AttachedSnapshot attached;
   if (m_driverCenter)
     attached.driverRecommendations =
@@ -270,8 +271,9 @@ EcosystemSnapshot EcosystemCenter::evaluateSnapshot(bool forceRefresh) const {
   return evaluateSnapshot(forceRefresh, captureAttachedSnapshot());
 }
 
-EcosystemSnapshot EcosystemCenter::evaluateSnapshot(
-    bool forceRefresh, const AttachedSnapshot &attached) const {
+EcosystemSnapshot
+EcosystemCenter::evaluateSnapshot(bool forceRefresh,
+                                  const AttachedSnapshot &attached) const {
   EcosystemSnapshot snap;
   snap.capturedAtUtcMs = m_hooks.nowUtcMs ? m_hooks.nowUtcMs()
                                           : QDateTime::currentMSecsSinceEpoch();
@@ -466,7 +468,8 @@ EcosystemSnapshot EcosystemCenter::evaluateSnapshot(
               .arg(enabledRepoIds.join(QStringLiteral(", ")));
       c.capabilities.append(QStringLiteral("local_repo_config"));
       c.capabilities.append(QStringLiteral("r2_origin_packages_ro_asd_org"));
-      c.capabilities.append(QStringLiteral("kernel_experimental_channel_separated"));
+      c.capabilities.append(
+          QStringLiteral("kernel_experimental_channel_separated"));
     } else {
       c.availabilityState = QStringLiteral("installed");
       c.providerStatus = QStringLiteral("degraded");
@@ -929,9 +932,9 @@ EcosystemSnapshot EcosystemCenter::evaluateSnapshot(
     } else if (attached.oem.identity.vendorRecognized &&
                !attached.oem.packageRecommendations.isEmpty()) {
       oemToolsUnavailable = true;
-      oemSummary =
-          QStringLiteral("Optional OEM companion tools are not installed for %1.")
-              .arg(attached.oem.identity.canonicalVendorName);
+      oemSummary = QStringLiteral(
+                       "Optional OEM companion tools are not installed for %1.")
+                       .arg(attached.oem.identity.canonicalVendorName);
     }
     if (oemToolsUnavailable) {
       req.severity = QStringLiteral("info");
@@ -1103,9 +1106,9 @@ void EcosystemCenter::refreshAsync(bool forceRefresh) {
             emit busyChanged();
             emit snapshotChanged();
           });
-  watcher->setFuture(QtConcurrent::run(
-      [hooks = m_hooks, store = m_store, attached = captureAttachedSnapshot(),
-       forceRefresh]() {
+  watcher->setFuture(
+      QtConcurrent::run([hooks = m_hooks, store = m_store,
+                         attached = captureAttachedSnapshot(), forceRefresh]() {
         EcosystemCenter worker(nullptr, store);
         worker.setProbeHooks(hooks);
         return worker.evaluateSnapshot(forceRefresh, attached);

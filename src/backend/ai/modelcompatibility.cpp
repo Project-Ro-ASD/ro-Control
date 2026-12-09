@@ -94,8 +94,8 @@ ModelCompatibilityEvaluator::evaluate(const SentinelModelInfo &model,
         "GPUs; assessment uses the most free memory on one compatible GPU."));
   }
 
-  const QString engine = model.runtimeBackend.isEmpty() ? model.providerId
-                                                        : model.runtimeBackend;
+  const QString engine =
+      model.runtimeBackend.isEmpty() ? model.providerId : model.runtimeBackend;
   QSet<QString> eligibleGpuIds;
   bool cpuRuntimeReady = false;
   bool gpuMemoryUnknown = false;
@@ -136,7 +136,8 @@ ModelCompatibilityEvaluator::evaluate(const SentinelModelInfo &model,
     constexpr qint64 bytesPerMiB = 1024 * 1024;
     out.modelFileSizeMiB = 1 + (model.sizeBytes - 1) / bytesPerMiB;
     // Allow for KV cache, context window, and runtime workspace.
-    const qint64 overheadMiB = std::max<qint64>(512, (out.modelFileSizeMiB + 3) / 4);
+    const qint64 overheadMiB =
+        std::max<qint64>(512, (out.modelFileSizeMiB + 3) / 4);
     out.estimatedWorkingMemoryMiB = out.modelFileSizeMiB + overheadMiB;
   } else {
     out.compatibilityTier = QStringLiteral("unknown");
@@ -160,7 +161,8 @@ ModelCompatibilityEvaluator::evaluate(const SentinelModelInfo &model,
       return out;
     }
     if (out.modelFileSizeMiB <= out.largestSingleGpuVramMiB &&
-        cpuRuntimeReady && out.availableRamMiB >= out.estimatedWorkingMemoryMiB) {
+        cpuRuntimeReady &&
+        out.availableRamMiB >= out.estimatedWorkingMemoryMiB) {
       out.compatibilityTier = QStringLiteral("tight_gpu_or_partial_offload");
       out.recommendedExecution = QStringLiteral("partial_offload");
       out.reasons.append(
@@ -199,8 +201,9 @@ ModelCompatibilityEvaluator::evaluate(const SentinelModelInfo &model,
 
   out.compatibilityTier = QStringLiteral("unknown");
   out.recommendedExecution = QStringLiteral("unknown");
-  out.reasons.append(QStringLiteral(
-      "Fresh memory measurements and compatible runtime evidence are required to estimate fit."));
+  out.reasons.append(
+      QStringLiteral("Fresh memory measurements and compatible runtime "
+                     "evidence are required to estimate fit."));
   return out;
 }
 

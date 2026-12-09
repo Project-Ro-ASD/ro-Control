@@ -71,9 +71,11 @@ private slots:
     const QString countFile = tmp.filePath(QStringLiteral("rpm.count"));
     QFile script(mockRpm);
     QVERIFY(script.open(QIODevice::WriteOnly));
-    QVERIFY(script.write("#!/bin/sh\nprintf '1\\n' >> \"$RO_CONTROL_QA_RPM_LOG\"\nexit 1\n") > 0);
+    QVERIFY(script.write("#!/bin/sh\nprintf '1\\n' >> "
+                         "\"$RO_CONTROL_QA_RPM_LOG\"\nexit 1\n") > 0);
     script.close();
-    QVERIFY(script.setPermissions(QFileDevice::ReadOwner | QFileDevice::ExeOwner));
+    QVERIFY(
+        script.setPermissions(QFileDevice::ReadOwner | QFileDevice::ExeOwner));
     qputenv("RO_CONTROL_COMMAND_RPM", mockRpm.toUtf8());
     qputenv("RO_CONTROL_QA_RPM_LOG", countFile.toUtf8());
     const auto restore = qScopeGuard([] {

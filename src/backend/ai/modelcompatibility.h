@@ -17,10 +17,12 @@ struct ModelCompatibilityAssessment {
   QString providerId;
   QString modelId;
   QString displayName;
-  qint64 modelFileSizeMiB = -1;            // -1 when unknown
-  qint64 estimatedWorkingMemoryMiB = -1;   // Conservative file + KV/runtime estimate
-  bool overheadEstimated = true;           // Always true when KV/context unknown
-  bool exactCompatibilityGuaranteed = false; // Never true without real inference
+  qint64 modelFileSizeMiB = -1; // -1 when unknown
+  qint64 estimatedWorkingMemoryMiB =
+      -1;                        // Conservative file + KV/runtime estimate
+  bool overheadEstimated = true; // Always true when KV/context unknown
+  bool exactCompatibilityGuaranteed =
+      false; // Never true without real inference
   bool inferenceVerified = false;
   QString quantization;
 

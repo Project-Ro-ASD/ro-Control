@@ -117,7 +117,7 @@ public:
   Q_ENUM(ControlCapability)
 
   explicit FanController(QObject *parent = nullptr,
-                           RoControl::ControlClient *client = nullptr);
+                         RoControl::ControlClient *client = nullptr);
   ~FanController() override;
 
   bool supported() const;

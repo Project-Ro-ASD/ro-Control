@@ -595,7 +595,8 @@ QJsonObject AiGpuCapability::toJson() const {
       {QStringLiteral("memoryKind"), memoryKind},
       {QStringLiteral("dedicatedVramTotalMiB"), dedicatedVramTotalMiB},
       {QStringLiteral("dedicatedVramAvailableMiB"), dedicatedVramAvailableMiB},
-      {QStringLiteral("dedicatedVramAvailableKnown"), dedicatedVramAvailableKnown},
+      {QStringLiteral("dedicatedVramAvailableKnown"),
+       dedicatedVramAvailableKnown},
       {QStringLiteral("dedicatedVramKnown"), dedicatedVramKnown},
       {QStringLiteral("sharedMemoryLimitMiB"), sharedMemoryLimitMiB},
       {QStringLiteral("driver"), driver},
@@ -758,7 +759,8 @@ QJsonObject AiRuntimeSnapshot::toSentinelContractJson() const {
         {QStringLiteral("dedicatedVramTotalMiB"), gpu.dedicatedVramTotalMiB},
         {QStringLiteral("dedicatedVramAvailableMiB"),
          gpu.dedicatedVramAvailableMiB},
-        {QStringLiteral("dedicatedVramAvailableKnown"), gpu.dedicatedVramAvailableKnown},
+        {QStringLiteral("dedicatedVramAvailableKnown"),
+         gpu.dedicatedVramAvailableKnown},
         {QStringLiteral("dedicatedVramKnown"), gpu.dedicatedVramKnown},
         {QStringLiteral("driver"), gpu.driver},
         {QStringLiteral("driverVersion"), gpu.driverVersion},
@@ -1465,7 +1467,8 @@ AiRuntimeSnapshot AiRuntimeCenter::evaluateUncached(bool forceRefresh,
     cuda.vendor = QStringLiteral("NVIDIA");
     cuda.category = QStringLiteral("gpu_compute");
     for (const auto &gpu : snap.gpus) {
-      if (nvidiaGpuIds.contains(gpu.hardwareId) && !gpu.computeCapability.isEmpty())
+      if (nvidiaGpuIds.contains(gpu.hardwareId) &&
+          !gpu.computeCapability.isEmpty())
         cuda.matchingGpuIds.append(gpu.hardwareId);
     }
     cuda.driverApiVersion = cudaProbe.reportedCudaDriverApiVersion;
@@ -2382,9 +2385,9 @@ void AiRuntimeCenter::refreshAsync(bool forceRefresh, bool deepProbe) {
       ((hooks.nowUtcMs ? hooks.nowUtcMs() : defaultNowUtcMs()) -
        cachedSnap.capturedAtUtcMs) < cacheTtl;
 
-  watcher->setFuture(QtConcurrent::run(
-      [hooks, sentinelHooks, store, cachedSnap, canUseCache, forceRefresh,
-       deepProbe]() {
+  watcher->setFuture(
+      QtConcurrent::run([hooks, sentinelHooks, store, cachedSnap, canUseCache,
+                         forceRefresh, deepProbe]() {
         if (canUseCache) {
           return cachedSnap;
         }

@@ -1,12 +1,12 @@
 #include <QDateTime>
 #include <QDir>
-#include <QMutex>
 #include <QFile>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QLocalServer>
 #include <QLocalSocket>
+#include <QMutex>
 #include <QTemporaryDir>
 #include <QThread>
 #include <QtTest>
@@ -61,24 +61,25 @@ protected:
     QObject::connect(&server, &QLocalServer::newConnection, &server, [&]() {
       while (auto *sock = server.nextPendingConnection()) {
         auto buf = std::make_shared<QByteArray>();
-        QObject::connect(sock, &QLocalSocket::readyRead, sock, [this, sock, buf]() {
-          buf->append(sock->readAll());
-          while (true) {
-            const qsizetype nl = buf->indexOf('\n');
-            if (nl < 0)
-              break;
-            const QByteArray line = buf->left(nl);
-            buf->remove(0, nl + 1);
-            const QJsonObject req = QJsonDocument::fromJson(line).object();
-            if (m_handler) {
-              const QByteArray resp = m_handler(req);
-              if (!resp.isEmpty()) {
-                sock->write(resp);
-                sock->flush();
+        QObject::connect(
+            sock, &QLocalSocket::readyRead, sock, [this, sock, buf]() {
+              buf->append(sock->readAll());
+              while (true) {
+                const qsizetype nl = buf->indexOf('\n');
+                if (nl < 0)
+                  break;
+                const QByteArray line = buf->left(nl);
+                buf->remove(0, nl + 1);
+                const QJsonObject req = QJsonDocument::fromJson(line).object();
+                if (m_handler) {
+                  const QByteArray resp = m_handler(req);
+                  if (!resp.isEmpty()) {
+                    sock->write(resp);
+                    sock->flush();
+                  }
+                }
               }
-            }
-          }
-        });
+            });
         QObject::connect(sock, &QLocalSocket::disconnected, sock,
                          &QLocalSocket::deleteLater);
       }
@@ -127,7 +128,9 @@ private slots:
   void testNotInstalledAndInstalledNotRunning() {
     SentinelClient client;
     SentinelClientHooks hooks;
-    hooks.socketPath = []() { return QStringLiteral("/tmp/nonexistent-roc-sentinel.sock"); };
+    hooks.socketPath = []() {
+      return QStringLiteral("/tmp/nonexistent-roc-sentinel.sock");
+    };
     hooks.daemonBinaryInstalled = []() { return false; };
     hooks.desktopBinaryInstalled = []() { return false; };
     client.setHooks(hooks);
@@ -144,7 +147,8 @@ private slots:
     hooks.desktopBinaryInstalled = []() { return true; };
     client.setHooks(hooks);
     const auto notRunning = client.probeSnapshot();
-    QCOMPARE(notRunning.connectionState, QStringLiteral("installed_not_running"));
+    QCOMPARE(notRunning.connectionState,
+             QStringLiteral("installed_not_running"));
     QVERIFY(notRunning.installed);
     QVERIFY(notRunning.desktopAppInstalled);
     QVERIFY(!notRunning.reachable);
@@ -153,103 +157,127 @@ private slots:
   void testFullHandshakeModelsAndCommandsOverUnixSocket() {
     QTemporaryDir tmp(QStringLiteral("/tmp/roc-s-XXXXXX"));
     QVERIFY(tmp.isValid());
-    const QString sockPath = createPrivateSocketDir(tmp) + QStringLiteral("/d.sock");
+    const QString sockPath =
+        createPrivateSocketDir(tmp) + QStringLiteral("/d.sock");
 
     QMutex actionMutex;
     QString lastSelectedModel;
     QString lastPulledModel;
     std::atomic<int> attemptedPermissionQueries{0};
 
-    MockSentinelServerThread server(sockPath, [&](const QJsonObject &req) -> QByteArray {
-      const QString id = req.value(QStringLiteral("id")).toString();
-      const QString name = req.value(QStringLiteral("name")).toString();
-      const QJsonObject payload = req.value(QStringLiteral("payload")).toObject();
+    MockSentinelServerThread server(
+        sockPath, [&](const QJsonObject &req) -> QByteArray {
+          const QString id = req.value(QStringLiteral("id")).toString();
+          const QString name = req.value(QStringLiteral("name")).toString();
+          const QJsonObject payload =
+              req.value(QStringLiteral("payload")).toObject();
 
-      if (name == QStringLiteral("hello")) {
-        return makeEnvelope(
-            QStringLiteral("response"), id, name,
-            QJsonObject{
-                {QStringLiteral("major"), 1},
-                {QStringLiteral("minor"), 1},
-                {QStringLiteral("daemon_version"), QStringLiteral("1.0.0-rc.8")},
-                {QStringLiteral("capabilities"),
-                 QJsonArray{QStringLiteral("chat"), QStringLiteral("model-selection"),
-                            QStringLiteral("approval")}},
-            });
-      }
-      if (name == QStringLiteral("daemon.status")) {
-        return makeEnvelope(
-            QStringLiteral("response"), id, name,
-            QJsonObject{
-                {QStringLiteral("running"), true},
-                {QStringLiteral("daemon_version"), QStringLiteral("1.0.0-rc.8")},
-                {QStringLiteral("endpoint"), sockPath}, // Must be stripped from public JSON!
-                {QStringLiteral("uptime_ms"), 42000},
-                {QStringLiteral("active_runs"), 1},
-                {QStringLiteral("sessions"), 3},
-            });
-      }
-      if (name == QStringLiteral("model.current")) {
-        return makeEnvelope(
-            QStringLiteral("response"), id, name,
-            QJsonObject{{QStringLiteral("provider_id"), QStringLiteral("ollama")},
-                        {QStringLiteral("model_id"), QStringLiteral("qwen2.5:7b-q4_K_M")}});
-      }
-      if (name == QStringLiteral("model.list")) {
-        return makeEnvelope(
-            QStringLiteral("response"), id, name,
-            QJsonObject{
-                {QStringLiteral("models"),
-                 QJsonArray{
-                     QJsonObject{
-                         {QStringLiteral("provider_id"), QStringLiteral("ollama")},
-                         {QStringLiteral("model_id"), QStringLiteral("qwen2.5:7b-q4_K_M")},
-                         {QStringLiteral("health"), QStringLiteral("ready")},
-                         {QStringLiteral("catalog"), QStringLiteral("local")},
-                         {QStringLiteral("size_bytes"), qint64(4800) * 1024 * 1024},
-                     },
-                     QJsonObject{
-                         {QStringLiteral("provider_id"), QStringLiteral("ollama")},
-                         {QStringLiteral("model_id"), QStringLiteral("llama3.1:70b-q4_K_M")},
+          if (name == QStringLiteral("hello")) {
+            return makeEnvelope(
+                QStringLiteral("response"), id, name,
+                QJsonObject{
+                    {QStringLiteral("major"), 1},
+                    {QStringLiteral("minor"), 1},
+                    {QStringLiteral("daemon_version"),
+                     QStringLiteral("1.0.0-rc.8")},
+                    {QStringLiteral("capabilities"),
+                     QJsonArray{QStringLiteral("chat"),
+                                QStringLiteral("model-selection"),
+                                QStringLiteral("approval")}},
+                });
+          }
+          if (name == QStringLiteral("daemon.status")) {
+            return makeEnvelope(
+                QStringLiteral("response"), id, name,
+                QJsonObject{
+                    {QStringLiteral("running"), true},
+                    {QStringLiteral("daemon_version"),
+                     QStringLiteral("1.0.0-rc.8")},
+                    {QStringLiteral("endpoint"),
+                     sockPath}, // Must be stripped from public JSON!
+                    {QStringLiteral("uptime_ms"), 42000},
+                    {QStringLiteral("active_runs"), 1},
+                    {QStringLiteral("sessions"), 3},
+                });
+          }
+          if (name == QStringLiteral("model.current")) {
+            return makeEnvelope(
+                QStringLiteral("response"), id, name,
+                QJsonObject{
+                    {QStringLiteral("provider_id"), QStringLiteral("ollama")},
+                    {QStringLiteral("model_id"),
+                     QStringLiteral("qwen2.5:7b-q4_K_M")}});
+          }
+          if (name == QStringLiteral("model.list")) {
+            return makeEnvelope(
+                QStringLiteral("response"), id, name,
+                QJsonObject{{QStringLiteral("models"),
+                             QJsonArray{
+                                 QJsonObject{
+                                     {QStringLiteral("provider_id"),
+                                      QStringLiteral("ollama")},
+                                     {QStringLiteral("model_id"),
+                                      QStringLiteral("qwen2.5:7b-q4_K_M")},
+                                     {QStringLiteral("health"),
+                                      QStringLiteral("ready")},
+                                     {QStringLiteral("catalog"),
+                                      QStringLiteral("local")},
+                                     {QStringLiteral("size_bytes"),
+                                      qint64(4800) * 1024 * 1024},
+                                 },
+                                 QJsonObject{
+                                     {QStringLiteral("provider_id"),
+                                      QStringLiteral("ollama")},
+                                     {QStringLiteral("model_id"),
+                                      QStringLiteral("llama3.1:70b-q4_K_M")},
 
-                     },
-                 }}});
-      }
-      if (name == QStringLiteral("model.helper_state")) {
-        return makeEnvelope(
-            QStringLiteral("response"), id, name,
-            QJsonObject{
-                {QStringLiteral("component"), QStringLiteral("ollamaPuller")},
-                {QStringLiteral("properties"),
-                 QJsonObject{
-                     {QStringLiteral("pulling"), true},
-                     {QStringLiteral("activeModel"), QStringLiteral("mistral:7b")},
-                     {QStringLiteral("progress"), 65},
-                     {QStringLiteral("statusText"), QStringLiteral("Downloading layer")},
-                     {QStringLiteral("errorText"), QString()},
-                 }}});
-      }
-      if (name == QStringLiteral("desktop.settings_service")) {
-        ++attemptedPermissionQueries;
-      }
-      if (name == QStringLiteral("model.select")) {
-        const QMutexLocker lock(&actionMutex);
-        lastSelectedModel = payload.value(QStringLiteral("model_id")).toString();
-        return makeEnvelope(QStringLiteral("response"), id, name, payload);
-      }
-      if (name == QStringLiteral("model.helper_action")) {
-        const QMutexLocker lock(&actionMutex);
-        const auto value = payload.value(QStringLiteral("value"));
-        const bool removing = payload.value(QStringLiteral("action")) == QStringLiteral("removeModel");
-        if (!removing)
-          lastPulledModel = value.toString();
-        const bool accepted = !removing || payload.value(QStringLiteral("confirmation")) == value;
-        return makeEnvelope(QStringLiteral("response"), id, name,
-                            QJsonObject{{QStringLiteral("accepted"), accepted}});
-      }
-      return makeEnvelope(QStringLiteral("error"), id, QStringLiteral("ProtocolError"),
-                          QJsonObject{{QStringLiteral("code"), QStringLiteral("unknown-command")}});
-    });
+                                 },
+                             }}});
+          }
+          if (name == QStringLiteral("model.helper_state")) {
+            return makeEnvelope(
+                QStringLiteral("response"), id, name,
+                QJsonObject{{QStringLiteral("component"),
+                             QStringLiteral("ollamaPuller")},
+                            {QStringLiteral("properties"),
+                             QJsonObject{
+                                 {QStringLiteral("pulling"), true},
+                                 {QStringLiteral("activeModel"),
+                                  QStringLiteral("mistral:7b")},
+                                 {QStringLiteral("progress"), 65},
+                                 {QStringLiteral("statusText"),
+                                  QStringLiteral("Downloading layer")},
+                                 {QStringLiteral("errorText"), QString()},
+                             }}});
+          }
+          if (name == QStringLiteral("desktop.settings_service")) {
+            ++attemptedPermissionQueries;
+          }
+          if (name == QStringLiteral("model.select")) {
+            const QMutexLocker lock(&actionMutex);
+            lastSelectedModel =
+                payload.value(QStringLiteral("model_id")).toString();
+            return makeEnvelope(QStringLiteral("response"), id, name, payload);
+          }
+          if (name == QStringLiteral("model.helper_action")) {
+            const QMutexLocker lock(&actionMutex);
+            const auto value = payload.value(QStringLiteral("value"));
+            const bool removing = payload.value(QStringLiteral("action")) ==
+                                  QStringLiteral("removeModel");
+            if (!removing)
+              lastPulledModel = value.toString();
+            const bool accepted =
+                !removing ||
+                payload.value(QStringLiteral("confirmation")) == value;
+            return makeEnvelope(
+                QStringLiteral("response"), id, name,
+                QJsonObject{{QStringLiteral("accepted"), accepted}});
+          }
+          return makeEnvelope(QStringLiteral("error"), id,
+                              QStringLiteral("ProtocolError"),
+                              QJsonObject{{QStringLiteral("code"),
+                                           QStringLiteral("unknown-command")}});
+        });
 
     server.start();
     QVERIFY(server.waitReady());
@@ -293,8 +321,8 @@ private slots:
     QVERIFY(!jsonBytes.contains("ipcSocketPath"));
 
     // User confirmation enforcement: confirmed=false must fail closed.
-    const auto unconfirmedSelect =
-        client.selectModel(QStringLiteral("ollama"), QStringLiteral("llama3.1:70b-q4_K_M"), false);
+    const auto unconfirmedSelect = client.selectModel(
+        QStringLiteral("ollama"), QStringLiteral("llama3.1:70b-q4_K_M"), false);
     QVERIFY(!unconfirmedSelect.ok);
     QVERIFY(unconfirmedSelect.requiresConfirmation);
     {
@@ -302,8 +330,8 @@ private slots:
       QVERIFY(lastSelectedModel.isEmpty());
     }
 
-    const auto confirmedSelect =
-        client.selectModel(QStringLiteral("ollama"), QStringLiteral("llama3.1:70b-q4_K_M"), true);
+    const auto confirmedSelect = client.selectModel(
+        QStringLiteral("ollama"), QStringLiteral("llama3.1:70b-q4_K_M"), true);
     QVERIFY(confirmedSelect.ok);
     {
       const QMutexLocker lock(&actionMutex);
@@ -327,7 +355,8 @@ private slots:
       QCOMPARE(lastPulledModel, QStringLiteral("gemma2:9b"));
     }
 
-    const auto unconfirmedRemove = client.removeOllamaModel(QStringLiteral("gemma2:9b"), false);
+    const auto unconfirmedRemove =
+        client.removeOllamaModel(QStringLiteral("gemma2:9b"), false);
     QVERIFY(unconfirmedRemove.requiresConfirmation);
     QVERIFY(client.removeOllamaModel(QStringLiteral("gemma2:9b"), true).ok);
 
@@ -425,16 +454,17 @@ private slots:
   void testReadOnlyProbeStopsAfterConnectionFailureAndCanReconnect() {
     QTemporaryDir tmp(QStringLiteral("/tmp/roc-r-XXXXXX"));
     QVERIFY(tmp.isValid());
-    const QString path = createPrivateSocketDir(tmp) + QStringLiteral("/d.sock");
+    const QString path =
+        createPrivateSocketDir(tmp) + QStringLiteral("/d.sock");
     std::atomic<bool> respond{false};
     std::atomic<int> calls{0};
     MockSentinelServerThread server(path, [&](const QJsonObject &req) {
       const QString id = req.value(QStringLiteral("id")).toString();
       const QString name = req.value(QStringLiteral("name")).toString();
       if (name == QStringLiteral("hello")) {
-        return makeEnvelope(QStringLiteral("response"), id, name,
-                            {{QStringLiteral("major"), 1},
-                             {QStringLiteral("minor"), 1}});
+        return makeEnvelope(
+            QStringLiteral("response"), id, name,
+            {{QStringLiteral("major"), 1}, {QStringLiteral("minor"), 1}});
       }
       ++calls;
       if (!respond.load())
@@ -453,14 +483,16 @@ private slots:
     QCOMPARE(failed.errorCode, QStringLiteral("read-timeout"));
     QCOMPARE(calls.load(), 1);
     respond = true;
-    QCOMPARE(client.probeSnapshot().connectionState, QStringLiteral("capabilities_available"));
+    QCOMPARE(client.probeSnapshot().connectionState,
+             QStringLiteral("capabilities_available"));
     QCOMPARE(calls.load(), 5);
   }
 
   void testMutationRejectsIncompatibleHelloAndDoesNotRetryUnknownOutcome() {
     QTemporaryDir tmp(QStringLiteral("/tmp/roc-m-XXXXXX"));
     QVERIFY(tmp.isValid());
-    const QString path = createPrivateSocketDir(tmp) + QStringLiteral("/d.sock");
+    const QString path =
+        createPrivateSocketDir(tmp) + QStringLiteral("/d.sock");
     std::atomic<int> helloMajor{2};
     std::atomic<int> mutationCalls{0};
     MockSentinelServerThread server(path, [&](const QJsonObject &req) {
@@ -472,8 +504,8 @@ private slots:
                              {QStringLiteral("minor"), 1}});
       }
       ++mutationCalls;
-      return makeEnvelope(QStringLiteral("response"), QStringLiteral("other-id"),
-                          name, {});
+      return makeEnvelope(QStringLiteral("response"),
+                          QStringLiteral("other-id"), name, {});
     });
     server.start();
     QVERIFY(server.waitReady());
@@ -485,7 +517,8 @@ private slots:
     client.setTimeoutMs(150);
     client.setMaxRetries(3);
     const auto select = [&]() {
-      return client.selectModel(QStringLiteral("ollama"), QStringLiteral("test"), true);
+      return client.selectModel(QStringLiteral("ollama"),
+                                QStringLiteral("test"), true);
     };
     QCOMPARE(select().errorCode, QStringLiteral("incompatible-hello"));
     QCOMPARE(mutationCalls.load(), 0);
@@ -501,19 +534,21 @@ private slots:
   void testAsyncSelectionIgnoresDuplicateAndSurvivesCenterDestruction() {
     QTemporaryDir tmp(QStringLiteral("/tmp/roc-a-XXXXXX"));
     QVERIFY(tmp.isValid());
-    const QString path = createPrivateSocketDir(tmp) + QStringLiteral("/d.sock");
+    const QString path =
+        createPrivateSocketDir(tmp) + QStringLiteral("/d.sock");
     std::atomic<int> mutations{0};
     MockSentinelServerThread server(path, [&](const QJsonObject &req) {
       const QString id = req.value(QStringLiteral("id")).toString();
       const QString name = req.value(QStringLiteral("name")).toString();
       if (name == QStringLiteral("hello")) {
-        return makeEnvelope(QStringLiteral("response"), id, name,
-                            {{QStringLiteral("major"), 1},
-                             {QStringLiteral("minor"), 1}});
+        return makeEnvelope(
+            QStringLiteral("response"), id, name,
+            {{QStringLiteral("major"), 1}, {QStringLiteral("minor"), 1}});
       }
       ++mutations;
-      return makeEnvelope(QStringLiteral("error"), id, QStringLiteral("ProtocolError"),
-                          {{QStringLiteral("code"), QStringLiteral("permission-denied")}});
+      return makeEnvelope(
+          QStringLiteral("error"), id, QStringLiteral("ProtocolError"),
+          {{QStringLiteral("code"), QStringLiteral("permission-denied")}});
     });
     server.start();
     QVERIFY(server.waitReady());
@@ -522,17 +557,25 @@ private slots:
     SentinelClientHooks hooks;
     hooks.socketPath = [path]() { return path; };
     center->setSentinelClientHooks(hooks);
-    QSignalSpy finished(center.get(), &AiRuntimeCenter::sentinelSelectionFinished);
-    center->selectSentinelModelAsync(QStringLiteral("ollama"), QStringLiteral("model-a"), true);
+    QSignalSpy finished(center.get(),
+                        &AiRuntimeCenter::sentinelSelectionFinished);
+    center->selectSentinelModelAsync(QStringLiteral("ollama"),
+                                     QStringLiteral("model-a"), true);
     QVERIFY(center->sentinelSelectionBusy());
-    center->selectSentinelModelAsync(QStringLiteral("ollama"), QStringLiteral("model-b"), true);
+    center->selectSentinelModelAsync(QStringLiteral("ollama"),
+                                     QStringLiteral("model-b"), true);
     QTRY_COMPARE(finished.size(), 1);
     QVERIFY(!center->sentinelSelectionBusy());
     QCOMPARE(mutations.load(), 1);
-    QCOMPARE(finished.first().first().toMap().value(QStringLiteral("errorCode")).toString(),
+    QCOMPARE(finished.first()
+                 .first()
+                 .toMap()
+                 .value(QStringLiteral("errorCode"))
+                 .toString(),
              QStringLiteral("permission-denied"));
 
-    center->selectSentinelModelAsync(QStringLiteral("ollama"), QStringLiteral("model-a"), true);
+    center->selectSentinelModelAsync(QStringLiteral("ollama"),
+                                     QStringLiteral("model-a"), true);
     center.reset();
     QTRY_COMPARE(mutations.load(), 2);
   }
@@ -578,7 +621,8 @@ private slots:
     cpu.sentinelEngines = cuda.sentinelEngines;
     hw.runtimes = {cuda, cpu};
 
-    // Case 1: 4 GiB model -> est working memory ~5120 MiB -> fits single 7800 MiB GPU
+    // Case 1: 4 GiB model -> est working memory ~5120 MiB -> fits single 7800
+    // MiB GPU
     SentinelModelInfo mSmall;
     mSmall.providerId = QStringLiteral("ollama");
     mSmall.modelId = QStringLiteral("qwen2.5:7b-q4_K_M");
@@ -593,7 +637,8 @@ private slots:
     QCOMPARE(rSmall.largestSingleGpuVramMiB, 7800);
 
     // Case 2: 10 GiB model -> MUST NOT fit GPU even though 2x8GiB=16GiB total!
-    // Falls back to CPU RAM (10240 + 2560 = 12800 MiB <= 16384 MiB available RAM).
+    // Falls back to CPU RAM (10240 + 2560 = 12800 MiB <= 16384 MiB available
+    // RAM).
     SentinelModelInfo mMedium;
     mMedium.providerId = QStringLiteral("ollama");
     mMedium.modelId = QStringLiteral("llama3:13b-q4_K_M");
@@ -622,16 +667,19 @@ private slots:
     hw.memory.measuredAtUtcMs -= 60000;
     hw.gpus[0].dedicatedVramAvailableMiB = 7800;
     hw.gpus[0].measuredAtUtcMs -= 60000;
-    QCOMPARE(ModelCompatibilityEvaluator::evaluate(mSmall, hw).compatibilityTier,
-             QStringLiteral("unknown"));
+    QCOMPARE(
+        ModelCompatibilityEvaluator::evaluate(mSmall, hw).compatibilityTier,
+        QStringLiteral("unknown"));
 
     hw.gpus[0].measuredAtUtcMs = QDateTime::currentMSecsSinceEpoch();
     hw.gpus[0].dedicatedVramAvailableKnown = false;
-    QCOMPARE(ModelCompatibilityEvaluator::evaluate(mSmall, hw).compatibilityTier,
-             QStringLiteral("unknown"));
+    QCOMPARE(
+        ModelCompatibilityEvaluator::evaluate(mSmall, hw).compatibilityTier,
+        QStringLiteral("unknown"));
 
     mHuge.sizeBytes = std::numeric_limits<qint64>::max();
-    QVERIFY(ModelCompatibilityEvaluator::evaluate(mHuge, hw).modelFileSizeMiB > 0);
+    QVERIFY(ModelCompatibilityEvaluator::evaluate(mHuge, hw).modelFileSizeMiB >
+            0);
 
     // Case 4: Unknown model size -> unknown
     SentinelModelInfo mUnknown;
@@ -653,22 +701,26 @@ private slots:
         "gpgcheck=1\n"
         "repo_gpgcheck=1\n"
         "sslverify=1\n"
-        "mirrorlist=https://packages.ro-asd.org/channels/fedora/44/stable/x86_64.txt\n\n"
+        "mirrorlist=https://packages.ro-asd.org/channels/fedora/44/stable/"
+        "x86_64.txt\n\n"
         "[ro-asd-kernel-experimental]\n"
         "enabled=0\n"
         "gpgcheck=1\n"
         "repo_gpgcheck=1\n"
         "sslverify=1\n"
-        "mirrorlist=https://packages.ro-asd.org/channels/fedora/44/kernel-experimental/x86_64.txt\n\n"
+        "mirrorlist=https://packages.ro-asd.org/channels/fedora/44/"
+        "kernel-experimental/x86_64.txt\n\n"
         "[ro-asd-test]\n"
         "enabled=0\n"
         "gpgcheck=1\n"
         "repo_gpgcheck=1\n"
         "sslverify=1\n"
-        "mirrorlist=https://test-packages.ro-asd.org/channels/fedora/44/test/x86_64.txt\n\n"
+        "mirrorlist=https://test-packages.ro-asd.org/channels/fedora/44/test/"
+        "x86_64.txt\n\n"
         "[ro-asd-dev]\n"
         "gpgcheck=1\n"
-        "mirrorlist=https://packages.ro-asd.org.invalid/channels/fedora/44/dev/aarch64.txt\n\n"
+        "mirrorlist=https://packages.ro-asd.org.invalid/channels/fedora/44/dev/"
+        "aarch64.txt\n\n"
         "[ro-asd-beta]\n"
         "mirrorlist=https://invalid.example/packages.ro-asd.org/beta\n\n"
         "[ro-asd-beta-legacy]\n"
@@ -707,9 +759,13 @@ private slots:
              QStringLiteral("custom_or_unknown"));
     QCOMPARE(dev.value(QStringLiteral("packageGpgCheck")).toString(),
              QStringLiteral("enabled"));
-    QCOMPARE(findRepo(QStringLiteral("ro-asd-beta")).value(QStringLiteral("canonicalOrigin")).toString(),
+    QCOMPARE(findRepo(QStringLiteral("ro-asd-beta"))
+                 .value(QStringLiteral("canonicalOrigin"))
+                 .toString(),
              QStringLiteral("custom_or_unknown"));
-    QCOMPARE(findRepo(QStringLiteral("ro-asd-beta-legacy")).value(QStringLiteral("canonicalOrigin")).toString(),
+    QCOMPARE(findRepo(QStringLiteral("ro-asd-beta-legacy"))
+                 .value(QStringLiteral("canonicalOrigin"))
+                 .toString(),
              QStringLiteral("legacy_repo_ro_asd_org"));
   }
 };
