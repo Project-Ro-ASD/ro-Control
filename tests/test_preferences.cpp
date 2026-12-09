@@ -49,6 +49,8 @@ void TestPreferences::testUiPreferencesDefaults() {
   QCOMPARE(preferences.showAdvancedInfo(), true);
   QCOMPARE(preferences.availableThemeModes().size(), 3);
   QCOMPARE(preferences.selectedThemeMode(), QStringLiteral("system"));
+  QVERIFY(!preferences.sidebarCompact());
+  QVERIFY(!preferences.reducedMotion());
 }
 
 void TestPreferences::testUiPreferencesPersistChanges() {
@@ -59,6 +61,8 @@ void TestPreferences::testUiPreferencesPersistChanges() {
 
   preferences.setThemeMode(QStringLiteral("dark"));
   preferences.setShowAdvancedInfo(false);
+  preferences.setSidebarCompact(true);
+  preferences.setReducedMotion(true);
   preferences.setMonitorRefreshInterval(1750);
   preferences.setChartWindowSeconds(300);
   preferences.setChartMetricMask(257);
@@ -71,6 +75,8 @@ void TestPreferences::testUiPreferencesPersistChanges() {
   UiPreferencesManager reloadedPreferences;
   QCOMPARE(reloadedPreferences.selectedThemeMode(), QStringLiteral("dark"));
   QCOMPARE(reloadedPreferences.showAdvancedInfo(), false);
+  QVERIFY(reloadedPreferences.sidebarCompact());
+  QVERIFY(reloadedPreferences.reducedMotion());
   QCOMPARE(reloadedPreferences.monitorRefreshInterval(), 1750);
   QCOMPARE(reloadedPreferences.chartWindowSeconds(), 300);
   QCOMPARE(reloadedPreferences.chartMetricMask(), 257);
@@ -79,6 +85,8 @@ void TestPreferences::testUiPreferencesPersistChanges() {
   reloadedPreferences.resetToDefaults();
   UiPreferencesManager reset;
   QCOMPARE(reset.monitorRefreshInterval(), 1000);
+  QVERIFY(!reset.sidebarCompact());
+  QVERIFY(!reset.reducedMotion());
   QCOMPARE(reset.chartWindowSeconds(), 60);
   QCOMPARE(reset.chartMetricMask(), 31);
   QCOMPARE(reset.processSortMode(), 0);

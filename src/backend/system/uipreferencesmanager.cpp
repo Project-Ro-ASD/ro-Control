@@ -76,6 +76,10 @@ UiPreferencesManager::UiPreferencesManager(QObject *parent) : QObject(parent) {
   m_processListLimit =
       settings.value(QStringLiteral("ui/processListLimit"), m_processListLimit)
           .toInt();
+  m_sidebarCompact =
+      settings.value(QStringLiteral("ui/sidebarCompact"), false).toBool();
+  m_reducedMotion =
+      settings.value(QStringLiteral("ui/reducedMotion"), false).toBool();
   const int window = settings.value("ui/chartWindowSeconds", 60).toInt();
   if (window == 30 || window == 60 || window == 300)
     m_chartWindowSeconds = window;
@@ -220,7 +224,25 @@ void UiPreferencesManager::setProcessUserFilter(const QString &value) {
   emit monitoringPreferencesChanged();
 }
 
+void UiPreferencesManager::setSidebarCompact(bool compact) {
+  if (m_sidebarCompact == compact)
+    return;
+  m_sidebarCompact = compact;
+  persistValue(QStringLiteral("ui/sidebarCompact"), compact);
+  emit sidebarCompactChanged();
+}
+
+void UiPreferencesManager::setReducedMotion(bool reduced) {
+  if (m_reducedMotion == reduced)
+    return;
+  m_reducedMotion = reduced;
+  persistValue(QStringLiteral("ui/reducedMotion"), reduced);
+  emit reducedMotionChanged();
+}
+
 void UiPreferencesManager::resetToDefaults() {
+  setSidebarCompact(false);
+  setReducedMotion(false);
   setThemeMode(QStringLiteral("system"));
   setShowAdvancedInfo(true);
   setMonitorRefreshInterval(1000);

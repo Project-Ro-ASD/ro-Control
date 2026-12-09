@@ -17,6 +17,10 @@ class UiPreferencesManager : public QObject {
   Q_PROPERTY(QVariantList availableThemeModes READ availableThemeModes CONSTANT)
   Q_PROPERTY(bool showAdvancedInfo READ showAdvancedInfo WRITE
                  setShowAdvancedInfo NOTIFY showAdvancedInfoChanged)
+  Q_PROPERTY(bool sidebarCompact READ sidebarCompact WRITE setSidebarCompact
+                 NOTIFY sidebarCompactChanged)
+  Q_PROPERTY(bool reducedMotion READ reducedMotion WRITE setReducedMotion NOTIFY
+                 reducedMotionChanged)
   Q_PROPERTY(int monitorRefreshInterval READ monitorRefreshInterval WRITE
                  setMonitorRefreshInterval NOTIFY monitorRefreshIntervalChanged)
   Q_PROPERTY(int processRefreshInterval READ processRefreshInterval WRITE
@@ -50,6 +54,10 @@ public:
   QVariantList availableThemeModes() const;
 
   bool showAdvancedInfo() const;
+  bool sidebarCompact() const { return m_sidebarCompact; }
+  bool reducedMotion() const { return m_reducedMotion; }
+  void setSidebarCompact(bool compact);
+  void setReducedMotion(bool reduced);
 
   int monitorRefreshInterval() const;
   int processRefreshInterval() const;
@@ -66,6 +74,8 @@ signals:
   void monitoringPreferencesChanged();
   void themeModeChanged();
   void showAdvancedInfoChanged();
+  void sidebarCompactChanged();
+  void reducedMotionChanged();
   void monitorRefreshIntervalChanged();
   void processRefreshIntervalChanged();
   void processListLimitChanged();
@@ -79,6 +89,8 @@ private:
   QString m_themeMode = QStringLiteral("light");
   bool m_systemDarkMode = false;
   bool m_showAdvancedInfo = true;
+  bool m_sidebarCompact = false;
+  bool m_reducedMotion = false;
   int m_monitorRefreshInterval = 1000;
   int m_processRefreshInterval = 2000;
   int m_chartWindowSeconds = 60;
