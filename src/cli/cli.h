@@ -98,6 +98,8 @@ struct DiagnosticsSnapshot {
   int gpuMemoryUsedMiB = 0;
   int gpuMemoryTotalMiB = 0;
   QJsonArray gpuTelemetryProviders;
+  QJsonObject hybridGraphics;
+  QJsonObject hardwareCompatibility;
   int gpuMemoryUsagePercent = 0;
   int gpuFanSpeedPercent = 0;
   int gpuCount = 1;

@@ -11,6 +11,7 @@ Item {
     Style.Theme { id: fallbackTheme; darkMode: page.darkMode }
 
     property var cpuMonitor: null
+    property var gpuMonitor: null
     property var ramMonitor: null
     property var diskMonitor: null
     property var networkMonitor: null
@@ -101,6 +102,36 @@ Item {
         if (page.cpuMonitor.temperatureC > 0)
             return qsTr("%1 °C • Open monitor").arg(page.cpuMonitor.temperatureC);
         return qsTr("Live CPU usage • Open monitor");
+    }
+
+    function gpuValueText() {
+        if (!page.gpuMonitor)
+            return "—";
+        const devices = Array.from(page.gpuMonitor.monitoringDevices || []);
+        const hybrid = page.gpuMonitor.hybridGraphics || {};
+        const count = hybrid.gpuCount || devices.length || (page.gpuMonitor.available ? 1 : 0);
+        if (count <= 0)
+            return "—";
+        if (hybrid.isHybrid)
+            return qsTr("Hybrid (%1)").arg(count);
+        return count > 1 ? qsTr("%1 GPUs").arg(count) : qsTr("1 GPU");
+    }
+
+    function gpuSubtitleText() {
+        if (!page.gpuMonitor)
+            return qsTr("Provider unavailable");
+        const hybrid = page.gpuMonitor.hybridGraphics || {};
+        const compat = page.gpuMonitor.hardwareCompatibility || {};
+        const parts = [];
+        if (hybrid.isHybrid)
+            parts.push(qsTr("%1 iGPU + %2 dGPU").arg(hybrid.integratedCount || 0).arg(hybrid.discreteCount || 0));
+        else if (page.gpuMonitor.gpuName)
+            parts.push(page.gpuMonitor.gpuName);
+        if (compat.overallStatus)
+            parts.push(qsTr("Compat: %1").arg(compat.overallStatus));
+        if (parts.length === 0)
+            return qsTr("Inspect detected GPUs • Open monitor");
+        return parts.join(" • ") + " • " + qsTr("Open monitor");
     }
 
     function ramValueText() {
@@ -345,6 +376,23 @@ Item {
                         accentColor: page.cpuMonitor && page.cpuMonitor.available
                                      ? (page.cpuMonitor.usagePercent > 85 ? page.dangerColor : page.accentColor)
                                      : page.softTextColor
+                        onActivated: page.openMonitorRequested()
+                    }
+
+                    ClickableOverviewCard {
+                        objectName: "overviewGpuCard"
+                        Layout.fillWidth: true
+                        title: qsTr("Graphics (GPU)")
+                        value: page.gpuValueText()
+                        subtitle: page.gpuSubtitleText()
+                        accentColor: {
+                            const compat = page.gpuMonitor ? (page.gpuMonitor.hardwareCompatibility || {}) : {};
+                            if (compat.overallStatus === "supported")
+                                return page.successColor;
+                            if (compat.overallStatus === "limited")
+                                return page.warningColor;
+                            return page.gpuMonitor && page.gpuMonitor.available ? page.accentColor : page.softTextColor;
+                        }
                         onActivated: page.openMonitorRequested()
                     }
 

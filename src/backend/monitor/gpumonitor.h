@@ -14,6 +14,10 @@ class GpuMonitor : public QObject {
   Q_PROPERTY(QVariantList monitoringDevices READ monitoringDevices NOTIFY
                  metricsChanged)
   Q_PROPERTY(QVariantMap metrics READ metrics NOTIFY metricsChanged)
+  Q_PROPERTY(
+      QVariantMap hybridGraphics READ hybridGraphics NOTIFY metricsChanged)
+  Q_PROPERTY(QVariantMap hardwareCompatibility READ hardwareCompatibility NOTIFY
+                 metricsChanged)
   Q_PROPERTY(bool monitoringActive READ monitoringActive WRITE
                  setMonitoringActive NOTIFY monitoringActiveChanged)
   Q_PROPERTY(QString monitoredGpuId READ monitoredGpuId WRITE setMonitoredGpuId
@@ -115,6 +119,8 @@ public:
   Q_INVOKABLE void stop();
   QVariantList monitoringDevices() const { return m_monitoringDevices; }
   Q_INVOKABLE QVariantMap monitoringMetrics(const QString &gpuId) const;
+  QVariantMap hybridGraphics() const;
+  QVariantMap hardwareCompatibility() const;
   bool monitoringActive() const { return m_monitoringActive; }
   Q_INVOKABLE void setMonitoringActive(bool active);
   QString monitoredGpuId() const { return m_monitoredGpuId; }

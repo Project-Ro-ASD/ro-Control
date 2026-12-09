@@ -247,6 +247,11 @@ private slots:
     snapshot.gpuMemoryTotalMiB = 4096;
     snapshot.gpuTelemetryProviders.append(QJsonObject{
         {"providerId", "amd.amdgpu"}, {"hardwareId", "pci:0000:01:00.0"}});
+    snapshot.hybridGraphics = QJsonObject{{"topology", "hybrid_igpu_dgpu"},
+                                          {"isHybrid", true},
+                                          {"renderOffloadStatus", "supported"}};
+    snapshot.hardwareCompatibility = QJsonObject{
+        {"overallStatus", "limited"}, {"secureBootState", "enabled"}};
 
     const QJsonObject object = RoControlCli::renderStatusJsonObject(snapshot);
     QCOMPARE(object.value(QStringLiteral("command")).toString(),
@@ -259,6 +264,10 @@ private slots:
     QCOMPARE(diagnostics.value("gpuMemoryTotalMiB").toInt(), 4096);
     QCOMPARE(object.value("gpuTelemetryProviders").toArray(),
              snapshot.gpuTelemetryProviders);
+    QCOMPARE(diagnostics.value("hybridGraphics").toObject(),
+             snapshot.hybridGraphics);
+    QCOMPARE(diagnostics.value("hardwareCompatibility").toObject(),
+             snapshot.hardwareCompatibility);
   }
 
   void testFanStatusCliCommand() {

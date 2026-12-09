@@ -645,6 +645,10 @@ CliExecutionResult executeCliCommand(const ParsedCommand &command,
     const auto gpus = gpuMonitor.gpuDevices();
     const auto allProviders =
         RoControl::ProviderRegistry::describeAllGpuProviders(&gpuMonitor);
+    const auto hybrid =
+        RoControl::ProviderRegistry::analyzeHybridGraphics(&gpuMonitor);
+    const auto compat =
+        RoControl::ProviderRegistry::evaluateHardwareCompatibility(&gpuMonitor);
     if (command.action == RoControlCli::CommandAction::PrintGpusJson) {
       QJsonObject obj;
       QJsonArray arr;
@@ -662,6 +666,8 @@ CliExecutionResult executeCliCommand(const ParsedCommand &command,
                  gpuMonitor.selectedGpuIndex());
       obj.insert(QStringLiteral("devices"), arr);
       obj.insert(QStringLiteral("inventory"), invArr);
+      obj.insert(QStringLiteral("hybridGraphics"), hybrid.toJson());
+      obj.insert(QStringLiteral("compatibility"), compat.toJson());
       result.stdoutText =
           QString::fromUtf8(QJsonDocument(obj).toJson(QJsonDocument::Indented));
     } else {
@@ -685,7 +691,12 @@ CliExecutionResult executeCliCommand(const ParsedCommand &command,
                 .arg(m.value(QStringLiteral("uuid")).toString());
       }
       if (!allProviders.isEmpty()) {
-        result.stdoutText += QStringLiteral("\nGPU Providers:\n");
+        result.stdoutText +=
+            QStringLiteral("\nHybrid Topology: %1 (session: %2, offload: %3)\n")
+                .arg(hybrid.topology, hybrid.sessionType,
+                     hybrid.renderOffloadStatus);
+        result.stdoutText += QStringLiteral("Compatibility: %1 — %2\n")
+                                 .arg(compat.overallStatus, compat.summary);
         for (const auto &p : allProviders) {
           result.stdoutText +=
               QStringLiteral("  - %1 [%2] driver=%3 provider=%4 power=%5 "

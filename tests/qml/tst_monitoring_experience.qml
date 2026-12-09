@@ -201,5 +201,6 @@ TestCase {
         compare(page.gpuClassLabel("integrated"), "Integrated");
         compare(page.gpuClassLabel("discrete"), "Discrete");
         compare(page.gpuClassLabel("virtual"), "Virtual");
+        compare(page.compatibilityStatusLabel("limited"), "Limited");
     }
 }

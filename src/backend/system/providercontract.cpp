@@ -4,6 +4,7 @@
 #include "monitor/cpumonitor.h"
 #include "monitor/gpumonitor.h"
 #include "power/powercontroller.h"
+#include "sessionutil.h"
 
 #include <QSet>
 
@@ -186,6 +187,83 @@ QJsonObject ProviderDescriptor::toJson() const {
   obj.insert(QStringLiteral("mutatingCapabilities"), writeArr);
   obj.insert(QStringLiteral("supportedFeatures"), supportedArr);
   obj.insert(QStringLiteral("unsupportedFeatures"), unsupportedArr);
+  return obj;
+}
+
+QJsonObject GraphicsOperatingOption::toJson() const {
+  QJsonObject obj;
+  obj.insert(QStringLiteral("id"), id);
+  obj.insert(QStringLiteral("label"), label);
+  obj.insert(QStringLiteral("status"), status);
+  obj.insert(QStringLiteral("active"), active);
+  obj.insert(QStringLiteral("switchable"), switchable);
+  if (!reason.isEmpty()) {
+    obj.insert(QStringLiteral("reason"), reason);
+  }
+  return obj;
+}
+
+QJsonObject HybridGraphicsInfo::toJson() const {
+  QJsonObject obj;
+  obj.insert(QStringLiteral("topology"), topology);
+  obj.insert(QStringLiteral("isHybrid"), isHybrid);
+  obj.insert(QStringLiteral("gpuCount"), gpuCount);
+  obj.insert(QStringLiteral("integratedCount"), integratedCount);
+  obj.insert(QStringLiteral("discreteCount"), discreteCount);
+  obj.insert(QStringLiteral("virtualCount"), virtualCount);
+  obj.insert(QStringLiteral("sessionType"), sessionType);
+  obj.insert(QStringLiteral("sessionNotes"), sessionNotes);
+  if (!bootGpuHardwareId.isEmpty()) {
+    obj.insert(QStringLiteral("bootGpuHardwareId"), bootGpuHardwareId);
+  }
+  obj.insert(QStringLiteral("activeRenderGpu"), activeRenderGpu);
+  obj.insert(QStringLiteral("muxSwitchState"), muxSwitchState);
+  obj.insert(QStringLiteral("renderOffloadStatus"), renderOffloadStatus);
+  if (!renderOffloadReason.isEmpty()) {
+    obj.insert(QStringLiteral("renderOffloadReason"), renderOffloadReason);
+  }
+  QJsonArray runtimeArr;
+  for (const auto &state : gpuRuntimeStates) {
+    runtimeArr.append(QJsonObject::fromVariantMap(state.toMap()));
+  }
+  obj.insert(QStringLiteral("gpuRuntimeStates"), runtimeArr);
+  QJsonArray optArr;
+  for (const auto &opt : operatingOptions) {
+    optArr.append(opt.toJson());
+  }
+  obj.insert(QStringLiteral("operatingOptions"), optArr);
+  obj.insert(QStringLiteral("knownFacts"),
+             QJsonArray::fromStringList(knownFacts));
+  obj.insert(QStringLiteral("unknownAspects"),
+             QJsonArray::fromStringList(unknownAspects));
+  return obj;
+}
+
+QJsonObject HardwareCompatibilityItem::toJson() const {
+  QJsonObject obj;
+  obj.insert(QStringLiteral("id"), id);
+  obj.insert(QStringLiteral("category"), category);
+  obj.insert(QStringLiteral("status"), status);
+  obj.insert(QStringLiteral("summary"), summary);
+  obj.insert(QStringLiteral("reasons"), QJsonArray::fromStringList(reasons));
+  return obj;
+}
+
+QJsonObject HardwareCompatibilityReport::toJson() const {
+  QJsonObject obj;
+  obj.insert(QStringLiteral("schemaVersion"), schemaVersion);
+  obj.insert(QStringLiteral("overallStatus"), overallStatus);
+  obj.insert(QStringLiteral("summary"), summary);
+  QJsonArray checkArr;
+  for (const auto &check : checks) {
+    checkArr.append(check.toJson());
+  }
+  obj.insert(QStringLiteral("checks"), checkArr);
+  obj.insert(QStringLiteral("missingProviders"),
+             QJsonArray::fromStringList(missingProviders));
+  obj.insert(QStringLiteral("platform"), platform);
+  obj.insert(QStringLiteral("roKernel"), roKernel);
+  obj.insert(QStringLiteral("secureBootState"), secureBootState);
   return obj;
 }
 
@@ -429,6 +507,568 @@ QList<ProviderDescriptor> describeAllGpuProviders(const GpuMonitor *gpu) {
   return out;
 }
 
+HybridGraphicsInfo analyzeHybridGraphics(const GpuMonitor *gpu) {
+  HybridGraphicsInfo info;
+  const auto gpus = describeAllGpuProviders(gpu);
+  info.gpuCount = static_cast<int>(gpus.size());
+
+  const QString envSession =
+      qEnvironmentVariable("XDG_SESSION_TYPE").trimmed().toLower();
+  if (envSession == QStringLiteral("wayland") ||
+      envSession == QStringLiteral("x11") ||
+      envSession == QStringLiteral("tty")) {
+    info.sessionType = envSession;
+  } else {
+    const QString rawSession =
+        SessionUtil::detectSessionType().trimmed().toLower();
+    if (rawSession == QStringLiteral("wayland") ||
+        rawSession == QStringLiteral("x11") ||
+        rawSession == QStringLiteral("tty")) {
+      info.sessionType = rawSession;
+    } else if (!qEnvironmentVariable("WAYLAND_DISPLAY").trimmed().isEmpty()) {
+      info.sessionType = QStringLiteral("wayland");
+    } else if (!qEnvironmentVariable("DISPLAY").trimmed().isEmpty()) {
+      info.sessionType = QStringLiteral("x11");
+    } else {
+      info.sessionType = QStringLiteral("unknown");
+    }
+  }
+
+  if (info.sessionType == QStringLiteral("wayland")) {
+    info.sessionNotes = QStringLiteral(
+        "Wayland session: compositor manages primary scanout; per-application "
+        "render offload uses DRI_PRIME or NVIDIA PRIME offload environment "
+        "variables.");
+  } else if (info.sessionType == QStringLiteral("x11")) {
+    info.sessionNotes = QStringLiteral(
+        "X11 session: display server manages XRandR/PRIME providers; render "
+        "offload depends on active X11 driver configuration.");
+  } else {
+    info.sessionNotes = QStringLiteral(
+        "Display session type is unknown or non-graphical; compositor render "
+        "routing cannot be verified.");
+  }
+
+  bool hasIntegratedDriver = false;
+  bool hasDiscreteDriver = false;
+  bool hasNvidiaDiscrete = false;
+  bool hasDrmDiscrete = false;
+  bool anyRuntimePmAuto = false;
+  bool anySuspended = false;
+
+  for (const auto &g : gpus) {
+    const QString cls =
+        g.gpuClass.isEmpty() ? QStringLiteral("unknown") : g.gpuClass;
+    if (cls == QStringLiteral("integrated")) {
+      ++info.integratedCount;
+      if (!g.driver.isEmpty())
+        hasIntegratedDriver = true;
+    } else if (cls == QStringLiteral("discrete")) {
+      ++info.discreteCount;
+      if (!g.driver.isEmpty()) {
+        hasDiscreteDriver = true;
+        if (g.driver == QStringLiteral("nvidia"))
+          hasNvidiaDiscrete = true;
+        else
+          hasDrmDiscrete = true;
+      }
+    } else if (cls == QStringLiteral("virtual")) {
+      ++info.virtualCount;
+    }
+
+    if (g.bootVgaKnown && g.bootVga && info.bootGpuHardwareId.isEmpty()) {
+      info.bootGpuHardwareId = g.hardwareId;
+    }
+
+    QString activity = QStringLiteral("unknown");
+    if (g.runtimePowerStatus == QStringLiteral("suspended")) {
+      activity = QStringLiteral("suspended");
+      anySuspended = true;
+      anyRuntimePmAuto = true;
+    } else if (g.runtimePowerStatus == QStringLiteral("active")) {
+      if (g.measurementValid) {
+        if (g.metrics.contains(QStringLiteral("utilizationPercent"))) {
+          activity =
+              g.metrics.value(QStringLiteral("utilizationPercent")).toDouble() >
+                      0.0
+                  ? QStringLiteral("active")
+                  : QStringLiteral("idle");
+        } else if (g.metrics.contains(
+                       QStringLiteral("graphicsActivePercent"))) {
+          activity = g.metrics.value(QStringLiteral("graphicsActivePercent"))
+                                 .toDouble() > 0.0
+                         ? QStringLiteral("active")
+                         : QStringLiteral("idle");
+        } else {
+          activity = QStringLiteral("active");
+        }
+      } else {
+        activity = QStringLiteral("active");
+      }
+    }
+
+    QVariantMap state;
+    state.insert(QStringLiteral("hardwareId"), g.hardwareId);
+    state.insert(QStringLiteral("model"), g.model);
+    state.insert(QStringLiteral("vendor"), g.vendor);
+    state.insert(QStringLiteral("gpuClass"), cls);
+    state.insert(QStringLiteral("driver"), g.driver);
+    state.insert(QStringLiteral("providerId"), g.providerId);
+    state.insert(QStringLiteral("runtimePowerStatus"),
+                 g.runtimePowerStatus.isEmpty() ? QStringLiteral("unknown")
+                                                : g.runtimePowerStatus);
+    state.insert(QStringLiteral("activityState"), activity);
+    state.insert(QStringLiteral("bootVgaKnown"), g.bootVgaKnown);
+    if (g.bootVgaKnown) {
+      state.insert(QStringLiteral("bootVga"), g.bootVga);
+    }
+    info.gpuRuntimeStates.append(state);
+  }
+
+  for (const auto &hw : HardwareProbe::queryAllGpuIdentities()) {
+    if (hw.runtimePowerControl == QStringLiteral("auto")) {
+      anyRuntimePmAuto = true;
+    }
+  }
+
+  info.isHybrid = info.integratedCount > 0 && info.discreteCount > 0;
+  if (info.gpuCount == 0) {
+    info.topology = QStringLiteral("none");
+  } else if (info.isHybrid) {
+    info.topology = QStringLiteral("hybrid_igpu_dgpu");
+  } else if (info.discreteCount > 1) {
+    info.topology = QStringLiteral("multi_discrete");
+  } else if (info.gpuCount == 1 && info.integratedCount == 1) {
+    info.topology = QStringLiteral("single_integrated");
+  } else if (info.gpuCount == 1 && info.discreteCount == 1) {
+    info.topology = QStringLiteral("single_discrete");
+  } else if (info.gpuCount == 1 && info.virtualCount == 1) {
+    info.topology = QStringLiteral("single_virtual");
+  } else {
+    info.topology = QStringLiteral("multi_gpu_other");
+  }
+
+  // Never infer active desktop render GPU from boot_vga alone, and never infer
+  // a hardware MUX switch from the mere presence of multiple GPUs.
+  info.activeRenderGpu = QStringLiteral("unknown");
+  info.muxSwitchState = QStringLiteral("unknown");
+
+  if (info.isHybrid) {
+    info.knownFacts.append(
+        QStringLiteral("Detected hybrid graphics topology (%1 integrated, %2 "
+                       "discrete).")
+            .arg(info.integratedCount)
+            .arg(info.discreteCount));
+    if (hasIntegratedDriver && hasDiscreteDriver) {
+      info.renderOffloadStatus = QStringLiteral("supported");
+      if (hasNvidiaDiscrete) {
+        info.renderOffloadReason = QStringLiteral(
+            "Both integrated and NVIDIA drivers are bound; PRIME render "
+            "offload is available.");
+      } else if (hasDrmDiscrete) {
+        info.renderOffloadReason = QStringLiteral(
+            "Both integrated and discrete DRM drivers are bound; DRI_PRIME "
+            "render offload is available.");
+      } else {
+        info.renderOffloadReason =
+            QStringLiteral("Integrated and discrete GPU drivers are bound.");
+      }
+      info.knownFacts.append(info.renderOffloadReason);
+    } else {
+      info.renderOffloadStatus = QStringLiteral("limited");
+      info.renderOffloadReason = QStringLiteral(
+          "One or more GPUs lack an active kernel graphics driver; render "
+          "offload cannot be confirmed.");
+    }
+  } else if (info.gpuCount > 1) {
+    info.renderOffloadStatus = hasDiscreteDriver ? QStringLiteral("limited")
+                                                 : QStringLiteral("unknown");
+    info.renderOffloadReason = QStringLiteral(
+        "Multiple GPUs detected without an integrated+discrete hybrid pair.");
+  } else {
+    info.renderOffloadStatus = QStringLiteral("unsupported");
+    info.renderOffloadReason =
+        QStringLiteral("Render offload requires multiple GPUs.");
+  }
+
+  if (!info.bootGpuHardwareId.isEmpty()) {
+    info.knownFacts.append(
+        QStringLiteral("Firmware boot VGA device reported as %1 (informational "
+                       "only; not assumed to be the active desktop render "
+                       "GPU).")
+            .arg(info.bootGpuHardwareId));
+  }
+  info.unknownAspects.append(QStringLiteral(
+      "Active desktop compositor render GPU is not verified from boot_vga "
+      "alone."));
+  info.unknownAspects.append(QStringLiteral(
+      "Hardware MUX switch capability cannot be inferred from GPU presence "
+      "alone."));
+
+  // Read-only operating options (Görev D: switchable is always false without a
+  // verified, user-approved vendor control provider).
+  const QString readOnlyNote = QStringLiteral(
+      "Read-only detection; mode switching is not enabled without a verified "
+      "control provider.");
+
+  info.operatingOptions.append(
+      {QStringLiteral("integrated"), QStringLiteral("Integrated GPU"),
+       info.integratedCount > 0
+           ? (hasIntegratedDriver ? QStringLiteral("supported")
+                                  : QStringLiteral("limited"))
+           : QStringLiteral("unsupported"),
+       info.topology == QStringLiteral("single_integrated"), false,
+       info.integratedCount > 0
+           ? readOnlyNote
+           : QStringLiteral("No integrated GPU detected.")});
+
+  info.operatingOptions.append(
+      {QStringLiteral("discrete"), QStringLiteral("Discrete GPU"),
+       info.discreteCount > 0 ? (hasDiscreteDriver ? QStringLiteral("supported")
+                                                   : QStringLiteral("limited"))
+                              : QStringLiteral("unsupported"),
+       info.topology == QStringLiteral("single_discrete") ||
+           info.topology == QStringLiteral("multi_discrete"),
+       false,
+       info.discreteCount > 0 ? readOnlyNote
+                              : QStringLiteral("No discrete GPU detected.")});
+
+  info.operatingOptions.append(
+      {QStringLiteral("hybrid"), QStringLiteral("Hybrid Graphics"),
+       info.isHybrid ? (hasIntegratedDriver && hasDiscreteDriver
+                            ? QStringLiteral("supported")
+                            : QStringLiteral("limited"))
+                     : QStringLiteral("unsupported"),
+       info.isHybrid && hasIntegratedDriver && hasDiscreteDriver, false,
+       info.isHybrid ? readOnlyNote
+                     : QStringLiteral(
+                           "Requires both an integrated and a discrete GPU.")});
+
+  info.operatingOptions.append(
+      {QStringLiteral("render_offload"), QStringLiteral("Render Offload"),
+       info.renderOffloadStatus,
+       info.isHybrid && info.renderOffloadStatus == QStringLiteral("supported"),
+       false, info.renderOffloadReason});
+
+  info.operatingOptions.append(
+      {QStringLiteral("runtime_pm"), QStringLiteral("Runtime Power Management"),
+       anyRuntimePmAuto ? QStringLiteral("supported")
+                        : QStringLiteral("unknown"),
+       anySuspended || anyRuntimePmAuto, false,
+       anyRuntimePmAuto
+           ? QStringLiteral(
+                 "Kernel runtime PM is active (control=auto); suspended GPUs "
+                 "are not woken for passive monitoring.")
+           : QStringLiteral(
+                 "Kernel runtime power management state could not be "
+                 "confirmed.")});
+
+  return info;
+}
+
+HardwareCompatibilityReport
+evaluateHardwareCompatibility(const GpuMonitor *gpu, const CpuMonitor *cpu,
+                              const FanController *fan,
+                              const PowerController *power) {
+  HardwareCompatibilityReport report;
+  const auto platform = HardwareProbe::queryPlatformInfo();
+  const auto gpus = describeAllGpuProviders(gpu);
+  const auto hybrid = analyzeHybridGraphics(gpu);
+  report.platform = platform.toJson();
+  report.secureBootState = HardwareProbe::querySecureBootState();
+
+  QJsonObject roKernelObj;
+  roKernelObj.insert(QStringLiteral("isRoKernel"), platform.isRoKernel);
+  roKernelObj.insert(QStringLiteral("kernelRelease"), platform.kernelRelease);
+  report.roKernel = roKernelObj;
+
+  // 1. GPU & driver match
+  {
+    HardwareCompatibilityItem item;
+    item.id = QStringLiteral("gpu_driver_match");
+    item.category = QStringLiteral("graphics");
+    if (gpus.isEmpty()) {
+      item.status = QStringLiteral("unavailable");
+      item.summary = QStringLiteral("No GPU adapters detected.");
+      item.reasons.append(
+          QStringLiteral("Neither PCI nor DRM display adapters were found."));
+    } else {
+      int boundCount = 0;
+      int missingDriverCount = 0;
+      int nouveauCount = 0;
+      for (const auto &g : gpus) {
+        if (g.driver.isEmpty()) {
+          ++missingDriverCount;
+          item.reasons.append(
+              QStringLiteral("%1 (%2) has no bound kernel driver.")
+                  .arg(g.model.isEmpty() ? g.hardwareId : g.model,
+                       g.hardwareId));
+        } else {
+          ++boundCount;
+          if (g.driver == QStringLiteral("nouveau")) {
+            ++nouveauCount;
+            item.reasons.append(
+                QStringLiteral("%1 is using nouveau; telemetry and control "
+                               "capabilities are limited.")
+                    .arg(g.model.isEmpty() ? g.hardwareId : g.model));
+          }
+        }
+      }
+      if (missingDriverCount == 0 && nouveauCount == 0) {
+        item.status = QStringLiteral("supported");
+        item.summary =
+            QStringLiteral("All %1 detected GPU(s) have active kernel drivers.")
+                .arg(boundCount);
+      } else if (boundCount > 0) {
+        item.status = QStringLiteral("limited");
+        item.summary =
+            QStringLiteral("Some GPUs have missing or limited kernel drivers.");
+      } else {
+        item.status = QStringLiteral("unavailable");
+        item.summary = QStringLiteral("No GPU has an active kernel driver.");
+      }
+    }
+    report.checks.append(item);
+  }
+
+  // 2. Kernel & modules + RO-Kernel metadata
+  {
+    HardwareCompatibilityItem item;
+    item.id = QStringLiteral("kernel_modules");
+    item.category = QStringLiteral("kernel");
+    if (platform.kernelRelease.isEmpty()) {
+      item.status = QStringLiteral("unknown");
+      item.summary = QStringLiteral("Kernel release could not be determined.");
+    } else {
+      item.status = QStringLiteral("supported");
+      item.summary = platform.isRoKernel
+                         ? QStringLiteral("RO-Kernel detected (%1).")
+                               .arg(platform.kernelRelease)
+                         : QStringLiteral("Standard Linux kernel (%1).")
+                               .arg(platform.kernelRelease);
+      QSet<QString> checkedModules;
+      for (const auto &g : gpus) {
+        if (!g.kernelModule.isEmpty() &&
+            !checkedModules.contains(g.kernelModule)) {
+          checkedModules.insert(g.kernelModule);
+          const bool loaded =
+              HardwareProbe::isKernelModuleLoaded(g.kernelModule);
+          if (!loaded) {
+            item.status = QStringLiteral("limited");
+            item.reasons.append(
+                QStringLiteral("Kernel module '%1' is not listed in "
+                               "/proc/modules.")
+                    .arg(g.kernelModule));
+          }
+        }
+      }
+    }
+    report.checks.append(item);
+  }
+
+  // 3. Secure Boot
+  {
+    HardwareCompatibilityItem item;
+    item.id = QStringLiteral("secure_boot");
+    item.category = QStringLiteral("security");
+    if (report.secureBootState == QStringLiteral("disabled")) {
+      item.status = QStringLiteral("supported");
+      item.summary = QStringLiteral("Secure Boot is disabled.");
+    } else if (report.secureBootState == QStringLiteral("enabled")) {
+      item.status = QStringLiteral("limited");
+      item.summary = QStringLiteral("Secure Boot is enabled.");
+      item.reasons.append(QStringLiteral(
+          "Out-of-tree kernel modules (such as akmod-nvidia) require MOK "
+          "signing when Secure Boot is enabled."));
+    } else {
+      item.status = QStringLiteral("unknown");
+      item.summary = QStringLiteral("Secure Boot state could not be read.");
+    }
+    report.checks.append(item);
+  }
+
+  // 4. Platform (distro & arch)
+  {
+    HardwareCompatibilityItem item;
+    item.id = QStringLiteral("platform");
+    item.category = QStringLiteral("platform");
+    if (platform.distroId.isEmpty() && platform.architecture.isEmpty()) {
+      item.status = QStringLiteral("unknown");
+      item.summary = QStringLiteral("Platform metadata unavailable.");
+    } else {
+      const bool fedora = platform.distroId.compare(QStringLiteral("fedora"),
+                                                    Qt::CaseInsensitive) == 0;
+      item.status =
+          fedora ? QStringLiteral("supported") : QStringLiteral("limited");
+      item.summary = QStringLiteral("%1 (%2)").arg(
+          platform.osPrettyName.isEmpty() ? platform.distroId
+                                          : platform.osPrettyName,
+          platform.architecture);
+      if (!fedora) {
+        item.reasons.append(QStringLiteral(
+            "Primary target distribution is Fedora; non-Fedora systems use "
+            "generic Linux providers where available."));
+      }
+    }
+    report.checks.append(item);
+  }
+
+  // 5. Telemetry providers
+  {
+    HardwareCompatibilityItem item;
+    item.id = QStringLiteral("telemetry_providers");
+    item.category = QStringLiteral("telemetry");
+    int readyCount = 0;
+    int suspendedCount = 0;
+    int degradedOrUnavailable = 0;
+    for (const auto &g : gpus) {
+      if (g.availabilityState == QStringLiteral("suspended")) {
+        ++suspendedCount;
+      } else if (g.status == ProviderStatus::Ready) {
+        ++readyCount;
+      } else {
+        ++degradedOrUnavailable;
+        const QString label = QStringLiteral("%1 (%2)").arg(
+            g.providerId.isEmpty() ? QStringLiteral("unknown") : g.providerId,
+            g.hardwareId);
+        report.missingProviders.append(label);
+        if (!g.errorMessage.isEmpty()) {
+          item.reasons.append(
+              QStringLiteral("%1: %2").arg(label, g.errorMessage));
+        }
+      }
+    }
+    if (gpus.isEmpty()) {
+      item.status = QStringLiteral("unavailable");
+      item.summary = QStringLiteral("No GPU telemetry providers active.");
+    } else if (degradedOrUnavailable == 0) {
+      item.status = QStringLiteral("supported");
+      item.summary =
+          suspendedCount > 0
+              ? QStringLiteral(
+                    "%1 active, %2 runtime-suspended GPU provider(s).")
+                    .arg(readyCount)
+                    .arg(suspendedCount)
+              : QStringLiteral("All %1 GPU telemetry provider(s) ready.")
+                    .arg(readyCount);
+    } else if (readyCount > 0 || suspendedCount > 0) {
+      item.status = QStringLiteral("limited");
+      item.summary =
+          QStringLiteral(
+              "Partial GPU telemetry coverage (%1 ready, %2 suspended, %3 "
+              "degraded/unavailable).")
+              .arg(readyCount)
+              .arg(suspendedCount)
+              .arg(degradedOrUnavailable);
+    } else {
+      item.status = QStringLiteral("unavailable");
+      item.summary = QStringLiteral("GPU telemetry providers are unavailable.");
+    }
+    if (cpu && !cpu->available()) {
+      report.missingProviders.append(QStringLiteral("linux.procfs (cpu:host)"));
+      item.reasons.append(QStringLiteral("CPU telemetry monitor is inactive."));
+    }
+    report.checks.append(item);
+  }
+
+  // 6. Control capabilities (fan & power)
+  {
+    HardwareCompatibilityItem item;
+    item.id = QStringLiteral("control_capabilities");
+    item.category = QStringLiteral("control");
+    const auto fanDesc = describeFanProvider(fan);
+    const auto pwrDesc = describePowerProvider(power);
+    const bool fanWrite =
+        fanDesc.supportsMutatingCapability(QStringLiteral("fan.speed_write"));
+    const bool pwrWrite =
+        pwrDesc.supportsMutatingCapability(QStringLiteral("power.limit_write"));
+    if (fanWrite && pwrWrite) {
+      item.status = QStringLiteral("supported");
+      item.summary = QStringLiteral("Fan and power controls are supported.");
+    } else if (fanWrite || pwrWrite ||
+               fanDesc.status != ProviderStatus::Unavailable ||
+               pwrDesc.status != ProviderStatus::Unavailable) {
+      item.status = QStringLiteral("limited");
+      item.summary = QStringLiteral(
+          "Hardware control is read-only or partially supported.");
+      if (!fanWrite) {
+        item.reasons.append(
+            QStringLiteral("Fan speed write control is unavailable."));
+      }
+      if (!pwrWrite) {
+        item.reasons.append(
+            QStringLiteral("GPU power limit write control is unavailable."));
+      }
+    } else {
+      item.status = QStringLiteral("unavailable");
+      item.summary =
+          QStringLiteral("Fan and power write controls are unavailable.");
+      item.reasons.append(
+          QStringLiteral("Non-NVIDIA fan, voltage, and overclock controls are "
+                         "not supported."));
+    }
+    report.checks.append(item);
+  }
+
+  // 7. Hybrid graphics
+  {
+    HardwareCompatibilityItem item;
+    item.id = QStringLiteral("hybrid_graphics");
+    item.category = QStringLiteral("graphics");
+    if (hybrid.isHybrid) {
+      item.status = hybrid.renderOffloadStatus == QStringLiteral("supported")
+                        ? QStringLiteral("supported")
+                        : QStringLiteral("limited");
+      item.summary = QStringLiteral("Hybrid graphics detected (%1 session).")
+                         .arg(hybrid.sessionType);
+      item.reasons.append(hybrid.renderOffloadReason);
+      item.reasons.append(QStringLiteral(
+          "Graphics mode switching is read-only; MUX switching is not "
+          "performed."));
+    } else if (hybrid.gpuCount > 0) {
+      item.status = QStringLiteral("supported");
+      item.summary =
+          QStringLiteral("Non-hybrid GPU topology (%1).").arg(hybrid.topology);
+    } else {
+      item.status = QStringLiteral("unknown");
+      item.summary = QStringLiteral("Graphics topology could not be verified.");
+    }
+    report.checks.append(item);
+  }
+
+  // Overall status without a misleading percentage
+  bool anyUnavailable = false;
+  bool anyLimited = false;
+  bool anySupported = false;
+  for (const auto &c : report.checks) {
+    if (c.status == QStringLiteral("unavailable"))
+      anyUnavailable = true;
+    else if (c.status == QStringLiteral("limited"))
+      anyLimited = true;
+    else if (c.status == QStringLiteral("supported"))
+      anySupported = true;
+  }
+  if (!anySupported && anyUnavailable) {
+    report.overallStatus = QStringLiteral("unavailable");
+    report.summary =
+        QStringLiteral("Hardware telemetry and controls are unavailable.");
+  } else if (anyUnavailable || anyLimited) {
+    report.overallStatus = QStringLiteral("limited");
+    report.summary = QStringLiteral(
+        "Hardware is supported with partial or read-only capabilities.");
+  } else if (anySupported) {
+    report.overallStatus = QStringLiteral("supported");
+    report.summary =
+        QStringLiteral("Detected hardware and providers are supported.");
+  } else {
+    report.overallStatus = QStringLiteral("unknown");
+    report.summary =
+        QStringLiteral("Hardware compatibility could not be determined.");
+  }
+
+  return report;
+}
+
 ProviderDescriptor describeCpuProvider(const CpuMonitor *cpu) {
   ProviderDescriptor desc;
   desc.providerId = QStringLiteral("linux.procfs");
@@ -654,6 +1294,10 @@ QJsonObject buildCapabilitiesSnapshot(const GpuMonitor *gpu,
     gpuArr.append(entry);
   }
   root.insert(QStringLiteral("gpus"), gpuArr);
+  root.insert(QStringLiteral("hybridGraphics"),
+              analyzeHybridGraphics(gpu).toJson());
+  root.insert(QStringLiteral("compatibility"),
+              evaluateHardwareCompatibility(gpu, cpu, fan, power).toJson());
 
   QJsonArray providersArr;
   const auto primaryGpu = describeGpuProvider(gpu);

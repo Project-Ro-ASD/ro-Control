@@ -539,6 +539,188 @@ printf '%s\n' '02:00.0 "VGA compatible controller" "AMD" "Raphael [Radeon Graphi
     QVERIFY(!row.value("rateValid").toBool());
   }
 
+  void hybridAndMultiGpuTopologiesAndCompatibility() {
+    auto executable = [](Fixture &f, const QString &name,
+                         const QByteArray &script) {
+      if (!f.write(name, script))
+        return false;
+      QFile file(f.root.filePath(name));
+      return file.setPermissions(file.permissions() | QFileDevice::ExeOwner);
+    };
+
+    // 1. Intel iGPU + NVIDIA dGPU hybrid on Wayland
+    {
+      Fixture fixture;
+      fixture.use("RO_CONTROL_DRM_ROOT", "drm");
+      fixture.use("RO_CONTROL_COMMAND_LSPCI", "lspci");
+      fixture.use("RO_CONTROL_COMMAND_NVIDIA_SMI", "smi");
+      qputenv("XDG_SESSION_TYPE", "wayland");
+      qputenv("RO_CONTROL_SECURE_BOOT_STATE", "enabled");
+      RoControl::HardwareProbe::invalidateAllCaches();
+
+      QVERIFY(executable(fixture, "lspci",
+                         "#!/bin/sh\n"
+                         "printf '%s\\n' "
+                         "'00:02.0 \"VGA compatible controller\" \"Intel "
+                         "Corporation\" \"Iris Xe Graphics\"' "
+                         "'01:00.0 \"3D controller\" \"NVIDIA Corporation\" "
+                         "\"AD107 [GeForce RTX 4060]\"'\n"));
+      QVERIFY(executable(
+          fixture, "smi",
+          "#!/bin/sh\n"
+          "printf '%s\\n' '0, NVIDIA GeForce RTX 4060, "
+          "GPU-11111111-0000-0000-0000-000000000001, 00000000:01:00.0, "
+          "44, 10, 512, 8192, 0, 12.0, 115.0, 1500, 6000, 4, 4, 8, 8, 87'\n"));
+
+      const auto addCard = [&](int num, const QString &path,
+                               const QByteArray &vendor, const QString &driver,
+                               const QByteArray &bootVga,
+                               const QByteArray &rtStatus) {
+        return fixture.write(path + "/vendor", vendor) &&
+               fixture.write(path + "/device", "0x1234") &&
+               fixture.write(path + "/boot_vga", bootVga) &&
+               fixture.write(path + "/power/runtime_status", rtStatus) &&
+               fixture.write(path + "/power/control", "auto") &&
+               fixture.write("drivers/" + driver + "/module/version", "1") &&
+               QDir().mkpath(fixture.root.filePath(
+                   QStringLiteral("drm/card%1").arg(num))) &&
+               QFile::link(fixture.root.filePath(path),
+                           fixture.root.filePath(
+                               QStringLiteral("drm/card%1/device").arg(num))) &&
+               QFile::link(fixture.root.filePath("drivers/" + driver),
+                           fixture.root.filePath(path + "/driver"));
+      };
+
+      QVERIFY(addCard(0, "0000:00:02.0", "0x8086", "i915", "1", "active"));
+      QVERIFY(addCard(1, "0000:01:00.0", "0x10de", "nvidia", "0", "active"));
+      QVERIFY(fixture.write("drm/card0/gt_act_freq_mhz", "600"));
+
+      GpuMonitor gpu;
+      gpu.stop();
+      gpu.refresh();
+
+      const auto hybrid =
+          RoControl::ProviderRegistry::analyzeHybridGraphics(&gpu);
+      QVERIFY(hybrid.isHybrid);
+      QCOMPARE(hybrid.topology, QStringLiteral("hybrid_igpu_dgpu"));
+      QCOMPARE(hybrid.integratedCount, 1);
+      QCOMPARE(hybrid.discreteCount, 1);
+      QCOMPARE(hybrid.sessionType, QStringLiteral("wayland"));
+      QCOMPARE(hybrid.bootGpuHardwareId, QStringLiteral("pci:0000:00:02.0"));
+      // boot_vga must NEVER be assumed to be active desktop render GPU, and
+      // MUX switch must NEVER be inferred from GPU presence alone.
+      QCOMPARE(hybrid.activeRenderGpu, QStringLiteral("unknown"));
+      QCOMPARE(hybrid.muxSwitchState, QStringLiteral("unknown"));
+      QCOMPARE(hybrid.renderOffloadStatus, QStringLiteral("supported"));
+      QVERIFY(!hybrid.operatingOptions.isEmpty());
+      for (const auto &opt : hybrid.operatingOptions) {
+        QVERIFY(!opt.switchable);
+      }
+
+      const auto compat =
+          RoControl::ProviderRegistry::evaluateHardwareCompatibility(&gpu);
+      const auto compatJson = compat.toJson();
+      QVERIFY(!compatJson.contains(QStringLiteral("score")));
+      QVERIFY(!compatJson.contains(QStringLiteral("percentage")));
+      QCOMPARE(compat.secureBootState, QStringLiteral("enabled"));
+      QCOMPARE(compat.overallStatus, QStringLiteral("limited"));
+      QVERIFY(compatJson.value(QStringLiteral("roKernel")).isObject());
+
+      // Sentinel capabilities snapshot: multi-GPU inventory, no brand-inferred
+      // AI runtime fields.
+      const auto snap =
+          RoControl::ProviderRegistry::buildCapabilitiesSnapshot(&gpu);
+      const auto gpusArr = snap.value(QStringLiteral("gpus")).toArray();
+      QCOMPARE(gpusArr.size(), 2);
+      QVERIFY(snap.contains(QStringLiteral("hybridGraphics")));
+      QVERIFY(snap.contains(QStringLiteral("compatibility")));
+      for (const auto &item : gpusArr) {
+        const auto obj = item.toObject();
+        QVERIFY(!obj.value(QStringLiteral("hardwareId")).toString().isEmpty());
+        QVERIFY(!obj.contains(QStringLiteral("cudaSupported")));
+        QVERIFY(!obj.contains(QStringLiteral("rocmSupported")));
+      }
+      qunsetenv("RO_CONTROL_SECURE_BOOT_STATE");
+      qunsetenv("XDG_SESSION_TYPE");
+    }
+
+    // 2. AMD iGPU + AMD dGPU hybrid on X11
+    {
+      Fixture fixture;
+      fixture.use("RO_CONTROL_DRM_ROOT", "drm");
+      fixture.use("RO_CONTROL_COMMAND_LSPCI", "lspci");
+      fixture.use("RO_CONTROL_COMMAND_NVIDIA_SMI", "missing-smi");
+      qputenv("XDG_SESSION_TYPE", "x11");
+      RoControl::HardwareProbe::invalidateAllCaches();
+
+      QVERIFY(executable(fixture, "lspci",
+                         "#!/bin/sh\n"
+                         "printf '%s\\n' "
+                         "'06:00.0 \"VGA compatible controller\" \"AMD\" "
+                         "\"Phoenix [Radeon Graphics]\"' "
+                         "'03:00.0 \"VGA compatible controller\" \"AMD\" "
+                         "\"Navi 32 [Radeon RX 7800 XT]\"'\n"));
+      for (const auto &spec : QList<QPair<int, QString>>{{0, "0000:06:00.0"},
+                                                         {1, "0000:03:00.0"}}) {
+        QVERIFY(fixture.write(spec.second + "/vendor", "0x1002"));
+        QVERIFY(fixture.write(spec.second + "/device", "0x747e"));
+        QVERIFY(fixture.write(spec.second + "/power/runtime_status", "active"));
+        QVERIFY(fixture.write("drivers/amdgpu/module/version", "1"));
+        QVERIFY(QDir().mkpath(fixture.root.filePath(
+            QStringLiteral("drm/card%1").arg(spec.first))));
+        QVERIFY(QFile::link(
+            fixture.root.filePath(spec.second),
+            fixture.root.filePath(
+                QStringLiteral("drm/card%1/device").arg(spec.first))));
+        QVERIFY(QFile::link(fixture.root.filePath("drivers/amdgpu"),
+                            fixture.root.filePath(spec.second + "/driver")));
+      }
+      QVERIFY(fixture.write("0000:03:00.0/gpu_busy_percent", "25"));
+
+      GpuMonitor gpu;
+      gpu.stop();
+      gpu.refresh();
+      const auto hybrid =
+          RoControl::ProviderRegistry::analyzeHybridGraphics(&gpu);
+      QVERIFY(hybrid.isHybrid);
+      QCOMPARE(hybrid.topology, QStringLiteral("hybrid_igpu_dgpu"));
+      QCOMPARE(hybrid.integratedCount, 1);
+      QCOMPARE(hybrid.discreteCount, 1);
+      QCOMPARE(hybrid.sessionType, QStringLiteral("x11"));
+      QCOMPARE(hybrid.renderOffloadStatus, QStringLiteral("supported"));
+      qunsetenv("XDG_SESSION_TYPE");
+    }
+
+    // 3. Virtual GPU (non-PCI DRM vkms / virtio-gpu)
+    {
+      Fixture fixture;
+      fixture.use("RO_CONTROL_DRM_ROOT", "drm");
+      fixture.use("RO_CONTROL_COMMAND_LSPCI", "lspci");
+      fixture.use("RO_CONTROL_COMMAND_NVIDIA_SMI", "missing-smi");
+      RoControl::HardwareProbe::invalidateAllCaches();
+
+      QVERIFY(executable(fixture, "lspci", "#!/bin/sh\nexit 0\n"));
+      QVERIFY(
+          fixture.write("platform/vkms/power/runtime_status", "unsupported"));
+      QVERIFY(fixture.write("drivers/vkms/module/version", "1"));
+      QVERIFY(QDir().mkpath(fixture.root.filePath("drm/card0")));
+      QVERIFY(QFile::link(fixture.root.filePath("platform/vkms"),
+                          fixture.root.filePath("drm/card0/device")));
+      QVERIFY(QFile::link(fixture.root.filePath("drivers/vkms"),
+                          fixture.root.filePath("platform/vkms/driver")));
+
+      GpuMonitor gpu;
+      gpu.stop();
+      gpu.refresh();
+      const auto hybrid =
+          RoControl::ProviderRegistry::analyzeHybridGraphics(&gpu);
+      QVERIFY(!hybrid.isHybrid);
+      QCOMPARE(hybrid.topology, QStringLiteral("single_virtual"));
+      QCOMPARE(hybrid.virtualCount, 1);
+      QCOMPARE(hybrid.renderOffloadStatus, QStringLiteral("unsupported"));
+    }
+  }
+
   void suspendedGpuAndLifecycleIsolation() {
     auto executable = [](Fixture &f, const QString &name,
                          const QByteArray &script) {

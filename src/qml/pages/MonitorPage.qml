@@ -32,6 +32,8 @@ Item {
         return effectiveGpuId && gpuMonitor?.monitoringMetrics
             ? gpuMonitor.monitoringMetrics(effectiveGpuId) : current;
     }
+    readonly property var hybridGraphics: page.gpuMonitor?.hybridGraphics ?? ({})
+    readonly property var hardwareCompatibility: page.gpuMonitor?.hardwareCompatibility ?? ({})
     readonly property bool isMonitoringActive: page.visible && page.windowVisible
     onIsMonitoringActiveChanged: {
         if (page.gpuMonitor && typeof page.gpuMonitor.setMonitoringActive === "function")
@@ -192,6 +194,18 @@ Item {
             return qsTr("Discrete");
         if (gpuClass === "virtual")
             return qsTr("Virtual");
+        return qsTr("Unknown");
+    }
+
+    function compatibilityStatusLabel(status) {
+        if (status === "supported")
+            return qsTr("Supported");
+        if (status === "limited")
+            return qsTr("Limited");
+        if (status === "unavailable")
+            return qsTr("Unavailable");
+        if (status === "unsupported")
+            return qsTr("Unsupported");
         return qsTr("Unknown");
     }
 
@@ -644,6 +658,33 @@ Item {
                         if (gpu.providerError && gpu.providerError.length > 0)
                             items.push(qsTr("Note: %1").arg(gpu.providerError));
                         return items.join("  •  ");
+                    }
+                }
+
+                Label {
+                    objectName: "hybridGraphicsSummary"
+                    visible: !!(page.hybridGraphics && page.hybridGraphics.topology && page.hybridGraphics.topology !== "none")
+                    Layout.fillWidth: true
+                    wrapMode: Text.Wrap
+                    color: page.softTextColor
+                    font.pixelSize: Math.round(12 * page.uiScale)
+                    text: {
+                        const h = page.hybridGraphics || {};
+                        const opts = Array.from(h.operatingOptions || [])
+                            .map(o => qsTr("%1: %2").arg(o.label || o.id).arg(page.compatibilityStatusLabel(o.status)))
+                            .join(" · ");
+                        const compat = page.hardwareCompatibility || {};
+                        const parts = [
+                            qsTr("Graphics topology: %1").arg(h.isHybrid ? qsTr("Hybrid (iGPU + dGPU)") : (h.topology || qsTr("unknown"))),
+                            qsTr("Session: %1").arg(h.sessionType || qsTr("unknown")),
+                            qsTr("Render offload: %1").arg(page.compatibilityStatusLabel(h.renderOffloadStatus)),
+                            qsTr("MUX switch: %1").arg(h.muxSwitchState || qsTr("unknown"))
+                        ];
+                        if (compat.overallStatus)
+                            parts.push(qsTr("Compatibility: %1").arg(page.compatibilityStatusLabel(compat.overallStatus)));
+                        if (opts.length > 0)
+                            parts.push(qsTr("Operating options (read-only): %1").arg(opts));
+                        return parts.join("  •  ");
                     }
                 }
             }

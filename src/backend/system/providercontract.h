@@ -90,6 +90,63 @@ struct ProviderDescriptor {
   QJsonObject toJson() const;
 };
 
+struct GraphicsOperatingOption {
+  QString
+      id; // "integrated", "discrete", "hybrid", "render_offload", "runtime_pm"
+  QString label;
+  QString status; // "supported", "limited", "unsupported", "unknown"
+  bool active = false;
+  bool switchable = false;
+  QString reason;
+
+  QJsonObject toJson() const;
+};
+
+struct HybridGraphicsInfo {
+  QString topology = QStringLiteral("none");
+  bool isHybrid = false;
+  int gpuCount = 0;
+  int integratedCount = 0;
+  int discreteCount = 0;
+  int virtualCount = 0;
+  QString sessionType = QStringLiteral("unknown");
+  QString sessionNotes;
+  QString bootGpuHardwareId;
+  QString activeRenderGpu = QStringLiteral("unknown");
+  QString muxSwitchState = QStringLiteral("unknown");
+  QString renderOffloadStatus = QStringLiteral("unknown");
+  QString renderOffloadReason;
+  QVariantList gpuRuntimeStates;
+  QList<GraphicsOperatingOption> operatingOptions;
+  QStringList knownFacts;
+  QStringList unknownAspects;
+
+  QJsonObject toJson() const;
+};
+
+struct HardwareCompatibilityItem {
+  QString id;
+  QString category;
+  QString status; // "supported", "limited", "unavailable", "unknown"
+  QString summary;
+  QStringList reasons;
+
+  QJsonObject toJson() const;
+};
+
+struct HardwareCompatibilityReport {
+  int schemaVersion = kTelemetrySchemaVersion;
+  QString overallStatus = QStringLiteral("unknown");
+  QString summary;
+  QList<HardwareCompatibilityItem> checks;
+  QStringList missingProviders;
+  QJsonObject platform;
+  QJsonObject roKernel;
+  QString secureBootState = QStringLiteral("unknown");
+
+  QJsonObject toJson() const;
+};
+
 // Concrete provider selection & descriptor builders reusing existing NVIDIA and
 // generic Linux backends without adding empty abstract boilerplate.
 namespace ProviderRegistry {
@@ -99,6 +156,16 @@ ProviderDescriptor describeGpuSample(const QVariantMap &metrics);
 ProviderDescriptor describeGpuProvider(const GpuMonitor *gpu = nullptr);
 QList<ProviderDescriptor>
 describeAllGpuProviders(const GpuMonitor *gpu = nullptr);
+
+// Read-only hybrid graphics topology, session, runtime power, and operating
+// options analysis based strictly on detected Linux/provider facts.
+HybridGraphicsInfo analyzeHybridGraphics(const GpuMonitor *gpu = nullptr);
+
+// Structured hardware compatibility assessment (supported/limited/unavailable/
+// unknown with explicit reasons; never a single misleading percentage).
+HardwareCompatibilityReport evaluateHardwareCompatibility(
+    const GpuMonitor *gpu = nullptr, const CpuMonitor *cpu = nullptr,
+    const FanController *fan = nullptr, const PowerController *power = nullptr);
 
 // Generic Linux CPU telemetry provider descriptor (/proc/stat + hwmon/thermal).
 ProviderDescriptor describeCpuProvider(const CpuMonitor *cpu = nullptr);

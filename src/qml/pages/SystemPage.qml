@@ -45,6 +45,32 @@ Item {
     readonly property color successColor: theme.success
     readonly property color warningColor: theme.warning
 
+    readonly property var gpuInventory: Array.from(page.gpuMonitor?.monitoringDevices ?? [])
+    readonly property var hybridGraphics: page.gpuMonitor?.hybridGraphics ?? ({})
+    readonly property var hardwareCompatibility: page.gpuMonitor?.hardwareCompatibility ?? ({})
+
+    function compatibilityLabel(status) {
+        if (status === "supported")
+            return qsTr("Supported");
+        if (status === "limited")
+            return qsTr("Limited");
+        if (status === "unavailable")
+            return qsTr("Unavailable");
+        if (status === "unsupported")
+            return qsTr("Unsupported");
+        return qsTr("Unknown");
+    }
+
+    function gpuClassText(gpuClass) {
+        if (gpuClass === "integrated")
+            return qsTr("Integrated");
+        if (gpuClass === "discrete")
+            return qsTr("Discrete");
+        if (gpuClass === "virtual")
+            return qsTr("Virtual");
+        return qsTr("Unknown");
+    }
+
     function deviceAndPowerSummary() {
         const dev = page.systemInfo && page.systemInfo.deviceType ? page.systemInfo.deviceType : "";
         const pwr = page.systemInfo && page.systemInfo.powerSource ? page.systemInfo.powerSource : "";
@@ -793,6 +819,122 @@ Item {
                         text: qsTr("No readable hardware details are currently exposed by this system.")
                         color: page.softTextColor
                         wrapMode: Text.WordWrap
+                    }
+                }
+            }
+
+            // Section 1b: Multi-GPU, Hybrid Graphics & Hardware Compatibility
+            Rectangle {
+                objectName: "multiGpuCompatibilitySection"
+                visible: page.gpuInventory.length > 0 || !!(page.hardwareCompatibility && page.hardwareCompatibility.overallStatus)
+                Layout.fillWidth: true
+                implicitHeight: gpuCompatColumn.implicitHeight + Math.round(28 * page.uiScale)
+                radius: Style.RoTokens.radiusMd
+                color: page.cardColor
+                border.width: 1
+                border.color: page.borderColor
+
+                ColumnLayout {
+                    id: gpuCompatColumn
+                    anchors.fill: parent
+                    anchors.margins: Math.round(14 * page.uiScale)
+                    spacing: Math.round(10 * page.uiScale)
+
+                    RowLayout {
+                        Layout.fillWidth: true
+                        Label {
+                            text: qsTr("Multi-GPU, Hybrid Graphics & Hardware Compatibility")
+                            color: page.textColor
+                            font.pixelSize: Math.round(15 * page.uiScale)
+                            font.weight: Font.Bold
+                            Layout.fillWidth: true
+                        }
+                        Label {
+                            visible: !!(page.hardwareCompatibility && page.hardwareCompatibility.overallStatus)
+                            text: page.compatibilityLabel(page.hardwareCompatibility.overallStatus)
+                            color: page.hardwareCompatibility.overallStatus === "supported" ? page.successColor
+                                 : page.hardwareCompatibility.overallStatus === "limited" ? page.warningColor
+                                 : page.softTextColor
+                            font.pixelSize: Math.round(12 * page.uiScale)
+                            font.weight: Font.DemiBold
+                        }
+                    }
+
+                    Label {
+                        visible: !!(page.hybridGraphics && page.hybridGraphics.topology && page.hybridGraphics.topology !== "none")
+                        Layout.fillWidth: true
+                        wrapMode: Text.WordWrap
+                        color: page.softTextColor
+                        font.pixelSize: Math.round(12 * page.uiScale)
+                        text: qsTr("Topology: %1  •  Session: %2  •  Render offload: %3  •  MUX switch: %4")
+                            .arg(page.hybridGraphics.isHybrid ? qsTr("Hybrid (iGPU + dGPU)") : (page.hybridGraphics.topology || qsTr("unknown")))
+                            .arg(page.hybridGraphics.sessionType || qsTr("unknown"))
+                            .arg(page.compatibilityLabel(page.hybridGraphics.renderOffloadStatus))
+                            .arg(page.hybridGraphics.muxSwitchState || qsTr("unknown"))
+                    }
+
+                    Repeater {
+                        model: page.gpuInventory
+                        delegate: Rectangle {
+                            required property var modelData
+                            Layout.fillWidth: true
+                            implicitHeight: gpuRowCol.implicitHeight + Math.round(14 * page.uiScale)
+                            radius: Style.RoTokens.radiusSm
+                            color: page.bgColor
+                            border.width: 1
+                            border.color: page.borderColor
+
+                            ColumnLayout {
+                                id: gpuRowCol
+                                anchors.fill: parent
+                                anchors.margins: Math.round(8 * page.uiScale)
+                                spacing: Math.round(2 * page.uiScale)
+
+                                Label {
+                                    Layout.fillWidth: true
+                                    text: qsTr("%1 [%2]%3")
+                                        .arg(modelData.model || modelData.name || modelData.uuid || qsTr("GPU"))
+                                        .arg(page.gpuClassText(modelData.gpuClass))
+                                        .arg(modelData.isControlTarget ? qsTr(" • Control Target") : "")
+                                    color: page.textColor
+                                    font.pixelSize: Math.round(13 * page.uiScale)
+                                    font.weight: Font.DemiBold
+                                    wrapMode: Text.WordWrap
+                                }
+
+                                Label {
+                                    Layout.fillWidth: true
+                                    text: qsTr("ID: %1  •  Vendor: %2  •  Driver: %3  •  Provider: %4  •  Power: %5")
+                                        .arg(modelData.hardwareId || modelData.uuid || qsTr("Unavailable"))
+                                        .arg(modelData.vendor || qsTr("Unknown"))
+                                        .arg(modelData.driver || qsTr("None"))
+                                        .arg(modelData.providerId || qsTr("Unavailable"))
+                                        .arg(modelData.runtimePowerStatus || qsTr("unknown"))
+                                    color: page.softTextColor
+                                    font.pixelSize: Math.round(11 * page.uiScale)
+                                    wrapMode: Text.WordWrap
+                                }
+                            }
+                        }
+                    }
+
+                    Repeater {
+                        model: Array.from(page.hardwareCompatibility?.checks ?? [])
+                        delegate: Label {
+                            required property var modelData
+                            Layout.fillWidth: true
+                            wrapMode: Text.WordWrap
+                            color: page.softTextColor
+                            font.pixelSize: Math.round(12 * page.uiScale)
+                            text: {
+                                const reasons = Array.from(modelData.reasons || []).join(" ");
+                                return qsTr("[%1] %2: %3%4")
+                                    .arg(page.compatibilityLabel(modelData.status))
+                                    .arg(modelData.id)
+                                    .arg(modelData.summary || "")
+                                    .arg(reasons.length > 0 ? (" — " + reasons) : "");
+                            }
+                        }
                     }
                 }
             }

@@ -1434,6 +1434,18 @@ QVariantMap GpuMonitor::monitoringMetrics(const QString &gpuId) const {
   return result;
 }
 
+QVariantMap GpuMonitor::hybridGraphics() const {
+  return RoControl::ProviderRegistry::analyzeHybridGraphics(this)
+      .toJson()
+      .toVariantMap();
+}
+
+QVariantMap GpuMonitor::hardwareCompatibility() const {
+  return RoControl::ProviderRegistry::evaluateHardwareCompatibility(this)
+      .toJson()
+      .toVariantMap();
+}
+
 void GpuMonitor::setMonitoringActive(bool active) {
   if (m_monitoringActive == active) {
     return;

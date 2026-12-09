@@ -809,6 +809,7 @@ ApplicationWindow {
                     showAdvancedInfo: root.showAdvancedInfo
                     uiScale: root.uiScale
                     cpuMonitor: root.cpuMonitor
+                    gpuMonitor: root.gpuMonitor
                     ramMonitor: root.ramMonitor
                     diskMonitor: root.diskMonitor
                     networkMonitor: root.networkMonitor

@@ -986,6 +986,8 @@ DiagnosticsSnapshot collectDiagnostics(const QString &applicationName,
             gpuMonitor.monitoringMetrics(id))
             .toJson());
   }
+  snapshot.hybridGraphics =
+      RoControl::ProviderRegistry::analyzeHybridGraphics(&gpuMonitor).toJson();
 
   FanController fanController;
   fanController.stop();
@@ -1067,6 +1069,10 @@ DiagnosticsSnapshot collectDiagnostics(const QString &applicationName,
     snapshot.resourceMetrics.insert(
         domain, full.value(domain).toObject().value("metrics"));
   snapshot.resourceMetrics.insert("battery", full.value("battery"));
+  snapshot.hardwareCompatibility =
+      RoControl::ProviderRegistry::evaluateHardwareCompatibility(
+          &gpuMonitor, &cpuMonitor, &fanController, &powerController)
+          .toJson();
   return snapshot;
 }
 
@@ -1229,6 +1235,13 @@ QJsonObject renderStatusJsonObject(const DiagnosticsSnapshot &snapshot) {
   object.insert(QStringLiteral("fanMode"), snapshot.fanMode);
   object.insert(QStringLiteral("gpuTelemetryProviders"),
                 snapshot.gpuTelemetryProviders);
+  if (!snapshot.hybridGraphics.isEmpty()) {
+    object.insert(QStringLiteral("hybridGraphics"), snapshot.hybridGraphics);
+  }
+  if (!snapshot.hardwareCompatibility.isEmpty()) {
+    object.insert(QStringLiteral("hardwareCompatibility"),
+                  snapshot.hardwareCompatibility);
+  }
   return object;
 }
 
