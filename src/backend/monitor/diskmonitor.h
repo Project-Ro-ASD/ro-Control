@@ -85,7 +85,6 @@ private:
   QList<DiskStats> m_disks;
   QVariantList m_cachedDiskStats;
 
-
   // Previous I/O counters (per base device name) for rate computation.
   struct IoCounters {
     QString deviceNumber;

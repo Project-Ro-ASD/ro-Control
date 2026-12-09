@@ -1,5 +1,6 @@
 #pragma once
 
+#include <QAbstractListModel>
 #include <QElapsedTimer>
 #include <QHash>
 #include <QObject>
@@ -16,8 +17,23 @@ class SystemdProvider;
 struct ProcessServiceResult;
 } // namespace RoControl
 
+class ProcessListModel : public QAbstractListModel {
+public:
+  int rowCount(const QModelIndex &parent = {}) const override;
+  QVariant data(const QModelIndex &index, int role) const override;
+  QHash<int, QByteArray> roleNames() const override;
+  void updateRows(const QVariantList &rows);
+
+private:
+  QVariantList m_rows;
+};
+
 class ProcessMonitor : public QObject {
   Q_OBJECT
+  friend class GpuMonitor;
+  Q_PROPERTY(QAbstractItemModel *processModel READ processModel CONSTANT)
+  Q_PROPERTY(QString userFilter READ userFilter WRITE setUserFilter NOTIFY
+                 userFilterChanged)
   Q_PROPERTY(bool running READ running NOTIFY runningChanged)
   Q_PROPERTY(bool available READ available NOTIFY availableChanged)
   Q_PROPERTY(int processCount READ processCount NOTIFY processesChanged)
@@ -88,10 +104,11 @@ public:
     QString name;
     QString user;
     double cpuPercent = 0.0;
+    bool cpuValid = false;
     qint64 memoryBytes = 0;        // RSS in bytes
     qint64 virtualMemoryBytes = 0; // VSZ in bytes
-    qint64 readBytes = 0;
-    qint64 writeBytes = 0;
+    qint64 readBytes = -1;
+    qint64 writeBytes = -1;
     qint64 totalCpuTicks = 0; // utime + stime, raw ticks
     qint64 startTimeTicks = 0;
     QChar state = QLatin1Char('?');
@@ -101,10 +118,16 @@ public:
     QString cmdline;
   };
 
-  explicit ProcessMonitor(QObject *parent = nullptr);
+  explicit ProcessMonitor(QObject *parent = nullptr, bool autoStart = true);
   ~ProcessMonitor() override = default;
 
   void attachSystemdProvider(RoControl::SystemdProvider *provider);
+
+  QAbstractItemModel *processModel() { return &m_processModel; }
+  QString userFilter() const { return m_userFilter; }
+  void setUserFilter(const QString &user);
+  Q_INVOKABLE static bool verifyIdentity(int pid, qint64 startTimeTicks);
+  static qint64 currentIdentity(int pid);
 
   bool running() const;
   bool available() const;
@@ -188,6 +211,7 @@ protected:
 
 signals:
   void runningChanged();
+  void userFilterChanged();
   void availableChanged();
   void processesChanged();
   void filteredProcessesChanged();
@@ -212,6 +236,7 @@ private:
   QVariantList topProcesses(bool byMemory, int limit) const;
   void rebuildFilteredProcesses();
   void reconcileSelection();
+  void refreshAfterAction();
   void startSelectedServiceLookup();
   void setSelectedServiceState(const QString &state, const QString &serviceId,
                                const QString &scope, const QString &unitName,
@@ -236,10 +261,13 @@ private:
 
   QTimer m_timer;
   bool m_asyncRefreshInFlight = false;
+  quint64 m_refreshGeneration = 0;
   bool m_available = false;
   QString m_statusMessage;
   QVector<ProcessInfo> m_processes;
 
+  ProcessListModel m_processModel;
+  QString m_userFilter;
   QString m_searchText;
   int m_sortMode = SortByCpu;
   int m_listLimit = 50;

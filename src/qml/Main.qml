@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import QtQuick.Window
 import "style" as Style
 import QtQuick.Controls
 import QtQuick.Controls.Material
@@ -114,8 +115,6 @@ ApplicationWindow {
             root.cpuMonitor.start();
         if (root.gpuMonitor)
             root.gpuMonitor.start();
-        if (root.ramMonitor)
-            root.ramMonitor.start();
         if (root.fanController)
             root.fanController.start();
     }
@@ -767,6 +766,20 @@ ApplicationWindow {
                         onToggled: if (root.hasUiPreferences) root.uiPreferences.setShowAdvancedInfo(checked)
                     }
 
+                    RowLayout {
+                        Layout.fillWidth: true
+                        Label { text: qsTr("Monitor refresh (ms)"); color: colors.text }
+                        SpinBox {
+                            from: 250
+                            to: 10000
+                            stepSize: 250
+                            editable: true
+                            Accessible.name: qsTr("Monitor refresh interval in milliseconds")
+                            value: root.uiPreferences?.monitorRefreshInterval ?? 1000
+                            onValueModified: if (root.uiPreferences) root.uiPreferences.monitorRefreshInterval = value
+                        }
+                    }
+
                     Button {
                         Layout.fillWidth: true
                         text: qsTr("Reset appearance settings")
@@ -838,6 +851,10 @@ ApplicationWindow {
                     fanController: root.fanController
                     powerController: root.powerController
                     healthGuard: root.healthGuard
+                    uiPreferences: root.uiPreferences
+                    windowVisible: root.visible && root.visibility !== Window.Minimized
+                    diskMonitor: root.diskMonitor
+                    networkMonitor: root.networkMonitor
                     nvidiaDetector: root.nvidiaDetector
                 }
 

@@ -8,6 +8,7 @@
 #include <QFile>
 #include <QFileInfo>
 #include <QFutureWatcher>
+#include <QSet>
 #include <QTextStream>
 #include <QtConcurrent>
 
@@ -50,14 +51,96 @@ QVariantMap makeActionResult(ProcessMonitor::ActionStatus status,
 
 } // namespace
 
-ProcessMonitor::ProcessMonitor(QObject *parent) : QObject(parent) {
+namespace {
+QPair<int, qint64> rowIdentity(const QVariant &row) {
+  const auto map = row.toMap();
+  return {map.value("pid").toInt(), map.value("startTimeTicks").toLongLong()};
+}
+} // namespace
+
+int ProcessListModel::rowCount(const QModelIndex &parent) const {
+  return parent.isValid() ? 0 : m_rows.size();
+}
+
+QVariant ProcessListModel::data(const QModelIndex &index, int role) const {
+  if (!checkIndex(index, CheckIndexOption::IndexIsValid) ||
+      role != Qt::UserRole)
+    return {};
+  return m_rows.at(index.row());
+}
+
+QHash<int, QByteArray> ProcessListModel::roleNames() const {
+  return {{Qt::UserRole, "processData"}};
+}
+
+void ProcessListModel::updateRows(const QVariantList &rows) {
+  QSet<QPair<int, qint64>> retained;
+  retained.reserve(rows.size());
+  for (const auto &row : rows)
+    retained.insert(rowIdentity(row));
+  for (int i = m_rows.size() - 1; i >= 0; --i) {
+    if (retained.contains(rowIdentity(m_rows.at(i))))
+      continue;
+    beginRemoveRows({}, i, i);
+    m_rows.removeAt(i);
+    endRemoveRows();
+  }
+
+  for (int i = 0; i < rows.size(); ++i) {
+    const auto &row = rows.at(i);
+    const auto identity = rowIdentity(row);
+    int previous = i;
+    while (previous < m_rows.size() &&
+           rowIdentity(m_rows.at(previous)) != identity)
+      ++previous;
+    if (previous == m_rows.size()) {
+      beginInsertRows({}, i, i);
+      m_rows.insert(i, row);
+      endInsertRows();
+      continue;
+    }
+    if (previous != i) {
+      beginMoveRows({}, previous, previous, {}, i);
+      m_rows.move(previous, i);
+      endMoveRows();
+    }
+    if (m_rows.at(i) != row) {
+      m_rows[i] = row;
+      emit dataChanged(index(i), index(i), {Qt::UserRole});
+    }
+  }
+}
+
+qint64 ProcessMonitor::currentIdentity(int pid) {
+  qint64 ticks = 0;
+  return pid > 1 && readCurrentStartTimeTicks(pid, ticks, procPath()) ? ticks
+                                                                      : 0;
+}
+
+bool ProcessMonitor::verifyIdentity(int pid, qint64 startTimeTicks) {
+  return startTimeTicks > 0 && currentIdentity(pid) == startTimeTicks;
+}
+
+void ProcessMonitor::setUserFilter(const QString &user) {
+  const auto filter = user.left(128).trimmed();
+  if (m_userFilter == filter)
+    return;
+  m_userFilter = filter;
+  emit userFilterChanged();
+  rebuildFilteredProcesses();
+}
+
+ProcessMonitor::ProcessMonitor(QObject *parent, bool autoStart)
+    : QObject(parent) {
   m_timer.setInterval(2000);
-  m_timer.setTimerType(Qt::VeryCoarseTimer);
+  m_timer.setTimerType(Qt::CoarseTimer);
   connect(&m_timer, &QTimer::timeout, this, &ProcessMonitor::refreshAsync);
 
   m_sampleTimer.start();
-  start();
-  refresh();
+  if (autoStart) {
+    start();
+    refresh();
+  }
 }
 
 void ProcessMonitor::attachSystemdProvider(
@@ -189,6 +272,7 @@ void ProcessMonitor::stop() {
   }
 
   m_timer.stop();
+  ++m_refreshGeneration;
   emit runningChanged();
 }
 
@@ -373,13 +457,15 @@ ProcessMonitor::ScanSnapshot ProcessMonitor::scanSnapshot(
     const QPair<int, qint64> identityKey(pid, info.startTimeTicks);
     const qint64 prevTicks = prevCpuTicks.value(identityKey, 0);
     if (prevTotalCpuTicks > 0 && totalTicks > prevTotalCpuTicks &&
-        prevTicks > 0 && info.totalCpuTicks >= prevTicks && elapsedMs > 0) {
+        prevCpuTicks.contains(identityKey) && info.totalCpuTicks >= prevTicks &&
+        elapsedMs > 0) {
       const qint64 deltaTotal = totalTicks - prevTotalCpuTicks;
       const qint64 deltaProc = info.totalCpuTicks - prevTicks;
       if (deltaTotal > 0) {
         const double value =
             (static_cast<double>(deltaProc) / static_cast<double>(deltaTotal)) *
             100.0 * cpuCount;
+        info.cpuValid = true;
         info.cpuPercent = std::clamp(value, 0.0, 100.0 * cpuCount);
       }
     }
@@ -413,6 +499,7 @@ void ProcessMonitor::applySnapshot(ScanSnapshot snapshot) {
 }
 
 void ProcessMonitor::refresh() {
+  ++m_refreshGeneration;
   const qint64 elapsedMs =
       m_sampleTimer.isValid() ? m_sampleTimer.elapsed() : kMinimumSampleMs;
   applySnapshot(
@@ -432,11 +519,12 @@ void ProcessMonitor::refreshAsync() {
 
   auto *watcher = new QFutureWatcher<ScanSnapshot>(this);
   connect(watcher, &QFutureWatcher<ScanSnapshot>::finished, this,
-          [this, watcher]() {
+          [this, watcher, generation = m_refreshGeneration]() {
             auto snapshot = watcher->result();
             watcher->deleteLater();
             m_asyncRefreshInFlight = false;
-            applySnapshot(std::move(snapshot));
+            if (generation == m_refreshGeneration)
+              applySnapshot(std::move(snapshot));
           });
   watcher->setFuture(QtConcurrent::run(&ProcessMonitor::scanSnapshot, root,
                                        prevTicks, prevTotal, elapsedMs));
@@ -526,7 +614,7 @@ QVariantMap ProcessMonitor::killProcessVerified(int pid,
     const QString msg =
         tr("Process PID %1 has already exited. No signal was sent.").arg(pid);
     setStatusMessage(msg);
-    refresh();
+    refreshAfterAction();
     return makeActionResult(ActionStatus::ProcessExited, msg);
   }
 
@@ -535,7 +623,7 @@ QVariantMap ProcessMonitor::killProcessVerified(int pid,
         tr("PID %1 now belongs to a different process. Termination aborted.")
             .arg(pid);
     setStatusMessage(msg);
-    refresh();
+    refreshAfterAction();
     return makeActionResult(ActionStatus::IdentityMismatch, msg);
   }
 
@@ -547,14 +635,14 @@ QVariantMap ProcessMonitor::killProcessVerified(int pid,
     const QString msg =
         tr("Signal %1 sent to process PID %2.").arg(signal).arg(pid);
     setStatusMessage(msg);
-    refresh();
+    refreshAfterAction();
     return makeActionResult(ActionStatus::Success, msg, dispatch.usedPidfd);
   }
   case SignalDispatchOutcome::ProcessExited: {
     const QString msg =
         tr("Process PID %1 exited before the signal was delivered.").arg(pid);
     setStatusMessage(msg);
-    refresh();
+    refreshAfterAction();
     return makeActionResult(ActionStatus::ProcessExited, msg,
                             dispatch.usedPidfd);
   }
@@ -564,7 +652,7 @@ QVariantMap ProcessMonitor::killProcessVerified(int pid,
            "Termination aborted.")
             .arg(pid);
     setStatusMessage(msg);
-    refresh();
+    refreshAfterAction();
     return makeActionResult(ActionStatus::IdentityMismatch, msg,
                             dispatch.usedPidfd);
   }
@@ -572,7 +660,7 @@ QVariantMap ProcessMonitor::killProcessVerified(int pid,
     const QString msg =
         tr("Permission denied while terminating process PID %1.").arg(pid);
     setStatusMessage(msg);
-    refresh();
+    refreshAfterAction();
     return makeActionResult(ActionStatus::PermissionDenied, msg,
                             dispatch.usedPidfd);
   }
@@ -580,7 +668,7 @@ QVariantMap ProcessMonitor::killProcessVerified(int pid,
     const QString msg =
         tr("Signal delivery is disabled when using a simulated /proc root.");
     setStatusMessage(msg);
-    refresh();
+    refreshAfterAction();
     return makeActionResult(ActionStatus::Failed, msg, false);
   }
   case SignalDispatchOutcome::Failed:
@@ -591,7 +679,7 @@ QVariantMap ProcessMonitor::killProcessVerified(int pid,
             .arg(pid)
             .arg(QString::fromLocal8Bit(std::strerror(dispatch.errorNumber)));
     setStatusMessage(msg);
-    refresh();
+    refreshAfterAction();
     return makeActionResult(ActionStatus::Failed, msg, dispatch.usedPidfd);
   }
   }
@@ -639,26 +727,13 @@ ProcessMonitor::SignalDispatchResult ProcessMonitor::deliverSignalToVerifiedPid(
     if (savedErrno == EPERM || savedErrno == EACCES) {
       return {SignalDispatchOutcome::PermissionDenied, false, savedErrno};
     }
-    if (savedErrno == ENOSYS) {
-      // Fallback when kernel does not support pidfd_open. Note: a narrow
-      // TOCTOU race between identity check and kill() remains possible without
-      // pidfd.
-      qint64 recheckTicks = 0;
-      if (!readCurrentStartTimeTicks(pid, recheckTicks, procRoot)) {
-        return {SignalDispatchOutcome::ProcessExited, false, ESRCH};
-      }
-      if (recheckTicks != expectedStartTimeTicks) {
-        return {SignalDispatchOutcome::IdentityMismatch, false, 0};
-      }
-      sendResult = ::kill(static_cast<pid_t>(pid), signal);
-      savedErrno = errno;
-    } else {
-      return {SignalDispatchOutcome::Failed, false, savedErrno};
-    }
+    return {SignalDispatchOutcome::Failed, false, savedErrno};
   }
 #else
-  sendResult = ::kill(static_cast<pid_t>(pid), signal);
-  savedErrno = errno;
+  Q_UNUSED(pid)
+  Q_UNUSED(expectedStartTimeTicks)
+  Q_UNUSED(signal)
+  return {SignalDispatchOutcome::Failed, false, ENOSYS};
 #endif
 
   if (sendResult == 0) {
@@ -756,7 +831,7 @@ QVariantMap ProcessMonitor::setProcessPriorityVerified(
         tr("Process PID %1 has already exited. Priority was not changed.")
             .arg(pid);
     setStatusMessage(msg);
-    refresh();
+    refreshAfterAction();
     return makeActionResult(ActionStatus::ProcessExited, msg);
   }
 
@@ -766,7 +841,7 @@ QVariantMap ProcessMonitor::setProcessPriorityVerified(
            "aborted.")
             .arg(pid);
     setStatusMessage(msg);
-    refresh();
+    refreshAfterAction();
     return makeActionResult(ActionStatus::IdentityMismatch, msg);
   }
 
@@ -774,7 +849,7 @@ QVariantMap ProcessMonitor::setProcessPriorityVerified(
     const QString msg =
         tr("Priority changes are disabled when using a simulated /proc root.");
     setStatusMessage(msg);
-    refresh();
+    refreshAfterAction();
     return makeActionResult(ActionStatus::Failed, msg);
   }
 
@@ -786,7 +861,7 @@ QVariantMap ProcessMonitor::setProcessPriorityVerified(
     const QString msg =
         tr("Process PID %1 priority set to nice %2.").arg(pid).arg(niceValue);
     setStatusMessage(msg);
-    refresh();
+    refreshAfterAction();
     return makeActionResult(ActionStatus::Success, msg);
   }
 
@@ -794,7 +869,7 @@ QVariantMap ProcessMonitor::setProcessPriorityVerified(
     const QString msg =
         tr("Process PID %1 exited before priority could be changed.").arg(pid);
     setStatusMessage(msg);
-    refresh();
+    refreshAfterAction();
     return makeActionResult(ActionStatus::ProcessExited, msg);
   }
 
@@ -802,7 +877,7 @@ QVariantMap ProcessMonitor::setProcessPriorityVerified(
     const QString msg =
         tr("Permission denied while changing priority of PID %1.").arg(pid);
     setStatusMessage(msg);
-    refresh();
+    refreshAfterAction();
     return makeActionResult(ActionStatus::PermissionDenied, msg);
   }
 
@@ -811,8 +886,13 @@ QVariantMap ProcessMonitor::setProcessPriorityVerified(
           .arg(pid)
           .arg(QString::fromLocal8Bit(std::strerror(savedErrno)));
   setStatusMessage(msg);
-  refresh();
+  refreshAfterAction();
   return makeActionResult(ActionStatus::Failed, msg);
+}
+
+void ProcessMonitor::refreshAfterAction() {
+  if (running())
+    refreshAsync();
 }
 
 QString ProcessMonitor::procPath() { return procRootOrDefault(); }
@@ -930,6 +1010,7 @@ QVariantMap ProcessMonitor::processToMap(const ProcessInfo &info) const {
              QVariant::fromValue<qint64>(info.startTimeTicks));
   map.insert(QStringLiteral("name"), info.name);
   map.insert(QStringLiteral("user"), info.user);
+  map.insert(QStringLiteral("cpuValid"), info.cpuValid);
   map.insert(QStringLiteral("cpuPercent"), info.cpuPercent);
   map.insert(QStringLiteral("memoryBytes"),
              QVariant::fromValue<qint64>(info.memoryBytes));
@@ -973,9 +1054,11 @@ void ProcessMonitor::rebuildFilteredProcesses() {
 
   // Filter BEFORE applying list limit so users can search across all running
   // processes, not only the top N.
-  QVector<ProcessInfo> matched;
+  QVector<const ProcessInfo *> matched;
   matched.reserve(m_processes.size());
   for (const ProcessInfo &info : m_processes) {
+    if (!m_userFilter.isEmpty() && info.user != m_userFilter)
+      continue;
     if (!query.isEmpty()) {
       const bool nameMatch = info.name.contains(query, Qt::CaseInsensitive);
       const bool pidMatch =
@@ -984,39 +1067,38 @@ void ProcessMonitor::rebuildFilteredProcesses() {
         continue;
       }
     }
-    matched.append(info);
+    matched.append(&info);
   }
 
-  std::sort(matched.begin(), matched.end(),
-            [mode = m_sortMode](const ProcessInfo &a, const ProcessInfo &b) {
-              if (mode == SortByMemory) {
-                if (a.memoryBytes != b.memoryBytes) {
-                  return a.memoryBytes > b.memoryBytes;
-                }
-              } else if (mode == SortByPid) {
-                if (a.pid != b.pid) {
-                  return a.pid < b.pid;
-                }
-              } else {
-                if (a.cpuPercent != b.cpuPercent) {
-                  return a.cpuPercent > b.cpuPercent;
-                }
-              }
-              return a.pid < b.pid;
-            });
+  const auto count = std::min<qsizetype>(m_listLimit, matched.size());
+  std::partial_sort(
+      matched.begin(), matched.begin() + count, matched.end(),
+      [mode = m_sortMode](const ProcessInfo *a, const ProcessInfo *b) {
+        if (mode == SortByMemory) {
+          if (a->memoryBytes != b->memoryBytes) {
+            return a->memoryBytes > b->memoryBytes;
+          }
+        } else if (mode == SortByPid) {
+          if (a->pid != b->pid) {
+            return a->pid < b->pid;
+          }
+        } else {
+          if (a->cpuPercent != b->cpuPercent) {
+            return a->cpuPercent > b->cpuPercent;
+          }
+        }
+        return a->pid < b->pid;
+      });
 
   m_matchedProcessCount = matched.size();
 
-  const qsizetype count =
-      m_listLimit > 0
-          ? std::min(static_cast<qsizetype>(m_listLimit), matched.size())
-          : matched.size();
   QVariantList list;
   list.reserve(count);
   for (qsizetype i = 0; i < count; ++i) {
-    list.append(processToMap(matched.at(i)));
+    list.append(processToMap(*matched.at(i)));
   }
 
+  m_processModel.updateRows(list);
   m_filteredProcesses = list;
   emit filteredProcessesChanged();
 }
@@ -1170,6 +1252,7 @@ void ProcessMonitor::clearProcesses() {
   const bool hadAny = !m_processes.isEmpty() || !m_filteredProcesses.isEmpty();
   m_processes.clear();
   m_filteredProcesses.clear();
+  m_processModel.updateRows({});
   m_matchedProcessCount = 0;
   m_prevCpuTicks.clear();
   m_prevTotalCpuTicks = 0;

@@ -195,8 +195,8 @@ int main(int argc, char *argv[]) {
     cliApp.setApplicationName(QString::fromLatin1(kApplicationName));
     cliApp.setApplicationVersion(QString::fromLatin1(kApplicationVersion));
 
-    const auto result = RoControlCli::executeCliCommand(command, cliApp.applicationName(),
-                                          cliApp.applicationVersion());
+    const auto result = RoControlCli::executeCliCommand(
+        command, cliApp.applicationName(), cliApp.applicationVersion());
     if (!result.stdoutText.isEmpty()) {
       out << result.stdoutText;
       if (!result.stdoutText.endsWith(QLatin1Char('\n'))) {
@@ -248,9 +248,9 @@ int main(int argc, char *argv[]) {
   NvidiaInstaller installer;
   NvidiaUpdater updater;
   CpuMonitor cpuMonitor;
-  GpuMonitor gpuMonitor;
+  GpuMonitor gpuMonitor(nullptr, false);
   RamMonitor ramMonitor;
-  ProcessMonitor processMonitor;
+  ProcessMonitor processMonitor(nullptr, false);
   DiskMonitor diskMonitor(nullptr, true);
   NetworkMonitor networkMonitor;
   DeviceManagement deviceManagement;
@@ -290,6 +290,15 @@ int main(int argc, char *argv[]) {
   QQmlApplicationEngine engine;
   LanguageManager languageManager(&app, &engine, &translator);
   UiPreferencesManager uiPreferencesManager;
+
+  const auto syncProcessPreferences = [&] {
+    processMonitor.setSortMode(uiPreferencesManager.processSortMode());
+    processMonitor.setUserFilter(uiPreferencesManager.processUserFilter());
+  };
+  syncProcessPreferences();
+  QObject::connect(&uiPreferencesManager,
+                   &UiPreferencesManager::monitoringPreferencesChanged,
+                   &processMonitor, syncProcessPreferences);
 
   // Apply persisted monitor refresh preferences at startup and keep the live
   // monitors in sync when the user changes them at runtime.
@@ -531,21 +540,28 @@ int main(int argc, char *argv[]) {
       //   hidden to tray; daemon keeps full thermal cadence independently).
       // - RAM/Disk/Network/Process monitors pause when hidden or on tabs that
       //   do not display them, and resume immediately when their tab opens.
-      auto syncMonitorScheduling = [&, window](bool initialStagger) {
-        const bool visible = window->isVisible();
+      const auto visibleTab = [window] {
+        return window->isVisible() && window->visibility() != QWindow::Minimized
+                   ? window->property("activeTabIndex").toInt()
+                   : -1;
+      };
+      auto syncMonitorScheduling = [&, window,
+                                    visibleTab](bool initialStagger) {
+        const bool visible = visibleTab() >= 0;
         const int tab = window->property("activeTabIndex").toInt();
         const int userMonitorMs = uiPreferencesManager.monitorRefreshInterval();
         const int userProcessMs = uiPreferencesManager.processRefreshInterval();
 
         const int coreMs =
-            visible ? userMonitorMs : std::max(5000, userMonitorMs);
+            window->isVisible() ? userMonitorMs : std::max(5000, userMonitorMs);
         cpuMonitor.setUpdateInterval(coreMs);
         gpuMonitor.setUpdateInterval(coreMs);
 
         const bool needRam = visible && (tab == 0 || tab == 2 || tab == 4);
         cpuMonitor.setAdvancedSamplingEnabled(visible &&
                                               (tab == 0 || tab == 2));
-        const bool needDiskNet = visible && (tab == 0 || tab == 5);
+        const bool needDiskNet = visible && (tab == 0 || tab == 2 || tab == 5);
+        gpuMonitor.setProcessSamplingEnabled(visible && tab == 2);
         const bool needProcess = visible && (tab == 0 || tab == 5);
 
         ramMonitor.setUpdateInterval(userMonitorMs);
@@ -563,16 +579,29 @@ int main(int argc, char *argv[]) {
           networkMonitor.stop();
           QTimer::singleShot(0, &gpuMonitor, &GpuMonitor::start);
           QTimer::singleShot(333, &cpuMonitor, &CpuMonitor::start);
-          if (needRam) {
-            QTimer::singleShot(666, &ramMonitor, &RamMonitor::start);
-          }
-          if (needProcess) {
-            QTimer::singleShot(111, &processMonitor, &ProcessMonitor::start);
-          }
-          if (needDiskNet) {
-            QTimer::singleShot(444, &diskMonitor, &DiskMonitor::start);
-            QTimer::singleShot(999, &networkMonitor, &NetworkMonitor::start);
-          }
+          QTimer::singleShot(111, window, [&, visibleTab] {
+            const int currentTab = visibleTab();
+            if ((currentTab == 0 || currentTab == 5) &&
+                !processMonitor.running()) {
+              processMonitor.start();
+              processMonitor.refreshAsync();
+            }
+          });
+          QTimer::singleShot(444, window, [&, visibleTab] {
+            const int currentTab = visibleTab();
+            if (currentTab == 0 || currentTab == 2 || currentTab == 5)
+              diskMonitor.start();
+          });
+          QTimer::singleShot(666, window, [&, visibleTab] {
+            const int currentTab = visibleTab();
+            if (currentTab == 0 || currentTab == 2 || currentTab == 4)
+              ramMonitor.start();
+          });
+          QTimer::singleShot(999, window, [&, visibleTab] {
+            const int currentTab = visibleTab();
+            if (currentTab == 0 || currentTab == 2 || currentTab == 5)
+              networkMonitor.start();
+          });
           return;
         }
 
@@ -609,9 +638,10 @@ int main(int argc, char *argv[]) {
         }
       };
 
-      QObject::connect(
-          window, &QQuickWindow::visibleChanged, window,
-          [syncMonitorScheduling](bool) { syncMonitorScheduling(false); });
+      QObject::connect(window, &QQuickWindow::visibilityChanged, window,
+                       [syncMonitorScheduling](QWindow::Visibility) {
+                         syncMonitorScheduling(false);
+                       });
       auto *tabSyncAction = new QAction(window);
       QObject::connect(
           tabSyncAction, &QAction::triggered, window,

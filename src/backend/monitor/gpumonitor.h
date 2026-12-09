@@ -1,6 +1,7 @@
 #pragma once
 
 #include <QDeadlineTimer>
+#include <QHash>
 #include <QObject>
 #include <QTimer>
 #include <QVariantMap>
@@ -10,6 +11,8 @@
 // Gercek zamanli GPU istatistikleri
 class GpuMonitor : public QObject {
   Q_OBJECT
+  Q_PROPERTY(QVariantList monitoringDevices READ monitoringDevices NOTIFY
+                 metricsChanged)
   Q_PROPERTY(QVariantMap metrics READ metrics NOTIFY metricsChanged)
   Q_PROPERTY(bool available READ available NOTIFY availableChanged)
   Q_PROPERTY(bool running READ running NOTIFY runningChanged)
@@ -52,7 +55,8 @@ class GpuMonitor : public QObject {
                  NOTIFY updateIntervalChanged)
 
 public:
-  explicit GpuMonitor(QObject *parent = nullptr);
+  explicit GpuMonitor(QObject *parent = nullptr,
+                      bool processSamplingEnabled = true);
 
   QVariantMap metrics() const;
   bool available() const;
@@ -105,7 +109,14 @@ public:
   void refreshAsync();
   Q_INVOKABLE void start();
   Q_INVOKABLE void stop();
+  QVariantList monitoringDevices() const { return m_monitoringDevices; }
+  Q_INVOKABLE QVariantMap monitoringMetrics(const QString &gpuId) const;
   Q_INVOKABLE bool killProcess(int pid);
+  Q_INVOKABLE bool verifyGpuProcess(int pid, qint64 startTicks,
+                                    const QString &gpuId) const;
+  Q_INVOKABLE bool killGpuProcessVerified(int pid, qint64 startTicks,
+                                          const QString &gpuId);
+  void setProcessSamplingEnabled(bool enabled);
   Q_INVOKABLE void setSelectedGpuIndex(int index);
   void setUpdateInterval(int intervalMs);
 
@@ -139,7 +150,8 @@ signals:
 private:
   struct Sample;
   static Sample fetchSample(int index, const QString &uuid,
-                            const QString &drmDevice, QDeadlineTimer deadline);
+                            const QString &drmDevice, QDeadlineTimer deadline,
+                            bool collectInventory);
   void publishSample(const Sample &sample);
   void processRefreshResult(const Sample &sample);
   void clearMetrics();
@@ -179,6 +191,12 @@ private:
   QString m_drmDevice;
   bool m_invalidSelectionFile = false;
   quint64 m_generation = 0;
+  QVariantList m_monitoringDevices;
+  QHash<QString, QVariantMap> m_monitoringSamples;
+  qint64 m_inventoryCapturedAt = 0;
+  QDeadlineTimer m_inventoryDeadline;
+  bool m_processSamplingEnabled;
+  quint64 m_processSamplingGeneration = 0;
   bool m_processQueryInFlight = false;
   quint64 m_refreshTickCount = 0;
   bool m_asyncRefreshInFlight = false;

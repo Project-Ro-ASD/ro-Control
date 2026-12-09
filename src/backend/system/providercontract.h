@@ -18,13 +18,7 @@ class PowerController;
 
 namespace RoControl {
 
-enum class ProviderStatus {
-  Ready,
-  Degraded,
-  Unavailable,
-  Unsupported,
-  Error
-};
+enum class ProviderStatus { Ready, Degraded, Unavailable, Unsupported, Error };
 
 enum class ProviderDomain {
   GpuTelemetry,
@@ -35,10 +29,7 @@ enum class ProviderDomain {
   SystemPlatform
 };
 
-enum class CapabilityAccess {
-  ReadOnly,
-  Mutating
-};
+enum class CapabilityAccess { ReadOnly, Mutating };
 
 QString providerStatusToString(ProviderStatus status);
 QString providerDomainToString(ProviderDomain domain);
@@ -99,7 +90,8 @@ ProviderDescriptor describeFanProvider(const FanController *fan = nullptr);
 
 // Power control provider descriptor (NVIDIA / generic Linux) with strict
 // separation between read-only power telemetry and mutating limits/clocks.
-ProviderDescriptor describePowerProvider(const PowerController *power = nullptr);
+ProviderDescriptor
+describePowerProvider(const PowerController *power = nullptr);
 
 // Aggregated, versioned ecosystem readiness snapshot (platform, RO-Kernel
 // info, hardware capabilities, and active provider descriptors) for future

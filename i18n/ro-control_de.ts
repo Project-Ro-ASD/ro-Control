@@ -1873,6 +1873,10 @@ Akmod-Module von Drittanbietern erfordern eine MOK-Signierung.</translation>
         <source>Termination signal sent to the selected GPU process.</source>
         <translation>Beendigungssignal an den ausgewählten GPU-Prozess gesendet.</translation>
     </message>
+    <message>
+        <source>The selected GPU process identity could not be verified.</source>
+        <translation>Die Identität des ausgewählten GPU-Prozesses konnte nicht überprüft werden.</translation>
+    </message>
 </context>
 <context>
     <name>GpuNames</name>
@@ -2137,6 +2141,14 @@ Akmod-Module von Drittanbietern erfordern eine MOK-Signierung.</translation>
         <location line="+11"/>
         <source>Quit</source>
         <translation>Beenden</translation>
+    </message>
+    <message>
+        <source>Monitor refresh (ms)</source>
+        <translation>Monitoraktualisierung (ms)</translation>
+    </message>
+    <message>
+        <source>Monitor refresh interval in milliseconds</source>
+        <translation>Intervall der Monitoraktualisierung in Millisekunden</translation>
     </message>
 </context>
 <context>
@@ -2463,6 +2475,156 @@ Klicken zum Wechseln der GPU (%2 verfügbar)</translation>
         <location line="+6"/>
         <source>zswap enabled</source>
         <translation>zswap aktiviert</translation>
+    </message>
+    <message>
+        <source>Stale</source>
+        <translation>Veraltet</translation>
+    </message>
+    <message>
+        <source>No sample</source>
+        <translation>Keine Messung</translation>
+    </message>
+    <message>
+        <source>Unsupported</source>
+        <translation>Nicht unterstützt</translation>
+    </message>
+    <message>
+        <source>%1 %2</source>
+        <translation>%1 %2</translation>
+    </message>
+    <message>
+        <source>Monitored GPU</source>
+        <translation>Überwachte GPU</translation>
+    </message>
+    <message>
+        <source>GPU devices</source>
+        <translation>GPU-Geräte</translation>
+    </message>
+    <message>
+        <source>GPU to monitor</source>
+        <translation>Zu überwachende GPU</translation>
+    </message>
+    <message>
+        <source>Current control target</source>
+        <translation>Aktuelles Steuerungsziel</translation>
+    </message>
+    <message>
+        <source>Monitoring: %1 · %2
+GPU control target: %3</source>
+        <translation>Überwachung: %1 · %2
+GPU-Steuerungsziel: %3</translation>
+    </message>
+    <message>
+        <source>Framebuffer</source>
+        <translation>Bildspeicher</translation>
+    </message>
+    <message>
+        <source>Driver-reported memory</source>
+        <translation>Vom Treiber gemeldeter Speicher</translation>
+    </message>
+    <message>
+        <source>Memory type unavailable</source>
+        <translation>Speichertyp nicht verfügbar</translation>
+    </message>
+    <message>
+        <source>Provider: %1</source>
+        <translation>Anbieter: %1</translation>
+    </message>
+    <message>
+        <source>Status: %1</source>
+        <translation>Status: %1</translation>
+    </message>
+    <message>
+        <source>Telemetry unsupported</source>
+        <translation>Telemetrie nicht unterstützt</translation>
+    </message>
+    <message>
+        <source>Limited</source>
+        <translation>Eingeschränkt</translation>
+    </message>
+    <message>
+        <source>Available</source>
+        <translation>Verfügbar</translation>
+    </message>
+    <message>
+        <source>%1: %2 / %3</source>
+        <translation>%1: %2 / %3</translation>
+    </message>
+    <message>
+        <source>Clock: %1</source>
+        <translation>Takt: %1</translation>
+    </message>
+    <message>
+        <source>Power: %1</source>
+        <translation>Leistung: %1</translation>
+    </message>
+    <message>
+        <source>CPU, memory and batteries</source>
+        <translation>CPU, Speicher und Akkus</translation>
+    </message>
+    <message>
+        <source>Hide details</source>
+        <translation>Details ausblenden</translation>
+    </message>
+    <message>
+        <source>Show details</source>
+        <translation>Details anzeigen</translation>
+    </message>
+    <message>
+        <source>Packages: %1 · Cores: %2 · Threads: %3</source>
+        <translation>Pakete: %1 · Kerne: %2 · Threads: %3</translation>
+    </message>
+    <message>
+        <source>CPU frequency: %1</source>
+        <translation>CPU-Frequenz: %1</translation>
+    </message>
+    <message>
+        <source>RAM available: %1</source>
+        <translation>Verfügbarer RAM: %1</translation>
+    </message>
+    <message>
+        <source>Swap: %1 / %2</source>
+        <translation>Auslagerung: %1 / %2</translation>
+    </message>
+    <message>
+        <source>Zram allocated: %1</source>
+        <translation>Zugewiesener Zram-Speicher: %1</translation>
+    </message>
+    <message>
+        <source>Memory pressure (10 s): %1</source>
+        <translation>Speicherdruck (10 s): %1</translation>
+    </message>
+    <message>
+        <source>Logical processors: %1</source>
+        <translation>Logische Prozessoren: %1</translation>
+    </message>
+    <message>
+        <source>CPU %1: %2 · %3 · Package %4 / Core %5</source>
+        <translation>CPU %1: %2 · %3 · Paket %4 / Kern %5</translation>
+    </message>
+    <message>
+        <source>Control target telemetry</source>
+        <translation>Telemetrie des Steuerungsziels</translation>
+    </message>
+    <message>
+        <source>Batteries: %1</source>
+        <translation>Akkus: %1</translation>
+    </message>
+    <message>
+        <source>%1 · Charge %2 · Power %3 · Energy %4 · Health %5 · Cycles %6</source>
+        <translation>%1 · Ladestand %2 · Leistung %3 · Energie %4 · Zustand %5 · Zyklen %6</translation>
+    </message>
+    <message>
+        <source>No batteries detected</source>
+        <translation>Keine Akkus erkannt</translation>
+    </message>
+    <message>
+        <source>External power connected</source>
+        <translation>Externe Stromversorgung angeschlossen</translation>
+    </message>
+    <message>
+        <source>External power disconnected</source>
+        <translation>Externe Stromversorgung getrennt</translation>
     </message>
 </context>
 <context>
@@ -3217,6 +3379,130 @@ Wählen Sie Akzeptieren, um mit der Closed-Source-Installation fortzufahren, ode
         <source>End process</source>
         <translation>Prozess beenden</translation>
     </message>
+    <message>
+        <source>Running</source>
+        <translation>Läuft</translation>
+    </message>
+    <message>
+        <source>Sleeping</source>
+        <translation>Schläft</translation>
+    </message>
+    <message>
+        <source>Uninterruptible sleep</source>
+        <translation>Nicht unterbrechbarer Schlaf</translation>
+    </message>
+    <message>
+        <source>Stopped</source>
+        <translation>Angehalten</translation>
+    </message>
+    <message>
+        <source>Tracing stop</source>
+        <translation>Durch Tracing angehalten</translation>
+    </message>
+    <message>
+        <source>Zombie</source>
+        <translation>Zombie</translation>
+    </message>
+    <message>
+        <source>Idle</source>
+        <translation>Inaktiv</translation>
+    </message>
+    <message>
+        <source>Dead</source>
+        <translation>Beendet</translation>
+    </message>
+    <message>
+        <source>Parked</source>
+        <translation>Geparkt</translation>
+    </message>
+    <message>
+        <source>Unknown</source>
+        <translation>Unbekannt</translation>
+    </message>
+    <message>
+        <source>Process identity could not be verified.</source>
+        <translation>Die Prozessidentität konnte nicht überprüft werden.</translation>
+    </message>
+    <message>
+        <source>PID %1 priority set to nice %2.</source>
+        <translation>Priorität von PID %1 auf Nice %2 gesetzt.</translation>
+    </message>
+    <message>
+        <source>CPU sample unavailable</source>
+        <translation>CPU-Messung nicht verfügbar</translation>
+    </message>
+    <message>
+        <source>CPU: %1%</source>
+        <translation>CPU: %1%</translation>
+    </message>
+    <message>
+        <source>Threads: %1</source>
+        <translation>Threads: %1</translation>
+    </message>
+    <message>
+        <source>Unavailable</source>
+        <translation>Nicht verfügbar</translation>
+    </message>
+    <message>
+        <source>Disk I/O: read %1 · written %2</source>
+        <translation>Datenträger-E/A: %1 gelesen · %2 geschrieben</translation>
+    </message>
+    <message>
+        <source>State: %1</source>
+        <translation>Zustand: %1</translation>
+    </message>
+    <message>
+        <source>Filter by exact user name</source>
+        <translation>Nach exaktem Benutzernamen filtern</translation>
+    </message>
+    <message>
+        <source>%1, PID %2, %3</source>
+        <translation>%1, PID %2, %3</translation>
+    </message>
+    <message>
+        <source>Hide block devices</source>
+        <translation>Blockgeräte ausblenden</translation>
+    </message>
+    <message>
+        <source>Show block devices</source>
+        <translation>Blockgeräte anzeigen</translation>
+    </message>
+    <message>
+        <source>Physical</source>
+        <translation>Physisch</translation>
+    </message>
+    <message>
+        <source>Logical</source>
+        <translation>Logisch</translation>
+    </message>
+    <message>
+        <source>Virtual</source>
+        <translation>Virtuell</translation>
+    </message>
+    <message>
+        <source>Partition</source>
+        <translation>Partition</translation>
+    </message>
+    <message>
+        <source>%1 · %2 · Capacity %3 · Read/write %4 / %5 IOPS · Latency %6 / %7 ms</source>
+        <translation>%1 · %2 · Kapazität %3 · Lesen/Schreiben %4 / %5 IOPS · Latenz %6 / %7 ms</translation>
+    </message>
+    <message>
+        <source>Change process priority?</source>
+        <translation>Prozesspriorität ändern?</translation>
+    </message>
+    <message>
+        <source>Send SIGTERM to process '%1' (PID %2)? Process identity will be re-verified before the signal is sent.</source>
+        <translation>SIGTERM an Prozess „%1“ (PID %2) senden? Die Prozessidentität wird vorher erneut überprüft.</translation>
+    </message>
+    <message>
+        <source>Set %1 (PID %2) to nice %3?</source>
+        <translation>Nice-Wert für %1 (PID %2) auf %3 setzen?</translation>
+    </message>
+    <message>
+        <source>Change priority</source>
+        <translation>Priorität ändern</translation>
+    </message>
 </context>
 <context>
     <name>SystemPage</name>
@@ -3624,6 +3910,127 @@ Wählen Sie Akzeptieren, um mit der Closed-Source-Installation fortzufahren, ode
         <location line="+3"/>
         <source>Dark</source>
         <translation>Dunkel</translation>
+    </message>
+</context>
+<context>
+    <name>OverviewPage</name>
+    <message>
+        <source>Stale</source>
+        <translation>Veraltet</translation>
+    </message>
+</context>
+<context>
+    <name>TelemetryHistory</name>
+    <message>
+        <source>Telemetry history</source>
+        <translation>Telemetrieverlauf</translation>
+    </message>
+    <message>
+        <source>CPU usage</source>
+        <translation>CPU-Auslastung</translation>
+    </message>
+    <message>
+        <source>GPU usage</source>
+        <translation>GPU-Auslastung</translation>
+    </message>
+    <message>
+        <source>RAM usage</source>
+        <translation>RAM-Auslastung</translation>
+    </message>
+    <message>
+        <source>Busiest physical disk</source>
+        <translation>Stärkste physische Datenträgerauslastung</translation>
+    </message>
+    <message>
+        <source>Network receive + transmit</source>
+        <translation>Netzwerkempfang und -versand gesamt</translation>
+    </message>
+    <message>
+        <source>MiB/s</source>
+        <translation>MiB/s</translation>
+    </message>
+    <message>
+        <source>CPU temperature</source>
+        <translation>CPU-Temperatur</translation>
+    </message>
+    <message>
+        <source>GPU temperature</source>
+        <translation>GPU-Temperatur</translation>
+    </message>
+    <message>
+        <source>GPU power</source>
+        <translation>GPU-Leistung</translation>
+    </message>
+    <message>
+        <source>CPU package power</source>
+        <translation>CPU-Paketleistung</translation>
+    </message>
+    <message>
+        <source>Total battery power</source>
+        <translation>Gesamte Akkuleistung</translation>
+    </message>
+    <message>
+        <source>Highest disk temperature</source>
+        <translation>Höchste Datenträgertemperatur</translation>
+    </message>
+    <message>
+        <source>History time range</source>
+        <translation>Zeitraum des Verlaufs</translation>
+    </message>
+    <message>
+        <source>Last 30 seconds</source>
+        <translation>Letzte 30 Sekunden</translation>
+    </message>
+    <message>
+        <source>Last minute</source>
+        <translation>Letzte Minute</translation>
+    </message>
+    <message>
+        <source>Last 5 minutes</source>
+        <translation>Letzte 5 Minuten</translation>
+    </message>
+    <message>
+        <source>Hide metric choices</source>
+        <translation>Messwertauswahl ausblenden</translation>
+    </message>
+    <message>
+        <source>Choose metrics</source>
+        <translation>Messwerte auswählen</translation>
+    </message>
+    <message>
+        <source>%1 (%2)</source>
+        <translation>%1 (%2)</translation>
+    </message>
+</context>
+<context>
+    <name>TelemetrySparkline</name>
+    <message>
+        <source>No samples</source>
+        <translation>Keine Messwerte</translation>
+    </message>
+    <message>
+        <source>%1 · %2</source>
+        <translation>%1 · %2</translation>
+    </message>
+    <message>
+        <source>%1 %2</source>
+        <translation>%1 %2</translation>
+    </message>
+    <message>
+        <source>Unsupported</source>
+        <translation>Nicht unterstützt</translation>
+    </message>
+    <message>
+        <source>Stale</source>
+        <translation>Veraltet</translation>
+    </message>
+    <message>
+        <source>No sample</source>
+        <translation>Keine Messung</translation>
+    </message>
+    <message>
+        <source>Unavailable</source>
+        <translation>Nicht verfügbar</translation>
     </message>
 </context>
 </TS>

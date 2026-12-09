@@ -320,6 +320,37 @@ private slots:
              QStringLiteral("z-tail"));
   }
 
+  void testIncrementalUserFilterAndIdentity() {
+    ProcessMonitor monitor(nullptr, false);
+    QVERIFY(!monitor.running());
+    QCOMPARE(monitor.processCount(), 0);
+    auto *model = monitor.processModel();
+    QSignalSpy reset(model, &QAbstractItemModel::modelReset);
+    monitor.refresh();
+    QCOMPARE(model->rowCount(), 2);
+    const auto index = model->index(0, 0);
+    QPersistentModelIndex original(index);
+    const auto row = index.data(Qt::UserRole).toMap();
+    const auto pid = row.value("pid").toInt();
+    const auto ticks = row.value("startTimeTicks").toLongLong();
+    monitor.selectProcess(pid, ticks);
+    QVERIFY(monitor.verifyIdentity(pid, ticks));
+    QVERIFY(!monitor.verifyIdentity(pid, ticks + 1));
+    monitor.setSortMode(ProcessMonitor::SortByMemory);
+    QVERIFY(original.isValid());
+    QCOMPARE(original.data(Qt::UserRole).toMap().value("pid").toInt(), pid);
+    QVERIFY(monitor.hasSelection());
+
+    monitor.setUserFilter(row.value("user").toString());
+    monitor.setSearchText(QString::number(pid));
+    QCOMPARE(model->rowCount(), 1);
+    monitor.setUserFilter(QStringLiteral("nonexistent-fixture-user"));
+    QCOMPARE(model->rowCount(), 0);
+    QVERIFY(monitor.hasSelection());
+    QVERIFY(!original.isValid());
+    QCOMPARE(reset.count(), 0);
+  }
+
   void testPersistentSelectionSurvivesResort() {
     ProcessMonitor pm;
     pm.stop();
@@ -545,20 +576,8 @@ private slots:
     QVERIFY(childPid > 0);
     QVERIFY(childPid != 1);
 
-    ProcessMonitor pm;
-    pm.stop();
-    pm.refresh();
-
-    qint64 childStartTicks = 0;
-    for (const QVariant &entry : pm.allProcesses()) {
-      const QVariantMap map = entry.toMap();
-      const int pid = map.value(QStringLiteral("pid")).toInt();
-      if (pid == childPid) {
-        childStartTicks =
-            map.value(QStringLiteral("startTimeTicks")).toLongLong();
-        break;
-      }
-    }
+    ProcessMonitor pm(nullptr, false);
+    const qint64 childStartTicks = ProcessMonitor::currentIdentity(childPid);
     QVERIFY(childStartTicks > 0);
 
     // 1. Wrong startTimeTicks -> identity_mismatch, child remains alive!

@@ -1057,5 +1057,4 @@ CliExecutionResult executeCliCommand(const ParsedCommand &command,
   return result;
 }
 
-
 } // namespace RoControlCli

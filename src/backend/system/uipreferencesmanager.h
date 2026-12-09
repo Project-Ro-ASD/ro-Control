@@ -23,9 +23,26 @@ class UiPreferencesManager : public QObject {
                  setProcessRefreshInterval NOTIFY processRefreshIntervalChanged)
   Q_PROPERTY(int processListLimit READ processListLimit WRITE
                  setProcessListLimit NOTIFY processListLimitChanged)
+  Q_PROPERTY(int chartWindowSeconds READ chartWindowSeconds WRITE
+                 setChartWindowSeconds NOTIFY monitoringPreferencesChanged)
+  Q_PROPERTY(int chartMetricMask READ chartMetricMask WRITE setChartMetricMask
+                 NOTIFY monitoringPreferencesChanged)
+  Q_PROPERTY(int processSortMode READ processSortMode WRITE setProcessSortMode
+                 NOTIFY monitoringPreferencesChanged)
+  Q_PROPERTY(QString processUserFilter READ processUserFilter WRITE
+                 setProcessUserFilter NOTIFY monitoringPreferencesChanged)
 
 public:
   explicit UiPreferencesManager(QObject *parent = nullptr);
+
+  int chartWindowSeconds() const { return m_chartWindowSeconds; }
+  void setChartWindowSeconds(int value);
+  int chartMetricMask() const { return m_chartMetricMask; }
+  void setChartMetricMask(int value);
+  int processSortMode() const { return m_processSortMode; }
+  void setProcessSortMode(int value);
+  QString processUserFilter() const { return m_processUserFilter; }
+  void setProcessUserFilter(const QString &value);
 
   qreal animationDurationFactor() const;
   QString themeMode() const;
@@ -46,6 +63,7 @@ public:
   Q_INVOKABLE void resetToDefaults();
 
 signals:
+  void monitoringPreferencesChanged();
   void themeModeChanged();
   void showAdvancedInfoChanged();
   void monitorRefreshIntervalChanged();
@@ -63,5 +81,9 @@ private:
   bool m_showAdvancedInfo = true;
   int m_monitorRefreshInterval = 1000;
   int m_processRefreshInterval = 2000;
+  int m_chartWindowSeconds = 60;
+  int m_chartMetricMask = 31;
+  int m_processSortMode = 0;
+  QString m_processUserFilter = {};
   int m_processListLimit = 50;
 };

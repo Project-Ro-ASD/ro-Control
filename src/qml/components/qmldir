@@ -8,3 +8,4 @@ SidebarMenu 1.0 SidebarMenu.qml
 StatCard 1.0 StatCard.qml
 StatusBanner 1.0 StatusBanner.qml
 TelemetrySparkline 1.0 TelemetrySparkline.qml
+TelemetryHistory 1.0 TelemetryHistory.qml

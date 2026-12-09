@@ -1,5 +1,6 @@
 #include "monitor/cpumonitor.h"
 #include "monitor/diskmonitor.h"
+#include "monitor/gpumonitor.h"
 #include "monitor/networkmonitor.h"
 #include "monitor/rammonitor.h"
 #include "monitor/telemetrycontract.h"
@@ -257,6 +258,51 @@ private slots:
                  .toMap()
                  .value("rateValid")
                  .toBool());
+  }
+
+  void gpuInventoryAndVisibility() {
+    Fixture fixture;
+    fixture.use("RO_CONTROL_COMMAND_NVIDIA_SMI", "smi");
+    fixture.use("RO_CONTROL_DRM_ROOT", "drm");
+    fixture.use("RO_CONTROL_PROC_PATH", "proc");
+    QVERIFY(fixture.write("smi", R"(#!/bin/sh
+case "$1" in
+    --query-gpu=*) cat <<'ROWS'
+0, GPU A, GPU-00000000-0000-0000-0000-000000000001, 0000:01:00.0, 41, 0, 256, 4096, 0, 18, 60, 550, 700, 3, 4, 8, 16, N/A
+2, GPU B, GPU-00000000-0000-0000-0000-000000000002, 0000:02:00.0, 55, 80, 1024, 8192, 22, 120, 200, 1900, 1400, 4, 4, 16, 16, N/A
+ROWS
+    ;;
+esac
+)"));
+    QVERIFY(
+        QFile::setPermissions(fixture.root.filePath("smi"),
+                              QFileDevice::ReadOwner | QFileDevice::ExeOwner));
+    QVERIFY(fixture.write("0000:03:00.0/vendor", "0x8086"));
+    QVERIFY(fixture.write("0000:03:00.0/device", "0x1234"));
+    QVERIFY(QDir(fixture.root.path()).mkpath("drm/card0"));
+    QVERIFY(QFile::link(fixture.root.filePath("0000:03:00.0"),
+                        fixture.root.filePath("drm/card0/device")));
+
+    GpuMonitor gpu(nullptr, false);
+    gpu.stop();
+    QCOMPARE(gpu.gpuDevices().size(), 2);
+    QVERIFY(gpu.monitoringDevices().isEmpty());
+    QCOMPARE(gpu.gpuProcessCount(), 0);
+    gpu.setProcessSamplingEnabled(true);
+    gpu.refresh();
+    QCOMPARE(gpu.monitoringDevices().size(), 3);
+    const auto second =
+        gpu.monitoringMetrics("GPU-00000000-0000-0000-0000-000000000002");
+    QCOMPARE(second.value("utilizationPercent").toInt(), 80);
+    QCOMPARE(second.value("powerDrawW").toDouble(), 120.0);
+    const auto unsupported = gpu.monitoringMetrics("pci:0000:03:00.0");
+    QVERIFY(unsupported.value("inventoryOnly").toBool());
+    QVERIFY(!unsupported.contains("utilizationPercent"));
+    QCOMPARE(gpu.selectedGpuIndex(), 0);
+    QCOMPARE(gpu.metrics().value("utilizationPercent").toInt(), 0);
+    gpu.setProcessSamplingEnabled(false);
+    gpu.refresh();
+    QVERIFY(gpu.monitoringDevices().isEmpty());
   }
 
   void netIdentityResetAndLinkInfo() {

@@ -1,6 +1,7 @@
 #include "gpumonitor.h"
 #include "linuxmetrics.h"
 #include "nvidia/detector.h"
+#include "processmonitor.h"
 #include "system/capabilityprobe.h"
 #include "system/commandrunner.h"
 #include "telemetrycontract.h"
@@ -17,6 +18,9 @@
 #include <QSettings>
 #include <QtConcurrent>
 #include <algorithm>
+
+#include <time.h>
+#include <unistd.h>
 
 namespace {
 
@@ -152,7 +156,7 @@ bool readFirstTemperatureFromHwmon(const QString &basePath, int *value) {
   return false;
 }
 
-QString singleDrmDevice() {
+QSet<QString> drmDevices() {
   QSet<QString> devices;
   const auto cards = QDir(drmRootPath())
                          .entryInfoList({QStringLiteral("card*")},
@@ -168,6 +172,11 @@ QString singleDrmDevice() {
       }
     }
   }
+  return devices;
+}
+
+QString singleDrmDevice() {
+  const auto devices = drmDevices();
   return devices.size() == 1 ? *devices.cbegin() : QString();
 }
 
@@ -254,6 +263,46 @@ QString selectionPath() {
   return QSettings().fileName() + QStringLiteral(".gpu-selection");
 }
 
+QVariantMap nvidiaMetrics(const QStringList &fields) {
+  QVariantMap metrics{{"providerId", "nvidia.smi"},
+                      {"memoryKind", "framebuffer"}};
+  const auto setInt = [&](int column, const char *key, int maximum) {
+    int value = 0;
+    if (parseMetricInt(fields.value(column), &value) && value >= 0 &&
+        value <= maximum)
+      metrics.insert(key, value);
+  };
+  const auto setPower = [&](int column, const char *key) {
+    double value = 0;
+    if (parseMetricDouble(fields.value(column), &value) &&
+        std::isfinite(value) && value >= 0)
+      metrics.insert(key, value);
+  };
+  setInt(1, "temperatureC", 150);
+  setInt(2, "utilizationPercent", 100);
+  setInt(3, "vramUsedMiB", std::numeric_limits<int>::max());
+  setInt(4, "vramTotalMiB", std::numeric_limits<int>::max());
+  setInt(5, "fanSpeedPercent", 100);
+  setPower(6, "powerDrawW");
+  setPower(7, "powerLimitW");
+  setInt(8, "graphicsClockMHz", std::numeric_limits<int>::max());
+  setInt(9, "memoryClockMHz", std::numeric_limits<int>::max());
+  if (metrics.value("vramTotalMiB").toInt() <= 0 ||
+      metrics.value("vramUsedMiB").toInt() >
+          metrics.value("vramTotalMiB").toInt()) {
+    metrics.remove("vramUsedMiB");
+    metrics.remove("vramTotalMiB");
+  }
+  return metrics;
+}
+
+QStringList measurementFields(QStringList row) {
+  row.removeAt(3);
+  row.removeAt(2);
+  row.removeAt(0);
+  return row;
+}
+
 QVariantList parseInventory(const QString &csv, int columns) {
   QVariantList devices;
   QSet<int> indexes;
@@ -296,6 +345,8 @@ struct GpuMonitor::Sample {
   QString devicePath;
   QString pciAddress;
   QVariantList devices;
+  QHash<QString, QVariantMap> monitoringSamples;
+  QVariantList monitoringDevices;
   QStringList fields;
   QString uuid;
   QString drmDevice;
@@ -304,7 +355,8 @@ struct GpuMonitor::Sample {
   int memory = 0;
 };
 
-GpuMonitor::GpuMonitor(QObject *parent) : QObject(parent) {
+GpuMonitor::GpuMonitor(QObject *parent, bool processSamplingEnabled)
+    : QObject(parent), m_processSamplingEnabled(processSamplingEnabled) {
   QSettings settings;
   m_selectedGpuIndex =
       settings.value(QStringLiteral("gpu/selectedIndex"), 0).toInt();
@@ -485,7 +537,8 @@ int GpuMonitor::updateInterval() const { return m_timer.interval(); }
 
 GpuMonitor::Sample GpuMonitor::fetchSample(int index, const QString &uuid,
                                            const QString &drmDevice,
-                                           QDeadlineTimer deadline) {
+                                           QDeadlineTimer deadline,
+                                           bool collectInventory) {
   CommandRunner runner;
   CommandRunner::RunOptions options;
   options.timeoutMs = 1500;
@@ -518,24 +571,30 @@ GpuMonitor::Sample GpuMonitor::fetchSample(int index, const QString &uuid,
   sample.capturedAt = QDateTime::currentMSecsSinceEpoch();
   if (telemetry.success()) {
     sample.devices = parseInventory(telemetry.stdout, columns);
-    if (sample.devices.isEmpty() || !drmDevice.isEmpty()) {
-      return sample;
-    }
+
     const auto rows =
         telemetry.stdout.split(QLatin1Char('\n'), Qt::SkipEmptyParts);
     for (qsizetype row = 0; row < sample.devices.size(); ++row) {
       const auto device = sample.devices.at(row).toMap();
       const auto candidate = device.value(QStringLiteral("uuid")).toString();
       const int candidateIndex = device.value(QStringLiteral("index")).toInt();
-      if (uuid.isEmpty() ? candidateIndex != index : candidate != uuid) {
+      const auto fields =
+          measurementFields(rows.at(row).split(QLatin1Char(',')));
+      if (collectInventory) {
+        auto metrics = nvidiaMetrics(fields);
+        metrics.insert("hardwareId", candidate);
+        metrics.insert("name", device.value("name"));
+        metrics.insert("pciAddress",
+                       pciAddress(device.value("pciBusId").toString()));
+        sample.monitoringSamples.insert(candidate, metrics);
+      }
+      if (!drmDevice.isEmpty() ||
+          (uuid.isEmpty() ? candidateIndex != index : candidate != uuid)) {
         continue;
       }
       sample.uuid = candidate;
       sample.index = candidateIndex;
-      sample.fields = rows.at(row).split(QLatin1Char(','));
-      sample.fields.removeAt(3);
-      sample.fields.removeAt(2);
-      sample.fields.removeAt(0);
+      sample.fields = fields;
       if (columns == 5) {
         sample.fields += {QStringLiteral("N/A"), QStringLiteral("N/A"),
                           QStringLiteral("N/A")};
@@ -557,7 +616,6 @@ GpuMonitor::Sample GpuMonitor::fetchSample(int index, const QString &uuid,
           }
         }
       }
-      break;
     }
   } else if (uuid.isEmpty() && index == 0) {
     // The generic Linux path is usable only when the DRM device is unambiguous.
@@ -610,15 +668,45 @@ GpuMonitor::Sample GpuMonitor::fetchSample(int index, const QString &uuid,
                        QString::number(total)};
     }
   }
+  if (collectInventory) {
+    sample.monitoringDevices = sample.devices;
+    QSet<QString> known;
+    for (const auto &device : std::as_const(sample.devices))
+      known.insert(pciAddress(device.toMap().value("pciBusId").toString()));
+
+    auto paths = drmDevices().values();
+    std::sort(paths.begin(), paths.end());
+    for (const auto &path : paths) {
+      const auto slot = pciAddress(QFileInfo(path).fileName());
+      if (slot.isEmpty() || known.contains(slot) || path == sample.drmDevice)
+        continue;
+      const auto id = QStringLiteral("pci:") + slot;
+      const auto vendor = readFileText(path + QStringLiteral("/vendor"));
+      const auto device = readFileText(path + QStringLiteral("/device"));
+      const auto name = vendor == "0x1002"   ? QStringLiteral("AMD")
+                        : vendor == "0x8086" ? QStringLiteral("Intel")
+                        : vendor == "0x10de" ? QStringLiteral("NVIDIA")
+                                             : slot;
+      sample.monitoringDevices.append(QVariantMap{
+          {"uuid", id}, {"pciBusId", slot}, {"name", name + " · " + slot}});
+      sample.monitoringSamples.insert(id, {{"hardwareId", id},
+                                           {"pciAddress", slot},
+                                           {"name", name},
+                                           {"providerId", "linux.drm"},
+                                           {"deviceId", device},
+                                           {"inventoryOnly", true}});
+    }
+  }
   return sample;
 }
 
 void GpuMonitor::refresh() {
   ++m_generation;
-  publishSample(fetchSample(
-      m_selectedGpuIndex, m_selectedGpuUuid, m_drmDevice,
-      QDeadlineTimer(updateInterval() * 3LL / 2, Qt::PreciseTimer)));
-  if (!m_selectedGpuUuid.isEmpty()) {
+  publishSample(
+      fetchSample(m_selectedGpuIndex, m_selectedGpuUuid, m_drmDevice,
+                  QDeadlineTimer(updateInterval() * 3LL / 2, Qt::PreciseTimer),
+                  m_processSamplingEnabled));
+  if (m_processSamplingEnabled && !m_selectedGpuUuid.isEmpty()) {
     m_gpuProcesses = probeGpuProcesses(m_selectedGpuUuid);
     emit gpuProcessesChanged();
   }
@@ -647,11 +735,15 @@ void GpuMonitor::refreshAsync() {
           });
   watcher->setFuture(QtConcurrent::run(
       &GpuMonitor::fetchSample, m_selectedGpuIndex, m_selectedGpuUuid,
-      m_drmDevice,
-      QDeadlineTimer(updateInterval() * 3LL / 2, Qt::PreciseTimer)));
+      m_drmDevice, QDeadlineTimer(updateInterval() * 3LL / 2, Qt::PreciseTimer),
+      m_processSamplingEnabled));
 }
 
 void GpuMonitor::publishSample(const Sample &sample) {
+  m_monitoringSamples = sample.monitoringSamples;
+  m_monitoringDevices = sample.monitoringDevices;
+  m_inventoryCapturedAt = sample.capturedAt;
+  m_inventoryDeadline = sample.deadline;
   auto devices = sample.devices;
   if (devices.isEmpty() && m_selectedGpuUuid.isEmpty()) {
     devices.append(QVariantMap{
@@ -709,32 +801,9 @@ void GpuMonitor::publishSample(const Sample &sample) {
   if (m_thermalSample.isValid())
     m_metrics.insert("temperatureC", m_thermalSample.temperatureC);
   if (!sample.uuid.isEmpty()) {
-    const auto setInt = [&](qsizetype column, const char *key, int maximum) {
-      int value = 0;
-      if (parseMetricInt(sample.fields.value(column), &value) && value >= 0 &&
-          value <= maximum)
-        m_metrics.insert(key, value);
-    };
-    const auto setPower = [&](qsizetype column, const char *key) {
-      double value = 0;
-      if (parseMetricDouble(sample.fields.value(column), &value) &&
-          std::isfinite(value) && value >= 0)
-        m_metrics.insert(key, value);
-    };
-    setInt(2, "utilizationPercent", 100);
-    setInt(3, "vramUsedMiB", std::numeric_limits<int>::max());
-    setInt(4, "vramTotalMiB", std::numeric_limits<int>::max());
-    setInt(5, "fanSpeedPercent", 100);
-    setPower(6, "powerDrawW");
-    setPower(7, "powerLimitW");
-    setInt(8, "graphicsClockMHz", std::numeric_limits<int>::max());
-    setInt(9, "memoryClockMHz", std::numeric_limits<int>::max());
-    if (m_metrics.value("vramTotalMiB").toInt() <= 0 ||
-        m_metrics.value("vramUsedMiB").toInt() >
-            m_metrics.value("vramTotalMiB").toInt()) {
-      m_metrics.remove("vramUsedMiB");
-      m_metrics.remove("vramTotalMiB");
-    }
+    auto metrics = nvidiaMetrics(sample.fields);
+    metrics.remove("temperatureC");
+    m_metrics.insert(metrics);
   }
   emit metricsChanged();
 }
@@ -948,6 +1017,19 @@ void GpuMonitor::setUpdateInterval(int intervalMs) {
   emit updateIntervalChanged();
 }
 
+QVariantMap GpuMonitor::monitoringMetrics(const QString &gpuId) const {
+  auto result = m_monitoringSamples.value(gpuId);
+  auto meta =
+      RoControl::sampleMetadata(m_inventoryCapturedAt, !result.isEmpty(),
+                                "nvidia.smi", updateInterval() * 3LL);
+  if (m_inventoryCapturedAt > 0 && m_inventoryDeadline.hasExpired()) {
+    meta.insert("valid", false);
+    meta.insert("status", "stale");
+  }
+  result.insert("meta", meta);
+  return result;
+}
+
 QVariantMap GpuMonitor::metrics() const {
   auto result = m_metrics;
   auto meta = RoControl::sampleMetadata(
@@ -1065,25 +1147,40 @@ void GpuMonitor::clearMetrics() {
 }
 
 bool GpuMonitor::killProcess(int pid) {
-  if (pid <= 1) {
-    return false;
+  for (const auto &entry : std::as_const(m_gpuProcesses)) {
+    const auto row = entry.toMap();
+    if (row.value("pid").toInt() == pid)
+      return killGpuProcessVerified(
+          pid, row.value("startTimeTicks").toLongLong(), m_selectedGpuUuid);
   }
-  const bool isListedGpuProcess = std::any_of(
-      m_gpuProcesses.cbegin(), m_gpuProcesses.cend(), [pid](const QVariant &v) {
-        return v.toMap().value(QStringLiteral("pid")).toInt() == pid;
-      });
-  if (!isListedGpuProcess) {
+  return false;
+}
+
+bool GpuMonitor::verifyGpuProcess(int pid, qint64 startTicks,
+                                  const QString &gpuId) const {
+  if (gpuId.isEmpty() || gpuId != m_selectedGpuUuid ||
+      !ProcessMonitor::verifyIdentity(pid, startTicks))
+    return false;
+  return std::any_of(m_gpuProcesses.cbegin(), m_gpuProcesses.cend(),
+                     [pid, startTicks](const QVariant &entry) {
+                       const auto row = entry.toMap();
+                       return row.value("pid").toInt() == pid &&
+                              row.value("startTimeTicks").toLongLong() ==
+                                  startTicks;
+                     });
+}
+
+bool GpuMonitor::killGpuProcessVerified(int pid, qint64 startTicks,
+                                        const QString &gpuId) {
+  if (!verifyGpuProcess(pid, startTicks, gpuId)) {
     setStatusMessage(
-        tr("The selected process is no longer using the active GPU."));
+        tr("The selected GPU process identity could not be verified."));
     return false;
   }
-  CommandRunner runner;
-  CommandRunner::RunOptions options;
-  options.timeoutMs = 1500;
-  const auto res =
-      runner.run(QStringLiteral("kill"),
-                 {QStringLiteral("-15"), QString::number(pid)}, options);
-  if (!res.success()) {
+  ProcessMonitor actions(nullptr, false);
+  const auto result = actions.deliverSignalToVerifiedPid(
+      pid, startTicks, 15, ProcessMonitor::procPath());
+  if (result.outcome != ProcessMonitor::SignalDispatchOutcome::Delivered) {
     setStatusMessage(tr("The process could not be terminated. Check ownership "
                         "and permissions."));
     return false;
@@ -1093,18 +1190,31 @@ bool GpuMonitor::killProcess(int pid) {
   return true;
 }
 
+void GpuMonitor::setProcessSamplingEnabled(bool enabled) {
+  if (m_processSamplingEnabled == enabled)
+    return;
+  m_processSamplingEnabled = enabled;
+  ++m_processSamplingGeneration;
+  if (!enabled && !m_gpuProcesses.isEmpty()) {
+    m_gpuProcesses.clear();
+    emit gpuProcessesChanged();
+  }
+}
+
 void GpuMonitor::queryGpuProcesses() {
-  if (m_processQueryInFlight || !m_available || m_selectedGpuUuid.isEmpty() ||
-      (++m_refreshTickCount % 4 != 1)) {
+  if (!m_processSamplingEnabled || m_processQueryInFlight || !m_available ||
+      m_selectedGpuUuid.isEmpty() || (++m_refreshTickCount % 4 != 1)) {
     return;
   }
   m_processQueryInFlight = true;
   auto *watcher = new QFutureWatcher<QVariantList>(this);
   connect(watcher, &QFutureWatcher<QVariantList>::finished, this,
-          [this, watcher, generation = m_generation] {
+          [this, watcher, generation = m_generation,
+           samplingGeneration = m_processSamplingGeneration] {
             m_processQueryInFlight = false;
-            if (generation == m_generation && m_available &&
-                m_gpuProcesses != watcher->result()) {
+            if (generation == m_generation && m_processSamplingEnabled &&
+                samplingGeneration == m_processSamplingGeneration &&
+                m_available && m_gpuProcesses != watcher->result()) {
               m_gpuProcesses = watcher->result();
               emit gpuProcessesChanged();
             }
@@ -1118,6 +1228,20 @@ QVariantList GpuMonitor::probeGpuProcesses(const QString &uuid) {
   CommandRunner runner;
   CommandRunner::RunOptions options;
   options.timeoutMs = 1500;
+
+  // Reject identities born during or after the provider query. The provider
+  // identifies a process by PID alone and the kernel may recycle that number.
+  timespec bootTime{};
+  const qint64 ticksPerSecond = sysconf(_SC_CLK_TCK);
+  const qint64 queryStartTicks =
+      clock_gettime(CLOCK_BOOTTIME, &bootTime) == 0 && ticksPerSecond > 0
+          ? bootTime.tv_sec * ticksPerSecond +
+                bootTime.tv_nsec * ticksPerSecond / 1000000000LL
+          : 0;
+  const auto captureIdentity = [queryStartTicks](int pid) {
+    const auto ticks = ProcessMonitor::currentIdentity(pid);
+    return ticks < queryStartTicks ? ticks : 0;
+  };
 
   QVariantList processes;
   QSet<int> seenPids;
@@ -1165,6 +1289,7 @@ QVariantList GpuMonitor::probeGpuProcesses(const QString &uuid) {
 
         QVariantMap item;
         item[QStringLiteral("pid")] = pid;
+        item.insert("startTimeTicks", captureIdentity(pid));
         item[QStringLiteral("name")] = cleanName;
         item[QStringLiteral("type")] = typeLabel;
         item[QStringLiteral("vramMiB")] = vram;
@@ -1207,6 +1332,7 @@ QVariantList GpuMonitor::probeGpuProcesses(const QString &uuid) {
             }
             QVariantMap item;
             item[QStringLiteral("pid")] = pid;
+            item.insert("startTimeTicks", captureIdentity(pid));
             item[QStringLiteral("name")] = cleanName;
             item[QStringLiteral("type")] = QStringLiteral("Compute / CUDA");
             item[QStringLiteral("vramMiB")] = vram;

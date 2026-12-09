@@ -157,11 +157,13 @@ bool isLikelyIntegratedGpu(const QString &vendor, const QString &deviceName) {
            combined.contains(QStringLiteral("Renoir"), Qt::CaseInsensitive) ||
            combined.contains(QStringLiteral("Phoenix"), Qt::CaseInsensitive) ||
            combined.contains(QStringLiteral("Raphael"), Qt::CaseInsensitive) ||
-           combined.contains(QStringLiteral("Rembrandt"), Qt::CaseInsensitive) ||
+           combined.contains(QStringLiteral("Rembrandt"),
+                             Qt::CaseInsensitive) ||
            combined.contains(QStringLiteral("Picasso"), Qt::CaseInsensitive) ||
            combined.contains(QStringLiteral("Lucienne"), Qt::CaseInsensitive) ||
            combined.contains(QStringLiteral("Barcelo"), Qt::CaseInsensitive) ||
-           combined.contains(QStringLiteral("Hawk Point"), Qt::CaseInsensitive) ||
+           combined.contains(QStringLiteral("Hawk Point"),
+                             Qt::CaseInsensitive) ||
            combined.contains(QStringLiteral("Strix"), Qt::CaseInsensitive);
   }
   return false;
@@ -189,8 +191,8 @@ void parseLspciLocked(const QString &output) {
   const QStringList lines = output.split(QLatin1Char('\n'), Qt::SkipEmptyParts);
   for (const QString &line : lines) {
     const int firstSpace = line.indexOf(QLatin1Char(' '));
-    const QString slot = firstSpace > 0 ? line.left(firstSpace).trimmed()
-                                        : QString();
+    const QString slot =
+        firstSpace > 0 ? line.left(firstSpace).trimmed() : QString();
 
     QStringList fields;
     auto it = quotedRe.globalMatch(line);
@@ -210,8 +212,8 @@ void parseLspciLocked(const QString &output) {
 
 #if defined(Q_OS_LINUX)
     if (!slot.isEmpty()) {
-      const QString sysDir = QStringLiteral("/sys/bus/pci/devices/") +
-                             fullPciSlotAddress(slot);
+      const QString sysDir =
+          QStringLiteral("/sys/bus/pci/devices/") + fullPciSlotAddress(slot);
       dev.vendorId = readTrimmedFile(sysDir + QStringLiteral("/vendor"));
       dev.deviceId = readTrimmedFile(sysDir + QStringLiteral("/device"));
     }
@@ -233,8 +235,7 @@ void parseLspciLocked(const QString &output) {
         gpu.hardwareId =
             QStringLiteral("pci:%1:%2").arg(gpu.vendorId, gpu.deviceId);
       } else {
-        gpu.hardwareId =
-            QStringLiteral("gpu:%1").arg(g_gpuIdentities.size());
+        gpu.hardwareId = QStringLiteral("gpu:%1").arg(g_gpuIdentities.size());
       }
       g_gpuIdentities.append(gpu);
     }
@@ -429,11 +430,10 @@ SystemPlatformInfo queryPlatformInfo(bool forceRefresh) {
   struct utsname uts{};
   if (uname(&uts) == 0) {
     info.kernelRelease = QString::fromLocal8Bit(uts.release).trimmed();
-    info.isRoKernel =
-        info.kernelRelease.contains(QStringLiteral("ro-kernel"),
-                                    Qt::CaseInsensitive) ||
-        info.kernelRelease.contains(QStringLiteral("roasd"),
-                                    Qt::CaseInsensitive);
+    info.isRoKernel = info.kernelRelease.contains(QStringLiteral("ro-kernel"),
+                                                  Qt::CaseInsensitive) ||
+                      info.kernelRelease.contains(QStringLiteral("roasd"),
+                                                  Qt::CaseInsensitive);
   }
 #endif
 
@@ -474,8 +474,8 @@ QString queryModuleVersion(const QString &moduleName, bool forceRefresh) {
     return {};
   }
 
-  const QString sysVersion = readTrimmedFile(
-      QStringLiteral("/sys/module/%1/version").arg(trimmed));
+  const QString sysVersion =
+      readTrimmedFile(QStringLiteral("/sys/module/%1/version").arg(trimmed));
   if (!sysVersion.isEmpty()) {
     return sysVersion;
   }
@@ -545,8 +545,9 @@ RpmPackageSnapshot queryRpmPackages(const QStringList &packageNames,
   snap.rpmAvailable = true;
   snap.capturedAtUtcMs = QDateTime::currentMSecsSinceEpoch();
 
-  QStringList args = {QStringLiteral("-q"), QStringLiteral("--qf"),
-                      QStringLiteral("%{NAME}|%{EPOCH}:%{VERSION}-%{RELEASE}\n")};
+  QStringList args = {
+      QStringLiteral("-q"), QStringLiteral("--qf"),
+      QStringLiteral("%{NAME}|%{EPOCH}:%{VERSION}-%{RELEASE}\n")};
   args.append(sorted);
 
   CommandRunner runner;

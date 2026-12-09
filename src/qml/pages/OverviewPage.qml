@@ -77,8 +77,11 @@ Item {
     function cpuValueText() {
         if (!page.cpuMonitor || !page.cpuMonitor.available)
             return "—";
-        const usage = page.cpuMonitor.metrics?.usagePercent;
-        return usage === undefined ? "—" : Number(usage).toFixed(1) + "%";
+        const sample = page.cpuMonitor.metrics;
+        if (sample?.meta?.status === "stale")
+            return qsTr("Stale");
+        const usage = sample?.usagePercent;
+        return !Number.isFinite(usage) ? "—" : Number(usage).toFixed(1) + "%";
     }
 
     function cpuSubtitleText() {

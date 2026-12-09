@@ -36,13 +36,13 @@ struct PciDeviceInfo {
 };
 
 struct GpuHardwareIdentity {
-  QString hardwareId;  // Stable ID: "pci:<slot>" or "pci:<vendor>:<device>"
-  QString pciSlot;     // Normalized PCI slot
-  QString vendor;      // Canonical vendor: "NVIDIA", "AMD", "Intel", or raw
-  QString vendorId;    // Hex PCI vendor ID if known (e.g. "0x10de")
-  QString deviceId;    // Hex PCI device ID if known
-  QString model;       // Cleaned display model name
-  QString rawName;     // Raw lspci device field
+  QString hardwareId; // Stable ID: "pci:<slot>" or "pci:<vendor>:<device>"
+  QString pciSlot;    // Normalized PCI slot
+  QString vendor;     // Canonical vendor: "NVIDIA", "AMD", "Intel", or raw
+  QString vendorId;   // Hex PCI vendor ID if known (e.g. "0x10de")
+  QString deviceId;   // Hex PCI device ID if known
+  QString model;      // Cleaned display model name
+  QString rawName;    // Raw lspci device field
   bool integrated = false;
 
   QJsonObject toJson() const;

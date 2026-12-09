@@ -1873,6 +1873,10 @@ Third-party akmod modules require MOK signing.</source>
         <source>Termination signal sent to the selected GPU process.</source>
         <translation>Seçilen GPU işlemine sonlandırma sinyali gönderildi.</translation>
     </message>
+    <message>
+        <source>The selected GPU process identity could not be verified.</source>
+        <translation>Seçilen GPU sürecinin kimliği doğrulanamadı.</translation>
+    </message>
 </context>
 <context>
     <name>GpuNames</name>
@@ -2137,6 +2141,14 @@ Third-party akmod modules require MOK signing.</source>
         <location line="+11"/>
         <source>Quit</source>
         <translation>Çıkış</translation>
+    </message>
+    <message>
+        <source>Monitor refresh (ms)</source>
+        <translation>Monitör yenileme (ms)</translation>
+    </message>
+    <message>
+        <source>Monitor refresh interval in milliseconds</source>
+        <translation>Milisaniye cinsinden monitör yenileme aralığı</translation>
     </message>
 </context>
 <context>
@@ -2463,6 +2475,156 @@ GPU değiştirmek için tıklayın (%2 mevcut)</translation>
         <location line="+6"/>
         <source>zswap enabled</source>
         <translation>zswap etkin</translation>
+    </message>
+    <message>
+        <source>Stale</source>
+        <translation>Eski veri</translation>
+    </message>
+    <message>
+        <source>No sample</source>
+        <translation>Örnek yok</translation>
+    </message>
+    <message>
+        <source>Unsupported</source>
+        <translation>Desteklenmiyor</translation>
+    </message>
+    <message>
+        <source>%1 %2</source>
+        <translation>%1 %2</translation>
+    </message>
+    <message>
+        <source>Monitored GPU</source>
+        <translation>İzlenen GPU</translation>
+    </message>
+    <message>
+        <source>GPU devices</source>
+        <translation>GPU aygıtları</translation>
+    </message>
+    <message>
+        <source>GPU to monitor</source>
+        <translation>İzlenecek GPU</translation>
+    </message>
+    <message>
+        <source>Current control target</source>
+        <translation>Mevcut kontrol hedefi</translation>
+    </message>
+    <message>
+        <source>Monitoring: %1 · %2
+GPU control target: %3</source>
+        <translation>İzlenen aygıt: %1 · %2
+GPU kontrol hedefi: %3</translation>
+    </message>
+    <message>
+        <source>Framebuffer</source>
+        <translation>Kare arabelleği</translation>
+    </message>
+    <message>
+        <source>Driver-reported memory</source>
+        <translation>Sürücünün bildirdiği bellek</translation>
+    </message>
+    <message>
+        <source>Memory type unavailable</source>
+        <translation>Bellek türü kullanılamıyor</translation>
+    </message>
+    <message>
+        <source>Provider: %1</source>
+        <translation>Sağlayıcı: %1</translation>
+    </message>
+    <message>
+        <source>Status: %1</source>
+        <translation>Durum: %1</translation>
+    </message>
+    <message>
+        <source>Telemetry unsupported</source>
+        <translation>Telemetri desteklenmiyor</translation>
+    </message>
+    <message>
+        <source>Limited</source>
+        <translation>Sınırlı</translation>
+    </message>
+    <message>
+        <source>Available</source>
+        <translation>Kullanılabilir</translation>
+    </message>
+    <message>
+        <source>%1: %2 / %3</source>
+        <translation>%1: %2 / %3</translation>
+    </message>
+    <message>
+        <source>Clock: %1</source>
+        <translation>Saat hızı: %1</translation>
+    </message>
+    <message>
+        <source>Power: %1</source>
+        <translation>Güç: %1</translation>
+    </message>
+    <message>
+        <source>CPU, memory and batteries</source>
+        <translation>CPU, bellek ve bataryalar</translation>
+    </message>
+    <message>
+        <source>Hide details</source>
+        <translation>Ayrıntıları gizle</translation>
+    </message>
+    <message>
+        <source>Show details</source>
+        <translation>Ayrıntıları göster</translation>
+    </message>
+    <message>
+        <source>Packages: %1 · Cores: %2 · Threads: %3</source>
+        <translation>Paket: %1 · Çekirdek: %2 · İş parçacığı: %3</translation>
+    </message>
+    <message>
+        <source>CPU frequency: %1</source>
+        <translation>CPU frekansı: %1</translation>
+    </message>
+    <message>
+        <source>RAM available: %1</source>
+        <translation>Kullanılabilir RAM: %1</translation>
+    </message>
+    <message>
+        <source>Swap: %1 / %2</source>
+        <translation>Takas alanı: %1 / %2</translation>
+    </message>
+    <message>
+        <source>Zram allocated: %1</source>
+        <translation>Zram için ayrılan bellek: %1</translation>
+    </message>
+    <message>
+        <source>Memory pressure (10 s): %1</source>
+        <translation>Bellek baskısı (10 sn): %1</translation>
+    </message>
+    <message>
+        <source>Logical processors: %1</source>
+        <translation>Mantıksal işlemciler: %1</translation>
+    </message>
+    <message>
+        <source>CPU %1: %2 · %3 · Package %4 / Core %5</source>
+        <translation>CPU %1: %2 · %3 · Paket %4 / Çekirdek %5</translation>
+    </message>
+    <message>
+        <source>Control target telemetry</source>
+        <translation>Kontrol hedefinin telemetrisi</translation>
+    </message>
+    <message>
+        <source>Batteries: %1</source>
+        <translation>Bataryalar: %1</translation>
+    </message>
+    <message>
+        <source>%1 · Charge %2 · Power %3 · Energy %4 · Health %5 · Cycles %6</source>
+        <translation>%1 · Şarj %2 · Güç %3 · Enerji %4 · Sağlık %5 · Döngü %6</translation>
+    </message>
+    <message>
+        <source>No batteries detected</source>
+        <translation>Batarya algılanmadı</translation>
+    </message>
+    <message>
+        <source>External power connected</source>
+        <translation>Harici güç bağlı</translation>
+    </message>
+    <message>
+        <source>External power disconnected</source>
+        <translation>Harici güç bağlı değil</translation>
     </message>
 </context>
 <context>
@@ -3217,6 +3379,130 @@ Kapalı kaynak kuruluma devam etmek için Kabul Et&apos;i, iptal etmek için Red
         <source>End process</source>
         <translation>İşlemi sonlandır</translation>
     </message>
+    <message>
+        <source>Running</source>
+        <translation>Çalışıyor</translation>
+    </message>
+    <message>
+        <source>Sleeping</source>
+        <translation>Uyuyor</translation>
+    </message>
+    <message>
+        <source>Uninterruptible sleep</source>
+        <translation>Kesintisiz bekleme</translation>
+    </message>
+    <message>
+        <source>Stopped</source>
+        <translation>Durduruldu</translation>
+    </message>
+    <message>
+        <source>Tracing stop</source>
+        <translation>İzleme nedeniyle durdu</translation>
+    </message>
+    <message>
+        <source>Zombie</source>
+        <translation>Zombi</translation>
+    </message>
+    <message>
+        <source>Idle</source>
+        <translation>Boşta</translation>
+    </message>
+    <message>
+        <source>Dead</source>
+        <translation>Sonlandı</translation>
+    </message>
+    <message>
+        <source>Parked</source>
+        <translation>Park edildi</translation>
+    </message>
+    <message>
+        <source>Unknown</source>
+        <translation>Bilinmiyor</translation>
+    </message>
+    <message>
+        <source>Process identity could not be verified.</source>
+        <translation>Süreç kimliği doğrulanamadı.</translation>
+    </message>
+    <message>
+        <source>PID %1 priority set to nice %2.</source>
+        <translation>PID %1 önceliği nice %2 olarak ayarlandı.</translation>
+    </message>
+    <message>
+        <source>CPU sample unavailable</source>
+        <translation>CPU örneği kullanılamıyor</translation>
+    </message>
+    <message>
+        <source>CPU: %1%</source>
+        <translation>CPU: %1%</translation>
+    </message>
+    <message>
+        <source>Threads: %1</source>
+        <translation>İş parçacığı: %1</translation>
+    </message>
+    <message>
+        <source>Unavailable</source>
+        <translation>Kullanılamıyor</translation>
+    </message>
+    <message>
+        <source>Disk I/O: read %1 · written %2</source>
+        <translation>Disk G/Ç: okunan %1 · yazılan %2</translation>
+    </message>
+    <message>
+        <source>State: %1</source>
+        <translation>Durum: %1</translation>
+    </message>
+    <message>
+        <source>Filter by exact user name</source>
+        <translation>Tam kullanıcı adına göre filtrele</translation>
+    </message>
+    <message>
+        <source>%1, PID %2, %3</source>
+        <translation>%1, PID %2, %3</translation>
+    </message>
+    <message>
+        <source>Hide block devices</source>
+        <translation>Blok aygıtlarını gizle</translation>
+    </message>
+    <message>
+        <source>Show block devices</source>
+        <translation>Blok aygıtlarını göster</translation>
+    </message>
+    <message>
+        <source>Physical</source>
+        <translation>Fiziksel</translation>
+    </message>
+    <message>
+        <source>Logical</source>
+        <translation>Mantıksal</translation>
+    </message>
+    <message>
+        <source>Virtual</source>
+        <translation>Sanal</translation>
+    </message>
+    <message>
+        <source>Partition</source>
+        <translation>Bölüm</translation>
+    </message>
+    <message>
+        <source>%1 · %2 · Capacity %3 · Read/write %4 / %5 IOPS · Latency %6 / %7 ms</source>
+        <translation>%1 · %2 · Kapasite %3 · Okuma/yazma %4 / %5 IOPS · Gecikme %6 / %7 ms</translation>
+    </message>
+    <message>
+        <source>Change process priority?</source>
+        <translation>Süreç önceliği değiştirilsin mi?</translation>
+    </message>
+    <message>
+        <source>Send SIGTERM to process '%1' (PID %2)? Process identity will be re-verified before the signal is sent.</source>
+        <translation>'%1' sürecine (PID %2) SIGTERM gönderilsin mi? Sinyal gönderilmeden önce süreç kimliği yeniden doğrulanacak.</translation>
+    </message>
+    <message>
+        <source>Set %1 (PID %2) to nice %3?</source>
+        <translation>%1 (PID %2) için nice değeri %3 olarak ayarlansın mı?</translation>
+    </message>
+    <message>
+        <source>Change priority</source>
+        <translation>Önceliği değiştir</translation>
+    </message>
 </context>
 <context>
     <name>SystemPage</name>
@@ -3624,6 +3910,127 @@ Kapalı kaynak kuruluma devam etmek için Kabul Et&apos;i, iptal etmek için Red
         <location line="+3"/>
         <source>Dark</source>
         <translation>Koyu</translation>
+    </message>
+</context>
+<context>
+    <name>OverviewPage</name>
+    <message>
+        <source>Stale</source>
+        <translation>Eski veri</translation>
+    </message>
+</context>
+<context>
+    <name>TelemetryHistory</name>
+    <message>
+        <source>Telemetry history</source>
+        <translation>Telemetri geçmişi</translation>
+    </message>
+    <message>
+        <source>CPU usage</source>
+        <translation>CPU kullanımı</translation>
+    </message>
+    <message>
+        <source>GPU usage</source>
+        <translation>GPU kullanımı</translation>
+    </message>
+    <message>
+        <source>RAM usage</source>
+        <translation>RAM kullanımı</translation>
+    </message>
+    <message>
+        <source>Busiest physical disk</source>
+        <translation>En yoğun fiziksel disk</translation>
+    </message>
+    <message>
+        <source>Network receive + transmit</source>
+        <translation>Ağ alım ve gönderim toplamı</translation>
+    </message>
+    <message>
+        <source>MiB/s</source>
+        <translation>MiB/s</translation>
+    </message>
+    <message>
+        <source>CPU temperature</source>
+        <translation>CPU sıcaklığı</translation>
+    </message>
+    <message>
+        <source>GPU temperature</source>
+        <translation>GPU sıcaklığı</translation>
+    </message>
+    <message>
+        <source>GPU power</source>
+        <translation>GPU gücü</translation>
+    </message>
+    <message>
+        <source>CPU package power</source>
+        <translation>CPU paket gücü</translation>
+    </message>
+    <message>
+        <source>Total battery power</source>
+        <translation>Toplam batarya gücü</translation>
+    </message>
+    <message>
+        <source>Highest disk temperature</source>
+        <translation>En yüksek disk sıcaklığı</translation>
+    </message>
+    <message>
+        <source>History time range</source>
+        <translation>Geçmiş zaman aralığı</translation>
+    </message>
+    <message>
+        <source>Last 30 seconds</source>
+        <translation>Son 30 saniye</translation>
+    </message>
+    <message>
+        <source>Last minute</source>
+        <translation>Son bir dakika</translation>
+    </message>
+    <message>
+        <source>Last 5 minutes</source>
+        <translation>Son 5 dakika</translation>
+    </message>
+    <message>
+        <source>Hide metric choices</source>
+        <translation>Metrik seçeneklerini gizle</translation>
+    </message>
+    <message>
+        <source>Choose metrics</source>
+        <translation>Metrikleri seç</translation>
+    </message>
+    <message>
+        <source>%1 (%2)</source>
+        <translation>%1 (%2)</translation>
+    </message>
+</context>
+<context>
+    <name>TelemetrySparkline</name>
+    <message>
+        <source>No samples</source>
+        <translation>Örnek yok</translation>
+    </message>
+    <message>
+        <source>%1 · %2</source>
+        <translation>%1 · %2</translation>
+    </message>
+    <message>
+        <source>%1 %2</source>
+        <translation>%1 %2</translation>
+    </message>
+    <message>
+        <source>Unsupported</source>
+        <translation>Desteklenmiyor</translation>
+    </message>
+    <message>
+        <source>Stale</source>
+        <translation>Eski veri</translation>
+    </message>
+    <message>
+        <source>No sample</source>
+        <translation>Örnek yok</translation>
+    </message>
+    <message>
+        <source>Unavailable</source>
+        <translation>Kullanılamıyor</translation>
     </message>
 </context>
 </TS>

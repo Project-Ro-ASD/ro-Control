@@ -247,9 +247,9 @@ ProviderDescriptor describeCpuProvider(const CpuMonitor *cpu) {
   const bool avail = cpu && cpu->available();
   const bool tempValid = avail && cpu->temperatureC() > 0;
   desc.measurementValid = avail;
-  desc.status = avail ? (tempValid ? ProviderStatus::Ready
-                                   : ProviderStatus::Degraded)
-                      : ProviderStatus::Unavailable;
+  desc.status =
+      avail ? (tempValid ? ProviderStatus::Ready : ProviderStatus::Degraded)
+            : ProviderStatus::Unavailable;
   if (cpu && !tempValid && !cpu->statusMessage().isEmpty()) {
     desc.errorMessage = cpu->statusMessage();
   }
@@ -280,9 +280,10 @@ ProviderDescriptor describeFanProvider(const FanController *fan) {
   }
 
   const QString hwType = fan->hardwareType();
-  desc.providerId = hwType.contains(QStringLiteral("nvidia"), Qt::CaseInsensitive)
-                        ? QStringLiteral("nvidia.fan")
-                        : QStringLiteral("linux.hwmon");
+  desc.providerId =
+      hwType.contains(QStringLiteral("nvidia"), Qt::CaseInsensitive)
+          ? QStringLiteral("nvidia.fan")
+          : QStringLiteral("linux.hwmon");
   desc.hardwareId = fan->primaryDeviceId().isEmpty() ? QStringLiteral("fan:0")
                                                      : fan->primaryDeviceId();
   desc.vendor = hwType.contains(QStringLiteral("nvidia"), Qt::CaseInsensitive)
@@ -316,8 +317,11 @@ ProviderDescriptor describeFanProvider(const FanController *fan) {
       {QStringLiteral("fan.percent"), CapabilityAccess::ReadOnly, canRead,
        QStringLiteral("%"),
        canRead ? QString() : QStringLiteral("No fan telemetry channel found")},
-      {QStringLiteral("fan.mode_write"), CapabilityAccess::Mutating, canWrite,
-       {}, writeUnavailableReason},
+      {QStringLiteral("fan.mode_write"),
+       CapabilityAccess::Mutating,
+       canWrite,
+       {},
+       writeUnavailableReason},
       {QStringLiteral("fan.speed_write"), CapabilityAccess::Mutating, canWrite,
        QStringLiteral("%"), writeUnavailableReason},
       {QStringLiteral("fan.curve_write"), CapabilityAccess::Mutating, canWrite,
@@ -344,8 +348,8 @@ ProviderDescriptor describePowerProvider(const PowerController *power) {
   desc.hardwareId = power->primaryDeviceId().isEmpty()
                         ? QStringLiteral("power:0")
                         : power->primaryDeviceId();
-  desc.vendor = power->supported() ? QStringLiteral("NVIDIA")
-                                   : QStringLiteral("Linux");
+  desc.vendor =
+      power->supported() ? QStringLiteral("NVIDIA") : QStringLiteral("Linux");
   desc.model = QStringLiteral("GPU Power Management");
   desc.measurementValid = power->supported();
 
@@ -373,8 +377,10 @@ ProviderDescriptor describePowerProvider(const PowerController *power) {
        canWriteLimit, QStringLiteral("W"),
        canWriteLimit ? QString()
                      : QStringLiteral("Power limit write control unavailable")},
-      {QStringLiteral("power.persistence_write"), CapabilityAccess::Mutating,
-       canWriteLimit, {},
+      {QStringLiteral("power.persistence_write"),
+       CapabilityAccess::Mutating,
+       canWriteLimit,
+       {},
        canWriteLimit
            ? QString()
            : QStringLiteral("Persistence mode write control unavailable")},

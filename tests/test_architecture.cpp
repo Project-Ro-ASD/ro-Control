@@ -268,7 +268,8 @@ private slots:
     });
 
     qputenv("RO_CONTROL_DBUS_SERVICE",
-            QByteArrayLiteral("io.github.ProjectRoASD.rocontrol.NonExistentArchTest"));
+            QByteArrayLiteral(
+                "io.github.ProjectRoASD.rocontrol.NonExistentArchTest"));
     RoControl::ControlClient client(nullptr, false, true);
 
     bool fanReceived = false;
@@ -279,9 +280,10 @@ private slots:
     // Destroyed caller context must not be invoked when async reply arrives.
     bool destroyedCallerInvoked = false;
     auto *ephemeral = new QObject();
-    client.getFanStatusAsync(
-        QString(), ephemeral,
-        [&](const RoControl::ControlResult &) { destroyedCallerInvoked = true; });
+    client.getFanStatusAsync(QString(), ephemeral,
+                             [&](const RoControl::ControlResult &) {
+                               destroyedCallerInvoked = true;
+                             });
     delete ephemeral;
 
     // Coalesced second request for the same key + distinct requests.

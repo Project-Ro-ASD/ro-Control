@@ -235,6 +235,7 @@ Item {
     readonly property string selectedServiceName: page.processMonitor ? page.processMonitor.selectedServiceName : ""
     readonly property string selectedServiceMessage: page.processMonitor ? page.processMonitor.selectedServiceMessage : ""
 
+    property var pendingNice: null
     property int pendingKillPid: -1
     property real pendingKillStartTimeTicks: 0
     property string pendingKillName: ""
@@ -281,6 +282,28 @@ Item {
         return (b / (1024 * 1024 * 1024)).toFixed(2) + " GiB";
     }
 
+    function processState(state) {
+        switch (state) {
+        case "R": return qsTr("Running");
+        case "S": return qsTr("Sleeping");
+        case "D": return qsTr("Uninterruptible sleep");
+        case "T": return qsTr("Stopped");
+        case "t": return qsTr("Tracing stop");
+        case "Z": return qsTr("Zombie");
+        case "I": return qsTr("Idle");
+        case "X": case "x": return qsTr("Dead");
+        case "P": return qsTr("Parked");
+        default: return qsTr("Unknown");
+        }
+    }
+
+    function sortProcesses(mode) {
+        if (page.uiPreferences?.processSortMode !== undefined)
+            page.uiPreferences.processSortMode = mode;
+        else if (page.processMonitor)
+            page.processMonitor.setSortMode(mode);
+    }
+
     function processCountSummary() {
         if (!page.processMonitor || !page.processMonitor.available)
             return qsTr("Process telemetry unavailable");
@@ -288,7 +311,7 @@ Item {
         const displayed = page.processMonitor.displayedProcessCount;
         const matched = page.processMonitor.matchedProcessCount;
         const total = page.processMonitor.processCount;
-        const searching = page.processMonitor.searchText && page.processMonitor.searchText.trim().length > 0;
+        const searching = !!page.processMonitor.userFilter || !!page.processMonitor.searchText?.trim();
 
         if (searching) {
             if (matched > displayed) {
@@ -301,7 +324,12 @@ Item {
         return qsTr("Showing %1 of %2 processes").arg(displayed).arg(total);
     }
 
-    function requestKillConfirmation(pid, startTimeTicks, name) {
+    function requestProcessConfirmation(pid, startTimeTicks, name, niceValue) {
+        if (!page.processMonitor?.verifyIdentity?.(pid, startTimeTicks)) {
+            page.showActionOutcome(null, "", qsTr("Process identity could not be verified."));
+            return;
+        }
+        page.pendingNice = niceValue === undefined ? null : Math.max(-20, Math.min(19, niceValue));
         page.pendingKillPid = pid;
         page.pendingKillStartTimeTicks = startTimeTicks;
         page.pendingKillName = name && name.length > 0 ? name : qsTr("process");
@@ -337,20 +365,16 @@ Item {
             qsTr("SIGTERM sent to PID %1 (%2).").arg(pid).arg(name),
             qsTr("Failed to terminate PID %1 (%2).").arg(pid).arg(name)
         );
-        page.pendingKillPid = -1;
-        page.pendingKillStartTimeTicks = 0;
-        page.pendingKillName = "";
     }
 
     function performRenice(pid, startTimeTicks, niceValue) {
         if (!page.processMonitor || pid <= 0 || startTimeTicks <= 0)
             return;
 
-        const clamped = Math.max(-20, Math.min(19, niceValue));
-        const result = page.processMonitor.setProcessPriorityVerified(pid, startTimeTicks, clamped);
+        const result = page.processMonitor.setProcessPriorityVerified(pid, startTimeTicks, niceValue);
         showActionOutcome(
             result,
-            qsTr("PID %1 priority set to nice %2.").arg(pid).arg(clamped),
+            qsTr("PID %1 priority set to nice %2.").arg(pid).arg(niceValue),
             qsTr("Failed to change priority of PID %1.").arg(pid)
         );
     }
@@ -479,7 +503,8 @@ Item {
                         }
                         Components.InfoBadge {
                             theme: page.theme
-                            text: qsTr("CPU: %1%").arg((Number(page.selectedProc.cpuPercent || 0)).toFixed(1))
+                            text: page.selectedProc.cpuValid === false ? qsTr("CPU sample unavailable")
+                                : qsTr("CPU: %1%").arg((Number(page.selectedProc.cpuPercent || 0)).toFixed(1))
                             backgroundColor: page.theme.cardStrong
                             foregroundColor: page.textColor
                         }
@@ -497,13 +522,21 @@ Item {
                         }
                         Components.InfoBadge {
                             theme: page.theme
-                            text: qsTr("Threads: %1").arg(page.selectedProc.threadCount || 0)
+                            text: qsTr("Threads: %1").arg(page.selectedProc.threadCount ?? qsTr("Unavailable"))
                             backgroundColor: page.theme.cardStrong
                             foregroundColor: page.textColor
                         }
                         Components.InfoBadge {
                             theme: page.theme
-                            text: qsTr("State: %1").arg(page.selectedProc.state || "?")
+                            text: qsTr("Disk I/O: read %1 · written %2")
+                                .arg(page.selectedProc.readBytes >= 0 ? page.formatBytes(page.selectedProc.readBytes) : qsTr("Unavailable"))
+                                .arg(page.selectedProc.writeBytes >= 0 ? page.formatBytes(page.selectedProc.writeBytes) : qsTr("Unavailable"))
+                            backgroundColor: page.theme.cardStrong
+                            foregroundColor: page.textColor
+                        }
+                        Components.InfoBadge {
+                            theme: page.theme
+                            text: qsTr("State: %1").arg(page.processState(page.selectedProc.state))
                             backgroundColor: page.theme.cardStrong
                             foregroundColor: page.softTextColor
                         }
@@ -590,7 +623,7 @@ Item {
                             objectName: "selectedTerminateButton"
                             text: qsTr("Terminate (SIGTERM)")
                             enabled: page.hasSelection
-                            onClicked: page.requestKillConfirmation(
+                            onClicked: page.requestProcessConfirmation(
                                 page.selectedProc.pid,
                                 page.selectedProc.startTimeTicks,
                                 page.selectedProc.name
@@ -601,9 +634,10 @@ Item {
                             objectName: "selectedLowerPriorityButton"
                             text: qsTr("Lower priority (+1 nice)")
                             enabled: page.hasSelection && Number(page.selectedProc.nice || 0) < 19
-                            onClicked: page.performRenice(
+                            onClicked: page.requestProcessConfirmation(
                                 page.selectedProc.pid,
                                 page.selectedProc.startTimeTicks,
+                                page.selectedProc.name,
                                 Number(page.selectedProc.nice || 0) + 1
                             )
                         }
@@ -612,9 +646,10 @@ Item {
                             objectName: "selectedRaisePriorityButton"
                             text: qsTr("Raise priority (-1 nice)")
                             enabled: page.hasSelection && Number(page.selectedProc.nice || 0) > -20
-                            onClicked: page.performRenice(
+                            onClicked: page.requestProcessConfirmation(
                                 page.selectedProc.pid,
                                 page.selectedProc.startTimeTicks,
+                                page.selectedProc.name,
                                 Number(page.selectedProc.nice || 0) - 1
                             )
                         }
@@ -651,6 +686,7 @@ Item {
                             Layout.fillWidth: true
                             implicitHeight: Math.round(36 * page.uiScale)
                             placeholderText: qsTr("Search by process name or PID...")
+                            Accessible.name: placeholderText
                             text: page.processMonitor ? page.processMonitor.searchText : ""
                             color: page.textColor
                             placeholderTextColor: page.theme.textMuted
@@ -689,17 +725,17 @@ Item {
                             RadioButton {
                                 text: qsTr("CPU %")
                                 checked: page.processSortMode === 0
-                                onClicked: if (page.processMonitor) page.processMonitor.setSortMode(0)
+                                onClicked: page.sortProcesses(0)
                             }
                             RadioButton {
                                 text: qsTr("Memory")
                                 checked: page.processSortMode === 1
-                                onClicked: if (page.processMonitor) page.processMonitor.setSortMode(1)
+                                onClicked: page.sortProcesses(1)
                             }
                             RadioButton {
                                 text: qsTr("PID")
                                 checked: page.processSortMode === 2
-                                onClicked: if (page.processMonitor) page.processMonitor.setSortMode(2)
+                                onClicked: page.sortProcesses(2)
                             }
                         }
 
@@ -714,8 +750,21 @@ Item {
                         Button {
                             text: qsTr("Refresh")
                             enabled: page.processMonitor && page.processMonitor.available
-                            onClicked: if (page.processMonitor) page.processMonitor.refresh()
+                            onClicked: if (page.processMonitor) {
+                                if (page.processMonitor.refreshAsync) page.processMonitor.refreshAsync();
+                                else page.processMonitor.refresh();
+                            }
                         }
+                    }
+
+                    TextField {
+                        Layout.fillWidth: true
+                        placeholderText: qsTr("Filter by exact user name")
+                        Accessible.name: placeholderText
+                        maximumLength: 128
+                        text: page.processMonitor?.userFilter ?? ""
+                        onEditingFinished: if (page.uiPreferences?.processUserFilter !== undefined)
+                                               page.uiPreferences.processUserFilter = text.trim()
                     }
 
                     // Header row
@@ -734,19 +783,40 @@ Item {
 
                             Label { text: qsTr("PID");     Layout.preferredWidth: 64;  color: page.softTextColor; font.weight: Font.DemiBold }
                             Label { text: qsTr("NAME");    Layout.fillWidth: true;  color: page.softTextColor; font.weight: Font.DemiBold }
-                            Label { text: qsTr("CPU %");   Layout.preferredWidth: 72;  horizontalAlignment: Text.AlignRight; color: page.softTextColor; font.weight: Font.DemiBold }
-                            Label { text: qsTr("MEM");     Layout.preferredWidth: 84;  horizontalAlignment: Text.AlignRight; color: page.softTextColor; font.weight: Font.DemiBold }
-                            Label { text: qsTr("STATE");   Layout.preferredWidth: 48;  horizontalAlignment: Text.AlignHCenter; color: page.softTextColor; font.weight: Font.DemiBold }
+                            Label { text: qsTr("CPU %");   visible: page.width > 420; Layout.preferredWidth: 72;  horizontalAlignment: Text.AlignRight; color: page.softTextColor; font.weight: Font.DemiBold }
+                            Label { text: qsTr("MEM");     visible: page.width > 500; Layout.preferredWidth: 84;  horizontalAlignment: Text.AlignRight; color: page.softTextColor; font.weight: Font.DemiBold }
+                            Label { text: qsTr("STATE");   visible: page.width > 560; Layout.preferredWidth: 48;  horizontalAlignment: Text.AlignHCenter; color: page.softTextColor; font.weight: Font.DemiBold }
                             Item   { Layout.preferredWidth: 96 }
                         }
                     }
 
-                    Repeater {
-                        model: page.processMonitor ? page.processMonitor.filteredProcesses : []
+                    ListView {
+                        id: processList
+                        objectName: "processList"
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: Math.min(340, count * 38)
+                        clip: true
+                        focus: true
+                        reuseItems: true
+                        ScrollBar.vertical: ScrollBar {}
+                        model: page.processMonitor?.processModel ?? page.processMonitor?.filteredProcesses ?? []
 
                         delegate: Rectangle {
                             id: processRow
-                            required property var modelData
+                            required property var model
+                            readonly property var modelData: model.processData ?? model.modelData
+                            width: processList.width
+                            height: 38
+                            activeFocusOnTab: true
+                            Accessible.role: Accessible.ListItem
+                            Accessible.name: qsTr("%1, PID %2, %3").arg(modelData.name).arg(modelData.pid)
+                                .arg(page.processState(modelData.state))
+                            function select() {
+                                page.processMonitor.selectProcess(modelData.pid, modelData.startTimeTicks);
+                            }
+                            Accessible.onPressAction: select()
+                            Keys.onReturnPressed: select()
+                            Keys.onSpacePressed: select()
                             required property int index
                             readonly property bool isSelected: page.hasSelection &&
                                                                page.processMonitor.selectedPid === modelData.pid &&
@@ -758,8 +828,8 @@ Item {
                             color: isSelected
                                    ? page.infoBg
                                    : (index % 2 === 0 ? "transparent" : page.bgColor)
-                            border.width: isSelected ? 1 : 0
-                            border.color: isSelected ? page.accentColor : "transparent"
+                            border.width: isSelected || activeFocus ? 1 : 0
+                            border.color: page.accentColor
 
                             MouseArea {
                                 anchors.fill: parent
@@ -794,13 +864,15 @@ Item {
                                     font.weight: processRow.isSelected ? Font.DemiBold : Font.Normal
                                 }
                                 Label {
+                                    visible: page.width > 420
                                     Layout.preferredWidth: 72
-                                    text: (processRow.modelData.cpuPercent || 0).toFixed(1)
+                                    text: processRow.modelData.cpuValid === false ? "—" : (processRow.modelData.cpuPercent || 0).toFixed(1)
                                     horizontalAlignment: Text.AlignRight
                                     color: (processRow.modelData.cpuPercent || 0) > 50 ? page.dangerColor : page.textColor
                                     font.family: "monospace"
                                 }
                                 Label {
+                                    visible: page.width > 500
                                     Layout.preferredWidth: 84
                                     text: page.formatBytes(processRow.modelData.memoryBytes || 0)
                                     horizontalAlignment: Text.AlignRight
@@ -808,8 +880,12 @@ Item {
                                     font.family: "monospace"
                                 }
                                 Label {
+                                    visible: page.width > 560
                                     Layout.preferredWidth: 48
                                     text: processRow.modelData.state || "?"
+                                    ToolTip.visible: stateHover.hovered
+                                    ToolTip.text: page.processState(processRow.modelData.state)
+                                    HoverHandler { id: stateHover }
                                     horizontalAlignment: Text.AlignHCenter
                                     color: page.softTextColor
                                     font.family: "monospace"
@@ -821,7 +897,7 @@ Item {
                                     Button {
                                         text: qsTr("Kill")
                                         Layout.preferredWidth: 46
-                                        onClicked: page.requestKillConfirmation(
+                                        onClicked: page.requestProcessConfirmation(
                                             processRow.modelData.pid,
                                             processRow.modelData.startTimeTicks,
                                             processRow.modelData.name
@@ -832,9 +908,10 @@ Item {
                                         Layout.preferredWidth: 38
                                         ToolTip.visible: hovered
                                         ToolTip.text: qsTr("Increase nice by 1")
-                                        onClicked: page.performRenice(
+                                        onClicked: page.requestProcessConfirmation(
                                             processRow.modelData.pid,
                                             processRow.modelData.startTimeTicks,
+                                            processRow.modelData.name,
                                             (processRow.modelData.nice || 0) + 1
                                         )
                                     }
@@ -894,6 +971,42 @@ Item {
                                 fields.push(qsTr("%1 %2 °C").arg(device.name).arg(device.temperatureC.toFixed(1)));
                         }
                         return fields.join("  •  ");
+                    }
+                }
+
+                Button {
+                    id: blockDetails
+                    text: checked ? qsTr("Hide block devices") : qsTr("Show block devices")
+                    checkable: true
+                }
+
+                Loader {
+                    Layout.fillWidth: true
+                    active: page.visible && blockDetails.checked
+                    visible: active
+                    sourceComponent: ColumnLayout {
+                        Repeater {
+                            model: page.diskMonitor?.metrics?.meta?.valid
+                                ? page.diskMonitor.metrics.blockDevices : []
+                            delegate: Label {
+                                required property var modelData
+                                Layout.fillWidth: true
+                                wrapMode: Text.Wrap
+                                color: page.textColor
+                                text: {
+                                    const kinds = {physical: qsTr("Physical"), logical: qsTr("Logical"),
+                                                   virtual: qsTr("Virtual"), partition: qsTr("Partition")};
+                                    const d = modelData;
+                                    const io = d.io;
+                                    const missing = qsTr("Unavailable");
+                                    const formatted = (n) => Number.isFinite(n) ? n.toFixed(1) : missing;
+                                    return qsTr("%1 · %2 · Capacity %3 · Read/write %4 / %5 IOPS · Latency %6 / %7 ms")
+                                        .arg(d.name).arg(kinds[d.kind] ?? missing).arg(page.formatBytes(d.capacityBytes))
+                                        .arg(formatted(io?.readIops)).arg(formatted(io?.writeIops))
+                                        .arg(formatted(io?.readLatencyMs)).arg(formatted(io?.writeLatencyMs));
+                                }
+                            }
+                        }
                     }
                 }
 
@@ -1082,6 +1195,12 @@ Item {
     // ─── Kill Confirmation Popup ──────────────────────────────────
     Popup {
         id: killConfirmDialog
+        onClosed: {
+            page.pendingKillPid = -1;
+            page.pendingKillStartTimeTicks = 0;
+            page.pendingKillName = "";
+            page.pendingNice = null;
+        }
         objectName: "killConfirmDialog"
         modal: true
         focus: true
@@ -1102,7 +1221,7 @@ Item {
 
             Label {
                 Layout.fillWidth: true
-                text: qsTr("Terminate process?")
+                text: page.pendingNice === null ? qsTr("Terminate process?") : qsTr("Change process priority?")
                 color: page.textColor
                 font.pixelSize: Math.round(17 * page.uiScale)
                 font.weight: Font.DemiBold
@@ -1110,8 +1229,10 @@ Item {
             Label {
                 objectName: "killConfirmDetailLabel"
                 Layout.fillWidth: true
-                text: qsTr("Send SIGTERM to process '%1' (PID %2)? Process identity will be re-verified before the signal is sent.")
+                text: page.pendingNice === null ? qsTr("Send SIGTERM to process '%1' (PID %2)? Process identity will be re-verified before the signal is sent.")
                       .arg(page.pendingKillName).arg(page.pendingKillPid)
+                    : qsTr("Set %1 (PID %2) to nice %3?")
+                        .arg(page.pendingKillName).arg(page.pendingKillPid).arg(page.pendingNice)
                 color: page.softTextColor
                 wrapMode: Text.WordWrap
                 font.pixelSize: Math.round(12 * page.uiScale)
@@ -1125,10 +1246,13 @@ Item {
                 }
                 Button {
                     objectName: "killConfirmAcceptButton"
-                    text: qsTr("End process")
+                    text: page.pendingNice === null ? qsTr("End process") : qsTr("Change priority")
                     enabled: page.pendingKillPid > 0 && page.pendingKillStartTimeTicks > 0
                     onClicked: {
-                        page.performKill();
+                        if (page.pendingNice === null)
+                            page.performKill();
+                        else
+                            page.performRenice(page.pendingKillPid, page.pendingKillStartTimeTicks, page.pendingNice);
                         killConfirmDialog.close();
                     }
                 }
