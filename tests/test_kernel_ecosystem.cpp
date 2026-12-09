@@ -410,6 +410,7 @@ private slots:
     QVariantMap props;
     props.insert(QStringLiteral("systemInfo"), QVariant::fromValue(&sysInfo));
     props.insert(QStringLiteral("ecosystemCenter"), QVariant::fromValue(&eco));
+    props.insert(QStringLiteral("section"), QStringLiteral("ecosystem"));
     std::unique_ptr<QObject> obj(component.createWithInitialProperties(props));
     QVERIFY2(obj != nullptr, qPrintable(component.errorString()));
 

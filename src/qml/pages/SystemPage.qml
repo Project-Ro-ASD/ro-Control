@@ -1,5 +1,6 @@
 import QtQuick
 import "../style" as Style
+import "../style/StatusText.js" as Status
 import QtQuick.Controls
 import QtQuick.Layouts
 import "../components" as Components
@@ -16,6 +17,19 @@ Item {
     property var deviceManagement: null
     property var driverCenter: null
     property var ecosystemCenter: null
+    property string section: "hardware"
+    property bool windowVisible: true
+    signal openPowerRequested()
+    readonly property bool powerActive: visible && windowVisible && section === "power"
+
+    onPowerActiveChanged: {
+        if (powerActive && deviceManagement)
+            deviceManagement.refreshPower();
+    }
+    onSectionChanged: {
+        if (pageScroll.contentItem)
+            pageScroll.contentItem.contentY = 0;
+    }
 
     property var theme: fallbackTheme
     property bool darkMode: false
@@ -464,146 +478,6 @@ Item {
     }
 
     Dialog {
-        id: hardwarePowerDialog
-        title: qsTr("Hardware and Power")
-        anchors.centerIn: parent
-        width: Math.min(page.width, 640)
-        height: Math.min(page.height, 520)
-        standardButtons: Dialog.Close
-        modal: true
-        readonly property var snapshot: page.deviceManagement ? page.deviceManagement.power : ({})
-        onAboutToShow: page.deviceManagement.refreshPower()
-
-        function profileLabel(profile) {
-            switch (profile) {
-            case "power-saver": return qsTr("Power Saver");
-            case "balanced": return qsTr("Balanced");
-            case "performance": return qsTr("Performance");
-            default: return profile || qsTr("Unavailable");
-            }
-        }
-
-        ColumnLayout {
-            anchors.fill: parent
-            Label {
-                Layout.fillWidth: true
-                text: qsTr("Power source: %1").arg(page.systemInfo ? page.systemInfo.powerSource : qsTr("Unknown"))
-                wrapMode: Text.Wrap
-            }
-            Label {
-                Layout.fillWidth: true
-                text: qsTr("System power profile: %1").arg(hardwarePowerDialog.profileLabel(hardwarePowerDialog.snapshot.activeProfile))
-                wrapMode: Text.Wrap
-            }
-            Flow {
-                Layout.fillWidth: true
-                spacing: 6
-                Repeater {
-                    model: hardwarePowerDialog.snapshot.profiles || []
-                    Button {
-                        required property string modelData
-                        text: hardwarePowerDialog.profileLabel(modelData)
-                        enabled: !hardwarePowerDialog.snapshot.busy &&
-                                 modelData !== hardwarePowerDialog.snapshot.activeProfile
-                        onClicked: page.deviceManagement.setPowerProfile(modelData)
-                    }
-                }
-            }
-            Label {
-                Layout.fillWidth: true
-                visible: text.length > 0
-                text: hardwarePowerDialog.snapshot.error || hardwarePowerDialog.snapshot.message ||
-                      (hardwarePowerDialog.snapshot.degraded
-                       ? qsTr("Performance is limited: %1").arg(hardwarePowerDialog.snapshot.degraded) : "")
-                textFormat: Text.PlainText
-                wrapMode: Text.Wrap
-            }
-            ListView {
-                id: batteriesView
-                Layout.fillWidth: true
-                Layout.fillHeight: true
-                clip: true
-                spacing: 8
-                model: hardwarePowerDialog.snapshot.batteries || []
-                ScrollBar.vertical: ScrollBar {}
-                delegate: ColumnLayout {
-                    id: battery
-                    required property var modelData
-                    width: ListView.view.width
-                    Label {
-                        Layout.fillWidth: true
-                        text: battery.modelData.model || battery.modelData.name
-                        textFormat: Text.PlainText
-                    }
-                    Label {
-                        Layout.fillWidth: true
-                        wrapMode: Text.Wrap
-                        textFormat: Text.PlainText
-                        text: {
-                            const data = battery.modelData;
-                            const status = {
-                                Charging: qsTr("Charging"), Discharging: qsTr("Discharging"),
-                                Full: qsTr("Full"), "Not charging": qsTr("Not charging")
-                            };
-                            const fields = [status[data.status] || qsTr("Battery state unavailable")];
-                            if (data.percent !== undefined)
-                                fields.push(qsTr("Charge: %1%").arg(data.percent));
-                            if (data.healthPercent !== undefined)
-                                fields.push(qsTr("Capacity health: %1%").arg(Number(data.healthPercent).toFixed(1)));
-                            if (data.cycles !== undefined)
-                                fields.push(qsTr("Cycles: %1").arg(data.cycles));
-                            if (data.microwatts !== undefined)
-                                fields.push(qsTr("Power: %1 W").arg((data.microwatts / 1000000).toFixed(1)));
-                            return fields.join("  •  ");
-                        }
-                    }
-                }
-                Label {
-                    anchors.centerIn: parent
-                    visible: !hardwarePowerDialog.snapshot.busy && batteriesView.count === 0
-                    text: qsTr("No battery detected.")
-                }
-            }
-            Label {
-                Layout.fillWidth: true
-                text: qsTr("Hardware temperature sensors")
-                visible: sensorsView.count > 0
-            }
-            ListView {
-                id: sensorsView
-                Layout.fillWidth: true
-                Layout.preferredHeight: count > 0 ? Math.min(contentHeight, 150) : 0
-                visible: count > 0
-                clip: true
-                model: hardwarePowerDialog.snapshot.sensors || []
-                ScrollBar.vertical: ScrollBar {}
-                delegate: Label {
-                    required property var modelData
-                    width: ListView.view.width
-                    elide: Text.ElideRight
-                    textFormat: Text.PlainText
-                    text: "%1  •  %2  •  %3 °C".arg(modelData.chip).arg(modelData.label)
-                        .arg(Number(modelData.celsius).toFixed(1))
-                }
-            }
-            RowLayout {
-                Button {
-                    text: qsTr("Refresh")
-                    enabled: !hardwarePowerDialog.snapshot.busy
-                    onClicked: {
-                        page.systemInfo.refresh();
-                        page.deviceManagement.refreshPower();
-                    }
-                }
-                BusyIndicator {
-                    running: !!hardwarePowerDialog.snapshot.busy
-                    visible: running
-                }
-            }
-        }
-    }
-
-    Dialog {
         id: upgradePreviewDialog
         title: qsTr("Update Transaction Preview")
         anchors.centerIn: parent
@@ -723,10 +597,160 @@ Item {
             width: pageScroll.availableWidth
             spacing: Math.round(Style.RoTokens.spaceMd * page.uiScale)
 
-            Rectangle { Layout.fillWidth: true; implicitHeight: 52; radius: Style.RoTokens.radiusMd; color: page.cardColor; border.width: 1; border.color: page.borderColor
-                RowLayout { anchors.fill: parent; anchors.margins: Style.RoTokens.spaceMd; spacing: Style.RoTokens.spaceMd
-                    Label { text: qsTr("System health"); color: page.textColor; font.weight: Font.DemiBold }
-                    Label { Layout.fillWidth: true; text: page.systemHealthSummary(); color: page.softTextColor; elide: Text.ElideRight }
+            Components.PageHeader {
+                Layout.fillWidth: true
+                theme: page.theme
+                uiScale: page.uiScale
+                title: page.section === "power" ? qsTr("Power")
+                     : page.section === "ecosystem" ? qsTr("RO-ASD Ecosystem") : qsTr("Hardware")
+            }
+
+            Components.SurfaceCard {
+                id: powerPanel
+                Layout.fillWidth: true
+                visible: page.section === "power"
+                theme: page.theme
+                uiScale: page.uiScale
+                readonly property var snapshot: page.deviceManagement?.power ?? ({})
+
+                Label {
+                    Layout.fillWidth: true
+                    visible: !page.deviceManagement
+                    text: qsTr("Power information is unavailable.")
+                    wrapMode: Text.Wrap
+                }
+                Label {
+                    Layout.fillWidth: true
+                    text: qsTr("Power source: %1").arg(page.systemInfo ? page.systemInfo.powerSource : qsTr("Unknown"))
+                    wrapMode: Text.Wrap
+                }
+                Label {
+                    Layout.fillWidth: true
+                    text: qsTr("System power profile: %1").arg(Status.profile(powerPanel.snapshot.activeProfile))
+                    wrapMode: Text.Wrap
+                }
+                Flow {
+                    Layout.fillWidth: true
+                    spacing: Style.RoTokens.spaceSm
+                    Repeater {
+                        model: powerPanel.snapshot.profiles || []
+                        Button {
+                            required property string modelData
+                            text: Status.profile(modelData)
+                            enabled: !!page.deviceManagement && !powerPanel.snapshot.busy &&
+                                     modelData !== powerPanel.snapshot.activeProfile
+                            onClicked: page.deviceManagement.setPowerProfile(modelData)
+                        }
+                    }
+                }
+                Label {
+                    Layout.fillWidth: true
+                    visible: text.length > 0
+                    text: powerPanel.snapshot.error || powerPanel.snapshot.message ||
+                          (powerPanel.snapshot.degraded
+                           ? qsTr("Performance is limited: %1").arg(powerPanel.snapshot.degraded) : "")
+                    textFormat: Text.PlainText
+                    wrapMode: Text.Wrap
+                }
+                ListView {
+                    id: batteriesView
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: Math.max(44, Math.min(contentHeight, 180))
+                    clip: true
+                    spacing: 8
+                    model: powerPanel.snapshot.batteries || []
+                    ScrollBar.vertical: ScrollBar {}
+                    delegate: ColumnLayout {
+                        id: battery
+                        required property var modelData
+                        width: ListView.view.width
+                        Label {
+                            Layout.fillWidth: true
+                            text: battery.modelData.model || battery.modelData.name
+                            textFormat: Text.PlainText
+                        }
+                        Label {
+                            Layout.fillWidth: true
+                            wrapMode: Text.Wrap
+                            textFormat: Text.PlainText
+                            text: {
+                                const data = battery.modelData;
+                                const status = {
+                                    Charging: qsTr("Charging"), Discharging: qsTr("Discharging"),
+                                    Full: qsTr("Full"), "Not charging": qsTr("Not charging")
+                                };
+                                const fields = [status[data.status] || qsTr("Battery state unavailable")];
+                                if (data.percent !== undefined)
+                                    fields.push(qsTr("Charge: %1%").arg(data.percent));
+                                if (data.healthPercent !== undefined)
+                                    fields.push(qsTr("Capacity health: %1%").arg(Number(data.healthPercent).toFixed(1)));
+                                if (data.cycles !== undefined)
+                                    fields.push(qsTr("Cycles: %1").arg(data.cycles));
+                                if (data.microwatts !== undefined)
+                                    fields.push(qsTr("Power: %1 W").arg((data.microwatts / 1000000).toFixed(1)));
+                                return fields.join("  •  ");
+                            }
+                        }
+                    }
+                    Label {
+                        anchors.centerIn: parent
+                        visible: !!page.deviceManagement && !powerPanel.snapshot.busy && batteriesView.count === 0
+                        text: qsTr("No battery detected.")
+                    }
+                }
+                Label {
+                    Layout.fillWidth: true
+                    text: qsTr("Hardware temperature sensors")
+                    visible: sensorsView.count > 0
+                }
+                ListView {
+                    id: sensorsView
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: count > 0 ? Math.min(contentHeight, 150) : 0
+                    visible: count > 0
+                    clip: true
+                    model: powerPanel.snapshot.sensors || []
+                    ScrollBar.vertical: ScrollBar {}
+                    delegate: Label {
+                        required property var modelData
+                        width: ListView.view.width
+                        elide: Text.ElideRight
+                        textFormat: Text.PlainText
+                        text: "%1  •  %2  •  %3 °C".arg(modelData.chip).arg(modelData.label)
+                            .arg(Number(modelData.celsius).toFixed(1))
+                    }
+                }
+                RowLayout {
+                    Button {
+                        text: qsTr("Refresh")
+                        enabled: !!page.deviceManagement && !powerPanel.snapshot.busy
+                        onClicked: {
+                            if (page.systemInfo) page.systemInfo.refresh();
+                            page.deviceManagement.refreshPower();
+                        }
+                    }
+                    BusyIndicator {
+                        running: !!powerPanel.snapshot.busy
+                        visible: running
+                    }
+                }
+            }
+
+            Components.SurfaceCard {
+                Layout.fillWidth: true
+                visible: page.section === "hardware"
+                theme: page.theme
+                uiScale: page.uiScale
+
+                Label {
+                    Layout.fillWidth: true
+                    text: page.systemHealthSummary()
+                    color: page.softTextColor
+                    wrapMode: Text.Wrap
+                }
+                Flow {
+                    Layout.fillWidth: true
+                    spacing: Style.RoTokens.spaceSm
                     Button {
                         visible: page.deviceManagement !== null
                         text: qsTr("Desktop Controls")
@@ -735,7 +759,7 @@ Item {
                     Button {
                         visible: page.deviceManagement !== null
                         text: qsTr("Hardware and Power")
-                        onClicked: hardwarePowerDialog.open()
+                        onClicked: page.openPowerRequested()
                     }
                     Button {
                         text: qsTr("Updates")
@@ -755,7 +779,7 @@ Item {
 
             Rectangle {
                 Layout.fillWidth: true
-                visible: page.actionFeedback.length > 0
+                visible: page.section === "hardware" && page.actionFeedback.length > 0
                 implicitHeight: actionFeedbackLabel.implicitHeight + Math.round(18 * page.uiScale)
                 radius: Style.RoTokens.radiusSm
                 color: page.actionFailed ? (theme.warningBg) : page.infoBg
@@ -775,6 +799,7 @@ Item {
             // Section 1: Hardware Specifications
             Rectangle {
                 Layout.fillWidth: true
+                visible: page.section === "hardware"
                 radius: Style.RoTokens.radiusMd
                 color: page.cardColor
                 border.width: 1
@@ -852,7 +877,7 @@ Item {
             // Section 1b: Multi-GPU, Hybrid Graphics & Hardware Compatibility
             Rectangle {
                 objectName: "multiGpuCompatibilitySection"
-                visible: page.gpuInventory.length > 0 || !!(page.hardwareCompatibility && page.hardwareCompatibility.overallStatus)
+                visible: page.section === "hardware" && (page.gpuInventory.length > 0 || !!page.hardwareCompatibility?.overallStatus)
                 Layout.fillWidth: true
                 implicitHeight: gpuCompatColumn.implicitHeight + Math.round(28 * page.uiScale)
                 radius: Style.RoTokens.radiusMd
@@ -1012,12 +1037,19 @@ Item {
                 }
             }
 
+            Label {
+                Layout.fillWidth: true
+                visible: page.section === "ecosystem" && !page.ecosystemCenter
+                text: qsTr("Ecosystem information is unavailable.")
+                wrapMode: Text.Wrap
+            }
+
             // Section 1c: RO-ASD Ecosystem & Kernel Compatibility
             Rectangle {
                 id: roAsdEcosystemSection
                 objectName: "roAsdEcosystemSection"
                 Layout.fillWidth: true
-                visible: !!page.ecosystemCenter
+                visible: page.section === "ecosystem" && !!page.ecosystemCenter
                 radius: Style.RoTokens.radiusMd
                 color: page.cardColor
                 border.width: 1
@@ -1095,7 +1127,7 @@ Item {
                         color: page.softTextColor
                         font.pixelSize: Math.round(11 * page.uiScale)
                         text: qsTr("Ro-Store: %1 • RO-Repo Channels: %2 • Last Verified: %3")
-                            .arg(page.ecosystemRoStoreBoundary.status || qsTr("unknown"))
+                            .arg(Status.label(page.ecosystemRoStoreBoundary.status))
                             .arg(page.ecosystemRepositories.length)
                             .arg(page.ecosystemCenter ? page.ecosystemCenter.lastVerifiedDisplay : qsTr("Never"))
                     }
@@ -1183,7 +1215,9 @@ Item {
                                 font.pixelSize: Math.round(11 * page.uiScale)
                                 text: {
                                     const g = modelData.guidance ? (" — " + modelData.guidance) : "";
-                                    return "[" + (modelData.status || "unknown") + "] " + (modelData.title || modelData.id) + ": " + (modelData.summary || "") + g;
+                                    const status = Status.label(modelData.status);
+                                    const technical = page.showAdvancedInfo && modelData.status ? " [" + modelData.status + "]" : "";
+                                    return status + technical + " · " + (modelData.title || modelData.id) + " · " + (modelData.summary || "") + g;
                                 }
                             }
 
@@ -1214,6 +1248,7 @@ Item {
             // Section 2: Operating System & Software Stack
             Rectangle {
                 Layout.fillWidth: true
+                visible: page.section === "hardware"
                 radius: Style.RoTokens.radiusMd
                 color: page.cardColor
                 border.width: 1
@@ -1290,6 +1325,7 @@ Item {
             // Section 3: Diagnostic Actions & Firmware Control
             Rectangle {
                 Layout.fillWidth: true
+                visible: page.section === "hardware"
                 radius: Style.RoTokens.radiusMd
                 color: page.cardColor
                 border.width: 1
