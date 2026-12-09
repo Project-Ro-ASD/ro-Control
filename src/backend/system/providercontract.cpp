@@ -163,51 +163,48 @@ ProviderDescriptor describeGpuProvider(const GpuMonitor *gpu) {
   desc.domain = ProviderDomain::GpuTelemetry;
   desc.measuredAtUtcMs = QDateTime::currentMSecsSinceEpoch();
 
-  const auto gpus = HardwareProbe::queryGpuIdentities();
-  const auto *primaryPci = !gpus.isEmpty() ? &gpus.first() : nullptr;
-
-  if (gpu && gpu->available()) {
-    const auto sample = gpu->thermalSample();
-    desc.providerId = QStringLiteral("nvidia.smi");
-    desc.hardwareId = !sample.deviceId.isEmpty()
-                          ? sample.deviceId
-                          : (primaryPci ? primaryPci->hardwareId
-                                        : QStringLiteral("gpu:0"));
-    desc.vendor = primaryPci && !primaryPci->vendor.isEmpty()
-                      ? primaryPci->vendor
-                      : QStringLiteral("NVIDIA");
-    desc.model = !gpu->gpuName().isEmpty()
-                     ? gpu->gpuName()
-                     : (primaryPci ? primaryPci->model : QString());
-    desc.measurementValid = sample.isValid();
-    desc.status =
-        desc.measurementValid ? ProviderStatus::Ready : ProviderStatus::Degraded;
-    if (!desc.measurementValid) {
+  const auto metrics = gpu ? gpu->metrics() : QVariantMap{};
+  if (metrics.contains("providerId")) {
+    const auto meta = metrics.value("meta").toMap();
+    desc.providerId = metrics.value("providerId").toString();
+    desc.hardwareId = metrics.value("hardwareId").toString();
+    desc.model = metrics.value("name").toString();
+    if (desc.providerId == "nvidia.smi")
+      desc.vendor = "NVIDIA";
+    desc.measuredAtUtcMs = meta.value("capturedAtUtcMs").toLongLong();
+    desc.measurementValid = meta.value("valid").toBool();
+    desc.status = desc.measurementValid && metrics.contains("temperatureC")
+                      ? ProviderStatus::Ready
+                      : ProviderStatus::Degraded;
+    if (desc.status != ProviderStatus::Ready)
       desc.errorMessage = gpu->statusMessage();
-    }
-
-    desc.capabilities = {
-        {QStringLiteral("gpu.temperature"), CapabilityAccess::ReadOnly,
-         sample.isValid(), QStringLiteral("C"),
-         sample.isValid() ? QString()
-                          : QStringLiteral("Thermal sample unavailable")},
-        {QStringLiteral("gpu.utilization"), CapabilityAccess::ReadOnly, true,
-         QStringLiteral("%"), {}},
-        {QStringLiteral("gpu.vram"), CapabilityAccess::ReadOnly,
-         gpu->memoryTotalMiB() > 0, QStringLiteral("MiB"),
-         gpu->memoryTotalMiB() > 0 ? QString()
-                                   : QStringLiteral("VRAM capacity unknown")},
-        {QStringLiteral("gpu.power_draw"), CapabilityAccess::ReadOnly,
-         gpu->powerDrawW() > 0.0 || gpu->powerLimitW() > 0.0,
-         QStringLiteral("W"),
-         QStringLiteral("Power sensor not reported by GPU")},
-        {QStringLiteral("gpu.fan_percent"), CapabilityAccess::ReadOnly,
-         gpu->fanSpeedPercent() >= 0, QStringLiteral("%"),
-         QStringLiteral("Fan speed telemetry unavailable")},
+    struct Metric {
+      const char *id;
+      const char *key;
+      const char *unit;
     };
+    constexpr Metric readOnly[] = {
+        {"gpu.temperature", "temperatureC", "C"},
+        {"gpu.utilization", "utilizationPercent", "%"},
+        {"gpu.vram", "vramTotalMiB", "MiB"},
+        {"gpu.power_draw", "powerDrawW", "W"},
+        {"gpu.power_limit", "powerLimitW", "W"},
+        {"gpu.fan_percent", "fanSpeedPercent", "%"},
+        {"gpu.fan_rpm", "fanRpm", "RPM"},
+        {"gpu.graphics_clock", "graphicsClockMHz", "MHz"},
+        {"gpu.memory_clock", "memoryClockMHz", "MHz"}};
+    for (const auto &metric : readOnly) {
+      const bool supported = metrics.contains(metric.key);
+      desc.capabilities.append(
+          {QString::fromLatin1(metric.id), CapabilityAccess::ReadOnly,
+           supported, QString::fromLatin1(metric.unit),
+           supported ? QString{} : QStringLiteral("Metric not reported")});
+    }
     return desc;
   }
 
+  const auto gpus = HardwareProbe::queryGpuIdentities();
+  const auto *primaryPci = !gpus.isEmpty() ? &gpus.first() : nullptr;
   if (primaryPci) {
     desc.providerId = QStringLiteral("linux.pci");
     desc.hardwareId = primaryPci->hardwareId;

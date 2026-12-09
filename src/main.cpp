@@ -251,7 +251,7 @@ int main(int argc, char *argv[]) {
   GpuMonitor gpuMonitor;
   RamMonitor ramMonitor;
   ProcessMonitor processMonitor;
-  DiskMonitor diskMonitor;
+  DiskMonitor diskMonitor(nullptr, true);
   NetworkMonitor networkMonitor;
   DeviceManagement deviceManagement;
   RoControl::ServiceManager serviceManager;
@@ -543,6 +543,8 @@ int main(int argc, char *argv[]) {
         gpuMonitor.setUpdateInterval(coreMs);
 
         const bool needRam = visible && (tab == 0 || tab == 2 || tab == 4);
+        cpuMonitor.setAdvancedSamplingEnabled(visible &&
+                                              (tab == 0 || tab == 2));
         const bool needDiskNet = visible && (tab == 0 || tab == 5);
         const bool needProcess = visible && (tab == 0 || tab == 5);
 
@@ -585,7 +587,7 @@ int main(int argc, char *argv[]) {
 
         if (needDiskNet) {
           if (!diskMonitor.running()) {
-            diskMonitor.refresh();
+            diskMonitor.requestRefresh();
             diskMonitor.start();
           }
           if (!networkMonitor.running()) {

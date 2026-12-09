@@ -36,6 +36,8 @@ QJsonObject buildFullTelemetryObject(const TelemetrySources &sources) {
 
   QJsonObject cpuObj;
   if (sources.cpu) {
+    cpuObj.insert("metrics",
+                  QJsonObject::fromVariantMap(sources.cpu->metrics()));
     cpuObj.insert(QStringLiteral("available"), sources.cpu->available());
     cpuObj.insert(QStringLiteral("usagePercent"), sources.cpu->usagePercent());
     cpuObj.insert(QStringLiteral("temperatureC"), sources.cpu->temperatureC());
@@ -45,6 +47,8 @@ QJsonObject buildFullTelemetryObject(const TelemetrySources &sources) {
 
   QJsonObject gpuObj;
   if (sources.gpu) {
+    gpuObj.insert("metrics",
+                  QJsonObject::fromVariantMap(sources.gpu->metrics()));
     const auto thermal = sources.gpu->thermalSample();
     gpuObj.insert(QStringLiteral("available"), sources.gpu->available());
     gpuObj.insert(QStringLiteral("name"), sources.gpu->gpuName());
@@ -83,6 +87,8 @@ QJsonObject buildFullTelemetryObject(const TelemetrySources &sources) {
 
   QJsonObject ramObj;
   if (sources.ram) {
+    ramObj.insert("metrics",
+                  QJsonObject::fromVariantMap(sources.ram->metrics()));
     ramObj.insert(QStringLiteral("available"), sources.ram->available());
     ramObj.insert(QStringLiteral("totalMiB"), sources.ram->totalMiB());
     ramObj.insert(QStringLiteral("usedMiB"), sources.ram->usedMiB());
@@ -100,6 +106,8 @@ QJsonObject buildFullTelemetryObject(const TelemetrySources &sources) {
 
   QJsonObject diskObj;
   if (sources.disk) {
+    diskObj.insert("metrics",
+                   QJsonObject::fromVariantMap(sources.disk->metrics()));
     const auto diskStats = sources.disk->diskStats();
     QJsonArray diskArray;
     for (const auto &stat : diskStats) {
@@ -111,6 +119,8 @@ QJsonObject buildFullTelemetryObject(const TelemetrySources &sources) {
 
   QJsonObject netObj;
   if (sources.network) {
+    netObj.insert("metrics",
+                  QJsonObject::fromVariantMap(sources.network->metrics()));
     const auto netIfaces = sources.network->interfaces();
     QJsonArray netArray;
     for (const auto &stat : netIfaces) {
@@ -167,6 +177,9 @@ QJsonObject buildFullTelemetryObject(const TelemetrySources &sources) {
   root.insert(QStringLiteral("power"), powerObj);
   root.insert(QStringLiteral("disk"), diskObj);
   root.insert(QStringLiteral("network"), netObj);
+  if (sources.cpu)
+    root.insert("battery",
+                QJsonObject::fromVariantMap(sources.cpu->batteryMetrics()));
   return root;
 }
 

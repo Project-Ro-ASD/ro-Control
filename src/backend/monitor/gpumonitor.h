@@ -3,12 +3,14 @@
 #include <QDeadlineTimer>
 #include <QObject>
 #include <QTimer>
+#include <QVariantMap>
 
 #include "system/commandrunner.h"
 
 // Gercek zamanli GPU istatistikleri
 class GpuMonitor : public QObject {
   Q_OBJECT
+  Q_PROPERTY(QVariantMap metrics READ metrics NOTIFY metricsChanged)
   Q_PROPERTY(bool available READ available NOTIFY availableChanged)
   Q_PROPERTY(bool running READ running NOTIFY runningChanged)
   Q_PROPERTY(QString gpuName READ gpuName NOTIFY gpuNameChanged)
@@ -52,6 +54,7 @@ class GpuMonitor : public QObject {
 public:
   explicit GpuMonitor(QObject *parent = nullptr);
 
+  QVariantMap metrics() const;
   bool available() const;
   bool running() const;
   QString gpuName() const;
@@ -107,6 +110,7 @@ public:
   void setUpdateInterval(int intervalMs);
 
 signals:
+  void metricsChanged();
   void availableChanged();
   void runningChanged();
   void gpuNameChanged();
@@ -145,6 +149,9 @@ private:
   void queryGpuProcesses();
   bool saveSelection(int index, const QString &uuid);
 
+  QVariantMap m_metrics;
+  qint64 m_metricsCapturedAt = 0;
+  QDeadlineTimer m_metricsDeadline;
   QTimer m_timer;
   QTimer m_thermalExpiry;
   ThermalSample m_thermalSample;

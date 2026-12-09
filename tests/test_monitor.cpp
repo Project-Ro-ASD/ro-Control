@@ -9,6 +9,7 @@
 #include "monitor/cpumonitor.h"
 #include "monitor/gpumonitor.h"
 #include "monitor/rammonitor.h"
+#include "system/providercontract.h"
 
 class TestMonitor : public QObject {
   Q_OBJECT
@@ -121,6 +122,16 @@ private slots:
     QCOMPARE(gpu.memoryUsedMiB(), 2048);
     QCOMPARE(gpu.memoryTotalMiB(), 16384);
     QCOMPARE(gpu.memoryUsagePercent(), 12);
+    const auto metrics = gpu.metrics();
+    QCOMPARE(metrics.value("temperatureC").toInt(), 61);
+    QCOMPARE(metrics.value("vramUsedMiB").toInt(), 2048);
+    QVERIFY(!metrics.contains("utilizationPercent"));
+    QVERIFY(!metrics.contains("fanSpeedPercent"));
+    const auto provider =
+        RoControl::ProviderRegistry::describeGpuProvider(&gpu);
+    QVERIFY(provider.measurementValid);
+    QVERIFY(!provider.supportsCapability("gpu.utilization"));
+    QVERIFY(!provider.supportsCapability("gpu.fan_percent"));
 
     qunsetenv("RO_CONTROL_COMMAND_NVIDIA_SMI");
   }
@@ -162,6 +173,11 @@ private slots:
     QCOMPARE(gpu.powerLimitW(), 450.00);
     QCOMPARE(gpu.graphicsClockMHz(), 2520);
     QCOMPARE(gpu.memoryClockMHz(), 10501);
+    const auto metrics = gpu.metrics();
+    QCOMPARE(metrics.value("powerDrawW").toDouble(), 215.50);
+    QCOMPARE(metrics.value("pciAddress").toString(),
+             QStringLiteral("0000:01:00.0"));
+    QCOMPARE(metrics.value("graphicsClockMHz").toInt(), 2520);
 
     qunsetenv("RO_CONTROL_COMMAND_NVIDIA_SMI");
   }
@@ -214,6 +230,10 @@ private slots:
     QCOMPARE(gpu.utilizationPercent(), 0);
     QCOMPARE(gpu.memoryUsedMiB(), 0);
     QCOMPARE(gpu.memoryTotalMiB(), 0);
+    QCOMPARE(gpu.metrics().value("providerId").toString(),
+             QStringLiteral("linux.drm"));
+    QVERIFY(!gpu.metrics().contains("vramTotalMiB"));
+    QVERIFY(!gpu.metrics().contains("utilizationPercent"));
 
     // A newly enumerated device must not inherit the missing device's target.
     QVERIFY(QDir().mkpath(tempDir.filePath(QStringLiteral("card1/device"))));

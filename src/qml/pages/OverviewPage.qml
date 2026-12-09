@@ -77,7 +77,8 @@ Item {
     function cpuValueText() {
         if (!page.cpuMonitor || !page.cpuMonitor.available)
             return "—";
-        return Number(page.cpuMonitor.usagePercent || 0).toFixed(1) + "%";
+        const usage = page.cpuMonitor.metrics?.usagePercent;
+        return usage === undefined ? "—" : Number(usage).toFixed(1) + "%";
     }
 
     function cpuSubtitleText() {
@@ -87,6 +88,13 @@ Item {
             return page.cpuMonitor.statusMessage && page.cpuMonitor.statusMessage.length > 0
                    ? page.cpuMonitor.statusMessage
                    : qsTr("Waiting for initial sample...");
+        const power = page.cpuMonitor.batteryMetrics;
+        if (power?.meta?.valid && power.batteries.length > 0) {
+            const charge = Array.from(power.batteries).filter(b => b.chargePercent !== undefined)
+                                .map(b => b.chargePercent + "%");
+            if (charge.length)
+                return qsTr("Battery %1").arg(charge.join(" / "));
+        }
         if (page.cpuMonitor.temperatureC > 0)
             return qsTr("%1 °C • Open monitor").arg(page.cpuMonitor.temperatureC);
         return qsTr("Live CPU usage • Open monitor");
@@ -134,6 +142,8 @@ Item {
 
     function networkValueText() {
         if (!page.networkMonitor || !page.networkMonitor.available)
+            return "—";
+        if (!Array.from(page.networkMonitor.interfaces).some(iface => iface.rateValid))
             return "—";
         return page.formatBytes((page.networkMonitor.totalRxBytesPerSec || 0) +
                                 (page.networkMonitor.totalTxBytesPerSec || 0)) + "/s";

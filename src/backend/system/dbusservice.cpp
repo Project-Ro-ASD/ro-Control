@@ -406,7 +406,8 @@ QString RoControlDBusAdaptor::GetTelemetry() {
   auto build = [this]() -> QString {
     // Refresh on-demand monitors (e.g. daemon idle mode where RAM/disk/network
     // timers are paused) with a 1s freshness window so burst callers reuse
-    // the latest snapshot without redundant /proc scans.
+    // the latest snapshot without redundant /proc scans. Disk queries can
+    // block in statvfs, so replies use the last published disk sample.
     const bool needsOnDemandRefresh = !m_onDemandRefreshTimer.isValid() ||
                                       m_onDemandRefreshTimer.elapsed() >= 1000;
     if (needsOnDemandRefresh) {
@@ -414,7 +415,7 @@ QString RoControlDBusAdaptor::GetTelemetry() {
         m_ram->refresh();
       }
       if (m_disk && !m_disk->running()) {
-        m_disk->refresh();
+        m_disk->requestRefresh();
       }
       if (m_network && !m_network->running()) {
         m_network->refresh();

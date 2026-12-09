@@ -7,6 +7,7 @@
 #include <QSet>
 #include <QString>
 #include <QStringList>
+#include <QVariantMap>
 #include <QtGlobal>
 
 #include "capabilityprobe.h"
@@ -19,6 +20,8 @@ namespace RoControl {
 // NvidiaUpdater, and future multi-vendor providers do not duplicate
 // subprocesses or parsing.
 namespace HardwareProbe {
+QVariantMap readCpuHardwareMetrics();
+QVariantMap readBatteryMetrics();
 
 struct PciDeviceInfo {
   QString slot;        // e.g. "00:02.0" or "0000:01:00.0"

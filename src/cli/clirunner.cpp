@@ -767,6 +767,7 @@ CliExecutionResult executeCliCommand(const ParsedCommand &command,
       obj.insert(QStringLiteral("command"), QStringLiteral("disk"));
       obj.insert(QStringLiteral("count"), disks.size());
       obj.insert(QStringLiteral("disks"), arr);
+      obj.insert("metrics", QJsonObject::fromVariantMap(diskMonitor.metrics()));
       result.stdoutText =
           QString::fromUtf8(QJsonDocument(obj).toJson(QJsonDocument::Indented));
     } else {
@@ -821,6 +822,8 @@ CliExecutionResult executeCliCommand(const ParsedCommand &command,
       obj.insert(QStringLiteral("command"), QStringLiteral("network"));
       obj.insert(QStringLiteral("count"), ifaces.size());
       obj.insert(QStringLiteral("interfaces"), arr);
+      obj.insert("metrics",
+                 QJsonObject::fromVariantMap(networkMonitor.metrics()));
       result.stdoutText =
           QString::fromUtf8(QJsonDocument(obj).toJson(QJsonDocument::Indented));
     } else {
@@ -870,6 +873,7 @@ CliExecutionResult executeCliCommand(const ParsedCommand &command,
     if (command.action == RoControlCli::CommandAction::PrintResourcesJson) {
       QJsonObject obj;
       obj.insert(QStringLiteral("command"), QStringLiteral("resources"));
+      obj.insert("metrics", snapshot.resourceMetrics);
       obj.insert(QStringLiteral("cpuUsagePercent"), snapshot.cpuUsagePercent);
       obj.insert(QStringLiteral("cpuTemperatureC"), snapshot.cpuTemperatureC);
       obj.insert(QStringLiteral("ramUsedMiB"), snapshot.ramUsedMiB);

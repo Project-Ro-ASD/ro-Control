@@ -11,6 +11,9 @@
 
 class NetworkMonitor : public QObject {
   Q_OBJECT
+  Q_PROPERTY(QVariantMap metrics READ metrics NOTIFY networkStatsChanged)
+  Q_PROPERTY(
+      QVariantList rateHistory READ rateHistory NOTIFY networkStatsChanged)
 
   Q_PROPERTY(bool available READ available NOTIFY availableChanged)
   Q_PROPERTY(bool running READ running NOTIFY runningChanged)
@@ -28,6 +31,10 @@ class NetworkMonitor : public QObject {
 public:
   struct NetworkInterfaceStats {
     QString name;
+    QString kind;
+    qint64 ifIndex = -1;
+    qint64 linkSpeedMbps = -1;
+    bool rateValid = false;
     QString linkState = QStringLiteral("unknown");
     QStringList addresses;
     int mtu = 0;
@@ -45,6 +52,8 @@ public:
 
   explicit NetworkMonitor(QObject *parent = nullptr);
 
+  QVariantMap metrics() const;
+  QVariantList rateHistory() const { return m_rateHistory; }
   bool available() const;
   bool running() const;
   int interfaceCount() const;
@@ -80,6 +89,9 @@ private:
   QString m_statusMessage;
   QList<NetworkInterfaceStats> m_interfaces;
   QVariantList m_cachedInterfaces;
+  QVariantList m_rateHistory;
+  qint64 m_capturedAt = 0;
+  QHash<QString, qint64> m_previousIndices;
   quint64 m_totalRxBytesPerSec = 0;
   quint64 m_totalTxBytesPerSec = 0;
 
@@ -87,6 +99,8 @@ private:
     QString linkState = QStringLiteral("unknown");
     QStringList addresses;
     int mtu = 0;
+    QString kind;
+    qint64 speedMbps = -1;
   };
   QHash<QString, CachedLinkMeta> m_cachedLinkMeta;
   QStringList m_lastInterfaceNames;

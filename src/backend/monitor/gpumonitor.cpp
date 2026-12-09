@@ -1,7 +1,11 @@
 #include "gpumonitor.h"
+#include "linuxmetrics.h"
 #include "nvidia/detector.h"
 #include "system/capabilityprobe.h"
 #include "system/commandrunner.h"
+#include "telemetrycontract.h"
+#include <cmath>
+#include <limits>
 
 #include <QDir>
 #include <QFile>
@@ -287,6 +291,8 @@ QVariantList parseInventory(const QString &csv, int columns) {
 
 struct GpuMonitor::Sample {
   QDeadlineTimer deadline;
+  qint64 capturedAt = 0;
+  QVariantMap extra;
   QString devicePath;
   QString pciAddress;
   QVariantList devices;
@@ -509,6 +515,7 @@ GpuMonitor::Sample GpuMonitor::fetchSample(int index, const QString &uuid,
   }
   Sample sample;
   sample.deadline = deadline;
+  sample.capturedAt = QDateTime::currentMSecsSinceEpoch();
   if (telemetry.success()) {
     sample.devices = parseInventory(telemetry.stdout, columns);
     if (sample.devices.isEmpty() || !drmDevice.isEmpty()) {
@@ -537,9 +544,18 @@ GpuMonitor::Sample GpuMonitor::fetchSample(int index, const QString &uuid,
           pciAddress(device.value(QStringLiteral("pciBusId")).toString());
       const auto devicePath = QStringLiteral("/sys/bus/pci/devices/") + address;
       sample.pciAddress = address;
+      sample.extra.insert("providerId", "nvidia.smi");
+      sample.extra.insert("memoryKind", "framebuffer");
       if (readFileText(devicePath + QStringLiteral("/vendor")) ==
           QStringLiteral("0x10de")) {
         readAuxiliaryTemperatures(devicePath, sample.hotspot, sample.memory);
+        for (const auto &hwmon : deviceHwmons(devicePath)) {
+          if (const auto rpm = RoControl::LinuxMetrics::number(
+                  hwmon.absoluteFilePath() + "/fan1_input")) {
+            sample.extra.insert("fanRpm", *rpm);
+            break;
+          }
+        }
       }
       break;
     }
@@ -551,6 +567,43 @@ GpuMonitor::Sample GpuMonitor::fetchSample(int index, const QString &uuid,
         readGenericLinuxGpuMetrics(device, &temp, &util, &used, &total)) {
       sample.drmDevice = device;
       sample.devicePath = device;
+      sample.extra.insert("providerId", "linux.drm");
+      const auto address = pciAddress(QFileInfo(device).fileName());
+      if (!address.isEmpty())
+        sample.extra.insert("pciAddress", address);
+      const auto utilization =
+          RoControl::LinuxMetrics::number(device + "/gpu_busy_percent");
+      if (utilization && *utilization <= 100)
+        sample.extra.insert("utilizationPercent", *utilization);
+      // The DRM VRAM aperture can include system memory on an APU.
+      // Keep the driver's accounting identifiable without claiming dedication.
+      if (total > 0 && used <= total) {
+        sample.extra.insert("driverVramUsedMiB", used);
+        sample.extra.insert("driverVramTotalMiB", total);
+        sample.extra.insert("memoryKind", "driver-reported");
+      }
+      for (const auto &hwmon : deviceHwmons(device)) {
+        const auto base = hwmon.absoluteFilePath();
+        struct Sensor {
+          const char *file;
+          const char *key;
+          double scale;
+        };
+        constexpr Sensor sensors[] = {
+            {"/freq1_input", "graphicsClockMHz", 1e-6},
+            {"/freq2_input", "memoryClockMHz", 1e-6},
+            {"/power1_average", "powerDrawW", 1e-6},
+            {"/power1_cap", "powerLimitW", 1e-6},
+            {"/power1_cap_min", "minPowerLimitW", 1e-6},
+            {"/power1_cap_max", "maxPowerLimitW", 1e-6},
+            {"/fan1_input", "fanRpm", 1.0}};
+        for (const auto &sensor : sensors) {
+          if (const auto value =
+                  RoControl::LinuxMetrics::number(base + sensor.file);
+              value && !sample.extra.contains(sensor.key))
+            sample.extra.insert(sensor.key, *value * sensor.scale);
+        }
+      }
       readAuxiliaryTemperatures(device, sample.hotspot, sample.memory);
       sample.fields = {QStringLiteral("GPU"), QString::number(temp),
                        QString::number(util), QString::number(used),
@@ -613,13 +666,19 @@ void GpuMonitor::publishSample(const Sample &sample) {
   }
 
   if (sample.deadline.hasExpired()) {
+    m_metricsCapturedAt = sample.capturedAt;
+    m_metricsDeadline = sample.deadline;
     clearMetrics();
+    emit metricsChanged();
     setAvailable(false);
     setStatusMessage(tr("GPU temperature measurement expired."));
     return;
   }
   if (m_invalidSelectionFile || sample.fields.isEmpty()) {
+    m_metricsCapturedAt = sample.capturedAt;
+    m_metricsDeadline = sample.deadline;
     clearMetrics();
+    emit metricsChanged();
     setAvailable(false);
     setStatusMessage(
         tr("GPU telemetry is unavailable for the selected device."));
@@ -638,6 +697,46 @@ void GpuMonitor::publishSample(const Sample &sample) {
     m_drmDevice = sample.drmDevice;
   }
   processRefreshResult(sample);
+
+  m_metrics = sample.extra;
+  m_metricsCapturedAt = sample.capturedAt;
+  m_metricsDeadline = sample.deadline;
+  m_metrics.insert("hardwareId",
+                   sample.uuid.isEmpty() ? sample.drmDevice : sample.uuid);
+  m_metrics.insert("name", sample.fields.first().trimmed());
+  if (!sample.pciAddress.isEmpty())
+    m_metrics.insert("pciAddress", sample.pciAddress);
+  if (m_thermalSample.isValid())
+    m_metrics.insert("temperatureC", m_thermalSample.temperatureC);
+  if (!sample.uuid.isEmpty()) {
+    const auto setInt = [&](qsizetype column, const char *key, int maximum) {
+      int value = 0;
+      if (parseMetricInt(sample.fields.value(column), &value) && value >= 0 &&
+          value <= maximum)
+        m_metrics.insert(key, value);
+    };
+    const auto setPower = [&](qsizetype column, const char *key) {
+      double value = 0;
+      if (parseMetricDouble(sample.fields.value(column), &value) &&
+          std::isfinite(value) && value >= 0)
+        m_metrics.insert(key, value);
+    };
+    setInt(2, "utilizationPercent", 100);
+    setInt(3, "vramUsedMiB", std::numeric_limits<int>::max());
+    setInt(4, "vramTotalMiB", std::numeric_limits<int>::max());
+    setInt(5, "fanSpeedPercent", 100);
+    setPower(6, "powerDrawW");
+    setPower(7, "powerLimitW");
+    setInt(8, "graphicsClockMHz", std::numeric_limits<int>::max());
+    setInt(9, "memoryClockMHz", std::numeric_limits<int>::max());
+    if (m_metrics.value("vramTotalMiB").toInt() <= 0 ||
+        m_metrics.value("vramUsedMiB").toInt() >
+            m_metrics.value("vramTotalMiB").toInt()) {
+      m_metrics.remove("vramUsedMiB");
+      m_metrics.remove("vramTotalMiB");
+    }
+  }
+  emit metricsChanged();
 }
 
 void GpuMonitor::processRefreshResult(const Sample &sample) {
@@ -849,7 +948,28 @@ void GpuMonitor::setUpdateInterval(int intervalMs) {
   emit updateIntervalChanged();
 }
 
+QVariantMap GpuMonitor::metrics() const {
+  auto result = m_metrics;
+  auto meta = RoControl::sampleMetadata(
+      m_metricsCapturedAt, !m_metrics.isEmpty(),
+      m_metrics.value("providerId").toString(), updateInterval() * 3LL);
+  if (m_metricsCapturedAt > 0 && m_metricsDeadline.hasExpired()) {
+    meta.insert("valid", false);
+    meta.insert("status", "stale");
+  }
+  result.insert("meta", meta);
+  result.insert("providerStatus",
+                meta.value("valid").toBool() && !result.contains("temperatureC")
+                    ? QVariant("degraded")
+                    : meta.value("status"));
+  return result;
+}
+
 void GpuMonitor::clearMetrics() {
+  if (!m_metrics.isEmpty()) {
+    m_metrics.clear();
+    emit metricsChanged();
+  }
   m_thermalExpiry.stop();
   const bool changed = m_thermalSample.temperatureC != 0 ||
                        m_thermalSample.generation != m_generation;

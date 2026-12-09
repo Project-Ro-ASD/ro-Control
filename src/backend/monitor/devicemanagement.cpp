@@ -550,6 +550,19 @@ void DeviceManagement::storageAction(const QString &id, const QString &action) {
         message +=
             QLatin1Char(' ') +
             tr("SMART also reported historical errors or warning thresholds.");
+      QVariantMap smart{
+          {"deviceId", id},
+          {"passed", health.toBool()},
+          {"capturedAtUtcMs", QDateTime::currentMSecsSinceEpoch()}};
+      if (temperature.isDouble())
+        smart.insert("temperatureC", temperature.toInt());
+      if (wear.isDouble())
+        smart.insert("enduranceUsedPercent", wear.toInt());
+      if (mediaErrors.isDouble())
+        smart.insert("mediaErrors", mediaErrors.toInteger());
+      if (hours.isDouble())
+        smart.insert("powerOnHours", hours.toInteger());
+      inventory.insert("smart", smart);
       inventory.insert(health.toBool() ? QStringLiteral("message")
                                        : QStringLiteral("error"),
                        message);

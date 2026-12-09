@@ -364,3 +364,8 @@ target_link_libraries(test_architecture PRIVATE
     ro-control-backend
 )
 ro_control_register_test(test_architecture)
+
+qt_add_executable(test_advanced_metrics test_advanced_metrics.cpp)
+ro_control_configure_test(test_advanced_metrics)
+target_link_libraries(test_advanced_metrics PRIVATE Qt6::Test ro-control-backend)
+ro_control_register_test(test_advanced_metrics)

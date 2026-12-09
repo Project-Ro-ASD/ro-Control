@@ -875,6 +875,28 @@ Item {
                     onClicked: storageDevices.open()
                 }
 
+                Label {
+                    Layout.fillWidth: true
+                    wrapMode: Text.WordWrap
+                    color: page.softTextColor
+                    visible: text.length > 0
+                    text: {
+                        const snapshot = page.diskMonitor?.metrics;
+                        if (!snapshot?.meta?.valid)
+                            return "";
+                        const devices = Array.from(snapshot.blockDevices);
+                        const physical = devices.filter(d => d.kind === "physical");
+                        const logical = devices.filter(d => d.kind === "logical" || d.kind === "virtual");
+                        const fields = [qsTr("%1 physical · %2 logical or virtual")
+                            .arg(physical.length).arg(logical.length)];
+                        for (const device of physical) {
+                            if (device.temperatureC !== undefined)
+                                fields.push(qsTr("%1 %2 °C").arg(device.name).arg(device.temperatureC.toFixed(1)));
+                        }
+                        return fields.join("  •  ");
+                    }
+                }
+
                 Repeater {
                     model: page.diskMonitor && page.diskMonitor.available ? page.diskMonitor.diskStats : []
 
@@ -937,9 +959,13 @@ Item {
                                         fields.push(qsTr("Encrypted: %1").arg(modelData.encryption === "luks" ? "LUKS" : "dm-crypt"));
                                     if (modelData.capacityAvailable)
                                         fields.push(qsTr("Available: %1").arg(page.formatBytes(modelData.availableBytes)));
-                                    fields.push(modelData.ioAvailable
+                                    fields.push(modelData.io?.rateValid
                                         ? qsTr("Read: %1/s   Write: %2/s").arg(page.formatBytes(modelData.readBytesPerSec)).arg(page.formatBytes(modelData.writeBytesPerSec))
-                                        : qsTr("I/O counters unavailable"));
+                                        : qsTr("I/O rates unavailable"));
+                                    if (modelData.io?.rateValid)
+                                        fields.push(qsTr("Read/write IOPS %1 / %2")
+                                                    .arg(modelData.io.readIops.toFixed(1))
+                                                    .arg(modelData.io.writeIops.toFixed(1)));
                                     return fields.join("  •  ");
                                 }
                             }
@@ -998,7 +1024,7 @@ Item {
                                 }
                                 Label {
                                     Layout.fillWidth: true
-                                    text: qsTr("rx") + ": " + page.formatBytes(modelData.rxBytesPerSec || 0) + "/s    "
+                                    text: !modelData.rateValid ? "—" : qsTr("rx") + ": " + page.formatBytes(modelData.rxBytesPerSec) + "/s    "
                                           + qsTr("tx") + ": " + page.formatBytes(modelData.txBytesPerSec || 0) + "/s"
                                     horizontalAlignment: Text.AlignRight
                                     color: page.textColor
@@ -1021,6 +1047,14 @@ Item {
                                 text: {
                                     const states = {up: qsTr("Up"), down: qsTr("Down"), no_carrier: qsTr("No carrier")};
                                     const fields = [states[modelData.linkState] || qsTr("Link state unavailable")];
+                                    const kinds = {loopback: qsTr("Loopback"), tunnel: qsTr("Tunnel"),
+                                                   wifi: qsTr("Wi-Fi"), physical: qsTr("Physical"), virtual: qsTr("Virtual")};
+                                    if (kinds[modelData.kind])
+                                        fields.push(kinds[modelData.kind]);
+                                    if (modelData.linkSpeedMbps !== undefined)
+                                        fields.push(qsTr("%1 Mb/s").arg(modelData.linkSpeedMbps));
+                                    fields.push(qsTr("Received %1 • Sent %2").arg(page.formatBytes(modelData.rxBytes))
+                                                .arg(page.formatBytes(modelData.txBytes)));
                                     if (modelData.mtu > 0)
                                         fields.push(qsTr("MTU: %1").arg(modelData.mtu));
                                     if (modelData.addresses && modelData.addresses.length > 0)

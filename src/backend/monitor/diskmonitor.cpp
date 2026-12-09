@@ -1,9 +1,14 @@
 #include "diskmonitor.h"
+#include "linuxmetrics.h"
+#include "telemetrycontract.h"
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
+#include <QFutureWatcher>
 #include <QRegularExpression>
 #include <QTextStream>
+#include <QtConcurrent>
+#include <limits>
 
 #include <sys/stat.h>
 #include <sys/statvfs.h>
@@ -75,13 +80,26 @@ void resolveBlockDevice(DiskMonitor::DiskStats &disk) {
 
 } // namespace
 
-DiskMonitor::DiskMonitor(QObject *parent) : QObject(parent) {
+struct DiskMonitor::Snapshot {
+  QList<DiskStats> disks;
+  QVariantList diskStats;
+  QVariantList blockDevices;
+  QHash<QString, IoCounters> counters;
+  QElapsedTimer sampleTime;
+  qint64 capturedAt = 0;
+  QString error;
+};
+
+DiskMonitor::DiskMonitor(QObject *parent, bool asyncInitialRead)
+    : QObject(parent) {
   m_timer.setInterval(kDefaultUpdateIntervalMs);
   m_timer.setTimerType(Qt::CoarseTimer);
-  connect(&m_timer, &QTimer::timeout, this, &DiskMonitor::refresh);
+  connect(&m_timer, &QTimer::timeout, this, &DiskMonitor::requestRefresh);
 
-  m_sampleTimer.start();
-  refresh();
+  if (asyncInitialRead)
+    requestRefresh();
+  else
+    refresh();
   start();
 }
 
@@ -128,31 +146,48 @@ void DiskMonitor::stop() {
     return;
   }
   m_timer.stop();
+  ++m_generation;
+  m_previousIo.clear();
   emit runningChanged();
 }
 
 void DiskMonitor::refresh() {
-  // Read /proc/mounts to discover real block-device mount points
-  QFile mountsFile(mountsPath());
-  if (!mountsFile.open(QIODevice::ReadOnly | QIODevice::Text)) {
-    setStatusMessage(QStringLiteral("Cannot read /proc/mounts"));
-    m_disks.clear();
-    m_cachedDiskStats.clear();
-    m_blockMetaCache.clear();
-    m_prevReadSectors.clear();
-    m_prevWriteSectors.clear();
-    m_sampleTimer.restart();
-    setAvailable(false);
-    emit diskStatsChanged();
-    return;
-  }
+  ++m_generation;
+  publish(collect(m_previousIo, m_sampleTimer));
+}
 
-  setStatusMessage(QString());
+void DiskMonitor::requestRefresh() {
+  if (m_refreshInFlight)
+    return;
+  m_refreshInFlight = true;
+  const auto generation = m_generation;
+  auto *watcher = new QFutureWatcher<Snapshot>(this);
+  connect(watcher, &QFutureWatcher<Snapshot>::finished, this,
+          [this, watcher, generation] {
+            m_refreshInFlight = false;
+            watcher->deleteLater();
+            if (generation == m_generation)
+              publish(watcher->result());
+          });
+  watcher->setFuture(
+      QtConcurrent::run(&DiskMonitor::collect, m_previousIo, m_sampleTimer));
+}
+
+DiskMonitor::Snapshot
+DiskMonitor::collect(const QHash<QString, IoCounters> &previousIo,
+                     QElapsedTimer previousTime) {
+  Snapshot snapshot;
+  snapshot.capturedAt = QDateTime::currentMSecsSinceEpoch();
+  snapshot.sampleTime.start();
+  QFile mountsFile(mountsPath());
+  if (!mountsFile.open(QIODevice::ReadOnly | QIODevice::Text))
+    snapshot.error = QStringLiteral("Cannot read /proc/mounts");
+
   QTextStream mstream(&mountsFile);
   QList<DiskStats> fresh;
   fresh.reserve(16);
 
-  while (!mstream.atEnd()) {
+  while (mountsFile.isOpen() && !mstream.atEnd()) {
     const QString line = mstream.readLine();
     if (line.isEmpty() || line.startsWith('#')) {
       continue;
@@ -186,16 +221,7 @@ void DiskMonitor::refresh() {
     disk.fsType = fsType;
     disk.readOnlyMount =
         parts.value(3).split(QLatin1Char(',')).contains(QStringLiteral("ro"));
-    const auto cachedIt = m_blockMetaCache.constFind(device);
-    if (cachedIt != m_blockMetaCache.cend()) {
-      disk.blockDevice = cachedIt->blockDevice;
-      disk.parentDevice = cachedIt->parentDevice;
-      disk.encryption = cachedIt->encryption;
-    } else {
-      resolveBlockDevice(disk);
-      m_blockMetaCache.insert(
-          device, {disk.blockDevice, disk.parentDevice, disk.encryption});
-    }
+    resolveBlockDevice(disk);
     fresh.append(disk);
   }
   mountsFile.close();
@@ -220,75 +246,122 @@ void DiskMonitor::refresh() {
                             : 0.0;
   }
 
-  // Parse /proc/diskstats for I/O counters
-  // Format: major minor dev sectorsRead ... sectorsWritten ...
-  QFile diskstatsFile(diskstatsPath());
-  if (diskstatsFile.open(QIODevice::ReadOnly | QIODevice::Text)) {
-    QTextStream ds(&diskstatsFile);
-
-    QHash<QString, quint64> deviceSectorsRead;
-    QHash<QString, quint64> deviceSectorsWritten;
-
-    while (!ds.atEnd()) {
-      const QString line = ds.readLine();
-      if (line.isEmpty()) {
-        continue;
-      }
-
-      const QStringList parts = line.split(' ', Qt::SkipEmptyParts);
-      if (parts.size() < 14) {
-        continue;
-      }
-
-      const QString deviceName = parts.at(2); // e.g. "sda", "nvme0n1"
+  using namespace RoControl::LinuxMetrics;
+  const QDir blockRoot(path("RO_CONTROL_BLOCK_SYSFS_ROOT", "/sys/class/block"));
+  const auto sampleMs =
+      previousTime.isValid() ? previousTime.msecsTo(snapshot.sampleTime) : 0;
+  QHash<QString, IoCounters> counters;
+  QHash<QString, QVariantMap> ioMetrics;
+  QVariantList devices;
+  for (const auto &line : read(diskstatsPath()).split('\n')) {
+    const auto fields = line.simplified().split(' ');
+    if (fields.size() < 14)
+      continue;
+    const auto name = QString::fromLatin1(fields.at(2));
+    if (name.contains('/') || name == "." || name == "..")
+      continue;
+    IoCounters io;
+    io.deviceNumber = QString::fromLatin1(fields.at(0) + ':' + fields.at(1));
+    quint64 *values[] = {&io.reads,   &io.read,    &io.readMs, &io.writes,
+                         &io.written, &io.writeMs, &io.busyMs};
+    constexpr int columns[] = {3, 5, 6, 7, 9, 10, 12};
+    bool valid = true;
+    for (size_t i = 0; i < std::size(columns); ++i) {
       bool ok = false;
-      const quint64 sectorsRead = parts.at(5).toULongLong(&ok);
-      if (!ok) {
-        continue;
-      }
-      const quint64 sectorsWritten = parts.at(9).toULongLong(&ok);
-      if (!ok) {
-        continue;
-      }
-
-      deviceSectorsRead.insert(deviceName, sectorsRead);
-      deviceSectorsWritten.insert(deviceName, sectorsWritten);
+      *values[i] = fields.at(columns[i]).toULongLong(&ok);
+      valid &= ok;
     }
-    diskstatsFile.close();
-
-    const quint64 sampleMs = static_cast<quint64>(m_sampleTimer.elapsed());
-    for (auto &disk : fresh) {
-      const QString &name = disk.blockDevice;
-      if (!deviceSectorsRead.contains(name))
-        continue;
-
-      disk.ioAvailable = true;
-      const quint64 read = deviceSectorsRead.value(name);
-      const quint64 written = deviceSectorsWritten.value(name);
-      disk.readBytes = read * 512;
-      disk.writeBytes = written * 512;
-      if (sampleMs > 0 && m_prevReadSectors.contains(name)) {
-        const quint64 previous = m_prevReadSectors.value(name);
-        if (read >= previous)
-          disk.readBytesPerSec = (read - previous) * 512 * 1000 / sampleMs;
-      }
-      if (sampleMs > 0 && m_prevWriteSectors.contains(name)) {
-        const quint64 previous = m_prevWriteSectors.value(name);
-        if (written >= previous)
-          disk.writeBytesPerSec = (written - previous) * 512 * 1000 / sampleMs;
+    if (!valid || io.read > std::numeric_limits<quint64>::max() / 512 ||
+        io.written > std::numeric_limits<quint64>::max() / 512)
+      continue;
+    counters.insert(name, io);
+    QVariantMap stats{{"readBytes", io.read * 512},
+                      {"writeBytes", io.written * 512},
+                      {"readOperations", io.reads},
+                      {"writeOperations", io.writes},
+                      {"rateValid", false}};
+    const auto previous = previousIo.constFind(name);
+    if (sampleMs > 0 && previous != previousIo.cend() &&
+        io.follows(*previous)) {
+      const double seconds = sampleMs / 1000.0;
+      const auto reads = io.reads - previous->reads;
+      const auto writes = io.writes - previous->writes;
+      stats.insert("rateValid", true);
+      stats.insert("readBytesPerSec",
+                   (io.read - previous->read) * 512.0 / seconds);
+      stats.insert("writeBytesPerSec",
+                   (io.written - previous->written) * 512.0 / seconds);
+      stats.insert("readIops", reads / seconds);
+      stats.insert("writeIops", writes / seconds);
+      stats.insert(
+          "ioBusyPercent",
+          qMin(100.0, 100.0 * (io.busyMs - previous->busyMs) / sampleMs));
+      if (reads)
+        stats.insert("readLatencyMs",
+                     double(io.readMs - previous->readMs) / reads);
+      if (writes)
+        stats.insert("writeLatencyMs",
+                     double(io.writeMs - previous->writeMs) / writes);
+    }
+    ioMetrics.insert(name, stats);
+    const QString base = blockRoot.filePath(name);
+    if (!QFileInfo::exists(base))
+      continue;
+    const auto canonical = QFileInfo(base).canonicalFilePath();
+    const bool partition = QFileInfo::exists(base + "/partition");
+    const auto backing =
+        QDir(base + "/slaves").entryList(QDir::Dirs | QDir::NoDotAndDotDot);
+    const bool virtualDevice = canonical.contains("/virtual/block/");
+    QVariantMap device{{"name", name},
+                       {"deviceNumber", io.deviceNumber},
+                       {"kind", partition            ? "partition"
+                                : !backing.isEmpty() ? "logical"
+                                : virtualDevice      ? "virtual"
+                                                     : "physical"},
+                       {"backingDevices", backing},
+                       {"io", stats}};
+    if (partition) {
+      const QString parent = QFileInfo(QFileInfo(canonical).path()).fileName();
+      device.insert("parentDevice", parent);
+    }
+    if (const auto sectors = number(base + "/size");
+        sectors &&
+        quint64(*sectors) <= std::numeric_limits<quint64>::max() / 512)
+      device.insert("capacityBytes", quint64(*sectors) * 512);
+    if (!partition && name.startsWith("nvme")) {
+      const auto hwmons =
+          QDir(base + "/device/hwmon").entryList({"hwmon*"}, QDir::Dirs);
+      for (const auto &hwmon : hwmons) {
+        const auto value =
+            number(base + "/device/hwmon/" + hwmon + "/temp1_input");
+        if (value && *value <= 150000) {
+          device.insert("temperatureC", *value / 1000.0);
+          break;
+        }
       }
     }
-    m_prevReadSectors = deviceSectorsRead;
-    m_prevWriteSectors = deviceSectorsWritten;
-  } else {
-    m_prevReadSectors.clear();
-    m_prevWriteSectors.clear();
+    QStringList mounts;
+    for (const auto &disk : fresh) {
+      if (disk.blockDevice == name)
+        mounts.append(disk.mountPoint);
+    }
+    device.insert("mountPoints", mounts);
+    devices.append(device);
+  }
+  snapshot.blockDevices = std::move(devices);
+  snapshot.counters = std::move(counters);
+  for (auto &disk : fresh) {
+    const auto stats = ioMetrics.value(disk.blockDevice);
+    disk.ioAvailable = !stats.isEmpty();
+    disk.readBytes = stats.value("readBytes").toULongLong();
+    disk.writeBytes = stats.value("writeBytes").toULongLong();
+    disk.readBytesPerSec = stats.value("readBytesPerSec").toULongLong();
+    disk.writeBytesPerSec = stats.value("writeBytesPerSec").toULongLong();
   }
 
-  m_disks = fresh;
   QVariantList projected;
-  projected.reserve(m_disks.size());
-  for (const auto &d : m_disks) {
+  projected.reserve(fresh.size());
+  for (const auto &d : fresh) {
     QVariantMap map;
     map.insert(QStringLiteral("device"), d.device);
     map.insert(QStringLiteral("mountPoint"), d.mountPoint);
@@ -298,6 +371,7 @@ void DiskMonitor::refresh() {
     map.insert(QStringLiteral("encryption"), d.encryption);
     map.insert(QStringLiteral("capacityAvailable"), d.capacityAvailable);
     map.insert(QStringLiteral("ioAvailable"), d.ioAvailable);
+    map.insert("io", ioMetrics.value(d.blockDevice));
     map.insert(QStringLiteral("readOnlyMount"), d.readOnlyMount);
     map.insert(QStringLiteral("totalBytes"),
                QVariant::fromValue<quint64>(d.totalBytes));
@@ -318,8 +392,19 @@ void DiskMonitor::refresh() {
                QVariant::fromValue<quint64>(d.writeBytesPerSec));
     projected.append(map);
   }
-  m_cachedDiskStats = std::move(projected);
-  m_sampleTimer.restart();
+  snapshot.disks = std::move(fresh);
+  snapshot.diskStats = std::move(projected);
+  return snapshot;
+}
+
+void DiskMonitor::publish(Snapshot snapshot) {
+  m_disks = std::move(snapshot.disks);
+  m_cachedDiskStats = std::move(snapshot.diskStats);
+  m_blockDevices = std::move(snapshot.blockDevices);
+  m_previousIo = std::move(snapshot.counters);
+  m_sampleTimer = snapshot.sampleTime;
+  m_capturedAt = snapshot.capturedAt;
+  setStatusMessage(snapshot.error);
 
   setAvailable(!m_disks.isEmpty());
   emit diskStatsChanged();
@@ -339,4 +424,10 @@ void DiskMonitor::setStatusMessage(const QString &value) {
   }
   m_statusMessage = value;
   emit statusMessageChanged();
+}
+QVariantMap DiskMonitor::metrics() const {
+  return {{"meta", RoControl::sampleMetadata(
+                       m_capturedAt, available() || !m_blockDevices.isEmpty(),
+                       "/proc/diskstats", updateInterval() * 3LL)},
+          {"blockDevices", m_blockDevices}};
 }

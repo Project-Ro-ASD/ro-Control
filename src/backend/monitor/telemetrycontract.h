@@ -5,6 +5,7 @@
 #include <QJsonObject>
 #include <QString>
 #include <QStringList>
+#include <QVariantMap>
 #include <QtGlobal>
 
 namespace RoControl {
@@ -100,5 +101,29 @@ struct MemoryTelemetryContract {
   int zramTotalMiB = 0;
   int zramUsedMiB = 0;
 };
+
+} // namespace RoControl
+
+namespace RoControl {
+
+// The timestamp belongs to collection, including when a snapshot is read later.
+inline QVariantMap sampleMetadata(qint64 capturedAt, bool valid,
+                                  const QString &source, qint64 ttlMs) {
+  const qint64 age =
+      capturedAt > 0
+          ? qMax<qint64>(0, QDateTime::currentMSecsSinceEpoch() - capturedAt)
+          : -1;
+  const bool stale = age >= ttlMs;
+  return {{QStringLiteral("schemaVersion"), kTelemetrySchemaVersion},
+          {QStringLiteral("scope"), QStringLiteral("general")},
+          {QStringLiteral("capturedAtUtcMs"), capturedAt},
+          {QStringLiteral("sampleAgeMs"), age},
+          {QStringLiteral("valid"), valid && !stale},
+          {QStringLiteral("status"), age < 0 ? QStringLiteral("missing")
+                                     : stale ? QStringLiteral("stale")
+                                     : valid ? QStringLiteral("ready")
+                                             : QStringLiteral("unavailable")},
+          {QStringLiteral("source"), source}};
+}
 
 } // namespace RoControl

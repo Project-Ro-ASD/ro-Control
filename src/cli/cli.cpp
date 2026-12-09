@@ -1,5 +1,6 @@
 #include "cli.h"
 
+#include "backend/system/telemetryserializer.h"
 #include <QCommandLineOption>
 #include <QCommandLineParser>
 #include <QCoreApplication>
@@ -8,7 +9,6 @@
 #include <QJsonObject>
 #include <QLocale>
 #include <QTextStream>
-#include <QThread>
 
 #include "backend/fan/fancontroller.h"
 #include "backend/monitor/cpumonitor.h"
@@ -962,11 +962,6 @@ DiagnosticsSnapshot collectDiagnostics(const QString &applicationName,
   CpuMonitor cpuMonitor;
   cpuMonitor.stop();
   cpuMonitor.refresh();
-  QThread::msleep(25);
-  cpuMonitor.refresh();
-  snapshot.cpuAvailable = cpuMonitor.available();
-  snapshot.cpuUsagePercent = cpuMonitor.usagePercent();
-  snapshot.cpuTemperatureC = cpuMonitor.temperatureC();
 
   GpuMonitor gpuMonitor;
   gpuMonitor.stop();
@@ -1053,6 +1048,17 @@ DiagnosticsSnapshot collectDiagnostics(const QString &applicationName,
   snapshot.coreClockOffsetMHz = powerController.coreClockOffsetMHz();
   snapshot.memoryClockOffsetMHz = powerController.memoryClockOffsetMHz();
 
+  cpuMonitor.refresh();
+  QCoreApplication::processEvents();
+  snapshot.cpuAvailable = cpuMonitor.available();
+  snapshot.cpuUsagePercent = cpuMonitor.usagePercent();
+  snapshot.cpuTemperatureC = cpuMonitor.temperatureC();
+  const auto full = RoControl::TelemetrySerializer::buildFullTelemetryObject(
+      {&cpuMonitor, &gpuMonitor, &ramMonitor, &diskMonitor, &networkMonitor});
+  for (const auto &domain : {"cpu", "gpu", "ram", "disk", "network"})
+    snapshot.resourceMetrics.insert(
+        domain, full.value(domain).toObject().value("metrics"));
+  snapshot.resourceMetrics.insert("battery", full.value("battery"));
   return snapshot;
 }
 

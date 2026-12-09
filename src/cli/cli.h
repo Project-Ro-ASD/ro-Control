@@ -1,5 +1,7 @@
 #pragma once
 
+#include <QJsonObject>
+
 #include <QString>
 #include <QStringList>
 
@@ -132,6 +134,8 @@ struct DiagnosticsSnapshot {
 
   bool diskAvailable = false;
   QStringList diskSummaryLines;
+
+  QJsonObject resourceMetrics;
 
   bool networkAvailable = false;
   QStringList networkInterfaceLines;

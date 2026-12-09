@@ -1,12 +1,18 @@
 #pragma once
 
 #include <QElapsedTimer>
+#include <QHash>
 #include <QObject>
 #include <QTimer>
+#include <QVariantMap>
+#include <array>
 
 // Gercek zamanli CPU istatistikleri
 class CpuMonitor : public QObject {
   Q_OBJECT
+  Q_PROPERTY(QVariantMap metrics READ metrics NOTIFY metricsChanged)
+  Q_PROPERTY(
+      QVariantMap batteryMetrics READ batteryMetrics NOTIFY metricsChanged)
   Q_PROPERTY(double usagePercent READ usagePercent NOTIFY usagePercentChanged)
   Q_PROPERTY(int temperatureC READ temperatureC NOTIFY temperatureCChanged)
   Q_PROPERTY(
@@ -19,6 +25,9 @@ class CpuMonitor : public QObject {
 public:
   explicit CpuMonitor(QObject *parent = nullptr);
 
+  QVariantMap metrics() const;
+  QVariantMap batteryMetrics() const;
+  void setAdvancedSamplingEnabled(bool enabled);
   double usagePercent() const;
   int temperatureC() const;
   QString statusMessage() const;
@@ -32,6 +41,7 @@ public:
   void setUpdateInterval(int intervalMs);
 
 signals:
+  void metricsChanged();
   void usagePercentChanged();
   void temperatureCChanged();
   void statusMessageChanged();
@@ -57,6 +67,17 @@ private:
   int m_temperatureC = 0;
   QString m_statusMessage;
   bool m_available = false;
-  quint64 m_prevIdle = 0;
-  quint64 m_prevTotal = 0;
+  void scheduleHardwareProbe();
+  using CpuTicks = std::array<quint64, 8>;
+  QHash<QString, CpuTicks> m_previousTicks;
+  QVariantMap m_cpuMetrics;
+  QVariantMap m_hardwareMetrics;
+  QVariantMap m_batteryMetrics;
+  QElapsedTimer m_hardwareTimer;
+  QElapsedTimer m_energyTimer;
+  qint64 m_cpuCapturedAt = 0;
+  qint64 m_hardwareCapturedAt = 0;
+  qint64 m_temperatureCapturedAt = 0;
+  bool m_hardwareInFlight = false;
+  bool m_advancedSamplingEnabled = true;
 };

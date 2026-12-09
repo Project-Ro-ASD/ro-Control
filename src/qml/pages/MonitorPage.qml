@@ -24,7 +24,10 @@ Item {
     property int telemetryRefreshStep: 0
     property var cpuUsageHistory: []
     property var gpuLoadHistory: []
-    property var ramUsageHistory: []
+    readonly property var cpuMetrics: page.cpuMonitor ? (page.cpuMonitor.metrics || {}) : ({})
+    readonly property var ramMetrics: page.ramMonitor ? (page.ramMonitor.metrics || {}) : ({})
+    readonly property var gpuMetrics: page.gpuMonitor ? (page.gpuMonitor.metrics || {}) : ({})
+    readonly property var batteryMetrics: page.cpuMonitor ? (page.cpuMonitor.batteryMetrics || {}) : ({})
     property int pendingTerminationPid: -1
     property string pendingTerminationName: ""
     property bool showAllGpuProcesses: false
@@ -108,9 +111,8 @@ Item {
     function pushTelemetryHistory() {
         if (!page.visible)
             return;
-        var cpuVal = page.cpuTelemetryAvailable ? page.cpuMonitor.usagePercent : null;
-        var gpuVal = page.gpuTelemetryAvailable ? page.gpuMonitor.utilizationPercent : null;
-        var ramVal = page.ramTelemetryAvailable ? page.ramMonitor.usagePercent : null;
+        var cpuVal = page.cpuMetrics.usagePercent ?? null;
+        var gpuVal = page.gpuMetrics.meta?.valid ? (page.gpuMetrics.utilizationPercent ?? null) : null;
 
         var cpuArr = page.cpuUsageHistory.slice();
         if (cpuVal !== null) cpuArr.push(cpuVal);
@@ -122,10 +124,6 @@ Item {
         if (gpuArr.length > 30) gpuArr.shift();
         page.gpuLoadHistory = gpuArr;
 
-        var ramArr = page.ramUsageHistory.slice();
-        if (ramVal !== null) ramArr.push(ramVal);
-        if (ramArr.length > 30) ramArr.shift();
-        page.ramUsageHistory = ramArr;
     }
 
     function refreshTelemetry() {
@@ -188,6 +186,60 @@ Item {
                 }
             }
 
+            Label {
+                Layout.fillWidth: true
+                wrapMode: Text.Wrap
+                color: page.softTextColor
+                visible: page.showAdvancedInfo && text.length > 0
+                text: {
+                    const fields = [];
+                    const cpu = page.cpuMetrics.hardware || {};
+                    if (cpu.meta?.valid && cpu.threadCount !== undefined) {
+                        if (cpu.coreCount !== undefined)
+                            fields.push(qsTr("%1 cores / %2 threads").arg(cpu.coreCount).arg(cpu.threadCount));
+                        else
+                            fields.push(qsTr("%1 threads").arg(cpu.threadCount));
+                        if (cpu.frequencyMHz !== undefined)
+                            fields.push(qsTr("CPU %1 MHz").arg(cpu.frequencyMHz.toFixed(0)));
+                    }
+                    if (page.cpuMetrics.meta?.valid && page.cpuMetrics.load1 !== undefined &&
+                        page.cpuMetrics.load5 !== undefined && page.cpuMetrics.load15 !== undefined)
+                        fields.push(qsTr("Load (1/5/15 min) %1 / %2 / %3")
+                            .arg(page.cpuMetrics.load1).arg(page.cpuMetrics.load5).arg(page.cpuMetrics.load15));
+                    if (page.ramMetrics.meta?.valid) {
+                        if (page.ramMetrics.availableBytes !== undefined)
+                            fields.push(qsTr("RAM available %1 MiB").arg(Math.round(page.ramMetrics.availableBytes / 1048576)));
+                        if (page.ramMetrics.swapUsedBytes !== undefined)
+                            fields.push(qsTr("Swap %1 / %2 MiB").arg(Math.round(page.ramMetrics.swapUsedBytes / 1048576))
+                                        .arg(Math.round(page.ramMetrics.swapTotalBytes / 1048576)));
+                        const pressure = page.ramMetrics.pressure?.some?.avg10Percent;
+                        if (pressure !== undefined)
+                            fields.push(qsTr("Memory pressure %1%").arg(pressure.toFixed(2)));
+                    }
+                    const gpu = page.gpuMetrics;
+                    if (gpu.meta?.valid) {
+                        if (gpu.pciAddress)
+                            fields.push(qsTr("GPU PCI %1").arg(gpu.pciAddress));
+                        if (gpu.utilizationPercent !== undefined)
+                            fields.push(qsTr("GPU load %1%").arg(gpu.utilizationPercent));
+                        if (gpu.graphicsClockMHz !== undefined)
+                            fields.push(qsTr("GPU %1 MHz").arg(gpu.graphicsClockMHz.toFixed(0)));
+                        if (gpu.fanRpm !== undefined)
+                            fields.push(qsTr("GPU fan %1 RPM").arg(gpu.fanRpm));
+                    }
+                    const power = page.batteryMetrics;
+                    if (power.meta?.valid) {
+                        for (const battery of power.batteries) {
+                            if (battery.chargePercent !== undefined)
+                                fields.push(qsTr("%1 %2%").arg(battery.id).arg(battery.chargePercent));
+                        }
+                        if (power.acOnline !== undefined)
+                            fields.push(power.acOnline ? qsTr("External power connected") : qsTr("External power disconnected"));
+                    }
+                    return fields.join("  •  ");
+                }
+            }
+
             GridLayout {
                 id: telemetryGrid
                 Layout.fillWidth: true
@@ -245,7 +297,7 @@ Item {
                                     font.weight: Font.DemiBold
                                 }
                                 Label {
-                                    text: page.cpuTelemetryAvailable ? page.cpuMonitor.usagePercent.toFixed(1) + "%" : qsTr("Unavailable")
+                                    text: page.cpuMetrics.usagePercent !== undefined ? page.cpuMetrics.usagePercent.toFixed(1) + "%" : qsTr("Unavailable")
                                     color: page.textColor
                                     font.pixelSize: Math.round(22 * page.uiScale)
                                     font.weight: Font.Bold
@@ -420,7 +472,7 @@ Item {
                                     font.weight: Font.DemiBold
                                 }
                                 Label {
-                                    text: page.gpuTelemetryAvailable ? page.gpuMonitor.utilizationPercent + "%" : qsTr("Unavailable")
+                                    text: page.gpuMetrics.meta?.valid && page.gpuMetrics.utilizationPercent !== undefined ? page.gpuMetrics.utilizationPercent + "%" : qsTr("Unavailable")
                                     color: page.gpuTelemetryAvailable ? page.textColor : page.softTextColor
                                     font.pixelSize: Math.round(22 * page.uiScale)
                                     font.weight: Font.Bold
@@ -526,7 +578,8 @@ Item {
                             visible: page.visible
                             Layout.fillWidth: true
                             Layout.preferredHeight: Math.round(30 * page.uiScale)
-                            values: page.ramUsageHistory
+                            values: page.ramMonitor && page.ramMonitor.usageHistory
+                                    ? Array.from(page.ramMonitor.usageHistory).slice(-30).map(sample => sample.usagePercent) : []
                             lineColor: theme.warning
                         }
                     }
@@ -1309,7 +1362,6 @@ Item {
     Component.onCompleted: {
         page.cpuUsageHistory = [];
         page.gpuLoadHistory = [];
-        page.ramUsageHistory = [];
         page.pushTelemetryHistory();
 
         if (page.systemInfo)

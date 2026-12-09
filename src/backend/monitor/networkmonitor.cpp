@@ -1,4 +1,9 @@
 #include "networkmonitor.h"
+#include "linuxmetrics.h"
+#include "telemetrycontract.h"
+#include <QDir>
+#include <QFileInfo>
+#include <limits>
 
 #include <QFile>
 #include <QNetworkInterface>
@@ -71,14 +76,22 @@ void NetworkMonitor::stop() {
 
 void NetworkMonitor::refresh() {
   parseNetDev();
-  computeDeltas();
   readLinkInfo();
+  computeDeltas();
+  m_capturedAt = QDateTime::currentMSecsSinceEpoch();
 
   QVariantList projected;
   projected.reserve(m_interfaces.size());
   for (const auto &iface : m_interfaces) {
     QVariantMap map;
     map.insert(QStringLiteral("name"), iface.name);
+    map.insert("rateValid", iface.rateValid);
+    if (!iface.kind.isEmpty())
+      map.insert("kind", iface.kind);
+    if (iface.ifIndex >= 0)
+      map.insert("ifIndex", iface.ifIndex);
+    if (iface.linkSpeedMbps > 0 && iface.linkState == "up")
+      map.insert("linkSpeedMbps", iface.linkSpeedMbps);
     map.insert(QStringLiteral("linkState"), iface.linkState);
     map.insert(QStringLiteral("addresses"), iface.addresses);
     map.insert(QStringLiteral("mtu"), iface.mtu);
@@ -105,6 +118,20 @@ void NetworkMonitor::refresh() {
     projected.append(map);
   }
   m_cachedInterfaces = std::move(projected);
+  if (m_rateHistory.size() == 120)
+    m_rateHistory.removeFirst();
+  QVariantMap history{{"capturedAtUtcMs", m_capturedAt},
+                      {"interfaces", QVariantList{}}};
+  QVariantList rates;
+  for (const auto &iface : m_interfaces) {
+    if (iface.rateValid)
+      rates.append(QVariantMap{{"name", iface.name},
+                               {"ifIndex", iface.ifIndex},
+                               {"rxBytesPerSec", iface.rxBytesPerSec},
+                               {"txBytesPerSec", iface.txBytesPerSec}});
+  }
+  history.insert("interfaces", rates);
+  m_rateHistory.append(history);
 
   setAvailable(!m_interfaces.isEmpty());
   emit networkStatsChanged();
@@ -170,7 +197,8 @@ void NetworkMonitor::parseNetDev() {
 
     QString interfaceName = line.left(colonPos).trimmed();
     // Remove any trailing whitespace and common interface prefixes
-    if (interfaceName.isEmpty()) {
+    if (interfaceName.isEmpty() || interfaceName.contains('/') ||
+        interfaceName == "." || interfaceName == "..") {
       continue;
     }
 
@@ -260,44 +288,82 @@ void NetworkMonitor::readLinkInfo() {
     m_linkInfoTimer.start();
   }
 
+  using namespace RoControl::LinuxMetrics;
+  const QDir root(path("RO_CONTROL_NET_SYSFS_ROOT", "/sys/class/net"));
   for (auto &iface : m_interfaces) {
-    const auto it = m_cachedLinkMeta.constFind(iface.name);
-    if (it == m_cachedLinkMeta.cend()) {
-      continue;
+    auto meta = m_cachedLinkMeta.value(iface.name);
+    const auto base = root.filePath(iface.name);
+    const auto state = read(base + "/operstate");
+    if (!state.isEmpty() && state != "unknown")
+      meta.linkState = QString::fromLatin1(state);
+    iface.ifIndex = number(base + "/ifindex").value_or(-1);
+    const bool replaced =
+        m_previousIndices.value(iface.name, -1) != iface.ifIndex;
+    if (!cacheFresh || replaced ||
+        meta.linkState != m_cachedLinkMeta.value(iface.name).linkState) {
+      const auto type = number(base + "/type");
+      if (type == 772 || iface.name == "lo")
+        meta.kind = "loopback";
+      else if (QFileInfo::exists(base + "/tun_flags") || type == 65534 ||
+               type == 512 || type == 768 || type == 769)
+        meta.kind = "tunnel";
+      else if (QFileInfo::exists(base + "/wireless"))
+        meta.kind = "wifi";
+      else if (QFileInfo::exists(base + "/device"))
+        meta.kind = "physical";
+      else if (QFileInfo(base).canonicalFilePath().contains("/virtual/net/"))
+        meta.kind = "virtual";
+      meta.speedMbps = number(base + "/speed").value_or(-1);
     }
-    iface.linkState = it->linkState;
-    iface.mtu = it->mtu;
-    iface.addresses = it->addresses;
+    m_cachedLinkMeta.insert(iface.name, meta);
+    iface.linkState = meta.linkState;
+    iface.mtu = meta.mtu;
+    iface.addresses = meta.addresses;
+    iface.kind = meta.kind;
+    iface.linkSpeedMbps = meta.speedMbps;
   }
 }
 
 void NetworkMonitor::computeDeltas() {
-  const quint64 elapsedMs = static_cast<quint64>(m_sampleTimer.elapsed());
-  quint64 totalRx = 0;
-  quint64 totalTx = 0;
+  const qint64 elapsedMs = m_sampleTimer.restart();
+  m_totalRxBytesPerSec = 0;
+  m_totalTxBytesPerSec = 0;
   QHash<QString, quint64> nextRx;
   QHash<QString, quint64> nextTx;
-
+  QHash<QString, qint64> indices;
   for (auto &iface : m_interfaces) {
+    indices.insert(iface.name, iface.ifIndex);
+    if (iface.linkState == "down" || iface.linkState == "no_carrier" ||
+        iface.linkState == "lowerlayerdown" || iface.linkState == "dormant")
+      continue;
     const quint64 prevRx = m_prevRxBytes.value(iface.name);
     const quint64 prevTx = m_prevTxBytes.value(iface.name);
-    if (elapsedMs > 0 && m_prevRxBytes.contains(iface.name) &&
-        iface.rxBytes >= prevRx)
-      iface.rxBytesPerSec =
-          ((iface.rxBytes - prevRx) * 1000 + elapsedMs / 2) / elapsedMs;
-    if (elapsedMs > 0 && m_prevTxBytes.contains(iface.name) &&
-        iface.txBytes >= prevTx)
-      iface.txBytesPerSec =
-          ((iface.txBytes - prevTx) * 1000 + elapsedMs / 2) / elapsedMs;
-    totalRx += iface.rxBytesPerSec;
-    totalTx += iface.txBytesPerSec;
+    iface.rateValid =
+        elapsedMs > 0 && elapsedMs < updateInterval() * 3LL &&
+        m_prevRxBytes.contains(iface.name) &&
+        m_previousIndices.value(iface.name, -1) == iface.ifIndex &&
+        iface.rxBytes >= prevRx && iface.txBytes >= prevTx;
+    if (iface.rateValid) {
+      const auto rate = [elapsedMs](quint64 delta) {
+        return quint64(qMin<long double>(static_cast<long double>(delta) *
+                                             1000 / elapsedMs,
+                                         std::numeric_limits<quint64>::max()));
+      };
+      iface.rxBytesPerSec = rate(iface.rxBytes - prevRx);
+      iface.txBytesPerSec = rate(iface.txBytes - prevTx);
+      m_totalRxBytesPerSec += iface.rxBytesPerSec;
+      m_totalTxBytesPerSec += iface.txBytesPerSec;
+    }
     nextRx.insert(iface.name, iface.rxBytes);
     nextTx.insert(iface.name, iface.txBytes);
   }
-
   m_prevRxBytes.swap(nextRx);
   m_prevTxBytes.swap(nextTx);
-  m_totalRxBytesPerSec = totalRx;
-  m_totalTxBytesPerSec = totalTx;
-  m_sampleTimer.restart();
+  m_previousIndices.swap(indices);
+}
+
+QVariantMap NetworkMonitor::metrics() const {
+  return {{"meta",
+           RoControl::sampleMetadata(m_capturedAt, available(), "/proc/net/dev",
+                                     updateInterval() * 3LL)}};
 }

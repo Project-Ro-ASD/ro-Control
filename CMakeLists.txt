@@ -123,6 +123,7 @@ set(BACKEND_SOURCES
     src/backend/system/sessionutil.cpp
     src/backend/system/capabilityprobe.cpp
     src/backend/system/hardwareprobe.cpp
+    src/backend/system/linuxhardwaremetrics.cpp
     src/backend/system/providercontract.cpp
     src/backend/system/telemetryserializer.cpp
     src/backend/system/languagemanager.cpp
