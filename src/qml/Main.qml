@@ -15,6 +15,7 @@ ApplicationWindow {
     required property var nvidiaUpdater
     property var driverCenter: null
     property var oemCenter: null
+    property var ecosystemCenter: null
     required property var cpuMonitor
     required property var gpuMonitor
     required property var ramMonitor
@@ -864,6 +865,7 @@ ApplicationWindow {
                     fanController: root.fanController
                     serviceManager: root.serviceManager
                     systemInfo: root.systemInfo
+                    ecosystemCenter: root.ecosystemCenter
                     onOpenMonitorRequested: tabBar.currentIndex = root.tabMonitor
                     onOpenResourcesRequested: tabBar.currentIndex = root.tabResources
                     onOpenServicesRequested: (statusFilter) => {
@@ -886,6 +888,7 @@ ApplicationWindow {
                     nvidiaInstaller: root.nvidiaInstaller
                     nvidiaUpdater: root.nvidiaUpdater
                     driverCenter: root.driverCenter
+                    ecosystemCenter: root.ecosystemCenter
                     systemInfo: root.systemInfo
                 }
 
@@ -926,6 +929,7 @@ ApplicationWindow {
                     uiScale: root.uiScale
                     deviceManagement: root.deviceManagement
                     driverCenter: root.driverCenter
+                    ecosystemCenter: root.ecosystemCenter
                     systemInfo: root.systemInfo
                     cpuMonitor: root.cpuMonitor
                     gpuMonitor: root.gpuMonitor

@@ -20,6 +20,7 @@ Item {
     property var fanController: null
     property var serviceManager: null
     property var systemInfo: null
+    property var ecosystemCenter: null
 
     property var theme: fallbackTheme
     property bool darkMode: false
@@ -455,6 +456,37 @@ Item {
                         subtitle: page.failedServicesSubtitleText()
                         accentColor: page.failedServicesAccentColor()
                         onActivated: page.openServicesRequested("failed")
+                    }
+
+                    ClickableOverviewCard {
+                        objectName: "overviewEcosystemCard"
+                        visible: !!page.ecosystemCenter
+                        Layout.fillWidth: true
+                        title: qsTr("RO-ASD Ecosystem")
+                        value: {
+                            if (!page.ecosystemCenter) return "—";
+                            if (page.ecosystemCenter.rebootRequired) return qsTr("Reboot Needed");
+                            const ki = page.ecosystemCenter.kernelInfo || {};
+                            if (ki.roKernelStatus === "verified") return qsTr("RO-Kernel");
+                            return page.ecosystemCenter.attentionCount > 0
+                                   ? qsTr("%1 Attention").arg(page.ecosystemCenter.attentionCount)
+                                   : qsTr("Ready");
+                        }
+                        subtitle: {
+                            if (!page.ecosystemCenter) return qsTr("Ecosystem status");
+                            const ki = page.ecosystemCenter.kernelInfo || {};
+                            const store = page.ecosystemCenter.roStoreBoundary || {};
+                            return qsTr("Kernel: %1 • Ro-Store: %2")
+                                .arg(ki.runningKernel || qsTr("unknown"))
+                                .arg(store.status || qsTr("unknown"));
+                        }
+                        accentColor: {
+                            if (!page.ecosystemCenter) return page.softTextColor;
+                            if (page.ecosystemCenter.rebootRequired || page.ecosystemCenter.attentionCount > 0)
+                                return page.warningColor;
+                            return page.successColor;
+                        }
+                        onActivated: page.openSystemRequested()
                     }
                 }
             }

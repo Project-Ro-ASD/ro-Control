@@ -101,6 +101,8 @@ struct DiagnosticsSnapshot {
   QJsonObject hybridGraphics;
   QJsonObject hardwareCompatibility;
   QJsonObject driverCenter;
+  QJsonObject kernelInfo;
+  QJsonObject ecosystem;
   int gpuMemoryUsagePercent = 0;
   int gpuFanSpeedPercent = 0;
   int gpuCount = 1;

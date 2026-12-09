@@ -394,3 +394,22 @@ target_link_libraries(test_oem_providers PRIVATE
     ro-control-backend
 )
 ro_control_register_test(test_oem_providers)
+
+# ─── RO-Kernel & Ecosystem Integration Tests (ROC-INT-002) ──────────────────
+qt_add_executable(test_kernel_ecosystem
+    test_kernel_ecosystem.cpp
+    ${CMAKE_SOURCE_DIR}/src/cli/cli.cpp
+)
+ro_control_configure_test(test_kernel_ecosystem)
+target_compile_definitions(test_kernel_ecosystem PRIVATE
+    "RO_CONTROL_SOURCE_DIR=\"${CMAKE_SOURCE_DIR}\""
+)
+target_link_libraries(test_kernel_ecosystem PRIVATE
+    Qt6::Gui
+    Qt6::Qml
+    Qt6::Quick
+    Qt6::QuickControls2
+    Qt6::Test
+    ro-control-backend
+)
+ro_control_register_test(test_kernel_ecosystem)

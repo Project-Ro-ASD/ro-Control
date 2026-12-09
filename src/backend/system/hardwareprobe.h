@@ -180,6 +180,72 @@ struct KernelCompatibilityProbe {
   QJsonObject toJson() const;
 };
 
+struct InstalledKernelPackage {
+  QString packageName; // e.g. "ro-kernel-stable-core", "kernel-core"
+  QString version;     // EVR string
+  QString release;     // e.g. "6.19.13-105.fc44.ro_stable.x86_64"
+  QString architecture;
+  QString vendor;                               // RPM %{VENDOR}
+  QString provider = QStringLiteral("unknown"); // "ro-kernel-stable",
+                                                // "ro-kernel-experimental",
+                                                // "fedora", "custom", "unknown"
+  bool isRoKernel = false;
+  QString verificationLevel =
+      QStringLiteral("unverified"); // "verified_rpm_metadata",
+                                    // "release_string_hint_only", "unverified"
+  bool develInstalled = false;
+  bool isRunning = false;
+
+  QJsonObject toJson() const;
+  QVariantMap toVariantMap() const;
+};
+
+struct KernelInfo {
+  QString runningKernel;
+  QString architecture;
+  QList<InstalledKernelPackage> installedKernelPackages;
+  QStringList installedKernelReleases;
+  QString latestInstalledKernel;
+  bool runningMatchesLatestInstalled = false;
+  bool newerKernelInstalled = false;
+
+  QString kernelProvider = QStringLiteral("unknown");
+  QString kernelVendor = QStringLiteral("unknown");
+  QString roKernelStatus = QStringLiteral(
+      "unknown"); // "verified", "unverified_hint", "not_detected", "unknown"
+  QString roKernelBranch =
+      QStringLiteral("unknown"); // "stable", "experimental", "none", "unknown"
+  QString roKernelSourceRepo;
+
+  QString kernelConfigStatus =
+      QStringLiteral("unknown"); // "available", "unavailable", "unknown"
+  QVariantMap kernelConfigSummary;
+
+  QStringList loadedModules;
+  QStringList outOfTreeModules;
+
+  bool kernelDevelPresent = false;
+  bool kernelDevelVerified = false;
+  QString kernelDevelPackage;
+  bool latestKernelDevelPresent = false;
+  bool latestKernelDevelVerified = false;
+
+  QString secureBootState = QStringLiteral("unknown");
+  QString moduleSigningSummary = QStringLiteral("unverified");
+
+  bool rebootRequired = false;
+  QString rebootReason;
+
+  QString dataSource = QStringLiteral("unknown");
+  QString verificationLevel =
+      QStringLiteral("unverified"); // "verified", "partial", "unverified"
+  QStringList notes;
+  QStringList uncertainties;
+
+  QJsonObject toJson() const;
+  QVariantMap toVariantMap() const;
+};
+
 // Raw cached `lspci -mm` output (15s TTL, invalidated automatically when
 // resolved lspci path changes or invalidateHardwareCaches() is called).
 QString queryLspciMachineReadable(bool forceRefresh = false);
@@ -243,6 +309,23 @@ ModuleSigningInfo queryModuleSigningInfo(const QString &moduleName);
 // probe for compatibility evaluation. Never installs or mutates packages.
 KernelCompatibilityProbe
 queryKernelCompatibilityProbe(bool forceRefresh = false);
+
+// Pure builder for the unified kernel info model (used by queryKernelInfo and
+// deterministic fixture-based unit tests).
+KernelInfo buildKernelInfo(
+    const SystemPlatformInfo &platform,
+    const QList<InstalledKernelPackage> &installedPackages,
+    const QStringList &loadedModules, const QStringList &outOfTreeModules,
+    bool runningDevelPresent, bool runningDevelVerified,
+    const QString &runningDevelPackage, bool latestDevelPresent,
+    bool latestDevelVerified, const QString &secureBootState,
+    const QString &kernelConfigStatus, const QVariantMap &kernelConfigSummary,
+    const QString &moduleSigningSummary = QStringLiteral("unverified"),
+    bool rpmAvailable = true);
+
+// Cached, read-only unified kernel info model (invalidated by driver/hardware
+// cache invalidation hooks).
+KernelInfo queryKernelInfo(bool forceRefresh = false);
 
 // Batched RPM query with short TTL cache (5s), keyed on resolved rpm path and
 // sorted package list. Safe for mock overrides in tests.

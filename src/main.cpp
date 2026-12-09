@@ -28,6 +28,7 @@
 #include <QSystemTrayIcon>
 
 #include "backend/drivers/drivercenter.h"
+#include "backend/ecosystem/ecosystemcenter.h"
 #include "backend/fan/fancontroller.h"
 #include "backend/logs/logmanager.h"
 #include "backend/monitor/cpumonitor.h"
@@ -253,6 +254,9 @@ int main(int argc, char *argv[]) {
   driverCenter.attachNvidiaBackends(&detector, &installer, &updater);
   RoControl::OemCenter oemCenter;
   oemCenter.refreshAsync(false);
+  RoControl::EcosystemCenter ecosystemCenter;
+  ecosystemCenter.attachCenters(&driverCenter, &oemCenter);
+  ecosystemCenter.refreshAsync(false);
   CpuMonitor cpuMonitor;
   GpuMonitor gpuMonitor(nullptr, false);
   RamMonitor ramMonitor;
@@ -503,6 +507,8 @@ int main(int argc, char *argv[]) {
                            QVariant::fromValue(&driverCenter));
   initialProperties.insert(QStringLiteral("oemCenter"),
                            QVariant::fromValue(&oemCenter));
+  initialProperties.insert(QStringLiteral("ecosystemCenter"),
+                           QVariant::fromValue(&ecosystemCenter));
   initialProperties.insert(QStringLiteral("cpuMonitor"),
                            QVariant::fromValue(&cpuMonitor));
   initialProperties.insert(QStringLiteral("gpuMonitor"),

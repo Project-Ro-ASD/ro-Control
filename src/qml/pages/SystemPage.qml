@@ -15,6 +15,7 @@ Item {
     property var powerController: null
     property var deviceManagement: null
     property var driverCenter: null
+    property var ecosystemCenter: null
 
     property var theme: fallbackTheme
     property bool darkMode: false
@@ -49,6 +50,29 @@ Item {
     readonly property var gpuInventory: Array.from(page.gpuMonitor?.monitoringDevices ?? [])
     readonly property var hybridGraphics: page.gpuMonitor?.hybridGraphics ?? ({})
     readonly property var hardwareCompatibility: page.gpuMonitor?.hardwareCompatibility ?? ({})
+    readonly property var ecosystemKernel: page.ecosystemCenter?.kernelInfo ?? ({})
+    readonly property var ecosystemComponents: Array.from(page.ecosystemCenter?.components ?? [])
+    readonly property var ecosystemRequirements: Array.from(page.ecosystemCenter?.requirements ?? [])
+    readonly property var ecosystemRoStoreBoundary: page.ecosystemCenter?.roStoreBoundary ?? ({})
+    readonly property var ecosystemRepositories: Array.from(page.ecosystemCenter?.repositories ?? [])
+    property string ecosystemActionFeedback: ""
+
+    function ecosystemStateLabel(state) {
+        if (state === "fully_integrated") return qsTr("Fully Integrated");
+        if (state === "running") return qsTr("Running");
+        if (state === "reachable") return qsTr("Reachable");
+        if (state === "installed") return qsTr("Installed");
+        if (state === "not_installed") return qsTr("Not Installed");
+        if (state === "degraded") return qsTr("Degraded");
+        return qsTr("Unknown");
+    }
+
+    function roKernelStatusLabel(status) {
+        if (status === "verified") return qsTr("Verified RO-Kernel");
+        if (status === "unverified_hint") return qsTr("Unverified RO-Kernel Hint");
+        if (status === "not_detected") return qsTr("Standard Linux Kernel");
+        return qsTr("Unknown");
+    }
 
     function compatibilityLabel(status) {
         if (status === "supported")
@@ -272,6 +296,7 @@ Item {
         if (page.cpuMonitor) page.cpuMonitor.refresh();
         if (page.gpuMonitor) page.gpuMonitor.refresh();
         if (page.ramMonitor) page.ramMonitor.refresh();
+        if (page.ecosystemCenter) page.ecosystemCenter.refreshAsync(true);
         page.actionFailed = false;
         page.actionFeedback = qsTr("System information refreshed.");
         refreshFeedbackTimer.restart();
@@ -983,6 +1008,205 @@ Item {
                         font.pixelSize: Math.round(11 * page.uiScale)
                         text: qsTr("Uncertainties: %1")
                             .arg(Array.from(page.hardwareCompatibility?.uncertainties ?? []).join(" "))
+                    }
+                }
+            }
+
+            // Section 1c: RO-ASD Ecosystem & Kernel Compatibility
+            Rectangle {
+                id: roAsdEcosystemSection
+                objectName: "roAsdEcosystemSection"
+                Layout.fillWidth: true
+                visible: !!page.ecosystemCenter
+                radius: Style.RoTokens.radiusMd
+                color: page.cardColor
+                border.width: 1
+                border.color: page.borderColor
+                implicitHeight: ecosystemSectionLayout.implicitHeight + Math.round(24 * page.uiScale)
+
+                ColumnLayout {
+                    id: ecosystemSectionLayout
+                    anchors.fill: parent
+                    anchors.margins: Math.round(Style.RoTokens.spaceMd * page.uiScale)
+                    spacing: Math.round(Style.RoTokens.spaceSm * page.uiScale)
+
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: Math.round(Style.RoTokens.spaceSm * page.uiScale)
+
+                        Label {
+                            Layout.fillWidth: true
+                            text: qsTr("RO-ASD Ecosystem & Kernel Compatibility")
+                            color: page.textColor
+                            font.pixelSize: Math.round(16 * page.uiScale)
+                            font.weight: Font.DemiBold
+                        }
+
+                        Label {
+                            objectName: "roKernelStatusBadge"
+                            text: page.roKernelStatusLabel(page.ecosystemKernel.roKernelStatus || "unknown")
+                            color: page.ecosystemKernel.roKernelStatus === "verified" ? page.successColor
+                                 : (page.ecosystemKernel.roKernelStatus === "unverified_hint" ? page.warningColor : page.softTextColor)
+                            font.pixelSize: Math.round(12 * page.uiScale)
+                            font.weight: Font.DemiBold
+                        }
+
+                        Button {
+                            objectName: "refreshEcosystemButton"
+                            text: page.ecosystemCenter && page.ecosystemCenter.busy ? qsTr("Checking...") : qsTr("Refresh")
+                            enabled: !!(page.ecosystemCenter && !page.ecosystemCenter.busy)
+                            onClicked: if (page.ecosystemCenter) page.ecosystemCenter.refreshAsync(true)
+                        }
+                    }
+
+                    Label {
+                        objectName: "ecosystemKernelSummary"
+                        Layout.fillWidth: true
+                        wrapMode: Text.WordWrap
+                        color: page.softTextColor
+                        font.pixelSize: Math.round(12 * page.uiScale)
+                        text: qsTr("Running Kernel: %1 (%2) • Provider: %3 • Secure Boot: %4 • Module Signing: %5 • kernel-devel: %6")
+                            .arg(page.ecosystemKernel.runningKernel || qsTr("unknown"))
+                            .arg(page.ecosystemKernel.architecture || qsTr("unknown"))
+                            .arg(page.ecosystemKernel.kernelProvider || qsTr("unknown"))
+                            .arg(page.ecosystemKernel.secureBootState || qsTr("unknown"))
+                            .arg(page.ecosystemKernel.moduleSigningSummary || qsTr("unverified"))
+                            .arg(page.ecosystemKernel.kernelDevelVerified
+                                 ? (page.ecosystemKernel.kernelDevelPresent ? qsTr("Present") : qsTr("Missing"))
+                                 : qsTr("Unverified"))
+                    }
+
+                    Label {
+                        objectName: "ecosystemRebootBanner"
+                        visible: !!(page.ecosystemCenter && page.ecosystemCenter.rebootRequired)
+                        Layout.fillWidth: true
+                        wrapMode: Text.WordWrap
+                        color: page.warningColor
+                        font.pixelSize: Math.round(12 * page.uiScale)
+                        font.weight: Font.DemiBold
+                        text: qsTr("Reboot Required: %1")
+                            .arg((page.ecosystemCenter && page.ecosystemCenter.rebootReason) || qsTr("A newer kernel is installed."))
+                    }
+
+                    Label {
+                        objectName: "ecosystemStoreRepoSummary"
+                        Layout.fillWidth: true
+                        wrapMode: Text.WordWrap
+                        color: page.softTextColor
+                        font.pixelSize: Math.round(11 * page.uiScale)
+                        text: qsTr("Ro-Store: %1 • RO-Repo Channels: %2 • Last Verified: %3")
+                            .arg(page.ecosystemRoStoreBoundary.status || qsTr("unknown"))
+                            .arg(page.ecosystemRepositories.length)
+                            .arg(page.ecosystemCenter ? page.ecosystemCenter.lastVerifiedDisplay : qsTr("Never"))
+                    }
+
+                    Label {
+                        visible: page.ecosystemComponents.length > 0
+                        Layout.fillWidth: true
+                        text: qsTr("Ecosystem Components")
+                        color: page.textColor
+                        font.pixelSize: Math.round(13 * page.uiScale)
+                        font.weight: Font.DemiBold
+                    }
+
+                    Repeater {
+                        model: page.ecosystemComponents
+                        delegate: Rectangle {
+                            required property var modelData
+                            Layout.fillWidth: true
+                            radius: Style.RoTokens.radiusSm
+                            color: page.bgColor
+                            border.width: 1
+                            border.color: page.borderColor
+                            implicitHeight: compRow.implicitHeight + Math.round(12 * page.uiScale)
+
+                            ColumnLayout {
+                                id: compRow
+                                anchors.fill: parent
+                                anchors.margins: Math.round(6 * page.uiScale)
+                                spacing: 2
+
+                                RowLayout {
+                                    Layout.fillWidth: true
+                                    Label {
+                                        text: (modelData.name || modelData.id || "") + (modelData.version && modelData.version !== "unknown" ? " (" + modelData.version + ")" : "")
+                                        color: page.textColor
+                                        font.pixelSize: Math.round(12 * page.uiScale)
+                                        font.weight: Font.DemiBold
+                                    }
+                                    Item { Layout.fillWidth: true }
+                                    Label {
+                                        text: page.ecosystemStateLabel(modelData.availabilityState || "unknown")
+                                        color: (modelData.availabilityState === "fully_integrated" || modelData.availabilityState === "running")
+                                               ? page.successColor
+                                               : (modelData.availabilityState === "degraded" || modelData.availabilityState === "reachable" || modelData.availabilityState === "installed")
+                                                 ? page.warningColor
+                                                 : page.softTextColor
+                                        font.pixelSize: Math.round(11 * page.uiScale)
+                                        font.weight: Font.DemiBold
+                                    }
+                                }
+
+                                Label {
+                                    Layout.fillWidth: true
+                                    wrapMode: Text.WordWrap
+                                    color: page.softTextColor
+                                    font.pixelSize: Math.round(11 * page.uiScale)
+                                    text: (modelData.userSummary || "") + (modelData.contractVersion ? " [" + modelData.contractVersion + "]" : "")
+                                }
+                            }
+                        }
+                    }
+
+                    Label {
+                        visible: page.ecosystemRequirements.length > 0
+                        Layout.fillWidth: true
+                        text: qsTr("System Requirements & Guidance")
+                        color: page.textColor
+                        font.pixelSize: Math.round(13 * page.uiScale)
+                        font.weight: Font.DemiBold
+                    }
+
+                    Repeater {
+                        model: page.ecosystemRequirements
+                        delegate: RowLayout {
+                            required property var modelData
+                            Layout.fillWidth: true
+                            spacing: Math.round(Style.RoTokens.spaceSm * page.uiScale)
+
+                            Label {
+                                Layout.fillWidth: true
+                                wrapMode: Text.WordWrap
+                                color: (modelData.severity === "action_required" || modelData.severity === "warning")
+                                       ? page.warningColor
+                                       : page.softTextColor
+                                font.pixelSize: Math.round(11 * page.uiScale)
+                                text: {
+                                    const g = modelData.guidance ? (" — " + modelData.guidance) : "";
+                                    return "[" + (modelData.status || "unknown") + "] " + (modelData.title || modelData.id) + ": " + (modelData.summary || "") + g;
+                                }
+                            }
+
+                            Button {
+                                visible: !!(modelData.handoffAvailable && modelData.packageId && modelData.packageId.length > 0)
+                                text: qsTr("Open in Ro-Store")
+                                onClicked: {
+                                    if (page.ecosystemCenter) {
+                                        const res = page.ecosystemCenter.requestPackageHandoff(modelData.packageId, true);
+                                        page.ecosystemActionFeedback = res.message || "";
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    Label {
+                        visible: page.ecosystemActionFeedback.length > 0
+                        Layout.fillWidth: true
+                        wrapMode: Text.WordWrap
+                        color: page.accentColor
+                        font.pixelSize: Math.round(11 * page.uiScale)
+                        text: page.ecosystemActionFeedback
                     }
                 }
             }

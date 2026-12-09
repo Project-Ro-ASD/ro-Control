@@ -147,6 +147,9 @@ struct HardwareCompatibilityReport {
   QStringList uncertainties;
   QJsonObject platform;
   QJsonObject roKernel;
+  QJsonObject kernelInfo;
+  QJsonObject runningKernelCompatibility;
+  QJsonObject pendingKernelCompatibility;
   QJsonObject kernelDevel;
   QJsonObject moduleSigning;
   QJsonObject firmware;

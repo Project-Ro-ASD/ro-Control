@@ -1,6 +1,7 @@
 #include "cli.h"
 
 #include "backend/drivers/drivercenter.h"
+#include "backend/ecosystem/ecosystemcenter.h"
 
 #include "backend/system/providercontract.h"
 #include "backend/system/telemetryserializer.h"
@@ -1080,6 +1081,11 @@ DiagnosticsSnapshot collectDiagnostics(const QString &applicationName,
     driverCenter.attachNvidiaBackends(&detector, nullptr, &updater);
     snapshot.driverCenter =
         driverCenter.evaluateSnapshot(false, false, false).toJson();
+    RoControl::EcosystemCenter ecosystemCenter;
+    ecosystemCenter.attachCenters(&driverCenter, nullptr);
+    const auto ecoSnap = ecosystemCenter.evaluateSnapshot(false);
+    snapshot.kernelInfo = ecoSnap.kernelInfo.toJson();
+    snapshot.ecosystem = ecoSnap.toJson();
   }
   return snapshot;
 }
@@ -1336,6 +1342,12 @@ QJsonObject renderDiagnosticsJsonObject(const DiagnosticsSnapshot &snapshot) {
                 snapshot.coreClockOffsetMHz);
   object.insert(QStringLiteral("memoryClockOffsetMHz"),
                 snapshot.memoryClockOffsetMHz);
+  if (!snapshot.kernelInfo.isEmpty()) {
+    object.insert(QStringLiteral("kernelInfo"), snapshot.kernelInfo);
+  }
+  if (!snapshot.ecosystem.isEmpty()) {
+    object.insert(QStringLiteral("ecosystem"), snapshot.ecosystem);
+  }
   return object;
 }
 

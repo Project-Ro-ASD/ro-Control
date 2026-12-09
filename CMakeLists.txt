@@ -105,6 +105,7 @@ endif()
 # ─── Source Files ─────────────────────────────────────────────────────────────
 set(BACKEND_SOURCES
     src/backend/drivers/drivercenter.cpp
+    src/backend/ecosystem/ecosystemcenter.cpp
     src/backend/store/rostoreclient.cpp
     src/backend/store/repometadata.cpp
     src/backend/drivers/rpmversion.cpp

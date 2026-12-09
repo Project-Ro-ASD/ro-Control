@@ -11,6 +11,7 @@ Item {
     required property var nvidiaInstaller
     required property var nvidiaUpdater
     property var driverCenter: null
+    property var ecosystemCenter: null
     property var systemInfo: null
 
     readonly property var universalGpus: page.driverCenter && page.driverCenter.gpus ? Array.from(page.driverCenter.gpus) : []
@@ -1009,6 +1010,31 @@ Item {
                         color: page.textColor
                         textFormat: Text.PlainText
                         text: page.roStoreActionMessage
+                    }
+
+                    Label {
+                        objectName: "driverKernelCompatibilitySummary"
+                        visible: !!page.ecosystemCenter && !!(page.ecosystemCenter.kernelInfo && page.ecosystemCenter.kernelInfo.runningKernel)
+                        Layout.fillWidth: true
+                        wrapMode: Text.WordWrap
+                        color: page.ecosystemCenter && page.ecosystemCenter.rebootRequired ? (theme && theme.warning ? theme.warning : page.softTextColor) : page.softTextColor
+                        font.pixelSize: Math.round(11 * page.uiScale)
+                        text: {
+                            const ki = (page.ecosystemCenter && page.ecosystemCenter.kernelInfo) || {};
+                            const develText = ki.kernelDevelVerified
+                                              ? (ki.kernelDevelPresent ? qsTr("Present") : qsTr("Missing"))
+                                              : qsTr("Unverified");
+                            const rebootNote = (page.ecosystemCenter && page.ecosystemCenter.rebootRequired)
+                                               ? (" • " + qsTr("Reboot required for pending kernel %1").arg(ki.latestInstalledKernel || ""))
+                                               : "";
+                            return qsTr("Kernel: %1 (%2) • RO-Kernel: %3 • kernel-devel: %4 • Secure Boot: %5%6")
+                                .arg(ki.runningKernel || qsTr("unknown"))
+                                .arg(ki.kernelProvider || qsTr("unknown"))
+                                .arg(ki.roKernelStatus || qsTr("unknown"))
+                                .arg(develText)
+                                .arg(ki.secureBootState || qsTr("unknown"))
+                                .arg(rebootNote);
+                        }
                     }
 
                     Label {

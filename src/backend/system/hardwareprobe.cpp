@@ -27,6 +27,7 @@ namespace {
 constexpr qint64 kLspciCacheTtlMs = 15000;
 constexpr qint64 kRpmCacheTtlMs = 5000;
 constexpr qint64 kModinfoCacheTtlMs = 10000;
+constexpr qint64 kKernelInfoCacheTtlMs = 10000;
 
 std::atomic<quint64> g_driverCacheGen{0};
 std::atomic<quint64> g_hardwareCacheGen{0};
@@ -68,6 +69,12 @@ struct RpmCacheEntry {
 };
 QMutex g_rpmMutex;
 QHash<QString, RpmCacheEntry> g_rpmCache;
+
+QMutex g_kernelInfoMutex;
+QElapsedTimer g_kernelInfoTimer;
+bool g_kernelInfoValid = false;
+QString g_kernelInfoRpmPath;
+KernelInfo g_kernelInfo;
 
 QString readTrimmedFile(const QString &path) {
   QFile file(path);
@@ -1365,10 +1372,15 @@ SystemPlatformInfo queryPlatformInfo(bool forceRefresh) {
   struct utsname uts{};
   if (uname(&uts) == 0) {
     info.kernelRelease = QString::fromLocal8Bit(uts.release).trimmed();
-    info.isRoKernel = info.kernelRelease.contains(QStringLiteral("ro-kernel"),
-                                                  Qt::CaseInsensitive) ||
-                      info.kernelRelease.contains(QStringLiteral("roasd"),
-                                                  Qt::CaseInsensitive);
+    info.isRoKernel =
+        info.kernelRelease.contains(QStringLiteral(".ro_stable"),
+                                    Qt::CaseInsensitive) ||
+        info.kernelRelease.contains(QStringLiteral(".ro_experimental"),
+                                    Qt::CaseInsensitive) ||
+        info.kernelRelease.contains(QStringLiteral("ro-kernel"),
+                                    Qt::CaseInsensitive) ||
+        info.kernelRelease.contains(QStringLiteral("roasd"),
+                                    Qt::CaseInsensitive);
   }
 #endif
 
@@ -1674,6 +1686,8 @@ KernelCompatibilityProbe queryKernelCompatibilityProbe(bool forceRefresh) {
 
   const QStringList queryPkgs = {
       QStringLiteral("kernel-devel"),
+      QStringLiteral("ro-kernel-stable-devel"),
+      QStringLiteral("ro-kernel-experimental-devel"),
       QStringLiteral("linux-firmware"),
       QStringLiteral("amd-gpu-firmware"),
       QStringLiteral("intel-gpu-firmware"),
@@ -1682,7 +1696,11 @@ KernelCompatibilityProbe queryKernelCompatibilityProbe(bool forceRefresh) {
   probe.rpmAvailable = rpmSnap.rpmAvailable;
   if (rpmSnap.rpmAvailable) {
     if (!probe.kernelDevelPresent &&
-        rpmSnap.installedPackages.contains(QStringLiteral("kernel-devel"))) {
+        (rpmSnap.installedPackages.contains(QStringLiteral("kernel-devel")) ||
+         rpmSnap.installedPackages.contains(
+             QStringLiteral("ro-kernel-stable-devel")) ||
+         rpmSnap.installedPackages.contains(
+             QStringLiteral("ro-kernel-experimental-devel")))) {
       // Package exists, though headers for the exact running kernel may still
       // require a matching kernel-devel release or reboot.
       probe.kernelDevelVerified = true;
@@ -1696,25 +1714,48 @@ KernelCompatibilityProbe queryKernelCompatibilityProbe(bool forceRefresh) {
       }
     }
 
-    // Query installed kernel-core releases to detect pending reboot after a
-    // kernel update.
+    // Query installed kernel-core and RO-Kernel core releases to detect
+    // pending reboot after a kernel update.
     CommandRunner runner;
     CommandRunner::RunOptions opts;
     opts.timeoutMs = 3000;
-    const auto res =
-        runner.run(QStringLiteral("rpm"),
-                   {QStringLiteral("-q"), QStringLiteral("--qf"),
-                    QStringLiteral("%{VERSION}-%{RELEASE}.%{ARCH}\\n"),
-                    QStringLiteral("kernel-core")},
-                   opts);
-    if (res.success()) {
+    const auto res = runner.run(
+        QStringLiteral("rpm"),
+        {QStringLiteral("-q"), QStringLiteral("--qf"),
+         QStringLiteral("%{NAME}|%{VERSION}-%{RELEASE}.%{ARCH}\\n"),
+         QStringLiteral("kernel-core"), QStringLiteral("ro-kernel-stable-core"),
+         QStringLiteral("ro-kernel-experimental-core")},
+        opts);
+    if (res.success() || !res.stdout.isEmpty()) {
       const QStringList lines =
           res.stdout.split(QLatin1Char('\n'), Qt::SkipEmptyParts);
       for (const QString &line : lines) {
-        const QString rel = line.trimmed();
-        if (!rel.isEmpty() &&
-            !rel.contains(QStringLiteral("is not installed")) &&
-            !probe.installedKernelReleases.contains(rel)) {
+        const QString trimmed = line.trimmed();
+        if (trimmed.isEmpty() ||
+            trimmed.contains(QStringLiteral("is not installed"))) {
+          continue;
+        }
+        const int sep = trimmed.indexOf(QLatin1Char('|'));
+        const QString pkgName = sep > 0 ? trimmed.left(sep).trimmed()
+                                        : QStringLiteral("kernel-core");
+        QString rel = sep > 0 ? trimmed.mid(sep + 1).trimmed() : trimmed;
+        // RO-Kernel RPM release uses .ro_stable / .ro_experimental buildid in
+        // uname -r; normalize if needed while preserving standard Fedora format
+        if (pkgName == QStringLiteral("ro-kernel-stable-core") &&
+            !rel.contains(QStringLiteral(".ro_stable"), Qt::CaseInsensitive)) {
+          const int lastDot = rel.lastIndexOf(QLatin1Char('.'));
+          if (lastDot > 0) {
+            rel.insert(lastDot, QStringLiteral(".ro_stable"));
+          }
+        } else if (pkgName == QStringLiteral("ro-kernel-experimental-core") &&
+                   !rel.contains(QStringLiteral(".ro_experimental"),
+                                 Qt::CaseInsensitive)) {
+          const int lastDot = rel.lastIndexOf(QLatin1Char('.'));
+          if (lastDot > 0) {
+            rel.insert(lastDot, QStringLiteral(".ro_experimental"));
+          }
+        }
+        if (!rel.isEmpty() && !probe.installedKernelReleases.contains(rel)) {
           probe.installedKernelReleases.append(rel);
         }
       }
@@ -1756,6 +1797,647 @@ KernelCompatibilityProbe queryKernelCompatibilityProbe(bool forceRefresh) {
   }
 
   return probe;
+}
+
+QJsonObject InstalledKernelPackage::toJson() const {
+  return QJsonObject{
+      {QStringLiteral("packageName"), packageName},
+      {QStringLiteral("version"), version},
+      {QStringLiteral("release"), release},
+      {QStringLiteral("architecture"), architecture},
+      {QStringLiteral("vendor"), vendor},
+      {QStringLiteral("provider"), provider},
+      {QStringLiteral("isRoKernel"), isRoKernel},
+      {QStringLiteral("verificationLevel"), verificationLevel},
+      {QStringLiteral("develInstalled"), develInstalled},
+      {QStringLiteral("isRunning"), isRunning},
+  };
+}
+
+QVariantMap InstalledKernelPackage::toVariantMap() const {
+  return toJson().toVariantMap();
+}
+
+QJsonObject KernelInfo::toJson() const {
+  QJsonArray pkgArr;
+  for (const auto &pkg : installedKernelPackages) {
+    pkgArr.append(pkg.toJson());
+  }
+  return QJsonObject{
+      {QStringLiteral("runningKernel"), runningKernel},
+      {QStringLiteral("architecture"), architecture},
+      {QStringLiteral("installedKernelPackages"), pkgArr},
+      {QStringLiteral("installedKernelReleases"),
+       QJsonArray::fromStringList(installedKernelReleases)},
+      {QStringLiteral("latestInstalledKernel"), latestInstalledKernel},
+      {QStringLiteral("runningMatchesLatestInstalled"),
+       runningMatchesLatestInstalled},
+      {QStringLiteral("newerKernelInstalled"), newerKernelInstalled},
+      {QStringLiteral("kernelProvider"), kernelProvider},
+      {QStringLiteral("kernelVendor"), kernelVendor},
+      {QStringLiteral("roKernelStatus"), roKernelStatus},
+      {QStringLiteral("roKernelBranch"), roKernelBranch},
+      {QStringLiteral("roKernelSourceRepo"), roKernelSourceRepo},
+      {QStringLiteral("kernelConfigStatus"), kernelConfigStatus},
+      {QStringLiteral("kernelConfigSummary"),
+       QJsonObject::fromVariantMap(kernelConfigSummary)},
+      {QStringLiteral("loadedModules"),
+       QJsonArray::fromStringList(loadedModules)},
+      {QStringLiteral("outOfTreeModules"),
+       QJsonArray::fromStringList(outOfTreeModules)},
+      {QStringLiteral("kernelDevelPresent"), kernelDevelPresent},
+      {QStringLiteral("kernelDevelVerified"), kernelDevelVerified},
+      {QStringLiteral("kernelDevelPackage"), kernelDevelPackage},
+      {QStringLiteral("latestKernelDevelPresent"), latestKernelDevelPresent},
+      {QStringLiteral("latestKernelDevelVerified"), latestKernelDevelVerified},
+      {QStringLiteral("secureBootState"), secureBootState},
+      {QStringLiteral("moduleSigningSummary"), moduleSigningSummary},
+      {QStringLiteral("rebootRequired"), rebootRequired},
+      {QStringLiteral("rebootReason"), rebootReason},
+      {QStringLiteral("dataSource"), dataSource},
+      {QStringLiteral("verificationLevel"), verificationLevel},
+      {QStringLiteral("notes"), QJsonArray::fromStringList(notes)},
+      {QStringLiteral("uncertainties"),
+       QJsonArray::fromStringList(uncertainties)},
+  };
+}
+
+QVariantMap KernelInfo::toVariantMap() const { return toJson().toVariantMap(); }
+
+namespace {
+
+QString stripKernelArchSuffix(const QString &krel) {
+  const int lastDot = krel.lastIndexOf(QLatin1Char('.'));
+  if (lastDot > 0) {
+    const QString tail = krel.mid(lastDot + 1);
+    if (tail == QStringLiteral("x86_64") || tail == QStringLiteral("aarch64") ||
+        tail == QStringLiteral("arm64") || tail == QStringLiteral("ppc64le") ||
+        tail == QStringLiteral("s390x") || tail == QStringLiteral("riscv64")) {
+      return krel.left(lastDot);
+    }
+  }
+  return krel;
+}
+
+bool releaseHintsRoKernelStable(const QString &release) {
+  return release.contains(QStringLiteral(".ro_stable"), Qt::CaseInsensitive) ||
+         release.contains(QStringLiteral("ro-kernel-stable"),
+                          Qt::CaseInsensitive);
+}
+
+bool releaseHintsRoKernelExperimental(const QString &release) {
+  return release.contains(QStringLiteral(".ro_experimental"),
+                          Qt::CaseInsensitive) ||
+         release.contains(QStringLiteral("ro-kernel-experimental"),
+                          Qt::CaseInsensitive);
+}
+
+bool releaseHintsRoKernelGeneric(const QString &release) {
+  return releaseHintsRoKernelStable(release) ||
+         releaseHintsRoKernelExperimental(release) ||
+         release.contains(QStringLiteral("ro-kernel"), Qt::CaseInsensitive) ||
+         release.contains(QStringLiteral("roasd"), Qt::CaseInsensitive);
+}
+
+QString classifyKernelPackageProvider(const QString &pkgName,
+                                      const QString &vendor,
+                                      bool *isRoKernelOut, QString *branchOut) {
+  const QString lowerName = pkgName.trimmed().toLower();
+  const QString lowerVendor = vendor.trimmed().toLower();
+
+  if (lowerName.startsWith(QStringLiteral("ro-kernel-stable"))) {
+    if (isRoKernelOut)
+      *isRoKernelOut = true;
+    if (branchOut)
+      *branchOut = QStringLiteral("stable");
+    return QStringLiteral("ro-kernel-stable");
+  }
+  if (lowerName.startsWith(QStringLiteral("ro-kernel-experimental"))) {
+    if (isRoKernelOut)
+      *isRoKernelOut = true;
+    if (branchOut)
+      *branchOut = QStringLiteral("experimental");
+    return QStringLiteral("ro-kernel-experimental");
+  }
+  if (lowerVendor.contains(QStringLiteral("ro-asd"))) {
+    if (isRoKernelOut)
+      *isRoKernelOut = true;
+    if (branchOut)
+      *branchOut = QStringLiteral("unknown");
+    return QStringLiteral("ro-kernel");
+  }
+  if (isRoKernelOut)
+    *isRoKernelOut = false;
+  if (branchOut)
+    *branchOut = QStringLiteral("none");
+  if (lowerVendor.contains(QStringLiteral("fedora")) ||
+      lowerName == QStringLiteral("kernel-core") ||
+      lowerName == QStringLiteral("kernel")) {
+    return QStringLiteral("fedora");
+  }
+  if (!lowerVendor.isEmpty() && lowerVendor != QStringLiteral("(none)")) {
+    return QStringLiteral("custom");
+  }
+  return QStringLiteral("unknown");
+}
+
+void readProcModulesSummary(QStringList &loadedOut, QStringList &outOfTreeOut) {
+  const QString overridePath =
+      qEnvironmentVariable("RO_CONTROL_PROC_MODULES_PATH").trimmed();
+  const QString modulesPath =
+      overridePath.isEmpty() ? QStringLiteral("/proc/modules") : overridePath;
+  QFile file(modulesPath);
+  if (!file.open(QIODevice::ReadOnly | QIODevice::Text)) {
+    return;
+  }
+
+  static const QSet<QString> kInterestingModules = {
+      QStringLiteral("nvidia"),
+      QStringLiteral("nvidia_drm"),
+      QStringLiteral("nvidia_modeset"),
+      QStringLiteral("nvidia_uvm"),
+      QStringLiteral("nouveau"),
+      QStringLiteral("amdgpu"),
+      QStringLiteral("radeon"),
+      QStringLiteral("i915"),
+      QStringLiteral("xe"),
+      QStringLiteral("asus_wmi"),
+      QStringLiteral("asus_nb_wmi"),
+      QStringLiteral("asus_armoury"),
+      QStringLiteral("asus_ec_sensors"),
+      QStringLiteral("ideapad_laptop"),
+      QStringLiteral("thinkpad_acpi"),
+      QStringLiteral("legion_laptop"),
+      QStringLiteral("msi_ec"),
+      QStringLiteral("msi_wmi"),
+      QStringLiteral("msi_laptop"),
+      QStringLiteral("dell_wmi"),
+      QStringLiteral("dell_laptop"),
+      QStringLiteral("hp_wmi"),
+      QStringLiteral("acer_wmi"),
+      QStringLiteral("cros_ec"),
+      QStringLiteral("cros_ec_lpcs"),
+      QStringLiteral("framework_laptop"),
+      QStringLiteral("v4l2loopback"),
+      QStringLiteral("vboxdrv"),
+  };
+
+  static const QSet<QString> kKnownOutOfTree = {
+      QStringLiteral("nvidia"),          QStringLiteral("nvidia_drm"),
+      QStringLiteral("nvidia_modeset"),  QStringLiteral("nvidia_uvm"),
+      QStringLiteral("legion_laptop"),   QStringLiteral("msi_ec"),
+      QStringLiteral("asus_ec_sensors"), QStringLiteral("v4l2loopback"),
+      QStringLiteral("vboxdrv"),
+  };
+
+  QTextStream in(&file);
+  while (!in.atEnd()) {
+    const QString line = in.readLine().trimmed();
+    if (line.isEmpty())
+      continue;
+    const QStringList parts = line.split(QLatin1Char(' '), Qt::SkipEmptyParts);
+    if (parts.isEmpty())
+      continue;
+    const QString modName = parts.at(0);
+    const bool taintedOot = line.contains(QStringLiteral("(O")) ||
+                            line.contains(QStringLiteral("O)"));
+    if (kInterestingModules.contains(modName) || taintedOot) {
+      if (!loadedOut.contains(modName)) {
+        loadedOut.append(modName);
+      }
+    }
+    if (taintedOot || kKnownOutOfTree.contains(modName)) {
+      if (!outOfTreeOut.contains(modName)) {
+        outOfTreeOut.append(modName);
+      }
+    }
+  }
+  loadedOut.sort();
+  outOfTreeOut.sort();
+}
+
+void readKernelConfigSummary(const QString &runningKernel, QString &statusOut,
+                             QVariantMap &summaryOut) {
+  statusOut = QStringLiteral("unknown");
+  summaryOut.clear();
+
+  QStringList candidatePaths;
+  const QString overridePath =
+      qEnvironmentVariable("RO_CONTROL_KERNEL_CONFIG_PATH").trimmed();
+  if (!overridePath.isEmpty()) {
+    candidatePaths.append(overridePath);
+  } else if (!runningKernel.isEmpty()) {
+    candidatePaths.append(QStringLiteral("/boot/config-%1").arg(runningKernel));
+    candidatePaths.append(
+        QStringLiteral("/lib/modules/%1/config").arg(runningKernel));
+  }
+
+  QString foundSource;
+  QFile cfgFile;
+  for (const QString &path : candidatePaths) {
+    if (QFileInfo::exists(path)) {
+      cfgFile.setFileName(path);
+      if (cfgFile.open(QIODevice::ReadOnly | QIODevice::Text)) {
+        foundSource = path.startsWith(QStringLiteral("/boot/"))
+                          ? QStringLiteral("boot_config")
+                      : path.startsWith(QStringLiteral("/lib/modules/"))
+                          ? QStringLiteral("modules_config")
+                          : QStringLiteral("config_file");
+        break;
+      }
+    }
+  }
+
+  if (!cfgFile.isOpen()) {
+    statusOut = runningKernel.isEmpty() ? QStringLiteral("unknown")
+                                        : QStringLiteral("unavailable");
+    return;
+  }
+
+  statusOut = QStringLiteral("available");
+  summaryOut.insert(QStringLiteral("source"), foundSource);
+
+  QString preemption = QStringLiteral("unknown");
+  QString moduleSig = QStringLiteral("unknown");
+  QString moduleSigForce = QStringLiteral("unknown");
+  QString drmAmdgpu = QStringLiteral("unknown");
+  QString drmI915 = QStringLiteral("unknown");
+  QString drmXe = QStringLiteral("unknown");
+
+  QTextStream in(&cfgFile);
+  while (!in.atEnd()) {
+    const QString line = in.readLine().trimmed();
+    if (line == QStringLiteral("CONFIG_MODULE_SIG=y"))
+      moduleSig = QStringLiteral("enabled");
+    else if (line == QStringLiteral("# CONFIG_MODULE_SIG is not set"))
+      moduleSig = QStringLiteral("disabled");
+    else if (line == QStringLiteral("CONFIG_MODULE_SIG_FORCE=y"))
+      moduleSigForce = QStringLiteral("enabled");
+    else if (line == QStringLiteral("# CONFIG_MODULE_SIG_FORCE is not set"))
+      moduleSigForce = QStringLiteral("disabled");
+    else if (line == QStringLiteral("CONFIG_PREEMPT_DYNAMIC=y"))
+      preemption = QStringLiteral("dynamic");
+    else if (line == QStringLiteral("CONFIG_PREEMPT=y") &&
+             preemption == QStringLiteral("unknown"))
+      preemption = QStringLiteral("full");
+    else if (line == QStringLiteral("CONFIG_PREEMPT_VOLUNTARY=y") &&
+             preemption == QStringLiteral("unknown"))
+      preemption = QStringLiteral("voluntary");
+    else if (line == QStringLiteral("CONFIG_DRM_AMDGPU=m") ||
+             line == QStringLiteral("CONFIG_DRM_AMDGPU=y"))
+      drmAmdgpu = QStringLiteral("enabled");
+    else if (line == QStringLiteral("CONFIG_DRM_I915=m") ||
+             line == QStringLiteral("CONFIG_DRM_I915=y"))
+      drmI915 = QStringLiteral("enabled");
+    else if (line == QStringLiteral("CONFIG_DRM_XE=m") ||
+             line == QStringLiteral("CONFIG_DRM_XE=y"))
+      drmXe = QStringLiteral("enabled");
+  }
+
+  summaryOut.insert(QStringLiteral("moduleSigning"), moduleSig);
+  summaryOut.insert(QStringLiteral("moduleSigningForce"), moduleSigForce);
+  summaryOut.insert(QStringLiteral("preemption"), preemption);
+  summaryOut.insert(QStringLiteral("drmAmdgpu"), drmAmdgpu);
+  summaryOut.insert(QStringLiteral("drmI915"), drmI915);
+  summaryOut.insert(QStringLiteral("drmXe"), drmXe);
+}
+
+} // namespace
+
+KernelInfo buildKernelInfo(
+    const SystemPlatformInfo &platform,
+    const QList<InstalledKernelPackage> &installedPackages,
+    const QStringList &loadedModules, const QStringList &outOfTreeModules,
+    bool runningDevelPresent, bool runningDevelVerified,
+    const QString &runningDevelPackage, bool latestDevelPresent,
+    bool latestDevelVerified, const QString &secureBootState,
+    const QString &kernelConfigStatus, const QVariantMap &kernelConfigSummary,
+    const QString &moduleSigningSummary, bool rpmAvailable) {
+  KernelInfo info;
+  info.runningKernel = platform.kernelRelease.trimmed();
+  info.architecture = platform.architecture.trimmed().isEmpty()
+                          ? QStringLiteral("unknown")
+                          : platform.architecture.trimmed();
+  info.loadedModules = loadedModules;
+  info.outOfTreeModules = outOfTreeModules;
+  info.kernelDevelPresent = runningDevelPresent;
+  info.kernelDevelVerified = runningDevelVerified;
+  info.kernelDevelPackage = runningDevelPackage;
+  info.latestKernelDevelPresent = latestDevelPresent;
+  info.latestKernelDevelVerified = latestDevelVerified;
+  info.secureBootState = secureBootState.trimmed().isEmpty()
+                             ? QStringLiteral("unknown")
+                             : secureBootState.trimmed();
+  info.kernelConfigStatus = kernelConfigStatus.trimmed().isEmpty()
+                                ? QStringLiteral("unknown")
+                                : kernelConfigStatus.trimmed();
+  info.kernelConfigSummary = kernelConfigSummary;
+  info.moduleSigningSummary = moduleSigningSummary.trimmed().isEmpty()
+                                  ? QStringLiteral("unverified")
+                                  : moduleSigningSummary.trimmed();
+
+  QStringList sources;
+  if (!info.runningKernel.isEmpty())
+    sources.append(QStringLiteral("uname"));
+  if (rpmAvailable && !installedPackages.isEmpty())
+    sources.append(QStringLiteral("rpm"));
+  if (!loadedModules.isEmpty())
+    sources.append(QStringLiteral("procfs"));
+  if (info.kernelConfigStatus == QStringLiteral("available"))
+    sources.append(QStringLiteral("kernel_config"));
+  info.dataSource = sources.isEmpty() ? QStringLiteral("unknown")
+                                      : sources.join(QLatin1Char('+'));
+
+  const QString runningEvr = stripKernelArchSuffix(info.runningKernel);
+  QString bestKernel;
+  QString bestEvr;
+  const InstalledKernelPackage *matchedRunningPkg = nullptr;
+
+  for (InstalledKernelPackage pkg : installedPackages) {
+    bool isRo = false;
+    QString branch;
+    pkg.provider = classifyKernelPackageProvider(pkg.packageName, pkg.vendor,
+                                                 &isRo, &branch);
+    pkg.isRoKernel = isRo;
+    pkg.verificationLevel = !pkg.packageName.isEmpty()
+                                ? QStringLiteral("verified_rpm_metadata")
+                                : QStringLiteral("unverified");
+    pkg.isRunning = !info.runningKernel.isEmpty() &&
+                    (pkg.release == info.runningKernel ||
+                     stripKernelArchSuffix(pkg.release) == runningEvr);
+    if (!pkg.release.isEmpty() &&
+        !info.installedKernelReleases.contains(pkg.release)) {
+      info.installedKernelReleases.append(pkg.release);
+    }
+    const QString relEvr = stripKernelArchSuffix(pkg.release);
+    if (!pkg.release.isEmpty() &&
+        (bestKernel.isEmpty() || RpmVersion::compareEvr(relEvr, bestEvr) > 0)) {
+      bestKernel = pkg.release;
+      bestEvr = relEvr;
+    }
+    info.installedKernelPackages.append(pkg);
+  }
+
+  for (const auto &pkg : info.installedKernelPackages) {
+    if (pkg.isRunning) {
+      matchedRunningPkg = &pkg;
+      break;
+    }
+  }
+
+  info.latestInstalledKernel = bestKernel;
+  if (!runningEvr.isEmpty() && !bestEvr.isEmpty()) {
+    const int cmp = RpmVersion::compareEvr(bestEvr, runningEvr);
+    info.newerKernelInstalled = (cmp > 0);
+    info.runningMatchesLatestInstalled = (cmp == 0);
+    if (info.newerKernelInstalled) {
+      info.rebootRequired = true;
+      info.rebootReason =
+          QStringLiteral("System is running kernel %1, while newer kernel %2 "
+                         "is installed.")
+              .arg(info.runningKernel, info.latestInstalledKernel);
+    }
+  }
+
+  if (matchedRunningPkg) {
+    info.kernelProvider = matchedRunningPkg->provider;
+    info.kernelVendor = matchedRunningPkg->vendor.isEmpty()
+                            ? QStringLiteral("unknown")
+                            : matchedRunningPkg->vendor;
+    if (matchedRunningPkg->isRoKernel) {
+      info.roKernelStatus = QStringLiteral("verified");
+      if (matchedRunningPkg->provider == QStringLiteral("ro-kernel-stable")) {
+        info.roKernelBranch = QStringLiteral("stable");
+        info.roKernelSourceRepo = QStringLiteral(
+            "https://github.com/Project-Ro-ASD/Ro-Kernel-Stable");
+      } else if (matchedRunningPkg->provider ==
+                 QStringLiteral("ro-kernel-experimental")) {
+        info.roKernelBranch = QStringLiteral("experimental");
+        info.roKernelSourceRepo = QStringLiteral(
+            "https://github.com/Project-Ro-ASD/Ro-Kernel-Experimental");
+      } else {
+        info.roKernelBranch = QStringLiteral("unknown");
+      }
+      info.notes.append(
+          QStringLiteral("RO-Kernel verified via RPM package metadata (%1).")
+              .arg(matchedRunningPkg->packageName));
+    } else {
+      info.roKernelStatus = QStringLiteral("not_detected");
+      info.roKernelBranch = QStringLiteral("none");
+      if (releaseHintsRoKernelGeneric(info.runningKernel)) {
+        info.uncertainties.append(
+            QStringLiteral("Kernel release string contains an RO-Kernel-like "
+                           "marker, but RPM "
+                           "metadata identifies it as '%1' (%2).")
+                .arg(matchedRunningPkg->packageName, info.kernelVendor));
+      }
+    }
+    info.verificationLevel = QStringLiteral("verified");
+  } else if (releaseHintsRoKernelGeneric(info.runningKernel)) {
+    // Strictly never treat uname string alone as verified RO-Kernel origin.
+    info.roKernelStatus = QStringLiteral("unverified_hint");
+    info.kernelProvider = QStringLiteral("unknown");
+    info.kernelVendor = QStringLiteral("unknown");
+    info.roKernelBranch = releaseHintsRoKernelStable(info.runningKernel)
+                              ? QStringLiteral("stable")
+                          : releaseHintsRoKernelExperimental(info.runningKernel)
+                              ? QStringLiteral("experimental")
+                              : QStringLiteral("unknown");
+    info.verificationLevel = QStringLiteral("partial");
+    info.uncertainties.append(QStringLiteral(
+        "Kernel release string resembles RO-Kernel, but no matching verified "
+        "RO-Kernel RPM package metadata was found."));
+  } else if (!info.runningKernel.isEmpty()) {
+    info.roKernelStatus =
+        rpmAvailable ? QStringLiteral("unknown") : QStringLiteral("unknown");
+    info.roKernelBranch = QStringLiteral("unknown");
+    info.kernelProvider = QStringLiteral("unknown");
+    info.kernelVendor = QStringLiteral("unknown");
+    info.verificationLevel =
+        rpmAvailable ? QStringLiteral("partial") : QStringLiteral("unverified");
+    info.uncertainties.append(QStringLiteral(
+        "Running kernel could not be matched to an installed RPM kernel "
+        "package; origin and provider remain unverified."));
+  } else {
+    info.roKernelStatus = QStringLiteral("unknown");
+    info.roKernelBranch = QStringLiteral("unknown");
+    info.verificationLevel = QStringLiteral("unverified");
+    info.uncertainties.append(
+        QStringLiteral("Running kernel release could not be read."));
+  }
+
+  return info;
+}
+
+KernelInfo queryKernelInfo(bool forceRefresh) {
+  const QString rpmPath =
+      CommandRunner::resolveProgramPath(QStringLiteral("rpm"));
+  {
+    QMutexLocker locker(&g_kernelInfoMutex);
+    if (!forceRefresh && g_kernelInfoValid && g_kernelInfoRpmPath == rpmPath &&
+        g_kernelInfoTimer.isValid() &&
+        g_kernelInfoTimer.elapsed() < kKernelInfoCacheTtlMs) {
+      return g_kernelInfo;
+    }
+  }
+
+  const auto platform = queryPlatformInfo(forceRefresh);
+  const auto compatProbe = queryKernelCompatibilityProbe(forceRefresh);
+  const QString secureBoot = querySecureBootState();
+
+  QStringList loadedModules;
+  QStringList outOfTreeModules;
+  readProcModulesSummary(loadedModules, outOfTreeModules);
+
+  QString configStatus;
+  QVariantMap configSummary;
+  readKernelConfigSummary(platform.kernelRelease, configStatus, configSummary);
+
+  QList<InstalledKernelPackage> installedPkgs;
+  QHash<QString, QString> develByRelease;
+  const bool rpmAvailable = !rpmPath.isEmpty();
+
+  if (rpmAvailable) {
+    CommandRunner runner;
+    CommandRunner::RunOptions opts;
+    opts.timeoutMs = 3000;
+
+    // Query installed devel packages first to map release -> devel package.
+    const auto develRes =
+        runner.run(QStringLiteral("rpm"),
+                   {QStringLiteral("-q"), QStringLiteral("--qf"),
+                    QStringLiteral("%{NAME}|%{VERSION}-%{RELEASE}.%{ARCH}\\n"),
+                    QStringLiteral("kernel-devel"),
+                    QStringLiteral("ro-kernel-stable-devel"),
+                    QStringLiteral("ro-kernel-experimental-devel")},
+                   opts);
+    if (develRes.success() || !develRes.stdout.isEmpty()) {
+      for (const QString &line :
+           develRes.stdout.split(QLatin1Char('\n'), Qt::SkipEmptyParts)) {
+        if (line.contains(QStringLiteral("is not installed")))
+          continue;
+        const QStringList parts = line.split(QLatin1Char('|'));
+        if (parts.size() >= 2) {
+          const QString dPkg = parts.at(0).trimmed();
+          QString dRel = parts.at(1).trimmed();
+          if (dPkg == QStringLiteral("ro-kernel-stable-devel") &&
+              !dRel.contains(QStringLiteral(".ro_stable"),
+                             Qt::CaseInsensitive)) {
+            const int dot = dRel.lastIndexOf(QLatin1Char('.'));
+            if (dot > 0)
+              dRel.insert(dot, QStringLiteral(".ro_stable"));
+          } else if (dPkg == QStringLiteral("ro-kernel-experimental-devel") &&
+                     !dRel.contains(QStringLiteral(".ro_experimental"),
+                                    Qt::CaseInsensitive)) {
+            const int dot = dRel.lastIndexOf(QLatin1Char('.'));
+            if (dot > 0)
+              dRel.insert(dot, QStringLiteral(".ro_experimental"));
+          }
+          develByRelease.insert(dRel, dPkg);
+        }
+      }
+    }
+
+    // Query installed kernel core packages with vendor metadata.
+    const auto coreRes = runner.run(
+        QStringLiteral("rpm"),
+        {QStringLiteral("-q"), QStringLiteral("--qf"),
+         QStringLiteral("%{NAME}|%{VERSION}-%{RELEASE}|%{ARCH}|%{VENDOR}\\n"),
+         QStringLiteral("kernel-core"), QStringLiteral("ro-kernel-stable-core"),
+         QStringLiteral("ro-kernel-experimental-core")},
+        opts);
+    if (coreRes.success() || !coreRes.stdout.isEmpty()) {
+      for (const QString &line :
+           coreRes.stdout.split(QLatin1Char('\n'), Qt::SkipEmptyParts)) {
+        if (line.contains(QStringLiteral("is not installed")))
+          continue;
+        const QStringList parts = line.split(QLatin1Char('|'));
+        if (parts.size() >= 4) {
+          InstalledKernelPackage pkg;
+          pkg.packageName = parts.at(0).trimmed();
+          pkg.version = parts.at(1).trimmed();
+          pkg.architecture = parts.at(2).trimmed();
+          pkg.vendor = parts.at(3).trimmed();
+          QString rel =
+              QStringLiteral("%1.%2").arg(pkg.version, pkg.architecture);
+          if (pkg.packageName == QStringLiteral("ro-kernel-stable-core") &&
+              !rel.contains(QStringLiteral(".ro_stable"),
+                            Qt::CaseInsensitive)) {
+            const int dot = rel.lastIndexOf(QLatin1Char('.'));
+            if (dot > 0)
+              rel.insert(dot, QStringLiteral(".ro_stable"));
+          } else if (pkg.packageName ==
+                         QStringLiteral("ro-kernel-experimental-core") &&
+                     !rel.contains(QStringLiteral(".ro_experimental"),
+                                   Qt::CaseInsensitive)) {
+            const int dot = rel.lastIndexOf(QLatin1Char('.'));
+            if (dot > 0)
+              rel.insert(dot, QStringLiteral(".ro_experimental"));
+          }
+          pkg.release = rel;
+          pkg.develInstalled = develByRelease.contains(rel);
+          installedPkgs.append(pkg);
+        }
+      }
+    }
+  }
+
+  const QString runningDevelPkg = develByRelease.value(platform.kernelRelease);
+  const QString modulesDirOverride =
+      qEnvironmentVariable("RO_CONTROL_MODULES_DIR").trimmed();
+  const QString modulesRoot = modulesDirOverride.isEmpty()
+                                  ? QStringLiteral("/lib/modules")
+                                  : modulesDirOverride;
+
+  bool latestDevelPresent = false;
+  bool latestDevelVerified = false;
+  if (!compatProbe.latestInstalledKernel.isEmpty()) {
+    latestDevelVerified = true;
+    latestDevelPresent =
+        develByRelease.contains(compatProbe.latestInstalledKernel) ||
+        QFileInfo::exists(QDir(modulesRoot)
+                              .filePath(compatProbe.latestInstalledKernel +
+                                        QStringLiteral("/build")));
+  }
+
+  // Summarize module signing for active GPU/out-of-tree modules without
+  // spawning unnecessary modinfo calls when none are loaded.
+  QString signingSummary = QStringLiteral("unverified");
+  int signedCnt = 0;
+  int unsignedCnt = 0;
+  for (const QString &mod : outOfTreeModules) {
+    if (mod == QStringLiteral("nvidia") ||
+        mod == QStringLiteral("legion_laptop") ||
+        mod == QStringLiteral("msi_ec")) {
+      const auto sig = queryModuleSigningInfo(mod);
+      if (sig.status == QStringLiteral("signed"))
+        ++signedCnt;
+      else if (sig.status == QStringLiteral("unsigned"))
+        ++unsignedCnt;
+    }
+  }
+  if (signedCnt > 0 && unsignedCnt == 0)
+    signingSummary = QStringLiteral("signed");
+  else if (unsignedCnt > 0 && signedCnt == 0)
+    signingSummary = QStringLiteral("unsigned");
+  else if (signedCnt > 0 && unsignedCnt > 0)
+    signingSummary = QStringLiteral("mixed");
+
+  KernelInfo info = buildKernelInfo(
+      platform, installedPkgs, loadedModules, outOfTreeModules,
+      compatProbe.kernelDevelPresent || !runningDevelPkg.isEmpty(),
+      compatProbe.kernelDevelVerified || rpmAvailable, runningDevelPkg,
+      latestDevelPresent, latestDevelVerified, secureBoot, configStatus,
+      configSummary, signingSummary, rpmAvailable);
+
+  {
+    QMutexLocker locker(&g_kernelInfoMutex);
+    g_kernelInfo = info;
+    g_kernelInfoRpmPath = rpmPath;
+    g_kernelInfoTimer.start();
+    g_kernelInfoValid = true;
+  }
+  return info;
 }
 
 HardwareCapabilities queryCapabilities(bool forceRefresh) {
@@ -1800,6 +2482,10 @@ void invalidateDriverCaches() {
     QMutexLocker locker(&g_modinfoMutex);
     g_modinfoCache.clear();
   }
+  {
+    QMutexLocker locker(&g_kernelInfoMutex);
+    g_kernelInfoValid = false;
+  }
   g_driverCacheGen.fetch_add(1, std::memory_order_relaxed);
 }
 
@@ -1822,6 +2508,10 @@ void invalidateHardwareCaches() {
   {
     QMutexLocker locker(&g_platformMutex);
     g_platformValid = false;
+  }
+  {
+    QMutexLocker locker(&g_kernelInfoMutex);
+    g_kernelInfoValid = false;
   }
   g_hardwareCacheGen.fetch_add(1, std::memory_order_relaxed);
 }
