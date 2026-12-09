@@ -2150,6 +2150,70 @@ Los módulos akmod de terceros requieren firma MOK.</translation>
         <source>Monitor refresh interval in milliseconds</source>
         <translation>Intervalo de actualización del monitor en milisegundos</translation>
     </message>
+    <message>
+        <source>General</source>
+        <translation>General</translation>
+    </message>
+    <message>
+        <source>Overview</source>
+        <translation>Resumen</translation>
+    </message>
+    <message>
+        <source>Hardware</source>
+        <translation>Hardware</translation>
+    </message>
+    <message>
+        <source>Live Telemetry</source>
+        <translation>Telemetría en directo</translation>
+    </message>
+    <message>
+        <source>Device Management</source>
+        <translation>Gestión de dispositivos</translation>
+    </message>
+    <message>
+        <source>Drivers</source>
+        <translation>Controladores</translation>
+    </message>
+    <message>
+        <source>Cooling</source>
+        <translation>Refrigeración</translation>
+    </message>
+    <message>
+        <source>Power</source>
+        <translation>Energía</translation>
+    </message>
+    <message>
+        <source>Device Center</source>
+        <translation>Centro de dispositivos</translation>
+    </message>
+    <message>
+        <source>Intelligence</source>
+        <translation>Inteligencia</translation>
+    </message>
+    <message>
+        <source>Local AI</source>
+        <translation>IA local</translation>
+    </message>
+    <message>
+        <source>Services</source>
+        <translation>Servicios</translation>
+    </message>
+    <message>
+        <source>Logs</source>
+        <translation>Registros</translation>
+    </message>
+    <message>
+        <source>RO-ASD Ecosystem</source>
+        <translation>Ecosistema RO-ASD</translation>
+    </message>
+    <message>
+        <source>Control service connected</source>
+        <translation>Servicio de control conectado</translation>
+    </message>
+    <message>
+        <source>Control service unavailable</source>
+        <translation>Servicio de control no disponible</translation>
+    </message>
 </context>
 <context>
     <name>MonitorPage</name>
@@ -3147,6 +3211,18 @@ Elija Aceptar para continuar con la instalación de código cerrado o Rechazar p
         <source>Monitor</source>
         <translation>Monitor</translation>
     </message>
+    <message>
+        <source>ro-Control</source>
+        <translation>ro-Control</translation>
+    </message>
+    <message>
+        <source>Expand sidebar</source>
+        <translation>Expandir barra lateral</translation>
+    </message>
+    <message>
+        <source>Collapse sidebar</source>
+        <translation>Contraer barra lateral</translation>
+    </message>
 </context>
 <context>
     <name>SystemMonitorPage</name>
@@ -3875,6 +3951,26 @@ Elija Aceptar para continuar con la instalación de código cerrado o Rechazar p
         <source>Your system will restart immediately and boot directly into the UEFI / BIOS firmware setup utility.</source>
         <translation>El sistema se reiniciará de inmediato y arrancará directamente en la utilidad de configuración UEFI / BIOS.</translation>
     </message>
+    <message>
+        <source>Power</source>
+        <translation>Energía</translation>
+    </message>
+    <message>
+        <source>RO-ASD Ecosystem</source>
+        <translation>Ecosistema RO-ASD</translation>
+    </message>
+    <message>
+        <source>Hardware</source>
+        <translation>Hardware</translation>
+    </message>
+    <message>
+        <source>Power information is unavailable.</source>
+        <translation>La información de energía no está disponible.</translation>
+    </message>
+    <message>
+        <source>Ecosystem information is unavailable.</source>
+        <translation>La información del ecosistema no está disponible.</translation>
+    </message>
 </context>
 <context>
     <name>T</name>
@@ -3917,6 +4013,272 @@ Elija Aceptar para continuar con la instalación de código cerrado o Rechazar p
     <message>
         <source>Stale</source>
         <translation>Dato obsoleto</translation>
+    </message>
+    <message>
+        <source>B</source>
+        <translation>B</translation>
+    </message>
+    <message>
+        <source>KiB</source>
+        <translation>KiB</translation>
+    </message>
+    <message>
+        <source>MiB</source>
+        <translation>MiB</translation>
+    </message>
+    <message>
+        <source>GiB</source>
+        <translation>GiB</translation>
+    </message>
+    <message>
+        <source>TiB</source>
+        <translation>TiB</translation>
+    </message>
+    <message>
+        <source>%1 %2</source>
+        <translation>%1 %2</translation>
+    </message>
+    <message>
+        <source>%1%</source>
+        <translation>%1%</translation>
+    </message>
+    <message>
+        <source>%1 °C</source>
+        <translation>%1 °C</translation>
+    </message>
+    <message>
+        <source>Battery %1</source>
+        <translation>Batería %1</translation>
+    </message>
+    <message>
+        <source>Processor utilization</source>
+        <translation>Uso del procesador</translation>
+    </message>
+    <message>
+        <source>%1/s</source>
+        <translation>%1/s</translation>
+    </message>
+    <message>
+        <source>Critical thermal alert</source>
+        <translation>Alerta térmica crítica</translation>
+    </message>
+    <message>
+        <source>Thermal warning</source>
+        <translation>Advertencia térmica</translation>
+    </message>
+    <message>
+        <source>Fan safety override active</source>
+        <translation>Anulación de seguridad del ventilador activa</translation>
+    </message>
+    <message>
+        <source>No active thermal alerts</source>
+        <translation>No hay alertas térmicas activas</translation>
+    </message>
+    <message>
+        <source>Thermal status could not be verified</source>
+        <translation>No se pudo verificar el estado térmico</translation>
+    </message>
+    <message>
+        <source>%1 failed out of %2 services</source>
+        <translation>%1 de %2 servicios han fallado</translation>
+    </message>
+    <message>
+        <source>Safety override active</source>
+        <translation>Anulación de seguridad activa</translation>
+    </message>
+    <message>
+        <source>Fan telemetry unavailable</source>
+        <translation>Telemetría de ventiladores no disponible</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n detected fan(s)</source>
+        <translation>
+            <numerusform>%n ventilador detectado</numerusform>
+            <numerusform>%n ventiladores detectados</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>IPC connection verified</source>
+        <translation>Conexión IPC verificada</translation>
+    </message>
+    <message>
+        <source>Service detected · IPC unverified</source>
+        <translation>Servicio detectado · IPC sin verificar</translation>
+    </message>
+    <message>
+        <source>Installed · IPC unverified</source>
+        <translation>Instalado · IPC sin verificar</translation>
+    </message>
+    <message>
+        <source>Package handoff verified</source>
+        <translation>Derivación a la tienda verificada</translation>
+    </message>
+    <message>
+        <source>Running RO-Kernel verified</source>
+        <translation>RO-Kernel activo verificado</translation>
+    </message>
+    <message>
+        <source>Standard kernel running</source>
+        <translation>Kernel estándar activo</translation>
+    </message>
+    <message>
+        <source>Local channels configured</source>
+        <translation>Canales locales configurados</translation>
+    </message>
+    <message>
+        <source>Channel configuration needs attention</source>
+        <translation>Revisar la configuración de canales</translation>
+    </message>
+    <message>
+        <source>System Overview</source>
+        <translation>Resumen del sistema</translation>
+    </message>
+    <message>
+        <source>Live resources, system health and device status</source>
+        <translation>Uso de recursos, salud del sistema y estado de dispositivos</translation>
+    </message>
+    <message>
+        <source>Control service connected</source>
+        <translation>Servicio de control conectado</translation>
+    </message>
+    <message>
+        <source>Control service unavailable</source>
+        <translation>Servicio de control no disponible</translation>
+    </message>
+    <message>
+        <source>%1. Open Live Telemetry for details.</source>
+        <translation>%1. Abra Telemetría en directo para ver los detalles.</translation>
+    </message>
+    <message>
+        <source>CPU</source>
+        <translation>CPU</translation>
+    </message>
+    <message>
+        <source>GPU</source>
+        <translation>GPU</translation>
+    </message>
+    <message>
+        <source>Memory</source>
+        <translation>Memoria</translation>
+    </message>
+    <message>
+        <source>%1 of %2 used</source>
+        <translation>%1 de %2 en uso</translation>
+    </message>
+    <message>
+        <source>Storage</source>
+        <translation>Almacenamiento</translation>
+    </message>
+    <message>
+        <source>%1 of %2 used · %3</source>
+        <translation>%1 de %2 en uso · %3</translation>
+    </message>
+    <message>
+        <source>Resource Activity</source>
+        <translation>Actividad de recursos</translation>
+    </message>
+    <message>
+        <source>System Health</source>
+        <translation>Salud del sistema</translation>
+    </message>
+    <message>
+        <source>CPU temperature</source>
+        <translation>Temperatura de CPU</translation>
+    </message>
+    <message>
+        <source>GPU temperature</source>
+        <translation>Temperatura de GPU</translation>
+    </message>
+    <message>
+        <source>Power profile</source>
+        <translation>Perfil de energía</translation>
+    </message>
+    <message>
+        <source>Fans</source>
+        <translation>Ventiladores</translation>
+    </message>
+    <message>
+        <source>System services</source>
+        <translation>Servicios del sistema</translation>
+    </message>
+    <message>
+        <source>Inspect failed services</source>
+        <translation>Revisar servicios con fallos</translation>
+    </message>
+    <message>
+        <source>Open services</source>
+        <translation>Abrir servicios</translation>
+    </message>
+    <message>
+        <source>Power details</source>
+        <translation>Detalles de energía</translation>
+    </message>
+    <message>
+        <source>RO-ASD Ecosystem</source>
+        <translation>Ecosistema RO-ASD</translation>
+    </message>
+    <message>
+        <source>Restart required</source>
+        <translation>Es necesario reiniciar</translation>
+    </message>
+    <message>
+        <source>Ecosystem details</source>
+        <translation>Detalles del ecosistema</translation>
+    </message>
+    <message>
+        <source>Network Activity</source>
+        <translation>Actividad de red</translation>
+    </message>
+    <message>
+        <source>Download</source>
+        <translation>Descarga</translation>
+    </message>
+    <message>
+        <source>Upload</source>
+        <translation>Subida</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n measured interface(s)</source>
+        <translation>
+            <numerusform>%n interfaz medida</numerusform>
+            <numerusform>%n interfaces medidas</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>No network interfaces to measure</source>
+        <translation>No hay interfaces de red para medir</translation>
+    </message>
+    <message>
+        <source>Network details</source>
+        <translation>Detalles de red</translation>
+    </message>
+    <message>
+        <source>Quick Access</source>
+        <translation>Acceso rápido</translation>
+    </message>
+    <message>
+        <source>Processes (%1)</source>
+        <translation>Procesos (%1)</translation>
+    </message>
+    <message>
+        <source>Processes</source>
+        <translation>Procesos</translation>
+    </message>
+    <message>
+        <source>All services</source>
+        <translation>Todos los servicios</translation>
+    </message>
+    <message>
+        <source>System Logs</source>
+        <translation>Registros del sistema</translation>
+    </message>
+    <message>
+        <source>Driver updates available</source>
+        <translation>Hay actualizaciones de controladores</translation>
+    </message>
+    <message>
+        <source>System Information</source>
+        <translation>Información del sistema</translation>
     </message>
 </context>
 <context>
@@ -4031,6 +4393,230 @@ Elija Aceptar para continuar con la instalación de código cerrado o Rechazar p
     <message>
         <source>Unavailable</source>
         <translation>No disponible</translation>
+    </message>
+</context>
+<context>
+    <name>MetricCard</name>
+    <message>
+        <source>%1%</source>
+        <translation>%1%</translation>
+    </message>
+    <message>
+        <source>%1 · %2</source>
+        <translation>%1 · %2</translation>
+    </message>
+</context>
+<context>
+    <name>SettingsPage</name>
+    <message>
+        <source>Settings</source>
+        <translation>Ajustes</translation>
+    </message>
+    <message>
+        <source>Language</source>
+        <translation>Idioma</translation>
+    </message>
+    <message>
+        <source>Follow system language</source>
+        <translation>Seguir el idioma del sistema</translation>
+    </message>
+    <message>
+        <source>Appearance</source>
+        <translation>Apariencia</translation>
+    </message>
+    <message>
+        <source>Theme</source>
+        <translation>Tema</translation>
+    </message>
+    <message>
+        <source>System</source>
+        <translation>Sistema</translation>
+    </message>
+    <message>
+        <source>Light</source>
+        <translation>Claro</translation>
+    </message>
+    <message>
+        <source>Dark</source>
+        <translation>Oscuro</translation>
+    </message>
+    <message>
+        <source>Compact sidebar</source>
+        <translation>Barra lateral compacta</translation>
+    </message>
+    <message>
+        <source>Reduce motion</source>
+        <translation>Reducir movimiento</translation>
+    </message>
+    <message>
+        <source>Show advanced information</source>
+        <translation>Mostrar información avanzada</translation>
+    </message>
+    <message>
+        <source>Monitoring</source>
+        <translation>Monitorización</translation>
+    </message>
+    <message>
+        <source>Monitor refresh (ms)</source>
+        <translation>Actualización del monitor (ms)</translation>
+    </message>
+    <message>
+        <source>Monitor refresh interval in milliseconds</source>
+        <translation>Intervalo de actualización del monitor en milisegundos</translation>
+    </message>
+    <message>
+        <source>Reset appearance settings</source>
+        <translation>Restablecer la configuración de apariencia</translation>
+    </message>
+</context>
+<context>
+    <name>StatusText</name>
+    <message>
+        <source>Waiting for data</source>
+        <translation>Esperando datos</translation>
+    </message>
+    <message>
+        <source>No sample</source>
+        <translation>Sin muestra</translation>
+    </message>
+    <message>
+        <source>Data is stale</source>
+        <translation>Datos desactualizados</translation>
+    </message>
+    <message>
+        <source>Device asleep</source>
+        <translation>Dispositivo en reposo</translation>
+    </message>
+    <message>
+        <source>Not installed</source>
+        <translation>Sin instalar</translation>
+    </message>
+    <message>
+        <source>Not applicable</source>
+        <translation>No aplicable</translation>
+    </message>
+    <message>
+        <source>Unavailable</source>
+        <translation>No disponible</translation>
+    </message>
+    <message>
+        <source>Permission required</source>
+        <translation>Se requiere permiso</translation>
+    </message>
+    <message>
+        <source>Unsupported hardware</source>
+        <translation>Hardware no compatible</translation>
+    </message>
+    <message>
+        <source>Not supported</source>
+        <translation>No compatible</translation>
+    </message>
+    <message>
+        <source>No matching hardware</source>
+        <translation>No se encontró hardware compatible</translation>
+    </message>
+    <message>
+        <source>Connection lost</source>
+        <translation>Conexión perdida</translation>
+    </message>
+    <message>
+        <source>Could not complete</source>
+        <translation>No se pudo completar</translation>
+    </message>
+    <message>
+        <source>Installed, service inactive</source>
+        <translation>Instalado, servicio inactivo</translation>
+    </message>
+    <message>
+        <source>Installed</source>
+        <translation>Instalado</translation>
+    </message>
+    <message>
+        <source>Limited availability</source>
+        <translation>Disponibilidad limitada</translation>
+    </message>
+    <message>
+        <source>Incompatible protocol</source>
+        <translation>Protocolo incompatible</translation>
+    </message>
+    <message>
+        <source>Could not verify</source>
+        <translation>No se pudo verificar</translation>
+    </message>
+    <message>
+        <source>Power saver</source>
+        <translation>Ahorro de energía</translation>
+    </message>
+    <message>
+        <source>Balanced</source>
+        <translation>Equilibrado</translation>
+    </message>
+    <message>
+        <source>Performance</source>
+        <translation>Rendimiento</translation>
+    </message>
+    <message>
+        <source>Requirement met</source>
+        <translation>Requisito cumplido</translation>
+    </message>
+    <message>
+        <source>App launch only</source>
+        <translation>Solo se puede abrir la aplicación</translation>
+    </message>
+    <message>
+        <source>Package handoff supported</source>
+        <translation>Derivación a la tienda compatible</translation>
+    </message>
+</context>
+<context>
+    <name>TelemetryChart</name>
+    <message>
+        <source>History time range</source>
+        <translation>Intervalo del historial</translation>
+    </message>
+    <message>
+        <source>Last 30 seconds</source>
+        <translation>Últimos 30 segundos</translation>
+    </message>
+    <message>
+        <source>Last minute</source>
+        <translation>Último minuto</translation>
+    </message>
+    <message>
+        <source>Last 5 minutes</source>
+        <translation>Últimos 5 minutos</translation>
+    </message>
+    <message>
+        <source>Resource usage chart</source>
+        <translation>Gráfico de uso de recursos</translation>
+    </message>
+    <message>
+        <source>Collecting more samples…</source>
+        <translation>Recopilando más muestras…</translation>
+    </message>
+    <message>
+        <source>No live samples in this range</source>
+        <translation>No hay muestras en este intervalo</translation>
+    </message>
+    <message>
+        <source>Hover or use arrow keys to inspect samples.</source>
+        <translation>Pase el cursor o use las flechas para consultar las muestras.</translation>
+    </message>
+    <message>
+        <source>%1: %2</source>
+        <translation>%1: %2</translation>
+    </message>
+    <message>
+        <source>%1%</source>
+        <translation>%1%</translation>
+    </message>
+    <message>
+        <source>Stale</source>
+        <translation>Dato obsoleto</translation>
+    </message>
+    <message>
+        <source>No sample</source>
+        <translation>Sin muestra</translation>
     </message>
 </context>
 </TS>
