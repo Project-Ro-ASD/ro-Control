@@ -1,13 +1,15 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
-import "../style" as Style
 import QtQuick.Controls
 import QtQuick.Layouts
 import "../components" as Components
+import "../style" as Style
+import "../style/StatusText.js" as Status
 
-Item {
+ScrollView {
     id: page
+    objectName: "overviewPage"
     Style.Theme { id: fallbackTheme; darkMode: page.darkMode }
 
     property var cpuMonitor: null
@@ -18,14 +20,45 @@ Item {
     property var processMonitor: null
     property var healthGuard: null
     property var fanController: null
+    property var powerController: null
     property var serviceManager: null
     property var systemInfo: null
     property var ecosystemCenter: null
-
+    property var aiRuntimeCenter: null
+    property var controlClient: null
+    property var preferences: null
+    property var history: null
+    property var gpuTelemetry: gpuMonitor?.metrics ?? ({})
     property var theme: fallbackTheme
     property bool darkMode: false
     property bool showAdvancedInfo: true
-    property real uiScale: 1.0
+    property bool driverUpdatesAvailable: false
+    property bool windowVisible: true
+    property real uiScale: 1
+    readonly property bool samplingVisible: visible && windowVisible
+    readonly property var cpu: cpuMonitor?.metrics ?? ({})
+    readonly property var ram: ramMonitor?.metrics ?? ({})
+    readonly property var storageMeta: diskMonitor?.metrics?.meta
+    readonly property var networkMeta: networkMonitor?.metrics?.meta
+    readonly property var storage: primaryDisk()
+    readonly property var interfaces: Array.from(networkMonitor?.interfaces ?? []).filter(row => row.kind !== "loopback")
+    readonly property int monitorMs: preferences?.monitorRefreshInterval ?? 1000
+    readonly property real latestTime: history?.now ?? Date.now()
+    readonly property var cpuUsage: reading(cpu.meta, cpu.usagePercent, monitorMs * 3)
+    readonly property var gpuUsage: reading(gpuTelemetry.meta, gpuTelemetry.utilizationPercent, monitorMs * 1.5)
+    readonly property var ramUsage: reading(ram.meta, ram.usagePercent, monitorMs * 3)
+    readonly property var storageUsage: reading(storageMeta, storage?.usagePercent, Math.max(monitorMs, 2000) * 3)
+    readonly property var cpuTemperature: reading(cpu.temperatureMeta, cpu.temperatureC, 15000)
+    readonly property var gpuTemperature: reading(gpuTelemetry.meta, gpuTelemetry.temperatureC, monitorMs * 1.5)
+    readonly property bool networkRatesValid: sampleState(networkMeta, Math.max(monitorMs, 2000) * 3) === "ready"
+        && interfaces.length > 0 && interfaces.every(iface => iface.rateValid
+            && Number.isFinite(iface.rxBytesPerSec) && Number.isFinite(iface.txBytesPerSec))
+    readonly property string thermalState: healthGuard?.alertActive ? (healthGuard.lastAlertSeverity === "critical" ? "critical" : "warning")
+        : fanController?.safetyOverrideActive ? "override"
+        : !healthGuard || (!Number.isFinite(cpuTemperature) && !Number.isFinite(gpuTemperature)) ? "unknown" : "clear"
+    readonly property string serviceState: serviceManager?.providerState ?? "unavailable"
+    readonly property bool controlConnected: controlClient?.serviceAvailable === true
+    readonly property var ecosystemComponents: Array.from(ecosystemCenter?.components ?? [])
 
     signal openMonitorRequested()
     signal openResourcesRequested()
@@ -33,510 +66,470 @@ Item {
     signal openLogsRequested()
     signal openSystemRequested()
     signal openDriversRequested()
-    property bool driverUpdatesAvailable: false
+    signal openPowerRequested()
+    signal openEcosystemRequested()
 
-    readonly property color bgColor: theme.card
-    readonly property color cardColor: theme.cardStrong
-    readonly property color borderColor: theme && theme.border ? theme.border : (page.darkMode ? theme.border : theme.textMuted)
-    readonly property color textColor: theme.text
-    readonly property color softTextColor: theme && theme.textSoft ? theme.textSoft : theme.textMuted
-    readonly property color accentColor: theme.accentA
-    readonly property color successColor: theme.success
-    readonly property color warningColor: theme.warning
-    readonly property color dangerColor: theme.danger
+    clip: true
+    contentWidth: availableWidth
+
+    function sampleState(meta, maxAge) {
+        if (!meta)
+            return "unavailable";
+        if (meta.status === "stale" ||
+                (meta.capturedAtUtcMs > 0 && latestTime - meta.capturedAtUtcMs >= maxAge))
+            return "stale";
+        return meta.valid ? "ready" : (meta.status || "missing");
+    }
+
+    function reading(meta, value, maxAge) {
+        return sampleState(meta, maxAge) === "ready" && Number.isFinite(value) ? value : NaN;
+    }
+
+    function metricState(provider, meta, value, maxAge, absent) {
+        if (!provider)
+            return Status.label("unavailable");
+        const status = sampleState(meta, maxAge);
+        if (status === "ready")
+            return Number.isFinite(value) ? "" : Status.label(absent);
+        return Status.label(status === "missing" && provider.running ? "loading" : status);
+    }
+
+    function primaryDisk() {
+        const disks = Array.from(diskMonitor?.diskStats ?? []).filter(row => row.capacityAvailable && row.totalBytes > 0);
+        return disks.find(row => row.mountPoint === "/") ?? disks[0] ?? null;
+    }
 
     function formatBytes(bytes) {
-        if (bytes === undefined || bytes === null)
+        if (!Number.isFinite(bytes))
             return "—";
-        var b = Number(bytes);
-        if (b < 1024)
-            return b + " B";
-        if (b < 1024 * 1024)
-            return (b / 1024).toFixed(1) + " KiB";
-        if (b < 1024 * 1024 * 1024)
-            return (b / (1024 * 1024)).toFixed(1) + " MiB";
-        return (b / (1024 * 1024 * 1024)).toFixed(2) + " GiB";
-    }
-
-    function primaryDiskStat() {
-        if (!page.diskMonitor || !page.diskMonitor.available)
-            return null;
-        var list = page.diskMonitor.diskStats;
-        if (!list || list.length === 0)
-            return null;
-        var rootDisk = null;
-        var busiest = null;
-        for (var i = 0; i < list.length; ++i) {
-            var item = list[i];
-            if (item.capacityAvailable === false)
-                continue;
-            if (item.mountPoint === "/")
-                rootDisk = item;
-            if (!busiest || (item.usagePercent || 0) > (busiest.usagePercent || 0))
-                busiest = item;
+        const units = [qsTr("B"), qsTr("KiB"), qsTr("MiB"), qsTr("GiB"), qsTr("TiB")];
+        let unit = 0;
+        while (bytes >= 1024 && unit < units.length - 1) {
+            bytes /= 1024;
+            ++unit;
         }
-        return rootDisk || busiest;
+        return qsTr("%1 %2").arg(bytes.toLocaleString(Qt.locale(), "f", unit > 0 ? 1 : 0)).arg(units[unit]);
     }
 
-    function cpuValueText() {
-        if (!page.cpuMonitor || !page.cpuMonitor.available)
-            return "—";
-        const sample = page.cpuMonitor.metrics;
-        if (sample?.meta?.status === "stale")
-            return qsTr("Stale");
-        const usage = sample?.usagePercent;
-        return !Number.isFinite(usage) ? "—" : Number(usage).toFixed(1) + "%";
+    function percentText(value) {
+        return Number.isFinite(value) ? qsTr("%1%").arg(value.toLocaleString(Qt.locale(), "f", 1)) : "—";
     }
+
+    function cpuValueText() { return percentText(cpuUsage); }
 
     function cpuSubtitleText() {
-        if (!page.cpuMonitor)
-            return qsTr("Provider unavailable");
-        if (!page.cpuMonitor.available)
-            return page.cpuMonitor.statusMessage && page.cpuMonitor.statusMessage.length > 0
-                   ? page.cpuMonitor.statusMessage
-                   : qsTr("Waiting for initial sample...");
-        const power = page.cpuMonitor.batteryMetrics;
-        if (power?.meta?.valid && power.batteries.length > 0) {
-            const charge = Array.from(power.batteries).filter(b => b.chargePercent !== undefined)
-                                .map(b => b.chargePercent + "%");
-            if (charge.length)
-                return qsTr("Battery %1").arg(charge.join(" / "));
-        }
-        if (page.cpuMonitor.temperatureC > 0)
-            return qsTr("%1 °C • Open monitor").arg(page.cpuMonitor.temperatureC);
-        return qsTr("Live CPU usage • Open monitor");
-    }
-
-    function gpuValueText() {
-        if (!page.gpuMonitor)
-            return "—";
-        const devices = Array.from(page.gpuMonitor.monitoringDevices || []);
-        const hybrid = page.gpuMonitor.hybridGraphics || {};
-        const count = hybrid.gpuCount || devices.length || (page.gpuMonitor.available ? 1 : 0);
-        if (count <= 0)
-            return "—";
-        if (hybrid.isHybrid)
-            return qsTr("Hybrid (%1)").arg(count);
-        return count > 1 ? qsTr("%1 GPUs").arg(count) : qsTr("1 GPU");
-    }
-
-    function gpuSubtitleText() {
-        if (!page.gpuMonitor)
-            return qsTr("Provider unavailable");
-        const hybrid = page.gpuMonitor.hybridGraphics || {};
-        const compat = page.gpuMonitor.hardwareCompatibility || {};
         const parts = [];
-        if (hybrid.isHybrid)
-            parts.push(qsTr("%1 iGPU + %2 dGPU").arg(hybrid.integratedCount || 0).arg(hybrid.discreteCount || 0));
-        else if (page.gpuMonitor.gpuName)
-            parts.push(page.gpuMonitor.gpuName);
-        if (compat.overallStatus)
-            parts.push(qsTr("Compat: %1").arg(compat.overallStatus));
-        if (parts.length === 0)
-            return qsTr("Inspect detected GPUs • Open monitor");
-        return parts.join(" • ") + " • " + qsTr("Open monitor");
+        if (Number.isFinite(cpuTemperature))
+            parts.push(qsTr("%1 °C").arg(cpuTemperature));
+        const battery = cpuMonitor?.batteryMetrics;
+        if (battery?.meta?.valid) {
+            const charges = Array.from(battery.batteries ?? []).map(row => row.chargePercent).filter(Number.isFinite);
+            if (charges.length)
+                parts.push(qsTr("Battery %1").arg(charges.map(charge => qsTr("%1%").arg(charge)).join(" / ")));
+        }
+        return parts.join(" · ") || systemInfo?.cpuModel || qsTr("Processor utilization");
     }
 
-    function ramValueText() {
-        if (!page.ramMonitor || !page.ramMonitor.available)
-            return "—";
-        return String(page.ramMonitor.usagePercent || 0) + "%";
-    }
-
-    function ramSubtitleText() {
-        if (!page.ramMonitor)
-            return qsTr("Provider unavailable");
-        if (!page.ramMonitor.available)
-            return qsTr("Waiting for initial sample...");
-        return qsTr("%1 / %2 MiB • Open monitor")
-            .arg(page.ramMonitor.usedMiB)
-            .arg(page.ramMonitor.totalMiB);
-    }
-
-    function diskValueText() {
-        if (!page.diskMonitor || !page.diskMonitor.available)
-            return "—";
-        var d = primaryDiskStat();
-        if (!d)
-            return String(page.diskMonitor.diskCount);
-        return Number(d.usagePercent || 0).toFixed(1) + "%";
-    }
-
-    function diskSubtitleText() {
-        if (!page.diskMonitor)
-            return qsTr("Provider unavailable");
-        if (!page.diskMonitor.available)
-            return page.diskMonitor.statusMessage && page.diskMonitor.statusMessage.length > 0
-                   ? page.diskMonitor.statusMessage
-                   : qsTr("Waiting for disk telemetry...");
-        var d = primaryDiskStat();
-        if (!d)
-            return qsTr("No mounted block devices • Open resources");
-        return qsTr("%1 (%2 devices) • Open resources")
-            .arg(d.mountPoint || d.device || "/")
-            .arg(page.diskMonitor.diskCount);
+    function networkRate(direction) {
+        const total = interfaces.reduce((sum, iface) => sum + iface[direction], 0);
+        return qsTr("%1/s").arg(formatBytes(total));
     }
 
     function networkValueText() {
-        if (!page.networkMonitor || !page.networkMonitor.available)
+        if (!networkRatesValid)
             return "—";
-        if (!Array.from(page.networkMonitor.interfaces).some(iface => iface.rateValid))
-            return "—";
-        return page.formatBytes((page.networkMonitor.totalRxBytesPerSec || 0) +
-                                (page.networkMonitor.totalTxBytesPerSec || 0)) + "/s";
+        const total = interfaces.reduce((sum, iface) => sum + iface.rxBytesPerSec + iface.txBytesPerSec, 0);
+        return qsTr("%1/s").arg(formatBytes(total));
     }
 
-    function networkSubtitleText() {
-        if (!page.networkMonitor)
-            return qsTr("Provider unavailable");
-        if (!page.networkMonitor.available)
-            return page.networkMonitor.statusMessage && page.networkMonitor.statusMessage.length > 0
-                   ? page.networkMonitor.statusMessage
-                   : qsTr("Waiting for network telemetry...");
-        return qsTr("%1 active interfaces • Open resources")
-            .arg(page.networkMonitor.interfaceCount);
+    function temperatureText(value, meta, provider, raw, maxAge, absent) {
+        if (Number.isFinite(value))
+            return qsTr("%1 °C").arg(value.toLocaleString(Qt.locale(), "f", 0));
+        if (provider === cpuMonitor && cpu.meta?.capturedAtUtcMs > 0 && meta?.status === "missing")
+            return Status.label("unavailable");
+        return metricState(provider, meta, raw, maxAge, absent);
     }
 
-    function alertsValueText() {
-        if (!page.healthGuard)
-            return "—";
-        if (page.healthGuard.alertActive)
-            return page.healthGuard.lastAlertSeverity === "critical"
-                   ? qsTr("Critical")
-                   : qsTr("Warning");
-        if (page.fanController && page.fanController.safetyOverrideActive)
-            return qsTr("Override");
-        return qsTr("Normal");
-    }
-
-    function alertsSubtitleText() {
-        if (!page.healthGuard)
-            return qsTr("Health monitor unavailable");
-        if (page.healthGuard.alertActive) {
-            if (page.healthGuard.lastAlertTitle && page.healthGuard.lastAlertTitle.length > 0)
-                return page.healthGuard.lastAlertTitle + " • " + qsTr("Open monitor");
-            return qsTr("Active thermal alert • Open monitor");
+    function thermalLabel() {
+        switch (thermalState) {
+        case "critical": return qsTr("Critical thermal alert");
+        case "warning": return qsTr("Thermal warning");
+        case "override": return qsTr("Fan safety override active");
+        case "clear": return qsTr("No active thermal alerts");
+        default: return qsTr("Thermal status could not be verified");
         }
-        if (page.fanController && page.fanController.safetyOverrideActive)
-            return qsTr("Fan safety override active (100%) • Open monitor");
-        return qsTr("No active hardware alerts • Open monitor");
     }
 
-    function alertsAccentColor() {
-        if (!page.healthGuard)
-            return page.softTextColor;
-        if (page.healthGuard.alertActive)
-            return page.healthGuard.lastAlertSeverity === "critical" ? page.dangerColor : page.warningColor;
-        if (page.fanController && page.fanController.safetyOverrideActive)
-            return page.warningColor;
-        return page.successColor;
+    function serviceLabel() {
+        if (serviceState !== "ready")
+            return Status.label(serviceState);
+        return qsTr("%1 failed out of %2 services").arg(serviceManager.failedCount).arg(serviceManager.totalCount);
     }
 
-    function failedServicesValueText() {
-        if (!page.serviceManager)
-            return "—";
-        var state = page.serviceManager.providerState;
-        if (state === "idle" || state === "loading")
-            return "…";
-        if (state === "disconnected" || state === "access_denied" || state === "error")
-            return "—";
-        return String(page.serviceManager.failedCount);
+    function fanLabel() {
+        if (!fanController)
+            return Status.label("unavailable");
+        if (fanController.safetyOverrideActive)
+            return qsTr("Safety override active");
+        if (!fanController.supported)
+            return qsTr("Fan telemetry unavailable");
+        return qsTr("%n detected fan(s)", "", fanController.systemFanCount || fanController.fanCount);
     }
 
-    function failedServicesSubtitleText() {
-        if (!page.serviceManager)
-            return qsTr("Systemd provider unavailable");
-        var state = page.serviceManager.providerState;
-        if (state === "idle" || state === "loading")
-            return qsTr("Loading systemd services...");
-        if (state === "disconnected")
-            return qsTr("Systemd connection lost • Open services");
-        if (state === "access_denied")
-            return qsTr("Access denied by system policy • Open services");
-        if (state === "error")
-            return qsTr("Unable to query systemd • Open services");
-        if (page.serviceManager.failedCount > 0)
-            return qsTr("Click to inspect failed services");
-        return qsTr("0 failed out of %1 services • Open services").arg(page.serviceManager.totalCount);
-    }
-
-    function failedServicesAccentColor() {
-        if (!page.serviceManager)
-            return page.softTextColor;
-        var state = page.serviceManager.providerState;
-        if (state === "disconnected" || state === "access_denied" || state === "error")
-            return page.warningColor;
-        if (state === "idle" || state === "loading")
-            return page.accentColor;
-        return page.serviceManager.failedCount > 0 ? page.dangerColor : page.successColor;
+    function ecosystemLabel(id) {
+        const component = ecosystemComponents.find(row => row.id === id);
+        if (id === "sentinel") {
+            const connection = aiRuntimeCenter?.sentinelConnection?.connectionState;
+            if (connection === "reachable" || connection === "capabilities_available")
+                return qsTr("IPC connection verified");
+            if (connection && (connection !== "not_installed" || component?.installed !== true))
+                return Status.label(connection);
+            return component?.running ? qsTr("Service detected · IPC unverified")
+                 : component?.installed ? qsTr("Installed · IPC unverified") : Status.label(component?.availabilityState);
+        }
+        if (id === "ro-store" && component?.fullyIntegrated)
+            return qsTr("Package handoff verified");
+        if (id === "ro-kernel") {
+            const kernel = ecosystemCenter?.kernelInfo ?? {};
+            if (kernel.roKernelStatus === "verified")
+                return qsTr("Running RO-Kernel verified");
+            if (kernel.roKernelStatus === "not_detected" && kernel.verificationLevel === "verified")
+                return qsTr("Standard kernel running");
+        }
+        if (id === "ro-repo" && component?.reachable)
+            return component.providerStatus === "ready" ? qsTr("Local channels configured")
+                 : qsTr("Channel configuration needs attention");
+        return component?.availabilityState ? Status.label(component.availabilityState)
+             : ecosystemCenter?.busy ? Status.label("loading") : Status.label("unknown");
     }
 
     Component.onCompleted: {
-        if (page.serviceManager && page.serviceManager.providerState === "idle") {
-            page.serviceManager.refresh();
-        }
+        if (serviceState === "idle")
+            serviceManager.refresh();
     }
 
-    component ClickableOverviewCard: Rectangle {
-        id: card
-        property string title: ""
-        property string value: "—"
-        property string subtitle: ""
-        property color accentColor: page.accentColor
-        signal activated()
+    component OverviewAction: Components.ActionButton {
+        theme: page.theme
+        compact: true
+        uiScale: page.uiScale
+    }
 
-        implicitHeight: Math.round(126 * page.uiScale)
-        radius: Style.RoTokens.radiusMd
-        color: cardMouse.containsMouse ? page.cardColor : page.bgColor
-        border.width: cardMouse.containsMouse ? 2 : 1
-        border.color: cardMouse.containsMouse ? card.accentColor : page.borderColor
+    component HealthRow: Item {
+        id: row
+        property string label
+        property string value
+        Layout.fillWidth: true
+        implicitHeight: Math.max(key.implicitHeight, result.implicitHeight)
 
-        Rectangle {
+        Label {
+            id: key
             anchors.left: parent.left
-            anchors.top: parent.top
-            anchors.bottom: parent.bottom
-            anchors.margins: 4
-            width: 4
-            radius: 2
-            color: card.accentColor
+            width: Math.max(0, row.width * 0.43 - page.theme.tokens.spaceSm)
+            text: row.label
+            color: page.theme.textMuted
+            wrapMode: Text.Wrap
         }
 
-        ColumnLayout {
-            anchors.fill: parent
-            anchors.leftMargin: Math.round(18 * page.uiScale)
-            anchors.rightMargin: Math.round(14 * page.uiScale)
-            anchors.topMargin: Math.round(12 * page.uiScale)
-            anchors.bottomMargin: Math.round(12 * page.uiScale)
-            spacing: Math.round(4 * page.uiScale)
-
-            Label {
-                Layout.fillWidth: true
-                text: card.title
-                color: page.softTextColor
-                font.pixelSize: Math.round(12 * page.uiScale)
-                font.weight: Font.DemiBold
-                elide: Text.ElideRight
-            }
-
-            Label {
-                Layout.fillWidth: true
-                text: card.value
-                color: page.textColor
-                font.pixelSize: Math.round(24 * page.uiScale)
-                font.weight: Font.Bold
-                elide: Text.ElideRight
-            }
-
-            Label {
-                Layout.fillWidth: true
-                text: card.subtitle
-                color: page.softTextColor
-                font.pixelSize: Math.round(11 * page.uiScale)
-                wrapMode: Text.WordWrap
-                maximumLineCount: 2
-                elide: Text.ElideRight
-            }
-        }
-
-        MouseArea {
-            id: cardMouse
-            anchors.fill: parent
-            hoverEnabled: true
-            cursorShape: Qt.PointingHandCursor
-            onClicked: card.activated()
+        Label {
+            id: result
+            anchors.left: key.right
+            anchors.leftMargin: page.theme.tokens.spaceSm
+            anchors.right: parent.right
+            text: row.value
+            textFormat: Text.PlainText
+            color: page.theme.text
+            horizontalAlignment: Text.AlignRight
+            wrapMode: Text.Wrap
         }
     }
 
-    ScrollView {
-        id: overviewScroll
-        anchors.fill: parent
-        clip: true
-        contentWidth: availableWidth
+    ColumnLayout {
+        id: dashboard
+        width: page.availableWidth
+        spacing: Math.round(page.theme.tokens.spaceLg * page.uiScale)
 
-        ColumnLayout {
-            width: overviewScroll.availableWidth
-            spacing: Style.RoTokens.spaceMd
+        GridLayout {
+            Layout.fillWidth: true
+            columns: width >= 640 * page.uiScale ? 2 : 1
+            columnSpacing: page.theme.tokens.spaceLg
+            rowSpacing: page.theme.tokens.spaceSm
 
-            // ─── System Health & Resource Summary ───────────────────
-            Components.SectionPanel {
-                theme: page.theme
+            Components.PageHeader {
                 Layout.fillWidth: true
+                Layout.minimumWidth: 0
+                theme: page.theme
+                uiScale: page.uiScale
                 title: qsTr("System Overview")
-                subtitle: qsTr("Live status of system resources, hardware alerts, and systemd services. Click any card to inspect details.")
+                subtitle: [page.systemInfo?.osName, page.showAdvancedInfo ? page.systemInfo?.kernelVersion : ""]
+                    .filter(Boolean).join(" · ") || qsTr("Live resources, system health and device status")
+            }
 
-                GridLayout {
+            Components.StatusIndicator {
+                Layout.alignment: Qt.AlignRight | Qt.AlignTop
+                Layout.maximumWidth: Math.min(dashboard.width, 280 * page.uiScale)
+                theme: page.theme
+                tone: page.controlConnected ? "success" : "warning"
+                text: page.controlConnected ? qsTr("Control service connected") : qsTr("Control service unavailable")
+            }
+        }
+
+        Components.StatusBanner {
+            Layout.fillWidth: true
+            theme: page.theme
+            tone: page.thermalState === "critical" ? "error" : "warning"
+            text: ["critical", "warning", "override"].includes(page.thermalState)
+                ? qsTr("%1. Open Live Telemetry for details.").arg(page.thermalLabel()) : ""
+        }
+
+        GridLayout {
+            id: metrics
+            objectName: "overviewMetricGrid"
+            Layout.fillWidth: true
+            columns: width >= 880 * page.uiScale ? 4 : width >= 420 * page.uiScale ? 2 : 1
+            columnSpacing: page.theme.tokens.spaceMd
+            rowSpacing: page.theme.tokens.spaceMd
+            uniformCellWidths: true
+
+            Components.MetricCard {
+                objectName: "overviewCpuCard"
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                theme: page.theme
+                uiScale: page.uiScale
+                title: qsTr("CPU")
+                iconName: "cpu"
+                metricColor: page.theme.cpu
+                percent: page.cpuUsage
+                reading: page.cpuValueText()
+                detail: page.cpuSubtitleText()
+                stateText: page.metricState(page.cpuMonitor, page.cpu.meta, page.cpu.usagePercent, page.monitorMs * 3, "missing")
+                onClicked: page.openMonitorRequested()
+            }
+
+            Components.MetricCard {
+                objectName: "overviewGpuCard"
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                theme: page.theme
+                uiScale: page.uiScale
+                title: qsTr("GPU")
+                iconName: "video-display"
+                metricColor: page.theme.gpu
+                percent: page.gpuUsage
+                detail: [page.gpuTelemetry.name,
+                         Number.isFinite(page.gpuTemperature) ? qsTr("%1 °C").arg(page.gpuTemperature) : "",
+                         Number.isFinite(page.gpuUsage) && page.gpuTelemetry.graphicsClockMHz > 0
+                             ? qsTr("%1 MHz").arg(page.gpuTelemetry.graphicsClockMHz) : ""]
+                    .filter(Boolean).join(" · ")
+                stateText: page.metricState(page.gpuMonitor, page.gpuTelemetry.meta, page.gpuTelemetry.utilizationPercent,
+                                            page.monitorMs * 1.5, "unsupported")
+                onClicked: page.openMonitorRequested()
+            }
+
+            Components.MetricCard {
+                objectName: "overviewMemoryCard"
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                theme: page.theme
+                uiScale: page.uiScale
+                title: qsTr("Memory")
+                iconName: "media-memory"
+                metricColor: page.theme.memory
+                percent: page.ramUsage
+                detail: Number.isFinite(page.ram.usedBytes) && Number.isFinite(page.ram.totalBytes)
+                    ? qsTr("%1 of %2 used").arg(page.formatBytes(page.ram.usedBytes))
+                         .arg(page.formatBytes(page.ram.totalBytes)) : ""
+                stateText: page.metricState(page.ramMonitor, page.ram.meta, page.ram.usagePercent, page.monitorMs * 3, "missing")
+                onClicked: page.openMonitorRequested()
+            }
+
+            Components.MetricCard {
+                objectName: "overviewStorageCard"
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                theme: page.theme
+                uiScale: page.uiScale
+                title: qsTr("Storage")
+                iconName: "drive-harddisk"
+                metricColor: page.theme.storage
+                percent: page.storageUsage
+                detail: page.storage ? qsTr("%1 of %2 used · %3").arg(page.formatBytes(page.storage.usedBytes))
+                    .arg(page.formatBytes(page.storage.totalBytes)).arg(page.storage.mountPoint) : ""
+                stateText: page.metricState(page.diskMonitor, page.storageMeta, page.storage?.usagePercent,
+                                            Math.max(page.monitorMs, 2000) * 3, "missing")
+                onClicked: page.openResourcesRequested()
+            }
+        }
+
+        GridLayout {
+            id: overviewSections
+            objectName: "overviewSectionGrid"
+            Layout.fillWidth: true
+            columns: width >= 780 * page.uiScale ? 2 : 1
+            columnSpacing: page.theme.tokens.spaceLg
+            rowSpacing: page.theme.tokens.spaceLg
+
+            Components.SurfaceCard {
+                Layout.fillWidth: true
+                Layout.preferredWidth: overviewSections.columns === 2 ? overviewSections.width * 0.60 : overviewSections.width
+                Layout.minimumWidth: 0
+                Layout.fillHeight: true
+                theme: page.theme
+                uiScale: page.uiScale
+                Components.TelemetryChart {
+                    title: qsTr("Resource Activity")
                     Layout.fillWidth: true
-                    columns: width > 960 ? 3 : (width > 580 ? 2 : 1)
-                    columnSpacing: Style.RoTokens.spaceMd
-                    rowSpacing: Style.RoTokens.spaceMd
-
-                    ClickableOverviewCard {
-                        objectName: "overviewCpuCard"
-                        Layout.fillWidth: true
-                        title: qsTr("CPU")
-                        value: page.cpuValueText()
-                        subtitle: page.cpuSubtitleText()
-                        accentColor: page.cpuMonitor && page.cpuMonitor.available
-                                     ? (page.cpuMonitor.usagePercent > 85 ? page.dangerColor : page.accentColor)
-                                     : page.softTextColor
-                        onActivated: page.openMonitorRequested()
-                    }
-
-                    ClickableOverviewCard {
-                        objectName: "overviewGpuCard"
-                        Layout.fillWidth: true
-                        title: qsTr("Graphics (GPU)")
-                        value: page.gpuValueText()
-                        subtitle: page.gpuSubtitleText()
-                        accentColor: {
-                            const compat = page.gpuMonitor ? (page.gpuMonitor.hardwareCompatibility || {}) : {};
-                            if (compat.overallStatus === "supported")
-                                return page.successColor;
-                            if (compat.overallStatus === "limited")
-                                return page.warningColor;
-                            return page.gpuMonitor && page.gpuMonitor.available ? page.accentColor : page.softTextColor;
-                        }
-                        onActivated: page.openMonitorRequested()
-                    }
-
-                    ClickableOverviewCard {
-                        objectName: "overviewRamCard"
-                        Layout.fillWidth: true
-                        title: qsTr("Memory (RAM)")
-                        value: page.ramValueText()
-                        subtitle: page.ramSubtitleText()
-                        accentColor: page.ramMonitor && page.ramMonitor.available
-                                     ? (page.ramMonitor.usagePercent > 90 ? page.dangerColor : page.accentColor)
-                                     : page.softTextColor
-                        onActivated: page.openMonitorRequested()
-                    }
-
-                    ClickableOverviewCard {
-                        objectName: "overviewDiskCard"
-                        Layout.fillWidth: true
-                        title: qsTr("Disk")
-                        value: page.diskValueText()
-                        subtitle: page.diskSubtitleText()
-                        accentColor: {
-                            var d = page.primaryDiskStat();
-                            if (!page.diskMonitor || !page.diskMonitor.available)
-                                return page.softTextColor;
-                            return d && (d.usagePercent || 0) > 90 ? page.dangerColor : page.accentColor;
-                        }
-                        onActivated: page.openResourcesRequested()
-                    }
-
-                    ClickableOverviewCard {
-                        objectName: "overviewNetworkCard"
-                        Layout.fillWidth: true
-                        title: qsTr("Network")
-                        value: page.networkValueText()
-                        subtitle: page.networkSubtitleText()
-                        accentColor: page.networkMonitor && page.networkMonitor.available
-                                     ? page.accentColor
-                                     : page.softTextColor
-                        onActivated: page.openResourcesRequested()
-                    }
-
-                    ClickableOverviewCard {
-                        objectName: "overviewAlertsCard"
-                        Layout.fillWidth: true
-                        title: qsTr("Hardware Alerts")
-                        value: page.alertsValueText()
-                        subtitle: page.alertsSubtitleText()
-                        accentColor: page.alertsAccentColor()
-                        onActivated: page.openMonitorRequested()
-                    }
-
-                    ClickableOverviewCard {
-                        objectName: "overviewFailedServicesCard"
-                        Layout.fillWidth: true
-                        title: qsTr("Failed Services")
-                        value: page.failedServicesValueText()
-                        subtitle: page.failedServicesSubtitleText()
-                        accentColor: page.failedServicesAccentColor()
-                        onActivated: page.openServicesRequested("failed")
-                    }
-
-                    ClickableOverviewCard {
-                        objectName: "overviewEcosystemCard"
-                        visible: !!page.ecosystemCenter
-                        Layout.fillWidth: true
-                        title: qsTr("RO-ASD Ecosystem")
-                        value: {
-                            if (!page.ecosystemCenter) return "—";
-                            if (page.ecosystemCenter.rebootRequired) return qsTr("Reboot Needed");
-                            const ki = page.ecosystemCenter.kernelInfo || {};
-                            if (ki.roKernelStatus === "verified") return qsTr("RO-Kernel");
-                            return page.ecosystemCenter.attentionCount > 0
-                                   ? qsTr("%1 Attention").arg(page.ecosystemCenter.attentionCount)
-                                   : qsTr("Ready");
-                        }
-                        subtitle: {
-                            if (!page.ecosystemCenter) return qsTr("Ecosystem status");
-                            const ki = page.ecosystemCenter.kernelInfo || {};
-                            const store = page.ecosystemCenter.roStoreBoundary || {};
-                            return qsTr("Kernel: %1 • Ro-Store: %2")
-                                .arg(ki.runningKernel || qsTr("unknown"))
-                                .arg(store.status || qsTr("unknown"));
-                        }
-                        accentColor: {
-                            if (!page.ecosystemCenter) return page.softTextColor;
-                            if (page.ecosystemCenter.rebootRequired || page.ecosystemCenter.attentionCount > 0)
-                                return page.warningColor;
-                            return page.successColor;
-                        }
-                        onActivated: page.openSystemRequested()
-                    }
+                    theme: page.theme
+                    buffer: page.history
+                    preferences: page.preferences
+                    active: page.samplingVisible
+                    uiScale: page.uiScale
+                    series: [
+                        {key: "cpu", label: qsTr("CPU"), tint: page.theme.cpu},
+                        {key: "gpu", label: qsTr("GPU"), tint: page.theme.gpu},
+                        {key: "ram", label: qsTr("Memory"), tint: page.theme.memory}
+                    ]
                 }
             }
 
-            // ─── Quick Navigation & Summary ─────────────────────────
-            Components.SectionPanel {
-                theme: page.theme
+            Components.SurfaceCard {
                 Layout.fillWidth: true
-                title: qsTr("Quick Access")
-                subtitle: page.systemInfo && page.systemInfo.osName
-                          ? page.systemInfo.osName + (page.systemInfo.kernelVersion ? " • " + page.systemInfo.kernelVersion : "")
-                          : qsTr("Jump directly to processes, services, or system logs")
+                Layout.preferredWidth: overviewSections.columns === 2 ? overviewSections.width * 0.40 : overviewSections.width
+                Layout.minimumWidth: 0
+                Layout.fillHeight: true
+                theme: page.theme
+                uiScale: page.uiScale
+                title: qsTr("System Health")
+
+                Components.StatusIndicator {
+                    Layout.fillWidth: true
+                    theme: page.theme
+                    text: page.thermalLabel()
+                    tone: page.thermalState === "critical" ? "error"
+                        : ["warning", "override"].includes(page.thermalState) ? "warning" : "neutral"
+                }
+
+                HealthRow {
+                    label: qsTr("CPU temperature")
+                    value: page.temperatureText(page.cpuTemperature, page.cpu.temperatureMeta, page.cpuMonitor,
+                                                page.cpu.temperatureC, 15000, "missing")
+                }
+                HealthRow {
+                    label: qsTr("GPU temperature")
+                    value: page.temperatureText(page.gpuTemperature, page.gpuTelemetry.meta, page.gpuMonitor,
+                                                page.gpuTelemetry.temperatureC, page.monitorMs * 1.5, "unsupported")
+                }
+                HealthRow { label: qsTr("Power profile"); value: page.powerController?.systemPowerProfileSupported
+                    ? Status.profile(page.powerController.systemPowerProfile) : Status.label("unavailable") }
+                HealthRow { label: qsTr("Fans"); value: page.fanLabel() }
+                HealthRow { label: qsTr("System services"); value: page.serviceLabel() }
 
                 Flow {
                     Layout.fillWidth: true
-                    spacing: Style.RoTokens.spaceSm
+                    spacing: page.theme.tokens.spaceSm
 
-                    Button {
-                        objectName: "overviewOpenProcessesButton"
-                        text: page.processMonitor && page.processMonitor.available
-                              ? qsTr("Processes (%1)").arg(page.processMonitor.processCount)
-                              : qsTr("Processes")
-                        onClicked: page.openResourcesRequested()
+                    OverviewAction {
+                        objectName: "overviewFailedServicesCard"
+                        text: page.serviceState === "ready" && page.serviceManager.failedCount > 0
+                            ? qsTr("Inspect failed services") : qsTr("Open services")
+                        signal activated()
+                        onActivated: page.openServicesRequested("failed")
+                        onClicked: {
+                            if (page.serviceState === "ready" && page.serviceManager.failedCount > 0)
+                                activated();
+                            else
+                                page.openServicesRequested("all");
+                        }
                     }
+                    OverviewAction { text: qsTr("Power details"); onClicked: page.openPowerRequested() }
+                }
+            }
 
-                    Button {
-                        objectName: "overviewOpenAllServicesButton"
-                        text: page.serviceManager && page.serviceManager.providerState === "ready"
-                              ? qsTr("All Services (%1)").arg(page.serviceManager.totalCount)
-                              : qsTr("Services")
-                        onClicked: page.openServicesRequested("all")
-                    }
+            Components.SurfaceCard {
+                Layout.fillWidth: true
+                Layout.minimumWidth: 0
+                Layout.fillHeight: true
+                theme: page.theme
+                uiScale: page.uiScale
+                title: qsTr("RO-ASD Ecosystem")
 
-                    Button {
-                        objectName: "overviewOpenLogsButton"
-                        text: qsTr("System Logs")
-                        onClicked: page.openLogsRequested()
-                    }
+                Components.StatusIndicator {
+                    Layout.fillWidth: true
+                    visible: page.ecosystemCenter?.rebootRequired === true
+                    theme: page.theme
+                    tone: "warning"
+                    text: qsTr("Restart required")
+                }
+                HealthRow { label: "Ro-Store"; value: page.ecosystemLabel("ro-store") }
+                HealthRow { label: "RO-Kernel"; value: page.ecosystemLabel("ro-kernel") }
+                HealthRow { label: "Sentinel"; value: page.ecosystemLabel("sentinel") }
+                HealthRow { label: "RO-Repo"; value: page.ecosystemLabel("ro-repo") }
+                OverviewAction { text: qsTr("Ecosystem details"); onClicked: page.openEcosystemRequested() }
+            }
 
-                    Button {
-                        visible: page.driverUpdatesAvailable
-                        text: qsTr("Driver updates available")
-                        onClicked: page.openDriversRequested()
-                    }
+            Components.SurfaceCard {
+                Layout.fillWidth: true
+                Layout.minimumWidth: 0
+                Layout.fillHeight: true
+                theme: page.theme
+                uiScale: page.uiScale
+                title: qsTr("Network Activity")
 
-                    Button {
-                        objectName: "overviewOpenSystemButton"
-                        text: qsTr("System Information")
-                        onClicked: page.openSystemRequested()
-                    }
+                HealthRow {
+                    label: qsTr("Download")
+                    value: page.networkRatesValid ? page.networkRate("rxBytesPerSec") : "—"
+                }
+                HealthRow {
+                    label: qsTr("Upload")
+                    value: page.networkRatesValid ? page.networkRate("txBytesPerSec") : "—"
+                }
+                Label {
+                    Layout.fillWidth: true
+                    color: page.theme.textMuted
+                    wrapMode: Text.Wrap
+                    text: page.networkRatesValid ? qsTr("%n measured interface(s)", "", page.interfaces.length)
+                        : page.sampleState(page.networkMeta, Math.max(page.monitorMs, 2000) * 3) === "ready"
+                            ? page.interfaces.length ? Status.label("loading") : qsTr("No network interfaces to measure")
+                            : page.metricState(page.networkMonitor, page.networkMeta, NaN, Math.max(page.monitorMs, 2000) * 3, "missing")
+                }
+                OverviewAction { text: qsTr("Network details"); onClicked: page.openResourcesRequested() }
+            }
+        }
+
+        Components.SurfaceCard {
+            Layout.fillWidth: true
+            theme: page.theme
+            uiScale: page.uiScale
+            title: qsTr("Quick Access")
+
+            Flow {
+                Layout.fillWidth: true
+                spacing: page.theme.tokens.spaceSm
+
+                OverviewAction {
+                    objectName: "overviewOpenProcessesButton"
+                    text: page.processMonitor?.available ? qsTr("Processes (%1)").arg(page.processMonitor.processCount) : qsTr("Processes")
+                    onClicked: page.openResourcesRequested()
+                }
+                OverviewAction {
+                    objectName: "overviewOpenAllServicesButton"
+                    text: qsTr("All services")
+                    onClicked: page.openServicesRequested("all")
+                }
+                OverviewAction {
+                    objectName: "overviewOpenLogsButton"
+                    text: qsTr("System Logs")
+                    onClicked: page.openLogsRequested()
+                }
+                OverviewAction {
+                    visible: page.driverUpdatesAvailable
+                    text: qsTr("Driver updates available")
+                    onClicked: page.openDriversRequested()
+                }
+                OverviewAction {
+                    objectName: "overviewOpenSystemButton"
+                    text: qsTr("System Information")
+                    onClicked: page.openSystemRequested()
                 }
             }
         }
