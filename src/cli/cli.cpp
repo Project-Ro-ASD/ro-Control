@@ -1,5 +1,7 @@
 #include "cli.h"
 
+#include "backend/drivers/drivercenter.h"
+
 #include "backend/system/providercontract.h"
 #include "backend/system/telemetryserializer.h"
 #include <QCommandLineOption>
@@ -1073,6 +1075,12 @@ DiagnosticsSnapshot collectDiagnostics(const QString &applicationName,
       RoControl::ProviderRegistry::evaluateHardwareCompatibility(
           &gpuMonitor, &cpuMonitor, &fanController, &powerController)
           .toJson();
+  {
+    RoControl::DriverCenter driverCenter;
+    driverCenter.attachNvidiaBackends(&detector, nullptr, &updater);
+    snapshot.driverCenter =
+        driverCenter.evaluateSnapshot(false, false, false).toJson();
+  }
   return snapshot;
 }
 
@@ -1241,6 +1249,9 @@ QJsonObject renderStatusJsonObject(const DiagnosticsSnapshot &snapshot) {
   if (!snapshot.hardwareCompatibility.isEmpty()) {
     object.insert(QStringLiteral("hardwareCompatibility"),
                   snapshot.hardwareCompatibility);
+  }
+  if (!snapshot.driverCenter.isEmpty()) {
+    object.insert(QStringLiteral("driverCenter"), snapshot.driverCenter);
   }
   return object;
 }

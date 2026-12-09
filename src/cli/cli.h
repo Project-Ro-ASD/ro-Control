@@ -100,6 +100,7 @@ struct DiagnosticsSnapshot {
   QJsonArray gpuTelemetryProviders;
   QJsonObject hybridGraphics;
   QJsonObject hardwareCompatibility;
+  QJsonObject driverCenter;
   int gpuMemoryUsagePercent = 0;
   int gpuFanSpeedPercent = 0;
   int gpuCount = 1;

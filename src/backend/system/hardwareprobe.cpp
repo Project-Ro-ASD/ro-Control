@@ -1,6 +1,7 @@
 #include "hardwareprobe.h"
 
 #include "commandrunner.h"
+#include "drivers/rpmversion.h"
 
 #include <QDateTime>
 #include <QDir>
@@ -972,6 +973,239 @@ CapabilityProbe::ToolStatus probeTool(const QString &program) {
 
 bool isToolAvailable(const QString &program) {
   return CapabilityProbe::isToolAvailable(program);
+}
+
+QJsonObject ModuleSigningInfo::toJson() const {
+  return QJsonObject{
+      {QStringLiteral("moduleName"), moduleName},
+      {QStringLiteral("verified"), verified},
+      {QStringLiteral("signed"), signedModule},
+      {QStringLiteral("signer"), signer},
+      {QStringLiteral("sigId"), sigId},
+      {QStringLiteral("status"), status},
+      {QStringLiteral("reason"), reason},
+  };
+}
+
+QJsonObject KernelCompatibilityProbe::toJson() const {
+  QJsonObject fwPkgs;
+  for (auto it = firmwarePackages.constBegin();
+       it != firmwarePackages.constEnd(); ++it) {
+    fwPkgs.insert(it.key(), it.value());
+  }
+  return QJsonObject{
+      {QStringLiteral("runningKernel"), runningKernel},
+      {QStringLiteral("installedKernelReleases"),
+       QJsonArray::fromStringList(installedKernelReleases)},
+      {QStringLiteral("newerKernelInstalled"), newerKernelInstalled},
+      {QStringLiteral("latestInstalledKernel"), latestInstalledKernel},
+      {QStringLiteral("kernelDevelPresent"), kernelDevelPresent},
+      {QStringLiteral("kernelDevelVerified"), kernelDevelVerified},
+      {QStringLiteral("kernelDevelPath"), kernelDevelPath},
+      {QStringLiteral("firmwareDirPresent"), firmwareDirPresent},
+      {QStringLiteral("firmwarePackages"), fwPkgs},
+      {QStringLiteral("rpmAvailable"), rpmAvailable},
+  };
+}
+
+ModuleSigningInfo queryModuleSigningInfo(const QString &moduleName) {
+  ModuleSigningInfo info;
+  info.moduleName = moduleName.trimmed();
+  if (info.moduleName.isEmpty()) {
+    info.status = QStringLiteral("unverified");
+    info.reason = QStringLiteral("No kernel module specified.");
+    return info;
+  }
+
+  const QString overrideState =
+      qEnvironmentVariable("RO_CONTROL_MODULE_SIGNING_OVERRIDE").trimmed();
+  if (!overrideState.isEmpty()) {
+    const QString lower = overrideState.toLower();
+    if (lower.startsWith(QStringLiteral("signed"))) {
+      info.verified = true;
+      info.signedModule = true;
+      info.status = QStringLiteral("signed");
+      const int colon = overrideState.indexOf(QLatin1Char(':'));
+      info.signer = colon > 0 ? overrideState.mid(colon + 1).trimmed()
+                              : QStringLiteral("Test Signer");
+      info.sigId = QStringLiteral("PKCS#7");
+      return info;
+    }
+    if (lower == QStringLiteral("unsigned")) {
+      info.verified = true;
+      info.signedModule = false;
+      info.status = QStringLiteral("unsigned");
+      info.reason = QStringLiteral("No kernel module signature found.");
+      return info;
+    }
+    info.verified = false;
+    info.signedModule = false;
+    info.status = QStringLiteral("unverified");
+    info.reason = QStringLiteral("Module signature could not be verified.");
+    return info;
+  }
+
+  if (!isToolAvailable(QStringLiteral("modinfo"))) {
+    info.status = QStringLiteral("unverified");
+    info.reason =
+        QStringLiteral("modinfo is unavailable; signature cannot be verified.");
+    return info;
+  }
+
+  CommandRunner runner;
+  CommandRunner::RunOptions opts;
+  opts.timeoutMs = 3000;
+  const auto res =
+      runner.run(QStringLiteral("modinfo"), {info.moduleName}, opts);
+  if (!res.success() || res.stdout.trimmed().isEmpty()) {
+    info.status = QStringLiteral("unverified");
+    info.reason =
+        QStringLiteral("modinfo could not inspect module '%1' for the running "
+                       "kernel.")
+            .arg(info.moduleName);
+    return info;
+  }
+
+  info.verified = true;
+  const QStringList lines =
+      res.stdout.split(QLatin1Char('\n'), Qt::SkipEmptyParts);
+  for (const QString &line : lines) {
+    const int colon = line.indexOf(QLatin1Char(':'));
+    if (colon <= 0) {
+      continue;
+    }
+    const QString key = line.left(colon).trimmed().toLower();
+    const QString val = line.mid(colon + 1).trimmed();
+    if (key == QStringLiteral("signer")) {
+      info.signer = val;
+    } else if (key == QStringLiteral("sig_id")) {
+      info.sigId = val;
+    }
+  }
+
+  if (!info.signer.isEmpty() || !info.sigId.isEmpty()) {
+    info.signedModule = true;
+    info.status = QStringLiteral("signed");
+  } else {
+    info.signedModule = false;
+    info.status = QStringLiteral("unsigned");
+    info.reason =
+        QStringLiteral("Module '%1' has no signer metadata in modinfo.")
+            .arg(info.moduleName);
+  }
+  return info;
+}
+
+KernelCompatibilityProbe queryKernelCompatibilityProbe(bool forceRefresh) {
+  KernelCompatibilityProbe probe;
+  const auto platform = queryPlatformInfo(forceRefresh);
+  probe.runningKernel = platform.kernelRelease;
+
+  const QString modulesDirOverride =
+      qEnvironmentVariable("RO_CONTROL_MODULES_DIR").trimmed();
+  const QString modulesRoot = modulesDirOverride.isEmpty()
+                                  ? QStringLiteral("/lib/modules")
+                                  : modulesDirOverride;
+  if (!probe.runningKernel.isEmpty()) {
+    const QString buildPath =
+        QDir(modulesRoot)
+            .filePath(probe.runningKernel + QStringLiteral("/build"));
+    probe.kernelDevelPath = buildPath;
+    probe.kernelDevelVerified = true;
+    probe.kernelDevelPresent = QFileInfo::exists(buildPath);
+  }
+
+  const QString firmwareDirOverride =
+      qEnvironmentVariable("RO_CONTROL_FIRMWARE_DIR").trimmed();
+  const QString firmwareRoot = firmwareDirOverride.isEmpty()
+                                   ? QStringLiteral("/lib/firmware")
+                                   : firmwareDirOverride;
+  probe.firmwareDirPresent = QFileInfo(firmwareRoot).isDir();
+
+  const QStringList queryPkgs = {
+      QStringLiteral("kernel-devel"),
+      QStringLiteral("linux-firmware"),
+      QStringLiteral("amd-gpu-firmware"),
+      QStringLiteral("intel-gpu-firmware"),
+  };
+  const auto rpmSnap = queryRpmPackages(queryPkgs, forceRefresh);
+  probe.rpmAvailable = rpmSnap.rpmAvailable;
+  if (rpmSnap.rpmAvailable) {
+    if (!probe.kernelDevelPresent &&
+        rpmSnap.installedPackages.contains(QStringLiteral("kernel-devel"))) {
+      // Package exists, though headers for the exact running kernel may still
+      // require a matching kernel-devel release or reboot.
+      probe.kernelDevelVerified = true;
+    }
+    for (const QString &fwPkg :
+         {QStringLiteral("linux-firmware"), QStringLiteral("amd-gpu-firmware"),
+          QStringLiteral("intel-gpu-firmware")}) {
+      if (rpmSnap.installedVersions.contains(fwPkg)) {
+        probe.firmwarePackages.insert(fwPkg,
+                                      rpmSnap.installedVersions.value(fwPkg));
+      }
+    }
+
+    // Query installed kernel-core releases to detect pending reboot after a
+    // kernel update.
+    CommandRunner runner;
+    CommandRunner::RunOptions opts;
+    opts.timeoutMs = 3000;
+    const auto res =
+        runner.run(QStringLiteral("rpm"),
+                   {QStringLiteral("-q"), QStringLiteral("--qf"),
+                    QStringLiteral("%{VERSION}-%{RELEASE}.%{ARCH}\\n"),
+                    QStringLiteral("kernel-core")},
+                   opts);
+    if (res.success()) {
+      const QStringList lines =
+          res.stdout.split(QLatin1Char('\n'), Qt::SkipEmptyParts);
+      for (const QString &line : lines) {
+        const QString rel = line.trimmed();
+        if (!rel.isEmpty() &&
+            !rel.contains(QStringLiteral("is not installed")) &&
+            !probe.installedKernelReleases.contains(rel)) {
+          probe.installedKernelReleases.append(rel);
+        }
+      }
+    }
+
+    // Compare installed kernel releases with running kernel using RPM EVR
+    // semantics (stripping trailing .<arch> before comparison).
+    auto stripArch = [](const QString &krel) -> QString {
+      const int lastDot = krel.lastIndexOf(QLatin1Char('.'));
+      if (lastDot > 0) {
+        const QString tail = krel.mid(lastDot + 1);
+        if (tail == QStringLiteral("x86_64") ||
+            tail == QStringLiteral("aarch64") ||
+            tail == QStringLiteral("arm64") ||
+            tail == QStringLiteral("ppc64le") ||
+            tail == QStringLiteral("s390x") ||
+            tail == QStringLiteral("riscv64")) {
+          return krel.left(lastDot);
+        }
+      }
+      return krel;
+    };
+
+    const QString runningEvr = stripArch(probe.runningKernel);
+    QString bestKernel;
+    QString bestEvr;
+    for (const QString &rel : probe.installedKernelReleases) {
+      const QString relEvr = stripArch(rel);
+      if (bestKernel.isEmpty() || RpmVersion::compareEvr(relEvr, bestEvr) > 0) {
+        bestKernel = rel;
+        bestEvr = relEvr;
+      }
+    }
+    probe.latestInstalledKernel = bestKernel;
+    if (!runningEvr.isEmpty() && !bestEvr.isEmpty() &&
+        RpmVersion::compareEvr(bestEvr, runningEvr) > 0) {
+      probe.newerKernelInstalled = true;
+    }
+  }
+
+  return probe;
 }
 
 HardwareCapabilities queryCapabilities(bool forceRefresh) {

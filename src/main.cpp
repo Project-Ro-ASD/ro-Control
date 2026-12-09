@@ -27,6 +27,7 @@
 #include <QMenu>
 #include <QSystemTrayIcon>
 
+#include "backend/drivers/drivercenter.h"
 #include "backend/fan/fancontroller.h"
 #include "backend/logs/logmanager.h"
 #include "backend/monitor/cpumonitor.h"
@@ -247,6 +248,8 @@ int main(int argc, char *argv[]) {
   NvidiaDetector detector;
   NvidiaInstaller installer;
   NvidiaUpdater updater;
+  RoControl::DriverCenter driverCenter;
+  driverCenter.attachNvidiaBackends(&detector, &installer, &updater);
   CpuMonitor cpuMonitor;
   GpuMonitor gpuMonitor(nullptr, false);
   RamMonitor ramMonitor;
@@ -280,12 +283,13 @@ int main(int argc, char *argv[]) {
   auto *detectionWatcher = new QFutureWatcher<NvidiaDetector::GpuInfo>(&app);
   detectionWatcher->setFuture(
       QtConcurrent::run([&detector] { return detector.detect(); }));
-  QObject::connect(detectionWatcher,
-                   &QFutureWatcher<NvidiaDetector::GpuInfo>::finished,
-                   detectionWatcher, [&detector, detectionWatcher]() {
-                     detector.setDetectionResult(detectionWatcher->result());
-                     detectionWatcher->deleteLater();
-                   });
+  QObject::connect(
+      detectionWatcher, &QFutureWatcher<NvidiaDetector::GpuInfo>::finished,
+      detectionWatcher, [&detector, &driverCenter, detectionWatcher]() {
+        detector.setDetectionResult(detectionWatcher->result());
+        driverCenter.refreshInventory(false);
+        detectionWatcher->deleteLater();
+      });
 
   QQmlApplicationEngine engine;
   LanguageManager languageManager(&app, &engine, &translator);
@@ -492,6 +496,8 @@ int main(int argc, char *argv[]) {
                            QVariant::fromValue(&installer));
   initialProperties.insert(QStringLiteral("nvidiaUpdater"),
                            QVariant::fromValue(&updater));
+  initialProperties.insert(QStringLiteral("driverCenter"),
+                           QVariant::fromValue(&driverCenter));
   initialProperties.insert(QStringLiteral("cpuMonitor"),
                            QVariant::fromValue(&cpuMonitor));
   initialProperties.insert(QStringLiteral("gpuMonitor"),

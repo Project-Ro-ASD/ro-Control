@@ -14,6 +14,7 @@ Item {
     property var nvidiaDetector: null
     property var powerController: null
     property var deviceManagement: null
+    property var driverCenter: null
 
     property var theme: fallbackTheme
     property bool darkMode: false
@@ -918,6 +919,37 @@ Item {
                         }
                     }
 
+                    Label {
+                        visible: !!(page.hardwareCompatibility && page.hardwareCompatibility.rebootRequired)
+                        Layout.fillWidth: true
+                        wrapMode: Text.WordWrap
+                        color: page.warningColor
+                        font.pixelSize: Math.round(12 * page.uiScale)
+                        font.weight: Font.DemiBold
+                        text: qsTr("Reboot required: %1")
+                            .arg(page.hardwareCompatibility.rebootReason || qsTr("Kernel or driver changes require a restart."))
+                    }
+
+                    Label {
+                        visible: !!(page.hardwareCompatibility && (page.hardwareCompatibility.secureBootState || page.hardwareCompatibility.kernelDevel || page.hardwareCompatibility.firmware))
+                        Layout.fillWidth: true
+                        wrapMode: Text.WordWrap
+                        color: page.softTextColor
+                        font.pixelSize: Math.round(11 * page.uiScale)
+                        text: {
+                            const kd = page.hardwareCompatibility.kernelDevel || {};
+                            const fw = page.hardwareCompatibility.firmware || {};
+                            const ms = page.hardwareCompatibility.moduleSigning || {};
+                            return qsTr("Secure Boot: %1  •  kernel-devel: %2  •  Firmware dir: %3  •  Module signing: %4 signed / %5 unsigned / %6 unverified")
+                                .arg(page.hardwareCompatibility.secureBootState || qsTr("unknown"))
+                                .arg(kd.verified ? (kd.present ? qsTr("present") : qsTr("missing")) : qsTr("unverified"))
+                                .arg(fw.firmwareDirPresent ? qsTr("present") : qsTr("missing"))
+                                .arg(ms.signedCount || 0)
+                                .arg(ms.unsignedCount || 0)
+                                .arg(ms.unverifiedCount || 0);
+                        }
+                    }
+
                     Repeater {
                         model: Array.from(page.hardwareCompatibility?.checks ?? [])
                         delegate: Label {
@@ -928,13 +960,29 @@ Item {
                             font.pixelSize: Math.round(12 * page.uiScale)
                             text: {
                                 const reasons = Array.from(modelData.reasons || []).join(" ");
+                                const uncertainties = Array.from(modelData.uncertainties || []).join(" ");
+                                let suffix = "";
+                                if (reasons.length > 0)
+                                    suffix += " — " + reasons;
+                                if (uncertainties.length > 0)
+                                    suffix += " (" + uncertainties + ")";
                                 return qsTr("[%1] %2: %3%4")
                                     .arg(page.compatibilityLabel(modelData.status))
                                     .arg(modelData.id)
                                     .arg(modelData.summary || "")
-                                    .arg(reasons.length > 0 ? (" — " + reasons) : "");
+                                    .arg(suffix);
                             }
                         }
+                    }
+
+                    Label {
+                        visible: Array.from(page.hardwareCompatibility?.uncertainties ?? []).length > 0
+                        Layout.fillWidth: true
+                        wrapMode: Text.WordWrap
+                        color: page.softTextColor
+                        font.pixelSize: Math.round(11 * page.uiScale)
+                        text: qsTr("Uncertainties: %1")
+                            .arg(Array.from(page.hardwareCompatibility?.uncertainties ?? []).join(" "))
                     }
                 }
             }

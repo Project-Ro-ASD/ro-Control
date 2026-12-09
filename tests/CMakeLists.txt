@@ -369,3 +369,19 @@ qt_add_executable(test_advanced_metrics test_advanced_metrics.cpp)
 ro_control_configure_test(test_advanced_metrics)
 target_link_libraries(test_advanced_metrics PRIVATE Qt6::Test ro-control-backend)
 ro_control_register_test(test_advanced_metrics)
+
+# ─── Universal Driver Center Tests (ROC-DRV-001) ────────────────────────────
+qt_add_executable(test_driver_center test_driver_center.cpp)
+ro_control_configure_test(test_driver_center)
+target_compile_definitions(test_driver_center PRIVATE
+    "RO_CONTROL_SOURCE_DIR=\"${CMAKE_SOURCE_DIR}\""
+)
+target_link_libraries(test_driver_center PRIVATE
+    Qt6::Gui
+    Qt6::Qml
+    Qt6::Quick
+    Qt6::QuickControls2
+    Qt6::Test
+    ro-control-backend
+)
+ro_control_register_test(test_driver_center)

@@ -109,6 +109,34 @@ struct HardwareCapabilities {
   QJsonObject toJson() const;
 };
 
+struct ModuleSigningInfo {
+  QString moduleName;
+  bool verified = false;
+  bool signedModule = false;
+  QString signer;
+  QString sigId;
+  QString status =
+      QStringLiteral("unverified"); // "signed", "unsigned", "unverified"
+  QString reason;
+
+  QJsonObject toJson() const;
+};
+
+struct KernelCompatibilityProbe {
+  QString runningKernel;
+  QStringList installedKernelReleases;
+  bool newerKernelInstalled = false;
+  QString latestInstalledKernel;
+  bool kernelDevelPresent = false;
+  bool kernelDevelVerified = false;
+  QString kernelDevelPath;
+  bool firmwareDirPresent = false;
+  QHash<QString, QString> firmwarePackages;
+  bool rpmAvailable = false;
+
+  QJsonObject toJson() const;
+};
+
 // Raw cached `lspci -mm` output (15s TTL, invalidated automatically when
 // resolved lspci path changes or invalidateHardwareCaches() is called).
 QString queryLspciMachineReadable(bool forceRefresh = false);
@@ -144,6 +172,12 @@ SystemPlatformInfo queryPlatformInfo(bool forceRefresh = false);
 bool isKernelModuleLoaded(const QString &moduleName);
 QString queryModuleVersion(const QString &moduleName,
                            bool forceRefresh = false);
+ModuleSigningInfo queryModuleSigningInfo(const QString &moduleName);
+
+// Read-only kernel-devel, installed kernel versions, and firmware presence
+// probe for compatibility evaluation. Never installs or mutates packages.
+KernelCompatibilityProbe
+queryKernelCompatibilityProbe(bool forceRefresh = false);
 
 // Batched RPM query with short TTL cache (5s), keyed on resolved rpm path and
 // sorted package list. Safe for mock overrides in tests.

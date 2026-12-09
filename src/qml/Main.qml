@@ -13,6 +13,7 @@ ApplicationWindow {
     required property var nvidiaDetector
     required property var nvidiaInstaller
     required property var nvidiaUpdater
+    property var driverCenter: null
     required property var cpuMonitor
     required property var gpuMonitor
     required property var ramMonitor
@@ -837,6 +838,7 @@ ApplicationWindow {
                     nvidiaDetector: root.nvidiaDetector
                     nvidiaInstaller: root.nvidiaInstaller
                     nvidiaUpdater: root.nvidiaUpdater
+                    driverCenter: root.driverCenter
                     systemInfo: root.systemInfo
                 }
 
@@ -876,6 +878,7 @@ ApplicationWindow {
                     showAdvancedInfo: root.showAdvancedInfo
                     uiScale: root.uiScale
                     deviceManagement: root.deviceManagement
+                    driverCenter: root.driverCenter
                     systemInfo: root.systemInfo
                     cpuMonitor: root.cpuMonitor
                     gpuMonitor: root.gpuMonitor

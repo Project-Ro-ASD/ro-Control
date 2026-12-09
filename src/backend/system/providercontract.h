@@ -130,6 +130,8 @@ struct HardwareCompatibilityItem {
   QString status; // "supported", "limited", "unavailable", "unknown"
   QString summary;
   QStringList reasons;
+  QStringList evidence;
+  QStringList uncertainties;
 
   QJsonObject toJson() const;
 };
@@ -140,9 +142,16 @@ struct HardwareCompatibilityReport {
   QString summary;
   QList<HardwareCompatibilityItem> checks;
   QStringList missingProviders;
+  QStringList missingComponents;
+  QStringList uncertainties;
   QJsonObject platform;
   QJsonObject roKernel;
+  QJsonObject kernelDevel;
+  QJsonObject moduleSigning;
+  QJsonObject firmware;
   QString secureBootState = QStringLiteral("unknown");
+  bool rebootRequired = false;
+  QString rebootReason;
 
   QJsonObject toJson() const;
 };

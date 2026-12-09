@@ -10,7 +10,14 @@ Item {
     required property var nvidiaDetector
     required property var nvidiaInstaller
     required property var nvidiaUpdater
+    property var driverCenter: null
     property var systemInfo: null
+
+    readonly property var universalGpus: page.driverCenter && page.driverCenter.gpus ? Array.from(page.driverCenter.gpus) : []
+    readonly property var driverNotifications: page.driverCenter && page.driverCenter.notifications ? Array.from(page.driverCenter.notifications) : []
+    readonly property var roStoreRecommendations: page.driverCenter && page.driverCenter.roStoreRecommendations ? Array.from(page.driverCenter.roStoreRecommendations) : []
+    readonly property var roStoreBoundary: page.driverCenter && page.driverCenter.roStoreBoundary ? page.driverCenter.roStoreBoundary : ({})
+    readonly property bool universalRebootRequired: !!(page.driverCenter && page.driverCenter.anyRebootRequired)
 
     property var theme: fallbackTheme
     property bool darkMode: false
@@ -681,7 +688,7 @@ Item {
             spacing: Style.RoTokens.spaceMd
 
             Rectangle {
-                visible: (page.nvidiaDetector && page.nvidiaDetector.activeDriver.indexOf("Restart Required") !== -1) || page.transactionRebootRequired
+                visible: (page.nvidiaDetector && page.nvidiaDetector.activeDriver.indexOf("Restart Required") !== -1) || page.transactionRebootRequired || page.universalRebootRequired
                 Layout.fillWidth: true
                 implicitHeight: 44
                 radius: Style.RoTokens.radiusSm
@@ -697,7 +704,9 @@ Item {
 
                     Label {
                         Layout.fillWidth: true
-                        text: qsTr("Restart required — the prepared NVIDIA driver will be active after reboot.")
+                        text: page.universalRebootRequired && page.driverCenter && page.driverCenter.rebootReason
+                              ? qsTr("Restart required — %1").arg(page.driverCenter.rebootReason)
+                              : qsTr("Restart required — the prepared NVIDIA driver will be active after reboot.")
                         color: page.textColor
                         verticalAlignment: Text.AlignVCenter
                         font.weight: Font.DemiBold
@@ -708,6 +717,264 @@ Item {
                         text: qsTr("Restart Now")
                         tone: "primary"
                         onClicked: restartPopup.open()
+                    }
+                }
+            }
+
+            // Universal Multi-Vendor GPU Driver Inventory (NVIDIA, AMD, Intel)
+            Rectangle {
+                id: universalDriverCenterCard
+                objectName: "universalDriverCenterCard"
+                visible: page.universalGpus.length > 0
+                Layout.fillWidth: true
+                implicitHeight: universalCol.implicitHeight + Math.round(28 * page.uiScale)
+                radius: Style.RoTokens.radiusMd
+                color: page.cardColor
+                border.width: 1
+                border.color: page.borderColor
+
+                ColumnLayout {
+                    id: universalCol
+                    anchors.fill: parent
+                    anchors.margins: Math.round(14 * page.uiScale)
+                    spacing: Math.round(10 * page.uiScale)
+
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: Style.RoTokens.spaceSm
+
+                        Label {
+                            Layout.fillWidth: true
+                            text: qsTr("Universal Driver Center (%1 GPU)").arg(page.universalGpus.length)
+                            color: page.textColor
+                            font.pixelSize: Math.round(15 * page.uiScale)
+                            font.weight: Font.Bold
+                        }
+
+                        ModernMiniButton {
+                            objectName: "universalRefreshButton"
+                            text: qsTr("Refresh")
+                            enabled: !!(page.driverCenter && !page.driverCenter.busy)
+                            onClicked: if (page.driverCenter) page.driverCenter.refreshInventory(true)
+                        }
+
+                        ModernMiniButton {
+                            objectName: "universalCheckUpdatesButton"
+                            text: page.driverCenter && page.driverCenter.busy ? qsTr("Checking...") : qsTr("Check Updates")
+                            tone: "primary"
+                            enabled: !!(page.driverCenter && !page.driverCenter.busy)
+                            onClicked: if (page.driverCenter) page.driverCenter.checkForUpdates(false)
+                        }
+                    }
+
+                    Repeater {
+                        model: page.universalGpus
+                        delegate: Rectangle {
+                            required property var modelData
+                            objectName: "universalGpuCard"
+                            Layout.fillWidth: true
+                            implicitHeight: gpuCardCol.implicitHeight + Math.round(20 * page.uiScale)
+                            radius: Style.RoTokens.radiusSm
+                            color: page.bgColor
+                            border.width: 1
+                            border.color: page.borderColor
+
+                            ColumnLayout {
+                                id: gpuCardCol
+                                anchors.fill: parent
+                                anchors.margins: Math.round(10 * page.uiScale)
+                                spacing: Math.round(6 * page.uiScale)
+
+                                RowLayout {
+                                    Layout.fillWidth: true
+                                    spacing: Style.RoTokens.spaceSm
+
+                                    Label {
+                                        Layout.fillWidth: true
+                                        text: qsTr("%1 • %2 (%3)")
+                                            .arg(modelData.vendor || qsTr("Unknown"))
+                                            .arg(modelData.model || modelData.hardwareId || qsTr("GPU"))
+                                            .arg(modelData.gpuClass || qsTr("unknown"))
+                                        color: page.textColor
+                                        font.pixelSize: Math.round(13 * page.uiScale)
+                                        font.weight: Font.DemiBold
+                                        wrapMode: Text.WordWrap
+                                    }
+
+                                    Label {
+                                        text: (modelData.providerStatus || qsTr("unknown")).toUpperCase()
+                                        color: modelData.providerStatus === "ready" ? theme.success
+                                             : modelData.providerStatus === "degraded" ? theme.warning
+                                             : page.softTextColor
+                                        font.pixelSize: Math.round(11 * page.uiScale)
+                                        font.weight: Font.Bold
+                                    }
+                                }
+
+                                Label {
+                                    Layout.fillWidth: true
+                                    wrapMode: Text.WordWrap
+                                    color: page.softTextColor
+                                    font.pixelSize: Math.round(11 * page.uiScale)
+                                    text: qsTr("Hardware ID: %1  •  Kernel driver: %2 (%3)  •  Driver: %4  •  Stack: %5")
+                                        .arg(modelData.hardwareId || qsTr("Unavailable"))
+                                        .arg(modelData.kernelDriver || qsTr("None"))
+                                        .arg(modelData.kernelModuleLoaded ? qsTr("loaded") : qsTr("not loaded"))
+                                        .arg(modelData.driverVersion || qsTr("Unverified"))
+                                        .arg(modelData.graphicsStackVersion || qsTr("Unverified"))
+                                }
+
+                                Label {
+                                    Layout.fillWidth: true
+                                    wrapMode: Text.WordWrap
+                                    color: page.softTextColor
+                                    font.pixelSize: Math.round(11 * page.uiScale)
+                                    text: qsTr("Firmware: %1%2  •  Compatibility: kernel %3 / distro %4  •  Updates: %5")
+                                        .arg(modelData.firmwareStatus || qsTr("unknown"))
+                                        .arg(modelData.firmwareDetails ? (" (" + modelData.firmwareDetails + ")") : "")
+                                        .arg(modelData.kernelCompatibility || qsTr("unknown"))
+                                        .arg(modelData.distroCompatibility || qsTr("unknown"))
+                                        .arg(modelData.updateStatus || qsTr("unverified"))
+                                }
+
+                                Label {
+                                    visible: Array.from(modelData.missingComponents || []).length > 0
+                                    Layout.fillWidth: true
+                                    wrapMode: Text.WordWrap
+                                    color: theme.warning
+                                    font.pixelSize: Math.round(11 * page.uiScale)
+                                    font.weight: Font.Medium
+                                    text: qsTr("Missing components: %1")
+                                        .arg(Array.from(modelData.missingComponents || []).join(", "))
+                                }
+
+                                Label {
+                                    visible: Array.from(modelData.compatibilityReasons || []).length > 0
+                                    Layout.fillWidth: true
+                                    wrapMode: Text.WordWrap
+                                    color: page.softTextColor
+                                    font.pixelSize: Math.round(11 * page.uiScale)
+                                    text: qsTr("Compatibility notes: %1")
+                                        .arg(Array.from(modelData.compatibilityReasons || []).join(" "))
+                                }
+
+                                Label {
+                                    visible: Array.from(modelData.notes || []).length > 0
+                                    Layout.fillWidth: true
+                                    wrapMode: Text.WordWrap
+                                    color: page.softTextColor
+                                    font.pixelSize: Math.round(11 * page.uiScale)
+                                    text: Array.from(modelData.notes || []).join(" ")
+                                }
+
+                                Flow {
+                                    Layout.fillWidth: true
+                                    spacing: Style.RoTokens.spaceXs
+
+                                    Repeater {
+                                        model: Array.from(modelData.supportedActions || [])
+                                        delegate: Rectangle {
+                                            required property var modelData
+                                            implicitHeight: actionRow.implicitHeight + 8
+                                            implicitWidth: Math.min(gpuCardCol.width, actionRow.implicitWidth + 14)
+                                            radius: Style.RoTokens.radiusXs
+                                            color: modelData.supported ? page.infoBg : page.cardColor
+                                            border.width: 1
+                                            border.color: modelData.supported ? page.accentColor : page.borderColor
+                                            opacity: modelData.supported ? 1.0 : 0.72
+
+                                            RowLayout {
+                                                id: actionRow
+                                                anchors.centerIn: parent
+                                                spacing: 4
+
+                                                Label {
+                                                    text: modelData.supported
+                                                          ? modelData.label
+                                                          : qsTr("%1 (Unsupported: %2)")
+                                                                .arg(modelData.label)
+                                                                .arg(modelData.unsupportedReason || qsTr("Not available"))
+                                                    color: modelData.supported ? page.textColor : page.softTextColor
+                                                    font.pixelSize: Math.round(10 * page.uiScale)
+                                                    font.weight: modelData.supported ? Font.DemiBold : Font.Normal
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Driver Updates & RO Store Readiness Card
+            Rectangle {
+                id: driverUpdatesAndRoStoreCard
+                objectName: "driverUpdatesAndRoStoreCard"
+                visible: !!page.driverCenter && (page.driverNotifications.length > 0 || page.roStoreRecommendations.length > 0 || (page.driverCenter.updateCheckState && page.driverCenter.updateCheckState !== "idle"))
+                Layout.fillWidth: true
+                implicitHeight: updatesCol.implicitHeight + Math.round(24 * page.uiScale)
+                radius: Style.RoTokens.radiusMd
+                color: page.cardColor
+                border.width: 1
+                border.color: page.borderColor
+
+                ColumnLayout {
+                    id: updatesCol
+                    anchors.fill: parent
+                    anchors.margins: Math.round(14 * page.uiScale)
+                    spacing: Math.round(8 * page.uiScale)
+
+                    RowLayout {
+                        Layout.fillWidth: true
+                        Label {
+                            Layout.fillWidth: true
+                            text: qsTr("Driver Updates & Package Guidance")
+                            color: page.textColor
+                            font.pixelSize: Math.round(14 * page.uiScale)
+                            font.weight: Font.Bold
+                        }
+                        Label {
+                            visible: !!(page.driverCenter && page.driverCenter.lastUpdateCheckDisplay)
+                            text: qsTr("Checked: %1 (%2)")
+                                .arg(page.driverCenter ? page.driverCenter.lastUpdateCheckDisplay : "")
+                                .arg(page.driverCenter ? page.driverCenter.updateCheckSource : "")
+                            color: page.softTextColor
+                            font.pixelSize: Math.round(11 * page.uiScale)
+                        }
+                    }
+
+                    Label {
+                        visible: !!(page.driverCenter && page.driverCenter.updateCheckError)
+                        Layout.fillWidth: true
+                        wrapMode: Text.WordWrap
+                        color: theme.warning
+                        font.pixelSize: Math.round(11 * page.uiScale)
+                        text: page.driverCenter ? page.driverCenter.updateCheckError : ""
+                    }
+
+                    Repeater {
+                        model: page.driverNotifications
+                        delegate: Label {
+                            required property var modelData
+                            Layout.fillWidth: true
+                            wrapMode: Text.WordWrap
+                            color: modelData.status === "missing_package" ? theme.warning : page.textColor
+                            font.pixelSize: Math.round(12 * page.uiScale)
+                            text: qsTr("• %1 — %2").arg(modelData.summary || "").arg(modelData.guidance || "")
+                        }
+                    }
+
+                    Label {
+                        visible: !!(page.roStoreBoundary && page.roStoreBoundary.reason)
+                        Layout.fillWidth: true
+                        wrapMode: Text.WordWrap
+                        color: page.softTextColor
+                        font.pixelSize: Math.round(11 * page.uiScale)
+                        text: qsTr("RO Store handoff (%1): %2")
+                            .arg(page.roStoreBoundary.status || qsTr("not_integrated"))
+                            .arg(page.roStoreBoundary.reason || "")
                     }
                 }
             }

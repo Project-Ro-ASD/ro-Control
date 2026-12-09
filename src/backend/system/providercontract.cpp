@@ -246,6 +246,9 @@ QJsonObject HardwareCompatibilityItem::toJson() const {
   obj.insert(QStringLiteral("status"), status);
   obj.insert(QStringLiteral("summary"), summary);
   obj.insert(QStringLiteral("reasons"), QJsonArray::fromStringList(reasons));
+  obj.insert(QStringLiteral("evidence"), QJsonArray::fromStringList(evidence));
+  obj.insert(QStringLiteral("uncertainties"),
+             QJsonArray::fromStringList(uncertainties));
   return obj;
 }
 
@@ -261,9 +264,18 @@ QJsonObject HardwareCompatibilityReport::toJson() const {
   obj.insert(QStringLiteral("checks"), checkArr);
   obj.insert(QStringLiteral("missingProviders"),
              QJsonArray::fromStringList(missingProviders));
+  obj.insert(QStringLiteral("missingComponents"),
+             QJsonArray::fromStringList(missingComponents));
+  obj.insert(QStringLiteral("uncertainties"),
+             QJsonArray::fromStringList(uncertainties));
   obj.insert(QStringLiteral("platform"), platform);
   obj.insert(QStringLiteral("roKernel"), roKernel);
+  obj.insert(QStringLiteral("kernelDevel"), kernelDevel);
+  obj.insert(QStringLiteral("moduleSigning"), moduleSigning);
+  obj.insert(QStringLiteral("firmware"), firmware);
   obj.insert(QStringLiteral("secureBootState"), secureBootState);
+  obj.insert(QStringLiteral("rebootRequired"), rebootRequired);
+  obj.insert(QStringLiteral("rebootReason"), rebootReason);
   return obj;
 }
 
@@ -774,13 +786,55 @@ evaluateHardwareCompatibility(const GpuMonitor *gpu, const CpuMonitor *cpu,
   const auto platform = HardwareProbe::queryPlatformInfo();
   const auto gpus = describeAllGpuProviders(gpu);
   const auto hybrid = analyzeHybridGraphics(gpu);
+  const auto kernelProbe = HardwareProbe::queryKernelCompatibilityProbe();
   report.platform = platform.toJson();
   report.secureBootState = HardwareProbe::querySecureBootState();
+
+  bool hasNvidiaGpu = false;
+  bool hasAmdGpu = false;
+  bool hasIntelGpu = false;
+  bool usesOutOfTreeNvidia = false;
+  for (const auto &g : gpus) {
+    if (g.vendor == QStringLiteral("NVIDIA") ||
+        g.vendorId == QStringLiteral("0x10de")) {
+      hasNvidiaGpu = true;
+      if (g.driver == QStringLiteral("nvidia") ||
+          g.kernelModule == QStringLiteral("nvidia")) {
+        usesOutOfTreeNvidia = true;
+      }
+    } else if (g.vendor == QStringLiteral("AMD") ||
+               g.vendorId == QStringLiteral("0x1002")) {
+      hasAmdGpu = true;
+    } else if (g.vendor == QStringLiteral("Intel") ||
+               g.vendorId == QStringLiteral("0x8086")) {
+      hasIntelGpu = true;
+    }
+  }
 
   QJsonObject roKernelObj;
   roKernelObj.insert(QStringLiteral("isRoKernel"), platform.isRoKernel);
   roKernelObj.insert(QStringLiteral("kernelRelease"), platform.kernelRelease);
+  roKernelObj.insert(
+      QStringLiteral("installedKernelReleases"),
+      QJsonArray::fromStringList(kernelProbe.installedKernelReleases));
+  roKernelObj.insert(QStringLiteral("latestInstalledKernel"),
+                     kernelProbe.latestInstalledKernel);
+  roKernelObj.insert(QStringLiteral("newerKernelInstalled"),
+                     kernelProbe.newerKernelInstalled);
   report.roKernel = roKernelObj;
+
+  report.kernelDevel = QJsonObject{
+      {QStringLiteral("present"), kernelProbe.kernelDevelPresent},
+      {QStringLiteral("verified"), kernelProbe.kernelDevelVerified},
+      {QStringLiteral("path"), kernelProbe.kernelDevelPath},
+      {QStringLiteral("requiredForOutOfTree"),
+       hasNvidiaGpu || usesOutOfTreeNvidia},
+  };
+
+  // Explicit platform-level uncertainty: no external kernel compatibility DB.
+  report.uncertainties.append(QStringLiteral(
+      "No kernel compatibility database is bundled; compatibility is assessed "
+      "from live system state rather than a definitive hardware matrix."));
 
   // 1. GPU & driver match
   {
@@ -1032,6 +1086,237 @@ evaluateHardwareCompatibility(const GpuMonitor *gpu, const CpuMonitor *cpu,
     } else {
       item.status = QStringLiteral("unknown");
       item.summary = QStringLiteral("Graphics topology could not be verified.");
+    }
+    report.checks.append(item);
+  }
+
+  // 8. Kernel-devel & out-of-tree module build readiness
+  {
+    HardwareCompatibilityItem item;
+    item.id = QStringLiteral("kernel_devel");
+    item.category = QStringLiteral("kernel");
+    const bool required = hasNvidiaGpu || usesOutOfTreeNvidia;
+    if (!kernelProbe.kernelDevelVerified) {
+      item.status = QStringLiteral("unknown");
+      item.summary = QStringLiteral(
+          "Kernel headers (kernel-devel) availability could not be verified.");
+      item.uncertainties.append(QStringLiteral(
+          "Running kernel release or /lib/modules path was unavailable."));
+    } else if (kernelProbe.kernelDevelPresent) {
+      item.status = QStringLiteral("supported");
+      item.summary = QStringLiteral(
+          "Matching kernel-devel headers are present for the running kernel.");
+      item.evidence.append(QStringLiteral("Headers path exists: %1")
+                               .arg(kernelProbe.kernelDevelPath));
+    } else if (required) {
+      item.status = QStringLiteral("limited");
+      item.summary = QStringLiteral("Matching kernel-devel headers are missing "
+                                    "for out-of-tree NVIDIA modules.");
+      item.reasons.append(QStringLiteral("akmod-nvidia requires matching "
+                                         "kernel-devel headers (%1) to build "
+                                         "kernel modules after kernel updates.")
+                              .arg(kernelProbe.runningKernel));
+      report.missingComponents.append(QStringLiteral("kernel-devel"));
+    } else {
+      item.status = QStringLiteral("supported");
+      item.summary = QStringLiteral(
+          "In-tree GPU drivers do not require kernel-devel headers.");
+      item.evidence.append(
+          QStringLiteral("No out-of-tree GPU kernel driver detected; "
+                         "kernel-devel is optional."));
+    }
+    report.checks.append(item);
+  }
+
+  // 9. Kernel module signing verification (best-effort, never fabricated)
+  {
+    HardwareCompatibilityItem item;
+    item.id = QStringLiteral("module_signing");
+    item.category = QStringLiteral("security");
+    QJsonArray modulesArr;
+    QSet<QString> inspected;
+    int signedCount = 0;
+    int unsignedCount = 0;
+    int unverifiedCount = 0;
+
+    for (const auto &g : gpus) {
+      const QString mod = !g.kernelModule.isEmpty() ? g.kernelModule : g.driver;
+      if (mod.isEmpty() || inspected.contains(mod)) {
+        continue;
+      }
+      inspected.insert(mod);
+      const auto sig = HardwareProbe::queryModuleSigningInfo(mod);
+      modulesArr.append(sig.toJson());
+      if (sig.status == QStringLiteral("signed")) {
+        ++signedCount;
+        item.evidence.append(
+            QStringLiteral("Module '%1' signed by: %2")
+                .arg(mod, sig.signer.isEmpty() ? sig.sigId : sig.signer));
+      } else if (sig.status == QStringLiteral("unsigned")) {
+        ++unsignedCount;
+        item.reasons.append(
+            QStringLiteral("Module '%1' has no signature metadata.").arg(mod));
+      } else {
+        ++unverifiedCount;
+        item.uncertainties.append(sig.reason);
+      }
+    }
+
+    report.moduleSigning = QJsonObject{
+        {QStringLiteral("modules"), modulesArr},
+        {QStringLiteral("signedCount"), signedCount},
+        {QStringLiteral("unsignedCount"), unsignedCount},
+        {QStringLiteral("unverifiedCount"), unverifiedCount},
+    };
+
+    if (inspected.isEmpty()) {
+      item.status = QStringLiteral("unknown");
+      item.summary = QStringLiteral("No GPU kernel modules to verify signing.");
+      item.uncertainties.append(
+          QStringLiteral("No active GPU kernel module was identified."));
+    } else if (unsignedCount > 0 &&
+               report.secureBootState == QStringLiteral("enabled")) {
+      item.status = QStringLiteral("limited");
+      item.summary = QStringLiteral(
+          "Unsigned GPU module(s) detected while Secure Boot is enabled.");
+      item.reasons.append(QStringLiteral(
+          "Secure Boot requires MOK or distribution-signed kernel modules."));
+    } else if (unverifiedCount > 0 && signedCount == 0 && unsignedCount == 0) {
+      item.status = QStringLiteral("unknown");
+      item.summary =
+          QStringLiteral("Kernel module signing status could not be verified.");
+      report.uncertainties.append(QStringLiteral(
+          "GPU kernel module signing could not be verified on this host."));
+    } else if (unsignedCount > 0) {
+      item.status = QStringLiteral("supported");
+      item.summary = QStringLiteral("%1 signed, %2 unsigned GPU kernel "
+                                    "module(s) (Secure Boot not blocking).")
+                         .arg(signedCount)
+                         .arg(unsignedCount);
+    } else {
+      item.status = QStringLiteral("supported");
+      item.summary =
+          QStringLiteral("Verified signed GPU kernel module(s) (%1).")
+              .arg(signedCount);
+    }
+    report.checks.append(item);
+  }
+
+  // 10. Firmware & graphics stack presence (read-only; never initiates updates)
+  {
+    HardwareCompatibilityItem item;
+    item.id = QStringLiteral("firmware_components");
+    item.category = QStringLiteral("firmware");
+    QStringList presentPkgs;
+    QStringList missingPkgs;
+    const bool hasGenericFw =
+        kernelProbe.firmwarePackages.contains(QStringLiteral("linux-firmware"));
+    if (hasGenericFw) {
+      presentPkgs.append(QStringLiteral("linux-firmware"));
+    }
+    if (hasAmdGpu) {
+      if (kernelProbe.firmwarePackages.contains(
+              QStringLiteral("amd-gpu-firmware"))) {
+        presentPkgs.append(QStringLiteral("amd-gpu-firmware"));
+      } else if (!hasGenericFw && kernelProbe.rpmAvailable) {
+        missingPkgs.append(QStringLiteral("amd-gpu-firmware"));
+      }
+    }
+    if (hasIntelGpu) {
+      if (kernelProbe.firmwarePackages.contains(
+              QStringLiteral("intel-gpu-firmware"))) {
+        presentPkgs.append(QStringLiteral("intel-gpu-firmware"));
+      } else if (!hasGenericFw && kernelProbe.rpmAvailable) {
+        missingPkgs.append(QStringLiteral("intel-gpu-firmware"));
+      }
+    }
+
+    report.firmware = QJsonObject{
+        {QStringLiteral("firmwareDirPresent"), kernelProbe.firmwareDirPresent},
+        {QStringLiteral("installedPackages"),
+         QJsonArray::fromStringList(presentPkgs)},
+        {QStringLiteral("missingPackages"),
+         QJsonArray::fromStringList(missingPkgs)},
+        {QStringLiteral("autoUpdateSupported"), false},
+    };
+
+    if (!kernelProbe.firmwareDirPresent) {
+      item.status = QStringLiteral("limited");
+      item.summary = QStringLiteral(
+          "System firmware directory (/lib/firmware) not found.");
+      item.reasons.append(
+          QStringLiteral("GPU microcode and display firmware loading may fail "
+                         "without /lib/firmware."));
+    } else if (!missingPkgs.isEmpty()) {
+      item.status = QStringLiteral("limited");
+      item.summary = QStringLiteral("Missing GPU firmware package(s): %1.")
+                         .arg(missingPkgs.join(QStringLiteral(", ")));
+      for (const QString &pkg : missingPkgs) {
+        report.missingComponents.append(pkg);
+        item.reasons.append(
+            QStringLiteral("Package '%1' is not installed.").arg(pkg));
+      }
+    } else if (!kernelProbe.rpmAvailable) {
+      item.status = QStringLiteral("unknown");
+      item.summary =
+          QStringLiteral("Firmware directory exists, but RPM firmware package "
+                         "state could not be verified.");
+      item.evidence.append(
+          QStringLiteral("/lib/firmware directory is present."));
+      item.uncertainties.append(QStringLiteral(
+          "rpm is unavailable; firmware package versions are unverified."));
+    } else {
+      item.status = QStringLiteral("supported");
+      item.summary =
+          QStringLiteral("GPU firmware packages and directory are present.");
+      for (const QString &pkg : presentPkgs) {
+        item.evidence.append(
+            QStringLiteral("Installed firmware package: %1 (%2)")
+                .arg(pkg, kernelProbe.firmwarePackages.value(pkg)));
+      }
+    }
+    report.checks.append(item);
+  }
+
+  // 11. Post-kernel-update driver compatibility & reboot requirement
+  {
+    HardwareCompatibilityItem item;
+    item.id = QStringLiteral("post_kernel_update");
+    item.category = QStringLiteral("kernel");
+    if (kernelProbe.newerKernelInstalled) {
+      item.status = QStringLiteral("limited");
+      item.summary = QStringLiteral("A newer kernel (%1) is installed; reboot "
+                                    "required for full driver alignment.")
+                         .arg(kernelProbe.latestInstalledKernel);
+      item.reasons.append(
+          QStringLiteral("Running kernel is %1 while %2 is installed.")
+              .arg(kernelProbe.runningKernel,
+                   kernelProbe.latestInstalledKernel));
+      item.evidence.append(
+          QStringLiteral("RPM kernel-core reports newer release %1.")
+              .arg(kernelProbe.latestInstalledKernel));
+      report.rebootRequired = true;
+      report.rebootReason =
+          QStringLiteral(
+              "System is running kernel %1, but newer kernel %2 is installed.")
+              .arg(kernelProbe.runningKernel,
+                   kernelProbe.latestInstalledKernel);
+    } else if (kernelProbe.installedKernelReleases.isEmpty()) {
+      item.status = QStringLiteral("unknown");
+      item.summary = QStringLiteral("Installed kernel packages could not be "
+                                    "compared against the running kernel.");
+      item.uncertainties.append(
+          QStringLiteral("Post-kernel-update alignment could not be verified "
+                         "without kernel-core RPM metadata."));
+    } else {
+      item.status = QStringLiteral("supported");
+      item.summary = QStringLiteral("Running kernel (%1) matches the latest "
+                                    "installed kernel package.")
+                         .arg(kernelProbe.runningKernel);
+      item.evidence.append(
+          QStringLiteral(
+              "Running kernel matches latest installed kernel-core (%1).")
+              .arg(kernelProbe.latestInstalledKernel));
     }
     report.checks.append(item);
   }
