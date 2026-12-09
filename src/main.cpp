@@ -287,11 +287,10 @@ int main(int argc, char *argv[]) {
       [&]() { healthGuard.updateCpuTemperature(cpuMonitor.temperatureC()); });
 
   auto *detectionWatcher = new QFutureWatcher<NvidiaDetector::GpuInfo>(&app);
-  detectionWatcher->setFuture(
-      QtConcurrent::run([] {
-        NvidiaDetector startupDetector;
-        return startupDetector.detect();
-      }));
+  detectionWatcher->setFuture(QtConcurrent::run([] {
+    NvidiaDetector startupDetector;
+    return startupDetector.detect();
+  }));
   QObject::connect(
       detectionWatcher, &QFutureWatcher<NvidiaDetector::GpuInfo>::finished,
       detectionWatcher, [&detector, &driverCenter, detectionWatcher]() {
@@ -545,6 +544,8 @@ int main(int argc, char *argv[]) {
                            QVariant::fromValue(&uiPreferencesManager));
   initialProperties.insert(QStringLiteral("deviceManagement"),
                            QVariant::fromValue(&deviceManagement));
+  initialProperties.insert(QStringLiteral("controlClient"),
+                           QVariant::fromValue(&controlClient));
   engine.setInitialProperties(initialProperties);
 
   QObject::connect(
@@ -558,20 +559,25 @@ int main(int argc, char *argv[]) {
     if (auto *window = qobject_cast<QQuickWindow *>(rootObjects.first())) {
       guiInstance.setWindow(window);
 
-      // Page-aware, preference-respecting telemetry scheduling:
-      // - CPU/GPU stay active for HealthGuard and tray tooltip (throttled when
-      //   hidden to tray; daemon keeps full thermal cadence independently).
-      // - RAM/Disk/Network/Process monitors pause when hidden or on tabs that
-      //   do not display them, and resume immediately when their tab opens.
-      const auto visibleTab = [window] {
-        return window->isVisible() && window->visibility() != QWindow::Minimized
-                   ? window->property("activeTabIndex").toInt()
-                   : -1;
+      // Optional sources only run on visible pages that consume them. Core
+      // sources also serve HealthGuard and the tray. Daemon sampling is
+      // separate.
+      const auto visiblePage = [window] {
+        return window->property("visiblePageId").toString();
       };
-      auto syncMonitorScheduling = [&, window,
-                                    visibleTab](bool initialStagger) {
-        const bool visible = visibleTab() >= 0;
-        const int tab = window->property("activeTabIndex").toInt();
+      const auto usesRam = [](const QString &page) {
+        return page == "overview" || page == "telemetry" || page == "hardware";
+      };
+      const auto usesDiskNet = [](const QString &page) {
+        return page == "overview" || page == "telemetry" || page == "monitor";
+      };
+      const auto usesProcesses = [](const QString &page) {
+        return page == "overview" || page == "monitor";
+      };
+      auto syncMonitorScheduling = [&, window, visiblePage, usesRam,
+                                    usesDiskNet,
+                                    usesProcesses](bool initialStagger) {
+        const QString page = visiblePage();
         const int userMonitorMs = uiPreferencesManager.monitorRefreshInterval();
         const int userProcessMs = uiPreferencesManager.processRefreshInterval();
 
@@ -579,19 +585,18 @@ int main(int argc, char *argv[]) {
             window->isVisible() ? userMonitorMs : std::max(5000, userMonitorMs);
         cpuMonitor.setUpdateInterval(coreMs);
         gpuMonitor.setUpdateInterval(coreMs);
-
-        const bool needRam = visible && (tab == 0 || tab == 2 || tab == 4);
-        cpuMonitor.setAdvancedSamplingEnabled(visible &&
-                                              (tab == 0 || tab == 2));
-        const bool needDiskNet = visible && (tab == 0 || tab == 2 || tab == 5);
-        gpuMonitor.setProcessSamplingEnabled(visible && tab == 2);
-        const bool needProcess = visible && (tab == 0 || tab == 5);
+        const bool needRam = usesRam(page);
+        cpuMonitor.setAdvancedSamplingEnabled(page == "overview" ||
+                                              page == "telemetry");
+        const bool needDiskNet = usesDiskNet(page);
+        gpuMonitor.setProcessSamplingEnabled(page == "telemetry");
+        const bool needProcess = usesProcesses(page);
 
         ramMonitor.setUpdateInterval(userMonitorMs);
         diskMonitor.setUpdateInterval(std::max(2000, userMonitorMs));
         networkMonitor.setUpdateInterval(std::max(2000, userMonitorMs));
         processMonitor.setUpdateInterval(
-            tab == 5 ? userProcessMs : std::max(3000, userProcessMs));
+            page == "monitor" ? userProcessMs : std::max(3000, userProcessMs));
 
         if (initialStagger) {
           cpuMonitor.stop();
@@ -602,27 +607,22 @@ int main(int argc, char *argv[]) {
           networkMonitor.stop();
           QTimer::singleShot(0, &gpuMonitor, &GpuMonitor::start);
           QTimer::singleShot(333, &cpuMonitor, &CpuMonitor::start);
-          QTimer::singleShot(111, window, [&, visibleTab] {
-            const int currentTab = visibleTab();
-            if ((currentTab == 0 || currentTab == 5) &&
-                !processMonitor.running()) {
+          QTimer::singleShot(111, window, [&, visiblePage, usesProcesses] {
+            if (usesProcesses(visiblePage()) && !processMonitor.running()) {
               processMonitor.start();
               processMonitor.refreshAsync();
             }
           });
-          QTimer::singleShot(444, window, [&, visibleTab] {
-            const int currentTab = visibleTab();
-            if (currentTab == 0 || currentTab == 2 || currentTab == 5)
+          QTimer::singleShot(444, window, [&, visiblePage, usesDiskNet] {
+            if (usesDiskNet(visiblePage()))
               diskMonitor.start();
           });
-          QTimer::singleShot(666, window, [&, visibleTab] {
-            const int currentTab = visibleTab();
-            if (currentTab == 0 || currentTab == 2 || currentTab == 4)
+          QTimer::singleShot(666, window, [&, visiblePage, usesRam] {
+            if (usesRam(visiblePage()))
               ramMonitor.start();
           });
-          QTimer::singleShot(999, window, [&, visibleTab] {
-            const int currentTab = visibleTab();
-            if (currentTab == 0 || currentTab == 2 || currentTab == 5)
+          QTimer::singleShot(999, window, [&, visiblePage, usesDiskNet] {
+            if (usesDiskNet(visiblePage()))
               networkMonitor.start();
           });
           return;
@@ -661,15 +661,11 @@ int main(int argc, char *argv[]) {
         }
       };
 
-      QObject::connect(window, &QQuickWindow::visibilityChanged, window,
-                       [syncMonitorScheduling](QWindow::Visibility) {
-                         syncMonitorScheduling(false);
-                       });
-      auto *tabSyncAction = new QAction(window);
+      auto *pageSyncAction = new QAction(window);
       QObject::connect(
-          tabSyncAction, &QAction::triggered, window,
+          pageSyncAction, &QAction::triggered, window,
           [syncMonitorScheduling]() { syncMonitorScheduling(false); });
-      QObject::connect(window, SIGNAL(activeTabIndexChanged()), tabSyncAction,
+      QObject::connect(window, SIGNAL(visiblePageIdChanged()), pageSyncAction,
                        SLOT(trigger()));
       QObject::connect(
           &uiPreferencesManager,

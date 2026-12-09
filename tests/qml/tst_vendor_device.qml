@@ -201,6 +201,8 @@ TestCase {
         property bool loadingOlder: false
         property bool hasMore: false
         property bool cursorInvalidated: false
+        property string lastService: ""
+        function openForService(serviceId) { lastService = serviceId; }
     }
 
     Component {
@@ -233,29 +235,78 @@ TestCase {
         mockOemCenter.vendorTabTitle = "ASUS Republic of Gamers – Advanced Device Center";
         const window = createTemporaryObject(mainWindowComponent, null);
         verify(window);
-        const navigation = findChild(window, "navigationTabs");
-        const aiTab = findChild(window, "aiRuntimeTab");
-        const vendorTab = findChild(window, "vendorDeviceTab");
-        verify(navigation && aiTab && vendorTab);
-        verify(navigation.contentItem.clip);
-        verify(navigation.width < window.width);
-        tryVerify(() => navigation.contentItem.contentWidth > navigation.width);
+        const sidebar = findChild(window, "navigationSidebar");
+        const vendor = sidebar?.entryFor("oem");
+        const overview = findChild(window, "overviewPage");
+        const history = findChild(window, "sharedTelemetryHistory");
+        verify(sidebar, "sidebar");
+        verify(vendor, "OEM entry");
+        verify(overview, "Overview");
+        verify(history, "shared history");
+        compare(vendor.title, mockOemCenter.vendorTabTitle);
 
-        for (let pass = 0; pass < 2; ++pass) {
-            for (let index = 0; index <= window.tabVendor; ++index) {
-                navigation.currentIndex = index;
-                compare(window.activeTabIndex, index);
-            }
-            compare(navigation.currentItem, vendorTab);
-            tryVerify(() => navigation.contentItem.contentX > 0);
-            mockOemCenter.showVendorTab = false;
-            compare(window.activeTabIndex, window.tabOverview);
-            verify(!vendorTab.enabled);
-            navigation.currentIndex = window.tabAi;
-            compare(navigation.currentItem, aiTab);
-            verify(findChild(window, "aiRuntimePage").active);
-            mockOemCenter.showVendorTab = true;
+        const pages = ["overview", "hardware", "monitor", "telemetry", "drivers",
+                       "cooling", "power", "oem", "local-ai", "services", "logs",
+                       "ecosystem", "settings"];
+        for (const pageId of pages) {
+            const entry = sidebar.entryFor(pageId);
+            verify(entry && entry.visible && entry.enabled);
+            entry.clicked();
+            compare(window.activePageId, pageId);
+            verify(entry.selected);
+            compare(history.active, pageId === "overview" || pageId === "telemetry");
         }
+        window.navigate("oem");
+        mockOemCenter.showVendorTab = false;
+        compare(window.activePageId, "overview");
+        tryVerify(() => !vendor.visible);
+        window.navigate("oem");
+        compare(window.activePageId, "overview");
+        mockOemCenter.showVendorTab = true;
+        compare(window.activePageId, "overview");
+        tryVerify(() => vendor.visible);
+
+        window.navigate("local-ai");
+        verify(findChild(window, "aiRuntimePage").active);
+        window.navigate("invalid");
+        verify(overview.visible);
+        findChild(window, "overviewCpuCard").clicked();
+        compare(window.activePageId, "telemetry");
+        window.navigate("overview");
+        findChild(window, "overviewOpenProcessesButton").clicked();
+        compare(window.activePageId, "monitor");
+        window.navigate("overview");
+        findChild(window, "overviewOpenAllServicesButton").clicked();
+        compare(window.activePageId, "services");
+        findChild(window, "servicesPage").openLogsRequested("fixture.service");
+        compare(emptyLogs.lastService, "fixture.service");
+        compare(window.activePageId, "logs");
+
+        const toggle = findChild(window, "sidebarToggle");
+        window.width = 1440;
+        tryCompare(sidebar, "compact", false);
+        const wide = sidebar.width;
+        window.requestActivate();
+        tryCompare(window, "active", true);
+        toggle.forceActiveFocus(Qt.TabFocusReason);
+        verify(toggle.visualFocus);
+        keyClick(Qt.Key_Space);
+        tryCompare(sidebar, "compact", true);
+        tryVerify(() => sidebar.width < wide);
+        keyClick(Qt.Key_Space);
+        tryCompare(sidebar, "compact", false);
+
+        window.navigate("overview");
+        const grid = findChild(window, "overviewMetricGrid");
+        const sections = findChild(window, "overviewSectionGrid");
+        tryCompare(grid, "columns", 4);
+        tryCompare(sections, "columns", 2);
+        window.width = 1024;
+        tryCompare(grid, "columns", 2);
+        tryCompare(sections, "columns", 1);
+        window.hide();
+        compare(window.visiblePageId, "");
+        verify(!history.active);
         window.close();
     }
 

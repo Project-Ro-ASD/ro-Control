@@ -6,3 +6,4 @@ SystemPage 1.0 SystemPage.qml
 SystemMonitorPage 1.0 SystemMonitorPage.qml
 ServicesPage 1.0 ServicesPage.qml
 LogsPage 1.0 LogsPage.qml
+SettingsPage 1.0 SettingsPage.qml

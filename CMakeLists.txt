@@ -273,6 +273,7 @@ qt_add_qml_module(ro-control
         src/qml/style/Palettes.js
         src/qml/Main.qml
         src/qml/pages/OverviewPage.qml
+        src/qml/pages/SettingsPage.qml
         src/qml/pages/DriverPage.qml
         src/qml/pages/MonitorPage.qml
         src/qml/pages/FanPage.qml
