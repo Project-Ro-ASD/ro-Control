@@ -4,7 +4,10 @@
 #include "capabilityprobe.h"
 #include "commandrunner.h"
 
+#include <QMutex>
 #include <QRegularExpression>
+#include <QWaitCondition>
+#include <memory>
 
 namespace {
 
@@ -61,7 +64,9 @@ bool DnfManager::isAvailable() const {
   return CapabilityProbe::isToolAvailable(QStringLiteral("dnf"));
 }
 
-QVariantMap DnfManager::updateCandidates(bool refreshMetadata) {
+namespace {
+
+QVariantMap queryUpdateCandidates(bool refreshMetadata) {
   const QString source =
       refreshMetadata ? QStringLiteral("repository") : QStringLiteral("cache");
   const QString dnf = QStringLiteral("dnf5");
@@ -79,7 +84,8 @@ QVariantMap DnfManager::updateCandidates(bool refreshMetadata) {
        QStringLiteral("--quiet"), QStringLiteral("repoquery"),
        QStringLiteral("--upgrades"), QStringLiteral("--latest-limit=1"),
        QStringLiteral("--queryformat"),
-       QStringLiteral("ro-control-package|%{name}|%{evr}|%{arch}\\n")},
+       QStringLiteral(
+           "ro-control-package|%{name}|%{evr}|%{arch}|%{repoid}\\n")},
       options);
   if (!reply.success())
     return {{QStringLiteral("state"), QStringLiteral("unavailable")},
@@ -90,7 +96,7 @@ QVariantMap DnfManager::updateCandidates(bool refreshMetadata) {
   for (const auto &line :
        reply.stdout.split(QLatin1Char('\n'), Qt::SkipEmptyParts)) {
     const auto fields = line.split(QLatin1Char('|'));
-    if (fields.size() != 4 ||
+    if (fields.size() != 5 ||
         fields.first() != QStringLiteral("ro-control-package") ||
         fields.at(1).isEmpty() || fields.at(2).isEmpty() ||
         fields.at(3).isEmpty())
@@ -99,7 +105,8 @@ QVariantMap DnfManager::updateCandidates(bool refreshMetadata) {
     packages.append(
         QVariantMap{{QStringLiteral("name"), fields.at(1)},
                     {QStringLiteral("version"), fields.at(2)},
-                    {QStringLiteral("architecture"), fields.at(3)}});
+                    {QStringLiteral("architecture"), fields.at(3)},
+                    {QStringLiteral("repositoryId"), fields.at(4)}});
   }
   // Missing or skipped repositories must not be reported as a clean system.
   return {{QStringLiteral("state"), reply.stderr.trimmed().isEmpty()
@@ -108,6 +115,42 @@ QVariantMap DnfManager::updateCandidates(bool refreshMetadata) {
           {QStringLiteral("error"), reply.stderr.trimmed()},
           {QStringLiteral("source"), source},
           {QStringLiteral("packages"), packages}};
+}
+
+struct UpdateQuery {
+  QWaitCondition finished;
+  bool done = false;
+  QVariantMap result;
+};
+
+struct UpdateQueries {
+  QMutex mutex;
+  std::shared_ptr<UpdateQuery> current;
+};
+} // namespace
+
+QVariantMap DnfManager::updateCandidates(bool refreshMetadata) {
+  // Cache-only requests retain their semantics during an explicit refresh.
+  static UpdateQueries refresh;
+  static UpdateQueries cached;
+  auto &queries = refreshMetadata ? refresh : cached;
+  QMutexLocker lock(&queries.mutex);
+  if (const auto pending = queries.current) {
+    while (!pending->done)
+      pending->finished.wait(&queries.mutex);
+    return pending->result;
+  }
+
+  const auto pending = std::make_shared<UpdateQuery>();
+  queries.current = pending;
+  lock.unlock();
+  const auto result = queryUpdateCandidates(refreshMetadata);
+  lock.relock();
+  pending->result = result;
+  pending->done = true;
+  queries.current.reset();
+  pending->finished.wakeAll();
+  return result;
 }
 
 QVariantMap DnfManager::previewUpgrade(bool refreshMetadata) {

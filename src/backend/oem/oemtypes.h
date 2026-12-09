@@ -8,7 +8,7 @@
 #include <QVariantList>
 #include <QVariantMap>
 
-#include "drivers/drivercenter.h"
+#include "store/rostoreclient.h"
 #include "system/hardwareprobe.h"
 #include "system/providercontract.h"
 
@@ -101,6 +101,11 @@ struct OemToolPackageRecommendation {
   QString packageId;
   QString vendorId;
   QString deviceFamily;
+  QString hardwareId;
+  QString installedVersion;
+  QString architecture;
+  QString architectureCompatibility = QStringLiteral("unknown");
+  QString distributionCompatibility = QStringLiteral("unknown");
   QString packageRequirement = QStringLiteral("optional_community_tool");
   QString reason;
   QString compatibilityStatus = QStringLiteral("unverified");
@@ -274,6 +279,7 @@ struct OemCenterSnapshot {
   OemGraphicsSnapshot graphics;
   QList<OemToolPackageRecommendation> packageRecommendations;
   RoStoreHandoffBoundary roStoreBoundary;
+  QVariantList repositories;
 
   QJsonObject toJson() const;
 };

@@ -986,7 +986,8 @@ Item {
 
                                     Button {
                                         objectName: "roStoreHandoffButton_" + modelData.toolId
-                                        text: qsTr("Open Ro-Store")
+                                        text: page.roStoreBoundary.status === "package_handoff_supported" && modelData.canOpenPackage === true
+                                              ? qsTr("View in Ro-Store") : qsTr("Open Ro-Store")
                                         enabled: !page.actionBusy
                                                  && modelData.packageIdValid === true
                                                  && page.roStoreBoundary
@@ -1006,7 +1007,7 @@ Item {
                                 Label {
                                     text: qsTr("Repo: %1 • RO-Repo: %2 • License: %3")
                                           .arg(page.displayValue(modelData.distroRepoAvailability, qsTr("unknown")))
-                                          .arg(modelData.roRepoRequired === true ? qsTr("Packaging required") : qsTr("Official Fedora repo"))
+                                          .arg(modelData.roRepoRequired === true ? qsTr("Packaging required") : qsTr("See source"))
                                           .arg(page.displayValue(modelData.license, qsTr("unknown")))
                                     color: page.theme.textMuted
                                     font.pixelSize: Math.round(11 * page.uiScale)
@@ -1015,7 +1016,16 @@ Item {
                                 }
 
                                 Label {
-                                    text: page.displayValue(modelData.handoffReason, page.displayValue(modelData.reason, ""))
+                                    text: page.displayValue(modelData.reason, "")
+                                    visible: text.length > 0
+                                    color: page.theme.textMuted
+                                    font.pixelSize: Math.round(11 * page.uiScale)
+                                    wrapMode: Text.WordWrap
+                                    Layout.fillWidth: true
+                                }
+
+                                Label {
+                                    text: page.displayValue(modelData.handoffReason, "")
                                     visible: text.length > 0
                                     color: page.theme.textMuted
                                     font.pixelSize: Math.round(11 * page.uiScale)

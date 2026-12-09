@@ -5,6 +5,7 @@
 #include "nvidia/drivertransaction.h"
 #include "nvidia/installer.h"
 #include "nvidia/updater.h"
+#include "store/repometadata.h"
 #include "system/dnfmanager.h"
 
 #include <QFutureWatcher>
@@ -90,31 +91,39 @@ bool isIntelGpu(const HardwareProbe::GpuHardwareIdentity &gpu) {
              0;
 }
 
-QHash<QString, QString>
-extractCandidateVersions(const QVariantMap &updateCandidates) {
-  QHash<QString, QString> map;
-  const QVariantList packages =
+QHash<QString, QVariantMap>
+extractCandidates(const QVariantMap &updateCandidates,
+                  const QString &hostArch) {
+  QHash<QString, QVariantMap> candidates;
+  const auto packages =
       updateCandidates.value(QStringLiteral("packages")).toList();
-  for (const QVariant &entry : packages) {
-    const QVariantMap pkg = entry.toMap();
-    const QString name = pkg.value(QStringLiteral("name")).toString().trimmed();
-    const QString ver =
-        pkg.value(QStringLiteral("version")).toString().trimmed();
-    if (name.isEmpty() || ver.isEmpty()) {
+  for (const auto &entry : packages) {
+    const auto pkg = entry.toMap();
+    const auto name = pkg.value(QStringLiteral("name")).toString();
+    const auto version = pkg.value(QStringLiteral("version")).toString();
+    const auto arch = pkg.value(QStringLiteral("architecture")).toString();
+    if (!RoStoreClient::validPackageId(name) || version.isEmpty() ||
+        (!arch.isEmpty() && arch != hostArch &&
+         arch != QStringLiteral("noarch")))
       continue;
-    }
-    if (!map.contains(name) || RpmVersion::isNewer(ver, map.value(name))) {
-      map.insert(name, ver);
-    }
+    const auto previous = candidates.value(name);
+    const auto previousVersion =
+        previous.value(QStringLiteral("version")).toString();
+    if (previousVersion.isEmpty() ||
+        RpmVersion::isNewer(version, previousVersion) ||
+        (version == previousVersion &&
+         previous.value(QStringLiteral("architecture")).toString().isEmpty() &&
+         !arch.isEmpty()))
+      candidates.insert(name, pkg);
   }
-  return map;
+  return candidates;
 }
 
 GraphicsComponentInfo
 buildPackageComponent(const QString &id, const QString &category,
                       const QString &packageName,
                       const HardwareProbe::RpmPackageSnapshot &rpmSnap,
-                      const QHash<QString, QString> &candidateVersions,
+                      const QHash<QString, QVariantMap> &candidateVersions,
                       bool required, const QString &missingReason) {
   GraphicsComponentInfo comp;
   comp.id = id;
@@ -132,7 +141,9 @@ buildPackageComponent(const QString &id, const QString &category,
   comp.installed = rpmSnap.installedPackages.contains(packageName);
   comp.installedVersion = rpmSnap.installedVersions.value(packageName);
 
-  const QString candidate = candidateVersions.value(packageName);
+  const QString candidate = candidateVersions.value(packageName)
+                                .value(QStringLiteral("version"))
+                                .toString();
   if (!candidate.isEmpty()) {
     comp.availableVersion = candidate;
   }
@@ -179,9 +190,8 @@ QString mapComponentCategoryToRoStore(const QString &compCategory) {
 }
 
 QString notificationFingerprint(const DriverUpdateNotification &n) {
-  return QStringLiteral("%1|%2|%3|%4|%5")
-      .arg(n.hardwareId, n.packageName, n.status, n.installedVersion,
-           n.availableVersion);
+  return QStringLiteral("%1|%2|%3|%4")
+      .arg(n.packageName, n.status, n.installedVersion, n.availableVersion);
 }
 
 QStringList trackedPackagesForAllVendors() {
@@ -263,39 +273,6 @@ QJsonObject DriverUpdateNotification::toJson() const {
 }
 
 QVariantMap DriverUpdateNotification::toVariantMap() const {
-  return toJson().toVariantMap();
-}
-
-QJsonObject RoStorePackageRecommendation::toJson() const {
-  return QJsonObject{
-      {QStringLiteral("packageId"), packageId},
-      {QStringLiteral("componentCategory"), componentCategory},
-      {QStringLiteral("hardwareId"), hardwareId},
-      {QStringLiteral("installedVersion"), installedVersion},
-      {QStringLiteral("availableVersion"), availableVersion},
-      {QStringLiteral("reason"), reason},
-      {QStringLiteral("userConfirmationRequired"), userConfirmationRequired},
-      {QStringLiteral("compatibilityStatus"), compatibilityStatus},
-      {QStringLiteral("availabilityStatus"), availabilityStatus},
-      {QStringLiteral("handoffTarget"), handoffTarget},
-  };
-}
-
-QVariantMap RoStorePackageRecommendation::toVariantMap() const {
-  return toJson().toVariantMap();
-}
-
-QJsonObject RoStoreHandoffBoundary::toJson() const {
-  return QJsonObject{
-      {QStringLiteral("available"), available},
-      {QStringLiteral("contractVerified"), contractVerified},
-      {QStringLiteral("target"), target},
-      {QStringLiteral("status"), status},
-      {QStringLiteral("reason"), reason},
-  };
-}
-
-QVariantMap RoStoreHandoffBoundary::toVariantMap() const {
   return toJson().toVariantMap();
 }
 
@@ -382,6 +359,8 @@ QJsonObject DriverCenterSnapshot::toJson() const {
       {QStringLiteral("notifications"), notifArr},
       {QStringLiteral("roStoreRecommendations"), recArr},
       {QStringLiteral("roStoreBoundary"), roStoreBoundary.toJson()},
+      {QStringLiteral("repositories"),
+       QJsonArray::fromVariantList(repositories)},
       {QStringLiteral("compatibility"), compatibility.toJson()},
       {QStringLiteral("anyUpdateAvailable"), anyUpdateAvailable},
       {QStringLiteral("anyRebootRequired"), anyRebootRequired},
@@ -391,9 +370,8 @@ QJsonObject DriverCenterSnapshot::toJson() const {
 
 // ─── DriverCenter ────────────────────────────────────────────────────────────
 
-DriverCenter::DriverCenter(QObject *parent) : QObject(parent) {
-  m_snapshot.roStoreBoundary = evaluateRoStoreBoundary();
-}
+DriverCenter::DriverCenter(QObject *parent, RoStoreClient store)
+    : QObject(parent), m_store(std::move(store)) {}
 
 void DriverCenter::attachNvidiaBackends(NvidiaDetector *detector,
                                         NvidiaInstaller *installer,
@@ -457,15 +435,21 @@ QString DriverCenter::lastUpdateCheckDisplay() const {
 }
 
 RoStoreHandoffBoundary DriverCenter::evaluateRoStoreBoundary() {
-  RoStoreHandoffBoundary boundary;
-  boundary.available = false;
-  boundary.contractVerified = false;
-  boundary.target = QStringLiteral("ro-store");
-  boundary.status = QStringLiteral("not_integrated");
-  boundary.reason = QStringLiteral(
-      "RO Store API/IPC contract is not yet verified in this release; "
-      "package recommendations are prepared as read-only handoff payloads.");
-  return boundary;
+  return RoStoreClient::system().boundary();
+}
+
+QVariantMap DriverCenter::requestRoStorePackageHandoff(const QString &packageId,
+                                                       bool confirmed) const {
+  for (auto recommendation : m_snapshot.roStoreRecommendations) {
+    if (recommendation.packageId != packageId)
+      continue;
+    const auto age =
+        mergeHooks(m_hooks).nowUtcMs() - m_snapshot.lastUpdateCheckUtcMs;
+    if (age < 0 || age >= m_updateCacheTtlMs)
+      recommendation.verificationStatus = QStringLiteral("unverified");
+    return m_store.open(recommendation, confirmed);
+  }
+  return m_store.open({}, confirmed);
 }
 
 DriverCenter::NvidiaStateSnapshot DriverCenter::captureNvidiaState() const {
@@ -500,14 +484,15 @@ DriverCenterSnapshot DriverCenter::buildSnapshot(
     const DriverProbeHooks &hooks, const NvidiaStateSnapshot &nvState,
     const QVariantMap &updateCandidates, qint64 lastUpdateCheckMs,
     const QString &updateSource, const QString &updateState,
-    const QString &updateError, bool forceHardwareRefresh) const {
+    const QString &updateError, bool forceHardwareRefresh,
+    const RoStoreClient &store, qint64 updateTtlMs) {
   DriverCenterSnapshot snap;
   snap.capturedAtUtcMs = hooks.nowUtcMs();
   snap.lastUpdateCheckUtcMs = lastUpdateCheckMs;
   snap.updateCheckSource = updateSource;
   snap.updateCheckState = updateState;
   snap.updateCheckError = updateError;
-  snap.roStoreBoundary = evaluateRoStoreBoundary();
+  snap.roStoreBoundary = store.boundary();
 
   const auto platform = hooks.queryPlatform(forceHardwareRefresh);
   const auto kernelProbe = hooks.queryKernelProbe(forceHardwareRefresh);
@@ -515,7 +500,9 @@ DriverCenterSnapshot DriverCenter::buildSnapshot(
   const auto gpus = hooks.queryGpus(forceHardwareRefresh);
   const auto rpmSnap =
       hooks.queryRpm(trackedPackagesForAllVendors(), forceHardwareRefresh);
-  const auto candidateVersions = extractCandidateVersions(updateCandidates);
+  const auto candidateVersions =
+      extractCandidates(updateCandidates, platform.architecture);
+  snap.repositories = cachedRoRepoConfiguration();
   const bool fedoraDistro = platform.distroId.compare(QStringLiteral("fedora"),
                                                       Qt::CaseInsensitive) == 0;
 
@@ -1134,6 +1121,35 @@ DriverCenterSnapshot DriverCenter::buildSnapshot(
     snap.gpus.append(info);
   }
 
+  for (auto &rec : snap.roStoreRecommendations) {
+    const auto candidate = candidateVersions.value(rec.packageId);
+    rec.architecture =
+        candidate.value(QStringLiteral("architecture")).toString();
+    if (!rec.architecture.isEmpty())
+      rec.architectureCompatibility = QStringLiteral("supported");
+    if (!platform.distroId.isEmpty())
+      rec.distributionCompatibility = fedoraDistro
+                                          ? QStringLiteral("supported")
+                                          : QStringLiteral("unsupported");
+    rec.repositoryId =
+        candidate.value(QStringLiteral("repositoryId")).toString();
+    rec.packageSource = rec.repositoryId;
+    if (!rec.repositoryId.isEmpty() && lastUpdateCheckMs > 0 &&
+        snap.capturedAtUtcMs >= lastUpdateCheckMs &&
+        snap.capturedAtUtcMs - lastUpdateCheckMs < updateTtlMs &&
+        updateState == QStringLiteral("ready")) {
+      rec.verificationSource = QStringLiteral("dnf5_repoquery");
+      rec.verificationStatus = QStringLiteral("repository_match");
+    }
+  }
+
+  QSet<QString> fingerprints;
+  snap.notifications.removeIf([&fingerprints](const auto &notification) {
+    if (fingerprints.contains(notification.fingerprint))
+      return true;
+    fingerprints.insert(notification.fingerprint);
+    return false;
+  });
   return snap;
 }
 
@@ -1173,7 +1189,7 @@ DriverCenterSnapshot DriverCenter::evaluateSnapshot(bool checkUpdates,
   DriverCenterSnapshot next = buildSnapshot(
       hooks, nvState, m_cachedUpdateCandidates, m_lastUpdateQueryUtcMs,
       m_cachedUpdateSource, m_cachedUpdateState, m_cachedUpdateError,
-      forceHardwareRefresh);
+      forceHardwareRefresh, m_store, m_updateCacheTtlMs);
   applySnapshot(next);
   return next;
 }
@@ -1231,12 +1247,14 @@ void DriverCenter::refreshInventory(bool forceRefresh) {
             guard->setBusy(false);
           });
 
-  watcher->setFuture(QtConcurrent::run([this, hooks, nvState, cachedCandidates,
-                                        lastCheckMs, cachedSource, cachedState,
-                                        cachedError, forceRefresh]() {
-    return buildSnapshot(hooks, nvState, cachedCandidates, lastCheckMs,
-                         cachedSource, cachedState, cachedError, forceRefresh);
-  }));
+  watcher->setFuture(
+      QtConcurrent::run([store = m_store, ttl = m_updateCacheTtlMs, hooks,
+                         nvState, cachedCandidates, lastCheckMs, cachedSource,
+                         cachedState, cachedError, forceRefresh]() {
+        return buildSnapshot(hooks, nvState, cachedCandidates, lastCheckMs,
+                             cachedSource, cachedState, cachedError,
+                             forceRefresh, store, ttl);
+      }));
 }
 
 void DriverCenter::checkForUpdates(bool forceRefresh) {
@@ -1303,9 +1321,10 @@ void DriverCenter::checkForUpdates(bool forceRefresh) {
         emit guard->updateCheckCompleted(ok, summary);
       });
 
-  watcher->setFuture(QtConcurrent::run(
-      [this, hooks, nvState, useCache, forceRefresh, priorCandidates,
-       priorCheckMs, priorSource, priorState, priorError]() {
+  watcher->setFuture(
+      QtConcurrent::run([store = m_store, ttl = m_updateCacheTtlMs, hooks,
+                         nvState, useCache, forceRefresh, priorCandidates,
+                         priorCheckMs, priorSource, priorState, priorError]() {
         UpdateTaskResult out;
         if (useCache) {
           out.candidates = priorCandidates;
@@ -1331,9 +1350,9 @@ void DriverCenter::checkForUpdates(bool forceRefresh) {
           out.queriedBackend = true;
         }
 
-        out.snapshot =
-            buildSnapshot(hooks, nvState, out.candidates, out.checkMs,
-                          out.source, out.state, out.error, forceRefresh);
+        out.snapshot = buildSnapshot(hooks, nvState, out.candidates,
+                                     out.checkMs, out.source, out.state,
+                                     out.error, forceRefresh, store, ttl);
         return out;
       }));
 }

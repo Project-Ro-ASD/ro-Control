@@ -1,5 +1,7 @@
 #pragma once
 
+#include "store/rostoreclient.h"
+
 #include <QDateTime>
 #include <QHash>
 #include <QJsonArray>
@@ -76,39 +78,6 @@ struct DriverUpdateNotification {
   QVariantMap toVariantMap() const;
 };
 
-// Shared data contract preparing driver/package recommendations for future
-// RO Store handoff (Rev03 roadmap). Never assumes an unverified IPC contract.
-struct RoStorePackageRecommendation {
-  QString packageId;
-  QString componentCategory; // "driver", "mesa", "vulkan", "firmware",
-                             // "kernel_devel"
-  QString hardwareId;
-  QString installedVersion;
-  QString availableVersion;
-  QString reason;
-  bool userConfirmationRequired = true;
-  QString compatibilityStatus = QStringLiteral(
-      "unknown"); // "supported", "limited", "unavailable", "unknown"
-  QString availabilityStatus = QStringLiteral(
-      "unverified"); // "available", "installed", "missing", "unverified"
-  QString handoffTarget =
-      QStringLiteral("unavailable"); // "ro-store", "manual_dnf", "unavailable"
-
-  QJsonObject toJson() const;
-  QVariantMap toVariantMap() const;
-};
-
-struct RoStoreHandoffBoundary {
-  bool available = false;
-  bool contractVerified = false;
-  QString target = QStringLiteral("ro-store");
-  QString status = QStringLiteral("not_integrated");
-  QString reason;
-
-  QJsonObject toJson() const;
-  QVariantMap toVariantMap() const;
-};
-
 // Common multi-vendor GPU driver information model (ROC-DRV-001).
 struct UniversalGpuDriverInfo {
   QString hardwareId;
@@ -180,6 +149,7 @@ struct DriverCenterSnapshot {
   QList<DriverUpdateNotification> notifications;
   QList<RoStorePackageRecommendation> roStoreRecommendations;
   RoStoreHandoffBoundary roStoreBoundary;
+  QVariantList repositories;
   HardwareCompatibilityReport compatibility;
 
   bool anyUpdateAvailable = false;
@@ -237,7 +207,8 @@ class DriverCenter : public QObject {
       int notificationCount READ notificationCount NOTIFY snapshotChanged)
 
 public:
-  explicit DriverCenter(QObject *parent = nullptr);
+  explicit DriverCenter(QObject *parent = nullptr,
+                        RoStoreClient store = RoStoreClient::system());
 
   void attachNvidiaBackends(NvidiaDetector *detector,
                             NvidiaInstaller *installer, NvidiaUpdater *updater);
@@ -276,6 +247,10 @@ public:
 
   // Narrow RO Store boundary probe (always honest; never fakes IPC).
   static RoStoreHandoffBoundary evaluateRoStoreBoundary();
+  Q_INVOKABLE QVariantMap requestRoStorePackageHandoff(const QString &packageId,
+                                                       bool confirmed) const;
+  Q_PROPERTY(QVariantList repositories READ repositories NOTIFY snapshotChanged)
+  QVariantList repositories() const { return m_snapshot.repositories; }
 
 signals:
   void snapshotChanged();
@@ -304,12 +279,13 @@ private:
   };
 
   NvidiaStateSnapshot captureNvidiaState() const;
-  DriverCenterSnapshot
+  static DriverCenterSnapshot
   buildSnapshot(const DriverProbeHooks &hooks,
                 const NvidiaStateSnapshot &nvState,
                 const QVariantMap &updateCandidates, qint64 lastUpdateCheckMs,
                 const QString &updateSource, const QString &updateState,
-                const QString &updateError, bool forceHardwareRefresh) const;
+                const QString &updateError, bool forceHardwareRefresh,
+                const RoStoreClient &store, qint64 updateTtlMs);
   void applySnapshot(const DriverCenterSnapshot &nextSnapshot);
   void setBusy(bool busy);
 
@@ -317,6 +293,7 @@ private:
   NvidiaInstaller *m_nvidiaInstaller = nullptr;
   NvidiaUpdater *m_nvidiaUpdater = nullptr;
   DriverProbeHooks m_hooks;
+  const RoStoreClient m_store;
   qint64 m_updateCacheTtlMs = 5 * 60 * 1000; // 5 minutes
   qint64 m_lastUpdateQueryUtcMs = 0;
   QVariantMap m_cachedUpdateCandidates;

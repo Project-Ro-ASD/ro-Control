@@ -314,7 +314,7 @@ private slots:
 
     // Verify RO Store recommendation readiness & honest boundary.
     QVERIFY(!snap.packageRecommendations.isEmpty());
-    QCOMPARE(snap.roStoreBoundary.status, QStringLiteral("not_integrated"));
+    QCOMPARE(snap.roStoreBoundary.status, QStringLiteral("not_installed"));
     QVERIFY(!snap.roStoreBoundary.available);
     const auto roRec =
         snap.packageRecommendations.first().toRoStoreRecommendation();
@@ -713,16 +713,16 @@ private slots:
     OemCenter center;
     center.setProbeHooks(hooks);
 
-    // Case A: Ro-Store absent -> not_integrated, ro-Control stays functional
+    // Case A: Ro-Store absent -> not_installed, ro-Control stays functional
     const auto absentSnap = center.evaluateSnapshot(true);
     QVERIFY(!absentSnap.roStoreBoundary.available);
     QCOMPARE(absentSnap.roStoreBoundary.status,
-             QStringLiteral("not_integrated"));
+             QStringLiteral("not_installed"));
     const QVariantMap absentHandoff =
         center.requestRoStorePackageHandoff(QStringLiteral("asusctl"), true);
     QVERIFY(!absentHandoff.value(QStringLiteral("success")).toBool());
     QCOMPARE(absentHandoff.value(QStringLiteral("status")).toString(),
-             QStringLiteral("not_integrated"));
+             QStringLiteral("not_installed"));
     QCOMPARE(roStoreLaunches, 0);
 
     // Case B: Ro-Store present -> launch_app_only (honest v1.2.2 contract)

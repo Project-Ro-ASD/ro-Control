@@ -77,7 +77,8 @@ class OemCenter : public QObject {
   Q_PROPERTY(bool actionBusy READ actionBusy NOTIFY actionBusyChanged)
 
 public:
-  explicit OemCenter(QObject *parent = nullptr);
+  explicit OemCenter(QObject *parent = nullptr,
+                     RoStoreClient store = RoStoreClient::system());
 
   void setProbeHooks(const OemProbeHooks &hooks);
   void setToolCacheTtlMs(qint64 ttlMs);
@@ -166,6 +167,8 @@ private:
   void recordActionResult(const OemActionResult &result);
 
   OemProbeHooks m_hooks;
+  const RoStoreClient m_store;
+  RoStoreClient storeClient() const;
   OemCenterSnapshot m_snapshot;
   OemActionResult m_lastActionResult;
   qint64 m_toolCacheTtlMs = 60000;

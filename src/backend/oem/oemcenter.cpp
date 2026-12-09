@@ -1,5 +1,7 @@
 #include "oemcenter.h"
 
+#include "store/repometadata.h"
+
 #include "system/commandrunner.h"
 
 #include <QDBusConnection>
@@ -204,8 +206,8 @@ const QList<CommunityToolSpec> &communityToolSpecs() {
           QStringLiteral("4.0.0"),
           false,
           QString(),
-          QStringLiteral("https://gitlab.com/asus-linux/asusctl"),
-          QStringLiteral("third_party_copr"),
+          QStringLiteral("https://github.com/OpenGamingCollective/asusctl"),
+          QStringLiteral("third_party_terra"),
           true,
           {QStringLiteral("x86_64")},
           {QStringLiteral("Fedora 44"), QStringLiteral("Fedora 45")},
@@ -213,10 +215,10 @@ const QList<CommunityToolSpec> &communityToolSpecs() {
            QStringLiteral("kernel-modules (asus-nb-wmi)")},
           QStringLiteral("MPL-2.0"),
           QStringLiteral(
-              "Upstream maintained via Fedora COPR (lukenukem/asus-linux); "
-              "RO-Repo packaging recommended for signed Ro-ASD delivery."),
+              "Upstream Fedora guide lists the Terra repository. RO-Repo "
+              "availability has not been verified."),
           {QStringLiteral("RO-Repo build/signing pipeline not yet verified"),
-           QStringLiteral("Live Fedora 44/45 COPR/RO-Repo availability "
+           QStringLiteral("Live Fedora 44/45 Terra/RO-Repo availability "
                           "unverified offline")},
       },
       {
@@ -250,9 +252,8 @@ const QList<CommunityToolSpec> &communityToolSpecs() {
           {QStringLiteral("supergfxd"), QStringLiteral("dbus"),
            QStringLiteral("systemd")},
           QStringLiteral("MPL-2.0"),
-          QStringLiteral(
-              "Upstream maintained via Fedora COPR (lukenukem/asus-linux); "
-              "RO-Repo packaging recommended for signed delivery."),
+          QStringLiteral("Upstream archived. Review maintenance status before "
+                         "RO-Repo packaging."),
           {QStringLiteral("RO-Repo build/signing pipeline not yet verified"),
            QStringLiteral("Dual-GPU physical hardware verification required")},
       },
@@ -277,16 +278,16 @@ const QList<CommunityToolSpec> &communityToolSpecs() {
           QStringLiteral("4.0.0"),
           true,
           QStringLiteral("rog-control-center.desktop"),
-          QStringLiteral("https://gitlab.com/asus-linux/asusctl"),
-          QStringLiteral("third_party_copr"),
+          QStringLiteral("https://github.com/OpenGamingCollective/asusctl"),
+          QStringLiteral("third_party_terra"),
           true,
           {QStringLiteral("x86_64")},
           {QStringLiteral("Fedora 44"), QStringLiteral("Fedora 45")},
           {QStringLiteral("asusctl"), QStringLiteral("asusd")},
           QStringLiteral("MPL-2.0"),
           QStringLiteral(
-              "Subpackage of asusctl in COPR; RO-Repo packaging recommended "
-              "with desktop AppStream metadata."),
+              "Fedora GUI subpackage of asusctl; RO-Repo packaging requires "
+              "desktop and AppStream metadata."),
           {QStringLiteral("AppStream metadata and RO-Repo RPM verification "
                           "pending")},
       },
@@ -302,7 +303,7 @@ const QList<CommunityToolSpec> &communityToolSpecs() {
            QStringLiteral("framework_laptop")},
           {QStringLiteral("battery_charge_limit"),
            QStringLiteral("vendor_power_management")},
-          QStringLiteral("unknown"),
+          QStringLiteral("framework-system"),
           QStringLiteral("unverified"),
           QStringLiteral("root_daemon"),
           {QStringLiteral(
@@ -314,16 +315,16 @@ const QList<CommunityToolSpec> &communityToolSpecs() {
           QString(),
           QStringLiteral(
               "https://github.com/FrameworkComputer/framework-system"),
-          QStringLiteral("upstream_only"),
+          QStringLiteral("third_party_terra"),
           true,
           {QStringLiteral("x86_64")},
           {QStringLiteral("Fedora 44"), QStringLiteral("Fedora 45")},
           {QStringLiteral("kernel-modules (cros_ec / framework_laptop)")},
           QStringLiteral("BSD-3-Clause"),
-          QStringLiteral(
-              "Upstream Rust CLI; requires verified RPM spec and package ID "
-              "before RO-Repo publication."),
-          {QStringLiteral("Fedora/RO-Repo RPM package ID is unknown"),
+          QStringLiteral("Upstream Rust CLI; requires a reviewed RPM spec and "
+                         "RO-Repo package ID "
+                         "before RO-Repo publication."),
+          {QStringLiteral("RO-Repo RPM package ID is unknown"),
            QStringLiteral("Requires signed RPM spec and hardware QA")},
       },
       {
@@ -452,7 +453,7 @@ const QList<CommunityToolSpec> &communityToolSpecs() {
           QString(),
           true,
           QStringLiteral("mcontrolcenter.desktop"),
-          QStringLiteral("https://github.com/dmitry-s93/MControlCenter"),
+          QStringLiteral("https://github.com/MControlSuite/MControlCenter"),
           QStringLiteral("third_party_copr"),
           true,
           {QStringLiteral("x86_64")},
@@ -1032,7 +1033,20 @@ bool launchAllowlistedAppDefault(const QString &launchMethod,
 
 } // namespace
 
-OemCenter::OemCenter(QObject *parent) : QObject(parent) {}
+OemCenter::OemCenter(QObject *parent, RoStoreClient store)
+    : QObject(parent), m_store(std::move(store)) {}
+
+RoStoreClient OemCenter::storeClient() const {
+  if (!m_hooks.isRoStoreAvailable && !m_hooks.isToolInstalled &&
+      !m_hooks.launchRoStoreApp)
+    return m_store;
+  auto available = m_hooks.isRoStoreAvailable;
+  if (!available && m_hooks.isToolInstalled)
+    available = [this] {
+      return m_hooks.isToolInstalled(QStringLiteral("ro-store"));
+    };
+  return RoStoreClient({available, m_hooks.launchRoStoreApp, {}, {}, {}});
+}
 
 void OemCenter::setProbeHooks(const OemProbeHooks &hooks) { m_hooks = hooks; }
 
@@ -1112,20 +1126,7 @@ QStringList OemCenter::supportedVendorIds() {
 }
 
 bool OemCenter::isValidPackageId(const QString &packageId) {
-  const QString trimmed = packageId.trimmed();
-  if (trimmed.isEmpty() ||
-      trimmed.compare(QStringLiteral("unknown"), Qt::CaseInsensitive) == 0) {
-    return false;
-  }
-  static const QRegularExpression kPkgRe(
-      QStringLiteral(R"(^[A-Za-z0-9][A-Za-z0-9._+-]{0,127}$)"));
-  if (!kPkgRe.match(trimmed).hasMatch()) {
-    return false;
-  }
-  if (trimmed.contains(QStringLiteral(".."))) {
-    return false;
-  }
-  return true;
+  return RoStoreClient::validPackageId(packageId);
 }
 
 bool OemCenter::isVersionAtLeast(const QString &actual,
@@ -2230,41 +2231,12 @@ OemCenterSnapshot OemCenter::evaluateSnapshot(bool forceRefresh) {
 
   snap.activeProvider = provider;
 
-  // 6. Verified Ro-Store boundary & RO-Repo package readiness (based on real
-  // Ro-Store v1.2.2 / commit 12beb601 audit: binary `ro-store` & desktop ID
-  // `org.projectro.RoStore.desktop` exist, but no package deep-link CLI/D-Bus
-  // or URI contract exists yet).
-  const bool roStoreInstalled =
-      m_hooks.isRoStoreAvailable
-          ? m_hooks.isRoStoreAvailable()
-          : (m_hooks.isToolInstalled
-                 ? m_hooks.isToolInstalled(QStringLiteral("ro-store"))
-                 : (HardwareProbe::isToolAvailable(
-                        QStringLiteral("ro-store")) ||
-                    hasDesktopEntryDefault(
-                        QStringLiteral("org.projectro.RoStore.desktop"))));
-
-  RoStoreHandoffBoundary boundary;
-  boundary.target = QStringLiteral("ro-store");
-  if (roStoreInstalled) {
-    boundary.available = true;
-    boundary.contractVerified = false;
-    boundary.status = QStringLiteral("launch_app_only");
-    boundary.reason = QStringLiteral(
-        "Ro-Store (org.projectro.RoStore.desktop) is installed and can be "
-        "opened on explicit user request, but Ro-Store v1.2.2 does not yet "
-        "expose a package deep-link CLI, D-Bus, or URI contract.");
-  } else {
-    boundary.available = false;
-    boundary.contractVerified = false;
-    boundary.status = QStringLiteral("not_integrated");
-    boundary.reason = QStringLiteral(
-        "Ro-Store (ro-store) is not installed on this system; package "
-        "recommendations remain read-only and ro-Control works independently.");
-  }
+  const auto boundary = storeClient().boundary();
   snap.roStoreBoundary = boundary;
+  snap.repositories = cachedRoRepoConfiguration();
 
   if (!provider.isGenericFallback) {
+    const auto platform = HardwareProbe::queryPlatformInfo();
     for (const auto &tool : provider.tools) {
       if (tool.vendorId != provider.vendorId) {
         continue;
@@ -2276,6 +2248,14 @@ OemCenterSnapshot OemCenter::evaluateSnapshot(bool forceRefresh) {
                                                  : tool.packageName;
       rec.packageIdValid = isValidPackageId(rec.packageId);
       rec.vendorId = tool.vendorId;
+      rec.hardwareId = QStringLiteral("oem:%1:%2")
+                           .arg(tool.vendorId, snap.identity.productName);
+      rec.installedVersion =
+          tool.installStatus == QStringLiteral("installed") &&
+                  tool.version != QStringLiteral("unknown")
+              ? tool.version
+              : QString();
+      rec.architecture = platform.architecture;
       rec.deviceFamily =
           !snap.identity.productFamily.isEmpty()
               ? snap.identity.productFamily
@@ -2307,6 +2287,19 @@ OemCenterSnapshot OemCenter::evaluateSnapshot(bool forceRefresh) {
         rec.supportedArchitectures = spec->supportedArchitectures;
         rec.supportedDistros = spec->supportedDistros;
         rec.requiredDependencies = spec->requiredDependencies;
+        if (!rec.architecture.isEmpty() &&
+            !rec.supportedArchitectures.isEmpty())
+          rec.architectureCompatibility =
+              rec.supportedArchitectures.contains(rec.architecture)
+                  ? QStringLiteral("supported")
+                  : QStringLiteral("unsupported");
+        const QString distro = QStringLiteral("%1 %2").arg(
+            platform.distroId, platform.distroVersion);
+        if (!platform.distroId.isEmpty() && !rec.supportedDistros.isEmpty())
+          rec.distributionCompatibility =
+              rec.supportedDistros.contains(distro, Qt::CaseInsensitive)
+                  ? QStringLiteral("supported")
+                  : QStringLiteral("unsupported");
         rec.license =
             spec->license.isEmpty() ? QStringLiteral("unknown") : spec->license;
         rec.distributionNotes = spec->distributionNotes;
@@ -2340,7 +2333,7 @@ OemCenterSnapshot OemCenter::evaluateSnapshot(bool forceRefresh) {
                 .arg(rec.packageId);
       } else {
         rec.handoffTarget = QStringLiteral("unavailable");
-        rec.handoffMode = QStringLiteral("not_integrated");
+        rec.handoffMode = boundary.status;
         rec.handoffReason = boundary.reason;
       }
 
@@ -2786,79 +2779,21 @@ QVariantMap OemCenter::requestRoStorePackageHandoff(const QString &packageId,
                                                     bool userConfirmed) {
   OemActionResult res;
   res.actionId = QStringLiteral("open_ro_store");
-  res.targetId = packageId.trimmed();
+  res.targetId = packageId;
   res.requestedValue = res.targetId;
   res.userConfirmed = userConfirmed;
 
-  if (!userConfirmed) {
-    res.status = QStringLiteral("rejected");
-    res.message = QStringLiteral(
-        "Explicit user confirmation is required before opening Ro-Store.");
-    recordActionResult(res);
-    return res.toVariantMap();
-  }
-
-  if (!isValidPackageId(res.targetId)) {
-    res.status = QStringLiteral("rejected");
-    res.message =
-        QStringLiteral(
-            "Package identifier '%1' is invalid or unknown and was rejected.")
-            .arg(res.targetId);
-    recordActionResult(res);
-    return res.toVariantMap();
-  }
-
-  bool inRecommendations = false;
+  RoStorePackageRecommendation recommendation;
   for (const auto &rec : m_snapshot.packageRecommendations) {
-    if (rec.packageId == res.targetId && rec.packageIdValid) {
-      inRecommendations = true;
+    if (rec.packageId == packageId && rec.packageIdValid) {
+      recommendation = rec.toRoStoreRecommendation();
       break;
     }
   }
-  if (!inRecommendations) {
-    res.status = QStringLiteral("rejected");
-    res.message = QStringLiteral("Package '%1' is not in the active vendor "
-                                 "recommendation allowlist.")
-                      .arg(res.targetId);
-    recordActionResult(res);
-    return res.toVariantMap();
-  }
-
-  if (!m_snapshot.roStoreBoundary.available) {
-    res.status = QStringLiteral("not_integrated");
-    res.message =
-        m_snapshot.roStoreBoundary.reason.isEmpty()
-            ? QStringLiteral("Ro-Store is not installed or available.")
-            : m_snapshot.roStoreBoundary.reason;
-    recordActionResult(res);
-    return res.toVariantMap();
-  }
-
-  // Ro-Store v1.2.2 verified launch path only (zero fabricated CLI/URI flags).
-  const bool launched =
-      m_hooks.launchRoStoreApp
-          ? m_hooks.launchRoStoreApp()
-          : (hasDesktopEntryDefault(
-                 QStringLiteral("org.projectro.RoStore.desktop"))
-                 ? launchAllowlistedAppDefault(
-                       QStringLiteral("desktop_entry"),
-                       QStringLiteral("org.projectro.RoStore.desktop"))
-                 : launchAllowlistedAppDefault(
-                       QStringLiteral("allowlisted_binary"),
-                       QStringLiteral("ro-store")));
-
-  if (launched) {
-    res.success = true;
-    res.status = QStringLiteral("launched");
-    res.verifiedValue = QStringLiteral("org.projectro.RoStore.desktop");
-    res.message =
-        QStringLiteral("Opened Ro-Store. Search for '%1' inside Ro-Store to "
-                       "review details and confirm installation.")
-            .arg(res.targetId);
-  } else {
-    res.status = QStringLiteral("failed");
-    res.message = QStringLiteral("Failed to launch Ro-Store application.");
-  }
+  const auto result = storeClient().open(recommendation, userConfirmed);
+  res.status = result.value(QStringLiteral("status")).toString();
+  res.success = result.value(QStringLiteral("success")).toBool();
+  res.message = result.value(QStringLiteral("message")).toString();
 
   recordActionResult(res);
   return res.toVariantMap();

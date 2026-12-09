@@ -16,6 +16,7 @@ Item {
     readonly property var universalGpus: page.driverCenter && page.driverCenter.gpus ? Array.from(page.driverCenter.gpus) : []
     readonly property var driverNotifications: page.driverCenter && page.driverCenter.notifications ? Array.from(page.driverCenter.notifications) : []
     readonly property var roStoreRecommendations: page.driverCenter && page.driverCenter.roStoreRecommendations ? Array.from(page.driverCenter.roStoreRecommendations) : []
+    property string roStoreActionMessage: ""
     readonly property var roStoreBoundary: page.driverCenter && page.driverCenter.roStoreBoundary ? page.driverCenter.roStoreBoundary : ({})
     readonly property bool universalRebootRequired: !!(page.driverCenter && page.driverCenter.anyRebootRequired)
 
@@ -912,7 +913,7 @@ Item {
             Rectangle {
                 id: driverUpdatesAndRoStoreCard
                 objectName: "driverUpdatesAndRoStoreCard"
-                visible: !!page.driverCenter && (page.driverNotifications.length > 0 || page.roStoreRecommendations.length > 0 || (page.driverCenter.updateCheckState && page.driverCenter.updateCheckState !== "idle"))
+                visible: !!page.driverCenter && (page.driverNotifications.length > 0 || page.roStoreRecommendations.length > 0 || !!page.roStoreBoundary.reason || (page.driverCenter.updateCheckState && page.driverCenter.updateCheckState !== "idle"))
                 Layout.fillWidth: true
                 implicitHeight: updatesCol.implicitHeight + Math.round(24 * page.uiScale)
                 radius: Style.RoTokens.radiusMd
@@ -966,6 +967,50 @@ Item {
                         }
                     }
 
+                    Repeater {
+                        model: page.roStoreRecommendations.filter(rec => {
+                            return page.roStoreRecommendations.findIndex(item => item.packageId === rec.packageId)
+                                === page.roStoreRecommendations.indexOf(rec);
+                        })
+                        delegate: RowLayout {
+                            required property var modelData
+                            Layout.fillWidth: true
+
+                            Label {
+                                Layout.fillWidth: true
+                                wrapMode: Text.WordWrap
+                                color: page.textColor
+                                textFormat: Text.PlainText
+                                text: qsTr("%1 · %2 · %3")
+                                    .arg(modelData.packageId || qsTr("Unknown package"))
+                                    .arg(modelData.packageSource || qsTr("Unknown source"))
+                                    .arg(modelData.canOpenPackage ? qsTr("Repository match") : qsTr("Package availability unverified"))
+                            }
+
+                            Button {
+                                visible: !!(page.driverCenter && page.driverCenter.requestRoStorePackageHandoff)
+                                enabled: page.roStoreBoundary.available === true
+                                text: page.roStoreBoundary.contractVerified && modelData.canOpenPackage
+                                      && page.roStoreBoundary.status === "package_handoff_supported"
+                                      ? qsTr("View in Ro-Store") : qsTr("Open Ro-Store")
+                                Accessible.name: text + " — " + modelData.packageId
+                                onClicked: {
+                                    const result = page.driverCenter.requestRoStorePackageHandoff(modelData.packageId, true);
+                                    page.roStoreActionMessage = result.message || "";
+                                }
+                            }
+                        }
+                    }
+
+                    Label {
+                        visible: page.roStoreActionMessage.length > 0
+                        Layout.fillWidth: true
+                        wrapMode: Text.WordWrap
+                        color: page.textColor
+                        textFormat: Text.PlainText
+                        text: page.roStoreActionMessage
+                    }
+
                     Label {
                         visible: !!(page.roStoreBoundary && page.roStoreBoundary.reason)
                         Layout.fillWidth: true
@@ -975,6 +1020,19 @@ Item {
                         text: qsTr("RO Store handoff (%1): %2")
                             .arg(page.roStoreBoundary.status || qsTr("not_integrated"))
                             .arg(page.roStoreBoundary.reason || "")
+                    }
+                    Repeater {
+                        model: page.driverCenter && page.driverCenter.repositories ? page.driverCenter.repositories : []
+                        delegate: Label {
+                            required property var modelData
+                            Layout.fillWidth: true
+                            wrapMode: Text.WordWrap
+                            color: page.softTextColor
+                            text: qsTr("%1 · local configuration: %2, %3 · package GPG: %4 · metadata GPG: %5 · freshness: %6")
+                                .arg(modelData.id).arg(modelData.configurationStatus).arg(modelData.enabled)
+                                .arg(modelData.packageGpgCheck).arg(modelData.repositoryGpgCheck)
+                                .arg(modelData.metadataFreshness)
+                        }
                     }
                 }
             }

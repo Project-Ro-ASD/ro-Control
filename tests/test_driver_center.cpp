@@ -15,6 +15,7 @@
 #include "nvidia/drivertransaction.h"
 #include "nvidia/installer.h"
 #include "nvidia/updater.h"
+#include "store/repometadata.h"
 #include "system/hardwareprobe.h"
 #include "system/providercontract.h"
 
@@ -344,7 +345,10 @@ private slots:
       gpu.gpuClass = QStringLiteral("integrated");
       gpu.driver = QStringLiteral("amdgpu");
       gpu.kernelModule = QStringLiteral("amdgpu");
-      return QList<HardwareProbe::GpuHardwareIdentity>{gpu};
+      auto second = gpu;
+      second.hardwareId = QStringLiteral("pci:0000:04:00.0");
+      second.pciSlot = QStringLiteral("0000:04:00.0");
+      return QList<HardwareProbe::GpuHardwareIdentity>{gpu, second};
     };
     hooks.isModuleLoaded = [](const QString &) { return true; };
     hooks.queryRpm = [](const QStringList &, bool) {
@@ -372,12 +376,18 @@ private slots:
                QVariantMap{
                    {QStringLiteral("name"), QStringLiteral("mesa-dri-drivers")},
                    {QStringLiteral("version"), candidateMesaVersion},
-                   {QStringLiteral("architecture"), QStringLiteral("x86_64")}},
+                   {QStringLiteral("architecture"), QStringLiteral("x86_64")},
+                   {QStringLiteral("repositoryId"),
+                    QStringLiteral("ro-asd-beta")}},
+               QVariantMap{
+                   {QStringLiteral("name"), QStringLiteral("mesa-dri-drivers")},
+                   {QStringLiteral("version"), QStringLiteral("9999")},
+                   {QStringLiteral("architecture"), QStringLiteral("aarch64")}},
            }},
       };
     };
 
-    DriverCenter center;
+    DriverCenter center(nullptr, RoStoreClient());
     center.setUpdateCacheTtlMs(60000);
     center.setProbeHooks(hooks);
 
@@ -387,6 +397,7 @@ private slots:
     const auto snap1 = center.evaluateSnapshot(true, false, false);
     QCOMPARE(updateQueryCalls, 1);
     QVERIFY(snap1.anyUpdateAvailable);
+    QCOMPARE(snap1.notifications.size(), 1);
     QCOMPARE(snap1.gpus.first().updateStatus,
              QStringLiteral("update_available"));
     QCOMPARE(notifSpy.count(), 1);
@@ -424,10 +435,152 @@ private slots:
         firstRec.value(QStringLiteral("userConfirmationRequired")).toBool(),
         true);
 
+    QCOMPARE(firstRec.value(QStringLiteral("repositoryId")).toString(),
+             QStringLiteral("ro-asd-beta"));
+    QVERIFY(firstRec.value(QStringLiteral("canOpenPackage")).toBool());
+
     const auto boundary = center.roStoreBoundary();
     QCOMPARE(boundary.value(QStringLiteral("available")).toBool(), false);
     QCOMPARE(boundary.value(QStringLiteral("contractVerified")).toBool(),
              false);
+  }
+
+  void testStoreContractWithFakeProvider() {
+    using Result = RoStoreClient::Result;
+    const QString package = QStringLiteral("mesa-vulkan-drivers");
+    const QString repo = QStringLiteral("ro-asd-beta");
+    int launches = 0;
+    QStringList request;
+    Result discovery = Result::Opened;
+    Result operation = Result::Opened;
+    int version = 1;
+    bool installed = true;
+    QStringList features{QStringLiteral("open_package"),
+                         QStringLiteral("open_search"),
+                         QStringLiteral("repository_hint")};
+    RoStoreClient client(
+        {[&] { return installed; },
+         [&] {
+           ++launches;
+           return true;
+         },
+         [&] {
+           return RoStoreClient::Capabilities{discovery, version, features};
+         },
+         [&](const QString &id, const QString &repository) {
+           request = {QStringLiteral("package"), id, repository};
+           return operation;
+         },
+         [&](const QString &id, const QString &repository) {
+           request = {QStringLiteral("search"), id, repository};
+           return operation;
+         }});
+    RoStorePackageRecommendation rec;
+    rec.packageId = package;
+    rec.repositoryId = repo;
+    rec.architectureCompatibility = QStringLiteral("supported");
+    rec.distributionCompatibility = QStringLiteral("supported");
+    rec.availabilityStatus = QStringLiteral("available");
+    rec.verificationStatus = QStringLiteral("repository_match");
+    rec.verificationSource = QStringLiteral("test_provider");
+
+    const auto status = [](const QVariantMap &result) {
+      return result.value(QStringLiteral("status")).toString();
+    };
+    QCOMPARE(client.boundary().contractVersion, 1);
+    QCOMPARE(client.boundary().status,
+             QStringLiteral("package_handoff_supported"));
+    QCOMPARE(status(client.open(rec, false)), QStringLiteral("rejected"));
+    QVERIFY(request.isEmpty());
+    QCOMPARE(status(client.open(rec, true)), QStringLiteral("opened"));
+    QCOMPARE(request, (QStringList{QStringLiteral("package"), package, repo}));
+    QCOMPARE(status(client.search(rec, true)), QStringLiteral("opened"));
+    QCOMPARE(request, (QStringList{QStringLiteral("search"), package, repo}));
+    QCOMPARE(launches, 0);
+
+    request.clear();
+    operation = Result::TemporarilyUnavailable;
+    QCOMPARE(status(client.open(rec, true)),
+             QStringLiteral("temporarily_unavailable"));
+    operation = Result::Failed;
+    QCOMPARE(status(client.open(rec, true)), QStringLiteral("failed"));
+    request.clear();
+    operation = Result::Unsupported;
+    QCOMPARE(status(client.open(rec, true)), QStringLiteral("launched"));
+    operation = Result::Opened;
+    request.clear();
+    features.removeAll(QStringLiteral("repository_hint"));
+    QCOMPARE(status(client.open(rec, true)), QStringLiteral("launched"));
+    QVERIFY(request.isEmpty());
+    features.append(QStringLiteral("repository_hint"));
+
+    version = 2;
+    QCOMPARE(client.boundary().status, QStringLiteral("incompatible_contract"));
+    const auto fallback = client.open(rec, true);
+    QCOMPARE(status(fallback), QStringLiteral("launched"));
+    QCOMPARE(fallback.value(QStringLiteral("searchPackageId")).toString(),
+             package);
+    QVERIFY(request.isEmpty());
+    version = 1;
+    discovery = Result::TemporarilyUnavailable;
+    QCOMPARE(client.boundary().status,
+             QStringLiteral("temporarily_unavailable"));
+    discovery = Result::Failed;
+    QCOMPARE(client.boundary().status, QStringLiteral("failed"));
+    discovery = Result::Unsupported;
+    QCOMPARE(client.boundary().status, QStringLiteral("launch_app_only"));
+    discovery = Result::Opened;
+
+    rec.architectureCompatibility = QStringLiteral("unsupported");
+    QCOMPARE(status(client.open(rec, true)), QStringLiteral("launched"));
+    rec.architectureCompatibility = QStringLiteral("supported");
+    rec.verificationStatus = QStringLiteral("unverified");
+    QCOMPARE(status(client.open(rec, true)), QStringLiteral("launched"));
+    QVERIFY(request.isEmpty());
+    rec.packageId += QLatin1Char('\n');
+    QCOMPARE(status(client.open(rec, true)), QStringLiteral("rejected"));
+    rec.packageId = package;
+    rec.repositoryId = QStringLiteral("../invalid");
+    QCOMPARE(status(client.open(rec, true)), QStringLiteral("rejected"));
+    rec.repositoryId = repo;
+    installed = false;
+    QCOMPARE(status(client.open(rec, true)), QStringLiteral("not_installed"));
+  }
+
+  void testLocalRepositorySettings() {
+    QTemporaryDir root;
+    QVERIFY(root.isValid());
+    QFile config(root.filePath(QStringLiteral("ro-asd.repo")));
+    QVERIFY(config.open(QIODevice::WriteOnly));
+    config.write("[ro-asd-beta]\nenabled=1\ngpgcheck=1\nrepo_gpgcheck=0\n"
+                 "sslverify=yes\nmetadata_expire=300\n"
+                 "[ro-asd-stable]\nenabled=0\n");
+    config.close();
+    const auto repos = readRoRepoConfiguration(root.path());
+    QCOMPARE(repos.size(), 4);
+    const auto beta = repos.at(1).toMap();
+    QCOMPARE(beta.value(QStringLiteral("id")).toString(),
+             QStringLiteral("ro-asd-beta"));
+    QCOMPARE(beta.value(QStringLiteral("enabled")).toString(),
+             QStringLiteral("enabled"));
+    QCOMPARE(beta.value(QStringLiteral("packageGpgCheck")).toString(),
+             QStringLiteral("enabled"));
+    QCOMPARE(beta.value(QStringLiteral("repositoryGpgCheck")).toString(),
+             QStringLiteral("disabled"));
+    QCOMPARE(beta.value(QStringLiteral("tlsVerification")).toString(),
+             QStringLiteral("enabled"));
+    QCOMPARE(beta.value(QStringLiteral("metadataExpire")).toString(),
+             QStringLiteral("300"));
+    QCOMPARE(beta.value(QStringLiteral("metadataFreshness")).toString(),
+             QStringLiteral("unknown"));
+    QVERIFY(!beta.contains(QStringLiteral("signatureVerified")));
+    QCOMPARE(repos.at(3).toMap().value(QStringLiteral("enabled")).toString(),
+             QStringLiteral("disabled"));
+    QCOMPARE(repos.first()
+                 .toMap()
+                 .value(QStringLiteral("configurationStatus"))
+                 .toString(),
+             QStringLiteral("not_found"));
   }
 
   void testExtendedHardwareCompatibilityReport() {

@@ -31,6 +31,8 @@ Item {
     signal openServicesRequested(string statusFilter)
     signal openLogsRequested()
     signal openSystemRequested()
+    signal openDriversRequested()
+    property bool driverUpdatesAvailable: false
 
     readonly property color bgColor: theme.card
     readonly property color cardColor: theme.cardStrong
@@ -490,6 +492,12 @@ Item {
                         objectName: "overviewOpenLogsButton"
                         text: qsTr("System Logs")
                         onClicked: page.openLogsRequested()
+                    }
+
+                    Button {
+                        visible: page.driverUpdatesAvailable
+                        text: qsTr("Driver updates available")
+                        onClicked: page.openDriversRequested()
                     }
 
                     Button {

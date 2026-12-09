@@ -873,6 +873,8 @@ ApplicationWindow {
                     }
                     onOpenLogsRequested: tabBar.currentIndex = root.tabLogs
                     onOpenSystemRequested: tabBar.currentIndex = root.tabSystem
+                    driverUpdatesAvailable: !!(root.driverCenter && root.driverCenter.anyUpdateAvailable)
+                    onOpenDriversRequested: tabBar.currentIndex = root.tabDriver
                 }
 
                 Pages.DriverPage {

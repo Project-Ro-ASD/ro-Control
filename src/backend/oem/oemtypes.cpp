@@ -76,7 +76,13 @@ OemToolPackageRecommendation::toRoStoreRecommendation() const {
   RoStorePackageRecommendation rec;
   rec.packageId = packageId.isEmpty() ? QStringLiteral("unknown") : packageId;
   rec.componentCategory = QStringLiteral("oem_tool");
-  rec.hardwareId = QStringLiteral("oem:%1").arg(vendorId);
+  rec.hardwareId = hardwareId;
+  rec.installedVersion = installedVersion;
+  rec.architecture = architecture;
+  rec.architectureCompatibility = architectureCompatibility;
+  rec.distributionCompatibility = distributionCompatibility;
+  rec.packageSource = distroRepoAvailability;
+  rec.verificationSource = QStringLiteral("oem_tool_catalog");
   rec.reason = reason;
   rec.userConfirmationRequired = userConfirmationRequired;
   rec.compatibilityStatus = compatibilityStatus;
@@ -92,17 +98,12 @@ OemToolPackageRecommendation::toRoStoreRecommendation() const {
 }
 
 QJsonObject OemToolPackageRecommendation::toJson() const {
-  return QJsonObject{
+  const QJsonObject details{
       {QStringLiteral("toolId"), toolId},
-      {QStringLiteral("packageId"), packageId},
       {QStringLiteral("vendorId"), vendorId},
       {QStringLiteral("deviceFamily"), deviceFamily},
       {QStringLiteral("packageRequirement"), packageRequirement},
-      {QStringLiteral("reason"), reason},
-      {QStringLiteral("compatibilityStatus"), compatibilityStatus},
       {QStringLiteral("installStatus"), installStatus},
-      {QStringLiteral("userConfirmationRequired"), userConfirmationRequired},
-      {QStringLiteral("handoffTarget"), handoffTarget},
       {QStringLiteral("upstreamReference"), upstreamReference},
       {QStringLiteral("distroRepoAvailability"), distroRepoAvailability},
       {QStringLiteral("roRepoRequired"), roRepoRequired},
@@ -122,6 +123,10 @@ QJsonObject OemToolPackageRecommendation::toJson() const {
       {QStringLiteral("handoffReason"), handoffReason},
       {QStringLiteral("packageIdValid"), packageIdValid},
   };
+  auto result = toRoStoreRecommendation().toJson();
+  for (auto it = details.constBegin(); it != details.constEnd(); ++it)
+    result.insert(it.key(), it.value());
+  return result;
 }
 
 QVariantMap OemToolPackageRecommendation::toVariantMap() const {
@@ -347,6 +352,8 @@ QJsonObject OemCenterSnapshot::toJson() const {
       {QStringLiteral("graphics"), graphics.toJson()},
       {QStringLiteral("packageRecommendations"), recArr},
       {QStringLiteral("roStoreBoundary"), roStoreBoundary.toJson()},
+      {QStringLiteral("repositories"),
+       QJsonArray::fromVariantList(repositories)},
   };
 }
 
