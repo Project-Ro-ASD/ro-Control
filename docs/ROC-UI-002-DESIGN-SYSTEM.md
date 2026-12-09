@@ -26,3 +26,15 @@ Başlık, bölüm, gövde, açıklama ve metrik başlangıç boyutları sırası
 Kenar çubuğu, 224 veya 64 mantıksal pikselden başlayan iki genişlik kullanır. Kullanıcı tercihi QSettings’te saklanır ve dar yerleşim geçici olarak kompakt görünümü seçer. Sayfalar kimlikle açılır. Gerekli OEM sağlayıcısı kaybolursa Overview açılır. Hardware, Power ve Ecosystem, aynı System bileşeninin ayrı bölümlerini kullanır. Canlı Telemetri ve Sistem İzleyici, ölçüm ve süreç yönetimi için ayrı hedeflerdir.
 
 Overview ve Canlı Telemetri, `TelemetryBuffer` üzerinden var olan sağlayıcı sinyallerini paylaşır. Saklama penceresi 5 dakika ve metrik başına üst sınır 1.202 örnektir. Zaman damgaları yatay ekseni oluşturur. Overview çekirdek GPU örneğini, Canlı Telemetri ise izlemek için seçilen GPU örneğini okur. Örneklenen GPU değiştiğinde GPU geçmişi yeni aygıt için başlar. Geçersiz örnekler ve örneklemenin durduğu aralıklar çizgiyi keser. Sıfır geçerli bir örnektir. Eksik, eski ve desteklenmeyen veriler için ayrı etiketler kullanılır. Görünür sayfa kimliği, istemcide hangi kaynakların örnekleneceğini belirler.
+
+## ROC-UI-002 kapanış ölçümleri
+
+Release ölçümleri yalıtılmış offscreen oturumunda, Qt Quick yazılım çizimiyle, 1280 × 800 mantıksal pikselde ve %100 ölçekte üçer kez alındı. İlk kare Qt başlangıç kancasından itibaren, CPU kullanımı 3–10. saniyelerde ve RSS 10. saniyede ölçüldü.
+
+| Ölçüm | ROC-QA-001 medyanı | ROC-UI-002 medyanı |
+| --- | ---: | ---: |
+| İlk kare | 882 ms | 785 ms |
+| Boşta CPU | %0,86 | %1,86 |
+| RSS | 143,6 MiB | 150,9 MiB |
+
+Boşta CPU ve RSS artışları ROC-UI-003 için açık performans bulgularıdır.
