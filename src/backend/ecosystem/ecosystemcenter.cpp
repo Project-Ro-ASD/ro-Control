@@ -439,10 +439,14 @@ EcosystemSnapshot EcosystemCenter::evaluateSnapshot(bool forceRefresh) const {
       c.userSummary =
           QStringLiteral(
               "RO-Repo configured (%1 enabled channel(s): %2). "
-              "Live metadata freshness is verified on-demand via DNF.")
+              "Canonical R2 package origin is packages.ro-asd.org (Fedora 44 "
+              "x86_64/aarch64); live metadata freshness is verified on-demand "
+              "via DNF.")
               .arg(enabledRepos)
               .arg(enabledRepoIds.join(QStringLiteral(", ")));
       c.capabilities.append(QStringLiteral("local_repo_config"));
+      c.capabilities.append(QStringLiteral("r2_origin_packages_ro_asd_org"));
+      c.capabilities.append(QStringLiteral("kernel_experimental_channel_separated"));
     } else {
       c.availabilityState = QStringLiteral("installed");
       c.providerStatus = QStringLiteral("degraded");
@@ -454,7 +458,8 @@ EcosystemSnapshot EcosystemCenter::evaluateSnapshot(bool forceRefresh) const {
       c.version = stripEpochPrefix(
           rpmSnap.installedVersions.value(QStringLiteral("ro-asd-repos")));
     }
-    c.contractVersion = QStringLiteral("RO-Repo V2 (local .repo metadata)");
+    c.contractVersion =
+        QStringLiteral("RO-Repo V2 / Ro-Infrastructure release.json v1");
     c.lastVerifiedUtcMs = snap.capturedAtUtcMs;
     c.verificationSource = QStringLiteral("local_repo_configuration");
     c.helpUrl = QString::fromLatin1(kRoRepoUrl);

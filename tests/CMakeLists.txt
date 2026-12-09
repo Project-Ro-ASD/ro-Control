@@ -432,3 +432,15 @@ target_link_libraries(test_ai_runtime PRIVATE
     ro-control-backend
 )
 ro_control_register_test(test_ai_runtime)
+
+# ─── Sentinel IPC, Model Compatibility & Ro-Infra Tests (ROC-AI-002) ────────
+qt_add_executable(test_sentinel_integration
+    test_sentinel_integration.cpp
+)
+ro_control_configure_test(test_sentinel_integration)
+target_link_libraries(test_sentinel_integration PRIVATE
+    Qt6::Network
+    Qt6::Test
+    ro-control-backend
+)
+ro_control_register_test(test_sentinel_integration)

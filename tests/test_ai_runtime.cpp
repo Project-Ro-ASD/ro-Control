@@ -177,7 +177,8 @@ private slots:
 
     const auto *cuda = findRuntime(snap, QStringLiteral("cuda"));
     QVERIFY(cuda != nullptr);
-    QCOMPARE(cuda->status, QStringLiteral("verified_ready"));
+    QCOMPARE(cuda->status, QStringLiteral("available"));
+    QCOMPARE(cuda->inferenceVerification, QStringLiteral("not_verified"));
     QCOMPARE(cuda->driverApiVersion, QStringLiteral("12.8"));
     QVERIFY(cuda->driverApiAvailable);
     QVERIFY(!cuda->toolkitInstalled);
@@ -290,7 +291,8 @@ private slots:
       const auto snap = center.evaluateSnapshot(true, false);
       const auto *rocm = findRuntime(snap, QStringLiteral("rocm"));
       QVERIFY(rocm != nullptr);
-      QCOMPARE(rocm->status, QStringLiteral("verified_ready"));
+      QCOMPARE(rocm->status, QStringLiteral("available"));
+      QCOMPARE(rocm->inferenceVerification, QStringLiteral("not_verified"));
       QCOMPARE(snap.gpus.first().architecture, QStringLiteral("gfx1100"));
       QCOMPARE(snap.gpus.first().dedicatedVramTotalMiB, 24576);
       QCOMPARE(snap.gpus.first().dedicatedVramAvailableMiB, 22528);
@@ -424,7 +426,8 @@ private slots:
       QCOMPARE(vk->status, QStringLiteral("installed"));
       const auto *cpu = findRuntime(snap, QStringLiteral("cpu_fallback"));
       QVERIFY(cpu != nullptr);
-      QCOMPARE(cpu->status, QStringLiteral("verified_ready"));
+      QCOMPARE(cpu->status, QStringLiteral("available"));
+      QCOMPARE(cpu->inferenceVerification, QStringLiteral("not_verified"));
       QCOMPARE(cpu->sentinelCompatibility,
                QStringLiteral("supported_fallback"));
     }

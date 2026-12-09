@@ -626,6 +626,7 @@ QJsonObject AiRuntimeStatus::toJson() const {
       {QStringLiteral("hardwareEligibility"), hardwareEligibility},
       {QStringLiteral("userAccessState"), userAccessState},
       {QStringLiteral("runtimeAvailability"), runtimeAvailability},
+      {QStringLiteral("inferenceVerification"), inferenceVerification},
       {QStringLiteral("sentinelCompatibility"), sentinelCompatibility},
       {QStringLiteral("sentinelCompatibilityReason"),
        sentinelCompatibilityReason},
@@ -668,12 +669,13 @@ QVariantMap AiPackageRecommendation::toVariantMap() const {
 }
 
 QJsonObject SentinelIntegrationStatus::toJson() const {
+  // Intentionally omit ipcSocketPath from public JSON to avoid leaking local
+  // user filesystem paths (ROC-AI-002 security & CLI rule).
   return {
       {QStringLiteral("contractVersion"), contractVersion},
       {QStringLiteral("installed"), installed},
       {QStringLiteral("daemonRunning"), daemonRunning},
       {QStringLiteral("ipcSocketPresent"), ipcSocketPresent},
-      {QStringLiteral("ipcSocketPath"), ipcSocketPath},
       {QStringLiteral("ipcProtocolVersion"), ipcProtocolVersion},
       {QStringLiteral("dbusServicePresent"), dbusServicePresent},
       {QStringLiteral("version"), version},
@@ -705,6 +707,10 @@ QJsonObject AiRuntimeSnapshot::toJson() const {
   for (const auto &rec : recommendations) {
     recArray.append(rec.toJson());
   }
+  QJsonArray compatArray;
+  for (const auto &compat : modelCompatibilities) {
+    compatArray.append(compat.toJson());
+  }
   return {
       {QStringLiteral("schemaVersion"), schemaVersion},
       {QStringLiteral("contractId"), contractId},
@@ -724,6 +730,8 @@ QJsonObject AiRuntimeSnapshot::toJson() const {
       {QStringLiteral("recommendations"), recArray},
       {QStringLiteral("roStoreBoundary"), roStoreBoundary.toJson()},
       {QStringLiteral("sentinel"), sentinel.toJson()},
+      {QStringLiteral("sentinelConnection"), sentinelConnection.toJson()},
+      {QStringLiteral("modelCompatibilities"), compatArray},
       {QStringLiteral("overallSummary"), overallSummary},
       {QStringLiteral("uncertainties"), toJsonStringArray(uncertainties)},
   };
@@ -766,6 +774,7 @@ QJsonObject AiRuntimeSnapshot::toSentinelContractJson() const {
         {QStringLiteral("hardwareEligibility"), rt.hardwareEligibility},
         {QStringLiteral("userAccessState"), rt.userAccessState},
         {QStringLiteral("runtimeAvailability"), rt.runtimeAvailability},
+        {QStringLiteral("inferenceVerification"), rt.inferenceVerification},
         {QStringLiteral("sentinelCompatibility"), rt.sentinelCompatibility},
         {QStringLiteral("sentinelEngines"),
          toJsonStringArray(rt.sentinelEngines)},
@@ -1044,7 +1053,7 @@ SentinelIntegrationStatus AiRuntimeCenter::detectLocalSentinelIntegration() {
         QStringLiteral("sentinel_desktop_package"));
     status.notes = QStringLiteral(
         "Sentinel is not installed locally. ROC-AI-002 will connect to "
-        "Sentinel via its Unix socket IPC (~/.sentinel/run/daemon.sock, "
+        "Sentinel via its local Unix socket IPC (protocol v1.1) and does not "
         "protocol v1.1) when available.");
   } else if (status.ipcSocketPresent || status.daemonRunning) {
     status.connectionState = QStringLiteral("contract_pending_roc_ai_002");
@@ -1081,6 +1090,12 @@ void AiRuntimeCenter::attachMonitors(CpuMonitor *cpuMonitor,
 
 void AiRuntimeCenter::setProbeHooks(const AiRuntimeProbeHooks &hooks) {
   m_hooks = hooks;
+  m_snapshot = {};
+}
+
+void AiRuntimeCenter::setSentinelClientHooks(const SentinelClientHooks &hooks) {
+  m_sentinelClientHooks = hooks;
+  m_sentinelClient.setHooks(hooks);
   m_snapshot = {};
 }
 
@@ -1126,6 +1141,55 @@ QVariantMap AiRuntimeCenter::roStoreBoundary() const {
 
 QVariantMap AiRuntimeCenter::sentinel() const {
   return m_snapshot.sentinel.toVariantMap();
+}
+
+QVariantMap AiRuntimeCenter::sentinelConnection() const {
+  return m_snapshot.sentinelConnection.toVariantMap();
+}
+
+QVariantList AiRuntimeCenter::localModels() const {
+  QVariantList list;
+  for (const auto &m : m_snapshot.sentinelConnection.models) {
+    list.append(m.toVariantMap());
+  }
+  return list;
+}
+
+QVariantList AiRuntimeCenter::modelCompatibilities() const {
+  QVariantList list;
+  for (const auto &c : m_snapshot.modelCompatibilities) {
+    list.append(c.toVariantMap());
+  }
+  return list;
+}
+
+QVariantMap AiRuntimeCenter::activeRuntimeStatus() const {
+  return {
+      {QStringLiteral("daemonRunning"),
+       m_snapshot.sentinelConnection.daemonRunning},
+      {QStringLiteral("reachable"), m_snapshot.sentinelConnection.reachable},
+      {QStringLiteral("connectionState"),
+       m_snapshot.sentinelConnection.connectionState},
+      {QStringLiteral("daemonVersion"),
+       m_snapshot.sentinelConnection.daemonVersion},
+      {QStringLiteral("activeProviderId"),
+       m_snapshot.sentinelConnection.activeProviderId},
+      {QStringLiteral("activeModelId"),
+       m_snapshot.sentinelConnection.activeModelId},
+      {QStringLiteral("activeRuns"), m_snapshot.sentinelConnection.activeRuns},
+      {QStringLiteral("sessions"), m_snapshot.sentinelConnection.sessions},
+      {QStringLiteral("uptimeMs"), m_snapshot.sentinelConnection.uptimeMs},
+      {QStringLiteral("operationStatus"),
+       m_snapshot.sentinelConnection.operationStatus.toVariantMap()},
+  };
+}
+
+QVariantMap AiRuntimeCenter::sentinelPermissions() const {
+  return m_snapshot.sentinelConnection.permissions.toVariantMap();
+}
+
+QVariantMap AiRuntimeCenter::sentinelBoundary() const {
+  return m_snapshot.sentinelConnection.boundary.toVariantMap();
 }
 
 QString AiRuntimeCenter::overallSummary() const {
@@ -1206,6 +1270,25 @@ AiRuntimeSnapshot AiRuntimeCenter::evaluateUncached(bool forceRefresh,
   snap.roStoreBoundary = m_store.boundary();
   snap.sentinel = m_hooks.detectSentinel ? m_hooks.detectSentinel()
                                          : detectLocalSentinelIntegration();
+  snap.sentinelConnection = m_hooks.probeSentinelConnection
+                                ? m_hooks.probeSentinelConnection()
+                                : m_sentinelClient.probeSnapshot();
+
+  // Keep legacy sentinel summary aligned with live IPC connection state when
+  // IPC probe ran (while preserving local engine detection).
+  if (snap.sentinelConnection.reachable) {
+    snap.sentinel.installed = true;
+    snap.sentinel.daemonRunning = snap.sentinelConnection.daemonRunning;
+    snap.sentinel.ipcSocketPresent = true;
+    snap.sentinel.ipcProtocolVersion = snap.sentinelConnection.protocolVersion;
+    snap.sentinel.version = snap.sentinelConnection.daemonVersion;
+    snap.sentinel.connectionState = snap.sentinelConnection.connectionState;
+  } else if (!snap.sentinelConnection.connectionState.isEmpty() &&
+             snap.sentinelConnection.connectionState !=
+                 QStringLiteral("not_installed")) {
+    snap.sentinel.installed = snap.sentinelConnection.installed;
+    snap.sentinel.connectionState = snap.sentinelConnection.connectionState;
+  }
 
   // ── Build Per-GPU Capability Records (no VRAM pooling, strict dedicated vs
   // shared distinction) ─────────────────────────────────────────────────────
@@ -1486,11 +1569,18 @@ AiRuntimeSnapshot AiRuntimeCenter::evaluateUncached(bool forceRefresh,
       cuda.userAccessState = QStringLiteral("accessible");
       if (cudaProbe.nvidiaSmiSucceeded &&
           !cudaProbe.computeCapByPci.isEmpty()) {
-        cuda.runtimeAvailability = QStringLiteral("verified_ready");
-        cuda.status = QStringLiteral("verified_ready");
+        // ROC-AI-002: Hardware + nvidia-smi + libcuda confirm runtime
+        // availability, NOT real inference verification.
+        cuda.runtimeAvailability = QStringLiteral("available");
+        cuda.inferenceVerification = QStringLiteral("not_verified");
+        cuda.status = QStringLiteral("available");
         cuda.reasons.append(QStringLiteral(
             "NVIDIA driver, CUDA Driver API (libcuda), device permissions, and "
-            "GPU compute capability verified."));
+            "GPU compute capability are available; real inference has not been "
+            "executed."));
+        cuda.uncertainties.append(QStringLiteral(
+            "nvidia-smi and driver library checks do not replace real model "
+            "inference verification."));
       } else {
         cuda.runtimeAvailability = QStringLiteral("available");
         cuda.status = QStringLiteral("available");
@@ -1657,14 +1747,21 @@ AiRuntimeSnapshot AiRuntimeCenter::evaluateUncached(bool forceRefresh,
       rocm.userAccessState = QStringLiteral("accessible");
       if (rocmProbe.rocminfoSucceeded &&
           !rocmProbe.rocminfoGpuAgents.isEmpty()) {
-        rocm.runtimeAvailability = QStringLiteral("verified_ready");
-        rocm.status = QStringLiteral("verified_ready");
+        // ROC-AI-002: rocminfo GPU agent enumeration confirms runtime
+        // availability, NOT real inference verification.
+        rocm.runtimeAvailability = QStringLiteral("available");
+        rocm.inferenceVerification = QStringLiteral("not_verified");
+        rocm.status = QStringLiteral("available");
         rocm.evidence.append(
-            QStringLiteral("rocminfo verified GPU agent(s): %1")
+            QStringLiteral("rocminfo enumerated GPU agent(s): %1")
                 .arg(rocmProbe.rocminfoGpuAgents.join(QStringLiteral(", "))));
         rocm.reasons.append(QStringLiteral(
             "AMDGPU driver, KFD target architecture, /dev/kfd permissions, "
-            "ROCm/HIP libraries, and rocminfo GPU agent verified."));
+            "ROCm/HIP libraries, and rocminfo GPU agent are available; real "
+            "inference has not been executed."));
+        rocm.uncertainties.append(QStringLiteral(
+            "rocminfo agent enumeration does not guarantee successful model "
+            "inference."));
       } else {
         rocm.runtimeAvailability = QStringLiteral("available");
         rocm.status = QStringLiteral("available");
@@ -1912,17 +2009,21 @@ AiRuntimeSnapshot AiRuntimeCenter::evaluateUncached(bool forceRefresh,
                !vulkanProbe.hardwareComputeDevices.isEmpty()) {
       vk.hardwareEligibility = QStringLiteral("supported");
       vk.userAccessState = QStringLiteral("accessible");
-      vk.runtimeAvailability = QStringLiteral("verified_ready");
-      vk.status = QStringLiteral("verified_ready");
+      // ROC-AI-002: vulkaninfo physical device enumeration confirms runtime
+      // availability, NOT real inference verification.
+      vk.runtimeAvailability = QStringLiteral("available");
+      vk.inferenceVerification = QStringLiteral("not_verified");
+      vk.status = QStringLiteral("available");
       vk.evidence.append(
           QStringLiteral("vulkaninfo confirmed hardware device(s): %1")
               .arg(vulkanProbe.hardwareComputeDevices.join(
                   QStringLiteral(", "))));
-      vk.reasons.append(QStringLiteral("Vulkan loader, hardware ICD, and "
-                                       "non-CPU physical device verified."));
+      vk.reasons.append(QStringLiteral(
+          "Vulkan loader, hardware ICD, and non-CPU physical device are "
+          "available; real inference has not been executed."));
       vk.uncertainties.append(QStringLiteral(
           "Vulkan graphics/device enumeration does not replace model-level "
-          "inference benchmarks."));
+          "inference verification."));
     } else if (vulkanProbe.vulkaninfoSucceeded &&
                vulkanProbe.hardwareComputeDevices.isEmpty()) {
       vk.hardwareEligibility = QStringLiteral("unsupported");
@@ -1991,11 +2092,18 @@ AiRuntimeSnapshot AiRuntimeCenter::evaluateUncached(bool forceRefresh,
                    formatRamGiB(snap.memory.availableRamMiB)));
 
       if (snap.memory.totalRamMiB >= 4096) {
-        cpuRt.runtimeAvailability = QStringLiteral("verified_ready");
-        cpuRt.status = QStringLiteral("verified_ready");
+        // ROC-AI-002: RAM capacity alone confirms CPU fallback availability,
+        // NOT real inference verification.
+        cpuRt.runtimeAvailability = QStringLiteral("available");
+        cpuRt.inferenceVerification = QStringLiteral("not_verified");
+        cpuRt.status = QStringLiteral("available");
         cpuRt.reasons.append(QStringLiteral(
             "CPU architecture, vector instruction sets, and system RAM "
-            "capacity are verified for CPU fallback inference."));
+            "capacity are available for CPU fallback; real inference has not "
+            "been executed."));
+        cpuRt.uncertainties.append(QStringLiteral(
+            "System RAM capacity alone does not verify successful local "
+            "inference."));
       } else {
         cpuRt.runtimeAvailability = QStringLiteral("available");
         cpuRt.status = QStringLiteral("available");
@@ -2181,6 +2289,12 @@ AiRuntimeSnapshot AiRuntimeCenter::evaluateUncached(bool forceRefresh,
     }
   }
 
+  // ── Model Compatibility Assessment (ROC-AI-002 Görev G) ───────────────────
+  if (!snap.sentinelConnection.models.isEmpty()) {
+    snap.modelCompatibilities = ModelCompatibilityEvaluator::evaluateAll(
+        snap.sentinelConnection.models, snap);
+  }
+
   // ── Overall Summary & Validity ────────────────────────────────────────────
   snap.measurementValid = snap.cpu.measurementValid && snap.memory.valid;
   QStringList readyNames;
@@ -2241,6 +2355,7 @@ void AiRuntimeCenter::refreshAsync(bool forceRefresh, bool deepProbe) {
 
   // Capture hooks/store safely for background thread execution.
   const auto hooks = m_hooks;
+  const auto sentinelHooks = m_sentinelClientHooks;
   const auto store = m_store;
   const qint64 cacheTtl = m_cacheTtlMs;
   const auto cachedSnap = m_snapshot;
@@ -2251,11 +2366,13 @@ void AiRuntimeCenter::refreshAsync(bool forceRefresh, bool deepProbe) {
        cachedSnap.capturedAtUtcMs) < cacheTtl;
 
   watcher->setFuture(QtConcurrent::run(
-      [hooks, store, cachedSnap, canUseCache, forceRefresh, deepProbe]() {
+      [hooks, sentinelHooks, store, cachedSnap, canUseCache, forceRefresh,
+       deepProbe]() {
         if (canUseCache) {
           return cachedSnap;
         }
         AiRuntimeCenter worker(nullptr, store);
+        worker.setSentinelClientHooks(sentinelHooks);
         worker.setProbeHooks(hooks);
         return worker.evaluateSnapshot(forceRefresh, deepProbe);
       }));
@@ -2297,6 +2414,46 @@ QVariantMap AiRuntimeCenter::requestPackageHandoff(const QString &packageId,
       {QStringLiteral("message"),
        QStringLiteral("No matching AI runtime package recommendation found.")},
   };
+}
+
+QVariantMap AiRuntimeCenter::selectSentinelModel(const QString &providerId,
+                                                 const QString &modelId,
+                                                 bool confirmed) {
+  const auto res = m_sentinelClient.selectModel(providerId, modelId, confirmed);
+  if (res.ok) {
+    refreshAsync(true, false);
+  }
+  return res.toVariantMap();
+}
+
+QVariantMap AiRuntimeCenter::pullSentinelModel(const QString &modelId,
+                                               bool confirmed) {
+  const auto res = m_sentinelClient.pullOllamaModel(modelId, confirmed);
+  if (res.ok) {
+    refreshAsync(true, false);
+  }
+  return res.toVariantMap();
+}
+
+QVariantMap AiRuntimeCenter::cancelSentinelModelOperation(bool confirmed) {
+  const auto res = m_sentinelClient.cancelOllamaPull(confirmed);
+  if (res.ok) {
+    refreshAsync(true, false);
+  }
+  return res.toVariantMap();
+}
+
+QVariantMap AiRuntimeCenter::removeSentinelModel(const QString &modelId,
+                                                 bool confirmed) {
+  const auto res = m_sentinelClient.removeOllamaModel(modelId, confirmed);
+  if (res.ok) {
+    refreshAsync(true, false);
+  }
+  return res.toVariantMap();
+}
+
+QVariantMap AiRuntimeCenter::launchSentinelApp(bool confirmed) const {
+  return m_sentinelClient.launchSentinelApp(confirmed).toVariantMap();
 }
 
 } // namespace RoControl

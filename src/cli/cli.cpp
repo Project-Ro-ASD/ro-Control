@@ -1412,18 +1412,54 @@ QString renderAiStatusText(const QJsonObject &aiRuntime) {
     const auto r = rtVal.toObject();
     out << "  - " << r.value(QStringLiteral("id")).toString()
         << ": status=" << r.value(QStringLiteral("status")).toString()
+        << " inference="
+        << dashIfEmpty(
+               r.value(QStringLiteral("inferenceVerification")).toString())
         << " install="
         << r.value(QStringLiteral("installationState")).toString()
         << " sentinel="
         << r.value(QStringLiteral("sentinelCompatibility")).toString() << '\n';
   }
+  const auto sentinelConn =
+      aiRuntime.value(QStringLiteral("sentinelConnection")).toObject();
   const auto sentinel = aiRuntime.value(QStringLiteral("sentinel")).toObject();
   out << "sentinel: installed="
-      << boolText(sentinel.value(QStringLiteral("installed")).toBool())
+      << boolText(sentinelConn.value(QStringLiteral("installed"))
+                      .toBool(sentinel.value(QStringLiteral("installed"))
+                                  .toBool()))
       << " state="
       << dashIfEmpty(
-             sentinel.value(QStringLiteral("connectionState")).toString())
-      << '\n';
+             sentinelConn.value(QStringLiteral("connectionState"))
+                 .toString(
+                     sentinel.value(QStringLiteral("connectionState"))
+                         .toString()))
+      << " protocol="
+      << dashIfEmpty(
+             sentinelConn.value(QStringLiteral("protocolVersion")).toString())
+      << " models="
+      << sentinelConn.value(QStringLiteral("models")).toArray().size() << '\n';
+  const auto activeModel =
+      sentinelConn.value(QStringLiteral("activeModelId")).toString();
+  if (!activeModel.isEmpty()) {
+    out << "active_model: "
+        << dashIfEmpty(
+               sentinelConn.value(QStringLiteral("activeProviderId")).toString())
+        << '/' << activeModel << '\n';
+  }
+  const auto perms =
+      sentinelConn.value(QStringLiteral("permissions")).toObject();
+  if (!perms.isEmpty()) {
+    out << "permissions: verified="
+        << boolText(perms.value(QStringLiteral("verified")).toBool())
+        << " policy="
+        << dashIfEmpty(perms.value(QStringLiteral("policyState")).toString())
+        << " network="
+        << dashIfEmpty(perms.value(QStringLiteral("networkMode")).toString())
+        << " polkit_authoritative="
+        << boolText(
+               perms.value(QStringLiteral("polkitAuthoritative")).toBool(true))
+        << '\n';
+  }
   return output;
 }
 

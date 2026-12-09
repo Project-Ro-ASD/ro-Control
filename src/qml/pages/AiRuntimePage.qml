@@ -20,6 +20,11 @@ Flickable {
     property bool handoffFeedbackError: false
     property string pendingPackageId: ""
     property string pendingPackageReason: ""
+    property string sentinelFeedback: ""
+    property bool sentinelFeedbackError: false
+    property string pendingSentinelAction: ""
+    property string pendingSentinelProviderId: ""
+    property string pendingSentinelModelId: ""
 
     contentWidth: width
     contentHeight: contentColumn.implicitHeight + Math.round(24 * uiScale)
@@ -87,6 +92,31 @@ Flickable {
         if (mib >= 1024)
             return (mib / 1024.0).toFixed(1) + " GiB";
         return mib + " MiB";
+    }
+
+    function sentinelStateLabel(state) {
+        switch (state) {
+        case "capabilities_available": return qsTr("Connected (Capabilities Verified)");
+        case "reachable": return qsTr("Local Service Reachable");
+        case "installed_not_running": return qsTr("Installed (Daemon Not Running)");
+        case "protocol_incompatible": return qsTr("Protocol Incompatible");
+        case "temporarily_unavailable": return qsTr("Temporarily Unavailable");
+        case "upstream_required": return qsTr("Upstream Support Required");
+        case "error": return qsTr("Connection Error");
+        case "not_installed":
+        default:
+            return qsTr("Not Installed");
+        }
+    }
+
+    function modelCompatLabel(tier) {
+        switch (tier) {
+        case "likely_fits_gpu": return qsTr("Likely Fits Single GPU (Unverified)");
+        case "tight_gpu_or_partial_offload": return qsTr("Tight GPU / Partial Offload");
+        case "cpu_fallback_only": return qsTr("CPU Fallback Only");
+        case "insufficient_memory": return qsTr("Insufficient Memory");
+        default: return qsTr("Unknown");
+        }
     }
 
     ColumnLayout {
@@ -387,26 +417,51 @@ Flickable {
             }
         }
 
-        // Sentinel Integration Readiness Panel
+        // 3. Sentinel Connection
         SectionPanel {
             Layout.fillWidth: true
             theme: page.theme
-            title: qsTr("Sentinel Local AI Readiness (ROC-AI-002 Boundary)")
-            subtitle: qsTr("Read-only local Sentinel detection and versioned capability contract boundary. Model management and inference remain in Sentinel.")
+            title: qsTr("Sentinel Connection")
+            subtitle: qsTr("Local Unix socket IPC status (protocol v1.1). Sentinel is never started automatically without your consent.")
+
+            Label {
+                visible: page.sentinelFeedback.length > 0
+                Layout.fillWidth: true
+                wrapMode: Text.Wrap
+                color: page.sentinelFeedbackError ? page.theme.danger : page.theme.accentA
+                text: page.sentinelFeedback
+            }
 
             DetailRow {
                 Layout.fillWidth: true
                 theme: page.theme
-                label: qsTr("Sentinel Status")
+                label: qsTr("Connection State")
                 value: {
-                    if (!page.aiRuntimeCenter || !page.aiRuntimeCenter.sentinel)
-                        return qsTr("Unknown");
-                    const s = page.aiRuntimeCenter.sentinel;
-                    if (!s.installed)
-                        return qsTr("Not installed");
-                    return (s.daemonRunning || s.ipcSocketPresent)
-                           ? qsTr("Installed & Socket/Daemon Detected (v%1)").arg(s.version || "unknown")
-                           : qsTr("Installed (daemon inactive, v%1)").arg(s.version || "unknown");
+                    const sc = page.aiRuntimeCenter ? page.aiRuntimeCenter.sentinelConnection : null;
+                    return sc ? page.sentinelStateLabel(sc.connectionState) : qsTr("Unknown");
+                }
+            }
+
+            DetailRow {
+                Layout.fillWidth: true
+                theme: page.theme
+                label: qsTr("Protocol & Daemon Version")
+                value: {
+                    const sc = page.aiRuntimeCenter ? page.aiRuntimeCenter.sentinelConnection : null;
+                    if (!sc || !sc.reachable)
+                        return qsTr("Not connected");
+                    return qsTr("IPC v%1 • Daemon %2").arg(sc.protocolVersion || "unknown").arg(sc.daemonVersion || "unknown");
+                }
+            }
+
+            DetailRow {
+                Layout.fillWidth: true
+                theme: page.theme
+                label: qsTr("Verified Capabilities")
+                value: {
+                    const sc = page.aiRuntimeCenter ? page.aiRuntimeCenter.sentinelConnection : null;
+                    const caps = (sc && sc.negotiatedCapabilities) ? sc.negotiatedCapabilities : [];
+                    return caps.length > 0 ? caps.join(", ") : qsTr("None negotiated");
                 }
             }
 
@@ -418,8 +473,256 @@ Flickable {
                     if (!page.aiRuntimeCenter || !page.aiRuntimeCenter.sentinel)
                         return qsTr("None");
                     const engines = page.aiRuntimeCenter.sentinel.detectedLocalEngines || [];
-                    return engines.length > 0 ? engines.join(", ") : qsTr("None detected locally (Sentinel supports Ollama, llama-server, LM Studio)");
+                    return engines.length > 0 ? engines.join(", ") : qsTr("None detected locally");
                 }
+            }
+
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 8
+
+                ActionButton {
+                    theme: page.theme
+                    text: qsTr("Open Sentinel")
+                    enabled: page.aiRuntimeCenter !== null
+                             && page.aiRuntimeCenter.sentinelConnection
+                             && page.aiRuntimeCenter.sentinelConnection.desktopAppInstalled === true
+                    onClicked: {
+                        page.pendingSentinelAction = "launch_app";
+                        page.pendingSentinelProviderId = "";
+                        page.pendingSentinelModelId = "";
+                        confirmSentinelDialog.open();
+                    }
+                }
+
+                Label {
+                    Layout.fillWidth: true
+                    wrapMode: Text.Wrap
+                    color: page.theme.textMuted
+                    font.pixelSize: Math.round(11 * page.uiScale)
+                    text: {
+                        const sc = page.aiRuntimeCenter ? page.aiRuntimeCenter.sentinelConnection : null;
+                        if (sc && sc.errorMessage && sc.errorMessage.length > 0)
+                            return sc.errorMessage;
+                        return qsTr("Model downloads, inference, and permission changes are owned by Sentinel.");
+                    }
+                }
+            }
+        }
+
+        // 4. Local Models
+        SectionPanel {
+            Layout.fillWidth: true
+            theme: page.theme
+            title: qsTr("Local Models")
+            subtitle: qsTr("Models reported by Sentinel over verified local IPC. Model lifecycle and inference remain in Sentinel.")
+
+            Label {
+                visible: !page.aiRuntimeCenter || (page.aiRuntimeCenter.localModels || []).length === 0
+                Layout.fillWidth: true
+                wrapMode: Text.Wrap
+                color: page.theme.textMuted
+                text: {
+                    const sc = page.aiRuntimeCenter ? page.aiRuntimeCenter.sentinelConnection : null;
+                    if (!sc || !sc.reachable)
+                        return qsTr("Connect Sentinel daemon to inspect local models. Hardware and runtime analysis above continues to work offline.");
+                    return qsTr("No models reported by Sentinel yet. Manage downloads directly in Sentinel.");
+                }
+            }
+
+            Repeater {
+                model: page.aiRuntimeCenter ? page.aiRuntimeCenter.localModels : []
+
+                delegate: Rectangle {
+                    id: modelCard
+                    required property var modelData
+                    Layout.fillWidth: true
+                    radius: Style.RoTokens.radiusSm
+                    color: page.theme.shellAlt
+                    border.width: 1
+                    border.color: modelCard.modelData.active ? page.theme.accentA : page.theme.border
+                    implicitHeight: modelRow.implicitHeight + 20
+
+                    RowLayout {
+                        id: modelRow
+                        anchors.fill: parent
+                        anchors.margins: 10
+                        spacing: 12
+
+                        ColumnLayout {
+                            Layout.fillWidth: true
+                            spacing: 4
+
+                            Label {
+                                text: (modelCard.modelData.displayName || modelCard.modelData.modelId || "")
+                                      + (modelCard.modelData.active ? qsTr(" (Active)") : "")
+                                font.weight: Font.DemiBold
+                                color: page.theme.text
+                            }
+
+                            Label {
+                                Layout.fillWidth: true
+                                wrapMode: Text.Wrap
+                                color: page.theme.textSoft
+                                font.pixelSize: Math.round(12 * page.uiScale)
+                                text: qsTr("Provider: %1 • State: %2 • Health: %3%4")
+                                      .arg(modelCard.modelData.providerId || "unknown")
+                                      .arg(modelCard.modelData.installed ? qsTr("Installed") : qsTr("Downloadable"))
+                                      .arg(modelCard.modelData.health || "unknown")
+                                      .arg(modelCard.modelData.quantization ? (" • " + modelCard.modelData.quantization) : "")
+                            }
+                        }
+
+                        ActionButton {
+                            theme: page.theme
+                            text: modelCard.modelData.active ? qsTr("Selected") : qsTr("Select Model")
+                            enabled: !modelCard.modelData.active
+                                     && modelCard.modelData.installed === true
+                                     && page.aiRuntimeCenter !== null
+                                     && page.aiRuntimeCenter.sentinelBoundary
+                                     && page.aiRuntimeCenter.sentinelBoundary.supportsModelSelect === true
+                            onClicked: {
+                                page.pendingSentinelAction = "select_model";
+                                page.pendingSentinelProviderId = modelCard.modelData.providerId || "";
+                                page.pendingSentinelModelId = modelCard.modelData.modelId || "";
+                                confirmSentinelDialog.open();
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // 5. Model Compatibility
+        SectionPanel {
+            Layout.fillWidth: true
+            theme: page.theme
+            title: qsTr("Model Compatibility")
+            subtitle: qsTr("Conservative memory fit estimates against single-GPU VRAM and available RAM. File size does not equal total working memory; VRAM is never pooled across GPUs.")
+            visible: page.aiRuntimeCenter !== null && (page.aiRuntimeCenter.modelCompatibilities || []).length > 0
+
+            Repeater {
+                model: page.aiRuntimeCenter ? page.aiRuntimeCenter.modelCompatibilities : []
+
+                delegate: Rectangle {
+                    id: compatCard
+                    required property var modelData
+                    Layout.fillWidth: true
+                    radius: Style.RoTokens.radiusSm
+                    color: page.theme.shellAlt
+                    border.width: 1
+                    border.color: page.theme.border
+                    implicitHeight: compatCol.implicitHeight + 20
+
+                    ColumnLayout {
+                        id: compatCol
+                        anchors.fill: parent
+                        anchors.margins: 10
+                        spacing: 4
+
+                        Label {
+                            text: (compatCard.modelData.displayName || compatCard.modelData.modelId || "")
+                                  + " — " + page.modelCompatLabel(compatCard.modelData.compatibilityTier)
+                            font.weight: Font.DemiBold
+                            color: page.theme.text
+                        }
+
+                        Label {
+                            Layout.fillWidth: true
+                            wrapMode: Text.Wrap
+                            color: page.theme.textSoft
+                            font.pixelSize: Math.round(12 * page.uiScale)
+                            text: qsTr("File: %1 • Est. Working Memory: %2 • Single-GPU VRAM: %3 • Avail. RAM: %4")
+                                  .arg(compatCard.modelData.modelFileSizeMiB > 0 ? page.formatMiB(compatCard.modelData.modelFileSizeMiB) : qsTr("Unknown"))
+                                  .arg(compatCard.modelData.estimatedWorkingMemoryMiB > 0 ? page.formatMiB(compatCard.modelData.estimatedWorkingMemoryMiB) : qsTr("Unknown"))
+                                  .arg(page.formatMiB(compatCard.modelData.largestSingleGpuVramMiB))
+                                  .arg(page.formatMiB(compatCard.modelData.availableRamMiB))
+                        }
+
+                        Label {
+                            Layout.fillWidth: true
+                            wrapMode: Text.Wrap
+                            color: page.theme.textMuted
+                            font.pixelSize: Math.round(11 * page.uiScale)
+                            text: (compatCard.modelData.reasons || []).join(" ")
+                        }
+                    }
+                }
+            }
+        }
+
+        // 6. Active Runtime Status
+        SectionPanel {
+            Layout.fillWidth: true
+            theme: page.theme
+            title: qsTr("Active Runtime Status")
+            subtitle: qsTr("Live Sentinel daemon runtime activity and active model download progress.")
+
+            DetailRow {
+                Layout.fillWidth: true
+                theme: page.theme
+                label: qsTr("Active Model")
+                value: {
+                    const ar = page.aiRuntimeCenter ? page.aiRuntimeCenter.activeRuntimeStatus : null;
+                    if (!ar || !ar.activeModelId)
+                        return qsTr("None selected");
+                    return (ar.activeProviderId ? (ar.activeProviderId + " / ") : "") + ar.activeModelId;
+                }
+            }
+
+            DetailRow {
+                Layout.fillWidth: true
+                theme: page.theme
+                label: qsTr("Daemon Activity")
+                value: {
+                    const ar = page.aiRuntimeCenter ? page.aiRuntimeCenter.activeRuntimeStatus : null;
+                    if (!ar || !ar.reachable)
+                        return qsTr("Daemon inactive or unreachable");
+                    return qsTr("Active runs: %1 • Sessions: %2").arg(ar.activeRuns || 0).arg(ar.sessions || 0);
+                }
+            }
+
+            DetailRow {
+                Layout.fillWidth: true
+                theme: page.theme
+                label: qsTr("Model Download Status")
+                value: {
+                    const ar = page.aiRuntimeCenter ? page.aiRuntimeCenter.activeRuntimeStatus : null;
+                    const op = ar ? ar.operationStatus : null;
+                    if (!op || !op.pulling)
+                        return (op && op.errorText) ? qsTr("Error: %1").arg(op.errorText) : qsTr("Idle");
+                    return qsTr("Pulling %1 (%2%) %3")
+                           .arg(op.activeModel || "")
+                           .arg(op.progress || 0)
+                           .arg(op.statusText || "");
+                }
+            }
+        }
+
+        // 7. Permissions and Approvals
+        SectionPanel {
+            Layout.fillWidth: true
+            theme: page.theme
+            title: qsTr("Permissions and Approvals")
+            subtitle: qsTr("Security boundaries enforced between ro-Control and Sentinel. Polkit remains authoritative for all privileged actions.")
+
+            DetailRow {
+                Layout.fillWidth: true
+                theme: page.theme
+                label: qsTr("Sentinel Policy Status")
+                value: {
+                    const p = page.aiRuntimeCenter ? page.aiRuntimeCenter.sentinelPermissions : null;
+                    if (!p || !p.verified)
+                        return qsTr("Unverified (mutating permission controls disabled)");
+                    return qsTr("Policy: %1 • Network: %2").arg(p.policyState || "unverified").arg(p.networkMode || "unverified");
+                }
+            }
+
+            DetailRow {
+                Layout.fillWidth: true
+                theme: page.theme
+                label: qsTr("Security Enforcement")
+                value: qsTr("Read-only telemetry • Explicit user consent for model ops • Polkit authoritative")
             }
 
             Label {
@@ -427,17 +730,17 @@ Flickable {
                 wrapMode: Text.Wrap
                 color: page.theme.textSoft
                 font.pixelSize: Math.round(12 * page.uiScale)
-                text: (page.aiRuntimeCenter && page.aiRuntimeCenter.sentinel && page.aiRuntimeCenter.sentinel.notes)
-                      ? page.aiRuntimeCenter.sentinel.notes
-                      : ""
+                text: (page.aiRuntimeCenter && page.aiRuntimeCenter.sentinelPermissions && page.aiRuntimeCenter.sentinelPermissions.summary)
+                      ? page.aiRuntimeCenter.sentinelPermissions.summary
+                      : qsTr("Sentinel permissions are managed in Sentinel. AI agents cannot modify fan, power, driver, or hardware settings.")
             }
         }
 
-        // Package Recommendations & Ro-Store Handoff Panel
+        // 8. Required Packages (Ro-Store Handoff)
         SectionPanel {
             Layout.fillWidth: true
             theme: page.theme
-            title: qsTr("AI Runtime Package Recommendations")
+            title: qsTr("Required Packages")
             subtitle: qsTr("Verified distribution package suggestions only. Automatic installation is disabled; Ro-Store handoff requires explicit user confirmation.")
             visible: page.aiRuntimeCenter !== null && (page.aiRuntimeCenter.recommendations || []).length > 0
 
@@ -505,6 +808,78 @@ Flickable {
                     }
                 }
             }
+        }
+
+        // 9. Ecosystem Integration
+        SectionPanel {
+            Layout.fillWidth: true
+            theme: page.theme
+            title: qsTr("Ecosystem Integration")
+            subtitle: qsTr("Versioned read-only hardware contract and upstream coordination status across Sentinel, Ro-Store, and Ro-Infrastructure.")
+
+            DetailRow {
+                Layout.fillWidth: true
+                theme: page.theme
+                label: qsTr("Hardware Capability Contract")
+                value: qsTr("ro-control.ai-capabilities.v1 (v1.0, read-only, vramPooled=false)")
+            }
+
+            DetailRow {
+                Layout.fillWidth: true
+                theme: page.theme
+                label: qsTr("Ro-Store Handoff Mode")
+                value: (page.aiRuntimeCenter && page.aiRuntimeCenter.roStoreBoundary)
+                       ? (page.aiRuntimeCenter.roStoreBoundary.status || "unknown")
+                       : qsTr("Unknown")
+            }
+
+            Label {
+                Layout.fillWidth: true
+                wrapMode: Text.Wrap
+                color: page.theme.textMuted
+                font.pixelSize: Math.round(11 * page.uiScale)
+                text: {
+                    const b = page.aiRuntimeCenter ? page.aiRuntimeCenter.sentinelBoundary : null;
+                    const pending = (b && b.upstreamRequiredFeatures) ? b.upstreamRequiredFeatures : [];
+                    return pending.length > 0
+                           ? qsTr("Pending upstream support: %1").arg(pending.join(" | "))
+                           : qsTr("All verified ecosystem boundaries active.");
+                }
+            }
+        }
+    }
+
+    Dialog {
+        id: confirmSentinelDialog
+        modal: true
+        title: qsTr("Confirm Sentinel Action")
+        standardButtons: Dialog.Ok | Dialog.Cancel
+        anchors.centerIn: Overlay.overlay
+
+        contentItem: Label {
+            text: page.pendingSentinelAction === "select_model"
+                  ? qsTr("Ask Sentinel to select model '%1' on provider '%2'?")
+                    .arg(page.pendingSentinelModelId)
+                    .arg(page.pendingSentinelProviderId)
+                  : qsTr("Launch Sentinel desktop application?")
+            wrapMode: Text.Wrap
+            color: page.theme.text
+        }
+
+        onAccepted: {
+            if (!page.aiRuntimeCenter)
+                return;
+            let res;
+            if (page.pendingSentinelAction === "select_model") {
+                res = page.aiRuntimeCenter.selectSentinelModel(
+                    page.pendingSentinelProviderId,
+                    page.pendingSentinelModelId,
+                    true);
+            } else {
+                res = page.aiRuntimeCenter.launchSentinelApp(true);
+            }
+            page.sentinelFeedback = res.message || "";
+            page.sentinelFeedbackError = !res.ok;
         }
     }
 

@@ -9,9 +9,33 @@
 
 namespace RoControl {
 namespace {
-const QStringList ids{
+const QStringList baseIds{
     QStringLiteral("ro-asd-dev"), QStringLiteral("ro-asd-beta"),
     QStringLiteral("ro-asd-beta-legacy"), QStringLiteral("ro-asd-stable")};
+const QStringList optionalIds{QStringLiteral("ro-asd-test"),
+                              QStringLiteral("ro-asd-kernel-experimental")};
+const QStringList ids{
+    QStringLiteral("ro-asd-dev"), QStringLiteral("ro-asd-beta"),
+    QStringLiteral("ro-asd-beta-legacy"), QStringLiteral("ro-asd-stable"),
+    QStringLiteral("ro-asd-test"),
+    QStringLiteral("ro-asd-kernel-experimental")};
+
+QString classifyOrigin(const QVariantMap &values) {
+  const QString url =
+      values.value(QStringLiteral("mirrorlist")).toString().isEmpty()
+          ? values.value(QStringLiteral("baseurl")).toString()
+          : values.value(QStringLiteral("mirrorlist")).toString();
+  if (url.isEmpty())
+    return QStringLiteral("unknown");
+  if (url.contains(QStringLiteral("test-packages.ro-asd.org"),
+                   Qt::CaseInsensitive))
+    return QStringLiteral("test-packages.ro-asd.org");
+  if (url.contains(QStringLiteral("packages.ro-asd.org"), Qt::CaseInsensitive))
+    return QStringLiteral("packages.ro-asd.org");
+  if (url.contains(QStringLiteral("repo.ro-asd.org"), Qt::CaseInsensitive))
+    return QStringLiteral("legacy_repo_ro_asd_org");
+  return QStringLiteral("custom_or_unknown");
+}
 
 QString setting(const QString &value) {
   if (value == QStringLiteral("1") || value == QStringLiteral("yes") ||
@@ -57,7 +81,13 @@ QVariantList readRoRepoConfiguration(const QString &directory) {
     }
   }
   QVariantList repositories;
-  for (const auto &id : ids) {
+  QStringList outputIds = baseIds;
+  for (const auto &optId : optionalIds) {
+    if (sections.value(optId) > 0) {
+      outputIds.append(optId);
+    }
+  }
+  for (const auto &id : outputIds) {
     const auto values =
         sections.value(id) == 1 ? options.value(id) : QVariantMap{};
     repositories.append(QVariantMap{
@@ -76,6 +106,7 @@ QVariantList readRoRepoConfiguration(const QString &directory) {
          setting(values.value(QStringLiteral("sslverify")).toString())},
         {QStringLiteral("metadataExpire"),
          values.value(QStringLiteral("metadata_expire")).toString()},
+        {QStringLiteral("canonicalOrigin"), classifyOrigin(values)},
         {QStringLiteral("metadataFreshness"), QStringLiteral("unknown")},
         {QStringLiteral("verificationSource"),
          QStringLiteral("local_repo_configuration")},

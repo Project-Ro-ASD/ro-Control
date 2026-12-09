@@ -105,6 +105,8 @@ endif()
 # ─── Source Files ─────────────────────────────────────────────────────────────
 set(BACKEND_SOURCES
     src/backend/ai/airuntimecenter.cpp
+    src/backend/ai/modelcompatibility.cpp
+    src/backend/ai/sentinelclient.cpp
     src/backend/drivers/drivercenter.cpp
     src/backend/ecosystem/ecosystemcenter.cpp
     src/backend/store/rostoreclient.cpp

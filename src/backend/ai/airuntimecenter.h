@@ -12,6 +12,8 @@
 
 #include <functional>
 
+#include "ai/modelcompatibility.h"
+#include "ai/sentinelclient.h"
 #include "store/rostoreclient.h"
 #include "system/hardwareprobe.h"
 
@@ -111,6 +113,9 @@ struct AiRuntimeStatus {
   QString runtimeAvailability =
       QStringLiteral("unavailable"); // "verified_ready", "available",
                                      // "unavailable", "unknown"
+  // Strictly orthogonal from hardware detection and runtime CLI availability:
+  // "not_verified", "sentinel_reported", "verified"
+  QString inferenceVerification = QStringLiteral("not_verified");
   QString sentinelCompatibility =
       QStringLiteral("unknown"); // "indirect_via_engine", "supported_fallback",
                                  // "unsupported_by_sentinel", "unknown"
@@ -192,6 +197,8 @@ struct AiRuntimeSnapshot {
   QList<AiPackageRecommendation> recommendations;
   RoStoreHandoffBoundary roStoreBoundary;
   SentinelIntegrationStatus sentinel;
+  SentinelConnectionSnapshot sentinelConnection;
+  QList<ModelCompatibilityAssessment> modelCompatibilities;
 
   QString overallSummary;
   QStringList uncertainties;
@@ -296,6 +303,7 @@ struct AiRuntimeProbeHooks {
   std::function<HardwareProbe::RpmPackageSnapshot(const QStringList &, bool)>
       queryRpm;
   std::function<SentinelIntegrationStatus()> detectSentinel;
+  std::function<SentinelConnectionSnapshot()> probeSentinelConnection;
   std::function<qint64()> nowUtcMs;
 };
 
@@ -313,6 +321,17 @@ class AiRuntimeCenter : public QObject {
   Q_PROPERTY(
       QVariantMap roStoreBoundary READ roStoreBoundary NOTIFY snapshotChanged)
   Q_PROPERTY(QVariantMap sentinel READ sentinel NOTIFY snapshotChanged)
+  Q_PROPERTY(QVariantMap sentinelConnection READ sentinelConnection NOTIFY
+                 snapshotChanged)
+  Q_PROPERTY(QVariantList localModels READ localModels NOTIFY snapshotChanged)
+  Q_PROPERTY(QVariantList modelCompatibilities READ modelCompatibilities NOTIFY
+                 snapshotChanged)
+  Q_PROPERTY(QVariantMap activeRuntimeStatus READ activeRuntimeStatus NOTIFY
+                 snapshotChanged)
+  Q_PROPERTY(QVariantMap sentinelPermissions READ sentinelPermissions NOTIFY
+                 snapshotChanged)
+  Q_PROPERTY(QVariantMap sentinelBoundary READ sentinelBoundary NOTIFY
+                 snapshotChanged)
   Q_PROPERTY(QString overallSummary READ overallSummary NOTIFY snapshotChanged)
   Q_PROPERTY(bool multiGpu READ multiGpu NOTIFY snapshotChanged)
   Q_PROPERTY(bool hybridGraphics READ hybridGraphics NOTIFY snapshotChanged)
@@ -333,6 +352,7 @@ public:
                       DriverCenter *driverCenter = nullptr,
                       EcosystemCenter *ecosystemCenter = nullptr);
   void setProbeHooks(const AiRuntimeProbeHooks &hooks);
+  void setSentinelClientHooks(const SentinelClientHooks &hooks);
   void setCacheTtlMs(qint64 ttlMs);
 
   QVariantMap cpuCapability() const;
@@ -342,6 +362,12 @@ public:
   QVariantList recommendations() const;
   QVariantMap roStoreBoundary() const;
   QVariantMap sentinel() const;
+  QVariantMap sentinelConnection() const;
+  QVariantList localModels() const;
+  QVariantList modelCompatibilities() const;
+  QVariantMap activeRuntimeStatus() const;
+  QVariantMap sentinelPermissions() const;
+  QVariantMap sentinelBoundary() const;
   QString overallSummary() const;
   bool multiGpu() const { return m_snapshot.multiGpu; }
   bool hybridGraphics() const { return m_snapshot.hybridGraphics; }
@@ -370,6 +396,17 @@ public:
   Q_INVOKABLE QVariantMap requestPackageHandoff(const QString &packageId,
                                                 bool confirmed) const;
 
+  // Explicit user-confirmed Sentinel model management and app-launch actions.
+  Q_INVOKABLE QVariantMap selectSentinelModel(const QString &providerId,
+                                              const QString &modelId,
+                                              bool confirmed);
+  Q_INVOKABLE QVariantMap pullSentinelModel(const QString &modelId,
+                                            bool confirmed);
+  Q_INVOKABLE QVariantMap cancelSentinelModelOperation(bool confirmed);
+  Q_INVOKABLE QVariantMap removeSentinelModel(const QString &modelId,
+                                              bool confirmed);
+  Q_INVOKABLE QVariantMap launchSentinelApp(bool confirmed) const;
+
   // Built-in read-only Linux probe helpers (also useful for tests).
   static AiCpuCapability probeLocalCpu();
   static AiMemoryCapability probeLocalMemory(const RamMonitor *ram = nullptr);
@@ -391,6 +428,8 @@ private:
   DriverCenter *m_driverCenter = nullptr;
   EcosystemCenter *m_ecosystemCenter = nullptr;
   RoStoreClient m_store;
+  SentinelClient m_sentinelClient;
+  SentinelClientHooks m_sentinelClientHooks;
   AiRuntimeProbeHooks m_hooks;
   mutable AiRuntimeSnapshot m_snapshot;
   qint64 m_cacheTtlMs = kDefaultCacheTtlMs;
