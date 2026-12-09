@@ -45,11 +45,13 @@ TestCase {
     function test_palette_data() { return [{tag: "light", dark: false}, {tag: "dark", dark: true}]; }
     function test_palette(data) {
         theme.darkMode = data.dark;
-        for (let surface of [theme.window, theme.card, theme.cardStrong]) {
+        for (let surface of [theme.window, theme.card, theme.cardStrong, theme.sidebar, theme.selected]) {
             verify(contrast(theme.text, surface) >= 4.5);
             verify(contrast(theme.textMuted, surface) >= 4.5);
         }
         verify(contrast(theme.onAccent, theme.accentA) >= 4.5);
+        for (let series of [theme.cpu, theme.gpu, theme.memory, theme.storage, theme.network])
+            verify(contrast(series, theme.card) >= 3);
         verify(contrast(theme.controlBorder, theme.card) >= 3);
         for (let state of [theme.success, theme.warning, theme.danger])
             verify(contrast(state, theme.card) >= 4.5);

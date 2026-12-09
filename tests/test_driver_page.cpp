@@ -439,8 +439,8 @@ QObject *TestDriverPage::createPage(DetectorMock *detector,
   QDir().mkpath(styleDir);
   for (const QString &file :
        {QStringLiteral("Theme.qml"), QStringLiteral("Motion.qml"),
-        QStringLiteral("RoTokens.qml"), QStringLiteral("Palettes.js"),
-        QStringLiteral("qmldir")}) {
+        QStringLiteral("ControlMetrics.qml"), QStringLiteral("RoTokens.qml"),
+        QStringLiteral("Palettes.js"), QStringLiteral("qmldir")}) {
     if (!QFile::copy(QDir(sourceRoot).filePath("src/qml/style/" + file),
                      styleDir + QLatin1Char('/') + file))
       qFatal("Failed to copy theme fixture");

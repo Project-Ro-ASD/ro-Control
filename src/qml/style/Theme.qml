@@ -5,6 +5,8 @@ QtObject {
     id: theme
     property bool darkMode: false
     property bool followSystem: false
+    readonly property var metrics: ControlMetrics
+    readonly property var colors: darkMode ? ControlMetrics.dark : ControlMetrics.light
     readonly property var tokens: RoTokens
     readonly property var fallback: darkMode ? Palettes.dark : Palettes.light
     readonly property SystemPalette nativePalette: SystemPalette { colorGroup: SystemPalette.Active }
@@ -15,17 +17,25 @@ QtObject {
                        base.g * (1 - amount) + foreground.g * amount,
                        base.b * (1 - amount) + foreground.b * amount, 1);
     }
-    readonly property color window: useNative ? nativePalette.window : fallback.bg
+    readonly property color window: useNative ? nativePalette.window : colors.window
+    readonly property color sidebar: useNative ? mix(window, text, 0.05) : colors.sidebar
+    readonly property color selected: useNative ? mix(sidebar, accentA, 0.23) : colors.selected
+    readonly property color grid: useNative ? mix(card, text, 0.15) : border
+    readonly property color cpu: colors.cpu
+    readonly property color gpu: colors.gpu
+    readonly property color memory: colors.memory
+    readonly property color storage: colors.storage
+    readonly property color network: colors.network
     readonly property color shell: window
     readonly property color shellAlt: card
-    readonly property color card: useNative ? nativePalette.base : fallback.surface
-    readonly property color text: useNative ? nativePalette.windowText : fallback.text
-    readonly property color textMuted: fallback.textSecondary
+    readonly property color card: useNative ? nativePalette.base : colors.surface
+    readonly property color text: useNative ? nativePalette.windowText : colors.text
+    readonly property color textMuted: useNative ? mix(card, text, 0.76) : colors.secondary
     readonly property color textSoft: textMuted
-    readonly property color cardStrong: useNative ? nativePalette.button : fallback.surfaceAlt
-    readonly property color border: fallback.border
+    readonly property color cardStrong: useNative ? nativePalette.button : colors.raised
+    readonly property color border: colors.border
     readonly property color controlBorder: fallback.controlBorder
-    readonly property color accentA: useNative ? nativePalette.highlight : fallback.accent
+    readonly property color accentA: useNative ? nativePalette.highlight : colors.accent
     readonly property color accentB: accentA
     readonly property color accentC: mix(card, accentA, tokens.opacityListCurrent)
     readonly property color onAccent: useNative ? nativePalette.highlightedText : fallback.selectionText

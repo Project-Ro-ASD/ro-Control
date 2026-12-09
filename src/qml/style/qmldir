@@ -1,3 +1,4 @@
 singleton RoTokens 1.0 RoTokens.qml
 Theme 1.0 Theme.qml
 singleton Motion 1.0 Motion.qml
+singleton ControlMetrics 1.0 ControlMetrics.qml
