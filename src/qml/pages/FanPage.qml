@@ -505,6 +505,7 @@ Item {
 
                                     // Real-time sparkline telemetry (per-fan live stream)
                                     Components.TelemetrySparkline {
+                            theme: page.theme
                                         active: page.visible
                                         visible: page.visible
                                         Layout.fillWidth: true

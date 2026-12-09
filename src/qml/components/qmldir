@@ -13,6 +13,8 @@ PageHeader 1.0 PageHeader.qml
 SurfaceCard 1.0 SurfaceCard.qml
 MetricCard 1.0 MetricCard.qml
 StatusIndicator 1.0 StatusIndicator.qml
+TelemetryChart 1.0 TelemetryChart.qml
+TelemetryBuffer 1.0 TelemetryBuffer.qml
 NavigationItem 1.0 NavigationItem.qml
 NavIcon 1.0 NavIcon.qml
 ThemedComboBox 1.0 ThemedComboBox.qml

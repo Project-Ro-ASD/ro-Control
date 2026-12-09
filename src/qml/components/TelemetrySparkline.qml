@@ -1,4 +1,5 @@
 import QtQuick
+import "../style" as Style
 
 Canvas {
     id: sparkline
@@ -7,8 +8,11 @@ Canvas {
     property var points: []
     property double endTime: 0
     property int windowMs: 0
-    property color lineColor: "#38bdf8"
-    property color fillColor: Qt.rgba(lineColor.r, lineColor.g, lineColor.b, 0.15)
+    property var theme: fallbackTheme
+    property color lineColor: theme.accentA
+    property bool interactive: true
+    Style.Theme { id: fallbackTheme; darkMode: nativeDark; followSystem: true }
+    property color fillColor: Qt.rgba(lineColor.r, lineColor.g, lineColor.b, 0.09)
     property real maxValue: 100
     property bool active: visible
     property string inspectionLabel: ""
@@ -22,7 +26,8 @@ Canvas {
                 : inspected.status === "stale" ? qsTr("Stale")
                 : inspected.status === "missing" ? qsTr("No sample") : qsTr("Unavailable"))
 
-    activeFocusOnTab: windowMs > 0
+    activeFocusOnTab: interactive && windowMs > 0
+    Accessible.ignored: !interactive
     Accessible.role: Accessible.StaticText
     Accessible.name: inspectionLabel
     Accessible.description: inspectionText
@@ -52,9 +57,16 @@ Canvas {
     Keys.onLeftPressed: inspectedIndex = Math.max(0, (inspectedIndex < 0 ? points.length : inspectedIndex) - 1)
     Keys.onRightPressed: inspectedIndex = Math.min(points.length - 1, inspectedIndex + 1)
     HoverHandler {
-        enabled: sparkline.active && sparkline.windowMs > 0
+        enabled: sparkline.interactive && sparkline.active && sparkline.windowMs > 0
         onPointChanged: if (hovered) sparkline.inspectAt(point.position.x)
         onHoveredChanged: if (!hovered) sparkline.inspectedIndex = -1
+    }
+
+    Rectangle {
+        anchors.fill: parent
+        visible: sparkline.interactive && sparkline.activeFocus
+        color: "transparent"
+        border.color: sparkline.theme.accentA
     }
 
     onValuesChanged: schedulePaint()
@@ -64,6 +76,7 @@ Canvas {
     onEndTimeChanged: schedulePaint()
     onInspectedIndexChanged: schedulePaint()
     onActiveChanged: schedulePaint()
+    onVisibleChanged: schedulePaint()
     onLineColorChanged: schedulePaint()
     onMaxValueChanged: schedulePaint()
     onFillColorChanged: schedulePaint()
@@ -94,38 +107,55 @@ Canvas {
             high = Math.max(low + 1, high);
         }
 
-        ctx.beginPath();
-        ctx.strokeStyle = lineColor;
-        ctx.fillStyle = lineColor;
-        ctx.lineWidth = 1.5;
-        let segment = false;
+        const floor = height - 2;
+        const segments = [];
+        let segment = [];
         for (let i = 0; i < samples.length; ++i) {
             const sample = samples[i];
             const value = timed ? sample.value : sample;
-            if (!Number.isFinite(value)) {
-                segment = false;
-                continue;
+            if (!Number.isFinite(value) || (timed && (sample.gap || sample.status !== "ready"))) {
+                if (segment.length)
+                    segments.push(segment);
+                segment = [];
             }
+            if (!Number.isFinite(value) || (timed && sample.status !== "ready"))
+                continue;
             const x = timed ? width * (sample.time - start) / windowMs
                             : width * i / Math.max(1, samples.length - 1);
-            const y = height - 2 - Math.max(0, Math.min(1, (value - low) / (high - low))) * (height - 4);
-            if (segment && (!timed || !sample.gap))
-                ctx.lineTo(x, y);
-            else {
-                ctx.fillRect(x - 1, y - 1, 2, 2);
-                ctx.moveTo(x, y);
-            }
-            if (timed && i === inspectedIndex)
-                ctx.fillRect(x - 2, y - 2, 4, 4);
-            segment = true;
+            const y = floor - Math.max(0, Math.min(1, (value - low) / (high - low))) * (height - 4);
+            segment.push({x, y, inspected: timed && i === inspectedIndex});
         }
-        ctx.stroke();
-        if (!timed && samples.length > 1 && samples.every(Number.isFinite)) {
-            ctx.lineTo(width, height);
-            ctx.lineTo(0, height);
-            ctx.closePath();
-            ctx.fillStyle = fillColor;
-            ctx.fill();
+        if (segment.length)
+            segments.push(segment);
+
+        ctx.strokeStyle = lineColor;
+        ctx.lineWidth = 1.5;
+        for (const run of segments) {
+            const first = run[0];
+            if (run.length > 1) {
+                ctx.beginPath();
+                ctx.moveTo(first.x, first.y);
+                for (const point of run.slice(1))
+                    ctx.lineTo(point.x, point.y);
+                ctx.lineTo(run[run.length - 1].x, floor);
+                ctx.lineTo(first.x, floor);
+                ctx.closePath();
+                ctx.fillStyle = fillColor;
+                ctx.fill();
+
+                ctx.beginPath();
+                ctx.moveTo(first.x, first.y);
+                for (const point of run.slice(1))
+                    ctx.lineTo(point.x, point.y);
+                ctx.stroke();
+            }
+            ctx.fillStyle = lineColor;
+            if (run.length === 1)
+                ctx.fillRect(first.x - 1, first.y - 1, 2, 2);
+            for (const point of run) {
+                if (point.inspected)
+                    ctx.fillRect(point.x - 2, point.y - 2, 4, 4);
+            }
         }
     }
 }

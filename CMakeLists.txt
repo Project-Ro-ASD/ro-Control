@@ -287,6 +287,8 @@ qt_add_qml_module(ro-control
         src/qml/components/MetricCard.qml
         src/qml/components/StatusIndicator.qml
         src/qml/components/ThemedComboBox.qml
+        src/qml/components/TelemetryChart.qml
+        src/qml/components/TelemetryBuffer.qml
         src/qml/components/NavigationItem.qml
         src/qml/components/NavIcon.qml
         src/qml/components/InfoBadge.qml

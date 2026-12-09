@@ -15,9 +15,7 @@ TestCase {
 
     Component {
         id: chartPanel
-        Components.TelemetryHistory {
-            width: 640
-            theme: testTheme
+        Components.TelemetryBuffer {
             active: true
         }
     }
@@ -149,6 +147,18 @@ TestCase {
         tryCompare(popup, "visible", false);
     }
 
+    function test_sparklineUsesTheme() {
+        const chart = createTemporaryObject(sparkline, testCase, {theme: testTheme});
+        verify(chart);
+        testTheme.darkMode = false;
+        compare(chart.lineColor, testTheme.accentA);
+        const light = String(chart.lineColor);
+        testTheme.darkMode = true;
+        compare(chart.lineColor, testTheme.accentA);
+        verify(String(chart.lineColor) !== light);
+        testTheme.darkMode = false;
+    }
+
     function test_historyLimitsAndGaps() {
         const panel = createTemporaryObject(chartPanel, testCase);
         verify(panel);
@@ -180,6 +190,25 @@ TestCase {
         compare(panel.buffers.limits.length, panel.maxSamples);
         panel.append("limits", {capturedAtUtcMs: now + 310000, valid: true}, 0);
         compare(panel.buffers.limits.length, 1);
+    }
+
+    function test_historyFollowsActualGpuIdentity() {
+        const panel = createTemporaryObject(chartPanel, testCase);
+        const now = Date.now();
+        gpu.metrics = {hardwareId: "one", meta: {valid: true, capturedAtUtcMs: now},
+                       utilizationPercent: 5};
+        panel.gpuMonitor = gpu;
+        panel.captureGpu();
+        compare(panel.buffers.gpu[0].value, 5);
+
+        panel.gpuIdentity = "one";
+        compare(panel.buffers.gpu.length, 1);
+        panel.gpuIdentity = "two";
+        verify(!panel.buffers.gpu);
+        panel.gpuIdentity = "";
+        compare(panel.buffers.gpu[0].value, 5);
+        gpu.metrics = {hardwareId: "one", name: "GPU A", meta: {valid: true},
+                       utilizationPercent: 0};
     }
 
     function test_monitoringSelectionIsLocal() {

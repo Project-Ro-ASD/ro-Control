@@ -15,6 +15,7 @@ Item {
     required property var nvidiaDetector
     property var powerController: null
     property var uiPreferences: null
+    property var sharedHistory: null
     property bool windowVisible: true
     property var diskMonitor: null
     property var networkMonitor: null
@@ -693,6 +694,7 @@ Item {
                 Layout.fillWidth: true
                 theme: page.theme
                 preferences: page.uiPreferences
+                sharedBuffer: page.sharedHistory
                 cpuMonitor: page.cpuMonitor
                 gpuMonitor: page.gpuMonitor
                 ramMonitor: page.ramMonitor
