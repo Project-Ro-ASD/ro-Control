@@ -63,12 +63,55 @@ struct DmiInfo {
   QString boardName;
   QString sysVendor;
   QString productName;
+  QString productFamily;
+  QString productVersion;
+  QString biosVendor;
   QString biosVersion;
   QString biosDate;
   QString chassisType;
   QString chassisVendor;
 
   QJsonObject toJson() const;
+};
+
+// Privacy-safe, normalized system brand/model identity derived from DMI,
+// DeviceTree (ARM), and virtualization probes. Never reads or stores serial
+// numbers, machine UUIDs, or hardware asset tags.
+struct VendorHardwareIdentity {
+  QString canonicalVendorId = QStringLiteral("generic");
+  QString canonicalVendorName = QStringLiteral("Generic Linux");
+  bool vendorRecognized = false;
+
+  QString sysVendorRaw;
+  QString sysVendorNormalized;
+  QString productName;
+  QString productModel;
+  QString productFamily;
+  QString productVersion;
+
+  // Motherboard identity is intentionally kept separate from system brand.
+  QString boardVendorRaw;
+  QString boardVendorNormalized;
+  QString boardCanonicalVendorId;
+  QString boardName;
+
+  QString biosVendor;
+  QString biosVersion;
+  QString biosDate;
+
+  QString chassisTypeCode;
+  QString deviceClass = QStringLiteral("unknown");
+  bool isVirtualMachine = false;
+  QString virtualizationType;
+  bool isCustomBuild = false;
+  bool isArmDevice = false;
+
+  QString detectionSource = QStringLiteral("fallback_none");
+  QString detectionConfidence = QStringLiteral("unverified");
+  QStringList notes;
+
+  QJsonObject toJson() const;
+  QVariantMap toVariantMap() const;
 };
 
 struct SystemPlatformInfo {
@@ -161,8 +204,30 @@ QString querySecureBootState();
 // Classify a GPU as "integrated", "discrete", "virtual", or "unknown".
 QString classifyGpu(const GpuHardwareIdentity &gpu);
 
-// Cached static DMI manufacturer/model/BIOS/chassis info.
+// Cached static DMI manufacturer/model/BIOS/chassis info (never reads serials
+// or machine UUIDs).
 DmiInfo queryDmiInfo(bool forceRefresh = false);
+
+// DMI string sanitizer: trims, strips control characters and OEM placeholder
+// sentinel strings ("To Be Filled By O.E.M.", "Default string", etc.).
+QString normalizeDmiValue(const QString &raw);
+
+// Normalize raw DMI manufacturer strings to a canonical vendor display name
+// and optional canonical vendor ID ("asus", "lenovo", "msi", "dell", "hp",
+// "acer", "framework", ..., or "generic").
+QString normalizeSystemVendor(const QString &rawVendor,
+                              QString *canonicalIdOut = nullptr);
+
+// Pure builder for normalized system identity (used by
+// queryVendorHardwareIdentity and deterministic unit tests).
+VendorHardwareIdentity
+buildVendorHardwareIdentity(const DmiInfo &dmi,
+                            const QString &architecture = QString(),
+                            const QString &deviceTreeModel = QString(),
+                            const QString &virtualizationHint = QString());
+
+// Cached static brand/model/board/BIOS/device-class identity.
+VendorHardwareIdentity queryVendorHardwareIdentity(bool forceRefresh = false);
 
 // Cached static OS/distro/kernel/architecture info.
 SystemPlatformInfo queryPlatformInfo(bool forceRefresh = false);

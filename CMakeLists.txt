@@ -106,6 +106,8 @@ endif()
 set(BACKEND_SOURCES
     src/backend/drivers/drivercenter.cpp
     src/backend/drivers/rpmversion.cpp
+    src/backend/oem/oemtypes.cpp
+    src/backend/oem/oemcenter.cpp
     src/backend/nvidia/detector.cpp
     src/backend/nvidia/drivertransaction.cpp
     src/backend/nvidia/installer.cpp
@@ -251,6 +253,7 @@ qt_add_qml_module(ro-control
         src/qml/pages/SystemMonitorPage.qml
         src/qml/pages/ServicesPage.qml
         src/qml/pages/LogsPage.qml
+        src/qml/pages/VendorDevicePage.qml
         src/qml/components/InfoBadge.qml
         src/qml/components/RefreshToolButton.qml
         src/qml/components/ActionButton.qml

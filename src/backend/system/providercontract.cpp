@@ -3,6 +3,7 @@
 #include "fan/fancontroller.h"
 #include "monitor/cpumonitor.h"
 #include "monitor/gpumonitor.h"
+#include "oem/oemcenter.h"
 #include "power/powercontroller.h"
 #include "sessionutil.h"
 
@@ -40,6 +41,8 @@ QString providerDomainToString(ProviderDomain domain) {
     return QStringLiteral("driver_management");
   case ProviderDomain::SystemPlatform:
     return QStringLiteral("system_platform");
+  case ProviderDomain::OemDevice:
+    return QStringLiteral("oem_device");
   }
   return QStringLiteral("system_platform");
 }
@@ -1598,6 +1601,15 @@ QJsonObject buildCapabilitiesSnapshot(const GpuMonitor *gpu,
   providersArr.append(describeFanProvider(fan).toJson());
   providersArr.append(describePowerProvider(power).toJson());
   root.insert(QStringLiteral("providers"), providersArr);
+  {
+    OemCenter oemCenter;
+    const auto oemSnap = oemCenter.evaluateSnapshot(false);
+    root.insert(QStringLiteral("vendorIdentity"), oemSnap.identity.toJson());
+    root.insert(QStringLiteral("oemProvider"), oemSnap.activeProvider.toJson());
+    root.insert(
+        QStringLiteral("oemProviderDescriptor"),
+        oemSnap.activeProvider.toProviderDescriptor(oemSnap.identity).toJson());
+  }
 
   return root;
 }

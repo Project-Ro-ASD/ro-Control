@@ -26,7 +26,8 @@ enum class ProviderDomain {
   FanControl,
   PowerControl,
   DriverManagement,
-  SystemPlatform
+  SystemPlatform,
+  OemDevice
 };
 
 enum class CapabilityAccess { ReadOnly, Mutating };

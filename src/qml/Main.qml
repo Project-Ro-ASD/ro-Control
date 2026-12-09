@@ -14,6 +14,7 @@ ApplicationWindow {
     required property var nvidiaInstaller
     required property var nvidiaUpdater
     property var driverCenter: null
+    property var oemCenter: null
     required property var cpuMonitor
     required property var gpuMonitor
     required property var ramMonitor
@@ -46,7 +47,14 @@ ApplicationWindow {
     readonly property int tabResources: 5
     readonly property int tabServices: 6
     readonly property int tabLogs: 7
+    readonly property int tabVendor: 8
+    readonly property bool hasVendorTab: root.oemCenter !== null && root.oemCenter.showVendorTab === true
     readonly property int activeTabIndex: tabBar.currentIndex
+
+    onHasVendorTabChanged: {
+        if (!root.hasVendorTab && tabBar.currentIndex === root.tabVendor)
+            tabBar.currentIndex = root.tabOverview;
+    }
     readonly property string themeMode: (hasUiPreferences && root.uiPreferences.themeMode)
                                         ? root.uiPreferences.themeMode
                                         : "light"
@@ -470,6 +478,43 @@ ApplicationWindow {
                             }
                             border.width: logsTab.visualFocus ? 2 : 1
                             border.color: logsTab.visualFocus ? colors.accentA : tabBar.currentIndex === root.tabLogs ? colors.accentA : (logsTab.hovered ? colors.border : "transparent")
+                        }
+                    }
+
+                    TabButton {
+                        id: vendorTab
+                        objectName: "vendorDeviceTab"
+                        visible: root.hasVendorTab
+                        enabled: root.hasVendorTab
+                        text: (root.hasVendorTab && root.oemCenter.vendorTabTitle) ? root.oemCenter.vendorTabTitle : qsTr("Device Center")
+                        Accessible.name: text
+                        hoverEnabled: true
+                        implicitHeight: Math.round(38 * root.uiScale)
+                        implicitWidth: visible ? Math.max(Math.round(132 * root.uiScale), vendorTabText.implicitWidth + Math.round(24 * root.uiScale)) : 0
+                        width: visible ? implicitWidth : 0
+                        contentItem: Text {
+                            id: vendorTabText
+                            text: vendorTab.text
+                            horizontalAlignment: Text.AlignHCenter
+                            verticalAlignment: Text.AlignVCenter
+                            color: tabBar.currentIndex === root.tabVendor ? colors.onAccent : colors.textMuted
+                            font.pixelSize: Math.round(13 * root.uiScale)
+                            font.weight: tabBar.currentIndex === root.tabVendor ? Font.DemiBold : Font.Medium
+                        }
+                        background: Rectangle {
+                            radius: Math.round(Style.RoTokens.radiusSm * root.uiScale)
+                            color: tabBar.currentIndex === root.tabVendor ? colors.accentA : (vendorTab.hovered ? colors.cardStrong : "transparent")
+                            Rectangle {
+                                anchors.fill: parent
+                                anchors.margins: -Style.RoTokens.spaceXs
+                                radius: Style.RoTokens.radiusMd
+                                color: "transparent"
+                                border.width: 2 * Style.RoTokens.borderWidth
+                                border.color: colors.accentA
+                                visible: vendorTab.visualFocus
+                            }
+                            border.width: vendorTab.visualFocus ? 2 : 1
+                            border.color: vendorTab.visualFocus ? colors.accentA : tabBar.currentIndex === root.tabVendor ? colors.accentA : (vendorTab.hovered ? colors.border : "transparent")
                         }
                     }
                 }
@@ -926,6 +971,18 @@ ApplicationWindow {
                     serviceManager: root.serviceManager
                     systemInfo: root.systemInfo
                     onBackToServicesRequested: tabBar.currentIndex = root.tabServices
+                }
+
+                Pages.VendorDevicePage {
+                    objectName: "vendorDevicePage"
+                    theme: colors
+                    darkMode: root.darkMode
+                    showAdvancedInfo: root.showAdvancedInfo
+                    uiScale: root.uiScale
+                    active: tabBar.currentIndex === root.tabVendor && root.hasVendorTab
+                    oemCenter: root.oemCenter
+                    deviceManagement: root.deviceManagement
+                    systemInfo: root.systemInfo
                 }
 
             }

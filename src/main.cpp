@@ -40,6 +40,7 @@
 #include "backend/nvidia/detector.h"
 #include "backend/nvidia/installer.h"
 #include "backend/nvidia/updater.h"
+#include "backend/oem/oemcenter.h"
 #include "backend/power/powercontroller.h"
 #include "backend/services/servicemanager.h"
 #include "backend/system/controlclient.h"
@@ -250,6 +251,8 @@ int main(int argc, char *argv[]) {
   NvidiaUpdater updater;
   RoControl::DriverCenter driverCenter;
   driverCenter.attachNvidiaBackends(&detector, &installer, &updater);
+  RoControl::OemCenter oemCenter;
+  oemCenter.refreshAsync(false);
   CpuMonitor cpuMonitor;
   GpuMonitor gpuMonitor(nullptr, false);
   RamMonitor ramMonitor;
@@ -498,6 +501,8 @@ int main(int argc, char *argv[]) {
                            QVariant::fromValue(&updater));
   initialProperties.insert(QStringLiteral("driverCenter"),
                            QVariant::fromValue(&driverCenter));
+  initialProperties.insert(QStringLiteral("oemCenter"),
+                           QVariant::fromValue(&oemCenter));
   initialProperties.insert(QStringLiteral("cpuMonitor"),
                            QVariant::fromValue(&cpuMonitor));
   initialProperties.insert(QStringLiteral("gpuMonitor"),

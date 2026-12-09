@@ -385,3 +385,12 @@ target_link_libraries(test_driver_center PRIVATE
     ro-control-backend
 )
 ro_control_register_test(test_driver_center)
+
+# ─── OEM Vendor Detection & Provider Tests (ROC-OEM-001) ────────────────────
+qt_add_executable(test_oem_providers test_oem_providers.cpp)
+ro_control_configure_test(test_oem_providers)
+target_link_libraries(test_oem_providers PRIVATE
+    Qt6::Test
+    ro-control-backend
+)
+ro_control_register_test(test_oem_providers)

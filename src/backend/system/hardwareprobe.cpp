@@ -43,6 +43,10 @@ QMutex g_dmiMutex;
 bool g_dmiValid = false;
 DmiInfo g_dmiInfo;
 
+QMutex g_vendorIdentityMutex;
+bool g_vendorIdentityValid = false;
+VendorHardwareIdentity g_vendorIdentity;
+
 QMutex g_platformMutex;
 bool g_platformValid = false;
 SystemPlatformInfo g_platformInfo;
@@ -488,11 +492,48 @@ QJsonObject DmiInfo::toJson() const {
   obj.insert(QStringLiteral("boardName"), boardName);
   obj.insert(QStringLiteral("sysVendor"), sysVendor);
   obj.insert(QStringLiteral("productName"), productName);
+  obj.insert(QStringLiteral("productFamily"), productFamily);
+  obj.insert(QStringLiteral("productVersion"), productVersion);
+  obj.insert(QStringLiteral("biosVendor"), biosVendor);
   obj.insert(QStringLiteral("biosVersion"), biosVersion);
   obj.insert(QStringLiteral("biosDate"), biosDate);
   obj.insert(QStringLiteral("chassisType"), chassisType);
   obj.insert(QStringLiteral("chassisVendor"), chassisVendor);
   return obj;
+}
+
+QJsonObject VendorHardwareIdentity::toJson() const {
+  QJsonObject obj;
+  obj.insert(QStringLiteral("canonicalVendorId"), canonicalVendorId);
+  obj.insert(QStringLiteral("canonicalVendorName"), canonicalVendorName);
+  obj.insert(QStringLiteral("vendorRecognized"), vendorRecognized);
+  obj.insert(QStringLiteral("sysVendorRaw"), sysVendorRaw);
+  obj.insert(QStringLiteral("sysVendorNormalized"), sysVendorNormalized);
+  obj.insert(QStringLiteral("productName"), productName);
+  obj.insert(QStringLiteral("productModel"), productModel);
+  obj.insert(QStringLiteral("productFamily"), productFamily);
+  obj.insert(QStringLiteral("productVersion"), productVersion);
+  obj.insert(QStringLiteral("boardVendorRaw"), boardVendorRaw);
+  obj.insert(QStringLiteral("boardVendorNormalized"), boardVendorNormalized);
+  obj.insert(QStringLiteral("boardCanonicalVendorId"), boardCanonicalVendorId);
+  obj.insert(QStringLiteral("boardName"), boardName);
+  obj.insert(QStringLiteral("biosVendor"), biosVendor);
+  obj.insert(QStringLiteral("biosVersion"), biosVersion);
+  obj.insert(QStringLiteral("biosDate"), biosDate);
+  obj.insert(QStringLiteral("chassisTypeCode"), chassisTypeCode);
+  obj.insert(QStringLiteral("deviceClass"), deviceClass);
+  obj.insert(QStringLiteral("isVirtualMachine"), isVirtualMachine);
+  obj.insert(QStringLiteral("virtualizationType"), virtualizationType);
+  obj.insert(QStringLiteral("isCustomBuild"), isCustomBuild);
+  obj.insert(QStringLiteral("isArmDevice"), isArmDevice);
+  obj.insert(QStringLiteral("detectionSource"), detectionSource);
+  obj.insert(QStringLiteral("detectionConfidence"), detectionConfidence);
+  obj.insert(QStringLiteral("notes"), QJsonArray::fromStringList(notes));
+  return obj;
+}
+
+QVariantMap VendorHardwareIdentity::toVariantMap() const {
+  return toJson().toVariantMap();
 }
 
 QJsonObject SystemPlatformInfo::toJson() const {
@@ -756,27 +797,536 @@ DmiInfo queryDmiInfo(bool forceRefresh) {
 
   DmiInfo info;
 #if defined(Q_OS_LINUX)
-  info.boardVendor =
-      readTrimmedFile(QStringLiteral("/sys/class/dmi/id/board_vendor"));
-  info.boardName =
-      readTrimmedFile(QStringLiteral("/sys/class/dmi/id/board_name"));
-  info.sysVendor =
-      readTrimmedFile(QStringLiteral("/sys/class/dmi/id/sys_vendor"));
-  info.productName =
-      readTrimmedFile(QStringLiteral("/sys/class/dmi/id/product_name"));
-  info.biosVersion =
-      readTrimmedFile(QStringLiteral("/sys/class/dmi/id/bios_version"));
-  info.biosDate =
-      readTrimmedFile(QStringLiteral("/sys/class/dmi/id/bios_date"));
-  info.chassisType =
-      readTrimmedFile(QStringLiteral("/sys/class/dmi/id/chassis_type"));
-  info.chassisVendor =
-      readTrimmedFile(QStringLiteral("/sys/class/dmi/id/chassis_vendor"));
+  const QString overrideDir =
+      qEnvironmentVariable("RO_CONTROL_DMI_DIR").trimmed();
+  const QString dmiDir =
+      overrideDir.isEmpty() ? QStringLiteral("/sys/class/dmi/id") : overrideDir;
+  const auto readDmi = [&dmiDir](const QString &fileName) -> QString {
+    return readTrimmedFile(QDir(dmiDir).filePath(fileName));
+  };
+
+  // Intentionally read only non-sensitive hardware descriptors.
+  // Never read product_serial, board_serial, chassis_serial, or product_uuid.
+  info.boardVendor = readDmi(QStringLiteral("board_vendor"));
+  info.boardName = readDmi(QStringLiteral("board_name"));
+  info.sysVendor = readDmi(QStringLiteral("sys_vendor"));
+  info.productName = readDmi(QStringLiteral("product_name"));
+  info.productFamily = readDmi(QStringLiteral("product_family"));
+  info.productVersion = readDmi(QStringLiteral("product_version"));
+  info.biosVendor = readDmi(QStringLiteral("bios_vendor"));
+  info.biosVersion = readDmi(QStringLiteral("bios_version"));
+  info.biosDate = readDmi(QStringLiteral("bios_date"));
+  info.chassisType = readDmi(QStringLiteral("chassis_type"));
+  info.chassisVendor = readDmi(QStringLiteral("chassis_vendor"));
 #endif
 
   g_dmiInfo = info;
   g_dmiValid = true;
   return g_dmiInfo;
+}
+
+QString normalizeDmiValue(const QString &raw) {
+  QString cleaned;
+  cleaned.reserve(raw.size());
+  for (const QChar ch : raw) {
+    if (ch == QChar::Null || ch.unicode() == 0xFFFD ||
+        (ch.isNonCharacter() ||
+         (ch.category() == QChar::Other_Control && ch != QLatin1Char(' ') &&
+          ch != QLatin1Char('\t')))) {
+      continue;
+    }
+    cleaned.append(ch);
+  }
+  cleaned = cleaned.simplified();
+  if (cleaned.isEmpty()) {
+    return {};
+  }
+
+  const QString lower = cleaned.toLower();
+  static const QSet<QString> kPlaceholders = {
+      QStringLiteral("to be filled by o.e.m."),
+      QStringLiteral("to be filled by oem"),
+      QStringLiteral("default string"),
+      QStringLiteral("system manufacturer"),
+      QStringLiteral("system product name"),
+      QStringLiteral("system version"),
+      QStringLiteral("system family"),
+      QStringLiteral("base board product name"),
+      QStringLiteral("base board manufacturer"),
+      QStringLiteral("chassis manufacture"),
+      QStringLiteral("chassis manufacturer"),
+      QStringLiteral("chassis version"),
+      QStringLiteral("not specified"),
+      QStringLiteral("not applicable"),
+      QStringLiteral("n/a"),
+      QStringLiteral("none"),
+      QStringLiteral("unknown"),
+      QStringLiteral("o.e.m."),
+      QStringLiteral("oem"),
+      QStringLiteral("invalid"),
+      QStringLiteral("filled by o.e.m."),
+      QStringLiteral("standard"),
+      QStringLiteral("type1productconfigid"),
+      QStringLiteral("sku"),
+  };
+  if (kPlaceholders.contains(lower) ||
+      lower.contains(QStringLiteral("to be filled by")) ||
+      lower.contains(QStringLiteral("default string"))) {
+    return {};
+  }
+
+  // Reject strings made solely of repeated zeros, dashes, spaces, or 0xFF
+  // bytes.
+  static const QRegularExpression kJunkRe(
+      QStringLiteral(R"(^[0\-_\.\?\*\#\s]+$)"));
+  if (kJunkRe.match(cleaned).hasMatch()) {
+    return {};
+  }
+
+  return cleaned;
+}
+
+QString normalizeSystemVendor(const QString &rawVendor,
+                              QString *canonicalIdOut) {
+  const QString cleaned = normalizeDmiValue(rawVendor);
+  if (cleaned.isEmpty()) {
+    if (canonicalIdOut) {
+      *canonicalIdOut = QStringLiteral("generic");
+    }
+    return {};
+  }
+
+  const QString lower = cleaned.toLower();
+
+  auto matchVendor = [&](const QString &id, const QString &display) -> QString {
+    if (canonicalIdOut) {
+      *canonicalIdOut = id;
+    }
+    return display;
+  };
+
+  // ASUS
+  if (lower.contains(QStringLiteral("asustek")) ||
+      lower == QStringLiteral("asus") ||
+      lower.startsWith(QStringLiteral("asus ")) ||
+      lower.contains(QStringLiteral("asus computer"))) {
+    return matchVendor(QStringLiteral("asus"), QStringLiteral("ASUS"));
+  }
+  // Lenovo
+  if (lower.contains(QStringLiteral("lenovo"))) {
+    return matchVendor(QStringLiteral("lenovo"), QStringLiteral("Lenovo"));
+  }
+  // MSI
+  if (lower.contains(QStringLiteral("micro-star")) ||
+      lower.contains(QStringLiteral("micro star")) ||
+      lower == QStringLiteral("msi") ||
+      lower.startsWith(QStringLiteral("msi "))) {
+    return matchVendor(QStringLiteral("msi"), QStringLiteral("MSI"));
+  }
+  // Dell / Alienware
+  if (lower.contains(QStringLiteral("dell")) ||
+      lower.contains(QStringLiteral("alienware"))) {
+    return matchVendor(QStringLiteral("dell"), QStringLiteral("Dell"));
+  }
+  // HP / Hewlett-Packard
+  if (lower == QStringLiteral("hp") ||
+      lower.startsWith(QStringLiteral("hp ")) ||
+      lower.startsWith(QStringLiteral("hp,")) ||
+      lower.contains(QStringLiteral("hewlett-packard")) ||
+      lower.contains(QStringLiteral("hewlett packard"))) {
+    return matchVendor(QStringLiteral("hp"), QStringLiteral("HP"));
+  }
+  // Acer
+  if (lower == QStringLiteral("acer") ||
+      lower.startsWith(QStringLiteral("acer ")) ||
+      lower.contains(QStringLiteral("acer inc")) ||
+      lower.contains(QStringLiteral("acer incorporated"))) {
+    return matchVendor(QStringLiteral("acer"), QStringLiteral("Acer"));
+  }
+  // Framework
+  if (lower == QStringLiteral("framework") ||
+      lower.startsWith(QStringLiteral("framework "))) {
+    return matchVendor(QStringLiteral("framework"),
+                       QStringLiteral("Framework"));
+  }
+  // Additional real Linux OEM families
+  if (lower.contains(QStringLiteral("system76"))) {
+    return matchVendor(QStringLiteral("system76"), QStringLiteral("System76"));
+  }
+  if (lower.contains(QStringLiteral("tuxedo"))) {
+    return matchVendor(QStringLiteral("tuxedo"), QStringLiteral("TUXEDO"));
+  }
+  if (lower.contains(QStringLiteral("gigabyte")) ||
+      lower.contains(QStringLiteral("aorus"))) {
+    return matchVendor(QStringLiteral("gigabyte"), QStringLiteral("GIGABYTE"));
+  }
+  if (lower.contains(QStringLiteral("razer"))) {
+    return matchVendor(QStringLiteral("razer"), QStringLiteral("Razer"));
+  }
+  if (lower.contains(QStringLiteral("clevo")) ||
+      lower.contains(QStringLiteral("notebook"))) {
+    if (lower.contains(QStringLiteral("clevo"))) {
+      return matchVendor(QStringLiteral("clevo"), QStringLiteral("Clevo"));
+    }
+  }
+  if (lower.contains(QStringLiteral("valve"))) {
+    return matchVendor(QStringLiteral("valve"), QStringLiteral("Valve"));
+  }
+  if (lower.contains(QStringLiteral("samsung"))) {
+    return matchVendor(QStringLiteral("samsung"), QStringLiteral("Samsung"));
+  }
+  if (lower == QStringLiteral("lg") ||
+      lower.startsWith(QStringLiteral("lg electronics"))) {
+    return matchVendor(QStringLiteral("lg"), QStringLiteral("LG"));
+  }
+  if (lower.contains(QStringLiteral("apple"))) {
+    return matchVendor(QStringLiteral("apple"), QStringLiteral("Apple"));
+  }
+  if (lower.contains(QStringLiteral("asrock"))) {
+    return matchVendor(QStringLiteral("asrock"), QStringLiteral("ASRock"));
+  }
+
+  if (canonicalIdOut) {
+    *canonicalIdOut = QStringLiteral("generic");
+  }
+  return cleaned;
+}
+
+namespace {
+
+QString detectVirtualizationFromStrings(const QString &sysVendor,
+                                        const QString &productName,
+                                        const QString &biosVendor,
+                                        const QString &boardVendor,
+                                        const QString &explicitHint) {
+  const QString hint = explicitHint.trimmed().toLower();
+  if (!hint.isEmpty() && hint != QStringLiteral("none")) {
+    return hint;
+  }
+
+  const QString combined =
+      (sysVendor + QLatin1Char(' ') + productName + QLatin1Char(' ') +
+       biosVendor + QLatin1Char(' ') + boardVendor)
+          .toLower();
+  if (combined.contains(QStringLiteral("qemu"))) {
+    return QStringLiteral("qemu");
+  }
+  if (combined.contains(QStringLiteral("kvm"))) {
+    return QStringLiteral("kvm");
+  }
+  if (combined.contains(QStringLiteral("vmware"))) {
+    return QStringLiteral("vmware");
+  }
+  if (combined.contains(QStringLiteral("virtualbox")) ||
+      combined.contains(QStringLiteral("innotek")) ||
+      combined.contains(QStringLiteral("vbox"))) {
+    return QStringLiteral("virtualbox");
+  }
+  if (combined.contains(QStringLiteral("hyper-v")) ||
+      combined.contains(QStringLiteral("virtual machine"))) {
+    return QStringLiteral("hyperv");
+  }
+  if (combined.contains(QStringLiteral("parallels"))) {
+    return QStringLiteral("parallels");
+  }
+  if (combined.contains(QStringLiteral("xen"))) {
+    return QStringLiteral("xen");
+  }
+  if (combined.contains(QStringLiteral("bochs")) ||
+      combined.contains(QStringLiteral("openstack")) ||
+      combined.contains(QStringLiteral("amazon ec2")) ||
+      combined.contains(QStringLiteral("google compute engine"))) {
+    return QStringLiteral("vm");
+  }
+  return {};
+}
+
+QString classifyChassisType(const QString &chassisTypeCode,
+                            const QString &productName,
+                            const QString &productFamily, bool isVirtualMachine,
+                            bool isArmDevice) {
+  if (isVirtualMachine) {
+    return QStringLiteral("virtual_machine");
+  }
+
+  const QString combined =
+      (productName + QLatin1Char(' ') + productFamily).toLower();
+  if (combined.contains(QStringLiteral("steam deck")) ||
+      combined.contains(QStringLiteral("rog ally")) ||
+      combined.contains(QStringLiteral("legion go")) ||
+      (combined.contains(QStringLiteral("claw")) &&
+       combined.contains(QStringLiteral("msi")))) {
+    return QStringLiteral("handheld");
+  }
+
+  bool ok = false;
+  const int code = chassisTypeCode.trimmed().toInt(&ok);
+  if (ok) {
+    switch (code) {
+    case 8:  // Portable
+    case 9:  // Laptop
+    case 10: // Notebook
+    case 14: // Sub Notebook
+    case 31: // Convertible
+    case 32: // Detachable
+      return QStringLiteral("laptop");
+    case 11: // Hand Held
+      return QStringLiteral("handheld");
+    case 30: // Tablet
+      return QStringLiteral("tablet");
+    case 3:  // Desktop
+    case 4:  // Low Profile Desktop
+    case 5:  // Pizza Box
+    case 6:  // Mini Tower
+    case 7:  // Tower
+    case 13: // All in One
+    case 15: // Space-saving
+    case 16: // Lunch Box
+    case 35: // Mini PC
+      return QStringLiteral("desktop");
+    case 17: // Main Server Chassis
+    case 23: // Rack Mount Chassis
+    case 25: // Multi-system
+    case 28: // Blade
+      return QStringLiteral("server");
+    default:
+      break;
+    }
+  }
+
+  if (isArmDevice) {
+    return QStringLiteral("embedded_arm");
+  }
+  return QStringLiteral("unknown");
+}
+
+QString readDeviceTreeModel() {
+#if defined(Q_OS_LINUX)
+  const QString overridePath =
+      qEnvironmentVariable("RO_CONTROL_DEVICETREE_MODEL_PATH").trimmed();
+  const QString path = overridePath.isEmpty()
+                           ? QStringLiteral("/proc/device-tree/model")
+                           : overridePath;
+  QFile f(path);
+  if (f.open(QIODevice::ReadOnly)) {
+    return normalizeDmiValue(QString::fromUtf8(f.readAll()));
+  }
+#endif
+  return {};
+}
+
+} // namespace
+
+VendorHardwareIdentity
+buildVendorHardwareIdentity(const DmiInfo &dmi, const QString &architecture,
+                            const QString &deviceTreeModel,
+                            const QString &virtualizationHint) {
+  VendorHardwareIdentity id;
+
+  const QString arch = architecture.trimmed().isEmpty()
+                           ? CapabilityProbe::normalizedCpuArchitecture()
+                           : architecture.trimmed().toLower();
+  id.isArmDevice = arch.contains(QStringLiteral("arm")) ||
+                   arch.contains(QStringLiteral("aarch64"));
+
+  id.sysVendorRaw = dmi.sysVendor.trimmed();
+  id.boardVendorRaw = dmi.boardVendor.trimmed();
+  id.boardName = normalizeDmiValue(dmi.boardName);
+  id.productName = normalizeDmiValue(dmi.productName);
+  id.productFamily = normalizeDmiValue(dmi.productFamily);
+  id.productVersion = normalizeDmiValue(dmi.productVersion);
+  id.biosVendor = normalizeDmiValue(dmi.biosVendor);
+  id.biosVersion = normalizeDmiValue(dmi.biosVersion);
+  id.biosDate = normalizeDmiValue(dmi.biosDate);
+  id.chassisTypeCode = dmi.chassisType.trimmed();
+
+  // Normalize motherboard vendor independently; NEVER copy board vendor into
+  // system canonicalVendorId.
+  QString boardCanonical;
+  id.boardVendorNormalized =
+      normalizeSystemVendor(dmi.boardVendor, &boardCanonical);
+  if (!id.boardVendorNormalized.isEmpty()) {
+    id.boardCanonicalVendorId = boardCanonical;
+  }
+
+  // Check virtualization first so VM hosts/hypervisors are never classified as
+  // physical OEM systems.
+  id.virtualizationType = detectVirtualizationFromStrings(
+      dmi.sysVendor, dmi.productName, dmi.biosVendor, dmi.boardVendor,
+      virtualizationHint);
+  id.isVirtualMachine = !id.virtualizationType.isEmpty();
+
+  const bool hasAnyDmi = !id.sysVendorRaw.isEmpty() ||
+                         !id.productName.isEmpty() ||
+                         !id.boardVendorRaw.isEmpty() ||
+                         !id.boardName.isEmpty() || !id.biosVersion.isEmpty();
+
+  if (id.isVirtualMachine) {
+    id.canonicalVendorId = QStringLiteral("generic");
+    id.canonicalVendorName = QStringLiteral("Generic Linux");
+    id.vendorRecognized = false;
+    id.sysVendorNormalized = normalizeDmiValue(dmi.sysVendor);
+    id.productModel = !id.productName.isEmpty()
+                          ? id.productName
+                          : QStringLiteral("Virtual Machine");
+    id.deviceClass = QStringLiteral("virtual_machine");
+    id.detectionSource = hasAnyDmi ? QStringLiteral("dmi_sysfs")
+                                   : QStringLiteral("virtualization_probe");
+    id.detectionConfidence = QStringLiteral("high");
+    id.notes.append(QStringLiteral("Virtual machine detected (%1); using "
+                                   "Generic Linux fallback instead "
+                                   "of physical OEM providers.")
+                        .arg(id.virtualizationType));
+    return id;
+  }
+
+  // Normalize system vendor strictly from sys_vendor (not board_vendor).
+  QString sysCanonical = QStringLiteral("generic");
+  id.sysVendorNormalized = normalizeSystemVendor(dmi.sysVendor, &sysCanonical);
+
+  if (!id.sysVendorNormalized.isEmpty() &&
+      sysCanonical != QStringLiteral("generic")) {
+    id.canonicalVendorId = sysCanonical;
+    id.canonicalVendorName = id.sysVendorNormalized;
+    id.vendorRecognized = true;
+  } else {
+    id.canonicalVendorId = QStringLiteral("generic");
+    id.canonicalVendorName = QStringLiteral("Generic Linux");
+    id.vendorRecognized = false;
+  }
+
+  // Pick best cleaned product model string (Lenovo often puts the human model
+  // in product_version and machine type code in product_name).
+  if (id.canonicalVendorId == QStringLiteral("lenovo") &&
+      !id.productVersion.isEmpty() &&
+      id.productVersion.contains(QStringLiteral("Think"),
+                                 Qt::CaseInsensitive)) {
+    id.productModel = id.productVersion;
+  } else if (!id.productName.isEmpty()) {
+    id.productModel = id.productName;
+  } else if (!id.productVersion.isEmpty()) {
+    id.productModel = id.productVersion;
+  } else if (!deviceTreeModel.trimmed().isEmpty()) {
+    id.productModel = normalizeDmiValue(deviceTreeModel);
+    if (id.productName.isEmpty()) {
+      id.productName = id.productModel;
+    }
+  }
+
+  // ARM DeviceTree fallback when DMI is absent or empty.
+  const QString dtClean = normalizeDmiValue(deviceTreeModel);
+  if (!hasAnyDmi && !dtClean.isEmpty()) {
+    id.detectionSource = QStringLiteral("devicetree");
+    id.productName = dtClean;
+    id.productModel = dtClean;
+    QString dtVendorId;
+    const QString dtVendorName = normalizeSystemVendor(dtClean, &dtVendorId);
+    if (dtVendorId != QStringLiteral("generic") && !dtVendorName.isEmpty()) {
+      id.canonicalVendorId = dtVendorId;
+      id.canonicalVendorName = dtVendorName;
+      id.vendorRecognized = true;
+      id.detectionConfidence = QStringLiteral("medium");
+    } else {
+      id.detectionConfidence = QStringLiteral("low");
+    }
+    id.deviceClass =
+        classifyChassisType(id.chassisTypeCode, id.productName,
+                            id.productFamily, false, id.isArmDevice);
+    id.notes.append(QStringLiteral(
+        "DMI sysfs unavailable; identity read from Linux DeviceTree."));
+    return id;
+  }
+
+  // Classify chassis / device class.
+  id.deviceClass = classifyChassisType(id.chassisTypeCode, id.productName,
+                                       id.productFamily, false, id.isArmDevice);
+
+  // Detect custom-built desktop PC: sys_vendor is empty/placeholder while a
+  // discrete motherboard vendor/model is present. Do NOT promote board vendor
+  // to system brand.
+  const bool sysVendorMissing = id.sysVendorNormalized.isEmpty();
+  if (sysVendorMissing && !id.boardVendorNormalized.isEmpty() &&
+      (id.deviceClass == QStringLiteral("desktop") ||
+       id.deviceClass == QStringLiteral("unknown"))) {
+    id.isCustomBuild = true;
+    id.canonicalVendorId = QStringLiteral("generic");
+    id.canonicalVendorName = QStringLiteral("Generic Linux");
+    id.vendorRecognized = false;
+    id.notes.append(
+        QStringLiteral(
+            "System vendor DMI is unset while motherboard vendor (%1) is "
+            "present; "
+            "treated as custom/generic desktop without equating board brand to "
+            "system OEM.")
+            .arg(id.boardVendorNormalized));
+  } else if (!sysVendorMissing && !id.boardVendorNormalized.isEmpty() &&
+             id.boardCanonicalVendorId != id.canonicalVendorId &&
+             !id.boardCanonicalVendorId.isEmpty() &&
+             id.boardCanonicalVendorId != QStringLiteral("generic")) {
+    id.notes.append(
+        QStringLiteral(
+            "System vendor (%1) differs from motherboard vendor (%2); kept "
+            "separate.")
+            .arg(id.sysVendorNormalized, id.boardVendorNormalized));
+  }
+
+  // Detection source & confidence.
+  if (!hasAnyDmi) {
+    id.detectionSource = QStringLiteral("fallback_none");
+    id.detectionConfidence = QStringLiteral("unverified");
+    id.notes.append(
+        QStringLiteral("No readable DMI or DeviceTree identity was found."));
+  } else {
+    id.detectionSource = QStringLiteral("dmi_sysfs");
+    if (id.vendorRecognized && !id.productModel.isEmpty()) {
+      id.detectionConfidence = QStringLiteral("high");
+    } else if (id.vendorRecognized || !id.productModel.isEmpty() ||
+               id.isCustomBuild) {
+      id.detectionConfidence = QStringLiteral("medium");
+    } else {
+      id.detectionConfidence = QStringLiteral("low");
+      id.notes.append(QStringLiteral(
+          "DMI fields were empty or contained placeholder values."));
+    }
+  }
+
+  return id;
+}
+
+VendorHardwareIdentity queryVendorHardwareIdentity(bool forceRefresh) {
+  QMutexLocker locker(&g_vendorIdentityMutex);
+  if (!forceRefresh && g_vendorIdentityValid) {
+    return g_vendorIdentity;
+  }
+
+  const DmiInfo dmi = queryDmiInfo(forceRefresh);
+  const QString arch = CapabilityProbe::normalizedCpuArchitecture();
+  const QString dtModel = readDeviceTreeModel();
+
+  QString virtHint =
+      qEnvironmentVariable("RO_CONTROL_VIRTUALIZATION_HINT").trimmed();
+  if (virtHint.isEmpty()) {
+    const QString dmiOverride =
+        qEnvironmentVariable("RO_CONTROL_DMI_DIR").trimmed();
+    if (dmiOverride.isEmpty() &&
+        isToolAvailable(QStringLiteral("systemd-detect-virt"))) {
+      CommandRunner runner;
+      CommandRunner::RunOptions opts;
+      opts.timeoutMs = 1000;
+      const auto res = runner.run(QStringLiteral("systemd-detect-virt"),
+                                  {QStringLiteral("--vm")}, opts);
+      if (res.success()) {
+        const QString out = res.stdout.trimmed();
+        if (!out.isEmpty() && out != QStringLiteral("none")) {
+          virtHint = out;
+        }
+      }
+    }
+  }
+
+  g_vendorIdentity = buildVendorHardwareIdentity(dmi, arch, dtModel, virtHint);
+  g_vendorIdentityValid = true;
+  return g_vendorIdentity;
 }
 
 SystemPlatformInfo queryPlatformInfo(bool forceRefresh) {
@@ -1264,6 +1814,10 @@ void invalidateHardwareCaches() {
   {
     QMutexLocker locker(&g_dmiMutex);
     g_dmiValid = false;
+  }
+  {
+    QMutexLocker locker(&g_vendorIdentityMutex);
+    g_vendorIdentityValid = false;
   }
   {
     QMutexLocker locker(&g_platformMutex);
