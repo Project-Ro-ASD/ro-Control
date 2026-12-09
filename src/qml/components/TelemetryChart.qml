@@ -13,6 +13,24 @@ ColumnLayout {
     property var series: []
     property bool active: false
     property real uiScale: 1
+    property string unit: "%"
+    property real ceiling: 100
+    property int plotHeight: 140
+    property bool showRangeSelector: true
+    readonly property real axisMax: {
+        if (ceiling > 0)
+            return ceiling;
+        let peak = 0;
+        for (const trace of traces)
+            for (const point of trace.points)
+                if (point.status === "ready")
+                    peak = Math.max(peak, point.value);
+        return Math.max(1, Math.ceil(peak));
+    }
+    function axisLabel(value) {
+        const number = value.toLocaleString(Qt.locale(), "f", value % 1 ? 1 : 0);
+        return unit === "%" ? qsTr("%1%").arg(number) : qsTr("%1 %2").arg(number).arg(unit);
+    }
     property int windowSeconds: preferences?.chartWindowSeconds ?? 60
     readonly property var windows: [30, 60, 300]
     readonly property double endTime: buffer?.now ?? 0
@@ -59,6 +77,7 @@ ColumnLayout {
     onWindowSecondsChanged: inspectedTime = 0
     onStartTimeChanged: if (inspectedTime < startTime) inspectedTime = 0
     onActiveChanged: inspectedTime = 0
+    onSeriesChanged: inspectedTime = 0
 
     GridLayout {
         Layout.fillWidth: true
@@ -78,6 +97,7 @@ ColumnLayout {
 
         ThemedComboBox {
             Layout.alignment: Qt.AlignRight
+            visible: chart.showRangeSelector
             theme: chart.theme
             uiScale: chart.uiScale
             Accessible.name: qsTr("History time range")
@@ -101,22 +121,28 @@ ColumnLayout {
         Item {
             id: axis
             Layout.fillHeight: true
-            Layout.preferredWidth: Math.ceil(axisText.width)
+            Layout.preferredWidth: Math.ceil(Math.max(axisText.width, axisMidText.width))
 
             TextMetrics {
                 id: axisText
-                text: "100%"
+                text: chart.axisLabel(chart.axisMax)
                 font.pixelSize: Math.round(chart.theme.metrics.caption * chart.uiScale)
             }
 
+            TextMetrics {
+                id: axisMidText
+                text: chart.axisLabel(chart.axisMax / 2)
+                font: axisText.font
+            }
+
             Repeater {
-                model: ["100%", "50%", "0%"]
+                model: [chart.axisMax, chart.axisMax / 2, 0]
                 Label {
-                    required property string modelData
+                    required property real modelData
                     required property int index
                     anchors.right: parent.right
                     y: 2 + (axis.height - 4) * index / 2 - height / 2
-                    text: modelData
+                    text: chart.axisLabel(modelData)
                     font.pixelSize: Math.round(chart.theme.metrics.caption * chart.uiScale)
                     color: chart.theme.textMuted
                 }
@@ -127,10 +153,10 @@ ColumnLayout {
             id: plot
             objectName: "overviewResourcePlot"
             Layout.fillWidth: true
-            Layout.preferredHeight: Math.round(140 * chart.uiScale)
+            Layout.preferredHeight: Math.round(chart.plotHeight * chart.uiScale)
             activeFocusOnTab: chart.inspectionTimes.length > 0
             Accessible.role: Accessible.StaticText
-            Accessible.name: qsTr("Resource usage chart")
+            Accessible.name: chart.title
             Accessible.description: inspection.text
             Keys.onLeftPressed: chart.step(-1)
             Keys.onRightPressed: chart.step(1)
@@ -175,7 +201,8 @@ ColumnLayout {
                         required property int index
                         anchors.fill: parent
                         interactive: false
-                        active: chart.active
+                        active: chart.active && visible
+                        maxValue: chart.axisMax
                         theme: chart.theme
                         points: chart.traces[index]?.points ?? []
                         inspectedIndex: chart.inspectedTime > 0 ? points.findIndex(sample => sample.time === chart.inspectedTime) : -1
@@ -272,7 +299,7 @@ ColumnLayout {
             const readings = chart.traces.map(trace => {
                 const sample = trace.points.find(point => point.time === chart.displayedTime);
                 return qsTr("%1: %2").arg(trace.label).arg(sample?.status === "ready"
-                    ? qsTr("%1%").arg(sample.value.toLocaleString(Qt.locale(), "f", 1))
+                    ? chart.axisLabel(sample.value)
                     : sample?.status === "stale" ? qsTr("Stale") : qsTr("No sample"));
             });
             return chart.tick(chart.displayedTime) + "  ·  " + readings.join("  ·  ");

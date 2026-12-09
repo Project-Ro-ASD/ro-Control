@@ -568,35 +568,42 @@ int main(int argc, char *argv[]) {
       const auto usesRam = [](const QString &page) {
         return page == "overview" || page == "telemetry" || page == "hardware";
       };
-      const auto usesDiskNet = [](const QString &page) {
-        return page == "overview" || page == "telemetry" || page == "monitor";
+      const auto usesDisk = [window](const QString &page) {
+        return page == "overview" || page == "telemetry" ||
+               (page == "monitor" &&
+                window->property("monitorView") == "storage");
       };
-      const auto usesProcesses = [](const QString &page) {
-        return page == "overview" || page == "monitor";
+      const auto usesNetwork = [window](const QString &page) {
+        return page == "overview" || page == "telemetry" ||
+               (page == "monitor" &&
+                window->property("monitorView") == "network");
       };
-      auto syncMonitorScheduling = [&, window, visiblePage, usesRam,
-                                    usesDiskNet,
+      const auto usesProcesses = [window](const QString &page) {
+        return page == "monitor" &&
+               window->property("monitorView") == "processes";
+      };
+      auto syncMonitorScheduling = [&, window, visiblePage, usesRam, usesDisk,
+                                    usesNetwork,
                                     usesProcesses](bool initialStagger) {
         const QString page = visiblePage();
         const int userMonitorMs = uiPreferencesManager.monitorRefreshInterval();
         const int userProcessMs = uiPreferencesManager.processRefreshInterval();
 
         const int coreMs =
-            window->isVisible() ? userMonitorMs : std::max(5000, userMonitorMs);
+            !page.isEmpty() ? userMonitorMs : std::max(5000, userMonitorMs);
         cpuMonitor.setUpdateInterval(coreMs);
         gpuMonitor.setUpdateInterval(coreMs);
         const bool needRam = usesRam(page);
-        cpuMonitor.setAdvancedSamplingEnabled(page == "overview" ||
-                                              page == "telemetry");
-        const bool needDiskNet = usesDiskNet(page);
-        gpuMonitor.setProcessSamplingEnabled(page == "telemetry");
+        cpuMonitor.setAdvancedSamplingEnabled(
+            page == "overview" || page == "telemetry" || page == "power");
+        gpuMonitor.setProcessSamplingEnabled(
+            page == "telemetry" && window->property("telemetryView") == "gpu");
         const bool needProcess = usesProcesses(page);
 
         ramMonitor.setUpdateInterval(userMonitorMs);
         diskMonitor.setUpdateInterval(std::max(2000, userMonitorMs));
         networkMonitor.setUpdateInterval(std::max(2000, userMonitorMs));
-        processMonitor.setUpdateInterval(
-            page == "monitor" ? userProcessMs : std::max(3000, userProcessMs));
+        processMonitor.setUpdateInterval(userProcessMs);
 
         if (initialStagger) {
           cpuMonitor.stop();
@@ -613,16 +620,16 @@ int main(int argc, char *argv[]) {
               processMonitor.refreshAsync();
             }
           });
-          QTimer::singleShot(444, window, [&, visiblePage, usesDiskNet] {
-            if (usesDiskNet(visiblePage()))
+          QTimer::singleShot(444, window, [&, visiblePage, usesDisk] {
+            if (usesDisk(visiblePage()))
               diskMonitor.start();
           });
           QTimer::singleShot(666, window, [&, visiblePage, usesRam] {
             if (usesRam(visiblePage()))
               ramMonitor.start();
           });
-          QTimer::singleShot(999, window, [&, visiblePage, usesDiskNet] {
-            if (usesDiskNet(visiblePage()))
+          QTimer::singleShot(999, window, [&, visiblePage, usesNetwork] {
+            if (usesNetwork(visiblePage()))
               networkMonitor.start();
           });
           return;
@@ -637,17 +644,20 @@ int main(int argc, char *argv[]) {
           ramMonitor.stop();
         }
 
-        if (needDiskNet) {
+        if (usesDisk(page)) {
           if (!diskMonitor.running()) {
             diskMonitor.requestRefresh();
             diskMonitor.start();
           }
+        } else {
+          diskMonitor.stop();
+        }
+        if (usesNetwork(page)) {
           if (!networkMonitor.running()) {
             networkMonitor.refresh();
             networkMonitor.start();
           }
         } else {
-          diskMonitor.stop();
           networkMonitor.stop();
         }
 
@@ -666,6 +676,10 @@ int main(int argc, char *argv[]) {
           pageSyncAction, &QAction::triggered, window,
           [syncMonitorScheduling]() { syncMonitorScheduling(false); });
       QObject::connect(window, SIGNAL(visiblePageIdChanged()), pageSyncAction,
+                       SLOT(trigger()));
+      QObject::connect(window, SIGNAL(monitorViewChanged()), pageSyncAction,
+                       SLOT(trigger()));
+      QObject::connect(window, SIGNAL(telemetryViewChanged()), pageSyncAction,
                        SLOT(trigger()));
       QObject::connect(
           &uiPreferencesManager,

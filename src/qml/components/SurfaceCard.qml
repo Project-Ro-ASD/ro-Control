@@ -7,6 +7,7 @@ Control {
     required property var theme
     property real uiScale: 1
     property string title
+    property string subtitle
     default property alias content: body.data
     padding: Math.round(theme.tokens.spaceLg * uiScale)
     implicitWidth: 0
@@ -30,6 +31,15 @@ Control {
             font.pixelSize: Math.round(card.theme.metrics.sectionTitle * card.uiScale)
             wrapMode: Text.Wrap
             Accessible.role: Accessible.Heading
+        }
+
+        Label {
+            Layout.fillWidth: true
+            visible: text.length > 0
+            text: card.subtitle
+            textFormat: Text.PlainText
+            color: card.theme.textMuted
+            wrapMode: Text.Wrap
         }
 
         ColumnLayout {

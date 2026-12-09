@@ -11,6 +11,10 @@ Button {
     property real uiScale: 1
     property real percent: NaN
     property string detail
+    property var history: null
+    property string historyKey
+    property string historyLabel
+    property bool historyActive: false
     property string stateText
     property string reading: Number.isFinite(percent)
         ? qsTr("%1%").arg(percent.toLocaleString(Qt.locale(), "f", 1)) : "—"
@@ -68,6 +72,7 @@ Button {
             implicitHeight: card.theme.tokens.spaceXs
             radius: height / 2
             color: card.theme.grid
+            visible: !miniChart.visible || card.historyKey === "disk"
 
             Rectangle {
                 visible: Number.isFinite(card.percent)
@@ -75,6 +80,35 @@ Button {
                 height: parent.height
                 radius: parent.radius
                 color: card.metricColor
+            }
+        }
+
+        ColumnLayout {
+            id: miniChart
+            Layout.fillWidth: true
+            visible: card.historyActive && spark.points.some(point => point.status === "ready")
+            spacing: card.theme.tokens.spaceXs
+
+            Label {
+                Layout.fillWidth: true
+                text: card.historyLabel
+                visible: text.length > 0
+                color: card.theme.textMuted
+                wrapMode: Text.Wrap
+            }
+
+            TelemetrySparkline {
+                id: spark
+                Layout.fillWidth: true
+                Layout.preferredHeight: card.historyLabel.length ? 28 : 20
+                active: card.historyActive && miniChart.visible
+                interactive: false
+                theme: card.theme
+                lineColor: card.metricColor
+                points: card.historyActive && card.history && card.historyKey
+                    ? card.history.points(card.historyKey, endTime, 30, card.history.revision) : []
+                endTime: card.history?.now ?? 0
+                windowMs: 30000
             }
         }
 

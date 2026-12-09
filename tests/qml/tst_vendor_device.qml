@@ -237,6 +237,8 @@ TestCase {
         verify(window);
         const sidebar = findChild(window, "navigationSidebar");
         const vendor = sidebar?.entryFor("oem");
+        verify(!findChild(window, "liveTelemetryPage"));
+        verify(!findChild(window, "servicesPage"));
         const overview = findChild(window, "overviewPage");
         const history = findChild(window, "sharedTelemetryHistory");
         verify(sidebar, "sidebar");
@@ -254,7 +256,7 @@ TestCase {
             entry.clicked();
             compare(window.activePageId, pageId);
             verify(entry.selected);
-            compare(history.active, pageId === "overview" || pageId === "telemetry");
+            compare(history.active, ["overview", "telemetry", "cooling"].includes(pageId));
         }
         window.navigate("oem");
         mockOemCenter.showVendorTab = false;
@@ -272,6 +274,14 @@ TestCase {
         verify(overview.visible);
         findChild(window, "overviewCpuCard").clicked();
         compare(window.activePageId, "telemetry");
+        compare(window.telemetryView, "cpu");
+        window.navigate("overview");
+        findChild(window, "overviewMemoryCard").clicked();
+        compare(window.telemetryView, "memory");
+        window.navigate("overview");
+        findChild(window, "overviewStorageCard").clicked();
+        compare(window.activePageId, "monitor");
+        compare(window.monitorView, "storage");
         window.navigate("overview");
         findChild(window, "overviewOpenProcessesButton").clicked();
         compare(window.activePageId, "monitor");

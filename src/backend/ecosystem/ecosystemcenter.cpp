@@ -566,7 +566,8 @@ EcosystemSnapshot EcosystemCenter::evaluateSnapshot(
     snap.components.append(c);
   }
 
-  // ── 5. Sentinel component (detection boundary only) ───────────────────────
+  // ── 5. Sentinel local installation and service metadata
+  // ───────────────────────
   {
     const auto sentinel = m_hooks.detectSentinel ? m_hooks.detectSentinel()
                                                  : detectLocalSentinel();
@@ -576,10 +577,11 @@ EcosystemSnapshot EcosystemCenter::evaluateSnapshot(
     c.installed = sentinel.installed;
     c.running = sentinel.running;
     c.reachable = sentinel.reachable;
-    c.fullyIntegrated = false; // Future Sentinel phase
+    c.fullyIntegrated =
+        false; // IPC is negotiated separately by AiRuntimeCenter.
     c.version = sentinel.version.isEmpty() ? QStringLiteral("unknown")
                                            : sentinel.version;
-    c.contractVersion = QStringLiteral("Sentinel detection-only v0");
+    c.contractVersion = QStringLiteral("Sentinel IPC v1.1 (client support)");
     c.capabilities = sentinel.capabilities;
     c.missingDependencies = sentinel.missingDependencies;
     c.lastVerifiedUtcMs = snap.capturedAtUtcMs;
@@ -591,8 +593,8 @@ EcosystemSnapshot EcosystemCenter::evaluateSnapshot(
       c.providerStatus = QStringLiteral("ready");
       c.connectionState = QStringLiteral("local_only");
       c.userSummary = QStringLiteral(
-          "Sentinel is installed and its local service is active. Runtime AI "
-          "integration is planned for the next phase.");
+          "Sentinel is installed and its local service is active. The Local AI "
+          "page reports the independently verified IPC connection.");
     } else if (sentinel.installed) {
       c.availabilityState = QStringLiteral("installed");
       c.providerStatus = QStringLiteral("degraded");
@@ -605,8 +607,8 @@ EcosystemSnapshot EcosystemCenter::evaluateSnapshot(
       c.providerStatus = QStringLiteral("unavailable");
       c.connectionState = QStringLiteral("disconnected");
       c.userSummary = QStringLiteral(
-          "Sentinel is not installed. Detection boundary is ready for the "
-          "future Sentinel integration phase.");
+          "Sentinel is not installed. The Local AI page reports hardware and "
+          "runtime capability independently.");
     }
     snap.components.append(c);
   }

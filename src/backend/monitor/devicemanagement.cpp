@@ -334,6 +334,27 @@ QVariantList batteries() {
     number(QStringLiteral("capacity"), QStringLiteral("percent"));
     number(QStringLiteral("cycle_count"), QStringLiteral("cycles"));
     number(QStringLiteral("power_now"), QStringLiteral("microwatts"));
+    bool nowOk = false;
+    bool fullEnergyOk = false;
+    const auto energyNow =
+        read(QStringLiteral("energy_now")).toLongLong(&nowOk);
+    const auto fullEnergy =
+        read(QStringLiteral("energy_full")).toLongLong(&fullEnergyOk);
+    if (fullEnergyOk && fullEnergy > 0)
+      battery.insert(QStringLiteral("energyFullWh"), fullEnergy / 1e6);
+    const auto state = battery.value(QStringLiteral("status")).toString();
+    const auto draw = battery.value(QStringLiteral("microwatts")).toLongLong();
+    // Both values are measured in micro-units. A positive instantaneous rate
+    // gives an estimate only for an explicitly charging or discharging pack.
+    if (nowOk && fullEnergyOk && draw > 0 && energyNow >= 0 &&
+        energyNow <= fullEnergy) {
+      if (state == QStringLiteral("Charging"))
+        battery.insert(QStringLiteral("remainingSeconds"),
+                       3600.0 * (fullEnergy - energyNow) / draw);
+      else if (state == QStringLiteral("Discharging"))
+        battery.insert(QStringLiteral("remainingSeconds"),
+                       3600.0 * energyNow / draw);
+    }
     for (const auto &prefix :
          {QStringLiteral("energy"), QStringLiteral("charge")}) {
       bool fullOk = false;

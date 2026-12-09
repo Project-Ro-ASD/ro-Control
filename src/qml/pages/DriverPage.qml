@@ -1,5 +1,6 @@
 import QtQuick
 import "../style" as Style
+import "../style/StatusText.js" as Status
 import QtQuick.Controls
 import QtQuick.Layouts
 import "../components" as Components
@@ -32,6 +33,7 @@ Item {
     property string operationPhase: ""
     property string operationDetail: ""
     property bool operationActive: false
+    property bool showNvidiaDetails: nvidiaHardwareAvailable || driverInstalledLocally
     property bool suppressPassiveStatus: true
     property bool activityFollowTail: true
     property bool activityExpanded: false
@@ -689,6 +691,13 @@ Item {
             width: pageScroll.availableWidth
             spacing: Style.RoTokens.spaceMd
 
+            Components.PageHeader {
+                Layout.fillWidth: true
+                theme: page.theme
+                uiScale: page.uiScale
+                title: qsTr("Drivers")
+            }
+
             Rectangle {
                 visible: (page.nvidiaDetector && page.nvidiaDetector.activeDriver.indexOf("Restart Required") !== -1) || page.transactionRebootRequired || page.universalRebootRequired
                 Layout.fillWidth: true
@@ -804,7 +813,8 @@ Item {
                                     }
 
                                     Label {
-                                        text: (modelData.providerStatus || qsTr("unknown")).toUpperCase()
+                                        text: modelData.providerStatus === "ready" ? qsTr("Ready")
+                                            : Status.integration(modelData.providerStatus)
                                         color: modelData.providerStatus === "ready" ? theme.success
                                              : modelData.providerStatus === "degraded" ? theme.warning
                                              : page.softTextColor
@@ -836,7 +846,9 @@ Item {
                                         .arg(modelData.firmwareDetails ? (" (" + modelData.firmwareDetails + ")") : "")
                                         .arg(modelData.kernelCompatibility || qsTr("unknown"))
                                         .arg(modelData.distroCompatibility || qsTr("unknown"))
-                                        .arg(modelData.updateStatus || qsTr("unverified"))
+                                        .arg(modelData.updateStatus === "update_available" ? qsTr("Package update available")
+                                            : modelData.updateStatus === "up_to_date" ? qsTr("Up to date")
+                                            : qsTr("Unverified"))
                                 }
 
                                 Label {
@@ -1012,9 +1024,15 @@ Item {
                         text: page.roStoreActionMessage
                     }
 
+                    Components.DisclosureButton {
+                        id: platformDetails
+                        theme: page.theme
+                        caption: qsTr("Kernel and repository details")
+                    }
+
                     Label {
                         objectName: "driverKernelCompatibilitySummary"
-                        visible: !!page.ecosystemCenter && !!(page.ecosystemCenter.kernelInfo && page.ecosystemCenter.kernelInfo.runningKernel)
+                        visible: platformDetails.checked && !!page.ecosystemCenter && !!(page.ecosystemCenter.kernelInfo && page.ecosystemCenter.kernelInfo.runningKernel)
                         Layout.fillWidth: true
                         wrapMode: Text.WordWrap
                         color: page.ecosystemCenter && page.ecosystemCenter.rebootRequired ? (theme && theme.warning ? theme.warning : page.softTextColor) : page.softTextColor
@@ -1048,7 +1066,7 @@ Item {
                             .arg(page.roStoreBoundary.reason || "")
                     }
                     Repeater {
-                        model: page.driverCenter && page.driverCenter.repositories ? page.driverCenter.repositories : []
+                        model: platformDetails.checked ? (page.driverCenter?.repositories ?? []) : []
                         delegate: Label {
                             required property var modelData
                             Layout.fillWidth: true
@@ -1213,8 +1231,38 @@ Item {
                 }
             }
 
+            Components.SurfaceCard {
+                Layout.fillWidth: true
+                theme: page.theme
+                uiScale: page.uiScale
+                visible: !page.nvidiaHardwareAvailable && page.universalGpus.length === 0
+                title: qsTr("Graphics devices")
+                Components.EmptyState {
+                    Layout.fillWidth: true
+                    theme: page.theme
+                    text: page.driverCenter?.busy ? qsTr("Detecting graphics devices…")
+                        : qsTr("No graphics driver provider has reported a device.")
+                }
+                Components.ActionButton {
+                    theme: page.theme
+                    compact: true
+                    text: qsTr("Refresh")
+                    enabled: !!page.driverCenter && !page.driverCenter.busy
+                    onClicked: page.driverCenter.refreshInventory(true)
+                }
+            }
+
+            Components.DisclosureButton {
+                id: nvidiaDetails
+                Layout.fillWidth: true
+                theme: page.theme
+                caption: qsTr("NVIDIA driver diagnostics")
+                visible: !page.nvidiaHardwareAvailable && !page.driverInstalledLocally
+            }
+
             GridLayout {
                 Layout.fillWidth: true
+                visible: page.showNvidiaDetails || nvidiaDetails.checked
                 columns: width > 900 ? (page.nvidiaDetector.gpuFound ? 3 : 2) : 1
                 columnSpacing: 10
                 rowSpacing: 10
@@ -1418,6 +1466,7 @@ Item {
                 color: page.cardColor
                 border.width: 1
                 border.color: page.borderColor
+                visible: page.showNvidiaDetails || nvidiaDetails.checked
                 implicitHeight: actionLayout.implicitHeight + 24
 
                 ColumnLayout {

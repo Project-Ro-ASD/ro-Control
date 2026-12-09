@@ -297,8 +297,23 @@ private slots:
     QCOMPARE(pm.matchedProcessCount(), 5);
     QCOMPARE(pm.displayedProcessCount(), 2);
 
-    // Search by name finds PID 701 even though it was outside top 2!
+    pm.setSortMode(ProcessMonitor::SortByPid);
+    pm.setResultPage(1);
+    QCOMPARE(pm.resultPage(), 1);
+    QCOMPARE(pm.filteredProcesses().first().toMap().value("pid").toInt(), 701);
+    pm.setResultPage(2);
+    QCOMPARE(pm.displayedProcessCount(), 1);
+    QCOMPARE(pm.filteredProcesses().first().toMap().value("pid").toInt(), 703);
+    QCOMPARE(pm.filteredProcesses()
+                 .first()
+                 .toMap()
+                 .value("processActionTarget")
+                 .toBool(),
+             false);
+
+    // Search by name finds a process outside the first page.
     pm.setSearchText(QStringLiteral("needle"));
+    QCOMPARE(pm.resultPage(), 0);
     QCOMPARE(pm.matchedProcessCount(), 1);
     QCOMPARE(pm.displayedProcessCount(), 1);
     QCOMPARE(pm.filteredProcesses()

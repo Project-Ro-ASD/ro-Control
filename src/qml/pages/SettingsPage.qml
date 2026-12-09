@@ -47,7 +47,7 @@ ScrollView {
                 onActivated: page.languageManager.setCurrentLanguage(currentValue)
             }
 
-            CheckBox {
+            Switch {
                 text: qsTr("Follow system language")
                 enabled: !!page.languageManager
                 checked: page.languageManager?.followsSystem ?? false
@@ -79,7 +79,15 @@ ScrollView {
                 onActivated: page.preferences.setThemeMode(currentValue)
             }
 
-            CheckBox {
+        }
+
+        Components.SurfaceCard {
+            Layout.fillWidth: true
+            theme: page.theme
+            uiScale: page.uiScale
+            title: qsTr("Navigation")
+
+            Switch {
                 objectName: "compactSidebarSetting"
                 text: qsTr("Compact sidebar")
                 enabled: !!page.preferences
@@ -87,19 +95,22 @@ ScrollView {
                 onToggled: page.preferences.sidebarCompact = checked
             }
 
-            CheckBox {
+        }
+
+        Components.SurfaceCard {
+            Layout.fillWidth: true
+            theme: page.theme
+            uiScale: page.uiScale
+            title: qsTr("Accessibility")
+
+            Switch {
                 text: qsTr("Reduce motion")
                 enabled: !!page.preferences
                 checked: page.preferences?.reducedMotion ?? false
                 onToggled: page.preferences.reducedMotion = checked
             }
 
-            CheckBox {
-                text: qsTr("Show advanced information")
-                enabled: !!page.preferences
-                checked: page.preferences?.showAdvancedInfo ?? true
-                onToggled: page.preferences.setShowAdvancedInfo(checked)
-            }
+
         }
 
         Components.SurfaceCard {
@@ -107,6 +118,13 @@ ScrollView {
             theme: page.theme
             uiScale: page.uiScale
             title: qsTr("Monitoring")
+
+            Switch {
+                text: qsTr("Show advanced information")
+                enabled: !!page.preferences
+                checked: page.preferences?.showAdvancedInfo ?? true
+                onToggled: page.preferences.setShowAdvancedInfo(checked)
+            }
 
             Label {
                 text: qsTr("Monitor refresh (ms)")

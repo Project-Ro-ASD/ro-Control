@@ -14,8 +14,6 @@ Rectangle {
     property string vendorTitle
     property bool compact: false
     property bool canToggle: true
-    property string serviceLabel
-    property bool serviceConnected: false
     signal toggled()
     signal pageRequested(string pageId)
     color: theme.sidebar
@@ -134,7 +132,7 @@ Rectangle {
                             Layout.topMargin: sidebar.theme.tokens.spaceXs
                             visible: !sidebar.compact
                             text: group.modelData.title
-                            color: sidebar.theme.textMuted
+                            color: sidebar.theme.text
                             font.pixelSize: Math.round(sidebar.theme.metrics.caption * sidebar.uiScale)
                             font.weight: Font.DemiBold
                             wrapMode: Text.Wrap
@@ -173,23 +171,5 @@ Rectangle {
             }
         }
 
-        RowLayout {
-            Layout.fillWidth: true
-            visible: !sidebar.compact && sidebar.serviceLabel.length > 0
-
-            Rectangle {
-                implicitWidth: sidebar.theme.tokens.spaceSm
-                implicitHeight: implicitWidth
-                radius: width / 2
-                color: sidebar.serviceConnected ? sidebar.theme.success : sidebar.theme.warning
-            }
-            Label {
-                Layout.fillWidth: true
-                text: sidebar.serviceLabel
-                color: sidebar.theme.textMuted
-                font.pixelSize: Math.round(sidebar.theme.metrics.caption * sidebar.uiScale)
-                wrapMode: Text.Wrap
-            }
-        }
     }
 }

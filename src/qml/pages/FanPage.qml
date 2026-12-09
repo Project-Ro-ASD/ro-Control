@@ -16,6 +16,13 @@ Item {
     property bool darkMode: false
     property bool showAdvancedInfo: true
     property real uiScale: 1.0
+    property bool windowVisible: true
+    property var history: null
+    readonly property bool presenting: visible && windowVisible
+    readonly property bool policyVerified: fanController?.serviceAvailable === true
+        && fanController.sampleAvailable === true && !!fanController.appliedMode
+    readonly property bool canChangePolicy: policyVerified && fanController.controlSupported
+        && !fanController.requestInFlight && !fanController.safetyOverrideActive
     property bool refreshAnimating: false
     property var fanSpeedHistory: []
     property var fanRpmHistory: []
@@ -34,7 +41,7 @@ Item {
         return false;
     }
     readonly property bool supportsBatteryFanSync: hasControllableFan
-                                                   && (systemInfo.onBattery || systemInfo.deviceType === "Laptop")
+                                                   && (systemInfo?.onBattery || systemInfo?.deviceType === "Laptop")
 
     readonly property color bgColor: theme.card
     readonly property color cardColor: theme.cardStrong
@@ -74,18 +81,18 @@ Item {
         page.syncOrderedFans();
     }
 
-    onVisibleChanged: {
-        if (visible) {
+    onPresentingChanged: {
+        if (presenting) {
             syncOrderedFans();
             pushFanHistory();
         }
     }
 
     function pushFanHistory() {
-        if (!page.visible)
+        if (!page.presenting)
             return;
-        var spd = page.fanController ? page.fanController.currentFanSpeedPercent : 0;
-        var rpm = page.fanController ? page.fanController.currentRpm : 0;
+        const spd = page.policyVerified ? page.fanController.currentFanSpeedPercent : NaN;
+        const rpm = page.policyVerified ? page.fanController.currentRpm : NaN;
 
         var spdArr = page.fanSpeedHistory.slice();
         spdArr.push(spd);
@@ -102,7 +109,7 @@ Item {
             var fans = page.fanController.systemFans;
             for (var i = 0; i < fans.length; ++i) {
                 var fId = fans[i].id;
-                var fSpd = fans[i].speedPercent !== undefined ? fans[i].speedPercent : spd;
+                var fSpd = fans[i].speedPercent ?? NaN;
                 var fArr = map[fId] ? map[fId].slice() : [];
                 fArr.push(fSpd);
                 if (fArr.length > 30) fArr.shift();
@@ -114,19 +121,13 @@ Item {
 
     Connections {
         target: page.fanController
-        enabled: page.visible
+        enabled: page.presenting
         function onSystemFansChanged() {
             if (page.visible) {
                 page.syncOrderedFans();
-                page.pushFanHistory();
             }
         }
-        function onCurrentFanSpeedPercentChanged() {
-            if (page.visible) page.pushFanHistory();
-        }
-        function onCurrentRpmChanged() {
-            if (page.visible) page.pushFanHistory();
-        }
+
     }
 
     function modeTitle(mode) {
@@ -191,6 +192,70 @@ Item {
             width: pageScroll.availableWidth
             spacing: Math.round(Style.RoTokens.spaceMd * page.uiScale)
 
+            Components.PageHeader {
+                Layout.fillWidth: true
+                theme: page.theme
+                uiScale: page.uiScale
+                title: qsTr("Cooling and Thermals")
+            }
+
+            Components.SurfaceCard {
+                Layout.fillWidth: true
+                theme: page.theme
+                uiScale: page.uiScale
+                title: qsTr("Thermal monitoring")
+
+                Components.InfoRow {
+                    Layout.fillWidth: true
+                    theme: page.theme
+                    label: qsTr("CPU temperature")
+                    value: page.cpuMonitor?.metrics?.temperatureMeta?.valid
+                        ? qsTr("%1 °C").arg(page.cpuMonitor.metrics.temperatureC) : qsTr("No valid temperature sample")
+                }
+                Components.InfoRow {
+                    Layout.fillWidth: true
+                    theme: page.theme
+                    label: qsTr("GPU temperature")
+                    value: page.gpuMonitor?.metrics?.meta?.valid && Number.isFinite(page.gpuMonitor.metrics.temperatureC)
+                        ? qsTr("%1 °C").arg(page.gpuMonitor.metrics.temperatureC) : qsTr("No valid temperature sample")
+                }
+                Components.InfoRow {
+                    Layout.fillWidth: true
+                    theme: page.theme
+                    label: qsTr("Fan control target")
+                    value: page.policyVerified && page.fanController.controlSupported
+                        ? page.fanController.primaryDeviceId : qsTr("No verified control target")
+                }
+                Components.EmptyState {
+                    Layout.fillWidth: true
+                    theme: page.theme
+                    visible: !page.fanController?.serviceAvailable || !page.fanController.sampleAvailable || !page.hasDetectedFans
+                    text: !page.fanController?.serviceAvailable ? qsTr("The ro-Control system service is unavailable.")
+                        : !page.fanController.sampleAvailable ? qsTr("Waiting for a valid fan controller sample.")
+                        : qsTr("No supported fan channels were detected.")
+                }
+                Components.DisclosureButton {
+                    id: thermalHistory
+                    theme: page.theme
+                    caption: qsTr("Thermal history")
+                    visible: !!page.history
+                }
+                Components.TelemetryChart {
+                    Layout.fillWidth: true
+                    visible: thermalHistory.visible && thermalHistory.checked
+                    theme: page.theme
+                    uiScale: page.uiScale
+                    title: qsTr("Temperature history")
+                    plotHeight: 140
+                    buffer: page.history
+                    active: visible && page.presenting
+                    ceiling: 120
+                    unit: "°C"
+                    series: [{key: "cpuTemp", label: qsTr("CPU"), tint: page.theme.cpu},
+                             {key: "gpuTemp", label: qsTr("GPU"), tint: page.theme.gpu}]
+                }
+            }
+
             // Section 1: Detected System Fans Grid
             Rectangle {
                 Layout.fillWidth: true
@@ -212,7 +277,7 @@ Item {
 
                         Label {
                             Layout.fillWidth: true
-                            text: qsTr("Cooling Channels (%1)").arg(page.fanController ? page.fanController.systemFanCount : 0)
+                            text: page.hasDetectedFans ? qsTr("Cooling Channels (%1)").arg(page.orderedFans.length) : qsTr("Cooling Channels")
                             color: page.textColor
                             font.pixelSize: Math.round(15 * page.uiScale)
                             font.weight: Font.DemiBold
@@ -687,9 +752,9 @@ Item {
                                         return qsTr("APPLYING...");
                                     if (page.fanController && page.fanController.safetyOverrideActive)
                                         return qsTr("THERMAL OVERRIDE (100%)");
-                                    if (page.fanController && page.fanController.controlSupported)
-                                        return qsTr("ACTIVE: %1").arg(page.fanController.appliedMode.toUpperCase());
-                                    return qsTr("MANAGED: %1").arg(page.fanController ? page.fanController.fanMode.toUpperCase() : "AUTO");
+                                    if (page.policyVerified && page.fanController.controlSupported)
+                                        return qsTr("Active profile: %1").arg(page.modeTitle(page.fanController.appliedMode));
+                                    return qsTr("Profile not verified");
                                 }
                                 color: (page.fanController && (!page.fanController.serviceAvailable || page.fanController.safetyOverrideActive))
                                        ? page.warningText
@@ -744,7 +809,7 @@ Item {
                         Repeater {
                             model: [
                                 { mode: "auto", label: qsTr("Auto"), desc: qsTr("Hardware dynamic") },
-                                { mode: "silent", label: qsTr("Silent"), desc: qsTr("Zero-dB quiet") },
+                                { mode: "silent", label: qsTr("Silent"), desc: qsTr("Acoustic priority") },
                                 { mode: "balanced", label: qsTr("Balanced"), desc: qsTr("Optimized blend") },
                                 { mode: "performance", label: qsTr("Performance"), desc: qsTr("Maximum airflow") },
                                 { mode: "manual", label: qsTr("Manual"), desc: qsTr("Locked speed") },
@@ -758,12 +823,9 @@ Item {
                                 implicitHeight: Math.round(52 * page.uiScale)
                                 hoverEnabled: true
 
-                                readonly property bool isCurrent: page.fanController && page.fanController.fanMode === modeBtn.modelData.mode
-                                enabled: page.fanController
-                                         && page.fanController.serviceAvailable
-                                         && !page.fanController.requestInFlight
-                                         && !page.fanController.safetyOverrideActive
-                                         && page.fanController.controlSupported
+                                readonly property bool isCurrent: page.policyVerified && page.fanController.appliedMode === modeBtn.modelData.mode
+                                enabled: page.canChangePolicy
+                                         && page.fanController.availableModes.includes(modeBtn.modelData.mode)
 
                                 background: Rectangle {
                                     radius: Style.RoTokens.radiusSm
@@ -858,6 +920,7 @@ Item {
 
                                 Button {
                                     id: configureStudioBtn
+                                    enabled: page.canChangePolicy
                                     text: qsTr("Open Curve Studio & Live Tuner ↗")
                                     implicitHeight: Math.round(34 * page.uiScale)
                                     hoverEnabled: true
@@ -894,7 +957,7 @@ Item {
                                 rowSpacing: Math.round(8 * page.uiScale)
 
                                 Repeater {
-                                    model: 4
+                                    model: page.fanController?.customCurvePoints?.length ?? 0
 
                                     delegate: Rectangle {
                                         id: ptCard
@@ -903,7 +966,7 @@ Item {
                                             var pts = page.fanController ? page.fanController.customCurvePoints : [];
                                             if (pts && pts.length > ptCard.index)
                                                 return pts[ptCard.index];
-                                            return { temp: 40 + ptCard.index * 15, speed: 30 + ptCard.index * 20 };
+                                            return {temp: null, speed: null};
                                         }
 
                                         Layout.fillWidth: true
@@ -994,7 +1057,7 @@ Item {
 
                                 Repeater {
                                     model: [
-                                        { id: "stealth", name: qsTr("Zero-dB Stealth") },
+                                        { id: "stealth", name: qsTr("Acoustic priority") },
                                         { id: "balanced", name: qsTr("Balanced") },
                                         { id: "aggressive", name: qsTr("Aggressive") },
                                         { id: "stepped", name: qsTr("Stepped") }
@@ -1002,6 +1065,7 @@ Item {
 
                                     delegate: Button {
                                         id: presetBtn
+                                        enabled: page.canChangePolicy
                                         required property var modelData
                                         text: presetBtn.modelData.name
                                         implicitHeight: Math.round(28 * page.uiScale)
@@ -1079,6 +1143,8 @@ Item {
 
                                 Switch {
                                     id: smoothingSwitch
+                                    enabled: page.canChangePolicy
+                                    Accessible.name: qsTr("Response Smoothing")
                                     checked: page.fanController ? page.fanController.smoothingEnabled : false
                                     implicitWidth: Math.round(44 * page.uiScale)
                                     implicitHeight: Math.round(24 * page.uiScale)
@@ -1152,6 +1218,8 @@ Item {
 
                                 Switch {
                                     id: batterySyncSwitch
+                                    enabled: page.canChangePolicy
+                                    Accessible.name: qsTr("Battery Profile Sync")
                                     checked: page.fanController ? page.fanController.batteryProfileSyncEnabled : false
                                     implicitWidth: Math.round(44 * page.uiScale)
                                     implicitHeight: Math.round(24 * page.uiScale)
@@ -1223,7 +1291,7 @@ Item {
         id: historySampler
         interval: 400
         repeat: true
-        running: page.visible
+        running: page.presenting && page.hasDetectedFans
         onTriggered: page.pushFanHistory()
     }
 }

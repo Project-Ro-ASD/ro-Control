@@ -17,6 +17,22 @@ Item {
     property var deviceManagement: null
     property var driverCenter: null
     property var ecosystemCenter: null
+    property var controlClient: null
+    property var serviceManager: null
+    property var aiRuntimeCenter: null
+    property var oemCenter: null
+    property string verifiedPowerProfile: deviceManagement?.power?.activeProfile ?? ""
+    readonly property var sentinelConnection: aiRuntimeCenter?.sentinelConnection ?? ({})
+    signal openAiRequested()
+    signal openOemRequested()
+    onSectionChanged: {
+        if (section === "ecosystem") {
+            ecosystemCenter?.refreshAsync(false);
+            aiRuntimeCenter?.refreshAsync(false, false);
+        }
+        if (pageScroll.contentItem)
+            pageScroll.contentItem.contentY = 0;
+    }
     property string section: "hardware"
     property bool windowVisible: true
     signal openPowerRequested()
@@ -26,10 +42,7 @@ Item {
         if (powerActive && deviceManagement)
             deviceManagement.refreshPower();
     }
-    onSectionChanged: {
-        if (pageScroll.contentItem)
-            pageScroll.contentItem.contentY = 0;
-    }
+
 
     property var theme: fallbackTheme
     property bool darkMode: false
@@ -86,6 +99,15 @@ Item {
         if (status === "unverified_hint") return qsTr("Unverified RO-Kernel Hint");
         if (status === "not_detected") return qsTr("Standard Linux Kernel");
         return qsTr("Unknown");
+    }
+
+    function compatibilityName(id) {
+        switch (id) {
+        case "secure_boot": return qsTr("Secure Boot");
+        case "module_signing": return qsTr("Kernel module signing");
+        case "firmware_components": return qsTr("Firmware components");
+        default: return String(id ?? "").replace(/_/g, " ");
+        }
     }
 
     function compatibilityLabel(status) {
@@ -611,6 +633,7 @@ Item {
                 visible: page.section === "power"
                 theme: page.theme
                 uiScale: page.uiScale
+                title: qsTr("System power profile")
                 readonly property var snapshot: page.deviceManagement?.power ?? ({})
 
                 Label {
@@ -619,26 +642,38 @@ Item {
                     text: qsTr("Power information is unavailable.")
                     wrapMode: Text.Wrap
                 }
-                Label {
+                Components.InfoRow {
                     Layout.fillWidth: true
-                    text: qsTr("Power source: %1").arg(page.systemInfo ? page.systemInfo.powerSource : qsTr("Unknown"))
-                    wrapMode: Text.Wrap
+                    theme: page.theme
+                    label: qsTr("Power source")
+                    value: page.systemInfo?.powerSource || qsTr("Unknown")
                 }
-                Label {
+                Components.InfoRow {
                     Layout.fillWidth: true
-                    text: qsTr("System power profile: %1").arg(Status.profile(powerPanel.snapshot.activeProfile))
-                    wrapMode: Text.Wrap
+                    theme: page.theme
+                    label: qsTr("Active profile")
+                    value: Status.profile(page.verifiedPowerProfile)
+                }
+                Components.EmptyState {
+                    Layout.fillWidth: true
+                    theme: page.theme
+                    visible: !powerPanel.snapshot.busy && !powerPanel.snapshot.profiles?.length
+                    text: qsTr("The current provider exposes no selectable system profiles.")
                 }
                 Flow {
                     Layout.fillWidth: true
                     spacing: Style.RoTokens.spaceSm
                     Repeater {
                         model: powerPanel.snapshot.profiles || []
-                        Button {
+                        Components.ActionButton {
                             required property string modelData
+                            theme: page.theme
+                            compact: true
                             text: Status.profile(modelData)
-                            enabled: !!page.deviceManagement && !powerPanel.snapshot.busy &&
-                                     modelData !== powerPanel.snapshot.activeProfile
+                            readonly property bool applied: modelData === page.verifiedPowerProfile
+                            tone: applied ? "primary" : "neutral"
+                            enabled: !!page.deviceManagement && !powerPanel.snapshot.busy && !applied
+                            // Only a read-back from the provider changes the active indicator.
                             onClicked: page.deviceManagement.setPowerProfile(modelData)
                         }
                     }
@@ -652,51 +687,130 @@ Item {
                     textFormat: Text.PlainText
                     wrapMode: Text.Wrap
                 }
-                ListView {
-                    id: batteriesView
+                RowLayout {
                     Layout.fillWidth: true
-                    Layout.preferredHeight: Math.max(44, Math.min(contentHeight, 180))
-                    clip: true
-                    spacing: 8
-                    model: powerPanel.snapshot.batteries || []
-                    ScrollBar.vertical: ScrollBar {}
+                    Components.ActionButton {
+                        theme: page.theme
+                        compact: true
+                        text: qsTr("Refresh")
+                        enabled: !!page.deviceManagement && !powerPanel.snapshot.busy
+                        onClicked: {
+                            page.systemInfo?.refresh();
+                            page.deviceManagement.refreshPower();
+                        }
+                    }
+                    BusyIndicator {
+                        running: !!powerPanel.snapshot.busy
+                        visible: running
+                    }
+                }
+            }
+
+            Components.SurfaceCard {
+                id: measuredPower
+                Layout.fillWidth: true
+                visible: page.section === "power"
+                theme: page.theme
+                uiScale: page.uiScale
+                title: qsTr("Available power measurements")
+                readonly property var cpuHardware: visible ? page.cpuMonitor?.metrics?.hardware : null
+                readonly property var gpuSample: visible ? page.gpuMonitor?.metrics : null
+
+                Components.InfoRow {
+                    Layout.fillWidth: true
+                    theme: page.theme
+                    label: qsTr("CPU package power")
+                    numeric: true
+                    value: {
+                        const hardware = measuredPower.cpuHardware;
+                        const domains = Array.from(hardware?.energyDomains ?? []).filter(row => /^package[-_ ]?\d*$/.test(row.name));
+                        return hardware?.meta?.valid && domains.length && domains.every(row => Number.isFinite(row.powerW))
+                            ? qsTr("%1 W").arg(domains.reduce((total, row) => total + row.powerW, 0).toFixed(1))
+                            : qsTr("Unavailable");
+                    }
+                }
+                Components.InfoRow {
+                    Layout.fillWidth: true
+                    theme: page.theme
+                    label: qsTr("GPU power draw")
+                    numeric: true
+                    value: measuredPower.gpuSample?.meta?.valid && Number.isFinite(measuredPower.gpuSample.powerDrawW)
+                        ? qsTr("%1 W").arg(measuredPower.gpuSample.powerDrawW.toFixed(1)) : qsTr("Unavailable")
+                }
+            }
+
+            Components.SurfaceCard {
+                Layout.fillWidth: true
+                visible: page.section === "power"
+                theme: page.theme
+                uiScale: page.uiScale
+                title: qsTr("Battery monitoring")
+
+                Components.EmptyState {
+                    Layout.fillWidth: true
+                    theme: page.theme
+                    visible: !powerPanel.snapshot.batteries?.length
+                    text: powerPanel.snapshot.busy ? qsTr("Reading battery information…")
+                        : !page.deviceManagement ? qsTr("Battery information is unavailable.")
+                        : qsTr("No battery detected.")
+                }
+                Repeater {
+                    model: page.section === "power" ? (powerPanel.snapshot.batteries ?? []) : []
                     delegate: ColumnLayout {
                         id: battery
                         required property var modelData
-                        width: ListView.view.width
+                        Layout.fillWidth: true
                         Label {
                             Layout.fillWidth: true
                             text: battery.modelData.model || battery.modelData.name
                             textFormat: Text.PlainText
-                        }
-                        Label {
-                            Layout.fillWidth: true
                             wrapMode: Text.Wrap
-                            textFormat: Text.PlainText
-                            text: {
+                            color: page.textColor
+                            font.weight: Font.DemiBold
+                        }
+                        Repeater {
+                            model: {
                                 const data = battery.modelData;
-                                const status = {
+                                const statuses = {
                                     Charging: qsTr("Charging"), Discharging: qsTr("Discharging"),
                                     Full: qsTr("Full"), "Not charging": qsTr("Not charging")
                                 };
-                                const fields = [status[data.status] || qsTr("Battery state unavailable")];
-                                if (data.percent !== undefined)
-                                    fields.push(qsTr("Charge: %1%").arg(data.percent));
-                                if (data.healthPercent !== undefined)
-                                    fields.push(qsTr("Capacity health: %1%").arg(Number(data.healthPercent).toFixed(1)));
-                                if (data.cycles !== undefined)
-                                    fields.push(qsTr("Cycles: %1").arg(data.cycles));
-                                if (data.microwatts !== undefined)
-                                    fields.push(qsTr("Power: %1 W").arg((data.microwatts / 1000000).toFixed(1)));
-                                return fields.join("  •  ");
+                                const rows = [{label: qsTr("Battery state"), value: statuses[data.status] || qsTr("Unknown")}];
+                                if (Number.isFinite(data.percent))
+                                    rows.push({label: qsTr("Charge"), value: qsTr("%1%").arg(data.percent)});
+                                if (Number.isFinite(data.energyFullWh))
+                                    rows.push({label: qsTr("Full charge capacity"), value: qsTr("%1 Wh").arg(data.energyFullWh.toFixed(1))});
+                                if (Number.isFinite(data.healthPercent))
+                                    rows.push({label: qsTr("Capacity health"), value: qsTr("%1%").arg(data.healthPercent.toFixed(1))});
+                                if (Number.isFinite(data.cycles))
+                                    rows.push({label: qsTr("Cycles"), value: String(data.cycles)});
+                                if (Number.isFinite(data.microwatts))
+                                    rows.push({label: data.status === "Charging" ? qsTr("Charge power")
+                                        : data.status === "Discharging" ? qsTr("Discharge power") : qsTr("Battery power"),
+                                        value: qsTr("%1 W").arg((data.microwatts / 1000000).toFixed(1))});
+                                if (Number.isFinite(data.remainingSeconds))
+                                    rows.push({label: data.status === "Charging" ? qsTr("Estimated time to full") : qsTr("Estimated time remaining"),
+                                        value: qsTr("%1 h %2 min").arg(Math.floor(data.remainingSeconds / 3600))
+                                                                 .arg(Math.floor(data.remainingSeconds % 3600 / 60))});
+                                return rows;
+                            }
+                            Components.InfoRow {
+                                required property var modelData
+                                Layout.fillWidth: true
+                                theme: page.theme
+                                label: modelData.label
+                                value: modelData.value
+                                numeric: true
                             }
                         }
                     }
-                    Label {
-                        anchors.centerIn: parent
-                        visible: !!page.deviceManagement && !powerPanel.snapshot.busy && batteriesView.count === 0
-                        text: qsTr("No battery detected.")
-                    }
+                }
+                Components.ActionButton {
+                    theme: page.theme
+                    compact: true
+                    visible: !!page.oemCenter?.showVendorTab
+                    text: qsTr("Open OEM battery controls")
+                    onClicked: page.openOemRequested()
                 }
                 Label {
                     Layout.fillWidth: true
@@ -720,20 +834,7 @@ Item {
                             .arg(Number(modelData.celsius).toFixed(1))
                     }
                 }
-                RowLayout {
-                    Button {
-                        text: qsTr("Refresh")
-                        enabled: !!page.deviceManagement && !powerPanel.snapshot.busy
-                        onClicked: {
-                            if (page.systemInfo) page.systemInfo.refresh();
-                            page.deviceManagement.refreshPower();
-                        }
-                    }
-                    BusyIndicator {
-                        running: !!powerPanel.snapshot.busy
-                        visible: running
-                    }
-                }
+
             }
 
             Components.SurfaceCard {
@@ -796,80 +897,48 @@ Item {
                 }
             }
 
-            // Section 1: Hardware Specifications
-            Rectangle {
+            GridLayout {
                 Layout.fillWidth: true
                 visible: page.section === "hardware"
-                radius: Style.RoTokens.radiusMd
-                color: page.cardColor
-                border.width: 1
-                border.color: page.borderColor
-                implicitHeight: hwSectionLayout.implicitHeight + Math.round(24 * page.uiScale)
+                columns: width >= 560 * page.uiScale ? 2 : 1
+                uniformCellWidths: true
+                columnSpacing: page.theme.tokens.spaceMd
+                rowSpacing: page.theme.tokens.spaceMd
 
-                ColumnLayout {
-                    id: hwSectionLayout
-                    anchors.fill: parent
-                    anchors.margins: Math.round(Style.RoTokens.spaceMd * page.uiScale)
-                    spacing: Math.round(Style.RoTokens.spaceMd * page.uiScale)
-
-                    Label {
-                        text: qsTr("Hardware Specifications")
-                        color: page.textColor
-                        font.pixelSize: Math.round(16 * page.uiScale)
-                        font.weight: Font.DemiBold
+                Repeater {
+                    model: page.section === "hardware" ? [
+                        {title: qsTr("System Information"), rows: [
+                            {label: qsTr("Device and power"), value: page.deviceAndPowerSummary()},
+                            {label: qsTr("Platform security"), value: page.platformSecuritySummary()}
+                        ]},
+                        {title: qsTr("CPU"), rows: [{label: qsTr("Processor"), value: page.systemInfo?.cpuModel}]},
+                        {title: qsTr("Memory"), rows: [{label: qsTr("Installed RAM"),
+                            value: page.ramMonitor?.totalMiB > 0 ? qsTr("%1 GiB").arg((page.ramMonitor.totalMiB / 1024).toFixed(1)) : ""}]},
+                        {title: qsTr("Motherboard and Firmware"), rows: [
+                            {label: qsTr("Motherboard"), value: page.systemInfo?.motherboardModel},
+                            {label: qsTr("UEFI / BIOS"), value: page.systemInfo?.biosVersion},
+                            {label: qsTr("Secure Boot"), value: Status.secureBoot(page.hardwareCompatibility.secureBootState)}
+                        ]}
+                    ] : []
+                    Components.SurfaceCard {
+                        id: hardwareCard
+                        required property var modelData
                         Layout.fillWidth: true
-                    }
-
-                    GridLayout {
-                        Layout.fillWidth: true
-                        columns: width > Math.round(1080 * page.uiScale) ? 4 : (width > Math.round(780 * page.uiScale) ? 3 : (width > Math.round(520 * page.uiScale) ? 2 : 1))
-                        columnSpacing: Math.round(8 * page.uiScale)
-                        rowSpacing: Math.round(8 * page.uiScale)
-
+                        Layout.fillHeight: true
+                        Layout.minimumWidth: 0
+                        theme: page.theme
+                        uiScale: page.uiScale
+                        title: modelData.title
                         Repeater {
-                            model: page.hardwareCards()
-
-                            delegate: Rectangle {
+                            model: hardwareCard.modelData.rows
+                            Components.InfoRow {
                                 required property var modelData
                                 Layout.fillWidth: true
-                                implicitHeight: Math.round(64 * page.uiScale)
-                                radius: Style.RoTokens.radiusSm
-                                color: page.bgColor
-                                border.width: 1
-                                border.color: page.borderColor
-
-                                Column {
-                                    anchors.fill: parent
-                                    anchors.margins: Math.round(Style.RoTokens.spaceSm * page.uiScale)
-                                    spacing: Math.round(3 * page.uiScale)
-
-                                    Label {
-                                        width: parent.width
-                                        text: modelData.title
-                                        color: page.softTextColor
-                                        font.pixelSize: Math.round(11 * page.uiScale)
-                                        font.weight: Font.DemiBold
-                                        elide: Text.ElideRight
-                                    }
-
-                                    Label {
-                                        width: parent.width
-                                        text: modelData.value
-                                        color: page.textColor
-                                        font.pixelSize: Math.round(13 * page.uiScale)
-                                        font.weight: Font.DemiBold
-                                        elide: Text.ElideRight
-                                    }
-                                }
+                                theme: page.theme
+                                label: modelData.label
+                                value: modelData.value || qsTr("Unavailable")
                             }
                         }
-                    }
-                    Label {
-                        Layout.fillWidth: true
-                        visible: page.hardwareCards().length === 0
-                        text: qsTr("No readable hardware details are currently exposed by this system.")
-                        color: page.softTextColor
-                        wrapMode: Text.WordWrap
                     }
                 }
             }
@@ -894,7 +963,7 @@ Item {
                     RowLayout {
                         Layout.fillWidth: true
                         Label {
-                            text: qsTr("Multi-GPU, Hybrid Graphics & Hardware Compatibility")
+                            text: qsTr("GPU Devices and Hardware Compatibility")
                             color: page.textColor
                             font.pixelSize: Math.round(15 * page.uiScale)
                             font.weight: Font.Bold
@@ -991,7 +1060,7 @@ Item {
                             const fw = page.hardwareCompatibility.firmware || {};
                             const ms = page.hardwareCompatibility.moduleSigning || {};
                             return qsTr("Secure Boot: %1  •  kernel-devel: %2  •  Firmware dir: %3  •  Module signing: %4 signed / %5 unsigned / %6 unverified")
-                                .arg(page.hardwareCompatibility.secureBootState || qsTr("unknown"))
+                                .arg(Status.secureBoot(page.hardwareCompatibility.secureBootState))
                                 .arg(kd.verified ? (kd.present ? qsTr("present") : qsTr("missing")) : qsTr("unverified"))
                                 .arg(fw.firmwareDirPresent ? qsTr("present") : qsTr("missing"))
                                 .arg(ms.signedCount || 0)
@@ -1001,26 +1070,56 @@ Item {
                     }
 
                     Repeater {
-                        model: Array.from(page.hardwareCompatibility?.checks ?? [])
-                        delegate: Label {
+                        model: page.section === "hardware" ? Array.from(page.hardwareCompatibility?.checks ?? []) : []
+                        delegate: ColumnLayout {
+                            id: check
                             required property var modelData
                             Layout.fillWidth: true
-                            wrapMode: Text.WordWrap
-                            color: page.softTextColor
-                            font.pixelSize: Math.round(12 * page.uiScale)
-                            text: {
-                                const reasons = Array.from(modelData.reasons || []).join(" ");
-                                const uncertainties = Array.from(modelData.uncertainties || []).join(" ");
-                                let suffix = "";
-                                if (reasons.length > 0)
-                                    suffix += " — " + reasons;
-                                if (uncertainties.length > 0)
-                                    suffix += " (" + uncertainties + ")";
-                                return qsTr("[%1] %2: %3%4")
-                                    .arg(page.compatibilityLabel(modelData.status))
-                                    .arg(modelData.id)
-                                    .arg(modelData.summary || "")
-                                    .arg(suffix);
+                            spacing: page.theme.tokens.spaceXs
+
+                            RowLayout {
+                                Layout.fillWidth: true
+                                Label {
+                                    Layout.fillWidth: true
+                                    text: page.compatibilityName(check.modelData.id)
+                                    textFormat: Text.PlainText
+                                    wrapMode: Text.Wrap
+                                    color: page.textColor
+                                    font.weight: Font.DemiBold
+                                }
+                                Components.StatusIndicator {
+                                    theme: page.theme
+                                    text: page.compatibilityLabel(check.modelData.status)
+                                    tone: check.modelData.status === "supported" ? "success"
+                                        : check.modelData.status === "unsupported" ? "error"
+                                        : check.modelData.status === "limited" ? "warning" : "neutral"
+                                }
+                            }
+
+                            Label {
+                                Layout.fillWidth: true
+                                text: check.modelData.summary ?? ""
+                                textFormat: Text.PlainText
+                                wrapMode: Text.Wrap
+                                color: page.softTextColor
+                            }
+
+                            Components.DisclosureButton {
+                                id: evidence
+                                theme: page.theme
+                                caption: qsTr("Technical evidence")
+                            }
+
+                            Label {
+                                Layout.fillWidth: true
+                                visible: evidence.checked
+                                text: [check.modelData.id, check.modelData.status]
+                                    .concat(Array.from(check.modelData.evidence ?? []), Array.from(check.modelData.reasons ?? []),
+                                            Array.from(check.modelData.uncertainties ?? []))
+                                    .filter(Boolean).join("\n")
+                                textFormat: Text.PlainText
+                                wrapMode: Text.Wrap
+                                color: page.softTextColor
                             }
                         }
                     }
@@ -1091,21 +1190,35 @@ Item {
                         }
                     }
 
-                    Label {
+                    ColumnLayout {
                         objectName: "ecosystemKernelSummary"
                         Layout.fillWidth: true
-                        wrapMode: Text.WordWrap
-                        color: page.softTextColor
-                        font.pixelSize: Math.round(12 * page.uiScale)
-                        text: qsTr("Running Kernel: %1 (%2) • Provider: %3 • Secure Boot: %4 • Module Signing: %5 • kernel-devel: %6")
-                            .arg(page.ecosystemKernel.runningKernel || qsTr("unknown"))
-                            .arg(page.ecosystemKernel.architecture || qsTr("unknown"))
-                            .arg(page.ecosystemKernel.kernelProvider || qsTr("unknown"))
-                            .arg(page.ecosystemKernel.secureBootState || qsTr("unknown"))
-                            .arg(page.ecosystemKernel.moduleSigningSummary || qsTr("unverified"))
-                            .arg(page.ecosystemKernel.kernelDevelVerified
-                                 ? (page.ecosystemKernel.kernelDevelPresent ? qsTr("Present") : qsTr("Missing"))
-                                 : qsTr("Unverified"))
+                        Components.InfoRow {
+                            Layout.fillWidth: true
+                            theme: page.theme
+                            label: qsTr("Running kernel")
+                            value: [page.ecosystemKernel.runningKernel, page.ecosystemKernel.architecture,
+                                    page.ecosystemKernel.kernelProvider].filter(Boolean).join(" · ") || qsTr("Unknown")
+                        }
+                        Components.InfoRow {
+                            Layout.fillWidth: true
+                            theme: page.theme
+                            label: qsTr("Secure Boot")
+                            value: Status.secureBoot(page.ecosystemKernel.secureBootState)
+                        }
+                        Components.InfoRow {
+                            Layout.fillWidth: true
+                            theme: page.theme
+                            label: qsTr("Kernel module signing")
+                            value: page.ecosystemKernel.moduleSigningSummary || qsTr("Unverified")
+                        }
+                        Components.InfoRow {
+                            Layout.fillWidth: true
+                            theme: page.theme
+                            label: "kernel-devel"
+                            value: !page.ecosystemKernel.kernelDevelVerified ? qsTr("Unverified")
+                                : page.ecosystemKernel.kernelDevelPresent ? qsTr("Present") : qsTr("Missing")
+                        }
                     }
 
                     Label {
@@ -1127,7 +1240,7 @@ Item {
                         color: page.softTextColor
                         font.pixelSize: Math.round(11 * page.uiScale)
                         text: qsTr("Ro-Store: %1 • RO-Repo Channels: %2 • Last Verified: %3")
-                            .arg(Status.label(page.ecosystemRoStoreBoundary.status))
+                            .arg(Status.integration(page.ecosystemRoStoreBoundary.status))
                             .arg(page.ecosystemRepositories.length)
                             .arg(page.ecosystemCenter ? page.ecosystemCenter.lastVerifiedDisplay : qsTr("Never"))
                     }
@@ -1142,7 +1255,7 @@ Item {
                     }
 
                     Repeater {
-                        model: page.ecosystemComponents
+                        model: page.section === "ecosystem" ? page.ecosystemComponents : []
                         delegate: Rectangle {
                             required property var modelData
                             Layout.fillWidth: true
@@ -1168,7 +1281,9 @@ Item {
                                     }
                                     Item { Layout.fillWidth: true }
                                     Label {
-                                        text: page.ecosystemStateLabel(modelData.availabilityState || "unknown")
+                                        text: modelData.id === "ro-control" ? qsTr("GUI running")
+                                            : modelData.id === "sentinel" && page.sentinelConnection.reachable === true && page.sentinelConnection.protocolCompatible === true
+                                                ? qsTr("IPC verified") : page.ecosystemStateLabel(modelData.availabilityState || "unknown")
                                         color: (modelData.availabilityState === "fully_integrated" || modelData.availabilityState === "running")
                                                ? page.successColor
                                                : (modelData.availabilityState === "degraded" || modelData.availabilityState === "reachable" || modelData.availabilityState === "installed")
@@ -1184,9 +1299,58 @@ Item {
                                     wrapMode: Text.WordWrap
                                     color: page.softTextColor
                                     font.pixelSize: Math.round(11 * page.uiScale)
-                                    text: (modelData.userSummary || "") + (modelData.contractVersion ? " [" + modelData.contractVersion + "]" : "")
+                                    text: modelData.id === "sentinel" ? (page.sentinelConnection.reachable === true && page.sentinelConnection.protocolCompatible === true
+                                            ? qsTr("Local IPC v%1 · Capabilities: %2").arg(page.sentinelConnection.protocolVersion || qsTr("Unknown"))
+                                                .arg(Array.from(page.sentinelConnection.negotiatedCapabilities ?? []).join(", ") || qsTr("None negotiated"))
+                                            : qsTr("Open Local AI to check the Sentinel connection and negotiated capabilities."))
+                                        : modelData.userSummary || ""
+                                    textFormat: Text.PlainText
+                                }
+
+                                Components.InfoRow {
+                                    Layout.fillWidth: true
+                                    visible: modelData.id === "ro-control"
+                                    theme: page.theme
+                                    label: qsTr("ro-Control system daemon")
+                                    value: page.controlClient?.serviceAvailable === true ? qsTr("Connected") : qsTr("Unavailable")
+                                }
+
+                                Components.InfoRow {
+                                    Layout.fillWidth: true
+                                    visible: modelData.id === "ro-control"
+                                    theme: page.theme
+                                    label: qsTr("systemd service connection")
+                                    value: page.serviceManager?.providerState === "ready" || page.serviceManager?.providerState === "empty"
+                                        ? qsTr("Connected") : Status.integration(page.serviceManager?.providerState)
+                                }
+
+                                Components.ActionButton {
+                                    theme: page.theme
+                                    compact: true
+                                    visible: modelData.id === "sentinel"
+                                    text: qsTr("Open Local AI")
+                                    onClicked: page.openAiRequested()
                                 }
                             }
+                        }
+                    }
+
+                    Components.DisclosureButton {
+                        id: repoDetails
+                        theme: page.theme
+                        visible: page.ecosystemRepositories.length > 0
+                        caption: qsTr("Package channels")
+                    }
+                    Repeater {
+                        model: repoDetails.visible && repoDetails.checked ? page.ecosystemRepositories : []
+                        Components.InfoRow {
+                            required property var modelData
+                            Layout.fillWidth: true
+                            theme: page.theme
+                            label: modelData.id
+                            value: modelData.configurationStatus === "configured"
+                                ? Status.integration(modelData.enabled)
+                                : Status.integration(modelData.configurationStatus)
                         }
                     }
 
@@ -1268,48 +1432,14 @@ Item {
                         font.weight: Font.DemiBold
                     }
 
-                    GridLayout {
-                        Layout.fillWidth: true
-                        columns: width > Math.round(1080 * page.uiScale) ? 4 : (width > Math.round(780 * page.uiScale) ? 3 : (width > Math.round(520 * page.uiScale) ? 2 : 1))
-                        columnSpacing: Math.round(8 * page.uiScale)
-                        rowSpacing: Math.round(8 * page.uiScale)
-
-                        Repeater {
-                            model: page.softwareCards()
-
-                            delegate: Rectangle {
-                                required property var modelData
-                                Layout.fillWidth: true
-                                implicitHeight: Math.round(64 * page.uiScale)
-                                radius: Style.RoTokens.radiusSm
-                                color: page.bgColor
-                                border.width: 1
-                                border.color: page.borderColor
-
-                                Column {
-                                    anchors.fill: parent
-                                    anchors.margins: Math.round(Style.RoTokens.spaceSm * page.uiScale)
-                                    spacing: Math.round(3 * page.uiScale)
-
-                                    Label {
-                                        width: parent.width
-                                        text: modelData.title
-                                        color: page.softTextColor
-                                        font.pixelSize: Math.round(11 * page.uiScale)
-                                        font.weight: Font.DemiBold
-                                        elide: Text.ElideRight
-                                    }
-
-                                    Label {
-                                        width: parent.width
-                                        text: modelData.value
-                                        color: page.textColor
-                                        font.pixelSize: Math.round(13 * page.uiScale)
-                                        font.weight: Font.DemiBold
-                                        elide: Text.ElideRight
-                                    }
-                                }
-                            }
+                    Repeater {
+                        model: page.section === "hardware" ? page.softwareCards() : []
+                        Components.InfoRow {
+                            required property var modelData
+                            Layout.fillWidth: true
+                            theme: page.theme
+                            label: modelData.title
+                            value: modelData.value
                         }
                     }
                     Label {
@@ -2588,5 +2718,9 @@ Item {
     Component.onCompleted: {
         if (page.systemInfo)
             page.systemInfo.refresh();
+        if (section === "ecosystem") {
+            ecosystemCenter?.refreshAsync(false);
+            aiRuntimeCenter?.refreshAsync(false, false);
+        }
     }
 }

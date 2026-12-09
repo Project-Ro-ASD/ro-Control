@@ -8,6 +8,7 @@ import "../components" as Components
 
 Item {
     id: page
+    objectName: "systemMonitorPage"
     Style.Theme { id: fallbackTheme; darkMode: page.darkMode }
     required property var processMonitor
     required property var diskMonitor
@@ -221,6 +222,11 @@ Item {
     DevicePanel { id: storageDevices; storageView: true }
     DevicePanel { id: networkProfiles; storageView: false }
 
+    property string currentView: "processes"
+    property bool windowVisible: true
+    readonly property string visibleView: windowVisible ? currentView : ""
+    readonly property bool canActOnSelection: hasSelection && selectedProc.processActionTarget !== false
+    signal openLogsRequested(string serviceId)
     signal openServiceRequested(string serviceId)
 
     readonly property int processLimit: (uiPreferences && uiPreferences.processListLimit)
@@ -258,6 +264,14 @@ Item {
         interval: 5000
         repeat: false
         onTriggered: page.actionFeedback = ""
+    }
+
+    component SortHeader: ToolButton {
+        required property int mode
+        checkable: true
+        checked: page.processSortMode === mode
+        Accessible.description: checked ? qsTr("Current sort column") : qsTr("Sort by this column")
+        onClicked: page.sortProcesses(mode)
     }
 
     function syncMonitorLimit() {
@@ -305,23 +319,18 @@ Item {
     }
 
     function processCountSummary() {
+        if (page.processMonitor?.scanCompleted === false)
+            return qsTr("Waiting for the first process scan…");
         if (!page.processMonitor || !page.processMonitor.available)
             return qsTr("Process telemetry unavailable");
 
         const displayed = page.processMonitor.displayedProcessCount;
         const matched = page.processMonitor.matchedProcessCount;
         const total = page.processMonitor.processCount;
-        const searching = !!page.processMonitor.userFilter || !!page.processMonitor.searchText?.trim();
-
-        if (searching) {
-            if (matched > displayed) {
-                return qsTr("Showing first %1 of %2 matches (searched all %3 processes)")
-                    .arg(displayed).arg(matched).arg(total);
-            }
-            return qsTr("Showing %1 matching processes (searched all %2)")
-                .arg(matched).arg(total);
-        }
-        return qsTr("Showing %1 of %2 processes").arg(displayed).arg(total);
+        const start = displayed ? (page.processMonitor.resultPage ?? 0) * page.processLimit + 1 : 0;
+        return qsTr("Showing %1–%2 of %3 matches · %4 scanned · %5 per page")
+            .arg(start).arg(displayed ? start + displayed - 1 : 0)
+            .arg(matched).arg(total).arg(page.processLimit);
     }
 
     function requestProcessConfirmation(pid, startTimeTicks, name, niceValue) {
@@ -389,67 +398,26 @@ Item {
             width: pageScroll.availableWidth
             spacing: Style.RoTokens.spaceMd
 
-            // ─── System Overview Cards ─────────────────────────────
-            Components.SectionPanel {
-                theme: page.theme
+            Components.PageHeader {
                 Layout.fillWidth: true
-                title: qsTr("System Resources")
-                subtitle: qsTr("Live overview of processes, disk, and network")
+                theme: page.theme
+                uiScale: page.uiScale
+                title: qsTr("System Monitor")
+            }
 
-                GridLayout {
-                    Layout.fillWidth: true
-                    columns: width > 900 ? 4 : (width > 520 ? 2 : 1)
-                    columnSpacing: Style.RoTokens.spaceSm
-                    rowSpacing: Style.RoTokens.spaceSm
-
-                    Components.StatCard {
-                        theme: page.theme
-                        Layout.fillWidth: true
-                        title: qsTr("Processes")
-                        value: page.processMonitor && page.processMonitor.available
-                               ? String(page.processMonitor.processCount)
-                               : "—"
-                        subtitle: page.processMonitor && page.processMonitor.available
-                                  ? qsTr("running") : qsTr("unavailable")
-                        accentColor: page.accentColor
-                    }
-
-                    Components.StatCard {
-                        theme: page.theme
-                        Layout.fillWidth: true
-                        title: qsTr("Disks")
-                        value: page.diskMonitor && page.diskMonitor.available
-                               ? String(page.diskMonitor.diskCount)
-                               : "—"
-                        subtitle: page.diskMonitor && page.diskMonitor.available
-                                  ? qsTr("mounted block devices")
-                                  : qsTr("unavailable")
-                        accentColor: page.accentColor
-                    }
-
-                    Components.StatCard {
-                        theme: page.theme
-                        Layout.fillWidth: true
-                        title: qsTr("Network")
-                        value: page.networkMonitor && page.networkMonitor.available
-                               ? String(page.networkMonitor.interfaceCount)
-                               : "—"
-                        subtitle: page.networkMonitor && page.networkMonitor.available
-                                  ? qsTr("active interfaces")
-                                  : qsTr("unavailable")
-                        accentColor: page.accentColor
-                    }
-
-                    Components.StatCard {
-                        theme: page.theme
-                        Layout.fillWidth: true
-                        title: qsTr("Throughput")
-                        value: page.networkMonitor && page.networkMonitor.available
-                               ? page.formatBytes(page.networkMonitor.totalRxBytesPerSec + page.networkMonitor.totalTxBytesPerSec) + "/s"
-                               : "—"
-                        subtitle: qsTr("combined rx+tx")
-                        accentColor: page.accentColor
-                    }
+            Components.ViewSelector {
+                Layout.fillWidth: true
+                theme: page.theme
+                uiScale: page.uiScale
+                currentView: page.currentView
+                views: [
+                    {id: "processes", label: qsTr("Processes"), icon: "view-processes"},
+                    {id: "storage", label: qsTr("Storage"), icon: "drive-harddisk"},
+                    {id: "network", label: qsTr("Network"), icon: "office-chart-line"}
+                ]
+                onActivated: id => {
+                    page.currentView = id;
+                    pageScroll.contentItem.contentY = 0;
                 }
             }
 
@@ -474,12 +442,283 @@ Item {
                 }
             }
 
+            Components.SectionPanel {
+                theme: page.theme
+                Layout.fillWidth: true
+                visible: page.currentView === "processes"
+                title: qsTr("Processes")
+                subtitle: qsTr("Search all processes by name or PID. Click a process to inspect its details and systemd service.")
+
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    spacing: Style.RoTokens.spaceSm
+
+                    // Search bar
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: Style.RoTokens.spaceSm
+
+                        TextField {
+                            id: processSearchField
+                            objectName: "processSearchField"
+                            Layout.fillWidth: true
+                            implicitHeight: Math.round(36 * page.uiScale)
+                            placeholderText: qsTr("Search by process name or PID...")
+                            Accessible.name: placeholderText
+                            text: page.processMonitor ? page.processMonitor.searchText : ""
+                            color: page.textColor
+                            placeholderTextColor: page.theme.textMuted
+                            onTextChanged: {
+                                if (page.processMonitor && page.processMonitor.searchText !== text)
+                                    page.processMonitor.setSearchText(text);
+                            }
+                            background: Rectangle {
+                                radius: Style.RoTokens.radiusSm
+                                color: page.bgColor
+                                border.width: processSearchField.activeFocus ? 2 : 1
+                                border.color: processSearchField.activeFocus ? page.accentColor : page.borderColor
+                            }
+                        }
+
+                        Button {
+                            visible: processSearchField.text.length > 0
+                            text: qsTr("Clear")
+                            implicitHeight: Math.round(36 * page.uiScale)
+                            onClicked: processSearchField.text = ""
+                        }
+                    }
+
+                    Flow {
+                        Layout.fillWidth: true
+                        spacing: Style.RoTokens.spaceSm
+
+                        Components.ActionButton {
+                            theme: page.theme
+                            compact: true
+                            text: qsTr("Previous page")
+                            enabled: (page.processMonitor?.resultPage ?? 0) > 0
+                            onClicked: {
+                                --page.processMonitor.resultPage;
+                                processList.positionViewAtBeginning();
+                            }
+                        }
+
+                        Components.ActionButton {
+                            theme: page.theme
+                            compact: true
+                            text: qsTr("Next page")
+                            enabled: (page.processMonitor?.matchedProcessCount ?? 0) >
+                                     ((page.processMonitor?.resultPage ?? 0) + 1) * page.processLimit
+                            onClicked: {
+                                ++page.processMonitor.resultPage;
+                                processList.positionViewAtBeginning();
+                            }
+                        }
+
+                        Components.ActionButton {
+                            theme: page.theme
+                            compact: true
+                            text: qsTr("Refresh")
+                            enabled: !!page.processMonitor
+                            onClicked: if (page.processMonitor.refreshAsync) page.processMonitor.refreshAsync();
+                                       else page.processMonitor.refresh()
+                        }
+                    }
+
+                    Label {
+                        Layout.fillWidth: true
+                        objectName: "processCountSummaryLabel"
+                        text: page.processCountSummary()
+                        wrapMode: Text.Wrap
+                        color: page.softTextColor
+                    }
+
+                    TextField {
+                        Layout.fillWidth: true
+                        placeholderText: qsTr("Filter by exact user name")
+                        Accessible.name: placeholderText
+                        maximumLength: 128
+                        text: page.processMonitor?.userFilter ?? ""
+                        onEditingFinished: {
+                            if (page.uiPreferences?.processUserFilter !== undefined)
+                                page.uiPreferences.processUserFilter = text.trim();
+                            else if (page.processMonitor)
+                                page.processMonitor.userFilter = text.trim();
+                        }
+                    }
+
+                    // Header row
+                    Rectangle {
+                        Layout.fillWidth: true
+                        implicitHeight: 38
+                        radius: Style.RoTokens.radiusSm
+                        color: page.bgColor
+                        border.width: 1
+                        border.color: page.borderColor
+
+                        RowLayout {
+                            anchors.fill: parent
+                            anchors.margins: 8
+                            spacing: 12
+
+                            SortHeader { mode: 2; text: qsTr("PID"); Layout.preferredWidth: 64 }
+                            SortHeader { mode: 3; text: qsTr("Process"); Layout.fillWidth: true; Layout.minimumWidth: 0 }
+                            SortHeader { mode: 0; text: qsTr("CPU %"); Layout.preferredWidth: 72 }
+                            SortHeader { mode: 1; text: qsTr("Memory"); Layout.preferredWidth: 84 }
+                            SortHeader {
+                                mode: 4; text: qsTr("User")
+                                visible: processList.width >= 600; Layout.preferredWidth: 96
+                            }
+                            SortHeader {
+                                mode: 5; text: qsTr("State")
+                                visible: processList.width >= 480; Layout.preferredWidth: 56
+                            }
+                        }
+                    }
+
+                    ListView {
+                        id: processList
+                        objectName: "processList"
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: Math.min(Math.max(240, page.height * 0.42), count * 38)
+                        clip: true
+                        focus: true
+                        reuseItems: true
+                        ScrollBar.vertical: ScrollBar {}
+                        model: page.visibleView === "processes" ? (page.processMonitor?.processModel ?? page.processMonitor?.filteredProcesses ?? []) : []
+
+                        delegate: Rectangle {
+                            id: processRow
+                            required property var model
+                            readonly property var modelData: model.processData ?? model.modelData
+                            width: processList.width
+                            height: 38
+                            activeFocusOnTab: true
+                            Accessible.role: Accessible.ListItem
+                            Accessible.name: qsTr("%1, PID %2, %3, user %4, CPU %5, memory %6")
+                                .arg(modelData.name).arg(modelData.pid).arg(page.processState(modelData.state))
+                                .arg(modelData.user || qsTr("Unknown"))
+                                .arg(modelData.cpuValid === false ? "—" : Number(modelData.cpuPercent).toFixed(1) + "%")
+                                .arg(page.formatBytes(modelData.memoryBytes))
+                            Accessible.selected: isSelected
+                            function select() {
+                                page.processMonitor.selectProcess(modelData.pid, modelData.startTimeTicks);
+                            }
+                            Accessible.onPressAction: select()
+                            Keys.onReturnPressed: select()
+                            Keys.onSpacePressed: select()
+                            required property int index
+                            readonly property bool isSelected: page.hasSelection &&
+                                                               page.processMonitor.selectedPid === modelData.pid &&
+                                                               page.processMonitor.selectedStartTimeTicks === modelData.startTimeTicks
+
+                            Layout.fillWidth: true
+                            implicitHeight: 38
+                            radius: Style.RoTokens.radiusSm
+                            color: isSelected
+                                   ? page.infoBg
+                                   : (index % 2 === 0 ? "transparent" : page.bgColor)
+                            border.width: isSelected || activeFocus ? 1 : 0
+                            border.color: page.accentColor
+
+                            MouseArea {
+                                anchors.fill: parent
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: {
+                                    if (page.processMonitor) {
+                                        page.processMonitor.selectProcess(
+                                            processRow.modelData.pid,
+                                            processRow.modelData.startTimeTicks
+                                        );
+                                    }
+                                }
+                            }
+
+                            RowLayout {
+                                anchors.fill: parent
+                                anchors.margins: 8
+                                spacing: 12
+
+                                Label {
+                                    Layout.preferredWidth: 64
+                                    text: String(processRow.modelData.pid || 0)
+                                    color: page.textColor
+                                    font.family: "monospace"
+                                    font.weight: processRow.isSelected ? Font.DemiBold : Font.Normal
+                                }
+                                Label {
+                                    Layout.fillWidth: true
+                                    text: processRow.modelData.name || qsTr("unknown")
+                                    color: page.textColor
+                                    elide: Text.ElideRight
+                                    font.weight: processRow.isSelected ? Font.DemiBold : Font.Normal
+                                }
+                                Label {
+                                    Layout.preferredWidth: 72
+                                    text: processRow.modelData.cpuValid === false ? "—" : (processRow.modelData.cpuPercent || 0).toFixed(1)
+                                    horizontalAlignment: Text.AlignRight
+                                    color: (processRow.modelData.cpuPercent || 0) > 50 ? page.dangerColor : page.textColor
+                                    font.family: "monospace"
+                                }
+                                Label {
+                                    Layout.preferredWidth: 84
+                                    text: page.formatBytes(processRow.modelData.memoryBytes || 0)
+                                    horizontalAlignment: Text.AlignRight
+                                    color: page.textColor
+                                    font.family: "monospace"
+                                }
+                                Label {
+                                    visible: processList.width >= 600
+                                    Layout.preferredWidth: 96
+                                    color: page.softTextColor
+                                    elide: Text.ElideRight
+                                    textFormat: Text.PlainText
+                                    text: processRow.modelData.user || qsTr("Unknown")
+                                }
+                                Label {
+                                    visible: processList.width >= 480
+                                    Layout.preferredWidth: 56
+                                    text: processRow.modelData.state || "?"
+                                    ToolTip.visible: stateHover.hovered
+                                    ToolTip.text: page.processState(processRow.modelData.state)
+                                    HoverHandler { id: stateHover }
+                                    horizontalAlignment: Text.AlignHCenter
+                                    color: page.softTextColor
+                                    font.family: "monospace"
+                                }
+
+                            }
+                        }
+                    }
+
+                    Label {
+                        Layout.fillWidth: true
+                        visible: page.processMonitor && page.processMonitor.available &&
+                                 page.processMonitor.displayedProcessCount === 0
+                        text: page.processMonitor?.searchText || page.processMonitor?.userFilter
+                            ? qsTr("No processes match the current search filter.") : qsTr("The completed scan returned no process records.")
+                        color: page.softTextColor
+                        wrapMode: Text.WordWrap
+                    }
+
+                    Label {
+                        Layout.fillWidth: true
+                        visible: !page.processMonitor || !page.processMonitor.available
+                        text: page.processMonitor?.scanCompleted === false
+                            ? qsTr("Waiting for the first process scan…")
+                            : qsTr("Process telemetry is not available. The /proc filesystem is not mounted or readable.")
+                        color: page.softTextColor
+                        wrapMode: Text.WordWrap
+                    }
+                }
+            }
+
             // ─── Selected Process Detail & Service Link ────────────
             Components.SectionPanel {
                 objectName: "processDetailPanel"
                 theme: page.theme
                 Layout.fillWidth: true
-                visible: page.hasSelection
+                visible: page.currentView === "processes" && page.hasSelection
                 title: page.hasSelection
                        ? qsTr("Selected Process: %1 (PID %2)")
                              .arg(page.selectedProc.name || qsTr("unknown"))
@@ -611,18 +850,24 @@ Item {
                                 highlighted: true
                                 onClicked: page.openServiceRequested(page.selectedServiceId)
                             }
+
+                            Button {
+                                visible: page.selectedServiceState === "found" && page.selectedServiceId.length > 0
+                                text: qsTr("Open service logs")
+                                onClicked: page.openLogsRequested(page.selectedServiceId)
+                            }
                         }
                     }
 
                     // Action buttons for the selected process
-                    RowLayout {
+                    Flow {
                         Layout.fillWidth: true
                         spacing: Style.RoTokens.spaceSm
 
                         Button {
                             objectName: "selectedTerminateButton"
                             text: qsTr("Terminate (SIGTERM)")
-                            enabled: page.hasSelection
+                            enabled: page.canActOnSelection && page.selectedProc.ownedByCurrentUser !== false
                             onClicked: page.requestProcessConfirmation(
                                 page.selectedProc.pid,
                                 page.selectedProc.startTimeTicks,
@@ -633,7 +878,7 @@ Item {
                         Button {
                             objectName: "selectedLowerPriorityButton"
                             text: qsTr("Lower priority (+1 nice)")
-                            enabled: page.hasSelection && Number(page.selectedProc.nice || 0) < 19
+                            enabled: page.canActOnSelection && page.selectedProc.ownedByCurrentUser !== false && page.selectedProc.nice < 19
                             onClicked: page.requestProcessConfirmation(
                                 page.selectedProc.pid,
                                 page.selectedProc.startTimeTicks,
@@ -645,7 +890,7 @@ Item {
                         Button {
                             objectName: "selectedRaisePriorityButton"
                             text: qsTr("Raise priority (-1 nice)")
-                            enabled: page.hasSelection && Number(page.selectedProc.nice || 0) > -20
+                            enabled: page.canActOnSelection && page.selectedProc.canRaisePriority === true && page.selectedProc.nice > -20
                             onClicked: page.requestProcessConfirmation(
                                 page.selectedProc.pid,
                                 page.selectedProc.startTimeTicks,
@@ -653,8 +898,6 @@ Item {
                                 Number(page.selectedProc.nice || 0) - 1
                             )
                         }
-
-                        Item { Layout.fillWidth: true }
 
                         Button {
                             text: qsTr("Clear selection")
@@ -665,285 +908,12 @@ Item {
             }
 
             // ─── Process List ──────────────────────────────────────
-            Components.SectionPanel {
-                theme: page.theme
-                Layout.fillWidth: true
-                title: qsTr("Processes")
-                subtitle: qsTr("Search all processes by name or PID. Click a process to inspect its details and systemd service.")
-
-                ColumnLayout {
-                    Layout.fillWidth: true
-                    spacing: Style.RoTokens.spaceSm
-
-                    // Search bar
-                    RowLayout {
-                        Layout.fillWidth: true
-                        spacing: Style.RoTokens.spaceSm
-
-                        TextField {
-                            id: processSearchField
-                            objectName: "processSearchField"
-                            Layout.fillWidth: true
-                            implicitHeight: Math.round(36 * page.uiScale)
-                            placeholderText: qsTr("Search by process name or PID...")
-                            Accessible.name: placeholderText
-                            text: page.processMonitor ? page.processMonitor.searchText : ""
-                            color: page.textColor
-                            placeholderTextColor: page.theme.textMuted
-                            onTextChanged: {
-                                if (page.processMonitor && page.processMonitor.searchText !== text)
-                                    page.processMonitor.setSearchText(text);
-                            }
-                            background: Rectangle {
-                                radius: Style.RoTokens.radiusSm
-                                color: page.bgColor
-                                border.width: processSearchField.activeFocus ? 2 : 1
-                                border.color: processSearchField.activeFocus ? page.accentColor : page.borderColor
-                            }
-                        }
-
-                        Button {
-                            visible: processSearchField.text.length > 0
-                            text: qsTr("Clear")
-                            implicitHeight: Math.round(36 * page.uiScale)
-                            onClicked: processSearchField.text = ""
-                        }
-                    }
-
-                    RowLayout {
-                        Layout.fillWidth: true
-                        spacing: Style.RoTokens.spaceSm
-
-                        Label {
-                            text: qsTr("Sort by:")
-                            color: page.softTextColor
-                        }
-
-                        RowLayout {
-                            spacing: Style.RoTokens.spaceXs
-
-                            RadioButton {
-                                text: qsTr("CPU %")
-                                checked: page.processSortMode === 0
-                                onClicked: page.sortProcesses(0)
-                            }
-                            RadioButton {
-                                text: qsTr("Memory")
-                                checked: page.processSortMode === 1
-                                onClicked: page.sortProcesses(1)
-                            }
-                            RadioButton {
-                                text: qsTr("PID")
-                                checked: page.processSortMode === 2
-                                onClicked: page.sortProcesses(2)
-                            }
-                        }
-
-                        Item { Layout.fillWidth: true }
-
-                        Label {
-                            objectName: "processCountSummaryLabel"
-                            text: page.processCountSummary()
-                            color: page.softTextColor
-                        }
-
-                        Button {
-                            text: qsTr("Refresh")
-                            enabled: page.processMonitor && page.processMonitor.available
-                            onClicked: if (page.processMonitor) {
-                                if (page.processMonitor.refreshAsync) page.processMonitor.refreshAsync();
-                                else page.processMonitor.refresh();
-                            }
-                        }
-                    }
-
-                    TextField {
-                        Layout.fillWidth: true
-                        placeholderText: qsTr("Filter by exact user name")
-                        Accessible.name: placeholderText
-                        maximumLength: 128
-                        text: page.processMonitor?.userFilter ?? ""
-                        onEditingFinished: if (page.uiPreferences?.processUserFilter !== undefined)
-                                               page.uiPreferences.processUserFilter = text.trim()
-                    }
-
-                    // Header row
-                    Rectangle {
-                        Layout.fillWidth: true
-                        implicitHeight: 28
-                        radius: Style.RoTokens.radiusSm
-                        color: page.bgColor
-                        border.width: 1
-                        border.color: page.borderColor
-
-                        RowLayout {
-                            anchors.fill: parent
-                            anchors.margins: 8
-                            spacing: 12
-
-                            Label { text: qsTr("PID");     Layout.preferredWidth: 64;  color: page.softTextColor; font.weight: Font.DemiBold }
-                            Label { text: qsTr("NAME");    Layout.fillWidth: true;  color: page.softTextColor; font.weight: Font.DemiBold }
-                            Label { text: qsTr("CPU %");   visible: page.width > 420; Layout.preferredWidth: 72;  horizontalAlignment: Text.AlignRight; color: page.softTextColor; font.weight: Font.DemiBold }
-                            Label { text: qsTr("MEM");     visible: page.width > 500; Layout.preferredWidth: 84;  horizontalAlignment: Text.AlignRight; color: page.softTextColor; font.weight: Font.DemiBold }
-                            Label { text: qsTr("STATE");   visible: page.width > 560; Layout.preferredWidth: 48;  horizontalAlignment: Text.AlignHCenter; color: page.softTextColor; font.weight: Font.DemiBold }
-                            Item   { Layout.preferredWidth: 96 }
-                        }
-                    }
-
-                    ListView {
-                        id: processList
-                        objectName: "processList"
-                        Layout.fillWidth: true
-                        Layout.preferredHeight: Math.min(340, count * 38)
-                        clip: true
-                        focus: true
-                        reuseItems: true
-                        ScrollBar.vertical: ScrollBar {}
-                        model: page.processMonitor?.processModel ?? page.processMonitor?.filteredProcesses ?? []
-
-                        delegate: Rectangle {
-                            id: processRow
-                            required property var model
-                            readonly property var modelData: model.processData ?? model.modelData
-                            width: processList.width
-                            height: 38
-                            activeFocusOnTab: true
-                            Accessible.role: Accessible.ListItem
-                            Accessible.name: qsTr("%1, PID %2, %3").arg(modelData.name).arg(modelData.pid)
-                                .arg(page.processState(modelData.state))
-                            function select() {
-                                page.processMonitor.selectProcess(modelData.pid, modelData.startTimeTicks);
-                            }
-                            Accessible.onPressAction: select()
-                            Keys.onReturnPressed: select()
-                            Keys.onSpacePressed: select()
-                            required property int index
-                            readonly property bool isSelected: page.hasSelection &&
-                                                               page.processMonitor.selectedPid === modelData.pid &&
-                                                               page.processMonitor.selectedStartTimeTicks === modelData.startTimeTicks
-
-                            Layout.fillWidth: true
-                            implicitHeight: 38
-                            radius: Style.RoTokens.radiusSm
-                            color: isSelected
-                                   ? page.infoBg
-                                   : (index % 2 === 0 ? "transparent" : page.bgColor)
-                            border.width: isSelected || activeFocus ? 1 : 0
-                            border.color: page.accentColor
-
-                            MouseArea {
-                                anchors.fill: parent
-                                cursorShape: Qt.PointingHandCursor
-                                onClicked: {
-                                    if (page.processMonitor) {
-                                        page.processMonitor.selectProcess(
-                                            processRow.modelData.pid,
-                                            processRow.modelData.startTimeTicks
-                                        );
-                                    }
-                                }
-                            }
-
-                            RowLayout {
-                                anchors.fill: parent
-                                anchors.margins: 8
-                                spacing: 12
-
-                                Label {
-                                    Layout.preferredWidth: 64
-                                    text: String(processRow.modelData.pid || 0)
-                                    color: page.textColor
-                                    font.family: "monospace"
-                                    font.weight: processRow.isSelected ? Font.DemiBold : Font.Normal
-                                }
-                                Label {
-                                    Layout.fillWidth: true
-                                    text: processRow.modelData.name || qsTr("unknown")
-                                    color: page.textColor
-                                    elide: Text.ElideRight
-                                    font.weight: processRow.isSelected ? Font.DemiBold : Font.Normal
-                                }
-                                Label {
-                                    visible: page.width > 420
-                                    Layout.preferredWidth: 72
-                                    text: processRow.modelData.cpuValid === false ? "—" : (processRow.modelData.cpuPercent || 0).toFixed(1)
-                                    horizontalAlignment: Text.AlignRight
-                                    color: (processRow.modelData.cpuPercent || 0) > 50 ? page.dangerColor : page.textColor
-                                    font.family: "monospace"
-                                }
-                                Label {
-                                    visible: page.width > 500
-                                    Layout.preferredWidth: 84
-                                    text: page.formatBytes(processRow.modelData.memoryBytes || 0)
-                                    horizontalAlignment: Text.AlignRight
-                                    color: page.textColor
-                                    font.family: "monospace"
-                                }
-                                Label {
-                                    visible: page.width > 560
-                                    Layout.preferredWidth: 48
-                                    text: processRow.modelData.state || "?"
-                                    ToolTip.visible: stateHover.hovered
-                                    ToolTip.text: page.processState(processRow.modelData.state)
-                                    HoverHandler { id: stateHover }
-                                    horizontalAlignment: Text.AlignHCenter
-                                    color: page.softTextColor
-                                    font.family: "monospace"
-                                }
-                                RowLayout {
-                                    Layout.preferredWidth: 96
-                                    spacing: 4
-
-                                    Button {
-                                        text: qsTr("Kill")
-                                        Layout.preferredWidth: 46
-                                        onClicked: page.requestProcessConfirmation(
-                                            processRow.modelData.pid,
-                                            processRow.modelData.startTimeTicks,
-                                            processRow.modelData.name
-                                        )
-                                    }
-                                    Button {
-                                        text: qsTr("+")
-                                        Layout.preferredWidth: 38
-                                        ToolTip.visible: hovered
-                                        ToolTip.text: qsTr("Increase nice by 1")
-                                        onClicked: page.requestProcessConfirmation(
-                                            processRow.modelData.pid,
-                                            processRow.modelData.startTimeTicks,
-                                            processRow.modelData.name,
-                                            (processRow.modelData.nice || 0) + 1
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
-
-                    Label {
-                        Layout.fillWidth: true
-                        visible: page.processMonitor && page.processMonitor.available &&
-                                 page.processMonitor.displayedProcessCount === 0
-                        text: qsTr("No processes match the current search filter.")
-                        color: page.softTextColor
-                        wrapMode: Text.WordWrap
-                    }
-
-                    Label {
-                        Layout.fillWidth: true
-                        visible: !page.processMonitor || !page.processMonitor.available
-                        text: qsTr("Process telemetry is not available. The /proc filesystem is not mounted or readable.")
-                        color: page.softTextColor
-                        wrapMode: Text.WordWrap
-                    }
-                }
-            }
-
             // ─── Disks ─────────────────────────────────────────────
             Components.SectionPanel {
                 theme: page.theme
                 Layout.fillWidth: true
-                title: qsTr("Disks")
+                visible: page.currentView === "storage"
+                title: qsTr("Storage")
                 subtitle: qsTr("Block device I/O counters and filesystem usage")
 
                 Button {
@@ -1099,8 +1069,15 @@ Item {
             Components.SectionPanel {
                 theme: page.theme
                 Layout.fillWidth: true
+                visible: page.currentView === "network"
                 title: qsTr("Network Interfaces")
                 subtitle: qsTr("Per-interface receive/transmit throughput and error counters")
+
+                Components.DisclosureButton {
+                    id: networkTechnical
+                    theme: page.theme
+                    caption: qsTr("Show network addresses")
+                }
 
                 Button {
                     visible: page.deviceManagement !== null
@@ -1170,7 +1147,7 @@ Item {
                                                 .arg(page.formatBytes(modelData.txBytes)));
                                     if (modelData.mtu > 0)
                                         fields.push(qsTr("MTU: %1").arg(modelData.mtu));
-                                    if (modelData.addresses && modelData.addresses.length > 0)
+                                    if (networkTechnical.checked && modelData.addresses && modelData.addresses.length > 0)
                                         fields.push(modelData.addresses.join(", "));
                                     return fields.join("  •  ");
                                 }

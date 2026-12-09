@@ -941,6 +941,38 @@ Third-party akmod modules require MOK signing.</source>
         <source>Deep Clean</source>
         <translation>Derin Temizlik</translation>
     </message>
+    <message>
+        <source>Detecting graphics devices…</source>
+        <translation>Grafik aygıtları algılanıyor…</translation>
+    </message>
+    <message>
+        <source>Drivers</source>
+        <translation>Sürücüler</translation>
+    </message>
+    <message>
+        <source>Graphics devices</source>
+        <translation>Grafik aygıtları</translation>
+    </message>
+    <message>
+        <source>Kernel and repository details</source>
+        <translation>Çekirdek ve depo ayrıntıları</translation>
+    </message>
+    <message>
+        <source>NVIDIA driver diagnostics</source>
+        <translation>NVIDIA sürücü tanılaması</translation>
+    </message>
+    <message>
+        <source>No graphics driver provider has reported a device.</source>
+        <translation>Grafik sürücüsü sağlayıcıları aygıt bildirmedi.</translation>
+    </message>
+    <message>
+        <source>Package update available</source>
+        <translation>Paket güncellemesi mevcut</translation>
+    </message>
+    <message>
+        <source>Up to date</source>
+        <translation>Güncel</translation>
+    </message>
 </context>
 <context>
     <name>FanController</name>
@@ -1320,6 +1352,82 @@ Third-party akmod modules require MOK signing.</source>
         <location line="+403"/>
         <source>Battery Profile Sync</source>
         <translation>Pil Profili Senkronizasyonu</translation>
+    </message>
+    <message>
+        <source>%1 °C</source>
+        <translation>%1 °C</translation>
+    </message>
+    <message>
+        <source>Acoustic priority</source>
+        <translation>Sessizliğe öncelik</translation>
+    </message>
+    <message>
+        <source>Active profile: %1</source>
+        <translation>Etkin profil: %1</translation>
+    </message>
+    <message>
+        <source>CPU</source>
+        <translation>CPU</translation>
+    </message>
+    <message>
+        <source>CPU temperature</source>
+        <translation>CPU sıcaklığı</translation>
+    </message>
+    <message>
+        <source>Cooling Channels</source>
+        <translation>Soğutma kanalları</translation>
+    </message>
+    <message>
+        <source>Cooling and Thermals</source>
+        <translation>Soğutma ve sıcaklık</translation>
+    </message>
+    <message>
+        <source>Fan control target</source>
+        <translation>Fan kontrol hedefi</translation>
+    </message>
+    <message>
+        <source>GPU</source>
+        <translation>GPU</translation>
+    </message>
+    <message>
+        <source>GPU temperature</source>
+        <translation>GPU sıcaklığı</translation>
+    </message>
+    <message>
+        <source>No supported fan channels were detected.</source>
+        <translation>Desteklenen fan kanalı algılanmadı.</translation>
+    </message>
+    <message>
+        <source>No valid temperature sample</source>
+        <translation>Geçerli sıcaklık örneği yok</translation>
+    </message>
+    <message>
+        <source>No verified control target</source>
+        <translation>Doğrulanmış kontrol hedefi yok</translation>
+    </message>
+    <message>
+        <source>Profile not verified</source>
+        <translation>Profil doğrulanmadı</translation>
+    </message>
+    <message>
+        <source>Temperature history</source>
+        <translation>Sıcaklık geçmişi</translation>
+    </message>
+    <message>
+        <source>The ro-Control system service is unavailable.</source>
+        <translation>ro-Control sistem servisi kullanılamıyor.</translation>
+    </message>
+    <message>
+        <source>Thermal history</source>
+        <translation>Sıcaklık geçmişi</translation>
+    </message>
+    <message>
+        <source>Thermal monitoring</source>
+        <translation>Sıcaklık izleme</translation>
+    </message>
+    <message>
+        <source>Waiting for a valid fan controller sample.</source>
+        <translation>Geçerli fan denetleyicisi örneği bekleniyor.</translation>
     </message>
 </context>
 <context>
@@ -1819,6 +1927,18 @@ Third-party akmod modules require MOK signing.</source>
         <location line="+47"/>
         <source>Apply &amp; Save Settings</source>
         <translation>Ayarları Uygula ve Kaydet</translation>
+    </message>
+    <message>
+        <source>Acoustic priority requests lower fan duty. The achievable speed depends on hardware and thermal limits.</source>
+        <translation>Sessizlik önceliği daha düşük fan görev oranı ister. Elde edilebilen hız, donanıma ve termal sınırlara bağlıdır.</translation>
+    </message>
+    <message>
+        <source>Fan stopped</source>
+        <translation>Fan duruyor</translation>
+    </message>
+    <message>
+        <source>No sample</source>
+        <translation>Örnek yok</translation>
     </message>
 </context>
 <context>
@@ -2689,6 +2809,174 @@ GPU kontrol hedefi: %3</translation>
     <message>
         <source>External power disconnected</source>
         <translation>Harici güç bağlı değil</translation>
+    </message>
+    <message>
+        <source>Additional metric histories</source>
+        <translation>Ek ölçüm geçmişleri</translation>
+    </message>
+    <message>
+        <source>All network interfaces</source>
+        <translation>Tüm ağ arayüzleri</translation>
+    </message>
+    <message>
+        <source>Available RAM</source>
+        <translation>Kullanılabilir RAM</translation>
+    </message>
+    <message>
+        <source>Buffers</source>
+        <translation>Arabellekler</translation>
+    </message>
+    <message>
+        <source>CPU package power</source>
+        <translation>CPU paket gücü</translation>
+    </message>
+    <message>
+        <source>CPU usage</source>
+        <translation>CPU kullanımı</translation>
+    </message>
+    <message>
+        <source>Cache</source>
+        <translation>Önbellek</translation>
+    </message>
+    <message>
+        <source>Clock frequency</source>
+        <translation>Saat frekansı</translation>
+    </message>
+    <message>
+        <source>Current measurements</source>
+        <translation>Güncel ölçümler</translation>
+    </message>
+    <message>
+        <source>Disk activity</source>
+        <translation>Disk etkinliği</translation>
+    </message>
+    <message>
+        <source>Enabled</source>
+        <translation>Etkin</translation>
+    </message>
+    <message>
+        <source>Inactive or unavailable</source>
+        <translation>Etkin değil veya kullanılamıyor</translation>
+    </message>
+    <message>
+        <source>Live Telemetry</source>
+        <translation>Canlı Telemetri</translation>
+    </message>
+    <message>
+        <source>Load average (1 / 5 / 15 min)</source>
+        <translation>Ortalama yük (1 / 5 / 15 dk)</translation>
+    </message>
+    <message>
+        <source>Memory pressure (10 s)</source>
+        <translation>Bellek baskısı (10 sn)</translation>
+    </message>
+    <message>
+        <source>MiB/s</source>
+        <translation>MiB/s</translation>
+    </message>
+    <message>
+        <source>Network</source>
+        <translation>Ağ</translation>
+    </message>
+    <message>
+        <source>Network interface to monitor</source>
+        <translation>İzlenecek ağ arayüzü</translation>
+    </message>
+    <message>
+        <source>Network interfaces</source>
+        <translation>Ağ arayüzleri</translation>
+    </message>
+    <message>
+        <source>No network interface telemetry is available.</source>
+        <translation>Ağ arayüzü telemetrisi kullanılamıyor.</translation>
+    </message>
+    <message>
+        <source>No physical disk telemetry is available.</source>
+        <translation>Fiziksel disk telemetrisi kullanılamıyor.</translation>
+    </message>
+    <message>
+        <source>Peak physical disk activity</source>
+        <translation>En yüksek fiziksel disk etkinliği</translation>
+    </message>
+    <message>
+        <source>Physical device details</source>
+        <translation>Fiziksel aygıt ayrıntıları</translation>
+    </message>
+    <message>
+        <source>RX errors: %1 · TX errors: %2</source>
+        <translation>RX hataları: %1 · TX hataları: %2</translation>
+    </message>
+    <message>
+        <source>Read IOPS</source>
+        <translation>Okuma IOPS</translation>
+    </message>
+    <message>
+        <source>Read latency</source>
+        <translation>Okuma gecikmesi</translation>
+    </message>
+    <message>
+        <source>Read speed</source>
+        <translation>Okuma hızı</translation>
+    </message>
+    <message>
+        <source>Receive (RX)</source>
+        <translation>Alım (RX)</translation>
+    </message>
+    <message>
+        <source>Storage</source>
+        <translation>Depolama</translation>
+    </message>
+    <message>
+        <source>Storage device</source>
+        <translation>Depolama aygıtı</translation>
+    </message>
+    <message>
+        <source>Swap used / total</source>
+        <translation>Takas kullanılan / toplam</translation>
+    </message>
+    <message>
+        <source>Temperature</source>
+        <translation>Sıcaklık</translation>
+    </message>
+    <message>
+        <source>Transmit (TX)</source>
+        <translation>Gönderim (TX)</translation>
+    </message>
+    <message>
+        <source>Usage</source>
+        <translation>Kullanım</translation>
+    </message>
+    <message>
+        <source>Used RAM</source>
+        <translation>Kullanılan RAM</translation>
+    </message>
+    <message>
+        <source>Write IOPS</source>
+        <translation>Yazma IOPS</translation>
+    </message>
+    <message>
+        <source>Write latency</source>
+        <translation>Yazma gecikmesi</translation>
+    </message>
+    <message>
+        <source>Write speed</source>
+        <translation>Yazma hızı</translation>
+    </message>
+    <message>
+        <source>ZRAM allocated</source>
+        <translation>Ayrılan ZRAM</translation>
+    </message>
+    <message>
+        <source>ZRAM compression ratio</source>
+        <translation>ZRAM sıkıştırma oranı</translation>
+    </message>
+    <message>
+        <source>ZRAM physical memory</source>
+        <translation>ZRAM fiziksel belleği</translation>
+    </message>
+    <message>
+        <source>zswap</source>
+        <translation>zswap</translation>
     </message>
 </context>
 <context>
@@ -3579,6 +3867,62 @@ Kapalı kaynak kuruluma devam etmek için Kabul Et&apos;i, iptal etmek için Red
         <source>Change priority</source>
         <translation>Önceliği değiştir</translation>
     </message>
+    <message>
+        <source>%1, PID %2, %3, user %4, CPU %5, memory %6</source>
+        <translation>%1, PID %2, %3, kullanıcı %4, CPU %5, bellek %6</translation>
+    </message>
+    <message>
+        <source>Current sort column</source>
+        <translation>Geçerli sıralama sütunu</translation>
+    </message>
+    <message>
+        <source>Next page</source>
+        <translation>Sonraki sayfa</translation>
+    </message>
+    <message>
+        <source>Open service logs</source>
+        <translation>Servis günlüklerini aç</translation>
+    </message>
+    <message>
+        <source>Previous page</source>
+        <translation>Önceki sayfa</translation>
+    </message>
+    <message>
+        <source>Process</source>
+        <translation>Süreç</translation>
+    </message>
+    <message>
+        <source>Show network addresses</source>
+        <translation>Ağ adreslerini göster</translation>
+    </message>
+    <message>
+        <source>Showing %1–%2 of %3 matches · %4 scanned · %5 per page</source>
+        <translation>%3 eşleşmeden %1–%2 · %4 tarandı · sayfa başına %5</translation>
+    </message>
+    <message>
+        <source>Sort by this column</source>
+        <translation>Bu sütuna göre sırala</translation>
+    </message>
+    <message>
+        <source>State</source>
+        <translation>Durum</translation>
+    </message>
+    <message>
+        <source>Storage</source>
+        <translation>Depolama</translation>
+    </message>
+    <message>
+        <source>System Monitor</source>
+        <translation>Sistem Monitörü</translation>
+    </message>
+    <message>
+        <source>Waiting for the first process scan…</source>
+        <translation>İlk süreç taraması bekleniyor…</translation>
+    </message>
+    <message>
+        <source>The completed scan returned no process records.</source>
+        <translation>Tamamlanan taramada süreç kaydı bulunmadı.</translation>
+    </message>
 </context>
 <context>
     <name>SystemPage</name>
@@ -3971,6 +4315,202 @@ Kapalı kaynak kuruluma devam etmek için Kabul Et&apos;i, iptal etmek için Red
         <source>Ecosystem information is unavailable.</source>
         <translation>Ekosistem bilgileri kullanılamıyor.</translation>
     </message>
+    <message>
+        <source>%1 GiB</source>
+        <translation>%1 GiB</translation>
+    </message>
+    <message>
+        <source>%1 W</source>
+        <translation>%1 W</translation>
+    </message>
+    <message>
+        <source>%1 Wh</source>
+        <translation>%1 Wh</translation>
+    </message>
+    <message>
+        <source>%1 h %2 min</source>
+        <translation>%1 sa %2 dk</translation>
+    </message>
+    <message>
+        <source>Active profile</source>
+        <translation>Etkin profil</translation>
+    </message>
+    <message>
+        <source>Battery information is unavailable.</source>
+        <translation>Batarya bilgisi kullanılamıyor.</translation>
+    </message>
+    <message>
+        <source>Battery monitoring</source>
+        <translation>Batarya izleme</translation>
+    </message>
+    <message>
+        <source>Battery power</source>
+        <translation>Batarya gücü</translation>
+    </message>
+    <message>
+        <source>Battery state</source>
+        <translation>Batarya durumu</translation>
+    </message>
+    <message>
+        <source>CPU</source>
+        <translation>CPU</translation>
+    </message>
+    <message>
+        <source>Capacity health</source>
+        <translation>Kapasite sağlığı</translation>
+    </message>
+    <message>
+        <source>Charge</source>
+        <translation>Şarj</translation>
+    </message>
+    <message>
+        <source>Charge power</source>
+        <translation>Şarj gücü</translation>
+    </message>
+    <message>
+        <source>Connected</source>
+        <translation>Bağlı</translation>
+    </message>
+    <message>
+        <source>Cycles</source>
+        <translation>Döngü sayısı</translation>
+    </message>
+    <message>
+        <source>Device and power</source>
+        <translation>Cihaz ve güç</translation>
+    </message>
+    <message>
+        <source>Discharge power</source>
+        <translation>Deşarj gücü</translation>
+    </message>
+    <message>
+        <source>Estimated time remaining</source>
+        <translation>Tahmini kalan süre</translation>
+    </message>
+    <message>
+        <source>Estimated time to full</source>
+        <translation>Tam doluma kalan tahmini süre</translation>
+    </message>
+    <message>
+        <source>Firmware components</source>
+        <translation>Ürün yazılımı bileşenleri</translation>
+    </message>
+    <message>
+        <source>Full charge capacity</source>
+        <translation>Tam şarj kapasitesi</translation>
+    </message>
+    <message>
+        <source>GPU Devices and Hardware Compatibility</source>
+        <translation>GPU aygıtları ve donanım uyumluluğu</translation>
+    </message>
+    <message>
+        <source>GUI running</source>
+        <translation>Grafik arayüz çalışıyor</translation>
+    </message>
+    <message>
+        <source>IPC verified</source>
+        <translation>IPC doğrulandı</translation>
+    </message>
+    <message>
+        <source>Installed RAM</source>
+        <translation>Takılı RAM</translation>
+    </message>
+    <message>
+        <source>Kernel module signing</source>
+        <translation>Çekirdek modülü imzalama</translation>
+    </message>
+    <message>
+        <source>Local IPC v%1 · Capabilities: %2</source>
+        <translation>Yerel IPC v%1 · Yetenekler: %2</translation>
+    </message>
+    <message>
+        <source>Memory</source>
+        <translation>Bellek</translation>
+    </message>
+    <message>
+        <source>Motherboard and Firmware</source>
+        <translation>Anakart ve ürün yazılımı</translation>
+    </message>
+    <message>
+        <source>None negotiated</source>
+        <translation>Yetenek anlaşması yok</translation>
+    </message>
+    <message>
+        <source>Open Local AI</source>
+        <translation>Yerel Yapay Zekâyı aç</translation>
+    </message>
+    <message>
+        <source>Open Local AI to check the Sentinel connection and negotiated capabilities.</source>
+        <translation>Sentinel bağlantısını ve anlaşılmış yetenekleri denetlemek için Yerel Yapay Zekâyı açın.</translation>
+    </message>
+    <message>
+        <source>Open OEM battery controls</source>
+        <translation>OEM batarya kontrollerini aç</translation>
+    </message>
+    <message>
+        <source>Platform security</source>
+        <translation>Platform güvenliği</translation>
+    </message>
+    <message>
+        <source>Power source</source>
+        <translation>Güç kaynağı</translation>
+    </message>
+    <message>
+        <source>Processor</source>
+        <translation>İşlemci</translation>
+    </message>
+    <message>
+        <source>Reading battery information…</source>
+        <translation>Batarya bilgileri okunuyor…</translation>
+    </message>
+    <message>
+        <source>Secure Boot</source>
+        <translation>Güvenli Önyükleme</translation>
+    </message>
+    <message>
+        <source>System Information</source>
+        <translation>Sistem Bilgileri</translation>
+    </message>
+    <message>
+        <source>System power profile</source>
+        <translation>Sistem güç profili</translation>
+    </message>
+    <message>
+        <source>Technical evidence</source>
+        <translation>Teknik kanıt</translation>
+    </message>
+    <message>
+        <source>The current provider exposes no selectable system profiles.</source>
+        <translation>Mevcut sağlayıcı seçilebilir sistem profili sunmuyor.</translation>
+    </message>
+    <message>
+        <source>ro-Control system daemon</source>
+        <translation>ro-Control sistem daemon’u</translation>
+    </message>
+    <message>
+        <source>systemd service connection</source>
+        <translation>systemd servis bağlantısı</translation>
+    </message>
+    <message>
+        <source>Available power measurements</source>
+        <translation>Kullanılabilir güç ölçümleri</translation>
+    </message>
+    <message>
+        <source>CPU package power</source>
+        <translation>CPU paket gücü</translation>
+    </message>
+    <message>
+        <source>GPU power draw</source>
+        <translation>GPU güç tüketimi</translation>
+    </message>
+    <message>
+        <source>Package channels</source>
+        <translation>Paket kanalları</translation>
+    </message>
+    <message>
+        <source>Running kernel</source>
+        <translation>Çalışan çekirdek</translation>
+    </message>
 </context>
 <context>
     <name>T</name>
@@ -4278,6 +4818,34 @@ Kapalı kaynak kuruluma devam etmek için Kabul Et&apos;i, iptal etmek için Red
         <source>System Information</source>
         <translation>Sistem Bilgileri</translation>
     </message>
+    <message>
+        <source>Filesystem capacity unavailable</source>
+        <translation>Dosya sistemi kapasitesi kullanılamıyor</translation>
+    </message>
+    <message>
+        <source>MiB/s</source>
+        <translation>MiB/s</translation>
+    </message>
+    <message>
+        <source>Network throughput</source>
+        <translation>Ağ aktarım hızı</translation>
+    </message>
+    <message>
+        <source>Physical disk activity</source>
+        <translation>Fiziksel disk etkinliği</translation>
+    </message>
+    <message>
+        <source>Receive (RX)</source>
+        <translation>Alım (RX)</translation>
+    </message>
+    <message>
+        <source>Transmit (TX)</source>
+        <translation>Gönderim (TX)</translation>
+    </message>
+    <message>
+        <source>Inspect resource history</source>
+        <translation>Kaynak geçmişini incele</translation>
+    </message>
 </context>
 <context>
     <name>TelemetryHistory</name>
@@ -4466,6 +5034,14 @@ Kapalı kaynak kuruluma devam etmek için Kabul Et&apos;i, iptal etmek için Red
         <source>Reset appearance settings</source>
         <translation>Görünüm ayarlarını sıfırla</translation>
     </message>
+    <message>
+        <source>Accessibility</source>
+        <translation>Erişilebilirlik</translation>
+    </message>
+    <message>
+        <source>Navigation</source>
+        <translation>Gezinme</translation>
+    </message>
 </context>
 <context>
     <name>StatusText</name>
@@ -4565,6 +5141,46 @@ Kapalı kaynak kuruluma devam etmek için Kabul Et&apos;i, iptal etmek için Red
         <source>Package handoff supported</source>
         <translation>Paket devri destekleniyor</translation>
     </message>
+    <message>
+        <source>Accessible</source>
+        <translation>Erişilebilir</translation>
+    </message>
+    <message>
+        <source>Available (Unverified)</source>
+        <translation>Kullanılabilir (doğrulanmadı)</translation>
+    </message>
+    <message>
+        <source>Dependencies Missing</source>
+        <translation>Eksik bağımlılıklar</translation>
+    </message>
+    <message>
+        <source>Disabled</source>
+        <translation>Devre Dışı</translation>
+    </message>
+    <message>
+        <source>Enabled</source>
+        <translation>Etkin</translation>
+    </message>
+    <message>
+        <source>Not Detected</source>
+        <translation>Algılanmadı</translation>
+    </message>
+    <message>
+        <source>Not found</source>
+        <translation>Bulunamadı</translation>
+    </message>
+    <message>
+        <source>Supported</source>
+        <translation>Destekleniyor</translation>
+    </message>
+    <message>
+        <source>Unknown</source>
+        <translation>Bilinmiyor</translation>
+    </message>
+    <message>
+        <source>Verified Ready</source>
+        <translation>Hazır olduğu doğrulandı</translation>
+    </message>
 </context>
 <context>
     <name>TelemetryChart</name>
@@ -4615,6 +5231,73 @@ Kapalı kaynak kuruluma devam etmek için Kabul Et&apos;i, iptal etmek için Red
     <message>
         <source>No sample</source>
         <translation>Örnek yok</translation>
+    </message>
+    <message>
+        <source>%1 %2</source>
+        <translation>%1 %2</translation>
+    </message>
+</context>
+<context>
+    <name>AiRuntimePage</name>
+    <message>
+        <source>Compute Runtimes</source>
+        <translation>Hesaplama çalışma ortamları</translation>
+    </message>
+    <message>
+        <source>Local AI</source>
+        <translation>Yerel Yapay Zekâ</translation>
+    </message>
+    <message>
+        <source>Overview</source>
+        <translation>Genel Bakış</translation>
+    </message>
+    <message>
+        <source>Permissions and Diagnostics</source>
+        <translation>İzinler ve tanılama</translation>
+    </message>
+    <message>
+        <source>Runtimes without matching hardware</source>
+        <translation>Eşleşen donanımı olmayan çalışma ortamları</translation>
+    </message>
+</context>
+<context>
+    <name>DisclosureButton</name>
+    <message>
+        <source>Collapsed</source>
+        <translation>Daraltıldı</translation>
+    </message>
+    <message>
+        <source>Expanded</source>
+        <translation>Genişletildi</translation>
+    </message>
+</context>
+<context>
+    <name>LogsPage</name>
+    <message>
+        <source>Logs</source>
+        <translation>Günlükler</translation>
+    </message>
+</context>
+<context>
+    <name>ServicesPage</name>
+    <message>
+        <source>Services</source>
+        <translation>Hizmetler</translation>
+    </message>
+</context>
+<context>
+    <name>VendorDevicePage</name>
+    <message>
+        <source>Capabilities and tools</source>
+        <translation>Yetenekler ve araçlar</translation>
+    </message>
+    <message>
+        <source>Device Center</source>
+        <translation>Aygıt Merkezi</translation>
+    </message>
+    <message>
+        <source>Device and controls</source>
+        <translation>Cihaz ve kontroller</translation>
     </message>
 </context>
 </TS>

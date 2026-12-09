@@ -21,6 +21,8 @@ ScrollView {
     property var healthGuard: null
     property var fanController: null
     property var powerController: null
+    property string verifiedPowerProfile: powerController?.systemPowerProfileSupported
+        ? powerController.systemPowerProfile : ""
     property var serviceManager: null
     property var systemInfo: null
     property var ecosystemCenter: null
@@ -60,8 +62,8 @@ ScrollView {
     readonly property bool controlConnected: controlClient?.serviceAvailable === true
     readonly property var ecosystemComponents: Array.from(ecosystemCenter?.components ?? [])
 
-    signal openMonitorRequested()
-    signal openResourcesRequested()
+    signal openMonitorRequested(string view)
+    signal openResourcesRequested(string view)
     signal openServicesRequested(string statusFilter)
     signal openLogsRequested()
     signal openSystemRequested()
@@ -185,7 +187,7 @@ ScrollView {
             if (connection && (connection !== "not_installed" || component?.installed !== true))
                 return Status.label(connection);
             return component?.running ? qsTr("Service detected · IPC unverified")
-                 : component?.installed ? qsTr("Installed · IPC unverified") : Status.label(component?.availabilityState);
+                 : component?.installed ? qsTr("Installed · IPC unverified") : Status.integration(component?.availabilityState);
         }
         if (id === "ro-store" && component?.fullyIntegrated)
             return qsTr("Package handoff verified");
@@ -199,7 +201,7 @@ ScrollView {
         if (id === "ro-repo" && component?.reachable)
             return component.providerStatus === "ready" ? qsTr("Local channels configured")
                  : qsTr("Channel configuration needs attention");
-        return component?.availabilityState ? Status.label(component.availabilityState)
+        return component?.availabilityState ? Status.integration(component.availabilityState)
              : ecosystemCenter?.busy ? Status.label("loading") : Status.label("unknown");
     }
 
@@ -303,7 +305,10 @@ ScrollView {
                 reading: page.cpuValueText()
                 detail: page.cpuSubtitleText()
                 stateText: page.metricState(page.cpuMonitor, page.cpu.meta, page.cpu.usagePercent, page.monitorMs * 3, "missing")
-                onClicked: page.openMonitorRequested()
+                history: page.history
+                historyKey: "cpu"
+                historyActive: page.samplingVisible && !resourceHistory.checked
+                onClicked: page.openMonitorRequested("cpu")
             }
 
             Components.MetricCard {
@@ -323,7 +328,10 @@ ScrollView {
                     .filter(Boolean).join(" · ")
                 stateText: page.metricState(page.gpuMonitor, page.gpuTelemetry.meta, page.gpuTelemetry.utilizationPercent,
                                             page.monitorMs * 1.5, "unsupported")
-                onClicked: page.openMonitorRequested()
+                history: page.history
+                historyKey: "gpu"
+                historyActive: page.samplingVisible && !resourceHistory.checked
+                onClicked: page.openMonitorRequested("gpu")
             }
 
             Components.MetricCard {
@@ -340,7 +348,10 @@ ScrollView {
                     ? qsTr("%1 of %2 used").arg(page.formatBytes(page.ram.usedBytes))
                          .arg(page.formatBytes(page.ram.totalBytes)) : ""
                 stateText: page.metricState(page.ramMonitor, page.ram.meta, page.ram.usagePercent, page.monitorMs * 3, "missing")
-                onClicked: page.openMonitorRequested()
+                history: page.history
+                historyKey: "ram"
+                historyActive: page.samplingVisible && !resourceHistory.checked
+                onClicked: page.openMonitorRequested("memory")
             }
 
             Components.MetricCard {
@@ -355,9 +366,14 @@ ScrollView {
                 percent: page.storageUsage
                 detail: page.storage ? qsTr("%1 of %2 used · %3").arg(page.formatBytes(page.storage.usedBytes))
                     .arg(page.formatBytes(page.storage.totalBytes)).arg(page.storage.mountPoint) : ""
-                stateText: page.metricState(page.diskMonitor, page.storageMeta, page.storage?.usagePercent,
-                                            Math.max(page.monitorMs, 2000) * 3, "missing")
-                onClicked: page.openResourcesRequested()
+                stateText: !page.storage ? qsTr("Filesystem capacity unavailable")
+                    : page.metricState(page.diskMonitor, page.storageMeta, page.storage?.usagePercent,
+                                       Math.max(page.monitorMs, 2000) * 3, "missing")
+                history: page.history
+                historyKey: "disk"
+                historyLabel: qsTr("Physical disk activity")
+                historyActive: page.samplingVisible
+                onClicked: page.openResourcesRequested("storage")
             }
         }
 
@@ -376,13 +392,22 @@ ScrollView {
                 Layout.fillHeight: true
                 theme: page.theme
                 uiScale: page.uiScale
+                title: qsTr("Resource Activity")
+
+                Components.DisclosureButton {
+                    id: resourceHistory
+                    theme: page.theme
+                    caption: qsTr("Inspect resource history")
+                }
+
                 Components.TelemetryChart {
                     title: qsTr("Resource Activity")
+                    visible: resourceHistory.checked
                     Layout.fillWidth: true
                     theme: page.theme
                     buffer: page.history
                     preferences: page.preferences
-                    active: page.samplingVisible
+                    active: page.samplingVisible && visible
                     uiScale: page.uiScale
                     series: [
                         {key: "cpu", label: qsTr("CPU"), tint: page.theme.cpu},
@@ -419,8 +444,7 @@ ScrollView {
                     value: page.temperatureText(page.gpuTemperature, page.gpuTelemetry.meta, page.gpuMonitor,
                                                 page.gpuTelemetry.temperatureC, page.monitorMs * 1.5, "unsupported")
                 }
-                HealthRow { label: qsTr("Power profile"); value: page.powerController?.systemPowerProfileSupported
-                    ? Status.profile(page.powerController.systemPowerProfile) : Status.label("unavailable") }
+                HealthRow { label: qsTr("Power profile"); value: Status.profile(page.verifiedPowerProfile) }
                 HealthRow { label: qsTr("Fans"); value: page.fanLabel() }
                 HealthRow { label: qsTr("System services"); value: page.serviceLabel() }
 
@@ -492,7 +516,25 @@ ScrollView {
                             ? page.interfaces.length ? Status.label("loading") : qsTr("No network interfaces to measure")
                             : page.metricState(page.networkMonitor, page.networkMeta, NaN, Math.max(page.monitorMs, 2000) * 3, "missing")
                 }
-                OverviewAction { text: qsTr("Network details"); onClicked: page.openResourcesRequested() }
+                Components.TelemetryChart {
+                    Layout.fillWidth: true
+                    theme: page.theme
+                    uiScale: page.uiScale
+                    title: qsTr("Network throughput")
+                    buffer: page.history
+                    preferences: page.preferences
+                    active: page.samplingVisible && page.networkRatesValid && visible
+                    showRangeSelector: false
+                    visible: page.networkRatesValid
+                    plotHeight: 86
+                    unit: qsTr("MiB/s")
+                    ceiling: 0
+                    series: [
+                        {key: "networkRx", label: qsTr("Receive (RX)"), tint: page.theme.network},
+                        {key: "networkTx", label: qsTr("Transmit (TX)"), tint: page.theme.memory}
+                    ]
+                }
+                OverviewAction { text: qsTr("Network details"); onClicked: page.openResourcesRequested("network") }
             }
         }
 
@@ -508,8 +550,8 @@ ScrollView {
 
                 OverviewAction {
                     objectName: "overviewOpenProcessesButton"
-                    text: page.processMonitor?.available ? qsTr("Processes (%1)").arg(page.processMonitor.processCount) : qsTr("Processes")
-                    onClicked: page.openResourcesRequested()
+                    text: qsTr("Processes")
+                    onClicked: page.openResourcesRequested("processes")
                 }
                 OverviewAction {
                     objectName: "overviewOpenAllServicesButton"

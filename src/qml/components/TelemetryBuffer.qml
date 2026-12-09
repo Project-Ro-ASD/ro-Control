@@ -16,6 +16,7 @@ Item {
     property var buffers: ({})
     property var breaks: ({})
     property int revision: 0
+    property bool dirty: false
 
     function append(key, meta, value, absentStatus) {
         const time = meta?.capturedAtUtcMs;
@@ -39,8 +40,7 @@ Item {
         delete breaks[key];
         while (rows.length > maxSamples || rows[0].time < time - retentionMs)
             rows.shift();
-        now = Math.max(Date.now(), time);
-        ++revision;
+        dirty = true;
     }
 
     function points(key, end, seconds, version) {
@@ -94,7 +94,7 @@ Item {
     function captureRam() {
         if (active && ramMonitor) {
             const ram = ramMonitor.metrics;
-            append("ram", ram.meta, ram.usagePercent);
+            append("ram", ram.meta, ram.usagePercent, "missing");
         }
     }
 
@@ -115,9 +115,18 @@ Item {
             return;
         const interfaces = Array.from(networkMonitor.interfaces ?? []).filter(row => row.kind !== "loopback");
         const valid = interfaces.length && interfaces.every(row => row.rateValid);
-        append("network", networkMonitor.metrics.meta, valid
-            ? (sum(interfaces, "rxBytesPerSec") + sum(interfaces, "txBytesPerSec")) / 1048576
-            : undefined, interfaces.length ? "missing" : "unsupported");
+        const meta = networkMonitor.metrics.meta;
+        const rx = valid ? sum(interfaces, "rxBytesPerSec") / 1048576 : undefined;
+        const tx = valid ? sum(interfaces, "txBytesPerSec") / 1048576 : undefined;
+        const absent = interfaces.length ? "missing" : "unsupported";
+        append("network", meta, rx + tx, absent);
+        append("networkRx", meta, rx, absent);
+        append("networkTx", meta, tx, absent);
+        for (const row of interfaces) {
+            const id = String(row.ifIndex ?? row.name) + ":" + row.name;
+            append("rx:" + id, meta, row.rateValid ? row.rxBytesPerSec / 1048576 : undefined, "missing");
+            append("tx:" + id, meta, row.rateValid ? row.txBytesPerSec / 1048576 : undefined, "missing");
+        }
     }
 
     function capture() {
@@ -177,9 +186,18 @@ Item {
         repeat: true
         onTriggered: {
             history.now = Date.now();
-            for (const rows of Object.values(history.buffers)) {
+            for (const key of Object.keys(history.buffers)) {
+                const rows = history.buffers[key];
                 while (rows.length && rows[0].time < history.now - history.retentionMs)
                     rows.shift();
+                if (!rows.length) {
+                    delete history.buffers[key];
+                    delete history.breaks[key];
+                }
+            }
+            if (history.dirty) {
+                history.dirty = false;
+                ++history.revision;
             }
         }
     }

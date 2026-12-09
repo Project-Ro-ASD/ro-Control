@@ -11,7 +11,7 @@ QtObject {
     readonly property var fallback: darkMode ? Palettes.dark : Palettes.light
     readonly property SystemPalette nativePalette: SystemPalette { colorGroup: SystemPalette.Active }
     readonly property bool nativeDark: nativePalette.window.hslLightness < 0.5
-    readonly property bool useNative: followSystem && nativeDark === darkMode
+    readonly property bool useNative: followSystem
     function mix(base, foreground, amount) {
         return Qt.rgba(base.r * (1 - amount) + foreground.r * amount,
                        base.g * (1 - amount) + foreground.g * amount,
@@ -33,7 +33,7 @@ QtObject {
     readonly property color textMuted: useNative ? mix(card, text, 0.76) : colors.secondary
     readonly property color textSoft: textMuted
     readonly property color cardStrong: useNative ? nativePalette.button : colors.raised
-    readonly property color border: colors.border
+    readonly property color border: useNative ? mix(card, text, 0.18) : colors.border
     readonly property color controlBorder: fallback.controlBorder
     readonly property color accentA: useNative ? nativePalette.highlight : colors.accent
     readonly property color accentB: accentA

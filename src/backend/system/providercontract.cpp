@@ -1266,7 +1266,16 @@ evaluateHardwareCompatibility(const GpuMonitor *gpu, const CpuMonitor *cpu,
           "Unsigned GPU module(s) detected while Secure Boot is enabled.");
       item.reasons.append(QStringLiteral(
           "Secure Boot requires MOK or distribution-signed kernel modules."));
-    } else if (unverifiedCount > 0 && signedCount == 0 && unsignedCount == 0) {
+    } else if (unsignedCount > 0 &&
+               report.secureBootState != QStringLiteral("disabled")) {
+      item.status = QStringLiteral("unknown");
+      item.summary = QStringLiteral(
+          "Unsigned GPU module(s) detected. Secure Boot enforcement could not "
+          "be verified.");
+      item.uncertainties.append(
+          QStringLiteral("Module loading depends on the Secure Boot state and "
+                         "signing policy."));
+    } else if (unverifiedCount > 0) {
       item.status = QStringLiteral("unknown");
       item.summary =
           QStringLiteral("Kernel module signing status could not be verified.");

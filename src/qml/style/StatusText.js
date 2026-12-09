@@ -24,6 +24,16 @@ function label(code) {
     case "failed": return qsTr("Could not complete");
     case "installed_not_running": return qsTr("Installed, service inactive");
     case "installed": return qsTr("Installed");
+    case "supported": return qsTr("Supported");
+    case "accessible": return qsTr("Accessible");
+    case "available": return qsTr("Available (Unverified)");
+    case "verified_ready": return qsTr("Verified Ready");
+    case "not_detected": return qsTr("Not Detected");
+    case "dependencies_missing": return qsTr("Dependencies Missing");
+    case "enabled": return qsTr("Enabled");
+    case "disabled": return qsTr("Disabled");
+    case "not_found": return qsTr("Not found");
+    case "unknown": return qsTr("Unknown");
     case "degraded": return qsTr("Limited availability");
     case "protocol_incompatible":
     case "incompatible_contract": return qsTr("Incompatible protocol");
@@ -37,5 +47,17 @@ function profile(code) {
     case "balanced": return qsTr("Balanced");
     case "performance": return qsTr("Performance");
     default: return label("unavailable");
+    }
+}
+
+function integration(code) {
+    return code === "missing" ? qsTr("Not found") : label(code);
+}
+
+function secureBoot(code) {
+    switch (code) {
+    case "enabled": return qsTr("Enabled");
+    case "disabled": return qsTr("Disabled");
+    default: return qsTr("Unknown");
     }
 }

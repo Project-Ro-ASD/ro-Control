@@ -178,6 +178,13 @@ Item {
         anchors.fill: parent
         spacing: Math.round(Style.RoTokens.spaceMd * page.uiScale)
 
+        Components.PageHeader {
+            Layout.fillWidth: true
+            theme: page.theme
+            uiScale: page.uiScale
+            title: qsTr("Logs")
+        }
+
         // ─── Header & Filters ────────────────────────────────────────────
         Components.SectionPanel {
             theme: page.theme

@@ -9,6 +9,8 @@
 #include <QTest>
 #include <QtQuickControls2/QQuickStyle>
 
+#include <algorithm>
+
 #include "drivers/drivercenter.h"
 #include "drivers/rpmversion.h"
 #include "nvidia/detector.h"
@@ -625,6 +627,27 @@ private slots:
     QVERIFY(foundModuleSigning);
     QVERIFY(foundFirmware);
     QVERIFY(foundPostKernel);
+
+    const auto drm = tempDir.filePath(QStringLiteral("drm"));
+    const auto device = drm + QStringLiteral("/card0/device");
+    const auto driver = tempDir.filePath(QStringLiteral("fixture-driver"));
+    QVERIFY(QDir().mkpath(device));
+    QVERIFY(QDir().mkpath(driver));
+    QVERIFY(QFile::link(driver, device + QStringLiteral("/driver")));
+    qputenv("RO_CONTROL_DRM_ROOT", drm.toUtf8());
+    qputenv("RO_CONTROL_SECURE_BOOT_STATE", QByteArrayLiteral("unknown"));
+    const auto unknownBoot = ProviderRegistry::evaluateHardwareCompatibility();
+    QCOMPARE(unknownBoot.secureBootState, QStringLiteral("unknown"));
+    const auto signing =
+        std::find_if(unknownBoot.checks.cbegin(), unknownBoot.checks.cend(),
+                     [](const auto &item) {
+                       return item.id == QStringLiteral("module_signing");
+                     });
+    QVERIFY(signing != unknownBoot.checks.cend());
+    QVERIFY(unknownBoot.moduleSigning.value("unsignedCount").toInt() > 0);
+    QCOMPARE(signing->status, QStringLiteral("unknown"));
+    QVERIFY(!signing->summary.contains(QStringLiteral("not blocking")));
+    qunsetenv("RO_CONTROL_DRM_ROOT");
 
     qunsetenv("RO_CONTROL_MODULES_DIR");
     qunsetenv("RO_CONTROL_FIRMWARE_DIR");

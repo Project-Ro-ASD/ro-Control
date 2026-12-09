@@ -61,8 +61,11 @@ ToolButton {
             anchors.centerIn: parent
             width: Math.round(20 * control.uiScale)
             height: Math.round(20 * control.uiScale)
-            source: control.darkMode ? "qrc:/qt/qml/rocontrol/assets/icon-refresh-light.svg"
-                                     : "qrc:/qt/qml/rocontrol/assets/icon-refresh.svg"
+            source: {
+                const name = control.darkMode ? "icon-refresh-light.svg" : "icon-refresh.svg";
+                return Qt.resolvedUrl(".").toString().startsWith("qrc:")
+                    ? "qrc:/qt/qml/rocontrol/assets/" + name : Qt.resolvedUrl("../assets/" + name);
+            }
             fillMode: Image.PreserveAspectFit
             smooth: true
             antialiasing: true

@@ -126,6 +126,7 @@ void ProcessMonitor::setUserFilter(const QString &user) {
   if (m_userFilter == filter)
     return;
   m_userFilter = filter;
+  m_resultPage = 0;
   emit userFilterChanged();
   rebuildFilteredProcesses();
 }
@@ -280,6 +281,7 @@ void ProcessMonitor::setSearchText(const QString &text) {
   if (m_searchText == text) {
     return;
   }
+  m_resultPage = 0;
   m_searchText = text;
   emit searchTextChanged();
   rebuildFilteredProcesses();
@@ -287,11 +289,12 @@ void ProcessMonitor::setSearchText(const QString &text) {
 
 void ProcessMonitor::setSortMode(int mode) {
   const int clamped =
-      (mode == SortByMemory || mode == SortByPid) ? mode : SortByCpu;
+      (mode >= SortByCpu && mode <= SortByState) ? mode : SortByCpu;
   if (m_sortMode == clamped) {
     return;
   }
   m_sortMode = clamped;
+  m_resultPage = 0;
   emit sortModeChanged();
   rebuildFilteredProcesses();
 }
@@ -302,7 +305,17 @@ void ProcessMonitor::setListLimit(int limit) {
     return;
   }
   m_listLimit = normalized;
+  m_resultPage = 0;
   emit listLimitChanged();
+  rebuildFilteredProcesses();
+}
+
+void ProcessMonitor::setResultPage(int page) {
+  const int last = qMax(0, m_matchedProcessCount - 1) / m_listLimit;
+  const int next = qBound(0, page, last);
+  if (next == m_resultPage)
+    return;
+  m_resultPage = next;
   rebuildFilteredProcesses();
 }
 
@@ -329,7 +342,7 @@ void ProcessMonitor::selectProcess(int pid, qint64 startTimeTicks) {
       (m_selectedPid != pid) || (m_selectedStartTimeTicks != startTimeTicks);
   m_selectedPid = pid;
   m_selectedStartTimeTicks = startTimeTicks;
-  m_selectedProcess = processToMap(*found);
+  m_selectedProcess = selectedProcessToMap(*found);
   emit selectionChanged();
 
   if (identityChanged) {
@@ -397,6 +410,8 @@ ProcessMonitor::ScanSnapshot ProcessMonitor::scanSnapshot(
     ProcessInfo info;
     info.pid = pid;
     const uint ownerId = entry.ownerId();
+    info.ownerId = ownerId;
+    info.realProc = procRoot == QStringLiteral("/proc");
     const auto ownerIt = uidOwnerCache.constFind(ownerId);
     if (ownerIt != uidOwnerCache.cend()) {
       info.user = *ownerIt;
@@ -480,9 +495,13 @@ ProcessMonitor::ScanSnapshot ProcessMonitor::scanSnapshot(
 }
 
 void ProcessMonitor::applySnapshot(ScanSnapshot snapshot) {
+  const bool firstScan = !m_scanCompleted;
+  m_scanCompleted = true;
   if (!snapshot.available) {
     setAvailable(false);
     clearProcesses();
+    if (firstScan)
+      emit processesChanged();
     return;
   }
 
@@ -941,6 +960,8 @@ bool ProcessMonitor::parseProcStat(int pid, ProcessInfo &info, qint64 &rssBytes,
     return false;
   }
 
+  constexpr quint64 kernelThreadFlag = 0x00200000;
+  info.kernelThread = (fields.value(6).toULongLong() & kernelThreadFlag) != 0;
   info.totalCpuTicks = utime + stime;
   info.priority = fields.value(15).toInt();
   info.nice = fields.value(16).toInt();
@@ -1002,9 +1023,33 @@ int ProcessMonitor::onlineCpuCount() {
   return count > 0 ? static_cast<int>(count) : 1;
 }
 
+QVariantMap
+ProcessMonitor::selectedProcessToMap(const ProcessInfo &info) const {
+  auto map = processToMap(info);
+  bool allowed = false;
+#ifdef Q_OS_LINUX
+  if (map.value(QStringLiteral("processActionTarget")).toBool() &&
+      info.ownerId == geteuid()) {
+    struct rlimit limit{};
+    if (::prlimit(info.pid, RLIMIT_NICE, nullptr, &limit) == 0) {
+      const int requested = info.nice - 1;
+      allowed = geteuid() == 0 || limit.rlim_cur >= rlim_t(20 - requested);
+    }
+  }
+#endif
+  map.insert(QStringLiteral("canRaisePriority"), allowed);
+  return map;
+}
+
 QVariantMap ProcessMonitor::processToMap(const ProcessInfo &info) const {
   QVariantMap map;
   map.insert(QStringLiteral("pid"), info.pid);
+  const bool actionable = info.pid > 1 && info.pid != getpid() &&
+                          !info.kernelThread &&
+                          info.state != QLatin1Char('Z') &&
+                          info.state != QLatin1Char('X') && info.realProc;
+  map.insert(QStringLiteral("processActionTarget"), actionable);
+  map.insert(QStringLiteral("ownedByCurrentUser"), info.ownerId == geteuid());
   map.insert(QStringLiteral("ppid"), info.ppid);
   map.insert(QStringLiteral("startTimeTicks"),
              QVariant::fromValue<qint64>(info.startTimeTicks));
@@ -1070,19 +1115,35 @@ void ProcessMonitor::rebuildFilteredProcesses() {
     matched.append(&info);
   }
 
-  const auto count = std::min<qsizetype>(m_listLimit, matched.size());
+  m_matchedProcessCount = matched.size();
+  m_resultPage =
+      qMin(m_resultPage, qMax(0, m_matchedProcessCount - 1) / m_listLimit);
+  const qsizetype offset = qsizetype(m_resultPage) * m_listLimit;
+  const auto count = std::min<qsizetype>(m_listLimit, matched.size() - offset);
   std::partial_sort(
-      matched.begin(), matched.begin() + count, matched.end(),
+      matched.begin(), matched.begin() + offset + count, matched.end(),
       [mode = m_sortMode](const ProcessInfo *a, const ProcessInfo *b) {
         if (mode == SortByMemory) {
           if (a->memoryBytes != b->memoryBytes) {
             return a->memoryBytes > b->memoryBytes;
           }
+        } else if (mode == SortByName || mode == SortByUser) {
+          const int comparison =
+              mode == SortByName
+                  ? a->name.compare(b->name, Qt::CaseInsensitive)
+                  : a->user.compare(b->user, Qt::CaseInsensitive);
+          if (comparison != 0)
+            return comparison < 0;
+        } else if (mode == SortByState) {
+          if (a->state != b->state)
+            return a->state < b->state;
         } else if (mode == SortByPid) {
           if (a->pid != b->pid) {
             return a->pid < b->pid;
           }
         } else {
+          if (a->cpuValid != b->cpuValid)
+            return a->cpuValid;
           if (a->cpuPercent != b->cpuPercent) {
             return a->cpuPercent > b->cpuPercent;
           }
@@ -1090,12 +1151,10 @@ void ProcessMonitor::rebuildFilteredProcesses() {
         return a->pid < b->pid;
       });
 
-  m_matchedProcessCount = matched.size();
-
   QVariantList list;
   list.reserve(count);
   for (qsizetype i = 0; i < count; ++i) {
-    list.append(processToMap(*matched.at(i)));
+    list.append(processToMap(*matched.at(offset + i)));
   }
 
   m_processModel.updateRows(list);
@@ -1111,7 +1170,7 @@ void ProcessMonitor::reconcileSelection() {
   for (const ProcessInfo &info : m_processes) {
     if (info.pid == m_selectedPid &&
         info.startTimeTicks == m_selectedStartTimeTicks) {
-      m_selectedProcess = processToMap(info);
+      m_selectedProcess = selectedProcessToMap(info);
       emit selectionChanged();
       return;
     }
@@ -1254,6 +1313,7 @@ void ProcessMonitor::clearProcesses() {
   m_filteredProcesses.clear();
   m_processModel.updateRows({});
   m_matchedProcessCount = 0;
+  m_resultPage = 0;
   m_prevCpuTicks.clear();
   m_prevTotalCpuTicks = 0;
   clearSelection();

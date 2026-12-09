@@ -2,6 +2,7 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import "../style" as Style
+import "../style/StatusText.js" as Status
 import QtQuick.Controls
 import QtQuick.Layouts
 import "../components"
@@ -14,6 +15,8 @@ Flickable {
     property bool showAdvancedInfo: true
     property real uiScale: 1.0
     property bool active: false
+    property bool showOtherRuntimes: false
+    property string currentView: "overview"
     property var aiRuntimeCenter: null
 
     property string handoffFeedback: ""
@@ -65,14 +68,14 @@ Flickable {
         case "compatibility_unknown": return page.theme.warning;
         case "dependencies_missing":
         case "permission_required":
-        case "hardware_unsupported":
         case "error": return page.theme.danger;
+        case "hardware_unsupported": return page.theme.cardStrong;
         default: return page.theme.cardStrong;
         }
     }
 
     function runtimeStatusTextColor(status) {
-        if (status === "not_detected" || !status)
+        if (status === "not_detected" || status === "hardware_unsupported" || !status)
             return page.theme.textMuted;
         return page.theme.onAccent;
     }
@@ -128,31 +131,34 @@ Flickable {
         y: Math.round(8 * page.uiScale)
         spacing: Math.round(Style.RoTokens.spaceLg * page.uiScale)
 
-        // Header & Actions
-        RowLayout {
+        PageHeader {
             Layout.fillWidth: true
-            spacing: Math.round(Style.RoTokens.spaceMd * page.uiScale)
+            theme: page.theme
+            uiScale: page.uiScale
+            title: qsTr("Local AI")
+            subtitle: page.aiRuntimeCenter?.overallSummary || ""
+        }
 
-            ColumnLayout {
-                Layout.fillWidth: true
-                spacing: 4
-
-                Label {
-                    text: qsTr("Local AI Hardware & Runtimes")
-                    font.pixelSize: Math.round(20 * page.uiScale)
-                    font.weight: Font.DemiBold
-                    color: page.theme.text
-                }
-
-                Label {
-                    text: (page.aiRuntimeCenter && page.aiRuntimeCenter.overallSummary)
-                          ? page.aiRuntimeCenter.overallSummary
-                          : qsTr("Read-only local AI hardware capability and runtime assessment.")
-                    color: page.theme.textSoft
-                    wrapMode: Text.Wrap
-                    Layout.fillWidth: true
-                }
+        ViewSelector {
+            Layout.fillWidth: true
+            theme: page.theme
+            uiScale: page.uiScale
+            currentView: page.currentView
+            views: [
+                {id: "overview", label: qsTr("Overview")},
+                {id: "runtimes", label: qsTr("Compute Runtimes")},
+                {id: "models", label: qsTr("Local Models")},
+                {id: "permissions", label: qsTr("Permissions and Diagnostics")}
+            ]
+            onActivated: id => {
+                page.currentView = id;
+                page.contentY = 0;
             }
+        }
+
+        Flow {
+            Layout.fillWidth: true
+            spacing: page.theme.tokens.spaceSm
 
             InfoBadge {
                 theme: page.theme
@@ -184,6 +190,7 @@ Flickable {
             Layout.fillWidth: true
             theme: page.theme
             title: qsTr("AI Hardware Capabilities")
+            visible: page.currentView === "overview"
             subtitle: qsTr("CPU instruction sets, system memory, and per-GPU memory (dedicated VRAM is never pooled across GPUs or conflated with shared system RAM).")
 
             GridLayout {
@@ -318,10 +325,19 @@ Flickable {
             Layout.fillWidth: true
             theme: page.theme
             title: qsTr("AI Compute Runtimes")
+            visible: page.currentView === "runtimes"
             subtitle: qsTr("Installation, hardware eligibility, user permissions, runtime verification, and Sentinel compatibility are tracked independently.")
 
+            DisclosureButton {
+                theme: page.theme
+                caption: qsTr("Runtimes without matching hardware")
+                visible: Array.from(page.aiRuntimeCenter?.runtimes ?? []).some(row => row.hardwareEligibility === "unsupported" || row.status === "hardware_unsupported")
+                onToggled: page.showOtherRuntimes = checked
+            }
+
             Repeater {
-                model: page.aiRuntimeCenter ? page.aiRuntimeCenter.runtimes : []
+                model: page.currentView === "runtimes" ? Array.from(page.aiRuntimeCenter?.runtimes ?? []).filter(
+                    row => page.showOtherRuntimes || (row.hardwareEligibility !== "unsupported" && row.status !== "hardware_unsupported")) : []
 
                 delegate: Rectangle {
                     id: rtCard
@@ -375,10 +391,10 @@ Flickable {
                             text: {
                                 const r = rtCard.modelData;
                                 let line = qsTr("Install: %1 • Hardware: %2 • Access: %3 • Runtime: %4")
-                                    .arg(r.installationState || "unknown")
-                                    .arg(r.hardwareEligibility || "unknown")
-                                    .arg(r.userAccessState || "unknown")
-                                    .arg(r.runtimeAvailability || "unknown");
+                                    .arg(Status.integration(r.installationState))
+                                    .arg(Status.integration(r.hardwareEligibility))
+                                    .arg(Status.integration(r.userAccessState))
+                                    .arg(Status.integration(r.runtimeAvailability));
                                 if (r.id === "cuda") {
                                     const api = r.driverApiVersion ? r.driverApiVersion : qsTr("none");
                                     const tk = r.toolkitInstalled ? (r.toolkitVersion || qsTr("installed")) : qsTr("not installed");
@@ -424,6 +440,7 @@ Flickable {
             Layout.fillWidth: true
             theme: page.theme
             title: qsTr("Sentinel Connection")
+            visible: page.currentView === "overview" || page.currentView === "permissions"
             subtitle: qsTr("Local Unix socket IPC status (protocol v1.1). Sentinel is never started automatically without your consent.")
 
             Label {
@@ -517,6 +534,7 @@ Flickable {
             Layout.fillWidth: true
             theme: page.theme
             title: qsTr("Local Models")
+            visible: page.currentView === "models"
             subtitle: qsTr("Models reported by Sentinel over verified local IPC. Model lifecycle and inference remain in Sentinel.")
 
             Label {
@@ -605,7 +623,7 @@ Flickable {
             theme: page.theme
             title: qsTr("Model Compatibility")
             subtitle: qsTr("Conservative memory fit estimates against single-GPU VRAM and available RAM. File size does not equal total working memory; VRAM is never pooled across GPUs.")
-            visible: page.aiRuntimeCenter !== null && (page.aiRuntimeCenter.modelCompatibilities || []).length > 0
+            visible: (page.currentView === "models") && page.aiRuntimeCenter !== null && (page.aiRuntimeCenter.modelCompatibilities || []).length > 0
 
             Repeater {
                 model: page.aiRuntimeCenter ? page.aiRuntimeCenter.modelCompatibilities : []
@@ -662,6 +680,7 @@ Flickable {
             Layout.fillWidth: true
             theme: page.theme
             title: qsTr("Active Runtime Status")
+            visible: page.currentView === "models"
             subtitle: qsTr("Live Sentinel daemon runtime activity and active model download progress.")
 
             DetailRow {
@@ -710,6 +729,7 @@ Flickable {
             Layout.fillWidth: true
             theme: page.theme
             title: qsTr("Permissions and Approvals")
+            visible: page.currentView === "permissions"
             subtitle: qsTr("Security boundaries enforced between ro-Control and Sentinel. Polkit remains authoritative for all privileged actions.")
 
             DetailRow {
@@ -748,7 +768,7 @@ Flickable {
             theme: page.theme
             title: qsTr("Required Packages")
             subtitle: qsTr("Verified distribution package suggestions only. Automatic installation is disabled; Ro-Store handoff requires explicit user confirmation.")
-            visible: page.aiRuntimeCenter !== null && (page.aiRuntimeCenter.recommendations || []).length > 0
+            visible: (page.currentView === "runtimes") && page.aiRuntimeCenter !== null && (page.aiRuntimeCenter.recommendations || []).length > 0
 
             Label {
                 visible: page.handoffFeedback.length > 0
@@ -821,6 +841,7 @@ Flickable {
             Layout.fillWidth: true
             theme: page.theme
             title: qsTr("Ecosystem Integration")
+            visible: page.currentView === "permissions"
             subtitle: qsTr("Versioned read-only hardware contract and upstream coordination status across Sentinel, Ro-Store, and Ro-Infrastructure.")
 
             DetailRow {
@@ -868,7 +889,7 @@ Flickable {
         id: confirmSentinelDialog
         modal: true
         title: qsTr("Confirm Sentinel Action")
-        width: Math.min(implicitWidth, page.width - 24)
+        width: Math.min(480 * page.uiScale, page.width - 24)
         standardButtons: Dialog.Ok | Dialog.Cancel
         anchors.centerIn: Overlay.overlay
 
@@ -906,7 +927,7 @@ Flickable {
         id: confirmHandoffDialog
         modal: true
         title: qsTr("Confirm Ro-Store Handoff")
-        width: Math.min(implicitWidth, page.width - 24)
+        width: Math.min(480 * page.uiScale, page.width - 24)
         standardButtons: Dialog.Ok | Dialog.Cancel
         anchors.centerIn: Overlay.overlay
 

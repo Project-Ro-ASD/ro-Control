@@ -4,10 +4,12 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import "../style" as Style
+import "../components" as Components
 
 Item {
     id: page
     required property var theme
+    property string currentView: "device"
     property bool darkMode: false
     property bool showAdvancedInfo: true
     property real uiScale: 1.0
@@ -191,15 +193,38 @@ Item {
     }
 
     ScrollView {
+        id: pageScroll
         anchors.fill: parent
         clip: true
         contentWidth: availableWidth
 
         ColumnLayout {
-            width: parent.width
+            width: pageScroll.availableWidth
             spacing: Math.round(Style.RoTokens.spaceMd * page.uiScale)
 
-            // 1. Header & Device Information Card
+            Components.PageHeader {
+                Layout.fillWidth: true
+                theme: page.theme
+                uiScale: page.uiScale
+                title: qsTr("Device Center")
+            }
+
+            Components.ViewSelector {
+                Layout.fillWidth: true
+                theme: page.theme
+                uiScale: page.uiScale
+                currentView: page.currentView
+                views: [
+                    {id: "device", label: qsTr("Device and controls")},
+                    {id: "capabilities", label: qsTr("Capabilities and tools")}
+                ]
+                onActivated: id => {
+                    page.currentView = id;
+                    pageScroll.contentItem.contentY = 0;
+                }
+            }
+
+            // Device identity and provider status
             Rectangle {
                 objectName: "vendorHeaderCard"
                 Layout.fillWidth: true
@@ -225,6 +250,8 @@ Item {
 
                             Label {
                                 objectName: "vendorPageTitle"
+                                Layout.fillWidth: true
+                                wrapMode: Text.Wrap
                                 text: page.displayValue(page.provider.displayName, qsTr("Vendor Device Center"))
                                 color: page.theme.text
                                 font.pixelSize: Math.round(18 * page.uiScale)
@@ -363,6 +390,7 @@ Item {
 
                 Rectangle {
                     objectName: "vendorPerformanceCard"
+                    visible: !page.active || page.currentView === "device"
                     Layout.fillWidth: true
                     radius: Math.round(Style.RoTokens.radiusMd * page.uiScale)
                     color: page.theme.cardStrong
@@ -434,6 +462,7 @@ Item {
 
                 Rectangle {
                     objectName: "vendorBatteryCard"
+                    visible: !page.active || page.currentView === "device"
                     Layout.fillWidth: true
                     radius: Math.round(Style.RoTokens.radiusMd * page.uiScale)
                     color: page.theme.cardStrong
@@ -523,6 +552,7 @@ Item {
 
                 Rectangle {
                     objectName: "vendorKeyboardCard"
+                    visible: !page.active || page.currentView === "device"
                     Layout.fillWidth: true
                     radius: Math.round(Style.RoTokens.radiusMd * page.uiScale)
                     color: page.theme.cardStrong
@@ -600,6 +630,7 @@ Item {
 
                 Rectangle {
                     objectName: "vendorCoolingCard"
+                    visible: !page.active || page.currentView === "device"
                     Layout.fillWidth: true
                     radius: Math.round(Style.RoTokens.radiusMd * page.uiScale)
                     color: page.theme.cardStrong
@@ -668,6 +699,7 @@ Item {
             // 4. Graphics Configuration Card
             Rectangle {
                 objectName: "vendorGraphicsCard"
+                    visible: !page.active || page.currentView === "device"
                 Layout.fillWidth: true
                 radius: Math.round(Style.RoTokens.radiusMd * page.uiScale)
                 color: page.theme.cardStrong
@@ -731,6 +763,7 @@ Item {
             // 5. Hardware Capabilities Card
             Rectangle {
                 objectName: "vendorCapabilitiesCard"
+                    visible: !page.active || page.currentView === "capabilities"
                 Layout.fillWidth: true
                 radius: Math.round(Style.RoTokens.radiusMd * page.uiScale)
                 color: page.theme.cardStrong
@@ -812,6 +845,7 @@ Item {
             // 6. Community Tools Card
             Rectangle {
                 objectName: "vendorToolsCard"
+                    visible: !page.active || page.currentView === "capabilities"
                 Layout.fillWidth: true
                 radius: Math.round(Style.RoTokens.radiusMd * page.uiScale)
                 color: page.theme.cardStrong
@@ -933,6 +967,7 @@ Item {
             // 7. Package & RO-Store Recommendations Card
             Rectangle {
                 objectName: "vendorPackagesCard"
+                visible: !page.active || page.currentView === "capabilities"
                 Layout.fillWidth: true
                 radius: Math.round(Style.RoTokens.radiusMd * page.uiScale)
                 color: page.theme.cardStrong

@@ -55,17 +55,27 @@ ApplicationWindow {
     property string requestedPageId: "overview"
     readonly property string activePageId: isPageAvailable(requestedPageId) ? requestedPageId : "overview"
     readonly property string visiblePageId: visible && visibility !== Window.Minimized ? activePageId : ""
+    readonly property string monitorView: resourcesPage.item?.currentView ?? "processes"
+    readonly property string telemetryView: liveMonitor.item?.currentView ?? "cpu"
+    readonly property string verifiedPowerProfile: {
+        const snapshot = deviceManagement?.power;
+        const profile = snapshot?.activeProfile;
+        if (profile)
+            return profile;
+        return powerController?.serviceAvailable !== false && powerController?.systemPowerProfileSupported
+            ? powerController.systemPowerProfile : "";
+    }
     readonly property var navigationGroups: [
         {id: "general", title: qsTr("General"), pages: [
             {id: "overview", title: qsTr("Overview"), icon: "view-dashboard"},
             {id: "hardware", title: qsTr("Hardware"), icon: "computer"},
-            {id: "monitor", title: qsTr("System Monitor"), icon: "utilities-system-monitor"},
-            {id: "telemetry", title: qsTr("Live Telemetry"), icon: "cpu"}
+            {id: "monitor", title: qsTr("System Monitor"), icon: "view-processes"},
+            {id: "telemetry", title: qsTr("Live Telemetry"), icon: "office-chart-line"}
         ]},
         {id: "devices", title: qsTr("Device Management"), pages: [
             {id: "drivers", title: qsTr("Drivers"), icon: "system-software-update"},
             {id: "cooling", title: qsTr("Cooling"), icon: "weather-windy"},
-            {id: "power", title: qsTr("Power"), icon: "battery"},
+            {id: "power", title: qsTr("Power"), icon: "system-shutdown"},
             {id: "oem", title: qsTr("Device Center"), icon: "preferences-system"}
         ]},
         {id: "intelligence", title: qsTr("Intelligence"), pages: [
@@ -157,12 +167,13 @@ ApplicationWindow {
     Components.TelemetryBuffer {
         id: sharedHistory
         objectName: "sharedTelemetryHistory"
-        active: root.visiblePageId === "overview" || root.visiblePageId === "telemetry"
+        active: ["overview", "telemetry", "cooling"].includes(root.visiblePageId)
         cpuMonitor: root.cpuMonitor
         gpuMonitor: root.gpuMonitor
         // The lightweight overview uses the core sample. The monitoring page
         // can read any inventoried GPU without changing the control target.
-        gpuIdentity: root.activePageId === "telemetry" ? liveMonitor.effectiveGpuId : ""
+        gpuIdentity: root.visiblePageId === "telemetry" && root.telemetryView === "gpu"
+            ? liveMonitor.item?.effectiveGpuId ?? "" : ""
         ramMonitor: root.ramMonitor
         diskMonitor: root.diskMonitor
         networkMonitor: root.networkMonitor
@@ -188,9 +199,6 @@ ApplicationWindow {
             hasVendorPage: root.hasVendorPage
             vendorTitle: root.oemCenter?.vendorTabTitle ?? ""
             currentPageId: root.activePageId
-            serviceConnected: root.controlClient?.serviceAvailable === true
-            serviceLabel: root.activePageId === "overview" ? "" : serviceConnected
-                ? qsTr("Control service connected") : qsTr("Control service unavailable")
             onPageRequested: pageId => root.navigate(pageId)
             onToggled: {
                 if (root.uiPreferences)
@@ -198,6 +206,14 @@ ApplicationWindow {
                 else
                     root.localCompactSidebar = !root.localCompactSidebar;
             }
+        }
+
+        component RetainedPage: Loader {
+            required property string pageKey
+            property bool visited: false
+            readonly property bool current: pageStack.pageKey === pageKey
+            active: current || visited
+            onLoaded: visited = true
         }
 
         StackLayout {
@@ -235,8 +251,17 @@ ApplicationWindow {
                 serviceManager: root.serviceManager
                 systemInfo: root.systemInfo
                 ecosystemCenter: root.ecosystemCenter
-                onOpenMonitorRequested: root.navigate("telemetry")
-                onOpenResourcesRequested: root.navigate("monitor")
+                verifiedPowerProfile: root.verifiedPowerProfile
+                onOpenMonitorRequested: view => {
+                    root.navigate("telemetry");
+                    if (liveMonitor.item)
+                        liveMonitor.item.currentView = view || "cpu";
+                }
+                onOpenResourcesRequested: view => {
+                    root.navigate("monitor");
+                    if (resourcesPage.item)
+                        resourcesPage.item.currentView = view || "processes";
+                }
                 onOpenServicesRequested: (statusFilter) => {
                     if (root.serviceManager)
                         root.serviceManager.openWithFilter("", statusFilter);
@@ -248,141 +273,174 @@ ApplicationWindow {
                 onOpenDriversRequested: root.navigate("drivers")
             }
 
-            Pages.DriverPage {
-                property string pageKey: "drivers"
-                theme: colors
-                darkMode: root.darkMode
-                showAdvancedInfo: root.showAdvancedInfo
-                uiScale: root.uiScale
-                nvidiaDetector: root.nvidiaDetector
-                nvidiaInstaller: root.nvidiaInstaller
-                nvidiaUpdater: root.nvidiaUpdater
-                driverCenter: root.driverCenter
-                ecosystemCenter: root.ecosystemCenter
-                systemInfo: root.systemInfo
+            RetainedPage {
+                pageKey: "drivers"
+                sourceComponent: Pages.DriverPage {
+                    theme: colors
+                    darkMode: root.darkMode
+                    showAdvancedInfo: root.showAdvancedInfo
+                    uiScale: root.uiScale
+                    nvidiaDetector: root.nvidiaDetector
+                    nvidiaInstaller: root.nvidiaInstaller
+                    nvidiaUpdater: root.nvidiaUpdater
+                    driverCenter: root.driverCenter
+                    ecosystemCenter: root.ecosystemCenter
+                    systemInfo: root.systemInfo
+                }
             }
 
-            Pages.MonitorPage {
+            RetainedPage {
                 id: liveMonitor
-                property string pageKey: "telemetry"
-                sharedHistory: sharedHistory
-                theme: colors
-                darkMode: root.darkMode
-                showAdvancedInfo: root.showAdvancedInfo
-                uiScale: root.uiScale
-                systemInfo: root.systemInfo
-                cpuMonitor: root.cpuMonitor
-                gpuMonitor: root.gpuMonitor
-                ramMonitor: root.ramMonitor
-                fanController: root.fanController
-                powerController: root.powerController
-                healthGuard: root.healthGuard
-                uiPreferences: root.uiPreferences
-                windowVisible: root.visible && root.visibility !== Window.Minimized
-                diskMonitor: root.diskMonitor
-                networkMonitor: root.networkMonitor
-                nvidiaDetector: root.nvidiaDetector
-            }
-
-            Pages.FanPage {
-                property string pageKey: "cooling"
-                theme: colors
-                darkMode: root.darkMode
-                showAdvancedInfo: root.showAdvancedInfo
-                uiScale: root.uiScale
-                systemInfo: root.systemInfo
-                cpuMonitor: root.cpuMonitor
-                gpuMonitor: root.gpuMonitor
-                fanController: root.fanController
-            }
-
-            Pages.SystemPage {
-                property string pageKey: "system"
-                section: root.activePageId
-                windowVisible: root.visiblePageId === "power"
-                onOpenPowerRequested: root.navigate("power")
-                theme: colors
-                darkMode: root.darkMode
-                showAdvancedInfo: root.showAdvancedInfo
-                uiScale: root.uiScale
-                deviceManagement: root.deviceManagement
-                driverCenter: root.driverCenter
-                ecosystemCenter: root.ecosystemCenter
-                systemInfo: root.systemInfo
-                cpuMonitor: root.cpuMonitor
-                gpuMonitor: root.gpuMonitor
-                ramMonitor: root.ramMonitor
-                nvidiaDetector: root.nvidiaDetector
-                powerController: root.powerController
-            }
-
-            Pages.SystemMonitorPage {
-                property string pageKey: "monitor"
-                theme: colors
-                darkMode: root.darkMode
-                showAdvancedInfo: root.showAdvancedInfo
-                uiScale: root.uiScale
-                processMonitor: root.processMonitor
-                diskMonitor: root.diskMonitor
-                deviceManagement: root.deviceManagement
-                networkMonitor: root.networkMonitor
-                uiPreferences: root.uiPreferences
-                onOpenServiceRequested: (serviceId) => {
-                    if (root.serviceManager)
-                        root.serviceManager.openService(serviceId);
-                    root.navigate("services");
+                pageKey: "telemetry"
+                sourceComponent: Pages.MonitorPage {
+                    sharedHistory: sharedHistory
+                    theme: colors
+                    darkMode: root.darkMode
+                    showAdvancedInfo: root.showAdvancedInfo
+                    uiScale: root.uiScale
+                    systemInfo: root.systemInfo
+                    cpuMonitor: root.cpuMonitor
+                    gpuMonitor: root.gpuMonitor
+                    ramMonitor: root.ramMonitor
+                    fanController: root.fanController
+                    powerController: root.powerController
+                    healthGuard: root.healthGuard
+                    uiPreferences: root.uiPreferences
+                    windowVisible: root.visible && root.visibility !== Window.Minimized
+                    diskMonitor: root.diskMonitor
+                    networkMonitor: root.networkMonitor
+                    nvidiaDetector: root.nvidiaDetector
                 }
             }
 
-            Pages.ServicesPage {
-                property string pageKey: "services"
-                objectName: "servicesPage"
-                theme: colors
-                darkMode: root.darkMode
-                showAdvancedInfo: root.showAdvancedInfo
-                uiScale: root.uiScale
-                serviceManager: root.serviceManager
-                onOpenLogsRequested: (serviceId) => {
-                    if (root.logManager)
-                        root.logManager.openForService(serviceId);
-                    root.navigate("logs");
+            RetainedPage {
+                pageKey: "cooling"
+                sourceComponent: Pages.FanPage {
+                    history: sharedHistory
+                    windowVisible: root.visiblePageId === "cooling"
+                    theme: colors
+                    darkMode: root.darkMode
+                    showAdvancedInfo: root.showAdvancedInfo
+                    uiScale: root.uiScale
+                    systemInfo: root.systemInfo
+                    cpuMonitor: root.cpuMonitor
+                    gpuMonitor: root.gpuMonitor
+                    fanController: root.fanController
                 }
             }
 
-            Pages.LogsPage {
-                property string pageKey: "logs"
-                theme: colors
-                darkMode: root.darkMode
-                showAdvancedInfo: root.showAdvancedInfo
-                uiScale: root.uiScale
-                logManager: root.logManager
-                serviceManager: root.serviceManager
-                systemInfo: root.systemInfo
-                onBackToServicesRequested: root.navigate("services")
+            RetainedPage {
+                pageKey: "system"
+                sourceComponent: Pages.SystemPage {
+                    section: root.activePageId
+                    verifiedPowerProfile: root.verifiedPowerProfile
+                    controlClient: root.controlClient
+                    serviceManager: root.serviceManager
+                    aiRuntimeCenter: root.aiRuntimeCenter
+                    oemCenter: root.oemCenter
+                    onOpenAiRequested: root.navigate("local-ai")
+                    onOpenOemRequested: root.navigate("oem")
+                    windowVisible: root.visiblePageId === "power"
+                    onOpenPowerRequested: root.navigate("power")
+                    theme: colors
+                    darkMode: root.darkMode
+                    showAdvancedInfo: root.showAdvancedInfo
+                    uiScale: root.uiScale
+                    deviceManagement: root.deviceManagement
+                    driverCenter: root.driverCenter
+                    ecosystemCenter: root.ecosystemCenter
+                    systemInfo: root.systemInfo
+                    cpuMonitor: root.cpuMonitor
+                    gpuMonitor: root.gpuMonitor
+                    ramMonitor: root.ramMonitor
+                    nvidiaDetector: root.nvidiaDetector
+                    powerController: root.powerController
+                }
             }
 
-            Pages.AiRuntimePage {
-                property string pageKey: "local-ai"
-                objectName: "aiRuntimePage"
-                theme: colors
-                darkMode: root.darkMode
-                showAdvancedInfo: root.showAdvancedInfo
-                uiScale: root.uiScale
-                active: root.visiblePageId === "local-ai"
-                aiRuntimeCenter: root.aiRuntimeCenter
+            RetainedPage {
+                id: resourcesPage
+                pageKey: "monitor"
+                sourceComponent: Pages.SystemMonitorPage {
+                    theme: colors
+                    darkMode: root.darkMode
+                    showAdvancedInfo: root.showAdvancedInfo
+                    uiScale: root.uiScale
+                    processMonitor: root.processMonitor
+                    windowVisible: root.visiblePageId === "monitor"
+                    onOpenLogsRequested: serviceId => {
+                        root.logManager?.openForService(serviceId);
+                        root.navigate("logs");
+                    }
+                    diskMonitor: root.diskMonitor
+                    deviceManagement: root.deviceManagement
+                    networkMonitor: root.networkMonitor
+                    uiPreferences: root.uiPreferences
+                    onOpenServiceRequested: (serviceId) => {
+                        if (root.serviceManager)
+                            root.serviceManager.openService(serviceId);
+                        root.navigate("services");
+                    }
+                }
             }
 
-            Pages.VendorDevicePage {
-                property string pageKey: "oem"
-                objectName: "vendorDevicePage"
-                theme: colors
-                darkMode: root.darkMode
-                showAdvancedInfo: root.showAdvancedInfo
-                uiScale: root.uiScale
-                active: root.visiblePageId === "oem"
-                oemCenter: root.oemCenter
-                deviceManagement: root.deviceManagement
-                systemInfo: root.systemInfo
+            RetainedPage {
+                pageKey: "services"
+                sourceComponent: Pages.ServicesPage {
+                    objectName: "servicesPage"
+                    theme: colors
+                    darkMode: root.darkMode
+                    showAdvancedInfo: root.showAdvancedInfo
+                    uiScale: root.uiScale
+                    serviceManager: root.serviceManager
+                    onOpenLogsRequested: (serviceId) => {
+                        if (root.logManager)
+                            root.logManager.openForService(serviceId);
+                        root.navigate("logs");
+                    }
+                }
+            }
+
+            RetainedPage {
+                pageKey: "logs"
+                sourceComponent: Pages.LogsPage {
+                    theme: colors
+                    darkMode: root.darkMode
+                    showAdvancedInfo: root.showAdvancedInfo
+                    uiScale: root.uiScale
+                    logManager: root.logManager
+                    serviceManager: root.serviceManager
+                    systemInfo: root.systemInfo
+                    onBackToServicesRequested: root.navigate("services")
+                }
+            }
+
+            RetainedPage {
+                pageKey: "local-ai"
+                sourceComponent: Pages.AiRuntimePage {
+                    objectName: "aiRuntimePage"
+                    theme: colors
+                    darkMode: root.darkMode
+                    showAdvancedInfo: root.showAdvancedInfo
+                    uiScale: root.uiScale
+                    active: root.visiblePageId === "local-ai"
+                    aiRuntimeCenter: root.aiRuntimeCenter
+                }
+            }
+
+            RetainedPage {
+                pageKey: "oem"
+                sourceComponent: Pages.VendorDevicePage {
+                    objectName: "vendorDevicePage"
+                    theme: colors
+                    darkMode: root.darkMode
+                    showAdvancedInfo: root.showAdvancedInfo
+                    uiScale: root.uiScale
+                    active: root.visiblePageId === "oem"
+                    oemCenter: root.oemCenter
+                    deviceManagement: root.deviceManagement
+                    systemInfo: root.systemInfo
+                }
             }
 
             Pages.SettingsPage {

@@ -18,3 +18,7 @@ TelemetryBuffer 1.0 TelemetryBuffer.qml
 NavigationItem 1.0 NavigationItem.qml
 NavIcon 1.0 NavIcon.qml
 ThemedComboBox 1.0 ThemedComboBox.qml
+ViewSelector 1.0 ViewSelector.qml
+InfoRow 1.0 InfoRow.qml
+EmptyState 1.0 EmptyState.qml
+DisclosureButton 1.0 DisclosureButton.qml

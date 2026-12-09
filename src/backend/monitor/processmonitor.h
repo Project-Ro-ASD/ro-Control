@@ -35,6 +35,9 @@ class ProcessMonitor : public QObject {
   Q_PROPERTY(QString userFilter READ userFilter WRITE setUserFilter NOTIFY
                  userFilterChanged)
   Q_PROPERTY(bool running READ running NOTIFY runningChanged)
+  Q_PROPERTY(bool scanCompleted READ scanCompleted NOTIFY processesChanged)
+  Q_PROPERTY(int resultPage READ resultPage WRITE setResultPage NOTIFY
+                 filteredProcessesChanged)
   Q_PROPERTY(bool available READ available NOTIFY availableChanged)
   Q_PROPERTY(int processCount READ processCount NOTIFY processesChanged)
   Q_PROPERTY(
@@ -85,6 +88,9 @@ public:
     SortByCpu = 0,
     SortByMemory = 1,
     SortByPid = 2,
+    SortByName = 3,
+    SortByUser = 4,
+    SortByState = 5,
   };
   Q_ENUM(SortMode)
 
@@ -100,6 +106,9 @@ public:
 
   struct ProcessInfo {
     int pid = 0;
+    bool kernelThread = false;
+    bool realProc = false;
+    uint ownerId = 0;
     int ppid = 0;
     QString name;
     QString user;
@@ -163,6 +172,9 @@ public:
   Q_INVOKABLE void setSearchText(const QString &text);
   Q_INVOKABLE void setSortMode(int mode);
   Q_INVOKABLE void setListLimit(int limit);
+  bool scanCompleted() const { return m_scanCompleted; }
+  int resultPage() const { return m_resultPage; }
+  void setResultPage(int page);
 
   Q_INVOKABLE void selectProcess(int pid, qint64 startTimeTicks);
   Q_INVOKABLE void clearSelection();
@@ -232,6 +244,7 @@ private:
                                         const QString &procRoot);
   static qint64 readTotalCpuTicks();
   static int onlineCpuCount();
+  QVariantMap selectedProcessToMap(const ProcessInfo &info) const;
   QVariantMap processToMap(const ProcessInfo &info) const;
   QVariantList topProcesses(bool byMemory, int limit) const;
   void rebuildFilteredProcesses();
@@ -271,6 +284,8 @@ private:
   QString m_searchText;
   int m_sortMode = SortByCpu;
   int m_listLimit = 50;
+  int m_resultPage = 0;
+  bool m_scanCompleted = false;
   QVariantList m_filteredProcesses;
   int m_matchedProcessCount = 0;
 

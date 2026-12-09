@@ -22,7 +22,7 @@ Button {
     font.weight: selected ? Font.DemiBold : Font.Normal
     Accessible.name: title
     Accessible.selected: selected
-    ToolTip.visible: hovered && compact
+    ToolTip.visible: compact && enabled && (hovered || visualFocus)
     ToolTip.text: title
     ToolTip.delay: 500
 
@@ -31,6 +31,7 @@ Button {
 
         NavIcon {
             Layout.alignment: Qt.AlignHCenter | Qt.AlignVCenter
+            visible: entry.iconName.length > 0
             name: entry.iconName
             tint: entry.selected ? entry.theme.accentA : entry.theme.textMuted
             size: entry.symbolSize

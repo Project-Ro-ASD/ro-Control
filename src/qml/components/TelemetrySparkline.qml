@@ -37,8 +37,15 @@ Canvas {
 
     function schedulePaint() {
         if (active && visible)
+            Qt.callLater(paintIfVisible);
+    }
+
+    function paintIfVisible() {
+        if (active && visible && (points.length || values.length || paintedSamples))
             requestPaint();
     }
+
+    property bool paintedSamples: false
 
     function inspectAt(x) {
         const desired = endTime - windowMs + windowMs * x / Math.max(1, width);
@@ -85,6 +92,7 @@ Canvas {
     onPaint: {
         if (!active || !visible)
             return;
+        paintedSamples = points.length > 0 || values.length > 0;
         const ctx = getContext("2d");
         ctx.reset();
         ctx.clearRect(0, 0, width, height);

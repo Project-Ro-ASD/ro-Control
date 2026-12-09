@@ -85,7 +85,7 @@ UiPreferencesManager::UiPreferencesManager(QObject *parent) : QObject(parent) {
     m_chartWindowSeconds = window;
   m_chartMetricMask = settings.value("ui/chartMetricMask", 31).toInt() & 2047;
   m_processSortMode =
-      qBound(0, settings.value("ui/processSortMode", 0).toInt(), 2);
+      qBound(0, settings.value("ui/processSortMode", 0).toInt(), 5);
   m_processUserFilter =
       settings.value("ui/processUserFilter").toString().left(128).trimmed();
 }
@@ -208,7 +208,7 @@ void UiPreferencesManager::setChartMetricMask(int value) {
 }
 
 void UiPreferencesManager::setProcessSortMode(int value) {
-  if ((value < 0 || value > 2) || m_processSortMode == value)
+  if ((value < 0 || value > 5) || m_processSortMode == value)
     return;
   m_processSortMode = value;
   persistValue(QStringLiteral("ui/processSortMode"), m_processSortMode);

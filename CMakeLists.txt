@@ -260,6 +260,9 @@ set(RO_CONTROL_NAVIGATION_ICONS
     src/qml/assets/navigation/video-display.svg
     src/qml/assets/navigation/view-dashboard.svg
     src/qml/assets/navigation/weather-windy.svg
+    src/qml/assets/navigation/system-shutdown.svg
+    src/qml/assets/navigation/office-chart-line.svg
+    src/qml/assets/navigation/view-processes.svg
 )
 qt_add_qml_module(ro-control
     URI "rocontrol"
@@ -284,6 +287,10 @@ qt_add_qml_module(ro-control
         src/qml/pages/AiRuntimePage.qml
         src/qml/pages/VendorDevicePage.qml
         src/qml/components/PageHeader.qml
+        src/qml/components/DisclosureButton.qml
+        src/qml/components/EmptyState.qml
+        src/qml/components/InfoRow.qml
+        src/qml/components/ViewSelector.qml
         src/qml/components/SurfaceCard.qml
         src/qml/components/MetricCard.qml
         src/qml/components/StatusIndicator.qml

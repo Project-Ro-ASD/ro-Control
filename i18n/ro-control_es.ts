@@ -941,6 +941,38 @@ Los módulos akmod de terceros requieren firma MOK.</translation>
         <source>Deep Clean</source>
         <translation>Limpieza profunda</translation>
     </message>
+    <message>
+        <source>Detecting graphics devices…</source>
+        <translation>Detectando dispositivos gráficos…</translation>
+    </message>
+    <message>
+        <source>Drivers</source>
+        <translation>Controladores</translation>
+    </message>
+    <message>
+        <source>Graphics devices</source>
+        <translation>Dispositivos gráficos</translation>
+    </message>
+    <message>
+        <source>Kernel and repository details</source>
+        <translation>Detalles del kernel y repositorios</translation>
+    </message>
+    <message>
+        <source>NVIDIA driver diagnostics</source>
+        <translation>Diagnóstico del controlador NVIDIA</translation>
+    </message>
+    <message>
+        <source>No graphics driver provider has reported a device.</source>
+        <translation>Ningún proveedor de controladores gráficos ha informado de un dispositivo.</translation>
+    </message>
+    <message>
+        <source>Package update available</source>
+        <translation>Actualización del paquete disponible</translation>
+    </message>
+    <message>
+        <source>Up to date</source>
+        <translation>Al día</translation>
+    </message>
 </context>
 <context>
     <name>FanController</name>
@@ -1320,6 +1352,82 @@ Los módulos akmod de terceros requieren firma MOK.</translation>
         <location line="+403"/>
         <source>Battery Profile Sync</source>
         <translation>Sincronización de perfil de batería</translation>
+    </message>
+    <message>
+        <source>%1 °C</source>
+        <translation>%1 °C</translation>
+    </message>
+    <message>
+        <source>Acoustic priority</source>
+        <translation>Prioridad acústica</translation>
+    </message>
+    <message>
+        <source>Active profile: %1</source>
+        <translation>Perfil activo: %1</translation>
+    </message>
+    <message>
+        <source>CPU</source>
+        <translation>CPU</translation>
+    </message>
+    <message>
+        <source>CPU temperature</source>
+        <translation>Temperatura de CPU</translation>
+    </message>
+    <message>
+        <source>Cooling Channels</source>
+        <translation>Canales de refrigeración</translation>
+    </message>
+    <message>
+        <source>Cooling and Thermals</source>
+        <translation>Refrigeración y temperaturas</translation>
+    </message>
+    <message>
+        <source>Fan control target</source>
+        <translation>Objetivo de control del ventilador</translation>
+    </message>
+    <message>
+        <source>GPU</source>
+        <translation>GPU</translation>
+    </message>
+    <message>
+        <source>GPU temperature</source>
+        <translation>Temperatura de GPU</translation>
+    </message>
+    <message>
+        <source>No supported fan channels were detected.</source>
+        <translation>No se detectaron canales de ventilación compatibles.</translation>
+    </message>
+    <message>
+        <source>No valid temperature sample</source>
+        <translation>Sin muestra válida de temperatura</translation>
+    </message>
+    <message>
+        <source>No verified control target</source>
+        <translation>Sin objetivo de control verificado</translation>
+    </message>
+    <message>
+        <source>Profile not verified</source>
+        <translation>Perfil sin verificar</translation>
+    </message>
+    <message>
+        <source>Temperature history</source>
+        <translation>Historial de temperatura</translation>
+    </message>
+    <message>
+        <source>The ro-Control system service is unavailable.</source>
+        <translation>El servicio de sistema de ro-Control no está disponible.</translation>
+    </message>
+    <message>
+        <source>Thermal history</source>
+        <translation>Historial térmico</translation>
+    </message>
+    <message>
+        <source>Thermal monitoring</source>
+        <translation>Monitorización térmica</translation>
+    </message>
+    <message>
+        <source>Waiting for a valid fan controller sample.</source>
+        <translation>Esperando una muestra válida del controlador del ventilador.</translation>
     </message>
 </context>
 <context>
@@ -1819,6 +1927,18 @@ Los módulos akmod de terceros requieren firma MOK.</translation>
         <location line="+47"/>
         <source>Apply &amp; Save Settings</source>
         <translation>Aplicar y guardar configuración</translation>
+    </message>
+    <message>
+        <source>Acoustic priority requests lower fan duty. The achievable speed depends on hardware and thermal limits.</source>
+        <translation>La prioridad acústica solicita un ciclo de trabajo menor. La velocidad alcanzable depende del hardware y los límites térmicos.</translation>
+    </message>
+    <message>
+        <source>Fan stopped</source>
+        <translation>Ventilador detenido</translation>
+    </message>
+    <message>
+        <source>No sample</source>
+        <translation>Sin muestra</translation>
     </message>
 </context>
 <context>
@@ -2689,6 +2809,174 @@ Objetivo de control de GPU: %3</translation>
     <message>
         <source>External power disconnected</source>
         <translation>Alimentación externa desconectada</translation>
+    </message>
+    <message>
+        <source>Additional metric histories</source>
+        <translation>Historiales adicionales</translation>
+    </message>
+    <message>
+        <source>All network interfaces</source>
+        <translation>Todas las interfaces de red</translation>
+    </message>
+    <message>
+        <source>Available RAM</source>
+        <translation>RAM disponible</translation>
+    </message>
+    <message>
+        <source>Buffers</source>
+        <translation>Búferes</translation>
+    </message>
+    <message>
+        <source>CPU package power</source>
+        <translation>Potencia del paquete de CPU</translation>
+    </message>
+    <message>
+        <source>CPU usage</source>
+        <translation>Uso de CPU</translation>
+    </message>
+    <message>
+        <source>Cache</source>
+        <translation>Caché</translation>
+    </message>
+    <message>
+        <source>Clock frequency</source>
+        <translation>Frecuencia de reloj</translation>
+    </message>
+    <message>
+        <source>Current measurements</source>
+        <translation>Mediciones actuales</translation>
+    </message>
+    <message>
+        <source>Disk activity</source>
+        <translation>Actividad del disco</translation>
+    </message>
+    <message>
+        <source>Enabled</source>
+        <translation>Activado</translation>
+    </message>
+    <message>
+        <source>Inactive or unavailable</source>
+        <translation>Inactivo o no disponible</translation>
+    </message>
+    <message>
+        <source>Live Telemetry</source>
+        <translation>Telemetría en directo</translation>
+    </message>
+    <message>
+        <source>Load average (1 / 5 / 15 min)</source>
+        <translation>Carga media (1 / 5 / 15 min)</translation>
+    </message>
+    <message>
+        <source>Memory pressure (10 s)</source>
+        <translation>Presión de memoria (10 s)</translation>
+    </message>
+    <message>
+        <source>MiB/s</source>
+        <translation>MiB/s</translation>
+    </message>
+    <message>
+        <source>Network</source>
+        <translation>Red</translation>
+    </message>
+    <message>
+        <source>Network interface to monitor</source>
+        <translation>Interfaz de red que se va a monitorizar</translation>
+    </message>
+    <message>
+        <source>Network interfaces</source>
+        <translation>Interfaces de red</translation>
+    </message>
+    <message>
+        <source>No network interface telemetry is available.</source>
+        <translation>No hay telemetría de interfaces de red disponible.</translation>
+    </message>
+    <message>
+        <source>No physical disk telemetry is available.</source>
+        <translation>No hay telemetría de discos físicos disponible.</translation>
+    </message>
+    <message>
+        <source>Peak physical disk activity</source>
+        <translation>Actividad máxima de discos físicos</translation>
+    </message>
+    <message>
+        <source>Physical device details</source>
+        <translation>Detalles del dispositivo físico</translation>
+    </message>
+    <message>
+        <source>RX errors: %1 · TX errors: %2</source>
+        <translation>Errores RX: %1 · errores TX: %2</translation>
+    </message>
+    <message>
+        <source>Read IOPS</source>
+        <translation>IOPS de lectura</translation>
+    </message>
+    <message>
+        <source>Read latency</source>
+        <translation>Latencia de lectura</translation>
+    </message>
+    <message>
+        <source>Read speed</source>
+        <translation>Velocidad de lectura</translation>
+    </message>
+    <message>
+        <source>Receive (RX)</source>
+        <translation>Recepción (RX)</translation>
+    </message>
+    <message>
+        <source>Storage</source>
+        <translation>Almacenamiento</translation>
+    </message>
+    <message>
+        <source>Storage device</source>
+        <translation>Dispositivo de almacenamiento</translation>
+    </message>
+    <message>
+        <source>Swap used / total</source>
+        <translation>Intercambio usado / total</translation>
+    </message>
+    <message>
+        <source>Temperature</source>
+        <translation>Temperatura</translation>
+    </message>
+    <message>
+        <source>Transmit (TX)</source>
+        <translation>Transmisión (TX)</translation>
+    </message>
+    <message>
+        <source>Usage</source>
+        <translation>Uso</translation>
+    </message>
+    <message>
+        <source>Used RAM</source>
+        <translation>RAM utilizada</translation>
+    </message>
+    <message>
+        <source>Write IOPS</source>
+        <translation>IOPS de escritura</translation>
+    </message>
+    <message>
+        <source>Write latency</source>
+        <translation>Latencia de escritura</translation>
+    </message>
+    <message>
+        <source>Write speed</source>
+        <translation>Velocidad de escritura</translation>
+    </message>
+    <message>
+        <source>ZRAM allocated</source>
+        <translation>ZRAM asignada</translation>
+    </message>
+    <message>
+        <source>ZRAM compression ratio</source>
+        <translation>Relación de compresión de ZRAM</translation>
+    </message>
+    <message>
+        <source>ZRAM physical memory</source>
+        <translation>Memoria física de ZRAM</translation>
+    </message>
+    <message>
+        <source>zswap</source>
+        <translation>zswap</translation>
     </message>
 </context>
 <context>
@@ -3579,6 +3867,62 @@ Elija Aceptar para continuar con la instalación de código cerrado o Rechazar p
         <source>Change priority</source>
         <translation>Cambiar prioridad</translation>
     </message>
+    <message>
+        <source>%1, PID %2, %3, user %4, CPU %5, memory %6</source>
+        <translation>%1, PID %2, %3, usuario %4, CPU %5, memoria %6</translation>
+    </message>
+    <message>
+        <source>Current sort column</source>
+        <translation>Columna de orden actual</translation>
+    </message>
+    <message>
+        <source>Next page</source>
+        <translation>Página siguiente</translation>
+    </message>
+    <message>
+        <source>Open service logs</source>
+        <translation>Abrir registros del servicio</translation>
+    </message>
+    <message>
+        <source>Previous page</source>
+        <translation>Página anterior</translation>
+    </message>
+    <message>
+        <source>Process</source>
+        <translation>Proceso</translation>
+    </message>
+    <message>
+        <source>Show network addresses</source>
+        <translation>Mostrar direcciones de red</translation>
+    </message>
+    <message>
+        <source>Showing %1–%2 of %3 matches · %4 scanned · %5 per page</source>
+        <translation>%1–%2 de %3 coincidencias · %4 analizados · %5 por página</translation>
+    </message>
+    <message>
+        <source>Sort by this column</source>
+        <translation>Ordenar por esta columna</translation>
+    </message>
+    <message>
+        <source>State</source>
+        <translation>Estado</translation>
+    </message>
+    <message>
+        <source>Storage</source>
+        <translation>Almacenamiento</translation>
+    </message>
+    <message>
+        <source>System Monitor</source>
+        <translation>Monitor del sistema</translation>
+    </message>
+    <message>
+        <source>Waiting for the first process scan…</source>
+        <translation>Esperando el primer análisis de procesos…</translation>
+    </message>
+    <message>
+        <source>The completed scan returned no process records.</source>
+        <translation>El análisis completado no devolvió registros de procesos.</translation>
+    </message>
 </context>
 <context>
     <name>SystemPage</name>
@@ -3971,6 +4315,202 @@ Elija Aceptar para continuar con la instalación de código cerrado o Rechazar p
         <source>Ecosystem information is unavailable.</source>
         <translation>La información del ecosistema no está disponible.</translation>
     </message>
+    <message>
+        <source>%1 GiB</source>
+        <translation>%1 GiB</translation>
+    </message>
+    <message>
+        <source>%1 W</source>
+        <translation>%1 W</translation>
+    </message>
+    <message>
+        <source>%1 Wh</source>
+        <translation>%1 Wh</translation>
+    </message>
+    <message>
+        <source>%1 h %2 min</source>
+        <translation>%1 h %2 min</translation>
+    </message>
+    <message>
+        <source>Active profile</source>
+        <translation>Perfil activo</translation>
+    </message>
+    <message>
+        <source>Battery information is unavailable.</source>
+        <translation>La información de la batería no está disponible.</translation>
+    </message>
+    <message>
+        <source>Battery monitoring</source>
+        <translation>Monitorización de la batería</translation>
+    </message>
+    <message>
+        <source>Battery power</source>
+        <translation>Potencia de la batería</translation>
+    </message>
+    <message>
+        <source>Battery state</source>
+        <translation>Estado de la batería</translation>
+    </message>
+    <message>
+        <source>CPU</source>
+        <translation>CPU</translation>
+    </message>
+    <message>
+        <source>Capacity health</source>
+        <translation>Salud de la capacidad</translation>
+    </message>
+    <message>
+        <source>Charge</source>
+        <translation>Carga</translation>
+    </message>
+    <message>
+        <source>Charge power</source>
+        <translation>Potencia de carga</translation>
+    </message>
+    <message>
+        <source>Connected</source>
+        <translation>Conectado</translation>
+    </message>
+    <message>
+        <source>Cycles</source>
+        <translation>Ciclos</translation>
+    </message>
+    <message>
+        <source>Device and power</source>
+        <translation>Dispositivo y energía</translation>
+    </message>
+    <message>
+        <source>Discharge power</source>
+        <translation>Potencia de descarga</translation>
+    </message>
+    <message>
+        <source>Estimated time remaining</source>
+        <translation>Tiempo restante estimado</translation>
+    </message>
+    <message>
+        <source>Estimated time to full</source>
+        <translation>Tiempo estimado hasta la carga completa</translation>
+    </message>
+    <message>
+        <source>Firmware components</source>
+        <translation>Componentes de firmware</translation>
+    </message>
+    <message>
+        <source>Full charge capacity</source>
+        <translation>Capacidad de carga completa</translation>
+    </message>
+    <message>
+        <source>GPU Devices and Hardware Compatibility</source>
+        <translation>Dispositivos GPU y compatibilidad de hardware</translation>
+    </message>
+    <message>
+        <source>GUI running</source>
+        <translation>Interfaz gráfica en ejecución</translation>
+    </message>
+    <message>
+        <source>IPC verified</source>
+        <translation>IPC verificado</translation>
+    </message>
+    <message>
+        <source>Installed RAM</source>
+        <translation>RAM instalada</translation>
+    </message>
+    <message>
+        <source>Kernel module signing</source>
+        <translation>Firma de módulos del kernel</translation>
+    </message>
+    <message>
+        <source>Local IPC v%1 · Capabilities: %2</source>
+        <translation>IPC local v%1 · Capacidades: %2</translation>
+    </message>
+    <message>
+        <source>Memory</source>
+        <translation>Memoria</translation>
+    </message>
+    <message>
+        <source>Motherboard and Firmware</source>
+        <translation>Placa base y firmware</translation>
+    </message>
+    <message>
+        <source>None negotiated</source>
+        <translation>Ninguna negociada</translation>
+    </message>
+    <message>
+        <source>Open Local AI</source>
+        <translation>Abrir IA local</translation>
+    </message>
+    <message>
+        <source>Open Local AI to check the Sentinel connection and negotiated capabilities.</source>
+        <translation>Abre IA local para consultar la conexión de Sentinel y las capacidades negociadas.</translation>
+    </message>
+    <message>
+        <source>Open OEM battery controls</source>
+        <translation>Abrir controles OEM de batería</translation>
+    </message>
+    <message>
+        <source>Platform security</source>
+        <translation>Seguridad de la plataforma</translation>
+    </message>
+    <message>
+        <source>Power source</source>
+        <translation>Fuente de energía</translation>
+    </message>
+    <message>
+        <source>Processor</source>
+        <translation>Procesador</translation>
+    </message>
+    <message>
+        <source>Reading battery information…</source>
+        <translation>Leyendo información de la batería…</translation>
+    </message>
+    <message>
+        <source>Secure Boot</source>
+        <translation>Arranque seguro</translation>
+    </message>
+    <message>
+        <source>System Information</source>
+        <translation>Información del sistema</translation>
+    </message>
+    <message>
+        <source>System power profile</source>
+        <translation>Perfil de energía del sistema</translation>
+    </message>
+    <message>
+        <source>Technical evidence</source>
+        <translation>Evidencia técnica</translation>
+    </message>
+    <message>
+        <source>The current provider exposes no selectable system profiles.</source>
+        <translation>El proveedor actual no ofrece perfiles de sistema seleccionables.</translation>
+    </message>
+    <message>
+        <source>ro-Control system daemon</source>
+        <translation>Demonio de sistema de ro-Control</translation>
+    </message>
+    <message>
+        <source>systemd service connection</source>
+        <translation>Conexión al servicio systemd</translation>
+    </message>
+    <message>
+        <source>Available power measurements</source>
+        <translation>Mediciones de potencia disponibles</translation>
+    </message>
+    <message>
+        <source>CPU package power</source>
+        <translation>Potencia del paquete de CPU</translation>
+    </message>
+    <message>
+        <source>GPU power draw</source>
+        <translation>Consumo de la GPU</translation>
+    </message>
+    <message>
+        <source>Package channels</source>
+        <translation>Canales de paquetes</translation>
+    </message>
+    <message>
+        <source>Running kernel</source>
+        <translation>Kernel en ejecución</translation>
+    </message>
 </context>
 <context>
     <name>T</name>
@@ -4280,6 +4820,34 @@ Elija Aceptar para continuar con la instalación de código cerrado o Rechazar p
         <source>System Information</source>
         <translation>Información del sistema</translation>
     </message>
+    <message>
+        <source>Filesystem capacity unavailable</source>
+        <translation>Capacidad del sistema de archivos no disponible</translation>
+    </message>
+    <message>
+        <source>MiB/s</source>
+        <translation>MiB/s</translation>
+    </message>
+    <message>
+        <source>Network throughput</source>
+        <translation>Rendimiento de red</translation>
+    </message>
+    <message>
+        <source>Physical disk activity</source>
+        <translation>Actividad de discos físicos</translation>
+    </message>
+    <message>
+        <source>Receive (RX)</source>
+        <translation>Recepción (RX)</translation>
+    </message>
+    <message>
+        <source>Transmit (TX)</source>
+        <translation>Transmisión (TX)</translation>
+    </message>
+    <message>
+        <source>Inspect resource history</source>
+        <translation>Inspeccionar el historial de recursos</translation>
+    </message>
 </context>
 <context>
     <name>TelemetryHistory</name>
@@ -4468,6 +5036,14 @@ Elija Aceptar para continuar con la instalación de código cerrado o Rechazar p
         <source>Reset appearance settings</source>
         <translation>Restablecer la configuración de apariencia</translation>
     </message>
+    <message>
+        <source>Accessibility</source>
+        <translation>Accesibilidad</translation>
+    </message>
+    <message>
+        <source>Navigation</source>
+        <translation>Navegación</translation>
+    </message>
 </context>
 <context>
     <name>StatusText</name>
@@ -4567,6 +5143,46 @@ Elija Aceptar para continuar con la instalación de código cerrado o Rechazar p
         <source>Package handoff supported</source>
         <translation>Derivación a la tienda compatible</translation>
     </message>
+    <message>
+        <source>Accessible</source>
+        <translation>Accesible</translation>
+    </message>
+    <message>
+        <source>Available (Unverified)</source>
+        <translation>Disponible (sin verificar)</translation>
+    </message>
+    <message>
+        <source>Dependencies Missing</source>
+        <translation>Faltan dependencias</translation>
+    </message>
+    <message>
+        <source>Disabled</source>
+        <translation>Desactivado</translation>
+    </message>
+    <message>
+        <source>Enabled</source>
+        <translation>Activado</translation>
+    </message>
+    <message>
+        <source>Not Detected</source>
+        <translation>No detectado</translation>
+    </message>
+    <message>
+        <source>Not found</source>
+        <translation>No encontrado</translation>
+    </message>
+    <message>
+        <source>Supported</source>
+        <translation>Compatible</translation>
+    </message>
+    <message>
+        <source>Unknown</source>
+        <translation>Desconocido</translation>
+    </message>
+    <message>
+        <source>Verified Ready</source>
+        <translation>Disponibilidad verificada</translation>
+    </message>
 </context>
 <context>
     <name>TelemetryChart</name>
@@ -4617,6 +5233,73 @@ Elija Aceptar para continuar con la instalación de código cerrado o Rechazar p
     <message>
         <source>No sample</source>
         <translation>Sin muestra</translation>
+    </message>
+    <message>
+        <source>%1 %2</source>
+        <translation>%1 %2</translation>
+    </message>
+</context>
+<context>
+    <name>AiRuntimePage</name>
+    <message>
+        <source>Compute Runtimes</source>
+        <translation>Entornos de cómputo</translation>
+    </message>
+    <message>
+        <source>Local AI</source>
+        <translation>IA local</translation>
+    </message>
+    <message>
+        <source>Overview</source>
+        <translation>Resumen</translation>
+    </message>
+    <message>
+        <source>Permissions and Diagnostics</source>
+        <translation>Permisos y diagnóstico</translation>
+    </message>
+    <message>
+        <source>Runtimes without matching hardware</source>
+        <translation>Entornos sin hardware compatible</translation>
+    </message>
+</context>
+<context>
+    <name>DisclosureButton</name>
+    <message>
+        <source>Collapsed</source>
+        <translation>Contraído</translation>
+    </message>
+    <message>
+        <source>Expanded</source>
+        <translation>Expandido</translation>
+    </message>
+</context>
+<context>
+    <name>LogsPage</name>
+    <message>
+        <source>Logs</source>
+        <translation>Registros</translation>
+    </message>
+</context>
+<context>
+    <name>ServicesPage</name>
+    <message>
+        <source>Services</source>
+        <translation>Servicios</translation>
+    </message>
+</context>
+<context>
+    <name>VendorDevicePage</name>
+    <message>
+        <source>Capabilities and tools</source>
+        <translation>Capacidades y herramientas</translation>
+    </message>
+    <message>
+        <source>Device Center</source>
+        <translation>Centro de dispositivos</translation>
+    </message>
+    <message>
+        <source>Device and controls</source>
+        <translation>Dispositivo y controles</translation>
     </message>
 </context>
 </TS>
