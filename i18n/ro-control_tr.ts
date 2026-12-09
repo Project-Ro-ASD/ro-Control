@@ -2150,6 +2150,70 @@ Third-party akmod modules require MOK signing.</source>
         <source>Monitor refresh interval in milliseconds</source>
         <translation>Milisaniye cinsinden monitör yenileme aralığı</translation>
     </message>
+    <message>
+        <source>General</source>
+        <translation>Genel</translation>
+    </message>
+    <message>
+        <source>Overview</source>
+        <translation>Genel Bakış</translation>
+    </message>
+    <message>
+        <source>Hardware</source>
+        <translation>Donanım</translation>
+    </message>
+    <message>
+        <source>Live Telemetry</source>
+        <translation>Canlı Telemetri</translation>
+    </message>
+    <message>
+        <source>Device Management</source>
+        <translation>Aygıt Yönetimi</translation>
+    </message>
+    <message>
+        <source>Drivers</source>
+        <translation>Sürücüler</translation>
+    </message>
+    <message>
+        <source>Cooling</source>
+        <translation>Soğutma</translation>
+    </message>
+    <message>
+        <source>Power</source>
+        <translation>Güç</translation>
+    </message>
+    <message>
+        <source>Device Center</source>
+        <translation>Aygıt Merkezi</translation>
+    </message>
+    <message>
+        <source>Intelligence</source>
+        <translation>Yapay Zekâ</translation>
+    </message>
+    <message>
+        <source>Local AI</source>
+        <translation>Yerel Yapay Zekâ</translation>
+    </message>
+    <message>
+        <source>Services</source>
+        <translation>Hizmetler</translation>
+    </message>
+    <message>
+        <source>Logs</source>
+        <translation>Günlükler</translation>
+    </message>
+    <message>
+        <source>RO-ASD Ecosystem</source>
+        <translation>RO-ASD Ekosistemi</translation>
+    </message>
+    <message>
+        <source>Control service connected</source>
+        <translation>Denetim hizmeti bağlı</translation>
+    </message>
+    <message>
+        <source>Control service unavailable</source>
+        <translation>Denetim hizmeti kullanılamıyor</translation>
+    </message>
 </context>
 <context>
     <name>MonitorPage</name>
@@ -3147,6 +3211,18 @@ Kapalı kaynak kuruluma devam etmek için Kabul Et&apos;i, iptal etmek için Red
         <source>Monitor</source>
         <translation>Monitör</translation>
     </message>
+    <message>
+        <source>ro-Control</source>
+        <translation>ro-Control</translation>
+    </message>
+    <message>
+        <source>Expand sidebar</source>
+        <translation>Kenar çubuğunu genişlet</translation>
+    </message>
+    <message>
+        <source>Collapse sidebar</source>
+        <translation>Kenar çubuğunu daralt</translation>
+    </message>
 </context>
 <context>
     <name>SystemMonitorPage</name>
@@ -3875,6 +3951,26 @@ Kapalı kaynak kuruluma devam etmek için Kabul Et&apos;i, iptal etmek için Red
         <source>Your system will restart immediately and boot directly into the UEFI / BIOS firmware setup utility.</source>
         <translation>Sisteminiz hemen yeniden başlatılacak ve doğrudan UEFI / BIOS ayar menüsüne açılacaktır.</translation>
     </message>
+    <message>
+        <source>Power</source>
+        <translation>Güç</translation>
+    </message>
+    <message>
+        <source>RO-ASD Ecosystem</source>
+        <translation>RO-ASD Ekosistemi</translation>
+    </message>
+    <message>
+        <source>Hardware</source>
+        <translation>Donanım</translation>
+    </message>
+    <message>
+        <source>Power information is unavailable.</source>
+        <translation>Güç bilgileri kullanılamıyor.</translation>
+    </message>
+    <message>
+        <source>Ecosystem information is unavailable.</source>
+        <translation>Ekosistem bilgileri kullanılamıyor.</translation>
+    </message>
 </context>
 <context>
     <name>T</name>
@@ -3917,6 +4013,270 @@ Kapalı kaynak kuruluma devam etmek için Kabul Et&apos;i, iptal etmek için Red
     <message>
         <source>Stale</source>
         <translation>Eski veri</translation>
+    </message>
+    <message>
+        <source>B</source>
+        <translation>B</translation>
+    </message>
+    <message>
+        <source>KiB</source>
+        <translation>KiB</translation>
+    </message>
+    <message>
+        <source>MiB</source>
+        <translation>MiB</translation>
+    </message>
+    <message>
+        <source>GiB</source>
+        <translation>GiB</translation>
+    </message>
+    <message>
+        <source>TiB</source>
+        <translation>TiB</translation>
+    </message>
+    <message>
+        <source>%1 %2</source>
+        <translation>%1 %2</translation>
+    </message>
+    <message>
+        <source>%1%</source>
+        <translation>%1%</translation>
+    </message>
+    <message>
+        <source>%1 °C</source>
+        <translation>%1 °C</translation>
+    </message>
+    <message>
+        <source>Battery %1</source>
+        <translation>Pil %1</translation>
+    </message>
+    <message>
+        <source>Processor utilization</source>
+        <translation>İşlemci kullanımı</translation>
+    </message>
+    <message>
+        <source>%1/s</source>
+        <translation>%1/s</translation>
+    </message>
+    <message>
+        <source>Critical thermal alert</source>
+        <translation>Kritik sıcaklık uyarısı</translation>
+    </message>
+    <message>
+        <source>Thermal warning</source>
+        <translation>Sıcaklık uyarısı</translation>
+    </message>
+    <message>
+        <source>Fan safety override active</source>
+        <translation>Fan güvenlik müdahalesi etkin</translation>
+    </message>
+    <message>
+        <source>No active thermal alerts</source>
+        <translation>Etkin sıcaklık uyarısı yok</translation>
+    </message>
+    <message>
+        <source>Thermal status could not be verified</source>
+        <translation>Sıcaklık durumu doğrulanamadı</translation>
+    </message>
+    <message>
+        <source>%1 failed out of %2 services</source>
+        <translation>%2 hizmetten %1 tanesi başarısız</translation>
+    </message>
+    <message>
+        <source>Safety override active</source>
+        <translation>Güvenlik müdahalesi etkin</translation>
+    </message>
+    <message>
+        <source>Fan telemetry unavailable</source>
+        <translation>Fan telemetrisi kullanılamıyor</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n detected fan(s)</source>
+        <translation>
+            <numerusform>%n fan algılandı</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>IPC connection verified</source>
+        <translation>IPC bağlantısı doğrulandı</translation>
+    </message>
+    <message>
+        <source>Service detected · IPC unverified</source>
+        <translation>Hizmet algılandı · IPC doğrulanmadı</translation>
+    </message>
+    <message>
+        <source>Installed · IPC unverified</source>
+        <translation>Yüklü · IPC doğrulanmadı</translation>
+    </message>
+    <message>
+        <source>Package handoff verified</source>
+        <translation>Paket devri doğrulandı</translation>
+    </message>
+    <message>
+        <source>Running RO-Kernel verified</source>
+        <translation>Çalışan RO-Kernel doğrulandı</translation>
+    </message>
+    <message>
+        <source>Standard kernel running</source>
+        <translation>Standart çekirdek çalışıyor</translation>
+    </message>
+    <message>
+        <source>Local channels configured</source>
+        <translation>Yerel kanallar yapılandırılmış</translation>
+    </message>
+    <message>
+        <source>Channel configuration needs attention</source>
+        <translation>Kanal yapılandırması incelenmeli</translation>
+    </message>
+    <message>
+        <source>System Overview</source>
+        <translation>Sisteme Genel Bakış</translation>
+    </message>
+    <message>
+        <source>Live resources, system health and device status</source>
+        <translation>Canlı kaynak kullanımı, sistem sağlığı ve aygıt durumu</translation>
+    </message>
+    <message>
+        <source>Control service connected</source>
+        <translation>Denetim hizmeti bağlı</translation>
+    </message>
+    <message>
+        <source>Control service unavailable</source>
+        <translation>Denetim hizmeti kullanılamıyor</translation>
+    </message>
+    <message>
+        <source>%1. Open Live Telemetry for details.</source>
+        <translation>%1. Ayrıntılar için Canlı Telemetri’yi açın.</translation>
+    </message>
+    <message>
+        <source>CPU</source>
+        <translation>CPU</translation>
+    </message>
+    <message>
+        <source>GPU</source>
+        <translation>GPU</translation>
+    </message>
+    <message>
+        <source>Memory</source>
+        <translation>Bellek</translation>
+    </message>
+    <message>
+        <source>%1 of %2 used</source>
+        <translation>%2 kapasitenin %1 kadarı kullanımda</translation>
+    </message>
+    <message>
+        <source>Storage</source>
+        <translation>Depolama</translation>
+    </message>
+    <message>
+        <source>%1 of %2 used · %3</source>
+        <translation>%2 kapasitenin %1 kadarı kullanımda · %3</translation>
+    </message>
+    <message>
+        <source>Resource Activity</source>
+        <translation>Kaynak Etkinliği</translation>
+    </message>
+    <message>
+        <source>System Health</source>
+        <translation>Sistem Sağlığı</translation>
+    </message>
+    <message>
+        <source>CPU temperature</source>
+        <translation>CPU sıcaklığı</translation>
+    </message>
+    <message>
+        <source>GPU temperature</source>
+        <translation>GPU sıcaklığı</translation>
+    </message>
+    <message>
+        <source>Power profile</source>
+        <translation>Güç profili</translation>
+    </message>
+    <message>
+        <source>Fans</source>
+        <translation>Fanlar</translation>
+    </message>
+    <message>
+        <source>System services</source>
+        <translation>Sistem hizmetleri</translation>
+    </message>
+    <message>
+        <source>Inspect failed services</source>
+        <translation>Başarısız hizmetleri incele</translation>
+    </message>
+    <message>
+        <source>Open services</source>
+        <translation>Hizmetleri aç</translation>
+    </message>
+    <message>
+        <source>Power details</source>
+        <translation>Güç ayrıntıları</translation>
+    </message>
+    <message>
+        <source>RO-ASD Ecosystem</source>
+        <translation>RO-ASD Ekosistemi</translation>
+    </message>
+    <message>
+        <source>Restart required</source>
+        <translation>Yeniden başlatma gerekiyor</translation>
+    </message>
+    <message>
+        <source>Ecosystem details</source>
+        <translation>Ekosistem ayrıntıları</translation>
+    </message>
+    <message>
+        <source>Network Activity</source>
+        <translation>Ağ Etkinliği</translation>
+    </message>
+    <message>
+        <source>Download</source>
+        <translation>İndirme</translation>
+    </message>
+    <message>
+        <source>Upload</source>
+        <translation>Yükleme</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n measured interface(s)</source>
+        <translation>
+            <numerusform>%n arayüz ölçülüyor</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>No network interfaces to measure</source>
+        <translation>Ölçülebilir ağ arayüzü yok</translation>
+    </message>
+    <message>
+        <source>Network details</source>
+        <translation>Ağ ayrıntıları</translation>
+    </message>
+    <message>
+        <source>Quick Access</source>
+        <translation>Hızlı Erişim</translation>
+    </message>
+    <message>
+        <source>Processes (%1)</source>
+        <translation>Süreçler (%1)</translation>
+    </message>
+    <message>
+        <source>Processes</source>
+        <translation>Süreçler</translation>
+    </message>
+    <message>
+        <source>All services</source>
+        <translation>Tüm hizmetler</translation>
+    </message>
+    <message>
+        <source>System Logs</source>
+        <translation>Sistem Günlükleri</translation>
+    </message>
+    <message>
+        <source>Driver updates available</source>
+        <translation>Sürücü güncellemeleri mevcut</translation>
+    </message>
+    <message>
+        <source>System Information</source>
+        <translation>Sistem Bilgileri</translation>
     </message>
 </context>
 <context>
@@ -4031,6 +4391,230 @@ Kapalı kaynak kuruluma devam etmek için Kabul Et&apos;i, iptal etmek için Red
     <message>
         <source>Unavailable</source>
         <translation>Kullanılamıyor</translation>
+    </message>
+</context>
+<context>
+    <name>MetricCard</name>
+    <message>
+        <source>%1%</source>
+        <translation>%1%</translation>
+    </message>
+    <message>
+        <source>%1 · %2</source>
+        <translation>%1 · %2</translation>
+    </message>
+</context>
+<context>
+    <name>SettingsPage</name>
+    <message>
+        <source>Settings</source>
+        <translation>Ayarlar</translation>
+    </message>
+    <message>
+        <source>Language</source>
+        <translation>Dil</translation>
+    </message>
+    <message>
+        <source>Follow system language</source>
+        <translation>Sistem dilini izle</translation>
+    </message>
+    <message>
+        <source>Appearance</source>
+        <translation>Görünüm</translation>
+    </message>
+    <message>
+        <source>Theme</source>
+        <translation>Tema</translation>
+    </message>
+    <message>
+        <source>System</source>
+        <translation>Sistem</translation>
+    </message>
+    <message>
+        <source>Light</source>
+        <translation>Açık</translation>
+    </message>
+    <message>
+        <source>Dark</source>
+        <translation>Koyu</translation>
+    </message>
+    <message>
+        <source>Compact sidebar</source>
+        <translation>Kompakt kenar çubuğu</translation>
+    </message>
+    <message>
+        <source>Reduce motion</source>
+        <translation>Hareketi azalt</translation>
+    </message>
+    <message>
+        <source>Show advanced information</source>
+        <translation>Gelişmiş bilgileri göster</translation>
+    </message>
+    <message>
+        <source>Monitoring</source>
+        <translation>İzleme</translation>
+    </message>
+    <message>
+        <source>Monitor refresh (ms)</source>
+        <translation>Monitör yenileme (ms)</translation>
+    </message>
+    <message>
+        <source>Monitor refresh interval in milliseconds</source>
+        <translation>Milisaniye cinsinden monitör yenileme aralığı</translation>
+    </message>
+    <message>
+        <source>Reset appearance settings</source>
+        <translation>Görünüm ayarlarını sıfırla</translation>
+    </message>
+</context>
+<context>
+    <name>StatusText</name>
+    <message>
+        <source>Waiting for data</source>
+        <translation>Veri bekleniyor</translation>
+    </message>
+    <message>
+        <source>No sample</source>
+        <translation>Örnek yok</translation>
+    </message>
+    <message>
+        <source>Data is stale</source>
+        <translation>Veri güncel değil</translation>
+    </message>
+    <message>
+        <source>Device asleep</source>
+        <translation>Aygıt uyku modunda</translation>
+    </message>
+    <message>
+        <source>Not installed</source>
+        <translation>Yüklü değil</translation>
+    </message>
+    <message>
+        <source>Not applicable</source>
+        <translation>Geçerli değil</translation>
+    </message>
+    <message>
+        <source>Unavailable</source>
+        <translation>Kullanılamıyor</translation>
+    </message>
+    <message>
+        <source>Permission required</source>
+        <translation>İzin gerekiyor</translation>
+    </message>
+    <message>
+        <source>Unsupported hardware</source>
+        <translation>Donanım desteklenmiyor</translation>
+    </message>
+    <message>
+        <source>Not supported</source>
+        <translation>Desteklenmiyor</translation>
+    </message>
+    <message>
+        <source>No matching hardware</source>
+        <translation>Eşleşen donanım yok</translation>
+    </message>
+    <message>
+        <source>Connection lost</source>
+        <translation>Bağlantı kesildi</translation>
+    </message>
+    <message>
+        <source>Could not complete</source>
+        <translation>İşlem tamamlanamadı</translation>
+    </message>
+    <message>
+        <source>Installed, service inactive</source>
+        <translation>Yüklü, hizmet etkin değil</translation>
+    </message>
+    <message>
+        <source>Installed</source>
+        <translation>Yüklü</translation>
+    </message>
+    <message>
+        <source>Limited availability</source>
+        <translation>Sınırlı kullanılabilirlik</translation>
+    </message>
+    <message>
+        <source>Incompatible protocol</source>
+        <translation>Uyumsuz protokol</translation>
+    </message>
+    <message>
+        <source>Could not verify</source>
+        <translation>Doğrulanamadı</translation>
+    </message>
+    <message>
+        <source>Power saver</source>
+        <translation>Güç tasarrufu</translation>
+    </message>
+    <message>
+        <source>Balanced</source>
+        <translation>Dengeli</translation>
+    </message>
+    <message>
+        <source>Performance</source>
+        <translation>Performans</translation>
+    </message>
+    <message>
+        <source>Requirement met</source>
+        <translation>Gereksinim karşılandı</translation>
+    </message>
+    <message>
+        <source>App launch only</source>
+        <translation>Yalnızca uygulama açılabilir</translation>
+    </message>
+    <message>
+        <source>Package handoff supported</source>
+        <translation>Paket devri destekleniyor</translation>
+    </message>
+</context>
+<context>
+    <name>TelemetryChart</name>
+    <message>
+        <source>History time range</source>
+        <translation>Geçmiş zaman aralığı</translation>
+    </message>
+    <message>
+        <source>Last 30 seconds</source>
+        <translation>Son 30 saniye</translation>
+    </message>
+    <message>
+        <source>Last minute</source>
+        <translation>Son 1 dakika</translation>
+    </message>
+    <message>
+        <source>Last 5 minutes</source>
+        <translation>Son 5 dakika</translation>
+    </message>
+    <message>
+        <source>Resource usage chart</source>
+        <translation>Kaynak kullanım grafiği</translation>
+    </message>
+    <message>
+        <source>Collecting more samples…</source>
+        <translation>Yeni örnekler toplanıyor…</translation>
+    </message>
+    <message>
+        <source>No live samples in this range</source>
+        <translation>Bu aralıkta canlı örnek yok</translation>
+    </message>
+    <message>
+        <source>Hover or use arrow keys to inspect samples.</source>
+        <translation>Örnekleri incelemek için imleci grafik üzerinde gezdirin veya ok tuşlarını kullanın.</translation>
+    </message>
+    <message>
+        <source>%1: %2</source>
+        <translation>%1: %2</translation>
+    </message>
+    <message>
+        <source>%1%</source>
+        <translation>%1%</translation>
+    </message>
+    <message>
+        <source>Stale</source>
+        <translation>Eski veri</translation>
+    </message>
+    <message>
+        <source>No sample</source>
+        <translation>Örnek yok</translation>
     </message>
 </context>
 </TS>
