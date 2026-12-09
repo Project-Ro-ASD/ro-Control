@@ -4,6 +4,7 @@
 #include "processmonitor.h"
 #include "system/capabilityprobe.h"
 #include "system/commandrunner.h"
+#include "system/providercontract.h"
 #include "telemetrycontract.h"
 #include <cmath>
 #include <limits>
@@ -156,8 +157,8 @@ bool readFirstTemperatureFromHwmon(const QString &basePath, int *value) {
   return false;
 }
 
-QSet<QString> drmDevices() {
-  QSet<QString> devices;
+QMap<QString, QString> drmCards() {
+  QMap<QString, QString> devices;
   const auto cards = QDir(drmRootPath())
                          .entryInfoList({QStringLiteral("card*")},
                                         QDir::Dirs | QDir::NoDotAndDotDot);
@@ -168,7 +169,7 @@ QSet<QString> drmDevices() {
           QFileInfo(card.absoluteFilePath() + QStringLiteral("/device"))
               .canonicalFilePath();
       if (!device.isEmpty()) {
-        devices.insert(device);
+        devices.insert(device, card.absoluteFilePath());
       }
     }
   }
@@ -176,8 +177,8 @@ QSet<QString> drmDevices() {
 }
 
 QString singleDrmDevice() {
-  const auto devices = drmDevices();
-  return devices.size() == 1 ? *devices.cbegin() : QString();
+  const auto devices = drmCards();
+  return devices.size() == 1 ? devices.firstKey() : QString();
 }
 
 bool readGenericLinuxGpuMetrics(const QString &devicePath, int *temperatureC,
@@ -194,8 +195,9 @@ bool readGenericLinuxGpuMetrics(const QString &devicePath, int *temperatureC,
   qint64 busyPercent = 0;
   if (utilizationPercent != nullptr &&
       readIntegerFile(devicePath + QStringLiteral("/gpu_busy_percent"),
-                      &busyPercent)) {
-    *utilizationPercent = std::clamp(static_cast<int>(busyPercent), 0, 100);
+                      &busyPercent) &&
+      busyPercent >= 0 && busyPercent <= 100) {
+    *utilizationPercent = static_cast<int>(busyPercent);
     anyMetric = true;
   }
 
@@ -205,14 +207,15 @@ bool readGenericLinuxGpuMetrics(const QString &devicePath, int *temperatureC,
       devicePath + QStringLiteral("/mem_info_vram_used"), &usedBytes);
   const bool totalOk = readIntegerFile(
       devicePath + QStringLiteral("/mem_info_vram_total"), &totalBytes);
-  if (usedOk && totalOk && totalBytes > 0) {
+  constexpr auto bytesPerMiB = 1024 * 1024;
+  if (usedOk && totalOk && totalBytes > 0 && usedBytes >= 0 &&
+      usedBytes <= totalBytes &&
+      totalBytes / bytesPerMiB <= std::numeric_limits<int>::max()) {
     if (memoryUsedMiB != nullptr) {
-      *memoryUsedMiB = std::max(
-          0, static_cast<int>(static_cast<qint64>(usedBytes) / (1024 * 1024)));
+      *memoryUsedMiB = static_cast<int>(usedBytes / bytesPerMiB);
     }
     if (memoryTotalMiB != nullptr) {
-      *memoryTotalMiB = std::max(
-          0, static_cast<int>(static_cast<qint64>(totalBytes) / (1024 * 1024)));
+      *memoryTotalMiB = static_cast<int>(totalBytes / bytesPerMiB);
     }
     anyMetric = true;
   }
@@ -224,6 +227,217 @@ QString pciAddress(const QString &busId) {
   static const QRegularExpression expression(QStringLiteral(
       R"(\A(?:0000)?([0-9a-f]{4}:[0-9a-f]{2}:[0-9a-f]{2}\.[0-7])\z)"));
   return expression.match(busId.toLower()).captured(1);
+}
+
+void insertDrmMetric(QVariantMap &metrics, const QString &path,
+                     const QString &key, double scale = 1.0, qint64 minimum = 0,
+                     qint64 maximum = std::numeric_limits<int>::max()) {
+  qint64 value = 0;
+  if (!metrics.contains(key) && readIntegerFile(path, &value) &&
+      value >= minimum && value <= maximum)
+    metrics.insert(key, value * scale);
+}
+
+void readDrmSensors(const QString &devicePath, QVariantMap &metrics) {
+  QVariantList temperatures;
+  for (const auto &hwmon : deviceHwmons(devicePath)) {
+    const auto base = hwmon.absoluteFilePath();
+    const auto inputs = QDir(base).entryInfoList({"temp*_input"}, QDir::Files);
+    for (const auto &input : inputs) {
+      qint64 milliC = 0;
+      if (!readIntegerFile(input.absoluteFilePath(), &milliC) ||
+          milliC < -273150 || milliC > 150000)
+        continue;
+      const auto label =
+          readFileText(input.absoluteFilePath().chopped(6) + "_label");
+      const auto semantic = label.toLower();
+      const auto temperature = milliC / 1000.0;
+      temperatures.append(
+          QVariantMap{{"source", hwmon.fileName() + "/" + input.fileName()},
+                      {"label", label},
+                      {"temperatureC", temperature}});
+      const auto set = [&](const QString &key) {
+        if (!metrics.contains(key))
+          metrics.insert(key, temperature);
+      };
+      if (semantic == "junction" || semantic == "hotspot")
+        set("hotspotTemperatureC");
+      else if (semantic == "mem" || semantic == "memory" || semantic == "vram")
+        set("memoryTemperatureC");
+      else if (semantic == "edge" || semantic == "gpu")
+        set("temperatureC");
+    }
+
+    constexpr auto unlimited = std::numeric_limits<qint64>::max();
+    insertDrmMetric(metrics, base + "/freq1_input", "graphicsClockMHz", 1e-6, 0,
+                    unlimited);
+    insertDrmMetric(metrics, base + "/freq2_input", "memoryClockMHz", 1e-6, 0,
+                    unlimited);
+    insertDrmMetric(metrics, base + "/power1_average", "powerDrawW", 1e-6, 0,
+                    unlimited);
+    insertDrmMetric(metrics, base + "/power1_input", "powerDrawW", 1e-6, 0,
+                    unlimited);
+    insertDrmMetric(metrics, base + "/fan1_input", "fanRpm");
+  }
+
+  if (!temperatures.isEmpty()) {
+    metrics.insert("temperatureSensors", temperatures);
+    if (temperatures.size() == 1 &&
+        temperatures.first().toMap().value("label").toString().isEmpty())
+      metrics.insert("temperatureC",
+                     temperatures.first().toMap().value("temperatureC"));
+  }
+}
+
+void readDrmMemory(const QString &base, QVariantMap &metrics) {
+  qint64 total = 0;
+  qint64 used = 0;
+  if (readIntegerFile(base + "_total", &total) && total > 0) {
+    constexpr double bytesPerMiB = 1024.0 * 1024;
+    metrics.insert("memoryTotalMiB", total / bytesPerMiB);
+    if (readIntegerFile(base + "_used", &used) && used >= 0 && used <= total)
+      metrics.insert("memoryUsedMiB", used / bytesPerMiB);
+  }
+}
+
+QVariantMap drmMetrics(const QString &path, const QString &card) {
+  using namespace RoControl;
+  const auto identity = HardwareProbe::describeDrmGpu(
+      path, pciAddress(QFileInfo(path).fileName()));
+  const auto provider = ProviderRegistry::drmGpuProviderId(identity);
+  QVariantMap metrics = identity.toJson().toVariantMap();
+  metrics.remove("integrated"); // The PCI name heuristic is not a memory probe.
+  metrics.insert("pciAddress", identity.pciSlot);
+  metrics.insert("alternativeId", identity.alternativeId);
+  metrics.insert("name", identity.model);
+  metrics.insert("gpuClass", identity.gpuClass);
+  metrics.insert("providerId", provider);
+  metrics.insert("availableProviders", QStringList{provider});
+  metrics.insert("runtimePowerStatus", identity.runtimePowerStatus);
+  metrics.insert("bootVgaKnown", identity.bootVgaKnown);
+  if (identity.bootVgaKnown)
+    metrics.insert("bootVga", identity.bootVga);
+
+  // Do not probe live hwmon/DRM registers on a runtime-suspended GPU, as
+  // sysfs reads can wake a D3cold discrete GPU purely for monitoring.
+  if (identity.runtimePowerStatus == QStringLiteral("suspended")) {
+    metrics.insert("providerStatus", QStringLiteral("suspended"));
+    metrics.insert("availabilityState", QStringLiteral("suspended"));
+    metrics.insert("providerError",
+                   QStringLiteral("GPU is runtime-suspended; live telemetry "
+                                  "skipped to avoid waking device."));
+    return metrics;
+  }
+
+  readDrmSensors(path, metrics);
+  if (provider == "amd.amdgpu" || provider == "linux.drm") {
+    insertDrmMetric(metrics, path + "/gpu_busy_percent", "utilizationPercent",
+                    1, 0, 100);
+    readDrmMemory(path + "/mem_info_vram", metrics);
+    if (metrics.contains("memoryTotalMiB")) {
+      metrics.insert("memoryKind", "driver-reported");
+      metrics.insert("memoryScope", "driver-vram");
+    }
+  } else if (provider == "intel.i915") {
+    insertDrmMetric(metrics, card + "/gt_act_freq_mhz", "graphicsClockMHz");
+    insertDrmMetric(metrics, card + "/gt/gt0/rps_act_freq_mhz",
+                    "graphicsClockMHz");
+    if (!identity.integrated) {
+      readDrmMemory(path + "/mem_info_vram", metrics);
+      if (metrics.contains("memoryTotalMiB"))
+        metrics.insert("memoryKind", "driver-reported");
+    }
+  } else if (provider == "intel.xe") {
+    insertDrmMetric(metrics, path + "/tile0/gt0/freq0/act_freq",
+                    "graphicsClockMHz");
+    qint64 idleMs = 0;
+    if (readIntegerFile(path + "/tile0/gt0/gtidle/idle_residency_ms",
+                        &idleMs) &&
+        idleMs >= 0)
+      metrics.insert("gtIdleMs", idleMs);
+    const auto tiles = QDir(path).entryList({"tile[0-9]*"}, QDir::Dirs);
+    qint64 localBytes = 0;
+    bool complete = !tiles.isEmpty();
+    for (const auto &tile : tiles) {
+      qint64 bytes = 0;
+      if (!readIntegerFile(path + "/" + tile + "/vram0/total_bytes", &bytes) ||
+          bytes <= 0 ||
+          bytes > std::numeric_limits<qint64>::max() - localBytes) {
+        complete = false;
+        break;
+      }
+      localBytes += bytes;
+    }
+    if (complete) {
+      metrics.insert("memoryKind", "dedicated");
+      metrics.insert("memoryTotalMiB", localBytes / (1024.0 * 1024));
+    }
+  }
+
+  if (provider.startsWith("intel.") && !metrics.contains("powerDrawW")) {
+    for (const auto &hwmon : deviceHwmons(path)) {
+      qint64 microjoules = 0;
+      if (readIntegerFile(hwmon.absoluteFilePath() + "/energy1_input",
+                          &microjoules) &&
+          microjoules >= 0) {
+        metrics.insert("energyMicroJ", microjoules);
+        metrics.insert("energySensor", hwmon.absoluteFilePath());
+        break;
+      }
+    }
+  }
+  if (provider.startsWith("intel.") && identity.integrated &&
+      !metrics.contains("memoryTotalMiB"))
+    metrics.insert("memoryKind", "shared");
+  if (provider == "amd.amdgpu" && identity.integrated &&
+      !identity.rawName.contains("Vega", Qt::CaseInsensitive))
+    metrics.insert("memoryKind", "shared");
+  if (identity.gpuClass == QStringLiteral("virtual") &&
+      !metrics.contains("memoryKind"))
+    metrics.insert("memoryKind", "shared");
+
+  return metrics;
+}
+
+bool allNvidiaDrmDevicesSuspended(const QMap<QString, QString> &cards) {
+  bool foundNvidia = false;
+  for (auto it = cards.cbegin(); it != cards.cend(); ++it) {
+    if (readFileText(it.key() + QStringLiteral("/vendor"))
+            .compare(QStringLiteral("0x10de"), Qt::CaseInsensitive) == 0) {
+      foundNvidia = true;
+      const QString status =
+          readFileText(it.key() + QStringLiteral("/power/runtime_status"))
+              .toLower();
+      if (status != QStringLiteral("suspended")) {
+        return false;
+      }
+    }
+  }
+  return foundNvidia;
+}
+
+void applyDrmCounterDeltas(QVariantMap &metrics, const QVariantMap &previous,
+                           qint64 elapsedMs) {
+  if (elapsedMs <= 0 ||
+      metrics.value("deviceId") != previous.value("deviceId") ||
+      metrics.value("providerId") != previous.value("providerId"))
+    return;
+
+  const auto delta = [&](const QString &key) -> qint64 {
+    if (!metrics.contains(key) || !previous.contains(key))
+      return -1;
+    return metrics.value(key).toLongLong() - previous.value(key).toLongLong();
+  };
+  const auto idleMs = delta("gtIdleMs");
+  if (idleMs >= 0 && idleMs <= elapsedMs) {
+    // RC6 residency describes GT0 activity, not aggregate engine utilization.
+    metrics.insert("graphicsActivePercent",
+                   100.0 * (elapsedMs - idleMs) / elapsedMs);
+  }
+  const auto energy = delta("energyMicroJ");
+  if (!metrics.contains("powerDrawW") && energy >= 0 &&
+      metrics.value("energySensor") == previous.value("energySensor"))
+    metrics.insert("powerDrawW", energy / (elapsedMs * 1000.0));
 }
 
 void readAuxiliaryTemperatures(const QString &devicePath, int &hotspot,
@@ -265,7 +479,10 @@ QString selectionPath() {
 
 QVariantMap nvidiaMetrics(const QStringList &fields) {
   QVariantMap metrics{{"providerId", "nvidia.smi"},
-                      {"memoryKind", "framebuffer"}};
+                      {"memoryKind", "framebuffer"},
+                      {"vendor", "NVIDIA"},
+                      {"driver", "nvidia"},
+                      {"kernelModule", "nvidia"}};
   const auto setInt = [&](int column, const char *key, int maximum) {
     int value = 0;
     if (parseMetricInt(fields.value(column), &value) && value >= 0 &&
@@ -279,6 +496,8 @@ QVariantMap nvidiaMetrics(const QStringList &fields) {
       metrics.insert(key, value);
   };
   setInt(1, "temperatureC", 150);
+  if (metrics.value("temperatureC").toInt() <= 0)
+    metrics.remove("temperatureC");
   setInt(2, "utilizationPercent", 100);
   setInt(3, "vramUsedMiB", std::numeric_limits<int>::max());
   setInt(4, "vramTotalMiB", std::numeric_limits<int>::max());
@@ -293,6 +512,10 @@ QVariantMap nvidiaMetrics(const QStringList &fields) {
     metrics.remove("vramUsedMiB");
     metrics.remove("vramTotalMiB");
   }
+  if (metrics.contains("vramTotalMiB"))
+    metrics.insert("memoryTotalMiB", metrics.value("vramTotalMiB"));
+  if (metrics.contains("vramUsedMiB"))
+    metrics.insert("memoryUsedMiB", metrics.value("vramUsedMiB"));
   return metrics;
 }
 
@@ -341,6 +564,9 @@ QVariantList parseInventory(const QString &csv, int columns) {
 struct GpuMonitor::Sample {
   QDeadlineTimer deadline;
   qint64 capturedAt = 0;
+  bool nvidiaQueryFailed = false;
+  qint64 drmCapturedAt = 0;
+  qint64 drmMonotonicMs = 0;
   QVariantMap extra;
   QString devicePath;
   QString pciAddress;
@@ -538,7 +764,8 @@ int GpuMonitor::updateInterval() const { return m_timer.interval(); }
 GpuMonitor::Sample GpuMonitor::fetchSample(int index, const QString &uuid,
                                            const QString &drmDevice,
                                            QDeadlineTimer deadline,
-                                           bool collectInventory) {
+                                           bool collectInventory,
+                                           bool probeNvidia) {
   CommandRunner runner;
   CommandRunner::RunOptions options;
   options.timeoutMs = 1500;
@@ -548,7 +775,12 @@ GpuMonitor::Sample GpuMonitor::fetchSample(int index, const QString &uuid,
       QStringLiteral("--query-gpu=index,name,uuid,pci.bus_id,temperature.gpu");
   CommandRunner::Result telemetry;
   int columns = 18;
-  if (CapabilityProbe::isToolAvailable(program)) {
+  const auto drmDevicesSnapshot = drmCards();
+  const bool nvidiaSuspendedNoControl =
+      uuid.isEmpty() && allNvidiaDrmDevicesSuspended(drmDevicesSnapshot);
+  const bool attemptNvidia = probeNvidia && !nvidiaSuspendedNoControl &&
+                             CapabilityProbe::isToolAvailable(program);
+  if (attemptNvidia) {
     telemetry = runner.run(
         program,
         {thermalQuery +
@@ -574,20 +806,51 @@ GpuMonitor::Sample GpuMonitor::fetchSample(int index, const QString &uuid,
 
     const auto rows =
         telemetry.stdout.split(QLatin1Char('\n'), Qt::SkipEmptyParts);
-    for (qsizetype row = 0; row < sample.devices.size(); ++row) {
-      const auto device = sample.devices.at(row).toMap();
-      const auto candidate = device.value(QStringLiteral("uuid")).toString();
-      const int candidateIndex = device.value(QStringLiteral("index")).toInt();
-      const auto fields =
-          measurementFields(rows.at(row).split(QLatin1Char(',')));
-      if (collectInventory) {
-        auto metrics = nvidiaMetrics(fields);
+    if (collectInventory) {
+      QHash<QString, int> uuids;
+      QHash<QString, int> addressCounts;
+      QVariantList devices;
+      for (const auto &row : rows) {
+        const auto parsed = parseInventory(row, columns);
+        if (parsed.isEmpty())
+          continue;
+        const auto device = parsed.first().toMap();
+        const auto candidate = device.value("uuid").toString();
+        const auto address = pciAddress(device.value("pciBusId").toString());
+        ++uuids[candidate];
+        ++addressCounts[address];
+        devices.append(device);
+        auto metrics =
+            nvidiaMetrics(measurementFields(row.split(QLatin1Char(','))));
         metrics.insert("hardwareId", candidate);
         metrics.insert("name", device.value("name"));
-        metrics.insert("pciAddress",
-                       pciAddress(device.value("pciBusId").toString()));
+        metrics.insert("pciAddress", address);
+        metrics.insert("alternativeId", address);
+        metrics.insert("vendorId", "0x10de");
+        metrics.insert("gpuClass", QStringLiteral("discrete"));
+        metrics.insert("availableProviders",
+                       QStringList{QStringLiteral("nvidia.smi")});
+        metrics.insert("runtimePowerStatus", QStringLiteral("active"));
         sample.monitoringSamples.insert(candidate, metrics);
       }
+      for (const auto &item : devices) {
+        const auto device = item.toMap();
+        const auto candidate = device.value("uuid").toString();
+        const auto address = pciAddress(device.value("pciBusId").toString());
+        if (uuids.value(candidate) != 1 || addressCounts.value(address) != 1) {
+          sample.monitoringSamples.remove(candidate);
+        } else {
+          sample.monitoringDevices.append(device);
+        }
+      }
+    }
+
+    for (qsizetype row = 0; row < sample.devices.size(); ++row) {
+      const auto device = sample.devices.at(row).toMap();
+      const auto candidate = device.value("uuid").toString();
+      const int candidateIndex = device.value("index").toInt();
+      const auto fields =
+          measurementFields(rows.at(row).split(QLatin1Char(',')));
       if (!drmDevice.isEmpty() ||
           (uuid.isEmpty() ? candidateIndex != index : candidate != uuid)) {
         continue;
@@ -668,44 +931,125 @@ GpuMonitor::Sample GpuMonitor::fetchSample(int index, const QString &uuid,
                        QString::number(total)};
     }
   }
+  sample.nvidiaQueryFailed = attemptNvidia && sample.devices.isEmpty();
   if (collectInventory) {
-    sample.monitoringDevices = sample.devices;
-    QSet<QString> known;
-    for (const auto &device : std::as_const(sample.devices))
-      known.insert(pciAddress(device.toMap().value("pciBusId").toString()));
-
-    auto paths = drmDevices().values();
-    std::sort(paths.begin(), paths.end());
-    for (const auto &path : paths) {
-      const auto slot = pciAddress(QFileInfo(path).fileName());
-      if (slot.isEmpty() || known.contains(slot) || path == sample.drmDevice)
-        continue;
-      const auto id = QStringLiteral("pci:") + slot;
-      const auto vendor = readFileText(path + QStringLiteral("/vendor"));
-      const auto device = readFileText(path + QStringLiteral("/device"));
-      const auto name = vendor == "0x1002"   ? QStringLiteral("AMD")
-                        : vendor == "0x8086" ? QStringLiteral("Intel")
-                        : vendor == "0x10de" ? QStringLiteral("NVIDIA")
-                                             : slot;
-      sample.monitoringDevices.append(QVariantMap{
-          {"uuid", id}, {"pciBusId", slot}, {"name", name + " · " + slot}});
-      sample.monitoringSamples.insert(id, {{"hardwareId", id},
-                                           {"pciAddress", slot},
-                                           {"name", name},
-                                           {"providerId", "linux.drm"},
-                                           {"deviceId", device},
-                                           {"inventoryOnly", true}});
+    const auto &cards = drmDevicesSnapshot;
+    QHash<QString, QString> nvidiaBySlot;
+    for (const auto &item : std::as_const(sample.monitoringDevices)) {
+      const auto device = item.toMap();
+      nvidiaBySlot.insert(pciAddress(device.value("pciBusId").toString()),
+                          device.value("uuid").toString());
     }
+
+    for (auto card = cards.cbegin(); card != cards.cend(); ++card) {
+      auto metrics = drmMetrics(card.key(), card.value());
+      const auto slot = metrics.value("pciAddress").toString();
+      const auto nvidiaUuid = nvidiaBySlot.value(slot);
+      if (!nvidiaUuid.isEmpty()) {
+        if (metrics.value("vendorId") == QVariant("0x10de") &&
+            (metrics.value("driver").toString().isEmpty() ||
+             metrics.value("driver") == QVariant("nvidia"))) {
+          auto &nvidia = sample.monitoringSamples[nvidiaUuid];
+          for (const auto &key :
+               {"deviceId", "fanRpm", "temperatureSensors",
+                "hotspotTemperatureC", "memoryTemperatureC", "bootVga",
+                "bootVgaKnown", "runtimePowerStatus"}) {
+            if (metrics.contains(key))
+              nvidia.insert(key, metrics.value(key));
+          }
+          auto providers = nvidia.value("availableProviders").toStringList();
+          if (!providers.contains(QStringLiteral("linux.drm"))) {
+            providers.append(QStringLiteral("linux.drm"));
+            nvidia.insert("availableProviders", providers);
+          }
+          continue;
+        }
+        // A contradictory DRM identity cannot be matched by slot alone.
+        if (!metrics.value("vendorId").toString().isEmpty()) {
+          sample.monitoringSamples.remove(nvidiaUuid);
+          sample.monitoringDevices.removeIf([&](const auto &entry) {
+            return entry.toMap().value("uuid") == nvidiaUuid;
+          });
+        }
+      }
+      const auto id = metrics.value("hardwareId").toString();
+      if (metrics.value("vendorId") == QVariant("0x10de") &&
+          metrics.value("driver") == QVariant("nvidia") &&
+          metrics.value("runtimePowerStatus") != QVariant("suspended")) {
+        metrics.insert("providerStatus", "degraded");
+        metrics.insert("providerError",
+                       "NVIDIA telemetry unavailable; using DRM");
+      }
+      const bool isControl =
+          !sample.drmDevice.isEmpty() && card.key() == sample.drmDevice;
+      metrics.insert("isControlTarget", isControl);
+      sample.monitoringDevices.append(QVariantMap{
+          {"uuid", id},
+          {"hardwareId", id},
+          {"pciBusId", slot},
+          {"vendor", metrics.value("vendor")},
+          {"model", metrics.value("name")},
+          {"gpuClass", metrics.value("gpuClass")},
+          {"driver", metrics.value("driver")},
+          {"providerId", metrics.value("providerId")},
+          {"runtimePowerStatus", metrics.value("runtimePowerStatus")},
+          {"availabilityState",
+           metrics.value("availabilityState", metrics.value("providerStatus"))},
+          {"bootVgaKnown", metrics.value("bootVgaKnown", false)},
+          {"bootVga", metrics.value("bootVga", false)},
+          {"memoryKind", metrics.value("memoryKind")},
+          {"isControlTarget", isControl},
+          {"name", slot.isEmpty()
+                       ? metrics.value("name").toString()
+                       : metrics.value("name").toString() + " · " + slot}});
+      sample.monitoringSamples.insert(id, metrics);
+    }
+
+    // Enrich NVIDIA monitoringDevices entries with metadata & control-target
+    // marker, and sort deterministically by stable hardwareId.
+    for (auto &entry : sample.monitoringDevices) {
+      auto map = entry.toMap();
+      const auto id = map.value("uuid").toString();
+      if (sample.monitoringSamples.contains(id)) {
+        auto &m = sample.monitoringSamples[id];
+        if (m.value("providerId") == QVariant("nvidia.smi")) {
+          const bool isControl = !sample.uuid.isEmpty() && id == sample.uuid;
+          m.insert("isControlTarget", isControl);
+          map.insert("hardwareId", id);
+          map.insert("vendor", m.value("vendor"));
+          map.insert("model", m.value("name"));
+          map.insert("gpuClass", m.value("gpuClass"));
+          map.insert("driver", m.value("driver"));
+          map.insert("providerId", m.value("providerId"));
+          map.insert("runtimePowerStatus", m.value("runtimePowerStatus"));
+          map.insert("bootVgaKnown", m.value("bootVgaKnown", false));
+          map.insert("bootVga", m.value("bootVga", false));
+          map.insert("memoryKind", m.value("memoryKind"));
+          map.insert("isControlTarget", isControl);
+          entry = map;
+        }
+      }
+    }
+    std::sort(sample.monitoringDevices.begin(), sample.monitoringDevices.end(),
+              [](const QVariant &a, const QVariant &b) {
+                return a.toMap().value("uuid").toString() <
+                       b.toMap().value("uuid").toString();
+              });
+
+    sample.drmCapturedAt = QDateTime::currentMSecsSinceEpoch();
+    sample.drmMonotonicMs =
+        QDeadlineTimer::current(Qt::PreciseTimer).deadline();
   }
   return sample;
 }
 
 void GpuMonitor::refresh() {
   ++m_generation;
+  m_nvidiaFailureCount = 0;
   publishSample(
       fetchSample(m_selectedGpuIndex, m_selectedGpuUuid, m_drmDevice,
                   QDeadlineTimer(updateInterval() * 3LL / 2, Qt::PreciseTimer),
-                  m_processSamplingEnabled));
+                  m_processSamplingEnabled, true));
   if (m_processSamplingEnabled && !m_selectedGpuUuid.isEmpty()) {
     m_gpuProcesses = probeGpuProcesses(m_selectedGpuUuid);
     emit gpuProcessesChanged();
@@ -720,6 +1064,7 @@ void GpuMonitor::refreshAsync() {
   }
   m_asyncRefreshInFlight = true;
   const auto generation = m_generation;
+  const bool collectInventory = m_processSamplingEnabled && m_monitoringActive;
   auto *watcher = new QFutureWatcher<Sample>(this);
   connect(watcher, &QFutureWatcher<Sample>::finished, this,
           [this, watcher, generation] {
@@ -736,14 +1081,56 @@ void GpuMonitor::refreshAsync() {
   watcher->setFuture(QtConcurrent::run(
       &GpuMonitor::fetchSample, m_selectedGpuIndex, m_selectedGpuUuid,
       m_drmDevice, QDeadlineTimer(updateInterval() * 3LL / 2, Qt::PreciseTimer),
-      m_processSamplingEnabled));
+      collectInventory,
+      m_selectedGpuUuid.isEmpty() ? m_nvidiaRetry.hasExpired() : true));
 }
 
 void GpuMonitor::publishSample(const Sample &sample) {
-  m_monitoringSamples = sample.monitoringSamples;
-  m_monitoringDevices = sample.monitoringDevices;
-  m_inventoryCapturedAt = sample.capturedAt;
-  m_inventoryDeadline = sample.deadline;
+  const bool hasInventory = sample.drmCapturedAt > 0;
+  const qint64 elapsedMs = sample.drmMonotonicMs - m_drmMonotonicMs;
+  const qint64 wallDeltaMs =
+      m_lastWallClockMs > 0 ? (sample.capturedAt - m_lastWallClockMs) : 0;
+  const bool resumeJump = m_lastWallClockMs > 0 && m_drmMonotonicMs > 0 &&
+                          hasInventory && (wallDeltaMs - elapsedMs) > 5000;
+  m_lastWallClockMs = sample.capturedAt;
+
+  if (resumeJump) {
+    ++m_generation;
+    RoControl::HardwareProbe::invalidateHardwareCaches();
+  }
+
+  if (hasInventory) {
+    const auto previous =
+        std::exchange(m_monitoringSamples, sample.monitoringSamples);
+    for (auto it = m_monitoringSamples.begin(); it != m_monitoringSamples.end();
+         ++it) {
+      auto &metrics = it.value();
+      if (!resumeJump && elapsedMs > 0 && elapsedMs <= updateInterval() * 3LL &&
+          metrics.value("runtimePowerStatus") != QVariant("suspended"))
+        applyDrmCounterDeltas(metrics, previous.value(it.key()), elapsedMs);
+      const auto descriptor =
+          RoControl::ProviderRegistry::describeGpuSample(metrics);
+      metrics.insert("inventoryOnly", descriptor.metrics.isEmpty());
+    }
+    m_monitoringDevices = sample.monitoringDevices;
+    m_inventoryCapturedAt = sample.capturedAt;
+    m_inventoryDeadline = sample.deadline;
+    m_drmCapturedAt = sample.drmCapturedAt;
+    m_drmMonotonicMs = sample.drmMonotonicMs;
+    m_drmDeadline.setDeadline(m_drmMonotonicMs + updateInterval() * 3LL / 2,
+                              Qt::PreciseTimer);
+    ++m_inventoryGeneration;
+  } else if (!m_processSamplingEnabled) {
+    m_monitoringSamples.clear();
+    m_monitoringDevices.clear();
+  }
+  if (sample.nvidiaQueryFailed) {
+    m_nvidiaFailureCount = std::min(m_nvidiaFailureCount + 1, 3);
+    m_nvidiaRetry = QDeadlineTimer(5000LL * m_nvidiaFailureCount);
+  } else if (!sample.devices.isEmpty()) {
+    m_nvidiaFailureCount = 0;
+    m_nvidiaRetry = QDeadlineTimer();
+  }
   auto devices = sample.devices;
   if (devices.isEmpty() && m_selectedGpuUuid.isEmpty()) {
     devices.append(QVariantMap{
@@ -1019,15 +1406,70 @@ void GpuMonitor::setUpdateInterval(int intervalMs) {
 
 QVariantMap GpuMonitor::monitoringMetrics(const QString &gpuId) const {
   auto result = m_monitoringSamples.value(gpuId);
-  auto meta =
-      RoControl::sampleMetadata(m_inventoryCapturedAt, !result.isEmpty(),
-                                "nvidia.smi", updateInterval() * 3LL);
-  if (m_inventoryCapturedAt > 0 && m_inventoryDeadline.hasExpired()) {
+  result.remove("gtIdleMs");
+  result.remove("energyMicroJ");
+  result.remove("energySensor");
+  const auto provider = result.value("providerId").toString();
+  const bool drm = !provider.isEmpty() && provider != "nvidia.smi";
+  const bool suspended =
+      result.value("runtimePowerStatus") == QVariant("suspended");
+  const auto capturedAt = result.isEmpty() ? 0
+                          : drm            ? m_drmCapturedAt
+                                           : m_inventoryCapturedAt;
+  auto meta = RoControl::sampleMetadata(
+      capturedAt, !suspended && !result.value("inventoryOnly", true).toBool(),
+      provider, updateInterval() * 3LL / 2);
+  if (suspended) {
+    meta.insert("valid", false);
+    meta.insert("status", QStringLiteral("suspended"));
+  } else if (capturedAt > 0 && (drm ? m_drmDeadline.hasExpired()
+                                    : m_inventoryDeadline.hasExpired())) {
     meta.insert("valid", false);
     meta.insert("status", "stale");
   }
+  meta.insert("generation", m_inventoryGeneration);
+  if (!result.contains("providerStatus"))
+    result.insert("providerStatus", meta.value("status"));
   result.insert("meta", meta);
   return result;
+}
+
+void GpuMonitor::setMonitoringActive(bool active) {
+  if (m_monitoringActive == active) {
+    return;
+  }
+  m_monitoringActive = active;
+  emit monitoringActiveChanged();
+  if (active) {
+    refreshAsync();
+  }
+}
+
+void GpuMonitor::setMonitoredGpuId(const QString &gpuId) {
+  if (m_monitoredGpuId == gpuId) {
+    return;
+  }
+  m_monitoredGpuId = gpuId;
+  emit monitoredGpuIdChanged();
+}
+
+void GpuMonitor::handleSystemResume() {
+  ++m_generation;
+  ++m_inventoryGeneration;
+  m_drmMonotonicMs = 0;
+  m_lastWallClockMs = 0;
+  m_nvidiaFailureCount = 0;
+  m_nvidiaRetry = QDeadlineTimer();
+  m_monitoringSamples.clear();
+  m_metricsDeadline = QDeadlineTimer();
+  m_inventoryDeadline = QDeadlineTimer();
+  m_drmDeadline = QDeadlineTimer();
+  RoControl::HardwareProbe::invalidateHardwareCaches();
+  clearMetrics();
+  setAvailable(false);
+  setStatusMessage(
+      tr("System resumed from suspend; refreshing GPU telemetry."));
+  emit metricsChanged();
 }
 
 QVariantMap GpuMonitor::metrics() const {
@@ -1039,6 +1481,7 @@ QVariantMap GpuMonitor::metrics() const {
     meta.insert("valid", false);
     meta.insert("status", "stale");
   }
+  meta.insert("generation", m_generation);
   result.insert("meta", meta);
   result.insert("providerStatus",
                 meta.value("valid").toBool() && !result.contains("temperatureC")

@@ -55,10 +55,27 @@ struct ProviderDescriptor {
   QString providerId;
   ProviderDomain domain = ProviderDomain::SystemPlatform;
   QString hardwareId;
+  QString alternativeId;
   QString vendor;
   QString model;
+  QString gpuClass;
   ProviderStatus status = ProviderStatus::Unavailable;
+  QString availabilityState;
+  QString runtimePowerStatus;
   QString errorMessage;
+  QString pciAddress;
+  QString deviceId;
+  QString driver;
+  QString kernelModule;
+  QString memoryKind;
+  QString memoryScope;
+  QString vendorId;
+  QStringList availableProviders;
+  bool bootVga = false;
+  bool bootVgaKnown = false;
+  bool isControlTarget = false;
+  QVariantMap metrics;
+  quint64 measurementGeneration = 0;
   qint64 measuredAtUtcMs = 0;
   bool measurementValid = false;
   QList<ProviderCapability> capabilities;
@@ -77,9 +94,11 @@ struct ProviderDescriptor {
 // generic Linux backends without adding empty abstract boilerplate.
 namespace ProviderRegistry {
 
-// Selects the best GPU telemetry provider descriptor from live GpuMonitor +
-// shared HardwareProbe state (NVIDIA nvidia-smi/sysfs or generic Linux/PCI).
+QString drmGpuProviderId(const HardwareProbe::GpuHardwareIdentity &identity);
+ProviderDescriptor describeGpuSample(const QVariantMap &metrics);
 ProviderDescriptor describeGpuProvider(const GpuMonitor *gpu = nullptr);
+QList<ProviderDescriptor>
+describeAllGpuProviders(const GpuMonitor *gpu = nullptr);
 
 // Generic Linux CPU telemetry provider descriptor (/proc/stat + hwmon/thermal).
 ProviderDescriptor describeCpuProvider(const CpuMonitor *cpu = nullptr);

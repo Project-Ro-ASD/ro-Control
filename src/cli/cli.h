@@ -1,5 +1,6 @@
 #pragma once
 
+#include <QJsonArray>
 #include <QJsonObject>
 
 #include <QString>
@@ -96,6 +97,7 @@ struct DiagnosticsSnapshot {
   int gpuUtilizationPercent = 0;
   int gpuMemoryUsedMiB = 0;
   int gpuMemoryTotalMiB = 0;
+  QJsonArray gpuTelemetryProviders;
   int gpuMemoryUsagePercent = 0;
   int gpuFanSpeedPercent = 0;
   int gpuCount = 1;

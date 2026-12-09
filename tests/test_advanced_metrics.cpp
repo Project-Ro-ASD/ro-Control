@@ -5,6 +5,7 @@
 #include "monitor/rammonitor.h"
 #include "monitor/telemetrycontract.h"
 #include "system/hardwareprobe.h"
+#include "system/providercontract.h"
 #include "system/telemetryserializer.h"
 
 #include <QDir>
@@ -305,6 +306,193 @@ esac
     QVERIFY(gpu.monitoringDevices().isEmpty());
   }
 
+  void linuxGpuProvidersAndRecovery() {
+    Fixture fixture;
+    fixture.use("RO_CONTROL_COMMAND_NVIDIA_SMI", "smi");
+    fixture.use("RO_CONTROL_COMMAND_LSPCI", "lspci");
+    fixture.use("RO_CONTROL_DRM_ROOT", "drm");
+    fixture.use("RO_CONTROL_PROC_PATH", "proc");
+
+    const auto executable = [&](const QString &path, const QByteArray &body) {
+      return fixture.write(path, body) &&
+             QFile::setPermissions(fixture.root.filePath(path),
+                                   QFileDevice::ReadOwner |
+                                       QFileDevice::WriteOwner |
+                                       QFileDevice::ExeOwner);
+    };
+    const QByteArray smi = R"(#!/bin/sh
+if test -f "$0.down"; then exit 1; fi
+printf '%s\n' '0, GeForce, GPU-12345678-0000-0000-0000-000000000001, 0000:01:00.0, 51, 13, 256, 4096, 20, 18, 60, 550, 700, 3, 4, 8, 16, N/A'
+)";
+    const QByteArray lspci = R"(#!/bin/sh
+printf x >> "$0.calls"
+printf '%s\n' '02:00.0 "VGA compatible controller" "AMD" "Raphael [Radeon Graphics]"' '03:00.0 "VGA compatible controller" "Intel" "UHD Graphics"' '04:00.0 "VGA compatible controller" "Intel" "Arc B580"'
+)";
+    QVERIFY(executable("smi", smi));
+    QVERIFY(executable("lspci", lspci));
+    const auto addCard = [&](int index, const QString &path,
+                             const QByteArray &vendor, const QString &driver) {
+      const auto card = QString("drm/card%1").arg(index);
+      const auto module = "modules/" + driver;
+      const auto driverPath = "drivers/" + driver;
+      if (!QDir(fixture.root.path()).mkpath(driverPath) ||
+          !QDir(fixture.root.path()).mkpath(module))
+        return false;
+      const auto moduleLink = fixture.root.filePath(driverPath + "/module");
+      if (!QFileInfo::exists(moduleLink) &&
+          !QFile::link(fixture.root.filePath(module), moduleLink))
+        return false;
+      return fixture.write(path + "/vendor", vendor) &&
+             QDir(fixture.root.path()).mkpath(card) &&
+             QFile::link(fixture.root.filePath(path),
+                         fixture.root.filePath(card + "/device")) &&
+             QFile::link(fixture.root.filePath(driverPath),
+                         fixture.root.filePath(path + "/driver"));
+    };
+
+    QVERIFY(addCard(5, "0000:02:00.0", "0x1002", "amdgpu"));
+    QVERIFY(addCard(2, "0000:03:00.0", "0x8086", "i915"));
+    QVERIFY(addCard(7, "0000:04:00.0", "0x8086", "xe"));
+    QVERIFY(addCard(4, "platform/gpu", "0x1002", "other"));
+    QVERIFY(addCard(3, "0000:01:00.0", "0x10de", "nvidia"));
+
+    const auto hwmon = QStringLiteral("0000:02:00.0/hwmon/hwmon0/");
+    QVERIFY(fixture.write(hwmon + "temp1_input", "48500"));
+    QVERIFY(fixture.write(hwmon + "temp1_label", "edge"));
+    QVERIFY(fixture.write(hwmon + "temp2_input", "62000"));
+    QVERIFY(fixture.write(hwmon + "temp2_label", "junction"));
+    QVERIFY(fixture.write(hwmon + "temp3_input", "51000"));
+    QVERIFY(fixture.write(hwmon + "temp3_label", "mem"));
+    QVERIFY(fixture.write(hwmon + "freq1_input", "1450000000"));
+    QVERIFY(fixture.write(hwmon + "freq2_input", "800000000"));
+    QVERIFY(fixture.write(hwmon + "power1_average", "15250000"));
+    QVERIFY(fixture.write(hwmon + "fan1_input", "1700"));
+    QVERIFY(fixture.write("0000:02:00.0/gpu_busy_percent", "0"));
+    QVERIFY(fixture.write("0000:02:00.0/mem_info_vram_total", "536870912"));
+    QVERIFY(fixture.write("0000:02:00.0/mem_info_vram_used", "104857600"));
+    QVERIFY(fixture.write("drm/card2/gt_act_freq_mhz", "950"));
+    QVERIFY(fixture.write("0000:04:00.0/tile0/gt0/freq0/act_freq", "1800"));
+    QVERIFY(
+        fixture.write("0000:04:00.0/tile0/vram0/total_bytes", "12884901888"));
+    QVERIFY(fixture.write("platform/gpu/hwmon/hwmon0/temp1_input", "32000"));
+
+    const QString xeIdle = "0000:04:00.0/tile0/gt0/gtidle/idle_residency_ms";
+    const QString intelEnergy = "0000:03:00.0/hwmon/hwmon0/energy1_input";
+    QVERIFY(fixture.write(xeIdle, "1000"));
+    QVERIFY(fixture.write(intelEnergy, "1000000"));
+
+    const QString nvidiaId = "GPU-12345678-0000-0000-0000-000000000001";
+    const QString amdId = "pci:0000:02:00.0";
+    GpuMonitor gpu;
+    gpu.stop();
+    gpu.refresh();
+    QCOMPARE(gpu.monitoringDevices().size(), 5);
+    QCOMPARE(gpu.thermalSample().deviceId, nvidiaId);
+
+    const auto amd = gpu.monitoringMetrics(amdId);
+    QCOMPARE(amd.value("providerId").toString(), "amd.amdgpu");
+    QCOMPARE(amd.value("kernelModule").toString(), "amdgpu");
+    QCOMPARE(amd.value("temperatureC").toDouble(), 48.5);
+    QCOMPARE(amd.value("hotspotTemperatureC").toDouble(), 62.0);
+    QCOMPARE(amd.value("memoryTemperatureC").toDouble(), 51.0);
+    QCOMPARE(amd.value("temperatureSensors").toList().size(), 3);
+    QCOMPARE(amd.value("graphicsClockMHz").toDouble(), 1450.0);
+    QCOMPARE(amd.value("memoryClockMHz").toDouble(), 800.0);
+    QCOMPARE(amd.value("powerDrawW").toDouble(), 15.25);
+    QCOMPARE(amd.value("fanRpm").toInt(), 1700);
+    QVERIFY(amd.contains("utilizationPercent"));
+    QCOMPARE(amd.value("utilizationPercent").toInt(), 0);
+    QCOMPARE(amd.value("memoryKind").toString(), "shared");
+    QCOMPARE(amd.value("memoryTotalMiB").toInt(), 512);
+    QCOMPARE(amd.value("memoryUsedMiB").toInt(), 100);
+    QVERIFY(!amd.contains("vramTotalMiB"));
+
+    const auto intel = gpu.monitoringMetrics("pci:0000:03:00.0");
+    QCOMPARE(intel.value("providerId").toString(), "intel.i915");
+    QCOMPARE(intel.value("graphicsClockMHz").toInt(), 950);
+    QCOMPARE(intel.value("memoryKind").toString(), "shared");
+    QVERIFY(!intel.contains("memoryTotalMiB"));
+    QVERIFY(!intel.contains("utilizationPercent"));
+    const auto xe = gpu.monitoringMetrics("pci:0000:04:00.0");
+    QCOMPARE(xe.value("providerId").toString(), "intel.xe");
+    QCOMPARE(xe.value("graphicsClockMHz").toInt(), 1800);
+    QCOMPARE(xe.value("memoryKind").toString(), "dedicated");
+    QCOMPARE(xe.value("memoryTotalMiB").toInt(), 12288);
+    QVERIFY(!xe.contains("memoryUsedMiB"));
+
+    const auto generic =
+        gpu.monitoringMetrics("drm:" + fixture.root.filePath("platform/gpu"));
+    QCOMPARE(generic.value("providerId").toString(), "linux.drm");
+    QCOMPARE(generic.value("temperatureC").toInt(), 32);
+    QVERIFY(generic.value("pciAddress").toString().isEmpty());
+
+    const auto desc = RoControl::ProviderRegistry::describeGpuSample(amd);
+    QVERIFY(desc.measurementValid);
+    QVERIFY(desc.supportsCapability("gpu.memory_capacity"));
+    QVERIFY(desc.supportsCapability("gpu.utilization"));
+    QVERIFY(!desc.supportsCapability("gpu.vram"));
+    QVERIFY(desc.mutatingCapabilities().isEmpty());
+
+    QTest::qWait(30);
+    QVERIFY(fixture.write(xeIdle, "1010"));
+    QVERIFY(fixture.write(intelEnergy, "2000000"));
+    gpu.refresh();
+    const auto active = gpu.monitoringMetrics("pci:0000:04:00.0")
+                            .value("graphicsActivePercent")
+                            .toDouble();
+    QVERIFY(active > 0 && active < 100);
+    QVERIFY(gpu.monitoringMetrics("pci:0000:03:00.0")
+                .value("powerDrawW")
+                .toDouble() > 0);
+
+    // NVIDIA loss and invalid AMD readings are isolated.
+    QVERIFY(fixture.write(xeIdle, "100"));
+    QVERIFY(fixture.write(intelEnergy, "1000"));
+    QVERIFY(fixture.write("smi.down", "1"));
+    QVERIFY(fixture.write("0000:02:00.0/gpu_busy_percent", "125"));
+    gpu.refresh();
+    QVERIFY(!gpu.thermalSample().isValid());
+    QVERIFY(!gpu.monitoringMetrics(nvidiaId)
+                 .value("meta")
+                 .toMap()
+                 .value("valid")
+                 .toBool());
+    QCOMPARE(gpu.monitoringMetrics("pci:0000:01:00.0")
+                 .value("providerStatus")
+                 .toString(),
+             "degraded");
+    const auto nextAmd = gpu.monitoringMetrics(amdId);
+    QVERIFY(!nextAmd.contains("utilizationPercent"));
+    QCOMPARE(nextAmd.value("temperatureC").toDouble(), 48.5);
+    QVERIFY(!gpu.monitoringMetrics("pci:0000:04:00.0")
+                 .contains("graphicsActivePercent"));
+    QVERIFY(!gpu.monitoringMetrics("pci:0000:03:00.0").contains("powerDrawW"));
+    QVERIFY(nextAmd.value("meta").toMap().value("generation").toULongLong() >
+            desc.measurementGeneration);
+
+    // DRM renumbering preserves identity and restored NVIDIA is still pinned by
+    // UUID.
+    QVERIFY(QDir(fixture.root.path()).rename("drm/card5", "drm/card11"));
+    QVERIFY(QFile::remove(fixture.root.filePath("smi.down")));
+    gpu.refresh();
+    QCOMPARE(gpu.monitoringDevices().size(), 5);
+    QCOMPARE(gpu.thermalSample().deviceId, nvidiaId);
+    QCOMPARE(gpu.monitoringMetrics(amdId).value("temperatureC").toDouble(),
+             48.5);
+    QCOMPARE(
+        gpu.monitoringMetrics(nvidiaId).value("utilizationPercent").toInt(),
+        13);
+    QVERIFY(executable("smi", smi + "printf '%s\\n' 'malformed GPU row'\n"));
+    gpu.refresh();
+    QCOMPARE(
+        gpu.monitoringMetrics(nvidiaId).value("utilizationPercent").toInt(),
+        13);
+    QVERIFY(!gpu.thermalSample().isValid());
+    QFile probeCalls(fixture.root.filePath("lspci.calls"));
+    QVERIFY(probeCalls.open(QIODevice::ReadOnly));
+    QCOMPARE(probeCalls.readAll(), QByteArray("x"));
+  }
+
   void netIdentityResetAndLinkInfo() {
     Fixture fixture;
     fixture.use("RO_CONTROL_NET_DEV_PATH", "netdev");
@@ -349,6 +537,111 @@ esac
     row = net.interfaces().first().toMap();
     QVERIFY(!row.contains("linkSpeedMbps"));
     QVERIFY(!row.value("rateValid").toBool());
+  }
+
+  void suspendedGpuAndLifecycleIsolation() {
+    auto executable = [](Fixture &f, const QString &name,
+                         const QByteArray &script) {
+      if (!f.write(name, script))
+        return false;
+      QFile file(f.root.filePath(name));
+      return file.setPermissions(file.permissions() | QFileDevice::ExeOwner);
+    };
+
+    Fixture fixture;
+    fixture.use("RO_CONTROL_DRM_ROOT", "drm");
+    fixture.use("RO_CONTROL_COMMAND_LSPCI", "lspci");
+    fixture.use("RO_CONTROL_COMMAND_NVIDIA_SMI", "smi");
+    RoControl::HardwareProbe::invalidateAllCaches();
+
+    QVERIFY(executable(
+        fixture, "lspci",
+        "#!/bin/sh\n"
+        "printf '%s\\n' "
+        "'00:02.0 \"VGA compatible controller\" \"Intel Corporation\" \"UHD "
+        "Graphics\"' "
+        "'01:00.0 \"3D controller\" \"AMD\" \"Navi 23 [Radeon RX 6600M]\"' "
+        "'02:00.0 \"3D controller\" \"NVIDIA Corporation\" \"GA106 [GeForce "
+        "RTX 3060]\"'\n"));
+    const QByteArray smiScript =
+        "#!/bin/sh\n"
+        "[ -f \"" +
+        fixture.root.filePath("smi.down").toUtf8() +
+        "\" ] && exit 1\n"
+        "printf '%s\\n' '0, NVIDIA GeForce RTX 3060, "
+        "GPU-22222222-0000-0000-0000-000000000002, 00000000:02:00.0, "
+        "58, 42, 1024, 12288, 30, 85.0, 170.0, 1750, 7500, 4, 4, 16, 16, 83'\n";
+    QVERIFY(executable(fixture, "smi", smiScript));
+
+    const auto addCard = [&](int num, const QString &path,
+                             const QByteArray &vendor, const QString &driver,
+                             const QByteArray &rtStatus) {
+      return fixture.write(path + "/vendor", vendor) &&
+             fixture.write(path + "/device", "0x2484") &&
+             fixture.write(path + "/power/runtime_status", rtStatus) &&
+             fixture.write(path + "/power/control", "auto") &&
+             fixture.write("drivers/" + driver + "/module/version", "1") &&
+             QDir().mkpath(fixture.root.filePath(
+                 QStringLiteral("drm/card%1").arg(num))) &&
+             QFile::link(fixture.root.filePath(path),
+                         fixture.root.filePath(
+                             QStringLiteral("drm/card%1/device").arg(num))) &&
+             QFile::link(fixture.root.filePath("drivers/" + driver),
+                         fixture.root.filePath(path + "/driver"));
+    };
+
+    QVERIFY(addCard(0, "0000:00:02.0", "0x8086", "i915", "active"));
+    QVERIFY(addCard(1, "0000:01:00.0", "0x1002", "amdgpu", "suspended"));
+    QVERIFY(addCard(2, "0000:02:00.0", "0x10de", "nvidia", "active"));
+    // Even if sensor files exist on the suspended AMD dGPU, they must NOT be
+    // read while runtime_status == suspended!
+    QVERIFY(fixture.write("0000:01:00.0/hwmon/hwmon0/temp1_input", "47000"));
+    QVERIFY(fixture.write("0000:01:00.0/gpu_busy_percent", "15"));
+    QVERIFY(fixture.write("drm/card0/gt_act_freq_mhz", "750"));
+
+    const QString nvidiaId = "GPU-22222222-0000-0000-0000-000000000002";
+    const QString amdId = "pci:0000:01:00.0";
+
+    GpuMonitor gpu;
+    gpu.stop();
+    gpu.refresh();
+
+    // Suspended AMD GPU must NOT have live metrics read or fake zeros.
+    const auto suspendedAmd = gpu.monitoringMetrics(amdId);
+    QCOMPARE(suspendedAmd.value("runtimePowerStatus").toString(),
+             QStringLiteral("suspended"));
+    QCOMPARE(suspendedAmd.value("meta").toMap().value("status").toString(),
+             QStringLiteral("suspended"));
+    QVERIFY(!suspendedAmd.value("meta").toMap().value("valid").toBool());
+    QVERIFY(!suspendedAmd.contains("temperatureC"));
+    QVERIFY(!suspendedAmd.contains("utilizationPercent"));
+
+    // Control target is NVIDIA GPU.
+    QCOMPARE(gpu.thermalSample().deviceId, nvidiaId);
+    QVERIFY(gpu.thermalSample().isValid());
+
+    // Losing NVIDIA control target must NOT reassign control target to AMD or
+    // Intel!
+    QVERIFY(fixture.write("smi.down", "1"));
+    gpu.refresh();
+    QVERIFY(!gpu.thermalSample().isValid());
+    QCOMPARE(gpu.thermalSample().deviceId, nvidiaId);
+
+    // Resume from suspend invalidates stale samples and bumps generation.
+    QVERIFY(QFile::remove(fixture.root.filePath("smi.down")));
+    const auto prevGen =
+        gpu.metrics().value("meta").toMap().value("generation").toULongLong();
+    gpu.handleSystemResume();
+    QVERIFY(!gpu.thermalSample().isValid());
+    QVERIFY(!gpu.available());
+    QVERIFY(
+        gpu.metrics().value("meta").toMap().value("generation").toULongLong() >
+        prevGen);
+
+    // Recovery after resume restores NVIDIA control target by UUID.
+    gpu.refresh();
+    QVERIFY(gpu.thermalSample().isValid());
+    QCOMPARE(gpu.thermalSample().deviceId, nvidiaId);
   }
 };
 

@@ -24,10 +24,22 @@ Item {
     readonly property var controlGpuMetrics: page.gpuMonitor?.metrics ?? ({})
     readonly property var inventory: Array.from(page.gpuMonitor?.monitoringDevices ?? page.gpuMonitor?.gpuDevices ?? [])
         .filter(device => device.uuid && device.uuid !== "N/A")
+    readonly property string effectiveGpuId: monitoredGpuId
+        || (inventory.some(device => device.uuid === controlGpuMetrics.hardwareId)
+            ? controlGpuMetrics.hardwareId : (inventory[0]?.uuid ?? ""))
     readonly property var monitoredGpu: {
         const current = controlGpuMetrics;
-        return monitoredGpuId && gpuMonitor?.monitoringMetrics
-            ? gpuMonitor.monitoringMetrics(monitoredGpuId) : current;
+        return effectiveGpuId && gpuMonitor?.monitoringMetrics
+            ? gpuMonitor.monitoringMetrics(effectiveGpuId) : current;
+    }
+    readonly property bool isMonitoringActive: page.visible && page.windowVisible
+    onIsMonitoringActiveChanged: {
+        if (page.gpuMonitor && typeof page.gpuMonitor.setMonitoringActive === "function")
+            page.gpuMonitor.setMonitoringActive(page.isMonitoringActive);
+    }
+    onEffectiveGpuIdChanged: {
+        if (page.gpuMonitor && typeof page.gpuMonitor.setMonitoredGpuId === "function")
+            page.gpuMonitor.setMonitoredGpuId(page.effectiveGpuId);
     }
     property var healthGuard: null
 
@@ -159,6 +171,8 @@ Item {
     }
 
     function metric(meta, value, unit) {
+        if (meta?.status === "suspended")
+            return qsTr("Suspended");
         if (meta?.status === "stale")
             return qsTr("Stale");
         if (!meta || meta.status === "missing")
@@ -169,6 +183,16 @@ Item {
             return qsTr("Unsupported");
         const formatted = value.toLocaleString(Qt.locale(), "f", value % 1 ? 1 : 0);
         return unit.length ? qsTr("%1 %2").arg(formatted).arg(unit) : formatted;
+    }
+
+    function gpuClassLabel(gpuClass) {
+        if (gpuClass === "integrated")
+            return qsTr("Integrated");
+        if (gpuClass === "discrete")
+            return qsTr("Discrete");
+        if (gpuClass === "virtual")
+            return qsTr("Virtual");
+        return qsTr("Unknown");
     }
 
     ScrollView {
@@ -547,8 +571,8 @@ Item {
                     Accessible.name: qsTr("GPU to monitor")
                     textRole: "name"
                     valueRole: "uuid"
-                    model: [{name: qsTr("Current control target"), uuid: ""}, ...page.inventory]
-                    currentIndex: indexOfValue(page.monitoredGpuId)
+                    model: page.inventory
+                    currentIndex: indexOfValue(page.effectiveGpuId)
                     onActivated: page.monitoredGpuId = currentValue
                 }
 
@@ -556,33 +580,70 @@ Item {
                     Layout.fillWidth: true
                     wrapMode: Text.Wrap
                     color: page.textColor
-                    text: qsTr("Monitoring: %1 · %2\nGPU control target: %3")
-                        .arg(page.monitoredGpu.name || qsTr("Unavailable"))
-                        .arg([page.monitoredGpu.pciAddress, page.monitoredGpu.hardwareId].filter(id => !!id).join(" · ") || qsTr("Unavailable"))
-                        .arg(page.controlGpuMetrics.pciAddress || page.controlGpuMetrics.hardwareId || qsTr("Unavailable"))
+                    text: {
+                        const controlId = page.controlGpuMetrics.hardwareId || "";
+                        const monitoredId = page.monitoredGpu.hardwareId || page.effectiveGpuId || "";
+                        const sameTarget = controlId.length > 0 && controlId === monitoredId;
+                        const controlLabel = page.controlGpuMetrics.pciAddress || controlId || qsTr("Unavailable");
+                        const targetNote = sameTarget
+                            ? qsTr(" (active fan/power control target)")
+                            : qsTr(" (monitoring only; fan/power controls remain bound to control target)");
+                        return qsTr("Monitoring: %1 [%2] · %3%4\nFan & power control target: %5")
+                            .arg(page.monitoredGpu.name || qsTr("Unavailable"))
+                            .arg(page.gpuClassLabel(page.monitoredGpu.gpuClass))
+                            .arg([page.monitoredGpu.pciAddress, monitoredId].filter(id => !!id).join(" · ") || qsTr("Unavailable"))
+                            .arg(targetNote)
+                            .arg(controlLabel);
+                    }
                 }
 
                 Label {
+                    objectName: "gpuProviderTelemetry"
                     Layout.fillWidth: true
                     wrapMode: Text.Wrap
                     color: page.softTextColor
                     text: {
                         const gpu = page.monitoredGpu;
                         const memoryKind = gpu.memoryKind === "framebuffer" ? qsTr("Framebuffer")
+                                         : gpu.memoryKind === "shared" ? qsTr("Shared system memory")
+                                         : gpu.memoryKind === "dedicated" ? qsTr("Dedicated GPU memory")
                                          : gpu.memoryKind === "driver-reported" ? qsTr("Driver-reported memory")
                                          : qsTr("Memory type unavailable");
-                        return [
+                        const value = (reading, unit) => gpu.meta?.status === "suspended"
+                            ? qsTr("Suspended")
+                            : (gpu.inventoryOnly && gpu.meta?.status !== "stale"
+                                ? qsTr("Unsupported") : page.metric(gpu.meta, reading, unit));
+                        const items = [
+                            qsTr("Vendor: %1").arg(gpu.vendor || qsTr("Unavailable")),
+                            qsTr("Class: %1").arg(page.gpuClassLabel(gpu.gpuClass)),
                             qsTr("Provider: %1").arg(gpu.providerId || qsTr("Unavailable")),
-                            qsTr("Status: %1").arg(gpu.meta?.valid
-                                ? (gpu.inventoryOnly ? qsTr("Telemetry unsupported")
-                                    : gpu.providerStatus === "degraded" ? qsTr("Limited") : qsTr("Available"))
-                                : page.metric(gpu.meta, undefined, "")),
-                            qsTr("%1: %2 / %3").arg(memoryKind)
-                                .arg(page.metric(gpu.meta, gpu.vramUsedMiB ?? gpu.driverVramUsedMiB, "MiB"))
-                                .arg(page.metric(gpu.meta, gpu.vramTotalMiB ?? gpu.driverVramTotalMiB, "MiB")),
-                            qsTr("Clock: %1").arg(page.metric(gpu.meta, gpu.graphicsClockMHz, "MHz")),
-                            qsTr("Power: %1").arg(page.metric(gpu.meta, gpu.powerDrawW, "W"))
-                        ].join("  •  ");
+                            qsTr("Driver: %1").arg(gpu.driver || qsTr("Unavailable")),
+                            qsTr("Kernel module: %1").arg(gpu.kernelModule || qsTr("Unavailable")),
+                            qsTr("Power state: %1").arg(gpu.runtimePowerStatus || qsTr("unknown")),
+                            qsTr("Status: %1").arg(gpu.meta?.status === "suspended" ? qsTr("Suspended (power saving)")
+                                : gpu.meta?.status === "stale" ? qsTr("Stale")
+                                : gpu.providerStatus === "degraded" ? qsTr("Limited")
+                                : gpu.inventoryOnly ? qsTr("Telemetry unsupported")
+                                : gpu.meta?.valid ? qsTr("Available") : qsTr("Unavailable")),
+                            qsTr("%1: %2 / %3").arg(gpu.memoryScope === "driver-vram" && gpu.memoryKind === "shared"
+                                ? qsTr("Shared memory (driver-reported VRAM)") : memoryKind)
+                                .arg(value(gpu.memoryUsedMiB ?? gpu.vramUsedMiB ?? gpu.driverVramUsedMiB, "MiB"))
+                                .arg(value(gpu.memoryTotalMiB ?? gpu.vramTotalMiB ?? gpu.driverVramTotalMiB, "MiB")),
+                            gpu.providerId === "intel.xe"
+                                ? qsTr("GT0 active: %1").arg(value(gpu.graphicsActivePercent, "%"))
+                                : qsTr("Utilization: %1").arg(value(gpu.utilizationPercent, "%")),
+                            qsTr("Temperature: %1").arg(value(gpu.temperatureC, "°C")),
+                            qsTr("Graphics clock: %1").arg(value(gpu.graphicsClockMHz, "MHz")),
+                            qsTr("Memory clock: %1").arg(value(gpu.memoryClockMHz, "MHz")),
+                            qsTr("Power: %1").arg(value(gpu.powerDrawW, "W")),
+                            qsTr("Fan: %1 / %2").arg(value(gpu.fanSpeedPercent, "%")).arg(value(gpu.fanRpm, "RPM")),
+                            ...Array.from(gpu.temperatureSensors ?? [], sensor => qsTr("%1 (%2): %3")
+                                .arg(sensor.label || qsTr("Temperature sensor")).arg(sensor.source)
+                                .arg(value(sensor.temperatureC, "°C")))
+                        ];
+                        if (gpu.providerError && gpu.providerError.length > 0)
+                            items.push(qsTr("Note: %1").arg(gpu.providerError));
+                        return items.join("  •  ");
                     }
                 }
             }
@@ -596,7 +657,7 @@ Item {
                 ramMonitor: page.ramMonitor
                 diskMonitor: page.diskMonitor
                 networkMonitor: page.networkMonitor
-                gpuIdentity: page.monitoredGpuId
+                gpuIdentity: page.effectiveGpuId
                 active: page.windowVisible && page.visible && visible
             }
 

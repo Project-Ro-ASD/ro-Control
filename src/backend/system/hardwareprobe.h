@@ -36,14 +36,24 @@ struct PciDeviceInfo {
 };
 
 struct GpuHardwareIdentity {
-  QString hardwareId; // Stable ID: "pci:<slot>" or "pci:<vendor>:<device>"
-  QString pciSlot;    // Normalized PCI slot
-  QString vendor;     // Canonical vendor: "NVIDIA", "AMD", "Intel", or raw
-  QString vendorId;   // Hex PCI vendor ID if known (e.g. "0x10de")
-  QString deviceId;   // Hex PCI device ID if known
-  QString model;      // Cleaned display model name
-  QString rawName;    // Raw lspci device field
+  QString hardwareId;    // Stable ID: "pci:0000:01:00.0" or "drm:<canonical>"
+  QString pciSlot;       // Normalized PCI slot (empty for non-PCI DRM)
+  QString alternativeId; // Canonical DRM path or PCI address
+  QString drmCard;       // Informational DRM card name (never used as ID)
+  QString vendor;        // Canonical vendor: "NVIDIA", "AMD", "Intel", or raw
+  QString vendorId;      // Hex PCI vendor ID if known (e.g. "0x10de")
+  QString deviceId;      // Hex PCI device ID if known
+  QString model;         // Cleaned display model name
+  QString rawName;       // Raw lspci device field
+  QString gpuClass;      // "integrated", "discrete", "virtual", "unknown"
   bool integrated = false;
+  bool isPci = false;
+  bool bootVga = false;
+  bool bootVgaKnown = false;
+  QString driver;
+  QString kernelModule;
+  QString runtimePowerStatus; // "active", "suspended", "unsupported", "unknown"
+  QString runtimePowerControl; // "auto", "on", "unknown"
 
   QJsonObject toJson() const;
 };
@@ -81,9 +91,14 @@ struct RpmPackageSnapshot {
 
 struct HardwareCapabilities {
   int gpuCount = 0;
+  int integratedGpuCount = 0;
+  int discreteGpuCount = 0;
+  int virtualGpuCount = 0;
   bool hasNvidiaGpu = false;
   bool hasAmdGpu = false;
   bool hasIntelGpu = false;
+  bool hasVirtualGpu = false;
+  bool isHybridGraphics = false;
   bool hasNvidiaSmi = false;
   bool hasLspci = false;
   bool hasRpm = false;
@@ -104,6 +119,19 @@ QList<PciDeviceInfo> queryPciDevices(bool forceRefresh = false);
 
 // Display / VGA / 3D controller identities with stable hardware IDs.
 QList<GpuHardwareIdentity> queryGpuIdentities(bool forceRefresh = false);
+
+// Identity of a canonical DRM device path, independent of the DRM card number.
+GpuHardwareIdentity describeDrmGpu(const QString &devicePath,
+                                   const QString &pciSlot);
+
+// Combined PCI + non-PCI DRM GPU inventory with stable hardware IDs.
+QList<GpuHardwareIdentity> queryAllGpuIdentities(bool forceRefresh = false);
+
+// Read-only Secure Boot state ("enabled", "disabled", or "unknown").
+QString querySecureBootState();
+
+// Classify a GPU as "integrated", "discrete", "virtual", or "unknown".
+QString classifyGpu(const GpuHardwareIdentity &gpu);
 
 // Cached static DMI manufacturer/model/BIOS/chassis info.
 DmiInfo queryDmiInfo(bool forceRefresh = false);

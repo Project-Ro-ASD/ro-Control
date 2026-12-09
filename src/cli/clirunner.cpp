@@ -26,6 +26,7 @@
 #include "backend/system/controltypes.h"
 #include "backend/system/dnfmanager.h"
 #include "backend/system/healthguard.h"
+#include "backend/system/providercontract.h"
 #include "backend/system/systeminfoprovider.h"
 
 namespace RoControlCli {
@@ -642,17 +643,25 @@ CliExecutionResult executeCliCommand(const ParsedCommand &command,
     gpuMonitor.stop();
     gpuMonitor.refresh();
     const auto gpus = gpuMonitor.gpuDevices();
+    const auto allProviders =
+        RoControl::ProviderRegistry::describeAllGpuProviders(&gpuMonitor);
     if (command.action == RoControlCli::CommandAction::PrintGpusJson) {
       QJsonObject obj;
       QJsonArray arr;
       for (const auto &g : gpus) {
         arr.append(QJsonObject::fromVariantMap(g.toMap()));
       }
+      QJsonArray invArr;
+      for (const auto &p : allProviders) {
+        invArr.append(p.toJson());
+      }
       obj.insert(QStringLiteral("command"), QStringLiteral("gpus"));
       obj.insert(QStringLiteral("count"), gpus.size());
+      obj.insert(QStringLiteral("inventoryCount"), allProviders.size());
       obj.insert(QStringLiteral("selectedIndex"),
                  gpuMonitor.selectedGpuIndex());
       obj.insert(QStringLiteral("devices"), arr);
+      obj.insert(QStringLiteral("inventory"), invArr);
       result.stdoutText =
           QString::fromUtf8(QJsonDocument(obj).toJson(QJsonDocument::Indented));
     } else {
@@ -674,6 +683,24 @@ CliExecutionResult executeCliCommand(const ParsedCommand &command,
                 .arg(m.value(QStringLiteral("name")).toString(), -30)
                 .arg(m.value(QStringLiteral("pciBusId")).toString(), -16)
                 .arg(m.value(QStringLiteral("uuid")).toString());
+      }
+      if (!allProviders.isEmpty()) {
+        result.stdoutText += QStringLiteral("\nGPU Providers:\n");
+        for (const auto &p : allProviders) {
+          result.stdoutText +=
+              QStringLiteral("  - %1 [%2] driver=%3 provider=%4 power=%5 "
+                             "control=%6\n")
+                  .arg(p.model.isEmpty() ? p.hardwareId : p.model,
+                       p.gpuClass.isEmpty() ? QStringLiteral("unknown")
+                                            : p.gpuClass,
+                       p.driver.isEmpty() ? QStringLiteral("-") : p.driver,
+                       p.providerId,
+                       p.runtimePowerStatus.isEmpty()
+                           ? QStringLiteral("unknown")
+                           : p.runtimePowerStatus,
+                       p.isControlTarget ? QStringLiteral("yes")
+                                         : QStringLiteral("no"));
+        }
       }
     }
     return result;

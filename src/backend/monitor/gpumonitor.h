@@ -14,6 +14,10 @@ class GpuMonitor : public QObject {
   Q_PROPERTY(QVariantList monitoringDevices READ monitoringDevices NOTIFY
                  metricsChanged)
   Q_PROPERTY(QVariantMap metrics READ metrics NOTIFY metricsChanged)
+  Q_PROPERTY(bool monitoringActive READ monitoringActive WRITE
+                 setMonitoringActive NOTIFY monitoringActiveChanged)
+  Q_PROPERTY(QString monitoredGpuId READ monitoredGpuId WRITE setMonitoredGpuId
+                 NOTIFY monitoredGpuIdChanged)
   Q_PROPERTY(bool available READ available NOTIFY availableChanged)
   Q_PROPERTY(bool running READ running NOTIFY runningChanged)
   Q_PROPERTY(QString gpuName READ gpuName NOTIFY gpuNameChanged)
@@ -111,6 +115,11 @@ public:
   Q_INVOKABLE void stop();
   QVariantList monitoringDevices() const { return m_monitoringDevices; }
   Q_INVOKABLE QVariantMap monitoringMetrics(const QString &gpuId) const;
+  bool monitoringActive() const { return m_monitoringActive; }
+  Q_INVOKABLE void setMonitoringActive(bool active);
+  QString monitoredGpuId() const { return m_monitoredGpuId; }
+  Q_INVOKABLE void setMonitoredGpuId(const QString &gpuId);
+  Q_INVOKABLE void handleSystemResume();
   Q_INVOKABLE bool killProcess(int pid);
   Q_INVOKABLE bool verifyGpuProcess(int pid, qint64 startTicks,
                                     const QString &gpuId) const;
@@ -146,12 +155,14 @@ signals:
   void selectedGpuIndexChanged();
   void statusMessageChanged();
   void updateIntervalChanged();
+  void monitoringActiveChanged();
+  void monitoredGpuIdChanged();
 
 private:
   struct Sample;
   static Sample fetchSample(int index, const QString &uuid,
                             const QString &drmDevice, QDeadlineTimer deadline,
-                            bool collectInventory);
+                            bool collectInventory, bool probeNvidia);
   void publishSample(const Sample &sample);
   void processRefreshResult(const Sample &sample);
   void clearMetrics();
@@ -195,6 +206,15 @@ private:
   QHash<QString, QVariantMap> m_monitoringSamples;
   qint64 m_inventoryCapturedAt = 0;
   QDeadlineTimer m_inventoryDeadline;
+  qint64 m_drmCapturedAt = 0;
+  qint64 m_drmMonotonicMs = 0;
+  qint64 m_lastWallClockMs = 0;
+  QDeadlineTimer m_drmDeadline;
+  QDeadlineTimer m_nvidiaRetry;
+  int m_nvidiaFailureCount = 0;
+  quint64 m_inventoryGeneration = 0;
+  bool m_monitoringActive = true;
+  QString m_monitoredGpuId;
   bool m_processSamplingEnabled;
   quint64 m_processSamplingGeneration = 0;
   bool m_processQueryInFlight = false;

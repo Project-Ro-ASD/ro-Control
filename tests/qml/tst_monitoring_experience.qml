@@ -36,8 +36,12 @@ TestCase {
         property var gpuProcesses: []
         property string statusMessage: ""
         function monitoringMetrics(id) {
-            return {hardwareId: id, name: "GPU B", pciAddress: "0000:02:00.0",
-                    meta: {valid: true}, utilizationPercent: 10};
+            return id === "one" ? metrics : {
+                hardwareId: id, name: "Radeon", pciAddress: "0000:02:00.0",
+                vendor: "AMD", providerId: "amd.amdgpu", driver: "amdgpu",
+                memoryKind: "shared", memoryTotalMiB: 512, fanRpm: 1600,
+                meta: {valid: true}, utilizationPercent: 10
+            };
         }
         function setSelectedGpuIndex() { fail("Control target change during monitoring"); }
     }
@@ -185,8 +189,17 @@ TestCase {
         page.monitoredGpuId = "two";
         compare(page.monitoredGpu.hardwareId, "two");
         compare(page.controlGpuMetrics.hardwareId, "one");
+        const details = findChild(page, "gpuProviderTelemetry");
+        verify(details.text.includes("amd.amdgpu"));
+        verify(details.text.includes("Shared system memory"));
+        verify(details.text.includes("RPM"));
+        verify(details.text.includes("Unsupported"));
         compare(page.metric({valid: true}, 0, "%"), "0 %");
         compare(page.metric({valid: false, status: "stale"}, 42, "%"), "Stale");
+        compare(page.metric({valid: false, status: "suspended"}, 0, "°C"), "Suspended");
         compare(page.metric({valid: true}, undefined, "%"), "Unsupported");
+        compare(page.gpuClassLabel("integrated"), "Integrated");
+        compare(page.gpuClassLabel("discrete"), "Discrete");
+        compare(page.gpuClassLabel("virtual"), "Virtual");
     }
 }

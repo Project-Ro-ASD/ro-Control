@@ -1,5 +1,6 @@
 #include "cli.h"
 
+#include "backend/system/providercontract.h"
 #include "backend/system/telemetryserializer.h"
 #include <QCommandLineOption>
 #include <QCommandLineParser>
@@ -978,6 +979,13 @@ DiagnosticsSnapshot collectDiagnostics(const QString &applicationName,
   snapshot.gpuFanSpeedPercent = gpuMonitor.fanSpeedPercent();
   snapshot.gpuCount = gpuMonitor.gpuCount();
   snapshot.gpuProcessCount = gpuMonitor.gpuProcessCount();
+  for (const auto &device : gpuMonitor.monitoringDevices()) {
+    const auto id = device.toMap().value("uuid").toString();
+    snapshot.gpuTelemetryProviders.append(
+        RoControl::ProviderRegistry::describeGpuSample(
+            gpuMonitor.monitoringMetrics(id))
+            .toJson());
+  }
 
   FanController fanController;
   fanController.stop();
@@ -1219,6 +1227,8 @@ QJsonObject renderStatusJsonObject(const DiagnosticsSnapshot &snapshot) {
   object.insert(QStringLiteral("fanControlSupported"),
                 snapshot.fanControlSupported);
   object.insert(QStringLiteral("fanMode"), snapshot.fanMode);
+  object.insert(QStringLiteral("gpuTelemetryProviders"),
+                snapshot.gpuTelemetryProviders);
   return object;
 }
 

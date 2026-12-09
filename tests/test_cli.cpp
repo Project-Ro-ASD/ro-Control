@@ -244,6 +244,9 @@ private slots:
     snapshot.applicationName = QStringLiteral("ro-control");
     snapshot.applicationVersion = kAppVersion;
     snapshot.updateAvailable = true;
+    snapshot.gpuMemoryTotalMiB = 4096;
+    snapshot.gpuTelemetryProviders.append(QJsonObject{
+        {"providerId", "amd.amdgpu"}, {"hardwareId", "pci:0000:01:00.0"}});
 
     const QJsonObject object = RoControlCli::renderStatusJsonObject(snapshot);
     QCOMPARE(object.value(QStringLiteral("command")).toString(),
@@ -251,6 +254,11 @@ private slots:
     QCOMPARE(object.value(QStringLiteral("application")).toString(),
              QStringLiteral("ro-control"));
     QCOMPARE(object.value(QStringLiteral("updateAvailable")).toBool(), true);
+    const auto diagnostics =
+        RoControlCli::renderDiagnosticsJsonObject(snapshot);
+    QCOMPARE(diagnostics.value("gpuMemoryTotalMiB").toInt(), 4096);
+    QCOMPARE(object.value("gpuTelemetryProviders").toArray(),
+             snapshot.gpuTelemetryProviders);
   }
 
   void testFanStatusCliCommand() {

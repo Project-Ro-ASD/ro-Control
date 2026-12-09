@@ -3,8 +3,11 @@
 #include "commandrunner.h"
 
 #include <QDateTime>
+#include <QDir>
 #include <QElapsedTimer>
 #include <QFile>
+#include <QFileInfo>
+#include <QMap>
 #include <QMutex>
 #include <QRegularExpression>
 #include <QTextStream>
@@ -139,6 +142,61 @@ bool isDisplayClass(const QString &deviceClass) {
                               Qt::CaseInsensitive);
 }
 
+bool isVirtualVendorOrDriver(const QString &vendorId, const QString &vendor,
+                             const QString &name, const QString &driver,
+                             const QString &kernelModule) {
+  const bool knownPhysicalVendor = vendor == QStringLiteral("NVIDIA") ||
+                                   vendor == QStringLiteral("AMD") ||
+                                   vendor == QStringLiteral("Intel");
+  const QString vId = vendorId.toLower();
+  if (!knownPhysicalVendor &&
+      (vId == QStringLiteral("0x1af4") ||  // Red Hat / Virtio
+       vId == QStringLiteral("0x1b36") ||  // QEMU / Red Hat QXL
+       vId == QStringLiteral("0x15ad") ||  // VMware
+       vId == QStringLiteral("0x80ee") ||  // VirtualBox
+       vId == QStringLiteral("0x1234") ||  // QEMU Bochs
+       vId == QStringLiteral("0x1414"))) { // Microsoft Hyper-V
+    return true;
+  }
+  const QString drv = driver.toLower();
+  const QString mod = kernelModule.toLower();
+  static const QStringList virtualDrivers = {
+      QStringLiteral("virtio-pci"),  QStringLiteral("virtio-gpu"),
+      QStringLiteral("virtio_gpu"),  QStringLiteral("vmwgfx"),
+      QStringLiteral("qxl"),         QStringLiteral("bochs-drm"),
+      QStringLiteral("bochs"),       QStringLiteral("vboxvideo"),
+      QStringLiteral("vkms"),        QStringLiteral("simpledrm"),
+      QStringLiteral("hyperv_drm"),  QStringLiteral("cirrus"),
+      QStringLiteral("xen-drmfront")};
+  if (virtualDrivers.contains(drv) || virtualDrivers.contains(mod)) {
+    return true;
+  }
+  const QString combined = vendor + QLatin1Char(' ') + name;
+  return combined.contains(QStringLiteral("Virtio"), Qt::CaseInsensitive) ||
+         combined.contains(QStringLiteral("VMware"), Qt::CaseInsensitive) ||
+         combined.contains(QStringLiteral("QXL"), Qt::CaseInsensitive) ||
+         combined.contains(QStringLiteral("VirtualBox"), Qt::CaseInsensitive) ||
+         combined.contains(QStringLiteral("Bochs"), Qt::CaseInsensitive) ||
+         combined.contains(QStringLiteral("Hyper-V"), Qt::CaseInsensitive) ||
+         combined.contains(QStringLiteral("llvmpipe"), Qt::CaseInsensitive) ||
+         combined.contains(QStringLiteral("VKMS"), Qt::CaseInsensitive);
+}
+
+bool isSocIntegratedDriver(const QString &driver, const QString &kernelModule) {
+  static const QStringList socDrivers = {
+      QStringLiteral("msm"),      QStringLiteral("panfrost"),
+      QStringLiteral("panthor"),  QStringLiteral("etnaviv"),
+      QStringLiteral("vc4"),      QStringLiteral("v3d"),
+      QStringLiteral("lima"),     QStringLiteral("asahi"),
+      QStringLiteral("apple"),    QStringLiteral("tegra"),
+      QStringLiteral("exynos"),   QStringLiteral("mediatek"),
+      QStringLiteral("rockchip"), QStringLiteral("sun4i-drm"),
+      QStringLiteral("imx-drm")};
+  const QString drv = driver.toLower();
+  const QString mod = kernelModule.toLower();
+  return socDrivers.contains(drv) || socDrivers.contains(mod);
+}
+
 bool isLikelyIntegratedGpu(const QString &vendor, const QString &deviceName) {
   const QString combined = vendor + QLatin1Char(' ') + deviceName;
   if (combined.contains(QStringLiteral("NVIDIA"), Qt::CaseInsensitive)) {
@@ -146,7 +204,14 @@ bool isLikelyIntegratedGpu(const QString &vendor, const QString &deviceName) {
   }
   if (combined.contains(QStringLiteral("Intel"), Qt::CaseInsensitive)) {
     return !combined.contains(QStringLiteral("Arc A"), Qt::CaseInsensitive) &&
-           !combined.contains(QStringLiteral("Arc B"), Qt::CaseInsensitive);
+           !combined.contains(QStringLiteral("Arc B"), Qt::CaseInsensitive) &&
+           !combined.contains(QStringLiteral("Arc Pro"), Qt::CaseInsensitive) &&
+           !combined.contains(QStringLiteral("DG1"), Qt::CaseInsensitive) &&
+           !combined.contains(QStringLiteral("DG2"), Qt::CaseInsensitive) &&
+           !combined.contains(QStringLiteral("Alchemist"),
+                              Qt::CaseInsensitive) &&
+           !combined.contains(QStringLiteral("Battlemage"),
+                              Qt::CaseInsensitive);
   }
   if (combined.contains(QStringLiteral("AMD"), Qt::CaseInsensitive) ||
       combined.contains(QStringLiteral("ATI"), Qt::CaseInsensitive)) {
@@ -164,9 +229,67 @@ bool isLikelyIntegratedGpu(const QString &vendor, const QString &deviceName) {
            combined.contains(QStringLiteral("Barcelo"), Qt::CaseInsensitive) ||
            combined.contains(QStringLiteral("Hawk Point"),
                              Qt::CaseInsensitive) ||
-           combined.contains(QStringLiteral("Strix"), Qt::CaseInsensitive);
+           combined.contains(QStringLiteral("Strix"), Qt::CaseInsensitive) ||
+           combined.contains(QStringLiteral("Van Gogh"), Qt::CaseInsensitive) ||
+           combined.contains(QStringLiteral("Mendocino"),
+                             Qt::CaseInsensitive) ||
+           combined.contains(QStringLiteral("Granite Ridge"),
+                             Qt::CaseInsensitive) ||
+           combined.contains(QStringLiteral("Dragon Range"),
+                             Qt::CaseInsensitive) ||
+           combined.contains(QStringLiteral("Krackan"), Qt::CaseInsensitive);
   }
   return false;
+}
+
+QString normalizeRuntimePowerStatus(const QString &raw) {
+  const QString lower = raw.trimmed().toLower();
+  if (lower == QStringLiteral("active") ||
+      lower == QStringLiteral("suspended") ||
+      lower == QStringLiteral("suspending") ||
+      lower == QStringLiteral("resuming") ||
+      lower == QStringLiteral("unsupported")) {
+    return lower;
+  }
+  return QStringLiteral("unknown");
+}
+
+QString normalizeRuntimePowerControl(const QString &raw) {
+  const QString lower = raw.trimmed().toLower();
+  if (lower == QStringLiteral("auto") || lower == QStringLiteral("on")) {
+    return lower;
+  }
+  return QStringLiteral("unknown");
+}
+
+void readDevicePowerAndBootState(const QString &devicePath,
+                                 GpuHardwareIdentity &gpu) {
+  const QString bootRaw =
+      readTrimmedFile(devicePath + QStringLiteral("/boot_vga"));
+  if (bootRaw == QStringLiteral("1")) {
+    gpu.bootVga = true;
+    gpu.bootVgaKnown = true;
+  } else if (bootRaw == QStringLiteral("0")) {
+    gpu.bootVga = false;
+    gpu.bootVgaKnown = true;
+  }
+  gpu.runtimePowerStatus = normalizeRuntimePowerStatus(
+      readTrimmedFile(devicePath + QStringLiteral("/power/runtime_status")));
+  gpu.runtimePowerControl = normalizeRuntimePowerControl(
+      readTrimmedFile(devicePath + QStringLiteral("/power/control")));
+}
+
+QString drmRootDir() {
+  const QString overridePath =
+      qEnvironmentVariable("RO_CONTROL_DRM_ROOT").trimmed();
+  return overridePath.isEmpty() ? QStringLiteral("/sys/class/drm")
+                                : overridePath;
+}
+
+QString normalizePciSlotFromName(const QString &name) {
+  static const QRegularExpression re(QStringLiteral(
+      R"(\A(?:0000)?([0-9a-f]{4}:[0-9a-f]{2}:[0-9a-f]{2}\.[0-7])\z)"));
+  return re.match(name.toLower()).captured(1);
 }
 
 QString fullPciSlotAddress(const QString &slot) {
@@ -223,6 +346,8 @@ void parseLspciLocked(const QString &output) {
     if (dev.isDisplayController) {
       GpuHardwareIdentity gpu;
       gpu.pciSlot = fullPciSlotAddress(dev.slot);
+      gpu.isPci = !gpu.pciSlot.isEmpty();
+      gpu.alternativeId = gpu.pciSlot;
       gpu.vendor = normalizeVendorName(dev.vendorName, dev.deviceName);
       gpu.vendorId = dev.vendorId;
       gpu.deviceId = dev.deviceId;
@@ -231,12 +356,42 @@ void parseLspciLocked(const QString &output) {
       gpu.integrated = isLikelyIntegratedGpu(dev.vendorName, dev.deviceName);
       if (!gpu.pciSlot.isEmpty()) {
         gpu.hardwareId = QStringLiteral("pci:") + gpu.pciSlot;
-      } else if (!gpu.vendorId.isEmpty() && !gpu.deviceId.isEmpty()) {
-        gpu.hardwareId =
-            QStringLiteral("pci:%1:%2").arg(gpu.vendorId, gpu.deviceId);
+        const auto devicePath =
+            QStringLiteral("/sys/bus/pci/devices/") + gpu.pciSlot;
+        const QString sysVendor =
+            readTrimmedFile(devicePath + QStringLiteral("/vendor")).toLower();
+        const bool vendorMatchesSysfs =
+            sysVendor.isEmpty() ||
+            (gpu.vendor == QStringLiteral("NVIDIA") &&
+             sysVendor == QStringLiteral("0x10de")) ||
+            (gpu.vendor == QStringLiteral("AMD") &&
+             sysVendor == QStringLiteral("0x1002")) ||
+            (gpu.vendor == QStringLiteral("Intel") &&
+             sysVendor == QStringLiteral("0x8086")) ||
+            (gpu.vendor != QStringLiteral("NVIDIA") &&
+             gpu.vendor != QStringLiteral("AMD") &&
+             gpu.vendor != QStringLiteral("Intel"));
+        if (vendorMatchesSysfs) {
+          gpu.driver =
+              QFileInfo(QFileInfo(devicePath + "/driver").symLinkTarget())
+                  .fileName();
+          gpu.kernelModule =
+              QFileInfo(
+                  QFileInfo(devicePath + "/driver/module").symLinkTarget())
+                  .fileName();
+          readDevicePowerAndBootState(devicePath, gpu);
+        } else {
+          gpu.vendorId.clear();
+          gpu.deviceId.clear();
+          gpu.runtimePowerStatus = QStringLiteral("unknown");
+          gpu.runtimePowerControl = QStringLiteral("unknown");
+        }
       } else {
-        gpu.hardwareId = QStringLiteral("gpu:%1").arg(g_gpuIdentities.size());
+        gpu.runtimePowerStatus = QStringLiteral("unknown");
+        gpu.runtimePowerControl = QStringLiteral("unknown");
       }
+      gpu.gpuClass = classifyGpu(gpu);
+      gpu.integrated = (gpu.gpuClass == QStringLiteral("integrated"));
       g_gpuIdentities.append(gpu);
     }
   }
@@ -293,6 +448,12 @@ QJsonObject GpuHardwareIdentity::toJson() const {
   QJsonObject obj;
   obj.insert(QStringLiteral("hardwareId"), hardwareId);
   obj.insert(QStringLiteral("pciSlot"), pciSlot);
+  if (!alternativeId.isEmpty()) {
+    obj.insert(QStringLiteral("alternativeId"), alternativeId);
+  }
+  if (!drmCard.isEmpty()) {
+    obj.insert(QStringLiteral("drmCard"), drmCard);
+  }
   obj.insert(QStringLiteral("vendor"), vendor);
   if (!vendorId.isEmpty()) {
     obj.insert(QStringLiteral("vendorId"), vendorId);
@@ -301,7 +462,22 @@ QJsonObject GpuHardwareIdentity::toJson() const {
     obj.insert(QStringLiteral("deviceId"), deviceId);
   }
   obj.insert(QStringLiteral("model"), model);
+  obj.insert(QStringLiteral("gpuClass"),
+             gpuClass.isEmpty() ? QStringLiteral("unknown") : gpuClass);
   obj.insert(QStringLiteral("integrated"), integrated);
+  obj.insert(QStringLiteral("isPci"), isPci);
+  obj.insert(QStringLiteral("bootVgaKnown"), bootVgaKnown);
+  if (bootVgaKnown) {
+    obj.insert(QStringLiteral("bootVga"), bootVga);
+  }
+  obj.insert(QStringLiteral("driver"), driver);
+  obj.insert(QStringLiteral("kernelModule"), kernelModule);
+  obj.insert(QStringLiteral("runtimePowerStatus"),
+             runtimePowerStatus.isEmpty() ? QStringLiteral("unknown")
+                                          : runtimePowerStatus);
+  obj.insert(QStringLiteral("runtimePowerControl"),
+             runtimePowerControl.isEmpty() ? QStringLiteral("unknown")
+                                           : runtimePowerControl);
   return obj;
 }
 
@@ -332,9 +508,14 @@ QJsonObject SystemPlatformInfo::toJson() const {
 QJsonObject HardwareCapabilities::toJson() const {
   QJsonObject obj;
   obj.insert(QStringLiteral("gpuCount"), gpuCount);
+  obj.insert(QStringLiteral("integratedGpuCount"), integratedGpuCount);
+  obj.insert(QStringLiteral("discreteGpuCount"), discreteGpuCount);
+  obj.insert(QStringLiteral("virtualGpuCount"), virtualGpuCount);
   obj.insert(QStringLiteral("hasNvidiaGpu"), hasNvidiaGpu);
   obj.insert(QStringLiteral("hasAmdGpu"), hasAmdGpu);
   obj.insert(QStringLiteral("hasIntelGpu"), hasIntelGpu);
+  obj.insert(QStringLiteral("hasVirtualGpu"), hasVirtualGpu);
+  obj.insert(QStringLiteral("isHybridGraphics"), isHybridGraphics);
   obj.insert(QStringLiteral("hasNvidiaSmi"), hasNvidiaSmi);
   obj.insert(QStringLiteral("hasLspci"), hasLspci);
   obj.insert(QStringLiteral("hasRpm"), hasRpm);
@@ -361,6 +542,209 @@ QList<GpuHardwareIdentity> queryGpuIdentities(bool forceRefresh) {
   QMutexLocker locker(&g_lspciMutex);
   ensureLspciLoadedLocked(forceRefresh);
   return g_gpuIdentities;
+}
+
+QString classifyGpu(const GpuHardwareIdentity &gpu) {
+  const QString name = gpu.rawName.isEmpty() ? gpu.model : gpu.rawName;
+  if (isVirtualVendorOrDriver(gpu.vendorId, gpu.vendor, name, gpu.driver,
+                              gpu.kernelModule)) {
+    return QStringLiteral("virtual");
+  }
+  if (!gpu.isPci && gpu.pciSlot.isEmpty()) {
+    if (isSocIntegratedDriver(gpu.driver, gpu.kernelModule)) {
+      return QStringLiteral("integrated");
+    }
+    return QStringLiteral("unknown");
+  }
+  if (gpu.vendor == QStringLiteral("NVIDIA") ||
+      gpu.vendorId.compare(QStringLiteral("0x10de"), Qt::CaseInsensitive) ==
+          0) {
+    return QStringLiteral("discrete");
+  }
+  if (gpu.vendor == QStringLiteral("Intel") ||
+      gpu.vendorId.compare(QStringLiteral("0x8086"), Qt::CaseInsensitive) ==
+          0) {
+    if (name.contains(QStringLiteral("Arc A"), Qt::CaseInsensitive) ||
+        name.contains(QStringLiteral("Arc B"), Qt::CaseInsensitive) ||
+        name.contains(QStringLiteral("Arc Pro"), Qt::CaseInsensitive) ||
+        name.contains(QStringLiteral("DG1"), Qt::CaseInsensitive) ||
+        name.contains(QStringLiteral("DG2"), Qt::CaseInsensitive) ||
+        name.contains(QStringLiteral("Alchemist"), Qt::CaseInsensitive) ||
+        name.contains(QStringLiteral("Battlemage"), Qt::CaseInsensitive)) {
+      return QStringLiteral("discrete");
+    }
+    if (gpu.integrated || isLikelyIntegratedGpu(gpu.vendor, name) ||
+        gpu.pciSlot == QStringLiteral("0000:00:02.0")) {
+      return QStringLiteral("integrated");
+    }
+    return QStringLiteral("unknown");
+  }
+  if (gpu.vendor == QStringLiteral("AMD") ||
+      gpu.vendorId.compare(QStringLiteral("0x1002"), Qt::CaseInsensitive) ==
+          0) {
+    if (isLikelyIntegratedGpu(gpu.vendor, name)) {
+      return QStringLiteral("integrated");
+    }
+    if (name.contains(QStringLiteral("Radeon RX"), Qt::CaseInsensitive) ||
+        name.contains(QStringLiteral("Radeon PRO"), Qt::CaseInsensitive) ||
+        name.contains(QStringLiteral("Navi"), Qt::CaseInsensitive) ||
+        name.contains(QStringLiteral("RDNA"), Qt::CaseInsensitive) ||
+        name.contains(QStringLiteral("Instinct"), Qt::CaseInsensitive) ||
+        name.contains(QStringLiteral("FirePro"), Qt::CaseInsensitive) ||
+        name.contains(QStringLiteral("Polaris"), Qt::CaseInsensitive) ||
+        name.contains(QStringLiteral("Ellesmere"), Qt::CaseInsensitive) ||
+        name.contains(QStringLiteral("RX "), Qt::CaseInsensitive)) {
+      return QStringLiteral("discrete");
+    }
+    return gpu.integrated ? QStringLiteral("integrated")
+                          : QStringLiteral("discrete");
+  }
+  return QStringLiteral("unknown");
+}
+
+GpuHardwareIdentity describeDrmGpu(const QString &devicePath,
+                                   const QString &pciSlot) {
+  GpuHardwareIdentity gpu;
+  gpu.pciSlot = pciSlot;
+  gpu.isPci = !pciSlot.isEmpty();
+  gpu.hardwareId = pciSlot.isEmpty() ? QStringLiteral("drm:") + devicePath
+                                     : QStringLiteral("pci:") + pciSlot;
+  gpu.alternativeId = pciSlot.isEmpty() ? gpu.hardwareId : pciSlot;
+  gpu.vendorId = readTrimmedFile(devicePath + "/vendor");
+  gpu.deviceId = readTrimmedFile(devicePath + "/device");
+  gpu.driver =
+      QFileInfo(QFileInfo(devicePath + "/driver").symLinkTarget()).fileName();
+  gpu.kernelModule =
+      QFileInfo(QFileInfo(devicePath + "/driver/module").symLinkTarget())
+          .fileName();
+  readDevicePowerAndBootState(devicePath, gpu);
+
+  const QString vId = gpu.vendorId.toLower();
+  if (vId == QStringLiteral("0x1002"))
+    gpu.vendor = QStringLiteral("AMD");
+  else if (vId == QStringLiteral("0x8086"))
+    gpu.vendor = QStringLiteral("Intel");
+  else if (vId == QStringLiteral("0x10de"))
+    gpu.vendor = QStringLiteral("NVIDIA");
+  else if (vId == QStringLiteral("0x1af4"))
+    gpu.vendor = QStringLiteral("Virtio");
+  else if (vId == QStringLiteral("0x15ad"))
+    gpu.vendor = QStringLiteral("VMware");
+  else if (vId == QStringLiteral("0x1b36") || vId == QStringLiteral("0x1234"))
+    gpu.vendor = QStringLiteral("QEMU");
+  else if (vId == QStringLiteral("0x80ee"))
+    gpu.vendor = QStringLiteral("VirtualBox");
+
+  if (!pciSlot.isEmpty()) {
+    for (const auto &pci : queryGpuIdentities()) {
+      if (pci.pciSlot != pciSlot ||
+          (!pci.vendorId.isEmpty() && !gpu.vendorId.isEmpty() &&
+           pci.vendorId != gpu.vendorId) ||
+          (!pci.deviceId.isEmpty() && !gpu.deviceId.isEmpty() &&
+           pci.deviceId != gpu.deviceId) ||
+          (!gpu.vendor.isEmpty() && !pci.vendor.isEmpty() &&
+           gpu.vendor != pci.vendor))
+        continue;
+      gpu.model = pci.model;
+      gpu.rawName = pci.rawName;
+      gpu.integrated = pci.integrated;
+      if (gpu.vendor.isEmpty())
+        gpu.vendor = pci.vendor;
+      break;
+    }
+  }
+  if (gpu.model.isEmpty())
+    gpu.model = QStringList{gpu.vendor, gpu.deviceId}.join(' ').trimmed();
+  if (gpu.model.isEmpty())
+    gpu.model = gpu.driver.isEmpty() ? QStringLiteral("GPU") : gpu.driver;
+  gpu.gpuClass = classifyGpu(gpu);
+  gpu.integrated = (gpu.gpuClass == QStringLiteral("integrated"));
+  return gpu;
+}
+
+QList<GpuHardwareIdentity> queryAllGpuIdentities(bool forceRefresh) {
+  QMap<QString, GpuHardwareIdentity> byId;
+  for (const auto &pci : queryGpuIdentities(forceRefresh)) {
+    if (!pci.hardwareId.isEmpty()) {
+      byId.insert(pci.hardwareId, pci);
+    }
+  }
+
+  const auto cards =
+      QDir(drmRootDir())
+          .entryInfoList({QStringLiteral("card*")},
+                         QDir::Dirs | QDir::NoDotAndDotDot, QDir::Name);
+  static const QRegularExpression cardRe(QStringLiteral(R"(^card\d+$)"));
+  for (const auto &card : cards) {
+    if (!cardRe.match(card.fileName()).hasMatch()) {
+      continue;
+    }
+    const QString devicePath =
+        QFileInfo(card.absoluteFilePath() + QStringLiteral("/device"))
+            .canonicalFilePath();
+    if (devicePath.isEmpty()) {
+      continue;
+    }
+    const QString slot =
+        normalizePciSlotFromName(QFileInfo(devicePath).fileName());
+    auto drmGpu = describeDrmGpu(devicePath, slot);
+    drmGpu.drmCard = card.fileName();
+    if (byId.contains(drmGpu.hardwareId)) {
+      auto &existing = byId[drmGpu.hardwareId];
+      existing.drmCard = drmGpu.drmCard;
+      if (drmGpu.bootVgaKnown) {
+        existing.bootVgaKnown = true;
+        existing.bootVga = drmGpu.bootVga;
+      }
+      if (drmGpu.runtimePowerStatus != QStringLiteral("unknown")) {
+        existing.runtimePowerStatus = drmGpu.runtimePowerStatus;
+      }
+      if (drmGpu.runtimePowerControl != QStringLiteral("unknown")) {
+        existing.runtimePowerControl = drmGpu.runtimePowerControl;
+      }
+      if (existing.driver.isEmpty() && !drmGpu.driver.isEmpty()) {
+        existing.driver = drmGpu.driver;
+      }
+      if (existing.kernelModule.isEmpty() && !drmGpu.kernelModule.isEmpty()) {
+        existing.kernelModule = drmGpu.kernelModule;
+      }
+      if (existing.vendorId.isEmpty() && !drmGpu.vendorId.isEmpty()) {
+        existing.vendorId = drmGpu.vendorId;
+      }
+      if (existing.deviceId.isEmpty() && !drmGpu.deviceId.isEmpty()) {
+        existing.deviceId = drmGpu.deviceId;
+      }
+      existing.gpuClass = classifyGpu(existing);
+      existing.integrated = (existing.gpuClass == QStringLiteral("integrated"));
+    } else {
+      byId.insert(drmGpu.hardwareId, drmGpu);
+    }
+  }
+
+  return byId.values();
+}
+
+QString querySecureBootState() {
+  const QString overrideState =
+      qEnvironmentVariable("RO_CONTROL_SECURE_BOOT_STATE").trimmed().toLower();
+  if (overrideState == QStringLiteral("enabled") ||
+      overrideState == QStringLiteral("disabled") ||
+      overrideState == QStringLiteral("unknown")) {
+    return overrideState;
+  }
+#if defined(Q_OS_LINUX)
+  QFile efivar(
+      QStringLiteral("/sys/firmware/efi/efivars/"
+                     "SecureBoot-8be4df61-93ca-11d2-aa0d-00e098032b8c"));
+  if (efivar.open(QIODevice::ReadOnly)) {
+    const QByteArray data = efivar.read(8);
+    if (data.size() >= 5) {
+      return data.at(4) == 1 ? QStringLiteral("enabled")
+                             : QStringLiteral("disabled");
+    }
+  }
+#endif
+  return QStringLiteral("unknown");
 }
 
 DmiInfo queryDmiInfo(bool forceRefresh) {
@@ -592,7 +976,7 @@ bool isToolAvailable(const QString &program) {
 
 HardwareCapabilities queryCapabilities(bool forceRefresh) {
   HardwareCapabilities caps;
-  const auto gpus = queryGpuIdentities(forceRefresh);
+  const auto gpus = queryAllGpuIdentities(forceRefresh);
   caps.gpuCount = static_cast<int>(gpus.size());
   for (const auto &gpu : gpus) {
     if (gpu.vendor == QStringLiteral("NVIDIA")) {
@@ -602,7 +986,17 @@ HardwareCapabilities queryCapabilities(bool forceRefresh) {
     } else if (gpu.vendor == QStringLiteral("Intel")) {
       caps.hasIntelGpu = true;
     }
+    if (gpu.gpuClass == QStringLiteral("integrated")) {
+      ++caps.integratedGpuCount;
+    } else if (gpu.gpuClass == QStringLiteral("discrete")) {
+      ++caps.discreteGpuCount;
+    } else if (gpu.gpuClass == QStringLiteral("virtual")) {
+      ++caps.virtualGpuCount;
+      caps.hasVirtualGpu = true;
+    }
   }
+  caps.isHybridGraphics =
+      caps.integratedGpuCount > 0 && caps.discreteGpuCount > 0;
   caps.hasNvidiaSmi = isToolAvailable(QStringLiteral("nvidia-smi"));
   caps.hasLspci = isToolAvailable(QStringLiteral("lspci"));
   caps.hasRpm = isToolAvailable(QStringLiteral("rpm"));
