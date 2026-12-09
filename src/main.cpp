@@ -269,14 +269,11 @@ int main(int argc, char *argv[]) {
   RoControl::ServiceManager serviceManager;
   RoControl::LogManager logManager;
   processMonitor.attachSystemdProvider(serviceManager.provider());
-  FanController fanController;
-  PowerController powerController;
+  RoControl::ControlClient controlClient(&app);
+  FanController fanController(nullptr, &controlClient);
+  PowerController powerController(nullptr, &controlClient);
   HealthGuard healthGuard;
   SystemInfoProvider systemInfo;
-
-  RoControl::ControlClient controlClient(&app);
-  fanController.attachControlClient(&controlClient);
-  powerController.attachControlClient(&controlClient);
 
   QObject::connect(
       &gpuMonitor, &GpuMonitor::thermalSampleChanged, &healthGuard, [&]() {
@@ -291,7 +288,10 @@ int main(int argc, char *argv[]) {
 
   auto *detectionWatcher = new QFutureWatcher<NvidiaDetector::GpuInfo>(&app);
   detectionWatcher->setFuture(
-      QtConcurrent::run([&detector] { return detector.detect(); }));
+      QtConcurrent::run([] {
+        NvidiaDetector startupDetector;
+        return startupDetector.detect();
+      }));
   QObject::connect(
       detectionWatcher, &QFutureWatcher<NvidiaDetector::GpuInfo>::finished,
       detectionWatcher, [&detector, &driverCenter, detectionWatcher]() {
@@ -300,9 +300,9 @@ int main(int argc, char *argv[]) {
         detectionWatcher->deleteLater();
       });
 
+  UiPreferencesManager uiPreferencesManager;
   QQmlApplicationEngine engine;
   LanguageManager languageManager(&app, &engine, &translator);
-  UiPreferencesManager uiPreferencesManager;
 
   const auto syncProcessPreferences = [&] {
     processMonitor.setSortMode(uiPreferencesManager.processSortMode());

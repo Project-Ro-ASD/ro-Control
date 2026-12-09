@@ -56,7 +56,8 @@ class PowerController : public QObject {
                  lastOperationCodeChanged)
 
 public:
-  explicit PowerController(QObject *parent = nullptr);
+  explicit PowerController(QObject *parent = nullptr,
+                           RoControl::ControlClient *client = nullptr);
   ~PowerController() override;
 
   bool supported() const;

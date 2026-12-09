@@ -5,6 +5,8 @@
 #include <QFile>
 #include <QMap>
 #include <QMutex>
+#include <QRegularExpression>
+#include <QUrl>
 #include <QVariantMap>
 
 namespace RoControl {
@@ -21,20 +23,31 @@ const QStringList ids{
     QStringLiteral("ro-asd-kernel-experimental")};
 
 QString classifyOrigin(const QVariantMap &values) {
-  const QString url =
-      values.value(QStringLiteral("mirrorlist")).toString().isEmpty()
-          ? values.value(QStringLiteral("baseurl")).toString()
-          : values.value(QStringLiteral("mirrorlist")).toString();
-  if (url.isEmpty())
-    return QStringLiteral("unknown");
-  if (url.contains(QStringLiteral("test-packages.ro-asd.org"),
-                   Qt::CaseInsensitive))
-    return QStringLiteral("test-packages.ro-asd.org");
-  if (url.contains(QStringLiteral("packages.ro-asd.org"), Qt::CaseInsensitive))
-    return QStringLiteral("packages.ro-asd.org");
-  if (url.contains(QStringLiteral("repo.ro-asd.org"), Qt::CaseInsensitive))
-    return QStringLiteral("legacy_repo_ro_asd_org");
-  return QStringLiteral("custom_or_unknown");
+  static const QRegularExpression whitespace(QStringLiteral("\\s+"));
+  QString origin;
+  for (const auto &key : {QStringLiteral("metalink"), QStringLiteral("mirrorlist"),
+                          QStringLiteral("baseurl")}) {
+    const auto entries = values.value(key).toString().split(whitespace, Qt::SkipEmptyParts);
+    for (const QString &entry : entries) {
+      const QUrl endpoint(entry, QUrl::StrictMode);
+      const QString host = endpoint.host();
+      QString candidate;
+      if (endpoint.isValid() && endpoint.userInfo().isEmpty()) {
+        if (host == QStringLiteral("repo.ro-asd.org")) {
+          candidate = QStringLiteral("legacy_repo_ro_asd_org");
+        } else if (endpoint.scheme() == QStringLiteral("https") &&
+                   endpoint.port(443) == 443 &&
+                   (host == QStringLiteral("packages.ro-asd.org") ||
+                    host == QStringLiteral("test-packages.ro-asd.org"))) {
+          candidate = host;
+        }
+      }
+      if (candidate.isEmpty() || (!origin.isEmpty() && origin != candidate))
+        return QStringLiteral("custom_or_unknown");
+      origin = candidate;
+    }
+  }
+  return origin.isEmpty() ? QStringLiteral("unknown") : origin;
 }
 
 QString setting(const QString &value) {

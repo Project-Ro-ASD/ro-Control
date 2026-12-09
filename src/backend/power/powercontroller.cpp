@@ -83,8 +83,12 @@ QString presetForSystemProfile(const QString &profile) {
 
 } // namespace
 
-PowerController::PowerController(QObject *parent)
+PowerController::PowerController(QObject *parent, RoControl::ControlClient *client)
     : QObject(parent), m_timer(this) {
+  if (client) {
+    attachControlClient(client);
+    return;
+  }
   loadSettings();
   detectCapabilities();
 
@@ -100,7 +104,8 @@ PowerController::PowerController(QObject *parent)
 
 PowerController::~PowerController() {
   m_timer.stop();
-  saveSettings();
+  if (!m_controlClient)
+    saveSettings();
 }
 
 bool PowerController::supported() const { return m_supported; }

@@ -5,6 +5,7 @@
 #include <QTextStream>
 
 #include "fan/fancontroller.h"
+#include "system/controlclient.h"
 
 class TestFanController : public QObject {
   Q_OBJECT
@@ -34,6 +35,16 @@ private slots:
     QVERIFY(fan.customCurvePoints().size() >= 4);
     QVERIFY(!fan.safetyOverrideActive());
     QCOMPARE(fan.thermalThresholdC(), 85);
+  }
+
+  void testClientProxySkipsLocalStartup() {
+    qputenv("RO_CONTROL_MOCK_FAN_CAPABILITY", "controllable");
+    RoControl::ControlClient client(nullptr, false, true);
+    FanController fan(nullptr, &client);
+    QVERIFY(fan.isClientProxy());
+    QVERIFY(!fan.running());
+    QVERIFY(!fan.hardwareSetupComplete());
+    QVERIFY(!fan.controlSupported());
   }
 
   void testModeTransitions() {

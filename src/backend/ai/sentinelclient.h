@@ -20,6 +20,7 @@ struct SentinelModelInfo {
   QString displayName;
   bool installed = false;
   bool downloadable = false;
+  bool selectable = false;
   bool active = false;
   qint64 sizeBytes = -1; // -1 when unknown
   QString quantization;

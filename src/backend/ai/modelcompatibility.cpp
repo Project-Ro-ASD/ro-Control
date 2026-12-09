@@ -2,9 +2,10 @@
 
 #include "airuntimecenter.h"
 
+#include <QDateTime>
 #include <QJsonArray>
+#include <QSet>
 #include <algorithm>
-#include <cmath>
 
 namespace RoControl {
 
@@ -18,26 +19,14 @@ QJsonArray toJsonArray(const QStringList &items) {
   return out;
 }
 
-bool hasUsableGpuRuntime(const AiRuntimeSnapshot &hw) {
-  for (const auto &rt : hw.runtimes) {
-    if (rt.category == QStringLiteral("gpu_compute") &&
-        (rt.status == QStringLiteral("available") ||
-         rt.status == QStringLiteral("verified_ready"))) {
-      return true;
-    }
-  }
-  return false;
+bool runtimeAvailable(const AiRuntimeStatus &runtime) {
+  return runtime.status == QStringLiteral("available") ||
+         runtime.status == QStringLiteral("verified_ready");
 }
 
-bool hasUsableCpuRuntime(const AiRuntimeSnapshot &hw) {
-  for (const auto &rt : hw.runtimes) {
-    if (rt.id == QStringLiteral("cpu_fallback") &&
-        (rt.status == QStringLiteral("available") ||
-         rt.status == QStringLiteral("verified_ready"))) {
-      return true;
-    }
-  }
-  return hw.memory.valid && hw.memory.availableRamMiB > 0;
+bool freshMeasurement(qint64 measuredAt, qint64 now) {
+  return measuredAt > 0 && measuredAt <= now &&
+         now - measuredAt <= AiRuntimeCenter::kDefaultCacheTtlMs;
 }
 
 } // namespace
@@ -84,7 +73,12 @@ ModelCompatibilityEvaluator::evaluate(const SentinelModelInfo &model,
   out.overheadEstimated = true;
   out.exactCompatibilityGuaranteed = false;
   out.inferenceVerified = false;
-  out.availableRamMiB = hw.memory.valid ? hw.memory.availableRamMiB : 0;
+  const qint64 now = QDateTime::currentMSecsSinceEpoch();
+  const bool ramKnown = hw.memory.valid && hw.memory.totalRamMiB > 0 &&
+                        hw.memory.availableRamMiB >= 0 &&
+                        hw.memory.availableRamMiB <= hw.memory.totalRamMiB &&
+                        freshMeasurement(hw.memory.measuredAtUtcMs, now);
+  out.availableRamMiB = ramKnown ? hw.memory.availableRamMiB : 0;
   out.multiGpuLimitationApplies = hw.multiGpu;
 
   out.caveats.append(QStringLiteral(
@@ -97,48 +91,52 @@ ModelCompatibilityEvaluator::evaluate(const SentinelModelInfo &model,
   if (hw.multiGpu) {
     out.caveats.append(QStringLiteral(
         "Multi-GPU system detected: dedicated VRAM is never pooled across "
-        "GPUs; assessment uses the single largest dedicated GPU."));
+        "GPUs; assessment uses the most free memory on one compatible GPU."));
   }
 
-  // Find single largest dedicated GPU VRAM (never sum across GPUs).
-  bool usedTotalVramFallback = false;
+  const QString engine = model.runtimeBackend.isEmpty() ? model.providerId
+                                                        : model.runtimeBackend;
+  QSet<QString> eligibleGpuIds;
+  bool cpuRuntimeReady = false;
+  bool gpuMemoryUnknown = false;
+  for (const auto &runtime : hw.runtimes) {
+    if (!runtimeAvailable(runtime) || !runtime.sentinelEngines.contains(engine))
+      continue;
+    if (runtime.id == QStringLiteral("cpu_fallback")) {
+      cpuRuntimeReady = true;
+    } else if (runtime.category == QStringLiteral("gpu_compute")) {
+      gpuMemoryUnknown |= runtime.matchingGpuIds.isEmpty();
+      for (const auto &id : runtime.matchingGpuIds)
+        eligibleGpuIds.insert(id);
+    }
+  }
+
   for (const auto &gpu : hw.gpus) {
-    if (gpu.memoryKind != QStringLiteral("dedicated") &&
-        !gpu.dedicatedVramKnown) {
+    if (!eligibleGpuIds.contains(gpu.hardwareId))
+      continue;
+    if (!gpu.measurementValid || !gpu.dedicatedVramAvailableKnown ||
+        !freshMeasurement(gpu.measuredAtUtcMs, now) ||
+        gpu.dedicatedVramAvailableMiB < 0 ||
+        gpu.dedicatedVramAvailableMiB > gpu.dedicatedVramTotalMiB) {
+      gpuMemoryUnknown = true;
       continue;
     }
-    qint64 candidateMiB = 0;
-    bool fellBackToTotal = false;
-    if (gpu.dedicatedVramAvailableMiB > 0) {
-      candidateMiB = gpu.dedicatedVramAvailableMiB;
-    } else if (gpu.dedicatedVramTotalMiB > 0) {
-      candidateMiB = gpu.dedicatedVramTotalMiB;
-      fellBackToTotal = true;
-    }
-    if (candidateMiB > out.largestSingleGpuVramMiB) {
-      out.largestSingleGpuVramMiB = candidateMiB;
-      out.targetGpuLabel =
-          gpu.model.isEmpty() ? gpu.vendor : gpu.model;
-      usedTotalVramFallback = fellBackToTotal;
+    if (gpu.dedicatedVramAvailableMiB > out.largestSingleGpuVramMiB) {
+      out.largestSingleGpuVramMiB = gpu.dedicatedVramAvailableMiB;
+      out.targetGpuLabel = gpu.model.isEmpty() ? gpu.vendor : gpu.model;
     }
   }
-
-  if (usedTotalVramFallback && out.largestSingleGpuVramMiB > 0) {
+  if (gpuMemoryUnknown) {
     out.caveats.append(QStringLiteral(
-        "Free VRAM was unavailable; single-GPU total dedicated VRAM was used "
-        "as an upper bound."));
+        "Current free VRAM is unavailable for at least one compatible GPU."));
   }
 
   // Compute model file size and conservative working memory estimate.
   if (model.sizeBytes > 0) {
-    out.modelFileSizeMiB =
-        std::max<qint64>(1, (model.sizeBytes + (1024LL * 1024LL - 1)) /
-                                (1024LL * 1024LL));
-    // Conservative estimate: file size + max(512 MiB, 25% of file size) for
-    // KV cache, context window, and runtime workspace.
-    const qint64 overheadMiB =
-        std::max<qint64>(512, static_cast<qint64>(std::ceil(
-                                  out.modelFileSizeMiB * 0.25)));
+    constexpr qint64 bytesPerMiB = 1024 * 1024;
+    out.modelFileSizeMiB = 1 + (model.sizeBytes - 1) / bytesPerMiB;
+    // Allow for KV cache, context window, and runtime workspace.
+    const qint64 overheadMiB = std::max<qint64>(512, (out.modelFileSizeMiB + 3) / 4);
     out.estimatedWorkingMemoryMiB = out.modelFileSizeMiB + overheadMiB;
   } else {
     out.compatibilityTier = QStringLiteral("unknown");
@@ -149,10 +147,7 @@ ModelCompatibilityEvaluator::evaluate(const SentinelModelInfo &model,
     return out;
   }
 
-  const bool gpuRuntimeReady = hasUsableGpuRuntime(hw);
-  const bool cpuRuntimeReady = hasUsableCpuRuntime(hw);
-
-  if (gpuRuntimeReady && out.largestSingleGpuVramMiB > 0) {
+  if (out.largestSingleGpuVramMiB > 0) {
     if (out.estimatedWorkingMemoryMiB <= out.largestSingleGpuVramMiB) {
       out.compatibilityTier = QStringLiteral("likely_fits_gpu");
       out.recommendedExecution = QStringLiteral("gpu_single");
@@ -165,7 +160,7 @@ ModelCompatibilityEvaluator::evaluate(const SentinelModelInfo &model,
       return out;
     }
     if (out.modelFileSizeMiB <= out.largestSingleGpuVramMiB &&
-        out.availableRamMiB >= out.estimatedWorkingMemoryMiB) {
+        cpuRuntimeReady && out.availableRamMiB >= out.estimatedWorkingMemoryMiB) {
       out.compatibilityTier = QStringLiteral("tight_gpu_or_partial_offload");
       out.recommendedExecution = QStringLiteral("partial_offload");
       out.reasons.append(
@@ -177,10 +172,6 @@ ModelCompatibilityEvaluator::evaluate(const SentinelModelInfo &model,
               .arg(out.estimatedWorkingMemoryMiB));
       return out;
     }
-  } else if (out.largestSingleGpuVramMiB > 0 && !gpuRuntimeReady) {
-    out.reasons.append(QStringLiteral(
-        "Dedicated GPU VRAM was detected, but no compatible GPU compute "
-        "runtime is currently available."));
   }
 
   if (cpuRuntimeReady && out.availableRamMiB >= out.estimatedWorkingMemoryMiB) {
@@ -194,7 +185,7 @@ ModelCompatibilityEvaluator::evaluate(const SentinelModelInfo &model,
     return out;
   }
 
-  if (out.availableRamMiB > 0 || out.largestSingleGpuVramMiB > 0) {
+  if (cpuRuntimeReady && ramKnown && !gpuMemoryUnknown) {
     out.compatibilityTier = QStringLiteral("insufficient_memory");
     out.recommendedExecution = QStringLiteral("insufficient");
     out.reasons.append(
@@ -209,7 +200,7 @@ ModelCompatibilityEvaluator::evaluate(const SentinelModelInfo &model,
   out.compatibilityTier = QStringLiteral("unknown");
   out.recommendedExecution = QStringLiteral("unknown");
   out.reasons.append(QStringLiteral(
-      "System RAM and GPU VRAM measurements are unavailable."));
+      "Fresh memory measurements and compatible runtime evidence are required to estimate fit."));
   return out;
 }
 

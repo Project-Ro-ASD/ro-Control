@@ -67,6 +67,7 @@ struct AiGpuCapability {
       QStringLiteral("unknown"); // "dedicated", "shared", "mixed", "unknown"
   qint64 dedicatedVramTotalMiB = 0;
   qint64 dedicatedVramAvailableMiB = 0;
+  bool dedicatedVramAvailableKnown = false;
   bool dedicatedVramKnown = false;
   qint64 sharedMemoryLimitMiB = 0;
   QString driver;
@@ -336,6 +337,8 @@ class AiRuntimeCenter : public QObject {
   Q_PROPERTY(bool multiGpu READ multiGpu NOTIFY snapshotChanged)
   Q_PROPERTY(bool hybridGraphics READ hybridGraphics NOTIFY snapshotChanged)
   Q_PROPERTY(bool busy READ busy NOTIFY busyChanged)
+  Q_PROPERTY(bool sentinelSelectionBusy READ sentinelSelectionBusy
+                 NOTIFY sentinelSelectionBusyChanged)
   Q_PROPERTY(
       bool deepProbePerformed READ deepProbePerformed NOTIFY snapshotChanged)
   Q_PROPERTY(QString lastVerifiedDisplay READ lastVerifiedDisplay NOTIFY
@@ -400,6 +403,10 @@ public:
   Q_INVOKABLE QVariantMap selectSentinelModel(const QString &providerId,
                                               const QString &modelId,
                                               bool confirmed);
+  Q_INVOKABLE void selectSentinelModelAsync(const QString &providerId,
+                                           const QString &modelId,
+                                           bool confirmed);
+  bool sentinelSelectionBusy() const { return m_sentinelSelectionBusy; }
   Q_INVOKABLE QVariantMap pullSentinelModel(const QString &modelId,
                                             bool confirmed);
   Q_INVOKABLE QVariantMap cancelSentinelModelOperation(bool confirmed);
@@ -418,6 +425,8 @@ public:
 signals:
   void snapshotChanged();
   void busyChanged();
+  void sentinelSelectionBusyChanged();
+  void sentinelSelectionFinished(const QVariantMap &result);
 
 private:
   AiRuntimeSnapshot evaluateUncached(bool forceRefresh, bool deepProbe) const;
@@ -434,6 +443,7 @@ private:
   mutable AiRuntimeSnapshot m_snapshot;
   qint64 m_cacheTtlMs = kDefaultCacheTtlMs;
   bool m_busy = false;
+  bool m_sentinelSelectionBusy = false;
   bool m_pendingForceRefresh = false;
   bool m_pendingDeepProbe = false;
 };

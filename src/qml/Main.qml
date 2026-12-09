@@ -212,6 +212,8 @@ ApplicationWindow {
                 TabBar {
                     id: tabBar
                     objectName: "navigationTabs"
+                    Layout.fillWidth: true
+                    Layout.minimumWidth: 0
                     Layout.alignment: Qt.AlignVCenter
                     spacing: Math.round(Style.RoTokens.spaceSm * root.uiScale)
 
@@ -223,6 +225,8 @@ ApplicationWindow {
                         spacing: tabBar.spacing
                         orientation: ListView.Horizontal
                         boundsBehavior: Flickable.StopAtBounds
+                        clip: true
+                        keyNavigationEnabled: false
                         highlightMoveDuration: 0
                         highlightResizeDuration: 0
                         highlight: null
@@ -234,6 +238,7 @@ ApplicationWindow {
                         hoverEnabled: true
                         implicitHeight: Math.round(38 * root.uiScale)
                         implicitWidth: Math.max(Math.round(96 * root.uiScale), overviewTabText.implicitWidth + Math.round(24 * root.uiScale))
+                        width: implicitWidth
                         contentItem: Text {
                             id: overviewTabText
                             text: overviewTab.text
@@ -266,6 +271,7 @@ ApplicationWindow {
                         hoverEnabled: true
                         implicitHeight: Math.round(38 * root.uiScale)
                         implicitWidth: Math.max(Math.round(96 * root.uiScale), driverTabText.implicitWidth + Math.round(24 * root.uiScale))
+                        width: implicitWidth
                         contentItem: Text {
                             id: driverTabText
                             text: driverTab.text
@@ -298,6 +304,7 @@ ApplicationWindow {
                         hoverEnabled: true
                         implicitHeight: Math.round(38 * root.uiScale)
                         implicitWidth: Math.max(Math.round(96 * root.uiScale), monitorTabText.implicitWidth + Math.round(24 * root.uiScale))
+                        width: implicitWidth
                         contentItem: Text {
                             id: monitorTabText
                             text: monitorTab.text
@@ -330,6 +337,7 @@ ApplicationWindow {
                         hoverEnabled: true
                         implicitHeight: Math.round(38 * root.uiScale)
                         implicitWidth: Math.max(Math.round(120 * root.uiScale), fanTabText.implicitWidth + Math.round(24 * root.uiScale))
+                        width: implicitWidth
                         contentItem: Text {
                             id: fanTabText
                             text: fanTab.text
@@ -362,6 +370,7 @@ ApplicationWindow {
                         hoverEnabled: true
                         implicitHeight: Math.round(38 * root.uiScale)
                         implicitWidth: Math.max(Math.round(96 * root.uiScale), systemTabText.implicitWidth + Math.round(24 * root.uiScale))
+                        width: implicitWidth
                         contentItem: Text {
                             id: systemTabText
                             text: systemTab.text
@@ -394,6 +403,7 @@ ApplicationWindow {
                         hoverEnabled: true
                         implicitHeight: Math.round(38 * root.uiScale)
                         implicitWidth: Math.max(Math.round(128 * root.uiScale), monitor2TabText.implicitWidth + Math.round(24 * root.uiScale))
+                        width: implicitWidth
                         contentItem: Text {
                             id: monitor2TabText
                             text: monitor2Tab.text
@@ -426,6 +436,7 @@ ApplicationWindow {
                         hoverEnabled: true
                         implicitHeight: Math.round(38 * root.uiScale)
                         implicitWidth: Math.max(Math.round(96 * root.uiScale), servicesTabText.implicitWidth + Math.round(24 * root.uiScale))
+                        width: implicitWidth
                         contentItem: Text {
                             id: servicesTabText
                             text: servicesTab.text
@@ -458,6 +469,7 @@ ApplicationWindow {
                         hoverEnabled: true
                         implicitHeight: Math.round(38 * root.uiScale)
                         implicitWidth: Math.max(Math.round(84 * root.uiScale), logsTabText.implicitWidth + Math.round(24 * root.uiScale))
+                        width: implicitWidth
                         contentItem: Text {
                             id: logsTabText
                             text: logsTab.text
@@ -491,6 +503,7 @@ ApplicationWindow {
                         hoverEnabled: true
                         implicitHeight: Math.round(38 * root.uiScale)
                         implicitWidth: Math.max(Math.round(92 * root.uiScale), aiTabText.implicitWidth + Math.round(24 * root.uiScale))
+                        width: implicitWidth
                         contentItem: Text {
                             id: aiTabText
                             text: aiTab.text
@@ -553,10 +566,6 @@ ApplicationWindow {
                             border.color: vendorTab.visualFocus ? colors.accentA : tabBar.currentIndex === root.tabVendor ? colors.accentA : (vendorTab.hovered ? colors.border : "transparent")
                         }
                     }
-                }
-
-                Item {
-                    Layout.fillWidth: true
                 }
 
                 RowLayout {

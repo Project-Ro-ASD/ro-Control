@@ -86,7 +86,9 @@ Flickable {
         }
     }
 
-    function formatMiB(mib) {
+    function formatMiB(mib, allowZero) {
+        if (mib === 0 && allowZero)
+            return qsTr("0 MiB");
         if (!mib || mib <= 0)
             return qsTr("Unknown");
         if (mib >= 1024)
@@ -114,7 +116,7 @@ Flickable {
         case "likely_fits_gpu": return qsTr("Likely Fits Single GPU (Unverified)");
         case "tight_gpu_or_partial_offload": return qsTr("Tight GPU / Partial Offload");
         case "cpu_fallback_only": return qsTr("CPU Fallback Only");
-        case "insufficient_memory": return qsTr("Insufficient Memory");
+        case "insufficient_memory": return qsTr("Estimated Memory Shortfall");
         default: return qsTr("Unknown");
         }
     }
@@ -223,7 +225,7 @@ Flickable {
                             return qsTr("Unknown");
                         const m = page.aiRuntimeCenter.memoryCapability;
                         return m.valid
-                               ? page.formatMiB(m.totalRamMiB) + " / " + page.formatMiB(m.availableRamMiB)
+                               ? page.formatMiB(m.totalRamMiB) + " / " + page.formatMiB(m.availableRamMiB, true)
                                : qsTr("Unavailable");
                     }
                 }
@@ -292,7 +294,7 @@ Flickable {
                                 const g = gpuCard.modelData;
                                 const memDesc = g.memoryKind === "dedicated"
                                     ? (g.dedicatedVramKnown
-                                       ? qsTr("Dedicated VRAM: %1 total / %2 available").arg(page.formatMiB(g.dedicatedVramTotalMiB)).arg(page.formatMiB(g.dedicatedVramAvailableMiB))
+                                       ? qsTr("Dedicated VRAM: %1 total / %2 available").arg(page.formatMiB(g.dedicatedVramTotalMiB)).arg((g.dedicatedVramAvailableKnown ? page.formatMiB(g.dedicatedVramAvailableMiB, true) : qsTr("Unknown")))
                                        : qsTr("Dedicated VRAM: unverified"))
                                     : (g.memoryKind === "shared"
                                        ? qsTr("Shared System Memory (not dedicated VRAM)")
@@ -567,7 +569,9 @@ Flickable {
                                 font.pixelSize: Math.round(12 * page.uiScale)
                                 text: qsTr("Provider: %1 • State: %2 • Health: %3%4")
                                       .arg(modelCard.modelData.providerId || "unknown")
-                                      .arg(modelCard.modelData.installed ? qsTr("Installed") : qsTr("Downloadable"))
+                                      .arg(modelCard.modelData.installed ? qsTr("Installed")
+                                           : modelCard.modelData.downloadable ? qsTr("Downloadable")
+                                           : qsTr("Installation Unknown"))
                                       .arg(modelCard.modelData.health || "unknown")
                                       .arg(modelCard.modelData.quantization ? (" • " + modelCard.modelData.quantization) : "")
                             }
@@ -577,8 +581,10 @@ Flickable {
                             theme: page.theme
                             text: modelCard.modelData.active ? qsTr("Selected") : qsTr("Select Model")
                             enabled: !modelCard.modelData.active
-                                     && modelCard.modelData.installed === true
+                                     && modelCard.modelData.selectable === true
                                      && page.aiRuntimeCenter !== null
+                                     && !page.aiRuntimeCenter.busy
+                                     && !page.aiRuntimeCenter.sentinelSelectionBusy
                                      && page.aiRuntimeCenter.sentinelBoundary
                                      && page.aiRuntimeCenter.sentinelBoundary.supportsModelSelect === true
                             onClicked: {
@@ -849,10 +855,20 @@ Flickable {
         }
     }
 
+    Connections {
+        target: page.aiRuntimeCenter
+
+        function onSentinelSelectionFinished(result) {
+            page.sentinelFeedback = result.message || "";
+            page.sentinelFeedbackError = !result.ok;
+        }
+    }
+
     Dialog {
         id: confirmSentinelDialog
         modal: true
         title: qsTr("Confirm Sentinel Action")
+        width: Math.min(implicitWidth, page.width - 24)
         standardButtons: Dialog.Ok | Dialog.Cancel
         anchors.centerIn: Overlay.overlay
 
@@ -869,17 +885,20 @@ Flickable {
         onAccepted: {
             if (!page.aiRuntimeCenter)
                 return;
-            let res;
             if (page.pendingSentinelAction === "select_model") {
-                res = page.aiRuntimeCenter.selectSentinelModel(
+                if (page.aiRuntimeCenter.busy || page.aiRuntimeCenter.sentinelSelectionBusy)
+                    return;
+                page.sentinelFeedback = qsTr("Waiting for Sentinel…");
+                page.sentinelFeedbackError = false;
+                page.aiRuntimeCenter.selectSentinelModelAsync(
                     page.pendingSentinelProviderId,
                     page.pendingSentinelModelId,
                     true);
-            } else {
-                res = page.aiRuntimeCenter.launchSentinelApp(true);
+            } else if (page.pendingSentinelAction === "launch_app") {
+                const result = page.aiRuntimeCenter.launchSentinelApp(true);
+                page.sentinelFeedback = result.message || "";
+                page.sentinelFeedbackError = !result.ok;
             }
-            page.sentinelFeedback = res.message || "";
-            page.sentinelFeedbackError = !res.ok;
         }
     }
 
@@ -887,6 +906,7 @@ Flickable {
         id: confirmHandoffDialog
         modal: true
         title: qsTr("Confirm Ro-Store Handoff")
+        width: Math.min(implicitWidth, page.width - 24)
         standardButtons: Dialog.Ok | Dialog.Cancel
         anchors.centerIn: Overlay.overlay
 

@@ -1,5 +1,6 @@
 import QtQuick
 import QtTest
+import "../../src/qml" as App
 import "../../src/qml/pages" as Pages
 import "../../src/qml/style" as Style
 
@@ -165,7 +166,102 @@ TestCase {
         }
     }
 
+    QtObject {
+        id: emptyNvidia
+        property bool gpuFound: false
+        property bool updateAvailable: false
+        property bool secureBootEnabled: false
+        property bool secureBootKnown: false
+        property bool busy: false
+        property string driverVersion: ""
+        property string activeDriver: ""
+        property string currentVersion: ""
+        property string latestVersion: ""
+        property string displayAdapterName: ""
+        property var availableVersions: []
+        property string sessionType: ""
+        property string installedDriverSource: ""
+        property string proprietaryAgreementText: ""
+        signal progressMessage(string message)
+        signal installFinished(bool success, string message)
+        signal removeFinished(bool success, string message)
+        signal checkFinished(bool success, string message)
+        signal updateFinished(bool success, string message)
+        function refresh() {}
+        function refreshProprietaryAgreement() {}
+    }
+
+    QtObject {
+        id: emptyLogs
+        property int entryCount: 0
+        property string state: "idle"
+        property string cursorErrorMessage: ""
+        property bool hasService: false
+        property bool loading: false
+        property bool loadingOlder: false
+        property bool hasMore: false
+        property bool cursorInvalidated: false
+    }
+
+    Component {
+        id: mainWindowComponent
+        App.Main {
+            width: 960
+            height: 600
+            nvidiaDetector: emptyNvidia
+            nvidiaInstaller: emptyNvidia
+            nvidiaUpdater: emptyNvidia
+            oemCenter: mockOemCenter
+            cpuMonitor: null
+            gpuMonitor: null
+            ramMonitor: null
+            processMonitor: null
+            diskMonitor: null
+            networkMonitor: null
+            serviceManager: null
+            logManager: emptyLogs
+            fanController: null
+            powerController: null
+            healthGuard: null
+            systemInfo: null
+            languageManager: null
+            uiPreferences: null
+        }
+    }
+
+    function test_mainNavigationOnNarrowWindowWithDynamicVendor() {
+        mockOemCenter.vendorTabTitle = "ASUS Republic of Gamers – Advanced Device Center";
+        const window = createTemporaryObject(mainWindowComponent, null);
+        verify(window);
+        const navigation = findChild(window, "navigationTabs");
+        const aiTab = findChild(window, "aiRuntimeTab");
+        const vendorTab = findChild(window, "vendorDeviceTab");
+        verify(navigation && aiTab && vendorTab);
+        verify(navigation.contentItem.clip);
+        verify(navigation.width < window.width);
+        tryVerify(() => navigation.contentItem.contentWidth > navigation.width);
+
+        for (let pass = 0; pass < 2; ++pass) {
+            for (let index = 0; index <= window.tabVendor; ++index) {
+                navigation.currentIndex = index;
+                compare(window.activeTabIndex, index);
+            }
+            compare(navigation.currentItem, vendorTab);
+            tryVerify(() => navigation.contentItem.contentX > 0);
+            mockOemCenter.showVendorTab = false;
+            compare(window.activeTabIndex, window.tabOverview);
+            verify(!vendorTab.enabled);
+            navigation.currentIndex = window.tabAi;
+            compare(navigation.currentItem, aiTab);
+            verify(findChild(window, "aiRuntimePage").active);
+            mockOemCenter.showVendorTab = true;
+        }
+        window.close();
+    }
+
     function init() {
+        mockOemCenter.showVendorTab = true;
+        mockOemCenter.vendorTabTitle = "ASUS Device Center";
         mockOemCenter.performanceProfile = {
             status: "read_only",
             currentProfile: "balanced",

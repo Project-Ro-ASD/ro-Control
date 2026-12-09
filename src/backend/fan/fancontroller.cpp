@@ -102,14 +102,19 @@ bool s_extraFanChannelsProbed = false;
 
 } // namespace
 
-FanController::FanController(QObject *parent) : QObject(parent) {
+FanController::FanController(QObject *parent, RoControl::ControlClient *client)
+    : QObject(parent) {
   m_customCurve = defaultCustomCurve();
-  loadSettings();
 
   m_timer.setInterval(2000);
   m_timer.setTimerType(Qt::CoarseTimer);
   connect(&m_timer, &QTimer::timeout, this, &FanController::refresh);
 
+  if (client) {
+    attachControlClient(client);
+    return;
+  }
+  loadSettings();
   detectHardwareCapabilities();
   refresh();
   if (!m_hardwareSetupComplete) {

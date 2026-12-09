@@ -337,7 +337,8 @@ defaultProbeRocm(const QList<HardwareProbe::GpuHardwareIdentity> &gpus,
   // Read-only AMDGPU sysfs VRAM (per-GPU, never wakes suspended devices).
   for (const auto &gpu : gpus) {
     if (gpu.vendor.compare(QStringLiteral("AMD"), Qt::CaseInsensitive) != 0 ||
-        gpu.drmCard.isEmpty()) {
+        gpu.drmCard.isEmpty() ||
+        gpu.runtimePowerStatus == QStringLiteral("suspended")) {
       continue;
     }
     const QString pci = normalizePciKey(gpu.pciSlot);
@@ -594,6 +595,7 @@ QJsonObject AiGpuCapability::toJson() const {
       {QStringLiteral("memoryKind"), memoryKind},
       {QStringLiteral("dedicatedVramTotalMiB"), dedicatedVramTotalMiB},
       {QStringLiteral("dedicatedVramAvailableMiB"), dedicatedVramAvailableMiB},
+      {QStringLiteral("dedicatedVramAvailableKnown"), dedicatedVramAvailableKnown},
       {QStringLiteral("dedicatedVramKnown"), dedicatedVramKnown},
       {QStringLiteral("sharedMemoryLimitMiB"), sharedMemoryLimitMiB},
       {QStringLiteral("driver"), driver},
@@ -756,6 +758,7 @@ QJsonObject AiRuntimeSnapshot::toSentinelContractJson() const {
         {QStringLiteral("dedicatedVramTotalMiB"), gpu.dedicatedVramTotalMiB},
         {QStringLiteral("dedicatedVramAvailableMiB"),
          gpu.dedicatedVramAvailableMiB},
+        {QStringLiteral("dedicatedVramAvailableKnown"), gpu.dedicatedVramAvailableKnown},
         {QStringLiteral("dedicatedVramKnown"), gpu.dedicatedVramKnown},
         {QStringLiteral("driver"), gpu.driver},
         {QStringLiteral("driverVersion"), gpu.driverVersion},
@@ -1378,6 +1381,10 @@ AiRuntimeSnapshot AiRuntimeCenter::evaluateUncached(bool forceRefresh,
         gpu.dedicatedVramTotalMiB = cudaProbe.vramTotalMiBByPci.value(pciKey);
         gpu.dedicatedVramAvailableMiB =
             cudaProbe.vramFreeMiBByPci.value(pciKey, 0);
+        gpu.dedicatedVramAvailableKnown =
+            cudaProbe.vramFreeMiBByPci.contains(pciKey) &&
+            gpu.dedicatedVramAvailableMiB >= 0 &&
+            gpu.dedicatedVramAvailableMiB <= gpu.dedicatedVramTotalMiB;
         gpu.dedicatedVramKnown = true;
       }
     } else if (gpu.vendor.compare(QStringLiteral("AMD"), Qt::CaseInsensitive) ==
@@ -1393,7 +1400,8 @@ AiRuntimeSnapshot AiRuntimeCenter::evaluateUncached(bool forceRefresh,
       QString kfdArch;
       if (!pciKey.isEmpty() && rocmProbe.kfdArchByPci.contains(pciKey)) {
         kfdArch = rocmProbe.kfdArchByPci.value(pciKey);
-      } else if (rocmProbe.kfdArchByPci.contains(QStringLiteral("default"))) {
+      } else if (gpuIdentities.size() == 1 &&
+                 rocmProbe.kfdArchByPci.contains(QStringLiteral("default"))) {
         kfdArch = rocmProbe.kfdArchByPci.value(QStringLiteral("default"));
       }
       if (!kfdArch.isEmpty()) {
@@ -1421,9 +1429,11 @@ AiRuntimeSnapshot AiRuntimeCenter::evaluateUncached(bool forceRefresh,
           gpu.gpuClass == QStringLiteral("discrete")) {
         gpu.memoryKind = QStringLiteral("dedicated");
         gpu.dedicatedVramTotalMiB = rocmProbe.vramTotalMiBByPci.value(pciKey);
-        const qint64 used = rocmProbe.vramUsedMiBByPci.value(pciKey, 0);
-        gpu.dedicatedVramAvailableMiB =
-            std::max<qint64>(0, gpu.dedicatedVramTotalMiB - used);
+        const qint64 used = rocmProbe.vramUsedMiBByPci.value(pciKey, -1);
+        if (used >= 0 && used <= gpu.dedicatedVramTotalMiB) {
+          gpu.dedicatedVramAvailableMiB = gpu.dedicatedVramTotalMiB - used;
+          gpu.dedicatedVramAvailableKnown = true;
+        }
         gpu.dedicatedVramKnown = true;
       }
     } else if (gpu.vendor.compare(QStringLiteral("Intel"),
@@ -1454,7 +1464,10 @@ AiRuntimeSnapshot AiRuntimeCenter::evaluateUncached(bool forceRefresh,
     cuda.name = QStringLiteral("NVIDIA CUDA");
     cuda.vendor = QStringLiteral("NVIDIA");
     cuda.category = QStringLiteral("gpu_compute");
-    cuda.matchingGpuIds = nvidiaGpuIds;
+    for (const auto &gpu : snap.gpus) {
+      if (nvidiaGpuIds.contains(gpu.hardwareId) && !gpu.computeCapability.isEmpty())
+        cuda.matchingGpuIds.append(gpu.hardwareId);
+    }
     cuda.driverApiVersion = cudaProbe.reportedCudaDriverApiVersion;
     cuda.driverApiAvailable = cudaProbe.libCudaPresent;
     cuda.runtimeLibraryAvailable = cudaProbe.libCudaRtPresent;
@@ -1613,7 +1626,11 @@ AiRuntimeSnapshot AiRuntimeCenter::evaluateUncached(bool forceRefresh,
     rocm.name = QStringLiteral("AMD ROCm / HIP");
     rocm.vendor = QStringLiteral("AMD");
     rocm.category = QStringLiteral("gpu_compute");
-    rocm.matchingGpuIds = amdGpuIds;
+    for (const auto &gpu : snap.gpus) {
+      if (amdGpuIds.contains(gpu.hardwareId) &&
+          isKnownRocmArchSupported(gpu.architecture))
+        rocm.matchingGpuIds.append(gpu.hardwareId);
+    }
     rocm.runtimeLibraryAvailable = rocmProbe.libAmdHipPresent;
     rocm.driverApiAvailable = rocmProbe.libHsaRuntimePresent;
     rocm.version = rocmProbe.rocmVersion;
@@ -1944,7 +1961,7 @@ AiRuntimeSnapshot AiRuntimeCenter::evaluateUncached(bool forceRefresh,
     vk.name = QStringLiteral("Vulkan Compute");
     vk.vendor = QStringLiteral("Khronos");
     vk.category = QStringLiteral("gpu_compute");
-    vk.matchingGpuIds = allPhysicalGpuIds;
+    // vulkaninfo currently reports names without stable per-device identifiers.
     vk.runtimeLibraryAvailable = vulkanProbe.loaderPresent;
     vk.version = vulkanProbe.apiVersion;
     vk.verifiedAtUtcMs = now;
@@ -2420,16 +2437,43 @@ QVariantMap AiRuntimeCenter::selectSentinelModel(const QString &providerId,
                                                  const QString &modelId,
                                                  bool confirmed) {
   const auto res = m_sentinelClient.selectModel(providerId, modelId, confirmed);
-  if (res.ok) {
+  if (res.ok || res.status == QStringLiteral("outcome_unknown")) {
     refreshAsync(true, false);
   }
   return res.toVariantMap();
 }
 
+void AiRuntimeCenter::selectSentinelModelAsync(const QString &providerId,
+                                               const QString &modelId,
+                                               bool confirmed) {
+  if (m_sentinelSelectionBusy || m_busy)
+    return;
+  m_sentinelSelectionBusy = true;
+  emit sentinelSelectionBusyChanged();
+
+  auto *watcher = new QFutureWatcher<SentinelActionResult>(this);
+  connect(watcher, &QFutureWatcher<SentinelActionResult>::finished, this,
+          [this, watcher]() {
+            const auto result = watcher->result();
+            watcher->deleteLater();
+            if (result.ok || result.status == QStringLiteral("outcome_unknown"))
+              refreshAsync(true, false);
+            m_sentinelSelectionBusy = false;
+            emit sentinelSelectionBusyChanged();
+            emit sentinelSelectionFinished(result.toVariantMap());
+          });
+  watcher->setFuture(QtConcurrent::run(
+      [hooks = m_sentinelClientHooks, providerId, modelId, confirmed]() {
+        SentinelClient client;
+        client.setHooks(hooks);
+        return client.selectModel(providerId, modelId, confirmed);
+      }));
+}
+
 QVariantMap AiRuntimeCenter::pullSentinelModel(const QString &modelId,
                                                bool confirmed) {
   const auto res = m_sentinelClient.pullOllamaModel(modelId, confirmed);
-  if (res.ok) {
+  if (res.ok || res.status == QStringLiteral("outcome_unknown")) {
     refreshAsync(true, false);
   }
   return res.toVariantMap();
@@ -2437,7 +2481,7 @@ QVariantMap AiRuntimeCenter::pullSentinelModel(const QString &modelId,
 
 QVariantMap AiRuntimeCenter::cancelSentinelModelOperation(bool confirmed) {
   const auto res = m_sentinelClient.cancelOllamaPull(confirmed);
-  if (res.ok) {
+  if (res.ok || res.status == QStringLiteral("outcome_unknown")) {
     refreshAsync(true, false);
   }
   return res.toVariantMap();
@@ -2446,7 +2490,7 @@ QVariantMap AiRuntimeCenter::cancelSentinelModelOperation(bool confirmed) {
 QVariantMap AiRuntimeCenter::removeSentinelModel(const QString &modelId,
                                                  bool confirmed) {
   const auto res = m_sentinelClient.removeOllamaModel(modelId, confirmed);
-  if (res.ok) {
+  if (res.ok || res.status == QStringLiteral("outcome_unknown")) {
     refreshAsync(true, false);
   }
   return res.toVariantMap();

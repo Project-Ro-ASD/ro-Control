@@ -9,6 +9,7 @@
 #include <QLocalSocket>
 #include <QProcess>
 #include <QRegularExpression>
+#include <QScopeGuard>
 #include <QStandardPaths>
 #include <QUuid>
 
@@ -16,6 +17,9 @@
 
 #ifdef Q_OS_UNIX
 #include <sys/stat.h>
+#ifdef Q_OS_LINUX
+#include <sys/socket.h>
+#endif
 #include <unistd.h>
 #endif
 
@@ -29,34 +33,6 @@ QJsonArray toJsonArray(const QStringList &items) {
     out.append(item);
   }
   return out;
-}
-
-QString normalizePolicyState(const QString &raw) {
-  const QString lower = raw.trimmed().toLower();
-  if (lower == QStringLiteral("disabled"))
-    return QStringLiteral("disabled");
-  if (lower == QStringLiteral("askeverytime") ||
-      lower == QStringLiteral("ask_every_time") ||
-      lower == QStringLiteral("ask every time"))
-    return QStringLiteral("ask_every_time");
-  if (lower == QStringLiteral("trusted"))
-    return QStringLiteral("trusted");
-  if (lower == QStringLiteral("enabled"))
-    return QStringLiteral("enabled");
-  return QStringLiteral("unverified");
-}
-
-QString normalizeNetworkMode(const QString &raw) {
-  const QString lower = raw.trimmed().toLower();
-  if (lower == QStringLiteral("online"))
-    return QStringLiteral("online");
-  if (lower == QStringLiteral("offline"))
-    return QStringLiteral("offline");
-  if (lower == QStringLiteral("localonly") ||
-      lower == QStringLiteral("local_only") ||
-      lower == QStringLiteral("local only"))
-    return QStringLiteral("local_only");
-  return QStringLiteral("unverified");
 }
 
 QStringList defaultPermissionBoundaries() {
@@ -81,9 +57,8 @@ QStringList defaultUpstreamRequiredFeatures() {
                      "endpoint to consume ro-control.ai-capabilities.v1"),
       QStringLiteral("model_lifecycle_start_stop: Sentinel IPC v1.1 has no "
                      "dedicated model.start/model.stop daemon command"),
-      QStringLiteral("permissions_readonly_summary: Sentinel IPC v1.1 lacks a "
-                     "dedicated read-only permissions.summary command outside "
-                     "desktop.settings_service"),
+      QStringLiteral("permissions_readonly_summary: Sentinel IPC v1.1 does not "
+                     "provide a supported read-only permission summary."),
   };
 }
 
@@ -113,6 +88,7 @@ class IpcSession {
 public:
   IpcSession(const QString &socketPath, int timeoutMs)
       : m_socketPath(socketPath), m_timeoutMs(std::clamp(timeoutMs, 100, 15000)) {
+    m_socket.setReadBufferSize(SentinelClient::kMaxFrameBytes);
   }
 
   bool connectToDaemon(QString *errorCodeOut, QString *errorMessageOut) {
@@ -134,7 +110,21 @@ public:
         *errorMessageOut = m_socket.errorString();
       return false;
     }
-    return true;
+#ifdef Q_OS_LINUX
+    struct ucred peer {};
+    socklen_t peerLength = sizeof(peer);
+    if (::getsockopt(m_socket.socketDescriptor(), SOL_SOCKET, SO_PEERCRED,
+                     &peer, &peerLength) == 0 &&
+        peerLength == sizeof(peer) && peer.uid == ::getuid()) {
+      return true;
+    }
+#endif
+    m_socket.abort();
+    if (errorCodeOut)
+      *errorCodeOut = QStringLiteral("peer-identity-rejected");
+    if (errorMessageOut)
+      *errorMessageOut = QStringLiteral("Sentinel IPC peer UID could not be verified.");
+    return false;
   }
 
   struct RpcReply {
@@ -142,6 +132,7 @@ public:
     bool timedOut = false;
     bool protocolError = false;
     bool frameTooLarge = false;
+    bool remoteError = false;
     QString errorCode;
     QString errorMessage;
     QJsonObject payload;
@@ -149,6 +140,15 @@ public:
 
   RpcReply call(const QString &name, const QJsonObject &payload) {
     RpcReply reply;
+    if (m_socket.state() != QLocalSocket::ConnectedState) {
+      reply.errorCode = QStringLiteral("socket-closed");
+      reply.errorMessage = QStringLiteral("Sentinel IPC session is closed.");
+      return reply;
+    }
+    const auto closeOnFailure = qScopeGuard([&]() {
+      if (!reply.ok && !reply.remoteError)
+        m_socket.abort();
+    });
     const QString reqId =
         QStringLiteral("roc-%1").arg(QUuid::createUuid().toString(QUuid::Id128));
     QString encodeErr;
@@ -203,11 +203,12 @@ public:
           // Ignore asynchronous events while awaiting a synchronous RPC reply.
           continue;
         }
-        if (id != reqId && !(type == QStringLiteral("error") && id.isEmpty())) {
-          // Mismatched response id; skip or flag protocol error.
+        if (id != reqId) {
+          // Only a reply correlated to this request can complete it.
           continue;
         }
         if (type == QStringLiteral("error")) {
+          reply.remoteError = true;
           const QJsonObject errPayload =
               env.value(QStringLiteral("payload")).toObject();
           reply.errorCode = errPayload.value(QStringLiteral("code")).toString();
@@ -221,6 +222,12 @@ public:
           return reply;
         }
         if (type == QStringLiteral("response")) {
+          if (env.value(QStringLiteral("name")).toString() != name) {
+            reply.protocolError = true;
+            reply.errorCode = QStringLiteral("unexpected-response-name");
+            reply.errorMessage = QStringLiteral("Sentinel replied with a different RPC name.");
+            return reply;
+          }
           const QJsonObject ver =
               env.value(QStringLiteral("version")).toObject();
           if (ver.value(QStringLiteral("major")).toInt(-1) !=
@@ -242,7 +249,7 @@ public:
         return reply;
       }
 
-      if (m_buffer.size() > SentinelClient::kMaxFrameBytes) {
+      if (m_buffer.size() >= SentinelClient::kMaxFrameBytes) {
         reply.protocolError = true;
         reply.frameTooLarge = true;
         reply.errorCode = QStringLiteral("frame-too-large");
@@ -252,8 +259,11 @@ public:
       }
 
       const int remaining =
-          std::max(10, m_timeoutMs - static_cast<int>(timer.elapsed()));
-      if (!m_socket.waitForReadyRead(remaining)) {
+          static_cast<int>(m_timeoutMs - timer.elapsed());
+      if (remaining <= 0)
+        break;
+      if (m_socket.bytesAvailable() == 0 &&
+          !m_socket.waitForReadyRead(remaining)) {
         if (m_socket.bytesAvailable() > 0) {
           m_buffer.append(
               m_socket.read(SentinelClient::kMaxFrameBytes + 16));
@@ -306,6 +316,7 @@ QJsonObject SentinelModelInfo::toJson() const {
        displayName.isEmpty() ? modelId : displayName},
       {QStringLiteral("installed"), installed},
       {QStringLiteral("downloadable"), downloadable},
+      {QStringLiteral("selectable"), selectable},
       {QStringLiteral("active"), active},
       {QStringLiteral("sizeBytes"), sizeBytes},
       {QStringLiteral("quantization"), quantization},
@@ -607,7 +618,7 @@ SentinelConnectionSnapshot SentinelClient::probeSnapshot() const {
   snap.desktopAppInstalled = isDesktopInstalled();
   snap.permissions.boundaries = defaultPermissionBoundaries();
   snap.permissions.summary = QStringLiteral(
-      "Sentinel permissions unverified; mutating operations remain disabled.");
+      "This Sentinel IPC contract does not expose a verified permission summary.");
   snap.boundary.upstreamRequiredFeatures = defaultUpstreamRequiredFeatures();
   snap.boundary.supportsAppLaunchFallback = snap.desktopAppInstalled;
 
@@ -653,7 +664,9 @@ SentinelConnectionSnapshot SentinelClient::probeSnapshot() const {
           connErrCode == QStringLiteral("connect-timeout")) {
         continue;
       }
-      snap.connectionState = QStringLiteral("temporarily_unavailable");
+      snap.connectionState = connErrCode == QStringLiteral("peer-identity-rejected")
+                                 ? QStringLiteral("error")
+                                 : QStringLiteral("temporarily_unavailable");
       snap.errorCode = connErrCode;
       snap.errorMessage = connErrMsg;
       return snap;
@@ -693,7 +706,7 @@ SentinelConnectionSnapshot SentinelClient::probeSnapshot() const {
     snap.reachable = true;
     snap.daemonRunning = true;
     snap.protocolMajor = helloRes.payload.value(QStringLiteral("major")).toInt();
-    snap.protocolMinor = helloRes.payload.value(QStringLiteral("minor")).toInt();
+    snap.protocolMinor = helloRes.payload.value(QStringLiteral("minor")).toInt(-1);
     snap.protocolVersion =
         QStringLiteral("%1.%2").arg(snap.protocolMajor).arg(snap.protocolMinor);
     snap.daemonVersion =
@@ -701,14 +714,14 @@ SentinelConnectionSnapshot SentinelClient::probeSnapshot() const {
     if (snap.daemonVersion.isEmpty())
       snap.daemonVersion = QStringLiteral("unknown");
 
-    if (snap.protocolMajor != kProtocolMajor) {
+    if (snap.protocolMajor != kProtocolMajor || snap.protocolMinor < 0) {
       session.close();
       snap.connectionState = QStringLiteral("protocol_incompatible");
       snap.protocolCompatible = false;
       snap.errorCode = QStringLiteral("incompatible-major");
       snap.errorMessage = QStringLiteral(
-          "Sentinel daemon reported unsupported IPC major version %1.")
-                              .arg(snap.protocolMajor);
+          "Sentinel daemon reported unsupported IPC version %1.")
+                              .arg(snap.protocolVersion);
       return snap;
     }
 
@@ -727,6 +740,12 @@ SentinelConnectionSnapshot SentinelClient::probeSnapshot() const {
 
     // 2. daemon.status (read-only; strips endpoint from public snapshot)
     const auto statusRes = session.call(QStringLiteral("daemon.status"), {});
+    if (!statusRes.ok && !statusRes.remoteError) {
+      snap.connectionState = QStringLiteral("temporarily_unavailable");
+      snap.errorCode = statusRes.errorCode;
+      snap.errorMessage = statusRes.errorMessage;
+      return snap;
+    }
     if (statusRes.ok) {
       snap.boundary.supportsDaemonStatus = true;
       snap.daemonRunning =
@@ -786,14 +805,13 @@ SentinelConnectionSnapshot SentinelClient::probeSnapshot() const {
             obj.value(QStringLiteral("quantization")).toString();
         if (m.quantization.isEmpty())
           m.quantization = extractQuantization(m.modelId);
-        // Models returned by Sentinel model.list are discovered on local or
-        // configured providers; mark installed true when catalog/health indicates
-        // local presence or provider is local.
-        const QString catLower = m.catalogState.toLower();
+        // model.list can contain catalog identifiers with no installation metadata.
+        const QString catalog = m.catalogState.toLower();
         m.installed = obj.value(QStringLiteral("installed"))
-                          .toBool(catLower != QStringLiteral("downloadable") &&
-                                  catLower != QStringLiteral("remote"));
+                          .toBool(catalog == QStringLiteral("local"));
         m.downloadable = obj.value(QStringLiteral("downloadable")).toBool(false);
+        m.selectable = isValidIdentifier(m.providerId) && isValidIdentifier(m.modelId) &&
+                       (m.installed || (!m.downloadable && catalog != QStringLiteral("downloadable")));
         m.active = (!snap.activeModelId.isEmpty() &&
                     m.modelId == snap.activeModelId &&
                     (snap.activeProviderId.isEmpty() ||
@@ -825,38 +843,6 @@ SentinelConnectionSnapshot SentinelClient::probeSnapshot() const {
           props.value(QStringLiteral("statusText")).toString();
       snap.operationStatus.errorText =
           props.value(QStringLiteral("errorText")).toString();
-    }
-
-    // 6. Optional read-only permission/security policy inspection via
-    // desktop.settings_service (securitySettingsState). If unavailable, fail
-    // closed (permissions.verified remains false).
-    const auto secRes = session.call(
-        QStringLiteral("desktop.settings_service"),
-        QJsonObject{
-            {QStringLiteral("action"), QStringLiteral("securitySettingsState")},
-            {QStringLiteral("arguments"), QJsonArray{}},
-        });
-    if (secRes.ok) {
-      const QJsonObject result =
-          secRes.payload.value(QStringLiteral("result")).toObject();
-      if (!result.isEmpty()) {
-        snap.boundary.supportsPermissionInspection = true;
-        snap.permissions.verified = true;
-        const QString defaultPolicy =
-            result.value(QStringLiteral("defaultPermissionState"))
-                .toString(result.value(QStringLiteral("permissionDefaultState"))
-                              .toString());
-        const QString netMode =
-            result.value(QStringLiteral("networkMode"))
-                .toString(result.value(QStringLiteral("routingMode")).toString());
-        snap.permissions.policyState = normalizePolicyState(defaultPolicy);
-        snap.permissions.networkMode = normalizeNetworkMode(netMode);
-        snap.permissions.summary = QStringLiteral(
-            "Sentinel security policy verified (policy: %1, network: %2). "
-            "ro-Control keeps telemetry read-only and enforces Polkit.")
-                                       .arg(snap.permissions.policyState,
-                                            snap.permissions.networkMode);
-      }
     }
 
     session.close();
@@ -940,15 +926,37 @@ SentinelActionResult SentinelClient::sendConfirmedCommand(
     return result;
   }
 
+  if (helloRes.payload.value(QStringLiteral("major")).toInt(-1) != kProtocolMajor ||
+      helloRes.payload.value(QStringLiteral("minor")).toInt(-1) < 0) {
+    result.status = QStringLiteral("protocol_error");
+    result.errorCode = QStringLiteral("incompatible-hello");
+    result.message = QStringLiteral("Sentinel reported an incompatible IPC version.");
+    return result;
+  }
+
   const auto cmdRes = session.call(commandName, payload);
   session.close();
   if (!cmdRes.ok) {
     result.ok = false;
-    result.status =
-        cmdRes.timedOut ? QStringLiteral("unavailable")
-                        : QStringLiteral("protocol_error");
+    result.status = cmdRes.remoteError ? QStringLiteral("failed")
+                                       : QStringLiteral("outcome_unknown");
     result.errorCode = cmdRes.errorCode;
-    result.message = cmdRes.errorMessage;
+    result.message = cmdRes.remoteError
+                         ? cmdRes.errorMessage
+                         : QStringLiteral("Sentinel did not confirm the outcome. Refresh model state before retrying. %1")
+                               .arg(cmdRes.errorMessage);
+    return result;
+  }
+
+  if (commandName == QStringLiteral("model.select") &&
+      (cmdRes.payload.value(QStringLiteral("provider_id")) !=
+           payload.value(QStringLiteral("provider_id")) ||
+       cmdRes.payload.value(QStringLiteral("model_id")) !=
+           payload.value(QStringLiteral("model_id")))) {
+    result.status = QStringLiteral("outcome_unknown");
+    result.errorCode = QStringLiteral("selection-response-mismatch");
+    result.message = QStringLiteral(
+        "Sentinel did not confirm the selected model. Refresh model state before retrying.");
     return result;
   }
 
@@ -1036,7 +1044,8 @@ SentinelActionResult SentinelClient::removeOllamaModel(const QString &modelId,
       QStringLiteral("model.helper_action"),
       QJsonObject{{QStringLiteral("component"), QStringLiteral("ollamaPuller")},
                   {QStringLiteral("action"), QStringLiteral("removeModel")},
-                  {QStringLiteral("value"), modelId}},
+                  {QStringLiteral("value"), modelId},
+                  {QStringLiteral("confirmation"), modelId}},
       confirmed,
       QStringLiteral("remove model '%1' via Sentinel").arg(modelId));
 }
