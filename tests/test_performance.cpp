@@ -2,6 +2,7 @@
 #include <QFile>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QScopeGuard>
 #include <QSignalSpy>
 #include <QTemporaryDir>
 #include <QTimer>
@@ -16,6 +17,7 @@
 #include "backend/monitor/telemetrycontract.h"
 #include "backend/nvidia/detector.h"
 #include "backend/system/dbusservice.h"
+#include "backend/system/hardwareprobe.h"
 
 class TestPerformance : public QObject {
   Q_OBJECT
@@ -60,6 +62,42 @@ private slots:
                           .split(QLatin1Char('\n'), Qt::SkipEmptyParts)
                           .size();
     QCOMPARE(calls, 1);
+  }
+
+  void testGpuCompatibilityReadsReusePackageProbeUntilInvalidation() {
+    QTemporaryDir tmp;
+    QVERIFY(tmp.isValid());
+    const QString mockRpm = tmp.filePath(QStringLiteral("rpm"));
+    const QString countFile = tmp.filePath(QStringLiteral("rpm.count"));
+    QFile script(mockRpm);
+    QVERIFY(script.open(QIODevice::WriteOnly));
+    QVERIFY(script.write("#!/bin/sh\nprintf '1\\n' >> \"$RO_CONTROL_QA_RPM_LOG\"\nexit 1\n") > 0);
+    script.close();
+    QVERIFY(script.setPermissions(QFileDevice::ReadOwner | QFileDevice::ExeOwner));
+    qputenv("RO_CONTROL_COMMAND_RPM", mockRpm.toUtf8());
+    qputenv("RO_CONTROL_QA_RPM_LOG", countFile.toUtf8());
+    const auto restore = qScopeGuard([] {
+      qunsetenv("RO_CONTROL_COMMAND_RPM");
+      qunsetenv("RO_CONTROL_QA_RPM_LOG");
+      RoControl::HardwareProbe::invalidateDriverCaches();
+    });
+    const auto calls = [&] {
+      QFile log(countFile);
+      return log.open(QIODevice::ReadOnly) ? log.readAll().count('\n') : 0;
+    };
+
+    GpuMonitor gpu(nullptr, false);
+    gpu.stop();
+    const auto initial = gpu.hardwareCompatibility();
+    const auto initialCalls = calls();
+    QVERIFY(initialCalls > 0);
+    for (int read = 0; read < 5; ++read)
+      QCOMPARE(gpu.hardwareCompatibility(), initial);
+    QCOMPARE(calls(), initialCalls);
+
+    RoControl::HardwareProbe::invalidateDriverCaches();
+    QVERIFY(!gpu.hardwareCompatibility().isEmpty());
+    QVERIFY(calls() > initialCalls);
   }
 
   void testEventLoopLatencyDuringAsyncProcessRefresh() {

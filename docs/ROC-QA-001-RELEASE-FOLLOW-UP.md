@@ -2,11 +2,11 @@
 
 ## Kritik birleştirme engelleri
 
-- İzole Release ve sanitizer sonuçlarını sürüm kabulünde ayrı değerlendir. Sentinel gerçek daemon kabulü, fiziksel donanım ve karşı proje uçtan uca kabulü aşağıdaki maddelerle izlenir.
+- Yerel Release ve ASan/UBSan CTest paketleri 29/29 geçti. Yerel testlerde kritik birleştirme engeli saptanmadı. Sentinel daemon, fiziksel donanım ve uçtan uca paket kabulü aşağıdaki sürüm maddelerine bağlıdır.
 
 ## Sürüm öncesi çözülmesi gereken hatalar
 
-- Süreç önceliği değişikliğinde PID, son süreç başlangıç zamanı kontrolü ile PID tabanlı `setpriority()` arasında yeniden atanabilir. Mevcut kimlik kontrolleri risk penceresini azaltır. Atomik hedefleme garantisi açık kalır.
+- Süreç önceliği değişikliğinde PID, son süreç başlangıç zamanı kontrolü ile PID tabanlı `setpriority()` arasında yeniden atanabilir. Mevcut kimlik kontrolleri risk penceresini azaltır. Mevcut arayüzle atomik hedefleme garantisi verilemez.
 - Sentinel IPC v1.1 model kataloğu model ve sağlayıcı kimliği verebilir. Kurulum durumu ve model boyutu için gözlemlenebilir metadata gerekir. Sentinel `ee2781e2` üzerinde genel salt okunur izin özeti ve `securitySettingsState` doğrulanamadı. UI bu alanları doğrulanmamış olarak gösterir.
 
 ## Karşı proje bağımlılıkları

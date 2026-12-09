@@ -1056,7 +1056,10 @@ void GpuMonitor::refresh() {
   }
 }
 
-void GpuMonitor::requestRefresh() { refreshAsync(); }
+void GpuMonitor::requestRefresh() {
+  m_compatibilityDeadline = QDeadlineTimer();
+  refreshAsync();
+}
 
 void GpuMonitor::refreshAsync() {
   if (m_asyncRefreshInFlight) {
@@ -1441,9 +1444,24 @@ QVariantMap GpuMonitor::hybridGraphics() const {
 }
 
 QVariantMap GpuMonitor::hardwareCompatibility() const {
-  return RoControl::ProviderRegistry::evaluateHardwareCompatibility(this)
-      .toJson()
-      .toVariantMap();
+  const auto driverGeneration = RoControl::HardwareProbe::driverCacheGeneration();
+  const auto hardwareGeneration = RoControl::HardwareProbe::hardwareCacheGeneration();
+  // This report probes kernel/package state. Telemetry bindings may read it
+  // several times per sample even when device inventory remains unchanged.
+  if (m_compatibilityDeadline.hasExpired() ||
+      m_compatibilityDevices != m_monitoringDevices ||
+      m_compatibilityDriverGeneration != driverGeneration ||
+      m_compatibilityHardwareGeneration != hardwareGeneration) {
+    m_compatibilityReport =
+        RoControl::ProviderRegistry::evaluateHardwareCompatibility(this)
+            .toJson()
+            .toVariantMap();
+    m_compatibilityDevices = m_monitoringDevices;
+    m_compatibilityDriverGeneration = driverGeneration;
+    m_compatibilityHardwareGeneration = hardwareGeneration;
+    m_compatibilityDeadline = QDeadlineTimer(15000);
+  }
+  return m_compatibilityReport;
 }
 
 void GpuMonitor::setMonitoringActive(bool active) {

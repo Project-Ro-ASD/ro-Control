@@ -178,6 +178,11 @@ signals:
   void busyChanged();
 
 private:
+  struct AttachedSnapshot;
+  AttachedSnapshot captureAttachedSnapshot() const;
+  EcosystemSnapshot evaluateSnapshot(bool forceRefresh,
+                                     const AttachedSnapshot &attached) const;
+
   DriverCenter *m_driverCenter = nullptr;
   OemCenter *m_oemCenter = nullptr;
   RoStoreClient m_store;

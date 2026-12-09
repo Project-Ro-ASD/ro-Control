@@ -251,7 +251,27 @@ SentinelDetectionResult EcosystemCenter::detectLocalSentinel() {
   return res;
 }
 
+struct EcosystemCenter::AttachedSnapshot {
+  QList<RoStorePackageRecommendation> driverRecommendations;
+  OemCenterSnapshot oem;
+};
+
+EcosystemCenter::AttachedSnapshot EcosystemCenter::captureAttachedSnapshot() const {
+  AttachedSnapshot attached;
+  if (m_driverCenter)
+    attached.driverRecommendations =
+        m_driverCenter->snapshot().roStoreRecommendations;
+  if (m_oemCenter)
+    attached.oem = m_oemCenter->snapshot();
+  return attached;
+}
+
 EcosystemSnapshot EcosystemCenter::evaluateSnapshot(bool forceRefresh) const {
+  return evaluateSnapshot(forceRefresh, captureAttachedSnapshot());
+}
+
+EcosystemSnapshot EcosystemCenter::evaluateSnapshot(
+    bool forceRefresh, const AttachedSnapshot &attached) const {
   EcosystemSnapshot snap;
   snap.capturedAtUtcMs = m_hooks.nowUtcMs ? m_hooks.nowUtcMs()
                                           : QDateTime::currentMSecsSinceEpoch();
@@ -607,14 +627,10 @@ EcosystemSnapshot EcosystemCenter::evaluateSnapshot(bool forceRefresh) const {
     for (const auto &rec : m_hooks.extraRecommendations())
       appendRecommendation(rec);
   } else {
-    if (m_driverCenter) {
-      for (const auto &rec : m_driverCenter->snapshot().roStoreRecommendations)
-        appendRecommendation(rec);
-    }
-    if (m_oemCenter) {
-      for (const auto &rec : m_oemCenter->snapshot().packageRecommendations)
-        appendRecommendation(rec.toRoStoreRecommendation());
-    }
+    for (const auto &rec : attached.driverRecommendations)
+      appendRecommendation(rec);
+    for (const auto &rec : attached.oem.packageRecommendations)
+      appendRecommendation(rec.toRoStoreRecommendation());
   }
 
   const QString storeHandoffTarget = snap.roStoreBoundary.available
@@ -908,16 +924,12 @@ EcosystemSnapshot EcosystemCenter::evaluateSnapshot(bool forceRefresh) const {
       oemToolsUnavailable = m_hooks.hasUnavailableOemTools();
       if (m_hooks.unavailableOemToolsSummary)
         oemSummary = m_hooks.unavailableOemToolsSummary();
-    } else if (m_oemCenter) {
-      const auto oemSnap = m_oemCenter->snapshot();
-      if (oemSnap.identity.vendorRecognized &&
-          !oemSnap.packageRecommendations.isEmpty()) {
-        oemToolsUnavailable = true;
-        oemSummary =
-            QStringLiteral(
-                "Optional OEM companion tools are not installed for %1.")
-                .arg(oemSnap.identity.canonicalVendorName);
-      }
+    } else if (attached.oem.identity.vendorRecognized &&
+               !attached.oem.packageRecommendations.isEmpty()) {
+      oemToolsUnavailable = true;
+      oemSummary =
+          QStringLiteral("Optional OEM companion tools are not installed for %1.")
+              .arg(attached.oem.identity.canonicalVendorName);
     }
     if (oemToolsUnavailable) {
       req.severity = QStringLiteral("info");
@@ -1090,7 +1102,12 @@ void EcosystemCenter::refreshAsync(bool forceRefresh) {
             emit snapshotChanged();
           });
   watcher->setFuture(QtConcurrent::run(
-      [this, forceRefresh]() { return evaluateSnapshot(forceRefresh); }));
+      [hooks = m_hooks, store = m_store, attached = captureAttachedSnapshot(),
+       forceRefresh]() {
+        EcosystemCenter worker(nullptr, store);
+        worker.setProbeHooks(hooks);
+        return worker.evaluateSnapshot(forceRefresh, attached);
+      }));
 }
 
 QVariantMap EcosystemCenter::requestPackageHandoff(const QString &packageId,

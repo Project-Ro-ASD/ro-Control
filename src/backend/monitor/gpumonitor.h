@@ -210,6 +210,11 @@ private:
   quint64 m_generation = 0;
   QVariantList m_monitoringDevices;
   QHash<QString, QVariantMap> m_monitoringSamples;
+  mutable QVariantMap m_compatibilityReport;
+  mutable QVariantList m_compatibilityDevices;
+  mutable QDeadlineTimer m_compatibilityDeadline;
+  mutable quint64 m_compatibilityDriverGeneration = 0;
+  mutable quint64 m_compatibilityHardwareGeneration = 0;
   qint64 m_inventoryCapturedAt = 0;
   QDeadlineTimer m_inventoryDeadline;
   qint64 m_drmCapturedAt = 0;

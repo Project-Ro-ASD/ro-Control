@@ -4,8 +4,11 @@
 #include <QQmlComponent>
 #include <QQmlEngine>
 #include <QQuickItem>
+#include <QScopeGuard>
+#include <QSemaphore>
 #include <QSignalSpy>
 #include <QTemporaryDir>
+#include <QThreadPool>
 #include <QUrl>
 #include <QtTest>
 
@@ -420,6 +423,32 @@ private slots:
     QVERIFY(badge != nullptr);
     QVERIFY(badge->property("text").toString().contains(
         QStringLiteral("RO-Kernel")));
+  }
+
+  void testAsyncEcosystemRefreshSurvivesCenterDestruction() {
+    auto entered = std::make_shared<QSemaphore>();
+    auto proceed = std::make_shared<QSemaphore>();
+    const auto unblock = qScopeGuard([proceed] { proceed->release(); });
+    EcosystemProbeHooks hooks;
+    hooks.queryPlatform = [entered, proceed](bool) {
+      entered->release();
+      proceed->tryAcquire(1, 5000);
+      return HardwareProbe::SystemPlatformInfo{};
+    };
+    hooks.queryKernelInfo = [](bool) { return HardwareProbe::KernelInfo{}; };
+    hooks.evaluateCompatibility = [] { return HardwareCompatibilityReport{}; };
+    hooks.queryRepositories = [] { return QVariantList{}; };
+    hooks.queryRpm = [](const QStringList &, bool) {
+      return HardwareProbe::RpmPackageSnapshot{};
+    };
+    hooks.detectSentinel = [] { return SentinelDetectionResult{}; };
+    auto center = std::make_unique<EcosystemCenter>();
+    center->setProbeHooks(hooks);
+    center->refreshAsync();
+    QVERIFY(entered->tryAcquire(1, 5000));
+    center.reset();
+    proceed->release();
+    QVERIFY(QThreadPool::globalInstance()->waitForDone(5000));
   }
 
   void testCacheInvalidationBumpsGeneration() {
