@@ -55,6 +55,8 @@ enum class CommandAction {
   Services,
   UpdateCandidates,
   UpgradePreview,
+  PrintAiStatusText,
+  PrintAiStatusJson,
   Invalid,
 };
 
@@ -103,6 +105,7 @@ struct DiagnosticsSnapshot {
   QJsonObject driverCenter;
   QJsonObject kernelInfo;
   QJsonObject ecosystem;
+  QJsonObject aiRuntime;
   int gpuMemoryUsagePercent = 0;
   int gpuFanSpeedPercent = 0;
   int gpuCount = 1;
@@ -160,5 +163,6 @@ QString renderStatusText(const DiagnosticsSnapshot &snapshot);
 QString renderDiagnosticsText(const DiagnosticsSnapshot &snapshot);
 QJsonObject renderDiagnosticsJsonObject(const DiagnosticsSnapshot &snapshot);
 QJsonObject renderStatusJsonObject(const DiagnosticsSnapshot &snapshot);
+QString renderAiStatusText(const QJsonObject &aiRuntime);
 
 } // namespace RoControlCli

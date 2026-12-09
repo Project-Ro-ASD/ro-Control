@@ -1,5 +1,6 @@
 #include "cli.h"
 
+#include "backend/ai/airuntimecenter.h"
 #include "backend/drivers/drivercenter.h"
 #include "backend/ecosystem/ecosystemcenter.h"
 
@@ -120,7 +121,9 @@ QString buildHelpText(const QString &applicationName,
   stream << "  services status|start|stop|restart|enable|disable UNIT [--scope "
             "system|user] [--json]\n";
   stream << "  resources [--json]         Show a consolidated CPU / RAM / disk "
-            "/ network / process overview.\n\n";
+            "/ network / process overview.\n";
+  stream << "  ai [--json]                Show read-only local AI hardware "
+            "capabilities and runtime status.\n\n";
   stream << "Driver install options:\n";
   stream << "  --proprietary              Install the proprietary akmod-nvidia "
             "stack.\n";
@@ -412,6 +415,7 @@ ParsedCommand parseArguments(const QStringList &arguments,
       commandName != QStringLiteral("disk") &&
       commandName != QStringLiteral("network") &&
       commandName != QStringLiteral("resources") &&
+      commandName != QStringLiteral("ai") &&
       !(commandName == QStringLiteral("fan") &&
         subcommand == QStringLiteral("status")) &&
       !(commandName == QStringLiteral("power") &&
@@ -459,6 +463,17 @@ ParsedCommand parseArguments(const QStringList &arguments,
     ParsedCommand command;
     command.action = json ? CommandAction::PrintDiagnosticsJson
                           : CommandAction::PrintDiagnosticsText;
+    return command;
+  }
+
+  if (commandName == QStringLiteral("ai")) {
+    if (positional.size() != 1) {
+      return invalidCommand(
+          QStringLiteral("`ai` does not take extra arguments."));
+    }
+    ParsedCommand command;
+    command.action = json ? CommandAction::PrintAiStatusJson
+                          : CommandAction::PrintAiStatusText;
     return command;
   }
 
@@ -1086,6 +1101,10 @@ DiagnosticsSnapshot collectDiagnostics(const QString &applicationName,
     const auto ecoSnap = ecosystemCenter.evaluateSnapshot(false);
     snapshot.kernelInfo = ecoSnap.kernelInfo.toJson();
     snapshot.ecosystem = ecoSnap.toJson();
+    RoControl::AiRuntimeCenter aiCenter;
+    aiCenter.attachMonitors(&cpuMonitor, &gpuMonitor, &ramMonitor,
+                            &driverCenter, &ecosystemCenter);
+    snapshot.aiRuntime = aiCenter.evaluateSnapshot(false, false).toJson();
   }
   return snapshot;
 }
@@ -1348,7 +1367,64 @@ QJsonObject renderDiagnosticsJsonObject(const DiagnosticsSnapshot &snapshot) {
   if (!snapshot.ecosystem.isEmpty()) {
     object.insert(QStringLiteral("ecosystem"), snapshot.ecosystem);
   }
+  if (!snapshot.aiRuntime.isEmpty()) {
+    object.insert(QStringLiteral("aiRuntime"), snapshot.aiRuntime);
+  }
   return object;
+}
+
+QString renderAiStatusText(const QJsonObject &aiRuntime) {
+  QString output;
+  QTextStream out(&output);
+  out << "Local AI Hardware & Runtimes\n";
+  out << "summary: "
+      << dashIfEmpty(
+             aiRuntime.value(QStringLiteral("overallSummary")).toString())
+      << '\n';
+  const auto cpu = aiRuntime.value(QStringLiteral("cpu")).toObject();
+  out << "cpu: "
+      << dashIfEmpty(cpu.value(QStringLiteral("architecture")).toString())
+      << " (" << cpu.value(QStringLiteral("physicalCores")).toInt() << "C/"
+      << cpu.value(QStringLiteral("logicalThreads")).toInt() << "T)\n";
+  const auto mem = aiRuntime.value(QStringLiteral("memory")).toObject();
+  out << "memory: " << mem.value(QStringLiteral("totalRamMiB")).toInteger()
+      << " MiB total, "
+      << mem.value(QStringLiteral("availableRamMiB")).toInteger()
+      << " MiB available\n";
+  const auto gpus = aiRuntime.value(QStringLiteral("gpus")).toArray();
+  out << "gpus: " << gpus.size() << '\n';
+  for (const auto &gpuVal : gpus) {
+    const auto g = gpuVal.toObject();
+    out << "  - " << g.value(QStringLiteral("vendor")).toString() << ' '
+        << g.value(QStringLiteral("model")).toString() << " ["
+        << g.value(QStringLiteral("hardwareId")).toString()
+        << "] memory=" << g.value(QStringLiteral("memoryKind")).toString();
+    if (g.value(QStringLiteral("dedicatedVramKnown")).toBool()) {
+      out << " vram="
+          << g.value(QStringLiteral("dedicatedVramTotalMiB")).toInteger()
+          << "MiB";
+    }
+    out << '\n';
+  }
+  out << "runtimes:\n";
+  for (const auto &rtVal :
+       aiRuntime.value(QStringLiteral("runtimes")).toArray()) {
+    const auto r = rtVal.toObject();
+    out << "  - " << r.value(QStringLiteral("id")).toString()
+        << ": status=" << r.value(QStringLiteral("status")).toString()
+        << " install="
+        << r.value(QStringLiteral("installationState")).toString()
+        << " sentinel="
+        << r.value(QStringLiteral("sentinelCompatibility")).toString() << '\n';
+  }
+  const auto sentinel = aiRuntime.value(QStringLiteral("sentinel")).toObject();
+  out << "sentinel: installed="
+      << boolText(sentinel.value(QStringLiteral("installed")).toBool())
+      << " state="
+      << dashIfEmpty(
+             sentinel.value(QStringLiteral("connectionState")).toString())
+      << '\n';
+  return output;
 }
 
 } // namespace RoControlCli

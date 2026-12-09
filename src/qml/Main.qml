@@ -16,6 +16,7 @@ ApplicationWindow {
     property var driverCenter: null
     property var oemCenter: null
     property var ecosystemCenter: null
+    property var aiRuntimeCenter: null
     required property var cpuMonitor
     required property var gpuMonitor
     required property var ramMonitor
@@ -48,7 +49,8 @@ ApplicationWindow {
     readonly property int tabResources: 5
     readonly property int tabServices: 6
     readonly property int tabLogs: 7
-    readonly property int tabVendor: 8
+    readonly property int tabAi: 8
+    readonly property int tabVendor: 9
     readonly property bool hasVendorTab: root.oemCenter !== null && root.oemCenter.showVendorTab === true
     readonly property int activeTabIndex: tabBar.currentIndex
 
@@ -479,6 +481,39 @@ ApplicationWindow {
                             }
                             border.width: logsTab.visualFocus ? 2 : 1
                             border.color: logsTab.visualFocus ? colors.accentA : tabBar.currentIndex === root.tabLogs ? colors.accentA : (logsTab.hovered ? colors.border : "transparent")
+                        }
+                    }
+
+                    TabButton {
+                        id: aiTab
+                        objectName: "aiRuntimeTab"
+                        text: qsTr("Local AI")
+                        hoverEnabled: true
+                        implicitHeight: Math.round(38 * root.uiScale)
+                        implicitWidth: Math.max(Math.round(92 * root.uiScale), aiTabText.implicitWidth + Math.round(24 * root.uiScale))
+                        contentItem: Text {
+                            id: aiTabText
+                            text: aiTab.text
+                            horizontalAlignment: Text.AlignHCenter
+                            verticalAlignment: Text.AlignVCenter
+                            color: tabBar.currentIndex === root.tabAi ? colors.onAccent : colors.textMuted
+                            font.pixelSize: Math.round(13 * root.uiScale)
+                            font.weight: tabBar.currentIndex === root.tabAi ? Font.DemiBold : Font.Medium
+                        }
+                        background: Rectangle {
+                            radius: Math.round(Style.RoTokens.radiusSm * root.uiScale)
+                            color: tabBar.currentIndex === root.tabAi ? colors.accentA : (aiTab.hovered ? colors.cardStrong : "transparent")
+                            Rectangle {
+                                anchors.fill: parent
+                                anchors.margins: -Style.RoTokens.spaceXs
+                                radius: Style.RoTokens.radiusMd
+                                color: "transparent"
+                                border.width: 2 * Style.RoTokens.borderWidth
+                                border.color: colors.accentA
+                                visible: aiTab.visualFocus
+                            }
+                            border.width: aiTab.visualFocus ? 2 : 1
+                            border.color: aiTab.visualFocus ? colors.accentA : tabBar.currentIndex === root.tabAi ? colors.accentA : (aiTab.hovered ? colors.border : "transparent")
                         }
                     }
 
@@ -977,6 +1012,16 @@ ApplicationWindow {
                     serviceManager: root.serviceManager
                     systemInfo: root.systemInfo
                     onBackToServicesRequested: tabBar.currentIndex = root.tabServices
+                }
+
+                Pages.AiRuntimePage {
+                    objectName: "aiRuntimePage"
+                    theme: colors
+                    darkMode: root.darkMode
+                    showAdvancedInfo: root.showAdvancedInfo
+                    uiScale: root.uiScale
+                    active: tabBar.currentIndex === root.tabAi
+                    aiRuntimeCenter: root.aiRuntimeCenter
                 }
 
                 Pages.VendorDevicePage {

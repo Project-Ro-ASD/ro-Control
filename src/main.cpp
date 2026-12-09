@@ -27,6 +27,7 @@
 #include <QMenu>
 #include <QSystemTrayIcon>
 
+#include "backend/ai/airuntimecenter.h"
 #include "backend/drivers/drivercenter.h"
 #include "backend/ecosystem/ecosystemcenter.h"
 #include "backend/fan/fancontroller.h"
@@ -257,6 +258,7 @@ int main(int argc, char *argv[]) {
   RoControl::EcosystemCenter ecosystemCenter;
   ecosystemCenter.attachCenters(&driverCenter, &oemCenter);
   ecosystemCenter.refreshAsync(false);
+  RoControl::AiRuntimeCenter aiRuntimeCenter;
   CpuMonitor cpuMonitor;
   GpuMonitor gpuMonitor(nullptr, false);
   RamMonitor ramMonitor;
@@ -509,6 +511,10 @@ int main(int argc, char *argv[]) {
                            QVariant::fromValue(&oemCenter));
   initialProperties.insert(QStringLiteral("ecosystemCenter"),
                            QVariant::fromValue(&ecosystemCenter));
+  aiRuntimeCenter.attachMonitors(&cpuMonitor, &gpuMonitor, &ramMonitor,
+                                 &driverCenter, &ecosystemCenter);
+  initialProperties.insert(QStringLiteral("aiRuntimeCenter"),
+                           QVariant::fromValue(&aiRuntimeCenter));
   initialProperties.insert(QStringLiteral("cpuMonitor"),
                            QVariant::fromValue(&cpuMonitor));
   initialProperties.insert(QStringLiteral("gpuMonitor"),

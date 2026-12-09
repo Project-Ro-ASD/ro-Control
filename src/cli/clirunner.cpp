@@ -8,6 +8,7 @@
 #include <QStringList>
 #include <QTimer>
 
+#include "backend/ai/airuntimecenter.h"
 #include "backend/fan/fancontroller.h"
 #include "backend/logs/logmanager.h"
 #include "backend/monitor/cpumonitor.h"
@@ -215,6 +216,19 @@ CliExecutionResult executeCliCommand(const ParsedCommand &command,
       }
       result.stdoutText = lines.join(QLatin1Char('\n'));
       result.stderrText = updates.value(QStringLiteral("error")).toString();
+    }
+    return result;
+  }
+
+  if (command.action == RoControlCli::CommandAction::PrintAiStatusText ||
+      command.action == RoControlCli::CommandAction::PrintAiStatusJson) {
+    RoControl::AiRuntimeCenter aiCenter;
+    const auto aiJson = aiCenter.evaluateSnapshot(false, false).toJson();
+    if (command.action == RoControlCli::CommandAction::PrintAiStatusJson) {
+      result.stdoutText = QString::fromUtf8(
+          QJsonDocument(aiJson).toJson(QJsonDocument::Indented));
+    } else {
+      result.stdoutText = RoControlCli::renderAiStatusText(aiJson);
     }
     return result;
   }

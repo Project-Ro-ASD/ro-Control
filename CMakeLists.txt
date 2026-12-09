@@ -104,6 +104,7 @@ endif()
 
 # ─── Source Files ─────────────────────────────────────────────────────────────
 set(BACKEND_SOURCES
+    src/backend/ai/airuntimecenter.cpp
     src/backend/drivers/drivercenter.cpp
     src/backend/ecosystem/ecosystemcenter.cpp
     src/backend/store/rostoreclient.cpp
@@ -256,6 +257,7 @@ qt_add_qml_module(ro-control
         src/qml/pages/SystemMonitorPage.qml
         src/qml/pages/ServicesPage.qml
         src/qml/pages/LogsPage.qml
+        src/qml/pages/AiRuntimePage.qml
         src/qml/pages/VendorDevicePage.qml
         src/qml/components/InfoBadge.qml
         src/qml/components/RefreshToolButton.qml

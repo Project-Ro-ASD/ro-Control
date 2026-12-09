@@ -413,3 +413,22 @@ target_link_libraries(test_kernel_ecosystem PRIVATE
     ro-control-backend
 )
 ro_control_register_test(test_kernel_ecosystem)
+
+# ─── Local AI Hardware & Runtime Tests (ROC-AI-001) ─────────────────────────
+qt_add_executable(test_ai_runtime
+    test_ai_runtime.cpp
+    ${CMAKE_SOURCE_DIR}/src/cli/cli.cpp
+)
+ro_control_configure_test(test_ai_runtime)
+target_compile_definitions(test_ai_runtime PRIVATE
+    "RO_CONTROL_SOURCE_DIR=\"${CMAKE_SOURCE_DIR}\""
+)
+target_link_libraries(test_ai_runtime PRIVATE
+    Qt6::Gui
+    Qt6::Qml
+    Qt6::Quick
+    Qt6::QuickControls2
+    Qt6::Test
+    ro-control-backend
+)
+ro_control_register_test(test_ai_runtime)
