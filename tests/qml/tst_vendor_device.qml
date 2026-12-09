@@ -87,6 +87,38 @@ TestCase {
             }
         ]
         property var packageRecommendations: []
+        property var keyboardBacklight: ({
+            status: "read_only",
+            deviceId: "asus::kbd_backlight",
+            currentLevel: 2,
+            maxLevel: 3,
+            canControl: false,
+            reason: "Read-only LED detection."
+        })
+        property var cooling: ({
+            fanProfileStatus: "read_only",
+            currentFanProfile: "Balanced",
+            recommendedToolId: "rog-control-center",
+            sensorCount: 4,
+            sensorSummary: "4 sensor(s)",
+            fanControllerBoundaryNote: "Managed separately from FanController."
+        })
+        property var graphics: ({
+            modeStatus: "read_only",
+            topology: "hybrid_igpu_dgpu",
+            sessionType: "wayland",
+            muxStatus: "read_only",
+            muxMode: "Hybrid / Optimus",
+            recommendedToolId: "rog-control-center",
+            controlBoundaryNote: "GPU monitoring selection never changes control target."
+        })
+        property var lastActionResult: ({})
+        property bool actionBusy: false
+        property string lastProfileSet: ""
+        property int lastBatteryLimitSet: -1
+        property int lastKbdLevelSet: -1
+        property string lastLaunchedTool: ""
+        property string lastRoStorePackage: ""
         property var roStoreBoundary: ({
             available: false,
             status: "not_integrated",
@@ -94,6 +126,23 @@ TestCase {
         })
         function refreshAsync(force) {
             ++refreshCalls;
+        }
+        function setPerformanceProfileAsync(profile, confirmed) {
+            if (confirmed) lastProfileSet = profile;
+        }
+        function setBatteryChargeLimitAsync(percent, confirmed) {
+            if (confirmed) lastBatteryLimitSet = percent;
+        }
+        function setKeyboardBacklightLevelAsync(level, confirmed) {
+            if (confirmed) lastKbdLevelSet = level;
+        }
+        function launchVendorTool(toolId, confirmed) {
+            if (confirmed) lastLaunchedTool = toolId;
+            return ({ success: confirmed, status: confirmed ? "launched" : "rejected" });
+        }
+        function requestRoStorePackageHandoff(pkgId, confirmed) {
+            if (confirmed) lastRoStorePackage = pkgId;
+            return ({ success: confirmed, status: confirmed ? "launched" : "rejected" });
         }
     }
 
@@ -114,6 +163,34 @@ TestCase {
             oemCenter: mockOemCenter
             deviceManagement: mockDeviceManagement
         }
+    }
+
+    function init() {
+        mockOemCenter.performanceProfile = {
+            status: "read_only",
+            currentProfile: "balanced",
+            availableProfiles: ["quiet", "balanced", "performance"],
+            canControl: false,
+            reason: "Read-only; power-profiles-daemon inactive."
+        };
+        mockOemCenter.batteryManagement = {
+            batteryPresent: true,
+            batteryName: "BAT0",
+            chargeLimitStatus: "read_only",
+            chargeEndThreshold: 80,
+            canControlChargeLimit: false,
+            protectionStatus: "unsupported",
+            protectionMode: "",
+            reason: "Read-only kernel threshold."
+        };
+        mockOemCenter.roStoreBoundary = {
+            available: false,
+            status: "not_integrated",
+            reason: "RO Store IPC contract is not yet integrated."
+        };
+        mockOemCenter.packageRecommendations = [];
+        mockOemCenter.lastActionResult = ({});
+        mockOemCenter.actionBusy = false;
     }
 
     function test_rendersVendorIdentityAndDisablesReadOnlyProfileControls() {
@@ -175,5 +252,141 @@ TestCase {
         compare(page.statusLabel("unavailable"), "Unavailable");
         compare(page.statusLabel("unknown"), "Unknown");
         compare(page.statusLabel("read_only"), "Read-Only");
+    }
+
+    function test_controlsToolLaunchAndRoStoreRequireExplicitConfirmation() {
+        mockOemCenter.lastProfileSet = "";
+        mockOemCenter.lastBatteryLimitSet = -1;
+        mockOemCenter.lastKbdLevelSet = -1;
+        mockOemCenter.lastLaunchedTool = "";
+        mockOemCenter.lastRoStorePackage = "";
+        mockOemCenter.batteryManagement = {
+            batteryPresent: true,
+            batteryName: "BAT0",
+            chargeLimitStatus: "supported",
+            chargeEndThreshold: 80,
+            canControlChargeLimit: true,
+            protectionStatus: "unsupported",
+            protectionMode: "",
+            reason: "Controlled via asusd D-Bus."
+        };
+        mockOemCenter.keyboardBacklight = {
+            status: "supported",
+            deviceId: "asus::kbd_backlight",
+            currentLevel: 1,
+            maxLevel: 3,
+            canControl: true,
+            reason: "Controlled via UPower KbdBacklight."
+        };
+        mockOemCenter.tools = [
+            {
+                id: "rog-control-center",
+                displayName: "ROG Control Center",
+                installStatus: "installed",
+                version: "6.0.12",
+                serviceStatus: "active",
+                compatibilityStatus: "compatible",
+                compatibilityReason: "Compatible",
+                canLaunch: true,
+                versionMismatch: false,
+                sessionAvailabilityReason: "Ready in Wayland session."
+            }
+        ];
+        mockOemCenter.roStoreBoundary = {
+            available: true,
+            status: "launch_app_only",
+            reason: "Ro-Store installed; app launch only."
+        };
+        mockOemCenter.packageRecommendations = [
+            {
+                toolId: "asusctl",
+                packageId: "asusctl",
+                packageIdValid: true,
+                distroRepoAvailability: "third_party_copr",
+                roRepoRequired: true,
+                license: "MPL-2.0",
+                handoffReason: "Opens Ro-Store."
+            },
+            {
+                toolId: "fw-ectool",
+                packageId: "unknown",
+                packageIdValid: false,
+                distroRepoAvailability: "upstream_only",
+                roRepoRequired: true,
+                license: "BSD-3-Clause",
+                handoffReason: "Unknown package ID."
+            }
+        ];
+
+        const page = createTemporaryObject(vendorPageComp, testCase);
+        verify(page);
+        waitForRendering(page);
+
+        verify(page.canControlBatteryLimit());
+        verify(page.canControlKeyboardBacklight());
+        verify(page.canLaunchToolId("rog-control-center"));
+
+        // Clicking battery 60% opens confirmation dialog; does NOT apply until accepted
+        const batBtn = findChild(page, "batteryLimitButton_60");
+        verify(batBtn);
+        verify(batBtn.enabled);
+        batBtn.clicked();
+        compare(mockOemCenter.lastBatteryLimitSet, -1);
+        const dialog = findChild(page, "vendorActionConfirmDialog");
+        verify(dialog);
+        verify(dialog.opened);
+        dialog.accept();
+        compare(mockOemCenter.lastBatteryLimitSet, 60);
+
+        // Clicking keyboard level 3 requires confirmation
+        const kbdBtn = findChild(page, "kbdLevelButton_3");
+        verify(kbdBtn);
+        verify(kbdBtn.enabled);
+        kbdBtn.clicked();
+        compare(mockOemCenter.lastKbdLevelSet, -1);
+        dialog.accept();
+        compare(mockOemCenter.lastKbdLevelSet, 3);
+
+        // Launching verified vendor tool requires confirmation
+        const launchBtn = findChild(page, "launchToolButton_rog-control-center");
+        verify(launchBtn);
+        verify(launchBtn.enabled);
+        launchBtn.clicked();
+        compare(mockOemCenter.lastLaunchedTool, "");
+        dialog.accept();
+        compare(mockOemCenter.lastLaunchedTool, "rog-control-center");
+
+        // Ro-Store handoff enabled for valid packageId, disabled for unknown packageId
+        const validRoBtn = findChild(page, "roStoreHandoffButton_asusctl");
+        verify(validRoBtn);
+        verify(validRoBtn.enabled);
+        validRoBtn.clicked();
+        compare(mockOemCenter.lastRoStorePackage, "");
+        dialog.accept();
+        compare(mockOemCenter.lastRoStorePackage, "asusctl");
+
+        const invalidRoBtn = findChild(page, "roStoreHandoffButton_fw-ectool");
+        verify(invalidRoBtn);
+        verify(!invalidRoBtn.enabled);
+    }
+
+    function test_actionFeedbackBannerShowsVerificationErrors() {
+        mockOemCenter.lastActionResult = {
+            success: false,
+            status: "verification_failed",
+            message: "Requested 'performance', but daemon reported 'balanced'.",
+            errorDetail: "D-Bus state mismatch"
+        };
+        const page = createTemporaryObject(vendorPageComp, testCase);
+        verify(page);
+        waitForRendering(page);
+
+        const banner = findChild(page, "vendorActionFeedbackBanner");
+        verify(banner);
+        verify(page.hasActionFeedback);
+        const label = findChild(page, "vendorActionFeedbackLabel");
+        verify(label);
+        verify(label.text.includes("balanced"));
+        verify(label.text.includes("D-Bus state mismatch"));
     }
 }

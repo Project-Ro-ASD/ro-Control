@@ -406,6 +406,373 @@ private slots:
              QStringLiteral("oem.generic"));
     QVERIFY(center.snapshot().activeProvider.isGenericFallback);
   }
+
+  void testToolVersionMismatchSessionAndVerifiedAppLaunch() {
+    QTemporaryDir sysfs;
+    QVERIFY(sysfs.isValid());
+
+    OemProbeHooks hooks;
+    hooks.sysfsRoot = sysfs.path();
+    hooks.queryIdentity = [](bool) {
+      HardwareProbe::DmiInfo dmi;
+      dmi.sysVendor = QStringLiteral("ASUSTeK COMPUTER INC.");
+      dmi.productName = QStringLiteral("ROG Strix G16");
+      dmi.productFamily = QStringLiteral("ROG");
+      dmi.chassisType = QStringLiteral("10");
+      return HardwareProbe::buildVendorHardwareIdentity(
+          dmi, QStringLiteral("x86_64"));
+    };
+    hooks.isModuleLoaded = [](const QString &mod) {
+      return mod == QStringLiteral("asus_nb_wmi");
+    };
+    hooks.isToolInstalled = [](const QString &bin) {
+      return bin == QStringLiteral("asusctl") ||
+             bin == QStringLiteral("rog-control-center") ||
+             bin == QStringLiteral("supergfxctl");
+    };
+    // supergfxctl has an outdated version (3.2.0 < 5.0.0 minimum)
+    hooks.queryToolVersion = [](const QString &bin) {
+      if (bin == QStringLiteral("supergfxctl")) {
+        return QStringLiteral("3.2.0");
+      }
+      return QStringLiteral("6.0.12");
+    };
+    hooks.queryServiceStatus = [](const QString &svc) {
+      if (svc == QStringLiteral("asusd.service") ||
+          svc == QStringLiteral("supergfxd.service")) {
+        return QStringLiteral("active");
+      }
+      return QStringLiteral("not_found");
+    };
+    hooks.isGraphicalSession = []() { return true; };
+    hooks.hasDesktopEntry = [](const QString &desktopId) {
+      return desktopId == QStringLiteral("rog-control-center.desktop");
+    };
+    hooks.analyzeHybridGraphics = []() { return HybridGraphicsInfo{}; };
+
+    QString launchedTool;
+    QString launchedMethod;
+    QString launchedTarget;
+    hooks.launchVendorTool = [&](const QString &toolId, const QString &method,
+                                 const QString &target) {
+      launchedTool = toolId;
+      launchedMethod = method;
+      launchedTarget = target;
+      return true;
+    };
+
+    OemCenter center;
+    center.setProbeHooks(hooks);
+    const auto snap = center.evaluateSnapshot(true);
+
+    bool checkedSupergfx = false;
+    bool checkedRogGui = false;
+    for (const auto &tool : snap.activeProvider.tools) {
+      if (tool.id == QStringLiteral("supergfxctl")) {
+        checkedSupergfx = true;
+        QVERIFY(tool.versionMismatch);
+        QCOMPARE(tool.versionStatus, QStringLiteral("mismatch"));
+        QVERIFY(!tool.availableInCurrentSession);
+        QVERIFY(!tool.canLaunch);
+      }
+      if (tool.id == QStringLiteral("rog-control-center")) {
+        checkedRogGui = true;
+        QVERIFY(!tool.versionMismatch);
+        QVERIFY(tool.availableInCurrentSession);
+        QCOMPARE(tool.launchMethod, QStringLiteral("desktop_entry"));
+        QVERIFY(tool.canLaunch);
+      }
+    }
+    QVERIFY(checkedSupergfx);
+    QVERIFY(checkedRogGui);
+
+    // 1. Unconfirmed launch must be rejected.
+    const QVariantMap unconfirmed =
+        center.launchVendorTool(QStringLiteral("rog-control-center"), false);
+    QVERIFY(!unconfirmed.value(QStringLiteral("success")).toBool());
+    QCOMPARE(unconfirmed.value(QStringLiteral("status")).toString(),
+             QStringLiteral("rejected"));
+    QVERIFY(launchedTool.isEmpty());
+
+    // 2. Arbitrary / CLI-only binary launch must be rejected.
+    const QVariantMap arbitrary =
+        center.launchVendorTool(QStringLiteral("/bin/sh"), true);
+    QVERIFY(!arbitrary.value(QStringLiteral("success")).toBool());
+    QCOMPARE(arbitrary.value(QStringLiteral("status")).toString(),
+             QStringLiteral("rejected"));
+
+    const QVariantMap cliOnly =
+        center.launchVendorTool(QStringLiteral("asusctl"), true);
+    QVERIFY(!cliOnly.value(QStringLiteral("success")).toBool());
+    QCOMPARE(cliOnly.value(QStringLiteral("status")).toString(),
+             QStringLiteral("rejected"));
+
+    // 3. Confirmed allowlisted GUI launch succeeds via verified desktop_entry.
+    const QVariantMap ok =
+        center.launchVendorTool(QStringLiteral("rog-control-center"), true);
+    QVERIFY(ok.value(QStringLiteral("success")).toBool());
+    QCOMPARE(ok.value(QStringLiteral("status")).toString(),
+             QStringLiteral("launched"));
+    QCOMPARE(launchedTool, QStringLiteral("rog-control-center"));
+    QCOMPARE(launchedMethod, QStringLiteral("desktop_entry"));
+    QCOMPARE(launchedTarget, QStringLiteral("rog-control-center.desktop"));
+  }
+
+  void testSafeControlsConfirmationValidationAndVerification() {
+    QTemporaryDir sysfs;
+    QVERIFY(sysfs.isValid());
+    QVERIFY(writeFile(
+        sysfs.filePath(QStringLiteral("firmware/acpi/platform_profile")),
+        QStringLiteral("balanced\n")));
+    QVERIFY(writeFile(sysfs.filePath(QStringLiteral(
+                          "firmware/acpi/platform_profile_choices")),
+                      QStringLiteral("quiet balanced performance\n")));
+    QVERIFY(writeFile(
+        sysfs.filePath(QStringLiteral("class/power_supply/BAT0/type")),
+        QStringLiteral("Battery\n")));
+    QVERIFY(
+        writeFile(sysfs.filePath(QStringLiteral(
+                      "class/power_supply/BAT0/charge_control_end_threshold")),
+                  QStringLiteral("80\n")));
+
+    OemProbeHooks hooks;
+    hooks.sysfsRoot = sysfs.path();
+    hooks.queryIdentity = [](bool) {
+      HardwareProbe::DmiInfo dmi;
+      dmi.sysVendor = QStringLiteral("ASUSTeK COMPUTER INC.");
+      dmi.productName = QStringLiteral("ROG Zephyrus G14");
+      dmi.chassisType = QStringLiteral("10");
+      return HardwareProbe::buildVendorHardwareIdentity(
+          dmi, QStringLiteral("x86_64"));
+    };
+    hooks.isModuleLoaded = [](const QString &mod) {
+      return mod == QStringLiteral("asus_nb_wmi");
+    };
+    hooks.isToolInstalled = [](const QString &bin) {
+      return bin == QStringLiteral("asusctl") ||
+             bin == QStringLiteral("powerprofilesctl");
+    };
+    hooks.queryToolVersion = [](const QString &) {
+      return QStringLiteral("6.0.12");
+    };
+    hooks.queryServiceStatus = [](const QString &svc) {
+      if (svc == QStringLiteral("asusd.service") ||
+          svc == QStringLiteral("power-profiles-daemon.service")) {
+        return QStringLiteral("active");
+      }
+      return QStringLiteral("not_found");
+    };
+    hooks.queryKbdBacklightUpower = [](int *cur, int *max) {
+      *cur = 1;
+      *max = 3;
+      return true;
+    };
+    hooks.analyzeHybridGraphics = []() { return HybridGraphicsInfo{}; };
+
+    bool simulateVerifyMismatch = false;
+    hooks.setPerformanceProfile = [&](const QString &profile) {
+      OemActionResult r;
+      if (simulateVerifyMismatch) {
+        r.success = false;
+        r.status = QStringLiteral("verification_failed");
+        r.verifiedValue = QStringLiteral("balanced");
+        r.message = QStringLiteral("Read-back mismatch.");
+        return r;
+      }
+      r.success = true;
+      r.status = QStringLiteral("applied");
+      r.verifiedValue = profile;
+      r.message = QStringLiteral("Applied and verified.");
+      return r;
+    };
+    hooks.setBatteryChargeLimit = [](const QString &bat, int percent) {
+      OemActionResult r;
+      r.success = (bat == QStringLiteral("BAT0"));
+      r.status =
+          r.success ? QStringLiteral("applied") : QStringLiteral("failed");
+      r.verifiedValue = QString::number(percent);
+      r.message = QStringLiteral("Battery charge limit verified.");
+      return r;
+    };
+    hooks.setKeyboardBacklight = [](const QString &, int level) {
+      OemActionResult r;
+      r.success = true;
+      r.status = QStringLiteral("applied");
+      r.verifiedValue = QString::number(level);
+      r.message = QStringLiteral("Keyboard backlight verified.");
+      return r;
+    };
+
+    OemCenter center;
+    center.setProbeHooks(hooks);
+    const auto snap = center.evaluateSnapshot(true);
+    QVERIFY(snap.performanceProfile.canControl);
+    QVERIFY(snap.batteryManagement.canControlChargeLimit);
+    QVERIFY(snap.keyboardBacklight.canControl);
+    QCOMPARE(snap.keyboardBacklight.maxLevel, 3);
+
+    // 1. Unconfirmed control attempts must be rejected.
+    QCOMPARE(center.setPerformanceProfile(QStringLiteral("performance"), false)
+                 .value(QStringLiteral("status"))
+                 .toString(),
+             QStringLiteral("rejected"));
+    QCOMPARE(center.setBatteryChargeLimit(60, false)
+                 .value(QStringLiteral("status"))
+                 .toString(),
+             QStringLiteral("rejected"));
+    QCOMPARE(center.setKeyboardBacklightLevel(2, false)
+                 .value(QStringLiteral("status"))
+                 .toString(),
+             QStringLiteral("rejected"));
+
+    // 2. Unsupported values must be rejected.
+    QCOMPARE(center.setPerformanceProfile(QStringLiteral("overclock-max"), true)
+                 .value(QStringLiteral("status"))
+                 .toString(),
+             QStringLiteral("rejected"));
+    QCOMPARE(center.setBatteryChargeLimit(15, true)
+                 .value(QStringLiteral("status"))
+                 .toString(),
+             QStringLiteral("rejected"));
+    QCOMPARE(center.setKeyboardBacklightLevel(9, true)
+                 .value(QStringLiteral("status"))
+                 .toString(),
+             QStringLiteral("rejected"));
+
+    // 3. Verification mismatch surfaces honestly and preserves prior state.
+    simulateVerifyMismatch = true;
+    const QVariantMap mismatchRes =
+        center.setPerformanceProfile(QStringLiteral("performance"), true);
+    QVERIFY(!mismatchRes.value(QStringLiteral("success")).toBool());
+    QCOMPARE(mismatchRes.value(QStringLiteral("status")).toString(),
+             QStringLiteral("verification_failed"));
+    QCOMPARE(center.snapshot().performanceProfile.currentProfile,
+             QStringLiteral("balanced"));
+
+    // 4. Valid confirmed actions succeed and update snapshot with verified
+    // values.
+    simulateVerifyMismatch = false;
+    QVERIFY(center.setPerformanceProfile(QStringLiteral("performance"), true)
+                .value(QStringLiteral("success"))
+                .toBool());
+    QCOMPARE(center.snapshot().performanceProfile.currentProfile,
+             QStringLiteral("performance"));
+
+    QVERIFY(center.setBatteryChargeLimit(60, true)
+                .value(QStringLiteral("success"))
+                .toBool());
+    QCOMPARE(center.snapshot().batteryManagement.chargeEndThreshold, 60);
+
+    QVERIFY(center.setKeyboardBacklightLevel(3, true)
+                .value(QStringLiteral("success"))
+                .toBool());
+    QCOMPARE(center.snapshot().keyboardBacklight.currentLevel, 3);
+  }
+
+  void testRoStoreHandoffPresentAbsentAndInvalidPackageIdRejection() {
+    // Package ID validator security checks
+    QVERIFY(OemCenter::isValidPackageId(QStringLiteral("asusctl")));
+    QVERIFY(OemCenter::isValidPackageId(QStringLiteral("asusctl-rog-gui")));
+    QVERIFY(OemCenter::isValidPackageId(QStringLiteral("smbios-utils-python")));
+    QVERIFY(!OemCenter::isValidPackageId(QString()));
+    QVERIFY(!OemCenter::isValidPackageId(QStringLiteral("unknown")));
+    QVERIFY(!OemCenter::isValidPackageId(QStringLiteral("../etc/passwd")));
+    QVERIFY(!OemCenter::isValidPackageId(QStringLiteral("asusctl;rm -rf /")));
+    QVERIFY(!OemCenter::isValidPackageId(QStringLiteral("-bad-prefix")));
+
+    QTemporaryDir sysfs;
+    QVERIFY(sysfs.isValid());
+
+    bool roStoreInstalled = false;
+    int roStoreLaunches = 0;
+
+    OemProbeHooks hooks;
+    hooks.sysfsRoot = sysfs.path();
+    hooks.queryIdentity = [](bool) {
+      HardwareProbe::DmiInfo dmi;
+      dmi.sysVendor = QStringLiteral("ASUSTeK COMPUTER INC.");
+      dmi.productName = QStringLiteral("ROG Zephyrus G14");
+      dmi.chassisType = QStringLiteral("10");
+      return HardwareProbe::buildVendorHardwareIdentity(
+          dmi, QStringLiteral("x86_64"));
+    };
+    hooks.isModuleLoaded = [](const QString &mod) {
+      return mod == QStringLiteral("asus_nb_wmi");
+    };
+    hooks.isToolInstalled = [](const QString &) { return false; };
+    hooks.queryServiceStatus = [](const QString &) {
+      return QStringLiteral("not_found");
+    };
+    hooks.isRoStoreAvailable = [&]() { return roStoreInstalled; };
+    hooks.launchRoStoreApp = [&]() {
+      ++roStoreLaunches;
+      return true;
+    };
+    hooks.analyzeHybridGraphics = []() { return HybridGraphicsInfo{}; };
+
+    OemCenter center;
+    center.setProbeHooks(hooks);
+
+    // Case A: Ro-Store absent -> not_integrated, ro-Control stays functional
+    const auto absentSnap = center.evaluateSnapshot(true);
+    QVERIFY(!absentSnap.roStoreBoundary.available);
+    QCOMPARE(absentSnap.roStoreBoundary.status,
+             QStringLiteral("not_integrated"));
+    const QVariantMap absentHandoff =
+        center.requestRoStorePackageHandoff(QStringLiteral("asusctl"), true);
+    QVERIFY(!absentHandoff.value(QStringLiteral("success")).toBool());
+    QCOMPARE(absentHandoff.value(QStringLiteral("status")).toString(),
+             QStringLiteral("not_integrated"));
+    QCOMPARE(roStoreLaunches, 0);
+
+    // Case B: Ro-Store present -> launch_app_only (honest v1.2.2 contract)
+    roStoreInstalled = true;
+    const auto presentSnap = center.evaluateSnapshot(true);
+    QVERIFY(presentSnap.roStoreBoundary.available);
+    QVERIFY(!presentSnap.roStoreBoundary.contractVerified);
+    QCOMPARE(presentSnap.roStoreBoundary.status,
+             QStringLiteral("launch_app_only"));
+
+    // Reject unconfirmed, invalid, or non-allowlisted package IDs
+    QCOMPARE(
+        center.requestRoStorePackageHandoff(QStringLiteral("asusctl"), false)
+            .value(QStringLiteral("status"))
+            .toString(),
+        QStringLiteral("rejected"));
+    QCOMPARE(
+        center.requestRoStorePackageHandoff(QStringLiteral("unknown"), true)
+            .value(QStringLiteral("status"))
+            .toString(),
+        QStringLiteral("rejected"));
+    QCOMPARE(center
+                 .requestRoStorePackageHandoff(
+                     QStringLiteral("unlisted-random-pkg"), true)
+                 .value(QStringLiteral("status"))
+                 .toString(),
+             QStringLiteral("rejected"));
+    QCOMPARE(roStoreLaunches, 0);
+
+    // Valid confirmed recommendation launches Ro-Store application cleanly
+    const QVariantMap okHandoff =
+        center.requestRoStorePackageHandoff(QStringLiteral("asusctl"), true);
+    QVERIFY(okHandoff.value(QStringLiteral("success")).toBool());
+    QCOMPARE(okHandoff.value(QStringLiteral("status")).toString(),
+             QStringLiteral("launched"));
+    QCOMPARE(roStoreLaunches, 1);
+
+    // Verify RO-Repo metadata fields on recommendation
+    bool foundAsusctlRec = false;
+    for (const auto &rec : presentSnap.packageRecommendations) {
+      if (rec.toolId == QStringLiteral("asusctl")) {
+        foundAsusctlRec = true;
+        QVERIFY(rec.roRepoRequired);
+        QCOMPARE(rec.license, QStringLiteral("MPL-2.0"));
+        QVERIFY(rec.upstreamReference.startsWith(QStringLiteral("https://")));
+        QVERIFY(!rec.missingMetadataOrVerification.isEmpty());
+      }
+    }
+    QVERIFY(foundAsusctlRec);
+  }
 };
 
 QTEST_GUILESS_MAIN(TestOemProviders)

@@ -1,5 +1,7 @@
 #include "oemtypes.h"
 
+#include <QDateTime>
+
 namespace RoControl {
 
 QJsonObject OemCapabilityInfo::toJson() const {
@@ -16,6 +18,10 @@ QJsonObject OemCapabilityInfo::toJson() const {
       {QStringLiteral("canReuseExistingControl"), canReuseExistingControl},
       {QStringLiteral("controlTarget"), controlTarget},
       {QStringLiteral("hardwareVerified"), hardwareVerified},
+      {QStringLiteral("controlMode"), controlMode},
+      {QStringLiteral("recommendedToolId"), recommendedToolId},
+      {QStringLiteral("deviceId"), deviceId},
+      {QStringLiteral("requiresUserConfirmation"), requiresUserConfirmation},
   };
 }
 
@@ -34,6 +40,7 @@ QJsonObject OemCommunityToolInfo::toJson() const {
       {QStringLiteral("version"), version},
       {QStringLiteral("serviceName"), serviceName},
       {QStringLiteral("serviceStatus"), serviceStatus},
+      {QStringLiteral("serviceAvailable"), serviceAvailable},
       {QStringLiteral("hardwareCompatible"), hardwareCompatible},
       {QStringLiteral("compatibilityStatus"), compatibilityStatus},
       {QStringLiteral("compatibilityReason"), compatibilityReason},
@@ -44,6 +51,19 @@ QJsonObject OemCommunityToolInfo::toJson() const {
       {QStringLiteral("requiredPrivileges"), requiredPrivileges},
       {QStringLiteral("supportLimitations"),
        QJsonArray::fromStringList(supportLimitations)},
+      {QStringLiteral("minimumVersion"), minimumVersion},
+      {QStringLiteral("versionMismatch"), versionMismatch},
+      {QStringLiteral("versionStatus"), versionStatus},
+      {QStringLiteral("readOnlyAccess"), readOnlyAccess},
+      {QStringLiteral("supportedControlCapabilities"),
+       QJsonArray::fromStringList(supportedControlCapabilities)},
+      {QStringLiteral("availableInCurrentSession"), availableInCurrentSession},
+      {QStringLiteral("sessionAvailabilityReason"), sessionAvailabilityReason},
+      {QStringLiteral("launchMethod"), launchMethod},
+      {QStringLiteral("desktopId"), desktopId},
+      {QStringLiteral("canLaunch"), canLaunch},
+      {QStringLiteral("launchReason"), launchReason},
+      {QStringLiteral("upstreamReference"), upstreamReference},
   };
 }
 
@@ -54,7 +74,7 @@ QVariantMap OemCommunityToolInfo::toVariantMap() const {
 RoStorePackageRecommendation
 OemToolPackageRecommendation::toRoStoreRecommendation() const {
   RoStorePackageRecommendation rec;
-  rec.packageId = packageId.isEmpty() ? toolId : packageId;
+  rec.packageId = packageId.isEmpty() ? QStringLiteral("unknown") : packageId;
   rec.componentCategory = QStringLiteral("oem_tool");
   rec.hardwareId = QStringLiteral("oem:%1").arg(vendorId);
   rec.reason = reason;
@@ -83,6 +103,24 @@ QJsonObject OemToolPackageRecommendation::toJson() const {
       {QStringLiteral("installStatus"), installStatus},
       {QStringLiteral("userConfirmationRequired"), userConfirmationRequired},
       {QStringLiteral("handoffTarget"), handoffTarget},
+      {QStringLiteral("upstreamReference"), upstreamReference},
+      {QStringLiteral("distroRepoAvailability"), distroRepoAvailability},
+      {QStringLiteral("roRepoRequired"), roRepoRequired},
+      {QStringLiteral("roRepoStatus"), roRepoStatus},
+      {QStringLiteral("supportedArchitectures"),
+       QJsonArray::fromStringList(supportedArchitectures)},
+      {QStringLiteral("supportedDistros"),
+       QJsonArray::fromStringList(supportedDistros)},
+      {QStringLiteral("requiredDependencies"),
+       QJsonArray::fromStringList(requiredDependencies)},
+      {QStringLiteral("license"), license},
+      {QStringLiteral("distributionNotes"), distributionNotes},
+      {QStringLiteral("missingMetadataOrVerification"),
+       QJsonArray::fromStringList(missingMetadataOrVerification)},
+      {QStringLiteral("updateStatus"), updateStatus},
+      {QStringLiteral("handoffMode"), handoffMode},
+      {QStringLiteral("handoffReason"), handoffReason},
+      {QStringLiteral("packageIdValid"), packageIdValid},
   };
 }
 
@@ -99,6 +137,7 @@ QJsonObject OemPerformanceProfileSnapshot::toJson() const {
       {QStringLiteral("source"), source},
       {QStringLiteral("canControl"), canControl},
       {QStringLiteral("controlTarget"), controlTarget},
+      {QStringLiteral("deviceId"), deviceId},
       {QStringLiteral("reason"), reason},
   };
 }
@@ -114,6 +153,11 @@ QJsonObject OemBatteryManagementSnapshot::toJson() const {
       {QStringLiteral("chargeLimitStatus"), chargeLimitStatus},
       {QStringLiteral("chargeEndThreshold"), chargeEndThreshold},
       {QStringLiteral("chargeStartThreshold"), chargeStartThreshold},
+      {QStringLiteral("minSupportedChargeLimit"), minSupportedChargeLimit},
+      {QStringLiteral("maxSupportedChargeLimit"), maxSupportedChargeLimit},
+      {QStringLiteral("canControlChargeLimit"), canControlChargeLimit},
+      {QStringLiteral("chargeLimitControlTarget"), chargeLimitControlTarget},
+      {QStringLiteral("recommendedToolId"), recommendedToolId},
       {QStringLiteral("protectionStatus"), protectionStatus},
       {QStringLiteral("protectionMode"), protectionMode},
       {QStringLiteral("source"), source},
@@ -122,6 +166,75 @@ QJsonObject OemBatteryManagementSnapshot::toJson() const {
 }
 
 QVariantMap OemBatteryManagementSnapshot::toVariantMap() const {
+  return toJson().toVariantMap();
+}
+
+QJsonObject OemKeyboardBacklightSnapshot::toJson() const {
+  return QJsonObject{
+      {QStringLiteral("status"), status},
+      {QStringLiteral("deviceId"), deviceId},
+      {QStringLiteral("currentLevel"), currentLevel},
+      {QStringLiteral("maxLevel"), maxLevel},
+      {QStringLiteral("source"), source},
+      {QStringLiteral("canControl"), canControl},
+      {QStringLiteral("controlTarget"), controlTarget},
+      {QStringLiteral("recommendedToolId"), recommendedToolId},
+      {QStringLiteral("reason"), reason},
+  };
+}
+
+QVariantMap OemKeyboardBacklightSnapshot::toVariantMap() const {
+  return toJson().toVariantMap();
+}
+
+QJsonObject OemCoolingSnapshot::toJson() const {
+  return QJsonObject{
+      {QStringLiteral("fanProfileStatus"), fanProfileStatus},
+      {QStringLiteral("currentFanProfile"), currentFanProfile},
+      {QStringLiteral("fanProfileSource"), fanProfileSource},
+      {QStringLiteral("recommendedToolId"), recommendedToolId},
+      {QStringLiteral("sensorCount"), sensorCount},
+      {QStringLiteral("sensorSummary"), sensorSummary},
+      {QStringLiteral("fanControllerBoundaryNote"), fanControllerBoundaryNote},
+  };
+}
+
+QVariantMap OemCoolingSnapshot::toVariantMap() const {
+  return toJson().toVariantMap();
+}
+
+QJsonObject OemGraphicsSnapshot::toJson() const {
+  return QJsonObject{
+      {QStringLiteral("modeStatus"), modeStatus},
+      {QStringLiteral("topology"), topology},
+      {QStringLiteral("sessionType"), sessionType},
+      {QStringLiteral("muxStatus"), muxStatus},
+      {QStringLiteral("muxMode"), muxMode},
+      {QStringLiteral("renderOffloadStatus"), renderOffloadStatus},
+      {QStringLiteral("recommendedToolId"), recommendedToolId},
+      {QStringLiteral("controlBoundaryNote"), controlBoundaryNote},
+  };
+}
+
+QVariantMap OemGraphicsSnapshot::toVariantMap() const {
+  return toJson().toVariantMap();
+}
+
+QJsonObject OemActionResult::toJson() const {
+  return QJsonObject{
+      {QStringLiteral("success"), success},
+      {QStringLiteral("actionId"), actionId},
+      {QStringLiteral("status"), status},
+      {QStringLiteral("targetId"), targetId},
+      {QStringLiteral("requestedValue"), requestedValue},
+      {QStringLiteral("verifiedValue"), verifiedValue},
+      {QStringLiteral("message"), message},
+      {QStringLiteral("errorDetail"), errorDetail},
+      {QStringLiteral("userConfirmed"), userConfirmed},
+  };
+}
+
+QVariantMap OemActionResult::toVariantMap() const {
   return toJson().toVariantMap();
 }
 
@@ -229,6 +342,9 @@ QJsonObject OemCenterSnapshot::toJson() const {
       {QStringLiteral("activeProvider"), activeProvider.toJson()},
       {QStringLiteral("performanceProfile"), performanceProfile.toJson()},
       {QStringLiteral("batteryManagement"), batteryManagement.toJson()},
+      {QStringLiteral("keyboardBacklight"), keyboardBacklight.toJson()},
+      {QStringLiteral("cooling"), cooling.toJson()},
+      {QStringLiteral("graphics"), graphics.toJson()},
       {QStringLiteral("packageRecommendations"), recArr},
       {QStringLiteral("roStoreBoundary"), roStoreBoundary.toJson()},
   };
