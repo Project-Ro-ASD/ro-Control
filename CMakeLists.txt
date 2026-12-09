@@ -242,6 +242,25 @@ set_source_files_properties(src/qml/assets/icon-settings.svg PROPERTIES
 
 set_source_files_properties(src/qml/style/RoTokens.qml src/qml/style/Motion.qml src/qml/style/ControlMetrics.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
 
+set(RO_CONTROL_NAVIGATION_ICONS
+    src/qml/assets/navigation/applications-science.svg
+    src/qml/assets/navigation/battery.svg
+    src/qml/assets/navigation/computer.svg
+    src/qml/assets/navigation/configure.svg
+    src/qml/assets/navigation/cpu.svg
+    src/qml/assets/navigation/drive-harddisk.svg
+    src/qml/assets/navigation/media-memory.svg
+    src/qml/assets/navigation/package-x-generic.svg
+    src/qml/assets/navigation/preferences-system.svg
+    src/qml/assets/navigation/sidebar-show.svg
+    src/qml/assets/navigation/system-run.svg
+    src/qml/assets/navigation/system-software-update.svg
+    src/qml/assets/navigation/text-x-log.svg
+    src/qml/assets/navigation/utilities-system-monitor.svg
+    src/qml/assets/navigation/video-display.svg
+    src/qml/assets/navigation/view-dashboard.svg
+    src/qml/assets/navigation/weather-windy.svg
+)
 qt_add_qml_module(ro-control
     URI "rocontrol"
     VERSION 1.0
@@ -263,6 +282,13 @@ qt_add_qml_module(ro-control
         src/qml/pages/LogsPage.qml
         src/qml/pages/AiRuntimePage.qml
         src/qml/pages/VendorDevicePage.qml
+        src/qml/components/PageHeader.qml
+        src/qml/components/SurfaceCard.qml
+        src/qml/components/MetricCard.qml
+        src/qml/components/StatusIndicator.qml
+        src/qml/components/ThemedComboBox.qml
+        src/qml/components/NavigationItem.qml
+        src/qml/components/NavIcon.qml
         src/qml/components/InfoBadge.qml
         src/qml/components/RefreshToolButton.qml
         src/qml/components/ActionButton.qml
@@ -276,6 +302,7 @@ qt_add_qml_module(ro-control
         src/qml/components/FanSettingsPopup.qml
         src/qml/components/FanRescanPopup.qml
     RESOURCES
+        ${RO_CONTROL_NAVIGATION_ICONS}
         src/qml/assets/ro-control-logo.svg
         src/qml/assets/icon-language.svg
         src/qml/assets/icon-refresh.svg

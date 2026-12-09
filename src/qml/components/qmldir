@@ -9,3 +9,10 @@ StatCard 1.0 StatCard.qml
 StatusBanner 1.0 StatusBanner.qml
 TelemetrySparkline 1.0 TelemetrySparkline.qml
 TelemetryHistory 1.0 TelemetryHistory.qml
+PageHeader 1.0 PageHeader.qml
+SurfaceCard 1.0 SurfaceCard.qml
+MetricCard 1.0 MetricCard.qml
+StatusIndicator 1.0 StatusIndicator.qml
+NavigationItem 1.0 NavigationItem.qml
+NavIcon 1.0 NavIcon.qml
+ThemedComboBox 1.0 ThemedComboBox.qml
