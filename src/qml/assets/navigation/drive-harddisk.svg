@@ -1,0 +1,5 @@
+<!-- SPDX-FileCopyrightText: Project Ro-ASD
+     SPDX-License-Identifier: GPL-3.0-or-later -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+  <path d="M4 4h16v16H4z M4 14h16 M8 17h1 M12 17h5" fill="none" stroke="#232629" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

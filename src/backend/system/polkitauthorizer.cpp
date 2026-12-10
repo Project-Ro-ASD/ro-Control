@@ -1,9 +1,14 @@
 #include "polkitauthorizer.h"
+#include "controltypes.h"
 
 #include <QDBusArgument>
+#include <QDBusConnectionInterface>
 #include <QDBusMessage>
 #include <QDBusMetaType>
+#include <QDBusPendingCallWatcher>
+#include <QDBusPendingReply>
 #include <QMap>
+#include <QRegularExpression>
 #include <QVariantMap>
 
 using PolkitStringMap = QMap<QString, QString>;
@@ -56,79 +61,152 @@ namespace RoControl {
 namespace {
 
 void registerPolkitDBusTypes() {
-  static bool registered = false;
-  if (!registered) {
+  static const bool registered = [] {
     qDBusRegisterMetaType<PolkitSubject>();
     qDBusRegisterMetaType<PolkitResult>();
     qDBusRegisterMetaType<PolkitStringMap>();
-    registered = true;
-  }
+    return true;
+  }();
+  Q_UNUSED(registered);
 }
 
 } // namespace
 
-void PolkitAuthorizer::setCustomChecker(CustomChecker checker) {
-  m_customChecker = std::move(checker);
+DBusCaller::DBusCaller(const QString &sender,
+                       const QDBusConnection &connection) {
+  if (isUniqueBusName(sender)) {
+    m_sender = sender;
+    m_connection = connection;
+  }
+}
+
+bool DBusCaller::isUniqueBusName(const QString &name) {
+  static const QRegularExpression uniqueName(
+      QStringLiteral(R"(\A:[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)+\z)"));
+  return name.size() <= 255 && uniqueName.match(name).hasMatch();
+}
+
+bool DBusCaller::isValid() const { return m_connection.has_value(); }
+
+bool PolkitAuthorizer::isSystemCaller(const DBusCaller &caller) {
+  return caller.isValid() && caller.m_connection->isConnected() &&
+         caller.m_connection->name() == QDBusConnection::systemBus().name();
 }
 
 AuthorizationDecision
-PolkitAuthorizer::authorize(const QString &callerBusName,
-                            const QString &actionId, const QDBusConnection &bus,
+PolkitAuthorizer::authorize(const DBusCaller &caller, const QString &actionId,
                             bool allowUserInteraction) const {
-  if (m_customChecker) {
-    return m_customChecker(callerBusName, actionId);
+  if (!caller.isValid()) {
+    return {.reason = QStringLiteral("Unverified D-Bus caller.")};
   }
+  if (!isSystemCaller(caller)) {
+    return {.reason =
+                QStringLiteral("Polkit authorization requires system D-Bus.")};
+  }
+  const auto &bus = *caller.m_connection;
+  if (!bus.interface() ||
+      !bus.interface()->serviceUid(caller.sender()).isValid()) {
+    return {.reason = QStringLiteral("D-Bus caller credentials unavailable.")};
+  }
+  return readDecision(
+      bus.call(authorizationCall(caller, actionId, allowUserInteraction, {}),
+               QDBus::Block, 30000),
+      actionId);
+}
 
-  const QString mockMode =
-      qEnvironmentVariable("RO_CONTROL_POLKIT_MOCK").trimmed().toLower();
-  if (!mockMode.isEmpty()) {
-    if (mockMode == QStringLiteral("allow")) {
-      return {.authorized = true, .dismissed = false, .reason = {}};
-    }
-    if (mockMode == QStringLiteral("deny")) {
-      return {.authorized = false,
-              .dismissed = false,
-              .reason = QStringLiteral("Authorization denied by policy.")};
-    }
-    if (mockMode == QStringLiteral("dismissed")) {
-      return {.authorized = false,
-              .dismissed = true,
-              .reason = QStringLiteral("Authentication dialog dismissed.")};
-    }
-    if (mockMode == QStringLiteral("allow_read_deny_write")) {
-      if (actionId ==
-          QStringLiteral("io.github.ProjectRoASD.rocontrol.read-status")) {
-        return {.authorized = true, .dismissed = false, .reason = {}};
+void PolkitAuthorizer::authorizeAsync(
+    const DBusCaller &caller, const QString &actionId,
+    const QString &cancellationId, QObject *context,
+    std::function<bool()> active,
+    std::function<void(AuthorizationDecision)> done,
+    bool allowUserInteraction) const {
+  auto finishDeferred = [context, active,
+                         done](AuthorizationDecision decision) {
+    if (!context) {
+      if (!active || active()) {
+        done(std::move(decision));
       }
-      return {.authorized = false,
-              .dismissed = false,
-              .reason = QStringLiteral("Write action denied by policy.")};
+      return;
     }
-  }
+    QMetaObject::invokeMethod(
+        context,
+        [active, done, decision = std::move(decision)]() mutable {
+          if (!active || active()) {
+            done(std::move(decision));
+          }
+        },
+        Qt::QueuedConnection);
+  };
 
-  if (callerBusName.isEmpty()) {
-    return {.authorized = true, .dismissed = false, .reason = {}};
+  if (!caller.isValid()) {
+    finishDeferred({.reason = QStringLiteral("Unverified D-Bus caller.")});
+    return;
   }
-
-  // Read-status on a session test bus does not have Polkit's system-bus-name
-  // subject registered with polkitd. On the real system bus, always query
-  // org.freedesktop.PolicyKit1.Authority.
-  if (bus.name() != QDBusConnection::systemBus().name()) {
-    if (actionId ==
-        QStringLiteral("io.github.ProjectRoASD.rocontrol.read-status")) {
-      return {.authorized = true, .dismissed = false, .reason = {}};
+  if (!isSystemCaller(caller)) {
+    finishDeferred({.reason = QStringLiteral(
+                        "Polkit authorization requires system D-Bus.")});
+    return;
+  }
+  const auto bus = *caller.m_connection;
+  auto credentials =
+      QDBusMessage::createMethodCall(QStringLiteral("org.freedesktop.DBus"),
+                                     QStringLiteral("/org/freedesktop/DBus"),
+                                     QStringLiteral("org.freedesktop.DBus"),
+                                     QStringLiteral("GetConnectionUnixUser"));
+  credentials << caller.sender();
+  auto *uid =
+      new QDBusPendingCallWatcher(bus.asyncCall(credentials, 2000), context);
+  QObject::connect(uid, &QDBusPendingCallWatcher::finished, context, [=] {
+    const QDBusPendingReply<uint> reply = *uid;
+    uid->deleteLater();
+    if (active && !active()) {
+      return;
     }
-    return {.authorized = false,
-            .dismissed = false,
-            .reason = QStringLiteral(
-                "Polkit authorization requires system D-Bus or test policy.")};
-  }
+    if (reply.isError()) {
+      done({.reason = QStringLiteral("D-Bus caller credentials unavailable.")});
+      return;
+    }
+    const int checkTimeoutMs = allowUserInteraction
+                                   ? kPolkitInteractiveTimeoutMs
+                                   : kPolkitNonInteractiveTimeoutMs;
+    auto *check = new QDBusPendingCallWatcher(
+        bus.asyncCall(authorizationCall(caller, actionId, allowUserInteraction,
+                                        cancellationId),
+                      checkTimeoutMs),
+        context);
+    QObject::connect(check, &QDBusPendingCallWatcher::finished, context, [=] {
+      const auto decision = readDecision(check->reply(), actionId);
+      check->deleteLater();
+      if (active && !active()) {
+        return;
+      }
+      done(decision);
+    });
+  });
+}
 
+void PolkitAuthorizer::cancel(const DBusCaller &caller,
+                              const QString &cancellationId) const {
+  if (!isSystemCaller(caller)) {
+    return;
+  }
+  auto call = QDBusMessage::createMethodCall(
+      QStringLiteral("org.freedesktop.PolicyKit1"),
+      QStringLiteral("/org/freedesktop/PolicyKit1/Authority"),
+      QStringLiteral("org.freedesktop.PolicyKit1.Authority"),
+      QStringLiteral("CancelCheckAuthorization"));
+  call << cancellationId;
+  caller.m_connection->asyncCall(call, 2000);
+}
+
+QDBusMessage PolkitAuthorizer::authorizationCall(
+    const DBusCaller &caller, const QString &actionId,
+    bool allowUserInteraction, const QString &cancellationId) {
   registerPolkitDBusTypes();
 
   PolkitSubject subject;
   subject.kind = QStringLiteral("system-bus-name");
-  subject.details.insert(QStringLiteral("name"), callerBusName);
+  subject.details.insert(QStringLiteral("name"), caller.sender());
 
   PolkitStringMap details;
   const quint32 flags = allowUserInteraction ? 1u : 0u;
@@ -139,34 +217,35 @@ PolkitAuthorizer::authorize(const QString &callerBusName,
       QStringLiteral("org.freedesktop.PolicyKit1.Authority"),
       QStringLiteral("CheckAuthorization"));
   call << QVariant::fromValue(subject) << actionId
-       << QVariant::fromValue(details) << flags << QString();
+       << QVariant::fromValue(details) << flags << cancellationId;
 
-  const QDBusMessage reply =
-      QDBusConnection::systemBus().call(call, QDBus::Block, 30000);
+  return call;
+}
+
+AuthorizationDecision PolkitAuthorizer::readDecision(const QDBusMessage &reply,
+                                                     const QString &actionId) {
   if (reply.type() == QDBusMessage::ErrorMessage) {
-    return {.authorized = false,
-            .dismissed = false,
-            .reason =
-                QStringLiteral("Polkit error: %1").arg(reply.errorMessage())};
+    return {.reason = QStringLiteral(
+                "Polkit authority is unavailable or returned an error.")};
   }
 
-  if (reply.arguments().isEmpty()) {
-    return {.authorized = false,
-            .dismissed = false,
-            .reason = QStringLiteral("Empty response from Polkit authority.")};
+  if (reply.type() != QDBusMessage::ReplyMessage ||
+      reply.signature() != QStringLiteral("(bba{ss})") ||
+      reply.arguments().size() != 1) {
+    return {.reason =
+                QStringLiteral("Invalid response from Polkit authority.")};
   }
 
   const auto arg = reply.arguments().first().value<QDBusArgument>();
   PolkitResult polkitResult;
   arg >> polkitResult;
 
-  if (polkitResult.isAuthorized) {
-    return {.authorized = true, .dismissed = false, .reason = {}};
-  }
-
   const bool dismissed =
       polkitResult.details.value(QStringLiteral("polkit.dismissed")) ==
       QStringLiteral("true");
+  if (polkitResult.isAuthorized && !polkitResult.isChallenge && !dismissed) {
+    return {.authorized = true, .dismissed = false, .reason = {}};
+  }
   return {.authorized = false,
           .dismissed = dismissed,
           .reason = dismissed

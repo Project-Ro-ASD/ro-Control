@@ -4,6 +4,25 @@
 
 namespace RoControl {
 
+QString polkitActionForDataTier(DataAccessTier tier) {
+  switch (tier) {
+  case DataAccessTier::GeneralTelemetry:
+    return QString::fromLatin1(kPolkitActionReadStatus);
+  case DataAccessTier::SensitiveProcesses:
+    return QString::fromLatin1(kPolkitActionReadProcesses);
+  case DataAccessTier::AuditRecords:
+    return QString::fromLatin1(kPolkitActionReadAudit);
+  case DataAccessTier::HardwareControl:
+    return QString::fromLatin1(kPolkitActionManageFan);
+  }
+  return QString::fromLatin1(kPolkitActionReadAudit);
+}
+
+bool allowsInteractiveAuthForDataTier(DataAccessTier tier) {
+  // General system telemetry must never trigger admin authentication prompts.
+  return tier != DataAccessTier::GeneralTelemetry;
+}
+
 QString resultCodeToString(ControlResultCode code) {
   switch (code) {
   case ControlResultCode::Ok:

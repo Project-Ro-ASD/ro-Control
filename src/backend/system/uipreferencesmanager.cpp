@@ -76,6 +76,18 @@ UiPreferencesManager::UiPreferencesManager(QObject *parent) : QObject(parent) {
   m_processListLimit =
       settings.value(QStringLiteral("ui/processListLimit"), m_processListLimit)
           .toInt();
+  m_sidebarCompact =
+      settings.value(QStringLiteral("ui/sidebarCompact"), false).toBool();
+  m_reducedMotion =
+      settings.value(QStringLiteral("ui/reducedMotion"), false).toBool();
+  const int window = settings.value("ui/chartWindowSeconds", 60).toInt();
+  if (window == 30 || window == 60 || window == 300)
+    m_chartWindowSeconds = window;
+  m_chartMetricMask = settings.value("ui/chartMetricMask", 31).toInt() & 2047;
+  m_processSortMode =
+      qBound(0, settings.value("ui/processSortMode", 0).toInt(), 5);
+  m_processUserFilter =
+      settings.value("ui/processUserFilter").toString().left(128).trimmed();
 }
 
 qreal UiPreferencesManager::animationDurationFactor() const {
@@ -178,15 +190,72 @@ void UiPreferencesManager::setProcessListLimit(int limit) {
   emit processListLimitChanged();
 }
 
-void UiPreferencesManager::resetToDefaults() {
+void UiPreferencesManager::setChartWindowSeconds(int value) {
+  if ((value != 30 && value != 60 && value != 300) ||
+      m_chartWindowSeconds == value)
+    return;
+  m_chartWindowSeconds = value;
+  persistValue(QStringLiteral("ui/chartWindowSeconds"), m_chartWindowSeconds);
+  emit monitoringPreferencesChanged();
+}
+
+void UiPreferencesManager::setChartMetricMask(int value) {
+  if ((value < 0 || value > 2047) || m_chartMetricMask == value)
+    return;
+  m_chartMetricMask = value;
+  persistValue(QStringLiteral("ui/chartMetricMask"), m_chartMetricMask);
+  emit monitoringPreferencesChanged();
+}
+
+void UiPreferencesManager::setProcessSortMode(int value) {
+  if ((value < 0 || value > 5) || m_processSortMode == value)
+    return;
+  m_processSortMode = value;
+  persistValue(QStringLiteral("ui/processSortMode"), m_processSortMode);
+  emit monitoringPreferencesChanged();
+}
+
+void UiPreferencesManager::setProcessUserFilter(const QString &value) {
+  const auto user = value.trimmed();
+  if (user.size() > 128 || m_processUserFilter == user)
+    return;
+  m_processUserFilter = user;
+  persistValue(QStringLiteral("ui/processUserFilter"), m_processUserFilter);
+  emit monitoringPreferencesChanged();
+}
+
+void UiPreferencesManager::setSidebarCompact(bool compact) {
+  if (m_sidebarCompact == compact)
+    return;
+  m_sidebarCompact = compact;
+  persistValue(QStringLiteral("ui/sidebarCompact"), compact);
+  emit sidebarCompactChanged();
+}
+
+void UiPreferencesManager::setReducedMotion(bool reduced) {
+  if (m_reducedMotion == reduced)
+    return;
+  m_reducedMotion = reduced;
+  persistValue(QStringLiteral("ui/reducedMotion"), reduced);
+  emit reducedMotionChanged();
+}
+
+void UiPreferencesManager::resetAppearance() {
+  setSidebarCompact(false);
+  setReducedMotion(false);
   setThemeMode(QStringLiteral("system"));
+}
+
+void UiPreferencesManager::resetToDefaults() {
+  resetAppearance();
   setShowAdvancedInfo(true);
-  m_monitorRefreshInterval = 1000;
-  m_processRefreshInterval = 2000;
-  m_processListLimit = 50;
-  emit monitorRefreshIntervalChanged();
-  emit processRefreshIntervalChanged();
-  emit processListLimitChanged();
+  setMonitorRefreshInterval(1000);
+  setProcessRefreshInterval(2000);
+  setProcessListLimit(50);
+  setChartWindowSeconds(60);
+  setChartMetricMask(31);
+  setProcessSortMode(0);
+  setProcessUserFilter({});
 }
 
 QString

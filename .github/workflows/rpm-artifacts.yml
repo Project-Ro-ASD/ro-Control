@@ -101,6 +101,7 @@ jobs:
         run: |
           dnf install -y \
             python3 \
+            /usr/bin/flock \
             git \
             rpm-build \
             rpmlint \
@@ -116,6 +117,7 @@ jobs:
             qt6-qtwayland-devel \
             kf6-qqc2-desktop-style \
             polkit-devel \
+            dbus-daemon \
             systemd-devel \
             desktop-file-utils \
             appstream

@@ -1,5 +1,6 @@
 #pragma once
 
+#include <QAbstractListModel>
 #include <QElapsedTimer>
 #include <QHash>
 #include <QObject>
@@ -16,11 +17,33 @@ class SystemdProvider;
 struct ProcessServiceResult;
 } // namespace RoControl
 
+class ProcessListModel : public QAbstractListModel {
+public:
+  int rowCount(const QModelIndex &parent = {}) const override;
+  QVariant data(const QModelIndex &index, int role) const override;
+  QHash<int, QByteArray> roleNames() const override;
+  void updateRows(const QVariantList &rows);
+
+private:
+  QVariantList m_rows;
+};
+
 class ProcessMonitor : public QObject {
   Q_OBJECT
+  friend class GpuMonitor;
+  Q_PROPERTY(QAbstractItemModel *processModel READ processModel CONSTANT)
+  Q_PROPERTY(QString userFilter READ userFilter WRITE setUserFilter NOTIFY
+                 userFilterChanged)
   Q_PROPERTY(bool running READ running NOTIFY runningChanged)
+  Q_PROPERTY(bool scanCompleted READ scanCompleted NOTIFY processesChanged)
+  Q_PROPERTY(int resultPage READ resultPage WRITE setResultPage NOTIFY
+                 filteredProcessesChanged)
   Q_PROPERTY(bool available READ available NOTIFY availableChanged)
   Q_PROPERTY(int processCount READ processCount NOTIFY processesChanged)
+  Q_PROPERTY(
+      int scannedProcessCount READ scannedProcessCount NOTIFY processesChanged)
+  Q_PROPERTY(bool scanPermissionDenied READ scanPermissionDenied NOTIFY
+                 processesChanged)
   Q_PROPERTY(
       QVariantList allProcesses READ allProcesses NOTIFY processesChanged)
   Q_PROPERTY(QVariantList filteredProcesses READ filteredProcesses NOTIFY
@@ -69,6 +92,9 @@ public:
     SortByCpu = 0,
     SortByMemory = 1,
     SortByPid = 2,
+    SortByName = 3,
+    SortByUser = 4,
+    SortByState = 5,
   };
   Q_ENUM(SortMode)
 
@@ -84,14 +110,18 @@ public:
 
   struct ProcessInfo {
     int pid = 0;
+    bool kernelThread = false;
+    bool realProc = false;
+    uint ownerId = 0;
     int ppid = 0;
     QString name;
     QString user;
     double cpuPercent = 0.0;
+    bool cpuValid = false;
     qint64 memoryBytes = 0;        // RSS in bytes
     qint64 virtualMemoryBytes = 0; // VSZ in bytes
-    qint64 readBytes = 0;
-    qint64 writeBytes = 0;
+    qint64 readBytes = -1;
+    qint64 writeBytes = -1;
     qint64 totalCpuTicks = 0; // utime + stime, raw ticks
     qint64 startTimeTicks = 0;
     QChar state = QLatin1Char('?');
@@ -101,14 +131,22 @@ public:
     QString cmdline;
   };
 
-  explicit ProcessMonitor(QObject *parent = nullptr);
+  explicit ProcessMonitor(QObject *parent = nullptr, bool autoStart = true);
   ~ProcessMonitor() override = default;
 
   void attachSystemdProvider(RoControl::SystemdProvider *provider);
 
+  QAbstractItemModel *processModel() { return &m_processModel; }
+  QString userFilter() const { return m_userFilter; }
+  void setUserFilter(const QString &user);
+  Q_INVOKABLE static bool verifyIdentity(int pid, qint64 startTimeTicks);
+  static qint64 currentIdentity(int pid);
+
   bool running() const;
   bool available() const;
   int processCount() const;
+  int scannedProcessCount() const { return m_scannedProcessCount; }
+  bool scanPermissionDenied() const { return m_scanPermissionDenied; }
   QVariantList allProcesses() const;
   QVariantList filteredProcesses() const;
   int matchedProcessCount() const;
@@ -135,10 +173,14 @@ public:
   Q_INVOKABLE void start();
   Q_INVOKABLE void stop();
   Q_INVOKABLE void refresh();
+  Q_INVOKABLE void refreshAsync();
 
   Q_INVOKABLE void setSearchText(const QString &text);
   Q_INVOKABLE void setSortMode(int mode);
   Q_INVOKABLE void setListLimit(int limit);
+  bool scanCompleted() const { return m_scanCompleted; }
+  int resultPage() const { return m_resultPage; }
+  void setResultPage(int page);
 
   Q_INVOKABLE void selectProcess(int pid, qint64 startTimeTicks);
   Q_INVOKABLE void clearSelection();
@@ -165,8 +207,29 @@ public:
 
   static QString actionStatusToString(ActionStatus status);
 
+protected:
+  enum class SignalDispatchOutcome {
+    Delivered,
+    ProcessExited,
+    IdentityMismatch,
+    PermissionDenied,
+    DisabledInSimulatedProc,
+    Failed,
+  };
+
+  struct SignalDispatchResult {
+    SignalDispatchOutcome outcome = SignalDispatchOutcome::Failed;
+    bool usedPidfd = false;
+    int errorNumber = 0;
+  };
+
+  virtual SignalDispatchResult
+  deliverSignalToVerifiedPid(int pid, qint64 expectedStartTimeTicks, int signal,
+                             const QString &procRoot);
+
 signals:
   void runningChanged();
+  void userFilterChanged();
   void availableChanged();
   void processesChanged();
   void filteredProcessesChanged();
@@ -187,10 +250,12 @@ private:
                                         const QString &procRoot);
   static qint64 readTotalCpuTicks();
   static int onlineCpuCount();
+  QVariantMap selectedProcessToMap(const ProcessInfo &info) const;
   QVariantMap processToMap(const ProcessInfo &info) const;
   QVariantList topProcesses(bool byMemory, int limit) const;
   void rebuildFilteredProcesses();
   void reconcileSelection();
+  void refreshAfterAction();
   void startSelectedServiceLookup();
   void setSelectedServiceState(const QString &state, const QString &serviceId,
                                const QString &scope, const QString &unitName,
@@ -201,14 +266,36 @@ private:
   void setStatusMessage(const QString &value);
   void clearProcesses();
 
+  struct ScanSnapshot {
+    bool available = false;
+    bool permissionDenied = false;
+    int scannedProcessCount = 0;
+    QVector<ProcessInfo> processes;
+    QHash<QPair<int, qint64>, qint64> cpuTicks;
+    qint64 totalCpuTicks = 0;
+  };
+  static ScanSnapshot
+  scanSnapshot(const QString &procRoot,
+               const QHash<QPair<int, qint64>, qint64> &prevCpuTicks,
+               qint64 prevTotalCpuTicks, qint64 elapsedMs);
+  void applySnapshot(ScanSnapshot snapshot);
+
   QTimer m_timer;
+  bool m_asyncRefreshInFlight = false;
+  quint64 m_refreshGeneration = 0;
   bool m_available = false;
   QString m_statusMessage;
   QVector<ProcessInfo> m_processes;
 
+  ProcessListModel m_processModel;
+  QString m_userFilter;
   QString m_searchText;
   int m_sortMode = SortByCpu;
   int m_listLimit = 50;
+  int m_resultPage = 0;
+  bool m_scanCompleted = false;
+  bool m_scanPermissionDenied = false;
+  int m_scannedProcessCount = 0;
   QVariantList m_filteredProcesses;
   int m_matchedProcessCount = 0;
 

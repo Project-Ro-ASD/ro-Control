@@ -14,6 +14,8 @@ struct ControlResult;
 class PowerController : public QObject {
   Q_OBJECT
 
+  Q_PROPERTY(QString verifiedControlTarget READ verifiedControlTarget NOTIFY
+                 verifiedControlTargetChanged)
   Q_PROPERTY(bool supported READ supported NOTIFY supportedChanged)
   Q_PROPERTY(bool controlSupported READ controlSupported NOTIFY
                  controlSupportedChanged)
@@ -56,9 +58,11 @@ class PowerController : public QObject {
                  lastOperationCodeChanged)
 
 public:
-  explicit PowerController(QObject *parent = nullptr);
+  explicit PowerController(QObject *parent = nullptr,
+                           RoControl::ControlClient *client = nullptr);
   ~PowerController() override;
 
+  QString verifiedControlTarget() const { return m_verifiedControlTarget; }
   bool supported() const;
   bool controlSupported() const;
   double currentPowerDrawW() const;
@@ -88,6 +92,9 @@ public:
   bool isValidDeviceTarget(const QString &deviceId) const;
   void attachControlClient(RoControl::ControlClient *client);
   QJsonObject toStateJson() const;
+  void setDeferredSettingsPersistence(bool defer);
+  bool lastPersistenceSucceeded() const { return m_lastPersistenceOk; }
+  QMap<QString, QVariantMap> capturePolicySnapshot() const;
 
   Q_INVOKABLE void refresh();
   Q_INVOKABLE bool setPowerLimit(double watts);
@@ -101,6 +108,7 @@ public:
 signals:
   void supportedChanged();
   void controlSupportedChanged();
+  void verifiedControlTargetChanged();
   void currentPowerDrawWChanged();
   void powerLimitWChanged();
   void powerLimitConstraintsChanged();
@@ -125,7 +133,7 @@ private:
   void querySystemPowerProfile();
   bool applySystemPowerProfile(const QString &preset);
   void loadSettings();
-  void saveSettings();
+  bool saveSettings();
   void setStatusMessage(const QString &msg);
   void applyRemoteState(const QJsonObject &state);
   void applyRemoteResult(const RoControl::ControlResult &result);
@@ -135,8 +143,12 @@ private:
   QTimer m_timer;
   RoControl::ControlClient *m_controlClient = nullptr;
   bool m_serviceAvailable = true;
+  bool m_deferSettingsPersistence = false;
+  bool m_lastPersistenceOk = true;
   bool m_requestInFlight = false;
   QString m_lastOperationCode = QStringLiteral("ok");
+  void setVerifiedControlTarget(const QString &target);
+  QString m_verifiedControlTarget;
   QString m_primaryDeviceId = QStringLiteral("gpu_0");
   bool m_supported = false;
   bool m_controlSupported = false;

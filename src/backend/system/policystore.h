@@ -1,7 +1,9 @@
 #pragma once
 
+#include <QMap>
 #include <QSettings>
 #include <QString>
+#include <QVariantMap>
 #include <memory>
 
 namespace RoControl {
@@ -17,6 +19,15 @@ public:
   // /var/lib/ro-control/policy.conf when running as root (or writable),
   // otherwise falls back to app config.
   static QString defaultPolicyFilePath();
+
+  // Synchronizes QSettings and verifies no AccessError/FormatError occurred.
+  static bool syncAndVerify(QSettings &settings, QString *errorOut = nullptr);
+
+  // Atomically writes one or more INI groups to the resolved policy store
+  // (or default QSettings when policyFilePath is empty) and verifies sync.
+  static bool writeGroupsAtomically(const QString &policyFilePath,
+                                    const QMap<QString, QVariantMap> &groups,
+                                    QString *errorOut = nullptr);
 
   explicit PolicyStore(const QString &policyFilePath = QString());
 

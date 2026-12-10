@@ -1,5 +1,6 @@
 #include "rammonitor.h"
-#include "system/commandrunner.h"
+#include "linuxmetrics.h"
+#include "telemetrycontract.h"
 
 #include <QDir>
 #include <QFile>
@@ -7,6 +8,7 @@
 #include <QTextStream>
 
 #include <algorithm>
+#include <limits>
 
 namespace {
 
@@ -74,65 +76,6 @@ RamSnapshot buildSnapshot(qint64 memTotalKiB, qint64 memAvailableKiB) {
   return snapshot;
 }
 
-RamSnapshot readSnapshotFromFree() {
-  CommandRunner runner;
-  const auto result =
-      runner.run(QStringLiteral("free"), {QStringLiteral("--mebi")});
-  if (!result.success()) {
-    return {};
-  }
-
-  const QStringList lines =
-      result.stdout.split(QLatin1Char('\n'), Qt::SkipEmptyParts);
-  for (const QString &line : lines) {
-    if (!line.startsWith(QStringLiteral("Mem:"))) {
-      continue;
-    }
-
-    static const QRegularExpression spacesPattern(QStringLiteral(R"(\s+)"));
-    const QStringList fields = line.split(spacesPattern, Qt::SkipEmptyParts);
-    if (fields.size() < 3) {
-      return {};
-    }
-
-    bool totalOk = false;
-    const int totalMiB = fields.value(1).toInt(&totalOk);
-    if (!totalOk || totalMiB <= 0) {
-      return {};
-    }
-
-    int usedMiB = 0;
-    bool usedOk = false;
-    if (fields.size() >= 7) {
-      const int availableMiB = fields.value(6).toInt(&usedOk);
-      if (usedOk) {
-        usedMiB = std::clamp(totalMiB - availableMiB, 0, totalMiB);
-      }
-    }
-
-    if (!usedOk) {
-      usedMiB = fields.value(2).toInt(&usedOk);
-      if (!usedOk) {
-        return {};
-      }
-      usedMiB = std::clamp(usedMiB, 0, totalMiB);
-    }
-
-    RamSnapshot snapshot;
-    snapshot.valid = true;
-    snapshot.totalMiB = totalMiB;
-    snapshot.usedMiB = usedMiB;
-    snapshot.usagePercent =
-        std::clamp(static_cast<int>((static_cast<double>(usedMiB) /
-                                     static_cast<double>(totalMiB)) *
-                                    100.0),
-                   0, 100);
-    return snapshot;
-  }
-
-  return {};
-}
-
 } // namespace
 
 RamMonitor::RamMonitor(QObject *parent) : QObject(parent) {
@@ -171,77 +114,96 @@ bool RamMonitor::zswapEnabled() const { return m_zswapEnabled; }
 int RamMonitor::updateInterval() const { return m_timer.interval(); }
 
 void RamMonitor::refresh() {
-  // TR: Linux RAM metrikleri /proc/meminfo uzerinden okunur.
-  // EN: Linux memory metrics are read from /proc/meminfo.
+  using namespace RoControl::LinuxMetrics;
   refreshCompressionTelemetry();
-  qint64 memTotalKiB = -1;
-  qint64 memAvailableKiB = -1;
-  qint64 memFreeKiB = -1;
-  qint64 buffersKiB = -1;
-  qint64 cachedKiB = -1;
-  qint64 sReclaimableKiB = -1;
-  qint64 shmemKiB = -1;
+  QHash<QByteArray, qint64> values;
+  for (const auto &line : read(meminfoPath()).split('\n')) {
+    const auto fields = line.simplified().split(' ');
+    if (fields.size() != 3 || fields.at(2) != "kB")
+      continue;
+    bool ok = false;
+    const qint64 value = fields.at(1).toLongLong(&ok);
+    if (ok && value >= 0 && value <= std::numeric_limits<qint64>::max() / 4096)
+      values.insert(fields.at(0), value);
+  }
+  const qint64 total = values.value("MemTotal:", -1);
+  qint64 availableKiB = values.value("MemAvailable:", -1);
+  const auto buffers = values.value("Buffers:", -1);
+  const auto cached = values.value("Cached:", -1);
+  const auto free = values.value("MemFree:", -1);
+  const bool estimated =
+      availableKiB < 0 && free >= 0 && buffers >= 0 && cached >= 0;
+  if (estimated) {
+    availableKiB = free + buffers + cached + values.value("SReclaimable:") -
+                   values.value("Shmem:");
+  }
+  const auto snapshot = buildSnapshot(total, availableKiB);
+  m_capturedAt = QDateTime::currentMSecsSinceEpoch();
+  m_metrics.clear();
+  const auto addBytes = [this](const char *key, qint64 kib) {
+    if (kib >= 0)
+      m_metrics.insert(QString::fromLatin1(key), kib * 1024);
+  };
+  if (total > 0)
+    addBytes("totalBytes", total);
+  addBytes("bufferBytes", buffers);
+  addBytes("cacheBytes", cached);
+  addBytes("reclaimableSlabBytes", values.value("SReclaimable:", -1));
+  addBytes("sharedBytes", values.value("Shmem:", -1));
+  const auto swap = values.value("SwapTotal:", -1);
+  const auto swapFree = values.value("SwapFree:", -1);
+  addBytes("swapTotalBytes", swap);
+  if (swapFree >= 0 && swapFree <= swap)
+    addBytes("swapUsedBytes", swap - swapFree);
 
-  QFile meminfo(meminfoPath());
-  if (meminfo.open(QIODevice::ReadOnly)) {
-    const QByteArray data = meminfo.readAll();
-    const char *ptr = data.constData();
-    const char *end = ptr + data.size();
-
-    auto parseValue = [](const char *p, const char *lineEnd) -> qint64 {
-      while (p < lineEnd && (*p == ' ' || *p == '\t' || *p == ':')) {
-        ++p;
+  QVariantMap pressure;
+  for (const auto &line :
+       read(path("RO_CONTROL_MEMORY_PSI_PATH", "/proc/pressure/memory"))
+           .split('\n')) {
+    const auto fields = line.simplified().split(' ');
+    const auto scope = fields.value(0);
+    if (scope != "some" && scope != "full")
+      continue;
+    QVariantMap row;
+    for (const auto &field : fields.mid(1)) {
+      const auto pair = field.split('=');
+      if (pair.size() != 2)
+        continue;
+      bool ok = false;
+      if (pair.at(0) == "total") {
+        const auto micros = pair.at(1).toULongLong(&ok);
+        if (ok)
+          row.insert("totalMicroseconds", micros);
+      } else if (pair.at(0) == "avg10" || pair.at(0) == "avg60" ||
+                 pair.at(0) == "avg300") {
+        const double percent = pair.at(1).toDouble(&ok);
+        if (ok && percent >= 0 && percent <= 100)
+          row.insert(QString::fromLatin1(pair.at(0)) + "Percent", percent);
       }
-      char *valEnd = nullptr;
-      return std::strtoll(p, &valEnd, 10);
-    };
-
-    while (ptr < end) {
-      const char *nextNewline =
-          static_cast<const char *>(std::memchr(ptr, '\n', end - ptr));
-      const char *lineEnd = nextNewline ? nextNewline : end;
-      const size_t lineLen = lineEnd - ptr;
-
-      if (lineLen > 9 && std::strncmp(ptr, "MemTotal:", 9) == 0) {
-        memTotalKiB = parseValue(ptr + 9, lineEnd);
-      } else if (lineLen > 13 && std::strncmp(ptr, "MemAvailable:", 13) == 0) {
-        memAvailableKiB = parseValue(ptr + 13, lineEnd);
-      } else if (lineLen > 8 && std::strncmp(ptr, "MemFree:", 8) == 0) {
-        memFreeKiB = parseValue(ptr + 8, lineEnd);
-      } else if (lineLen > 8 && std::strncmp(ptr, "Buffers:", 8) == 0) {
-        buffersKiB = parseValue(ptr + 8, lineEnd);
-      } else if (lineLen > 7 && std::strncmp(ptr, "Cached:", 7) == 0) {
-        cachedKiB = parseValue(ptr + 7, lineEnd);
-      } else if (lineLen > 13 && std::strncmp(ptr, "SReclaimable:", 13) == 0) {
-        sReclaimableKiB = parseValue(ptr + 13, lineEnd);
-      } else if (lineLen > 6 && std::strncmp(ptr, "Shmem:", 6) == 0) {
-        shmemKiB = parseValue(ptr + 6, lineEnd);
-      }
-
-      ptr = lineEnd + (nextNewline ? 1 : 0);
     }
+    if (!row.isEmpty())
+      pressure.insert(QString::fromLatin1(scope), row);
   }
-
-  // TR: Bazi kernel/ortamlarda MemAvailable olmayabilir; yaklasik deger
-  // hesapla. EN: Some kernels/environments do not expose MemAvailable; compute
-  // a fallback.
-  if (memAvailableKiB < 0 && memFreeKiB >= 0 && buffersKiB >= 0 &&
-      cachedKiB >= 0) {
-    const qint64 reclaimable = sReclaimableKiB > 0 ? sReclaimableKiB : 0;
-    const qint64 shmem = shmemKiB > 0 ? shmemKiB : 0;
-    memAvailableKiB = memFreeKiB + buffersKiB + cachedKiB + reclaimable - shmem;
-  }
-
-  RamSnapshot snapshot = buildSnapshot(memTotalKiB, memAvailableKiB);
-  if (!snapshot.valid) {
-    snapshot = readSnapshotFromFree();
-  }
-
+  if (!pressure.isEmpty())
+    m_metrics.insert("pressure", pressure);
+  m_metrics.insert("zram", m_zramMetrics);
+  if (m_zswapKnown)
+    m_metrics.insert("zswapEnabled", m_zswapEnabled);
   if (!snapshot.valid) {
     setAvailable(false);
     clearMetrics();
+    emit metricsChanged();
     return;
   }
+  addBytes("availableBytes", availableKiB);
+  addBytes("usedBytes", total - availableKiB);
+  m_metrics.insert("availableEstimated", estimated);
+  const double usage = 100.0 * (total - availableKiB) / total;
+  m_metrics.insert("usagePercent", usage);
+  if (m_usageHistory.size() == 120)
+    m_usageHistory.removeFirst();
+  m_usageHistory.append(
+      QVariantMap{{"capturedAtUtcMs", m_capturedAt}, {"usagePercent", usage}});
 
   if (m_totalMiB != snapshot.totalMiB) {
     m_totalMiB = snapshot.totalMiB;
@@ -259,33 +221,42 @@ void RamMonitor::refresh() {
   }
 
   setAvailable(true);
+  emit metricsChanged();
 }
 
 void RamMonitor::refreshCompressionTelemetry() {
   qint64 zramTotalKiB = 0;
   qint64 zramUsedKiB = 0;
+  bool zramSwapFound = false;
+  static const QRegularExpression zramSwapName(
+      QStringLiteral("^/dev/zram[0-9]+$"));
   QFile swaps(swapsPath());
   if (swaps.open(QIODevice::ReadOnly | QIODevice::Text)) {
     QTextStream stream(&swaps);
     while (!stream.atEnd()) {
       const QStringList fields = stream.readLine().simplified().split(
           QLatin1Char(' '), Qt::SkipEmptyParts);
-      if (fields.size() < 5 ||
-          !fields.at(0).contains(QStringLiteral("zram"), Qt::CaseInsensitive)) {
+      if (fields.size() < 5 || !zramSwapName.match(fields.at(0)).hasMatch()) {
         continue;
       }
       bool sizeOk = false;
       bool usedOk = false;
       const qint64 sizeKiB = fields.at(2).toLongLong(&sizeOk);
       const qint64 usedKiB = fields.at(3).toLongLong(&usedOk);
-      if (sizeOk && sizeKiB >= 0)
+      if (sizeOk && usedOk && sizeKiB >= 0 && usedKiB >= 0 &&
+          usedKiB <= sizeKiB &&
+          sizeKiB <= std::numeric_limits<qint64>::max() / 1024 - zramTotalKiB) {
+        zramSwapFound = true;
         zramTotalKiB += sizeKiB;
-      if (usedOk && usedKiB >= 0)
         zramUsedKiB += usedKiB;
+      }
     }
   }
 
   qint64 originalBytes = 0;
+  qint64 compressedBytes = 0;
+  int validMemoryStats = 0;
+  int validDiskSizes = 0;
   qint64 physicalBytes = 0;
   const QDir blockRoot(zramSysfsRoot());
   const QStringList devices = blockRoot.entryList(
@@ -295,8 +266,11 @@ void RamMonitor::refreshCompressionTelemetry() {
     const QString base = blockRoot.filePath(device);
     const qint64 deviceDiskBytes =
         readIntegerFile(base + QStringLiteral("/disksize"));
-    if (deviceDiskBytes > 0)
+    if (deviceDiskBytes >= 0 &&
+        deviceDiskBytes <= std::numeric_limits<qint64>::max() - diskBytes) {
       diskBytes += deviceDiskBytes;
+      ++validDiskSizes;
+    }
 
     QFile stat(base + QStringLiteral("/mm_stat"));
     if (!stat.open(QIODevice::ReadOnly | QIODevice::Text))
@@ -310,15 +284,39 @@ void RamMonitor::refreshCompressionTelemetry() {
     bool physicalOk = false;
     const qint64 deviceOriginal = values.at(0).toLongLong(&originalOk);
     const qint64 devicePhysical = values.at(2).toLongLong(&physicalOk);
-    if (originalOk && deviceOriginal > 0)
+    bool compressedOk = false;
+    const qint64 deviceCompressed = values.at(1).toLongLong(&compressedOk);
+    if (originalOk && physicalOk && compressedOk && deviceOriginal >= 0 &&
+        devicePhysical >= 0 && deviceCompressed >= 0 &&
+        deviceOriginal <= std::numeric_limits<qint64>::max() - originalBytes &&
+        devicePhysical <= std::numeric_limits<qint64>::max() - physicalBytes &&
+        deviceCompressed <=
+            std::numeric_limits<qint64>::max() - compressedBytes) {
       originalBytes += deviceOriginal;
-    if (physicalOk && devicePhysical > 0)
+      compressedBytes += deviceCompressed;
       physicalBytes += devicePhysical;
+      ++validMemoryStats;
+    }
   }
 
+  m_zramMetrics = {{"deviceCount", devices.size()}};
+  if (zramSwapFound) {
+    m_zramMetrics.insert("swapCapacityBytes", zramTotalKiB * 1024);
+    m_zramMetrics.insert("swapUsedBytes", zramUsedKiB * 1024);
+  }
+  if (validDiskSizes > 0 && validDiskSizes == devices.size())
+    m_zramMetrics.insert("capacityBytes", diskBytes);
+  if (validMemoryStats > 0 && validMemoryStats == devices.size()) {
+    m_zramMetrics.insert("originalBytes", originalBytes);
+    m_zramMetrics.insert("compressedBytes", compressedBytes);
+    m_zramMetrics.insert("allocatedBytes", physicalBytes);
+    if (compressedBytes > 0)
+      m_zramMetrics.insert("compressionRatio",
+                           double(originalBytes) / compressedBytes);
+  }
   if (zramTotalKiB == 0 && diskBytes > 0)
     zramTotalKiB = diskBytes / 1024;
-  if (zramUsedKiB == 0 && originalBytes > 0)
+  if (!zramSwapFound && originalBytes > 0)
     zramUsedKiB = originalBytes / 1024;
 
   const bool available = zramTotalKiB > 0 || !devices.isEmpty();
@@ -342,12 +340,16 @@ void RamMonitor::refreshCompressionTelemetry() {
 
   QFile zswap(zswapEnabledPath());
   bool zswapEnabled = false;
+  m_zswapKnown = false;
   if (zswap.open(QIODevice::ReadOnly | QIODevice::Text)) {
     const QString value =
         QString::fromUtf8(zswap.readAll()).trimmed().toLower();
     zswapEnabled = value == QStringLiteral("y") ||
                    value == QStringLiteral("1") ||
                    value == QStringLiteral("enabled");
+    m_zswapKnown = zswapEnabled || value == QStringLiteral("n") ||
+                   value == QStringLiteral("0") ||
+                   value == QStringLiteral("disabled");
   }
   if (m_zswapEnabled != zswapEnabled) {
     m_zswapEnabled = zswapEnabled;
@@ -406,4 +408,12 @@ void RamMonitor::setAvailable(bool value) {
 
   m_available = value;
   emit availableChanged();
+}
+
+QVariantMap RamMonitor::metrics() const {
+  auto result = m_metrics;
+  result.insert("meta", RoControl::sampleMetadata(m_capturedAt, available(),
+                                                  "/proc/meminfo",
+                                                  updateInterval() * 3LL));
+  return result;
 }

@@ -37,15 +37,33 @@ public:
     QStringList args;
   };
 
+  struct PrivilegedAction {
+    QString action;
+    QStringList args;
+  };
+
   explicit CommandRunner(QObject *parent = nullptr);
   static QString resolveProgramPath(const QString &program);
+  static QString resolvedHelperPath();
+  static bool isAllowedPrivilegedAction(const QString &action);
+  static bool isAllowedBatchPrivilegedAction(const QString &action);
 
   // Blocking process execution that returns when the command completes.
   Result run(const QString &program, const QStringList &args = {});
   Result run(const QString &program, const QStringList &args,
              const RunOptions &options);
 
-  // Privileged command execution routed through pkexec.
+  // Privileged action execution routed through pkexec and ro-control-helper.
+  Result runPrivilegedAction(const QString &action,
+                             const QStringList &args = {});
+  Result runPrivilegedAction(const QString &action, const QStringList &args,
+                             const RunOptions &options);
+  Result runPrivilegedActionBatch(const QList<PrivilegedAction> &actions);
+  Result runPrivilegedActionBatch(const QList<PrivilegedAction> &actions,
+                                  const RunOptions &options);
+
+  // Legacy wrappers retained for API compatibility; strictly restricted to
+  // documented privileged helper actions.
   Result runAsRoot(const QString &program, const QStringList &args = {});
   Result runAsRoot(const QString &program, const QStringList &args,
                    const RunOptions &options);

@@ -9,6 +9,8 @@
 #include <QTest>
 #include <QtQuickControls2/QQuickStyle>
 
+#include "nvidia/drivertransaction.h"
+
 class DetectorMock : public QObject {
   Q_OBJECT
   Q_PROPERTY(bool gpuFound READ gpuFound WRITE setGpuFound NOTIFY infoChanged)
@@ -200,8 +202,11 @@ class InstallerMock : public QObject {
       QString proprietaryAgreementText READ proprietaryAgreementText WRITE
           setProprietaryAgreementText NOTIFY proprietaryAgreementChanged)
   Q_PROPERTY(bool busy READ busy WRITE setBusy NOTIFY busyChanged)
+  Q_PROPERTY(QObject *transaction READ transaction CONSTANT)
 
 public:
+  void setTransaction(QObject *tx) { m_transaction = tx; }
+  QObject *transaction() const { return m_transaction; }
   bool proprietaryAgreementRequired() const {
     return m_proprietaryAgreementRequired;
   }
@@ -254,6 +259,7 @@ private:
   bool m_proprietaryAgreementRequired = false;
   QString m_proprietaryAgreementText;
   bool m_busy = false;
+  QObject *m_transaction = nullptr;
 };
 
 class UpdaterMock : public QObject {
@@ -267,8 +273,11 @@ class UpdaterMock : public QObject {
   Q_PROPERTY(QStringList availableVersions READ availableVersions WRITE
                  setAvailableVersions NOTIFY availableVersionsChanged)
   Q_PROPERTY(bool busy READ busy WRITE setBusy NOTIFY busyChanged)
+  Q_PROPERTY(QObject *transaction READ transaction CONSTANT)
 
 public:
+  void setTransaction(QObject *tx) { m_transaction = tx; }
+  QObject *transaction() const { return m_transaction; }
   bool updateAvailable() const { return m_updateAvailable; }
   QString currentVersion() const { return m_currentVersion; }
   QString latestVersion() const { return m_latestVersion; }
@@ -341,6 +350,7 @@ private:
   QStringList m_availableVersions;
   bool m_busy = false;
   int m_applyUpdateCount = 0;
+  QObject *m_transaction = nullptr;
 };
 
 class TestDriverPage : public QObject {
@@ -353,6 +363,7 @@ private slots:
   void testCompletedInstallImmediatelyUpdatesDriverState();
   void testUpdateActionInvokesUpdater();
   void testWaylandRequirementIsExposedToPage();
+  void testTransactionRecoveryAndRebootExposedToPage();
 
 private:
   QObject *createPage(DetectorMock *detector, InstallerMock *installer,
@@ -400,12 +411,9 @@ QObject *TestDriverPage::createPage(DetectorMock *detector,
   tempPageFile.write(pageSource.toUtf8());
   tempPageFile.close();
 
-  const QStringList componentFiles = {QStringLiteral("ActionButton.qml"),
-                                      QStringLiteral("InfoBadge.qml"),
-                                      QStringLiteral("RefreshToolButton.qml"),
-                                      QStringLiteral("SectionPanel.qml"),
-                                      QStringLiteral("StatusBanner.qml"),
-                                      QStringLiteral("StatCard.qml")};
+  const auto componentFiles =
+      QDir(QDir(sourceRoot).filePath(QStringLiteral("src/qml/components")))
+          .entryList({QStringLiteral("*.qml")}, QDir::Files);
   for (const QString &fileName : componentFiles) {
     const QString sourceComponentPath =
         QDir(sourceRoot)
@@ -428,7 +436,8 @@ QObject *TestDriverPage::createPage(DetectorMock *detector,
   QDir().mkpath(styleDir);
   for (const QString &file :
        {QStringLiteral("Theme.qml"), QStringLiteral("Motion.qml"),
-        QStringLiteral("RoTokens.qml"), QStringLiteral("Palettes.js"),
+        QStringLiteral("ControlMetrics.qml"), QStringLiteral("RoTokens.qml"),
+        QStringLiteral("Palettes.js"), QStringLiteral("StatusText.js"),
         QStringLiteral("qmldir")}) {
     if (!QFile::copy(QDir(sourceRoot).filePath("src/qml/style/" + file),
                      styleDir + QLatin1Char('/') + file))
@@ -441,33 +450,9 @@ QObject *TestDriverPage::createPage(DetectorMock *detector,
     qFatal("%s", qPrintable(component.errorString()));
   }
 
-  QVariantMap theme;
-  theme.insert(QStringLiteral("accentA"), QStringLiteral("#1f6feb"));
-  theme.insert(QStringLiteral("accentB"), QStringLiteral("#2da44e"));
-  theme.insert(QStringLiteral("accentC"), QStringLiteral("#bf8700"));
-  theme.insert(QStringLiteral("warning"), QStringLiteral("#9a6700"));
-  theme.insert(QStringLiteral("success"), QStringLiteral("#1a7f37"));
-  theme.insert(QStringLiteral("danger"), QStringLiteral("#cf222e"));
-  theme.insert(QStringLiteral("warningBg"), QStringLiteral("#fff8c5"));
-  theme.insert(QStringLiteral("successBg"), QStringLiteral("#dafbe1"));
-  theme.insert(QStringLiteral("dangerBg"), QStringLiteral("#ffebe9"));
-  theme.insert(QStringLiteral("infoBg"), QStringLiteral("#ddf4ff"));
-  theme.insert(QStringLiteral("card"), QStringLiteral("#ffffff"));
-  theme.insert(QStringLiteral("cardStrong"), QStringLiteral("#f6f8fa"));
-  theme.insert(QStringLiteral("border"), QStringLiteral("#d0d7de"));
-  theme.insert(QStringLiteral("text"), QStringLiteral("#1f2328"));
-  theme.insert(QStringLiteral("textMuted"), QStringLiteral("#656d76"));
-  theme.insert(QStringLiteral("textSoft"), QStringLiteral("#57606a"));
-
-  theme.insert(QStringLiteral("onAccent"), QStringLiteral("#ffffff"));
-  theme.insert(QStringLiteral("controlBorder"), QStringLiteral("#86858b"));
-  theme.insert(QStringLiteral("hover"), QStringLiteral("#eeeeee"));
-  theme.insert(QStringLiteral("pressed"), QStringLiteral("#dddddd"));
-  theme.insert(QStringLiteral("window"), QStringLiteral("#f3f3f5"));
   QVariantMap initialProperties;
   initialProperties.insert(QStringLiteral("width"), 1280);
   initialProperties.insert(QStringLiteral("height"), 900);
-  initialProperties.insert(QStringLiteral("theme"), theme);
   initialProperties.insert(QStringLiteral("nvidiaDetector"),
                            QVariant::fromValue(detector));
   initialProperties.insert(QStringLiteral("nvidiaInstaller"),
@@ -610,6 +595,74 @@ void TestDriverPage::testWaylandRequirementIsExposedToPage() {
   QVERIFY(QMetaObject::invokeMethod(page.get(), "driverMutationBlockedReason",
                                     Q_RETURN_ARG(QVariant, reason)));
   QVERIFY(!reason.toString().isEmpty());
+}
+
+void TestDriverPage::testTransactionRecoveryAndRebootExposedToPage() {
+  QTemporaryDir stateDir;
+  QVERIFY(stateDir.isValid());
+
+  RoControl::DriverTransactionManager tx;
+  tx.setStateDirectory(stateDir.path());
+  tx.setSystemProbe(
+      [](RoControl::DriverTransactionManager::Operation, const QString &) {
+        RoControl::DriverTransactionManager::SystemSnapshot s;
+        s.fedoraRelease = QStringLiteral("44");
+        s.distroSupported = true;
+        s.gpuFound = true;
+        s.driverPackageInstalled = true;
+        s.sessionType = QStringLiteral("wayland");
+        s.runningKernel = QStringLiteral("6.14.0-200.fc44.x86_64");
+        s.kernelHeadersInstalled = true;
+        s.dnfAvailable = true;
+        s.rpmAvailable = true;
+        s.rootFreeMiB = 4096;
+        s.bootFreeMiB = 512;
+        s.bootId = QStringLiteral("boot-test-1");
+        return s;
+      });
+  tx.setActionExecutor(
+      [](const QList<CommandRunner::PrivilegedAction> &,
+         const RoControl::DriverTransactionManager::ExecutionCallbacks &cb) {
+        cb.onErrorLine(QStringLiteral(
+            "ro-control-helper: action: nvidia-install-proprietary"));
+        cb.onErrorLine(QStringLiteral(
+            "ro-control-helper: action-done: nvidia-install-proprietary"));
+        cb.onErrorLine(
+            QStringLiteral("ro-control-helper: action: nvidia-build-akmods"));
+        cb.onErrorLine(QStringLiteral(
+            "ro-control-helper: action-failed: nvidia-build-akmods 1"));
+        CommandRunner::Result r;
+        r.exitCode = 1;
+        r.stderr = QStringLiteral("akmods failed");
+        return r;
+      });
+
+  const auto failRes = tx.executeTransaction(
+      RoControl::DriverTransactionManager::Operation::InstallProprietary,
+      QString(),
+      {{QStringLiteral("nvidia-install-proprietary"), {}},
+       {QStringLiteral("nvidia-build-akmods"), {}}},
+      std::make_shared<std::atomic_bool>(false), {}, true);
+  QVERIFY(!failRes.success);
+  QVERIFY(failRes.partialFailure);
+
+  QQmlEngine engine;
+  DetectorMock detector;
+  InstallerMock installer;
+  installer.setTransaction(&tx);
+  UpdaterMock updater;
+  detector.setGpuFound(true);
+  detector.setSessionType(QStringLiteral("wayland"));
+
+  QScopedPointer<QObject> page(
+      createPage(&detector, &installer, &updater, &engine));
+  QTRY_VERIFY(page->property("transactionVisible").toBool());
+  QVERIFY(!page->property("transactionRebootRequired").toBool());
+
+  QObject *card =
+      page->findChild<QObject *>(QStringLiteral("driverTransactionCard"));
+  QVERIFY(card != nullptr);
+  QVERIFY(card->property("visible").toBool());
 }
 
 int main(int argc, char **argv) {

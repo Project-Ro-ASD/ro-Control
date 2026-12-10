@@ -9,6 +9,7 @@ import "../components" as Components
 
 Item {
     id: page
+    objectName: "logsPage"
     Style.Theme { id: fallbackTheme; darkMode: page.darkMode }
 
     required property var logManager
@@ -123,7 +124,8 @@ Item {
         ColumnLayout {
             anchors.fill: parent
 
-            CheckBox {
+            Components.ThemedCheckBox {
+                theme: page.theme
                 id: includeEntries
                 enabled: page.logManager.entryCount > 0
                 text: qsTr("Include up to 200 loaded messages from the visible filters")
@@ -178,6 +180,13 @@ Item {
         anchors.fill: parent
         spacing: Math.round(Style.RoTokens.spaceMd * page.uiScale)
 
+        Components.PageHeader {
+            Layout.fillWidth: true
+            theme: page.theme
+            uiScale: page.uiScale
+            title: qsTr("Logs")
+        }
+
         // ─── Header & Filters ────────────────────────────────────────────
         Components.SectionPanel {
             theme: page.theme
@@ -194,30 +203,13 @@ Item {
                 Layout.fillWidth: true
                 spacing: Math.round(Style.RoTokens.spaceSm * page.uiScale)
 
-                Button {
-                    id: backBtn
+                Components.ActionButton {
                     objectName: "logsBackToServicesButton"
+                    theme: page.theme
+                    uiScale: page.uiScale
+                    compact: true
                     text: qsTr("Services")
-                    implicitHeight: Math.round(32 * page.uiScale)
-                    implicitWidth: Math.max(Math.round(84 * page.uiScale), backBtnText.implicitWidth + Math.round(20 * page.uiScale))
                     onClicked: page.backToServicesRequested()
-
-                    contentItem: Text {
-                        id: backBtnText
-                        text: backBtn.text
-                        horizontalAlignment: Text.AlignHCenter
-                        verticalAlignment: Text.AlignVCenter
-                        color: page.theme.text
-                        font.pixelSize: Math.round(12 * page.uiScale)
-                        font.weight: Font.Medium
-                    }
-
-                    background: Rectangle {
-                        radius: Math.round(Style.RoTokens.radiusSm * page.uiScale)
-                        color: backBtn.hovered ? page.theme.cardStrong : page.theme.card
-                        border.width: 1
-                        border.color: page.theme.border
-                    }
                 }
 
                 Components.InfoBadge {
@@ -230,7 +222,7 @@ Item {
                 }
 
                 Components.InfoBadge {
-                    visible: page.hasService
+                    visible: page.logState === "ready" || page.logState === "empty"
                     theme: page.theme
                     text: qsTr("Loaded: %1").arg(page.logManager ? page.logManager.entryCount : 0)
                     backgroundColor: page.theme.cardStrong
@@ -457,7 +449,7 @@ Item {
                     model: page.logManager ? page.logManager.entriesModel : null
                     visible: page.logState === "ready" && count > 0
 
-                    ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
+                    ScrollBar.vertical: Components.ThemedScrollBar { theme: page.theme }
 
                     delegate: Rectangle {
                         id: logRow
@@ -518,6 +510,7 @@ Item {
                                 selectByMouse: true
                                 wrapMode: TextEdit.Wrap
                                 text: logRow.message
+                                textFormat: TextEdit.PlainText
                                 color: page.theme.text
                                 selectionColor: page.theme.accentA
                                 selectedTextColor: page.theme.onAccent

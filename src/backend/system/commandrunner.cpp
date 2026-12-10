@@ -1,12 +1,102 @@
 #include "commandrunner.h"
 
+#include <QCoreApplication>
+#include <QDir>
 #include <QElapsedTimer>
 #include <QFileInfo>
 #include <QProcess>
+#include <QSet>
 #include <QStandardPaths>
 #include <QThread>
 
 #include <algorithm>
+
+#ifdef Q_OS_UNIX
+#include <unistd.h>
+#endif
+
+namespace {
+
+constexpr int kMaxBatchActions = 16;
+constexpr int kMaxBatchLineBytes = 4096;
+
+bool isRunningAsRoot() {
+#ifdef Q_OS_UNIX
+  return ::geteuid() == 0;
+#else
+  return false;
+#endif
+}
+
+bool hasUnsafeControlChars(const QString &value) {
+  for (const QChar ch : value) {
+    if (ch == QLatin1Char('\0') || ch == QLatin1Char('\n') ||
+        ch == QLatin1Char('\r') || ch == QLatin1Char('\t')) {
+      return true;
+    }
+  }
+  return false;
+}
+
+const QSet<QString> &allowedPrivilegedActions() {
+  static const QSet<QString> kActions{
+      QStringLiteral("auth-check"),
+      QStringLiteral("dnf-version"),
+      QStringLiteral("dnf-clean-all"),
+      QStringLiteral("dnf-install"),
+      QStringLiteral("dnf-remove"),
+      QStringLiteral("dnf-update"),
+      QStringLiteral("nvidia-enable-rpmfusion"),
+      QStringLiteral("nvidia-install-proprietary"),
+      QStringLiteral("nvidia-install-open"),
+      QStringLiteral("nvidia-update-driver"),
+      QStringLiteral("nvidia-install-wayland-support"),
+      QStringLiteral("nvidia-remove-driver"),
+      QStringLiteral("nvidia-deep-clean"),
+      QStringLiteral("nvidia-build-akmods"),
+      QStringLiteral("nvidia-rebuild-initramfs"),
+      QStringLiteral("nvidia-configure-boot-args"),
+      QStringLiteral("nvidia-enable-coolbits"),
+      QStringLiteral("gpu-set-power-limit"),
+      QStringLiteral("gpu-set-persistence-mode"),
+      QStringLiteral("power-set-tuned-profile"),
+      QStringLiteral("process-signal"),
+      QStringLiteral("process-renice"),
+      QStringLiteral("system-reboot"),
+      QStringLiteral("system-reboot-firmware"),
+  };
+  return kActions;
+}
+
+const QSet<QString> &allowedBatchPrivilegedActions() {
+  static const QSet<QString> kBatchActions{
+      QStringLiteral("dnf-clean-all"),
+      QStringLiteral("nvidia-enable-rpmfusion"),
+      QStringLiteral("nvidia-install-proprietary"),
+      QStringLiteral("nvidia-install-open"),
+      QStringLiteral("nvidia-update-driver"),
+      QStringLiteral("nvidia-install-wayland-support"),
+      QStringLiteral("nvidia-remove-driver"),
+      QStringLiteral("nvidia-deep-clean"),
+      QStringLiteral("nvidia-build-akmods"),
+      QStringLiteral("nvidia-rebuild-initramfs"),
+      QStringLiteral("nvidia-configure-boot-args"),
+  };
+  return kBatchActions;
+}
+
+CommandRunner::Result normalizePrivilegedResult(CommandRunner::Result result) {
+  if (result.exitCode == 126 && result.stderr.trimmed().isEmpty()) {
+    result.stderr =
+        QStringLiteral("Privileged authorization was dismissed or denied.");
+  } else if (result.exitCode == 127 && result.stderr.trimmed().isEmpty()) {
+    result.stderr =
+        QStringLiteral("Privileged helper or required tool is unavailable.");
+  }
+  return result;
+}
+
+} // namespace
 
 CommandRunner::CommandRunner(QObject *parent) : QObject(parent) {}
 
@@ -49,11 +139,14 @@ QString CommandRunner::resolveProgramPath(const QString &program) {
     return {};
   }
 
-  const QString overridePath =
-      qEnvironmentVariable(overrideEnvironmentVariableName(program).toUtf8())
-          .trimmed();
-  if (!overridePath.isEmpty()) {
-    return overridePath;
+  // Never honor command override environment variables when running as root.
+  if (!isRunningAsRoot()) {
+    const QString overridePath =
+        qEnvironmentVariable(overrideEnvironmentVariableName(program).toUtf8())
+            .trimmed();
+    if (!overridePath.isEmpty()) {
+      return overridePath;
+    }
   }
 
   if (program.contains(QLatin1Char('/'))) {
@@ -62,6 +155,16 @@ QString CommandRunner::resolveProgramPath(const QString &program) {
 
   return QStandardPaths::findExecutable(program);
 }
+
+bool CommandRunner::isAllowedPrivilegedAction(const QString &action) {
+  return allowedPrivilegedActions().contains(action);
+}
+
+bool CommandRunner::isAllowedBatchPrivilegedAction(const QString &action) {
+  return allowedBatchPrivilegedActions().contains(action);
+}
+
+QString CommandRunner::resolvedHelperPath() { return helperPath(); }
 
 QString CommandRunner::resolveProgram(const QString &program) const {
   return resolveProgramPath(program);
@@ -236,17 +339,133 @@ CommandRunner::Result CommandRunner::runOnce(const QString &program,
   return result;
 }
 
+CommandRunner::Result
+CommandRunner::runPrivilegedAction(const QString &action,
+                                   const QStringList &args) {
+  return runPrivilegedAction(action, args, RunOptions{});
+}
+
+CommandRunner::Result CommandRunner::runPrivilegedAction(
+    const QString &action, const QStringList &args, const RunOptions &options) {
+  if (!isAllowedPrivilegedAction(action)) {
+    return Result{.exitCode = 64,
+                  .stdout = {},
+                  .stderr = QStringLiteral("Unsupported privileged action."),
+                  .attempt = 1};
+  }
+
+  for (const QString &arg : args) {
+    if (arg.isEmpty() || hasUnsafeControlChars(arg)) {
+      return Result{.exitCode = 64,
+                    .stdout = {},
+                    .stderr =
+                        QStringLiteral("Invalid privileged action argument."),
+                    .attempt = 1};
+    }
+  }
+
+  const QString helper = helperPath();
+  if (helper.isEmpty() || !QFileInfo::exists(helper)) {
+    return Result{.exitCode = 127,
+                  .stdout = {},
+                  .stderr = QStringLiteral("Privileged helper not found."),
+                  .attempt = 1};
+  }
+
+  RunOptions privilegedOptions = options;
+  privilegedOptions.retries = 0;
+
+  QStringList pkexecArgs;
+  pkexecArgs << helper << action << args;
+  return normalizePrivilegedResult(
+      run(QStringLiteral("pkexec"), pkexecArgs, privilegedOptions));
+}
+
+CommandRunner::Result CommandRunner::runPrivilegedActionBatch(
+    const QList<PrivilegedAction> &actions) {
+  return runPrivilegedActionBatch(actions, RunOptions{});
+}
+
+CommandRunner::Result
+CommandRunner::runPrivilegedActionBatch(const QList<PrivilegedAction> &actions,
+                                        const RunOptions &options) {
+  if (actions.isEmpty()) {
+    return Result{.exitCode = 64,
+                  .stdout = {},
+                  .stderr = QStringLiteral("No privileged actions provided."),
+                  .attempt = 1};
+  }
+
+  if (actions.size() > kMaxBatchActions) {
+    return Result{.exitCode = 64,
+                  .stdout = {},
+                  .stderr =
+                      QStringLiteral("Privileged action batch limit exceeded."),
+                  .attempt = 1};
+  }
+
+  QByteArray stdinData;
+  for (const PrivilegedAction &item : actions) {
+    if (!isAllowedBatchPrivilegedAction(item.action)) {
+      return Result{.exitCode = 64,
+                    .stdout = {},
+                    .stderr = QStringLiteral(
+                        "Unsupported privileged action in batch mode."),
+                    .attempt = 1};
+    }
+
+    QByteArray line = item.action.toUtf8();
+    for (const QString &arg : item.args) {
+      if (arg.isEmpty() || hasUnsafeControlChars(arg)) {
+        return Result{.exitCode = 64,
+                      .stdout = {},
+                      .stderr = QStringLiteral(
+                          "Invalid privileged batch action argument."),
+                      .attempt = 1};
+      }
+      line += '\t';
+      line += arg.toUtf8();
+    }
+
+    if (line.size() > kMaxBatchLineBytes) {
+      return Result{
+          .exitCode = 64,
+          .stdout = {},
+          .stderr = QStringLiteral("Privileged batch line exceeds size limit."),
+          .attempt = 1};
+    }
+
+    stdinData += line;
+    stdinData += '\n';
+  }
+
+  const QString helper = helperPath();
+  if (helper.isEmpty() || !QFileInfo::exists(helper)) {
+    return Result{.exitCode = 127,
+                  .stdout = {},
+                  .stderr = QStringLiteral("Privileged helper not found."),
+                  .attempt = 1};
+  }
+
+  RunOptions batchOptions = options;
+  batchOptions.retries = 0;
+  batchOptions.stdinData = stdinData;
+
+  QStringList pkexecArgs;
+  pkexecArgs << helper << QStringLiteral("--batch");
+  return normalizePrivilegedResult(
+      run(QStringLiteral("pkexec"), pkexecArgs, batchOptions));
+}
+
 CommandRunner::Result CommandRunner::runAsRoot(const QString &program,
                                                const QStringList &args) {
-  return runAsRoot(program, args, RunOptions{});
+  return runPrivilegedAction(program, args, RunOptions{});
 }
 
 CommandRunner::Result CommandRunner::runAsRoot(const QString &program,
                                                const QStringList &args,
                                                const RunOptions &options) {
-  QStringList pkexecArgs;
-  pkexecArgs << helperPath() << program << args;
-  return run(QStringLiteral("pkexec"), pkexecArgs, options);
+  return runPrivilegedAction(program, args, options);
 }
 
 CommandRunner::Result
@@ -257,50 +476,49 @@ CommandRunner::runAsRootBatch(const QList<RootCommand> &commands) {
 CommandRunner::Result
 CommandRunner::runAsRootBatch(const QList<RootCommand> &commands,
                               const RunOptions &options) {
-  if (commands.isEmpty()) {
-    return Result{.exitCode = -1,
-                  .stdout = {},
-                  .stderr = QStringLiteral("No privileged commands provided."),
-                  .attempt = 1};
-  }
-
-  QByteArray stdinData;
+  QList<PrivilegedAction> actions;
+  actions.reserve(commands.size());
   for (const RootCommand &command : commands) {
-    if (command.program.trimmed().isEmpty()) {
-      return Result{.exitCode = -1,
-                    .stdout = {},
-                    .stderr = QStringLiteral("Empty privileged command."),
-                    .attempt = 1};
-    }
-
-    stdinData += command.program.toUtf8();
-    for (const QString &arg : command.args) {
-      if (arg.contains(QLatin1Char('\t')) || arg.contains(QLatin1Char('\n'))) {
-        return Result{.exitCode = -1,
-                      .stdout = {},
-                      .stderr = QStringLiteral(
-                          "Privileged command arguments cannot contain tabs or "
-                          "newlines."),
-                      .attempt = 1};
-      }
-      stdinData += '\t';
-      stdinData += arg.toUtf8();
-    }
-    stdinData += '\n';
+    actions.append(PrivilegedAction{command.program, command.args});
   }
-
-  RunOptions batchOptions = options;
-  batchOptions.stdinData = stdinData;
-
-  QStringList pkexecArgs;
-  pkexecArgs << helperPath() << QStringLiteral("--batch");
-  return run(QStringLiteral("pkexec"), pkexecArgs, batchOptions);
+  return runPrivilegedActionBatch(actions, options);
 }
 
 QString CommandRunner::helperPath() {
-  QString path = QStringLiteral(RO_CONTROL_HELPER_BUILD_PATH);
-  if (!QFileInfo::exists(path)) {
-    path = QStringLiteral(RO_CONTROL_HELPER_INSTALL_PATH);
+  if (!isRunningAsRoot() &&
+      qEnvironmentVariable("RO_CONTROL_TEST_MODE") == QStringLiteral("1")) {
+    const QString testHelper =
+        qEnvironmentVariable("RO_CONTROL_HELPER_TEST_PATH").trimmed();
+    if (!testHelper.isEmpty()) {
+      const QFileInfo testInfo(testHelper);
+      if (testInfo.exists() && testInfo.isFile() && testInfo.isExecutable()) {
+        return testInfo.absoluteFilePath();
+      }
+    }
   }
-  return path;
+
+  const QString buildPath = QStringLiteral(RO_CONTROL_HELPER_BUILD_PATH);
+  const QString installPath = QStringLiteral(RO_CONTROL_HELPER_INSTALL_PATH);
+
+  if (QCoreApplication::instance() != nullptr) {
+    const QFileInfo buildInfo(buildPath);
+    if (buildInfo.exists() && buildInfo.isFile() && buildInfo.isExecutable()) {
+      const QString buildDir =
+          QDir::cleanPath(buildInfo.absoluteDir().canonicalPath());
+      const QString appDir =
+          QDir::cleanPath(QFileInfo(QCoreApplication::applicationDirPath())
+                              .canonicalFilePath());
+      if (!buildDir.isEmpty() &&
+          (appDir == buildDir ||
+           appDir.startsWith(buildDir + QLatin1Char('/')))) {
+        return buildInfo.absoluteFilePath();
+      }
+    }
+    return installPath;
+  }
+
+  if (QFileInfo::exists(installPath)) {
+    return installPath;
+  }
+  return buildPath;
 }

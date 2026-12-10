@@ -1,10 +1,33 @@
 #pragma once
 
 #include <QDBusConnection>
+#include <QDBusMessage>
 #include <QString>
 #include <functional>
+#include <optional>
+
+class RoControlDBusService;
 
 namespace RoControl {
+
+// An absent connection denotes an unverified external request. In-process
+// safety actions use the controllers directly and never enter this path.
+class DBusCaller {
+public:
+  DBusCaller() = default;
+
+  static bool isUniqueBusName(const QString &name);
+  bool isValid() const;
+  const QString &sender() const { return m_sender; }
+
+private:
+  friend class ::RoControlDBusService;
+  friend class PolkitAuthorizer;
+  DBusCaller(const QString &sender, const QDBusConnection &connection);
+
+  QString m_sender;
+  std::optional<QDBusConnection> m_connection;
+};
 
 struct AuthorizationDecision {
   bool authorized = false;
@@ -14,23 +37,25 @@ struct AuthorizationDecision {
 
 class PolkitAuthorizer {
 public:
-  using CustomChecker = std::function<AuthorizationDecision(
-      const QString &callerBusName, const QString &actionId)>;
-
-  PolkitAuthorizer() = default;
-
-  void setCustomChecker(CustomChecker checker);
-
-  // Authorizes a D-Bus caller for a given Polkit action ID.
-  // If callerBusName is empty (in-process direct call without D-Bus context),
-  // respects mock/custom checker or allows local in-process calls.
-  AuthorizationDecision authorize(const QString &callerBusName,
+  AuthorizationDecision authorize(const DBusCaller &caller,
                                   const QString &actionId,
-                                  const QDBusConnection &bus,
                                   bool allowUserInteraction = true) const;
 
+  void authorizeAsync(const DBusCaller &caller, const QString &actionId,
+                      const QString &cancellationId, QObject *context,
+                      std::function<bool()> active,
+                      std::function<void(AuthorizationDecision)> done,
+                      bool allowUserInteraction = true) const;
+  void cancel(const DBusCaller &caller, const QString &cancellationId) const;
+
 private:
-  CustomChecker m_customChecker;
+  static bool isSystemCaller(const DBusCaller &caller);
+  static QDBusMessage authorizationCall(const DBusCaller &caller,
+                                        const QString &actionId,
+                                        bool allowUserInteraction,
+                                        const QString &cancellationId);
+  static AuthorizationDecision readDecision(const QDBusMessage &reply,
+                                            const QString &actionId);
 };
 
 } // namespace RoControl

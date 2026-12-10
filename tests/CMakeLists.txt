@@ -47,6 +47,20 @@ target_link_libraries(test_updater PRIVATE
 
 ro_control_register_test(test_updater)
 
+# ─── Driver Transaction & Recovery Tests ────────────────────────────────────
+qt_add_executable(test_driver_transaction
+    test_driver_transaction.cpp
+)
+
+ro_control_configure_test(test_driver_transaction)
+
+target_link_libraries(test_driver_transaction PRIVATE
+    Qt6::Test
+    ro-control-backend
+)
+
+ro_control_register_test(test_driver_transaction)
+
 # ─── Monitor Tests ───────────────────────────────────────────────────────────
 qt_add_executable(test_monitor
     test_monitor.cpp
@@ -207,6 +221,7 @@ target_link_libraries(test_driver_page PRIVATE
     Qt6::Quick
     Qt6::QuickControls2
     Qt6::Test
+    ro-control-backend
 )
 
 ro_control_register_test(test_driver_page)
@@ -269,6 +284,9 @@ target_link_libraries(test_dbus_service PRIVATE
 )
 
 ro_control_register_test(test_dbus_service)
+# Exercise the 30 s production deadline and measure timer cadence without
+# competing CTest processes.
+set_tests_properties(test_dbus_service PROPERTIES TIMEOUT 60 RUN_SERIAL TRUE)
 
 # Shared palette contrast and real keyboard interaction in Qt Quick controls.
 find_package(Qt6 REQUIRED COMPONENTS QuickTest)
@@ -322,3 +340,107 @@ target_link_libraries(test_logs PRIVATE
     ro-control-backend
 )
 ro_control_register_test(test_logs)
+
+# ─── Telemetry & Performance Regression Tests ───────────────────────────────
+qt_add_executable(test_performance
+    test_performance.cpp
+)
+ro_control_configure_test(test_performance)
+target_link_libraries(test_performance PRIVATE
+    Qt6::DBus
+    Qt6::Test
+    ro-control-backend
+)
+ro_control_register_test(test_performance)
+
+# ─── Modular Architecture & Shared Provider Tests ───────────────────────────
+qt_add_executable(test_architecture
+    test_architecture.cpp
+)
+ro_control_configure_test(test_architecture)
+target_link_libraries(test_architecture PRIVATE
+    Qt6::DBus
+    Qt6::Test
+    ro-control-backend
+)
+ro_control_register_test(test_architecture)
+
+qt_add_executable(test_advanced_metrics test_advanced_metrics.cpp)
+ro_control_configure_test(test_advanced_metrics)
+target_link_libraries(test_advanced_metrics PRIVATE Qt6::Test ro-control-backend)
+ro_control_register_test(test_advanced_metrics)
+
+# ─── Universal Driver Center Tests (ROC-DRV-001) ────────────────────────────
+qt_add_executable(test_driver_center test_driver_center.cpp)
+ro_control_configure_test(test_driver_center)
+target_compile_definitions(test_driver_center PRIVATE
+    "RO_CONTROL_SOURCE_DIR=\"${CMAKE_SOURCE_DIR}\""
+)
+target_link_libraries(test_driver_center PRIVATE
+    Qt6::Gui
+    Qt6::Qml
+    Qt6::Quick
+    Qt6::QuickControls2
+    Qt6::Test
+    ro-control-backend
+)
+ro_control_register_test(test_driver_center)
+
+# ─── OEM Vendor Detection & Provider Tests (ROC-OEM-001) ────────────────────
+qt_add_executable(test_oem_providers test_oem_providers.cpp)
+ro_control_configure_test(test_oem_providers)
+target_link_libraries(test_oem_providers PRIVATE
+    Qt6::Test
+    ro-control-backend
+)
+ro_control_register_test(test_oem_providers)
+
+# ─── RO-Kernel & Ecosystem Integration Tests (ROC-INT-002) ──────────────────
+qt_add_executable(test_kernel_ecosystem
+    test_kernel_ecosystem.cpp
+    ${CMAKE_SOURCE_DIR}/src/cli/cli.cpp
+)
+ro_control_configure_test(test_kernel_ecosystem)
+target_compile_definitions(test_kernel_ecosystem PRIVATE
+    "RO_CONTROL_SOURCE_DIR=\"${CMAKE_SOURCE_DIR}\""
+)
+target_link_libraries(test_kernel_ecosystem PRIVATE
+    Qt6::Gui
+    Qt6::Qml
+    Qt6::Quick
+    Qt6::QuickControls2
+    Qt6::Test
+    ro-control-backend
+)
+ro_control_register_test(test_kernel_ecosystem)
+
+# ─── Local AI Hardware & Runtime Tests (ROC-AI-001) ─────────────────────────
+qt_add_executable(test_ai_runtime
+    test_ai_runtime.cpp
+    ${CMAKE_SOURCE_DIR}/src/cli/cli.cpp
+)
+ro_control_configure_test(test_ai_runtime)
+target_compile_definitions(test_ai_runtime PRIVATE
+    "RO_CONTROL_SOURCE_DIR=\"${CMAKE_SOURCE_DIR}\""
+)
+target_link_libraries(test_ai_runtime PRIVATE
+    Qt6::Gui
+    Qt6::Qml
+    Qt6::Quick
+    Qt6::QuickControls2
+    Qt6::Test
+    ro-control-backend
+)
+ro_control_register_test(test_ai_runtime)
+
+# ─── Sentinel IPC, Model Compatibility & Ro-Infra Tests (ROC-AI-002) ────────
+qt_add_executable(test_sentinel_integration
+    test_sentinel_integration.cpp
+)
+ro_control_configure_test(test_sentinel_integration)
+target_link_libraries(test_sentinel_integration PRIVATE
+    Qt6::Network
+    Qt6::Test
+    ro-control-backend
+)
+ro_control_register_test(test_sentinel_integration)

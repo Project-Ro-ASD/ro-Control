@@ -199,3 +199,8 @@ Let me know if you’d like me to start **Phase 1** right now (create the `Pro
 
 ---
 *Roadmap generated 2026‑11‑17 for the ro‑Control project.*
+### ROC-MON-002 follow-up
+
+- Process priority changes use numeric PIDs. A process can exit and its PID can
+  be reused between the start-time check and `setpriority()`. Keep the current
+  privilege scope until the target identity can be verified for the operation.

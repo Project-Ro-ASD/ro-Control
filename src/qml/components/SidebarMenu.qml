@@ -1,124 +1,175 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
-import "../style" as Style
 import QtQuick.Controls
 import QtQuick.Layouts
 
 Rectangle {
     id: sidebar
-    Style.Theme { id: fallbackTheme; darkMode: false }
-    width: 286
     required property var theme
-    color: (theme && theme.sidebarBg) ? theme.sidebarBg : ((theme && theme.shell) ? theme.shell : theme.cardStrong)
-    border.width: 1
-    border.color: (theme && theme.sidebarBorder) ? theme.sidebarBorder : ((theme && theme.border) ? theme.border : theme.hover)
-    clip: true
+    required property var groups
+    required property string currentPageId
+    property real uiScale: 1
+    property bool hasVendorPage: false
+    property string vendorTitle
+    property bool compact: false
+    property bool canToggle: true
+    signal toggled()
+    signal pageRequested(string pageId)
+    color: theme.sidebar
+    implicitWidth: Math.round((compact ? theme.metrics.sidebarCompact : theme.metrics.sidebarWide) * uiScale)
 
-    property int currentIndex: 0
-    readonly property var menuItems: [
-        { title: qsTr("Install"), marker: "\u2193" },
-        { title: qsTr("Expert"), marker: "\u2699" },
-        { title: qsTr("Monitor"), marker: "\u223f" }
-    ]
+    function entryFor(pageId) {
+        for (let i = 0; i < navigationGroups.count; ++i) {
+            const item = navigationGroups.itemAt(i)?.entryFor(pageId);
+            if (item)
+                return item;
+        }
+        return null;
+    }
+
+    function focusCurrent() {
+        entryFor(currentPageId)?.forceActiveFocus(Qt.OtherFocusReason);
+    }
+
+    function reveal(item) {
+        const y = item.mapToItem(list.contentItem, 0, 0).y;
+        if (y < list.contentY)
+            list.contentY = y;
+        else if (y + item.height > list.contentY + list.height)
+            list.contentY = Math.max(0, y + item.height - list.height);
+    }
+
+    Rectangle {
+        anchors.right: parent.right
+        width: 1
+        height: parent.height
+        color: sidebar.theme.border
+    }
 
     ColumnLayout {
         anchors.fill: parent
-        anchors.topMargin: Style.RoTokens.spaceXl
-        anchors.bottomMargin: Style.RoTokens.spaceXl
-        spacing: 0
+        anchors.margins: sidebar.theme.tokens.spaceMd
+        spacing: sidebar.theme.tokens.spaceSm
 
-        Repeater {
-            model: sidebar.menuItems
+        RowLayout {
+            Layout.fillWidth: true
+            Layout.bottomMargin: sidebar.theme.tokens.spaceXs
+            spacing: sidebar.theme.tokens.spaceSm
 
-            delegate: Rectangle {
-                id: menuCard
-                required property int index
-                required property var modelData
+            Image {
+                visible: !sidebar.compact
+                Layout.preferredWidth: sourceSize.width
+                Layout.preferredHeight: sourceSize.height
+                source: Qt.resolvedUrl(".").toString().startsWith("qrc:")
+                    ? "qrc:/qt/qml/rocontrol/assets/ro-control-logo.svg" : "../assets/ro-control-logo.svg"
+                sourceSize.width: Math.round(24 * sidebar.uiScale)
+                sourceSize.height: Math.round(24 * sidebar.uiScale)
+                Accessible.ignored: true
+            }
 
-                Layout.leftMargin: 22
-                Layout.rightMargin: 22
-                Layout.topMargin: menuCard.index === 0 ? 0 : 10
+            Label {
+                visible: !sidebar.compact
                 Layout.fillWidth: true
-                implicitHeight: 90
-                radius: Style.RoTokens.radiusLg
-                color: sidebar.currentIndex === menuCard.index
-                       ? ((sidebar.theme && sidebar.theme.sidebarActive) ? sidebar.theme.sidebarActive : ((sidebar.theme && sidebar.theme.cardStrong) ? sidebar.theme.cardStrong : theme.cardStrong))
-                       : "transparent"
-                border.width: sidebar.currentIndex === menuCard.index ? 1 : 0
-                border.color: (sidebar.theme && sidebar.theme.sidebarBorder) ? sidebar.theme.sidebarBorder : ((sidebar.theme && sidebar.theme.border) ? sidebar.theme.border : theme.border)
+                text: qsTr("ro-Control")
+                color: sidebar.theme.text
+                font.pixelSize: Math.round(sidebar.theme.metrics.sectionTitle * sidebar.uiScale)
+                font.weight: Font.DemiBold
+                elide: Text.ElideRight
+            }
 
-                Rectangle {
-                    visible: sidebar.currentIndex === menuCard.index
-                    anchors.left: parent.left
-                    anchors.verticalCenter: parent.verticalCenter
-                    width: 4
-                    height: parent.height - 20
-                    radius: Math.min(width, height) / 2
-                    color: (sidebar.theme && sidebar.theme.sidebarAccent) ? sidebar.theme.sidebarAccent : ((sidebar.theme && sidebar.theme.accentA) ? sidebar.theme.accentA : theme.accentA)
-                }
+            NavigationItem {
+                objectName: "sidebarToggle"
+                Layout.fillWidth: sidebar.compact
+                theme: sidebar.theme
+                uiScale: sidebar.uiScale
+                compact: true
+                enabled: sidebar.canToggle
+                title: sidebar.compact ? qsTr("Expand sidebar") : qsTr("Collapse sidebar")
+                iconName: "sidebar-show"
+                onClicked: sidebar.toggled()
+            }
+        }
 
-                RowLayout {
-                    anchors.fill: parent
-                    anchors.leftMargin: Style.RoTokens.spaceXl
-                    anchors.rightMargin: Style.RoTokens.spaceXl
-                    spacing: Style.RoTokens.spaceLg
+        Flickable {
+            id: list
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            contentWidth: width
+            contentHeight: navContent.implicitHeight
+            flickableDirection: Flickable.VerticalFlick
+            boundsBehavior: Flickable.StopAtBounds
+            clip: true
+            ScrollBar.vertical: ThemedScrollBar { theme: sidebar.theme }
 
-                    Rectangle {
-                        implicitWidth: 48
-                        implicitHeight: 48
-                        radius: Style.RoTokens.radiusLg
-                        color: sidebar.currentIndex === menuCard.index
-                               ? ((sidebar.theme && sidebar.theme.sidebarAccent) ? sidebar.theme.sidebarAccent : ((sidebar.theme && sidebar.theme.accentA) ? sidebar.theme.accentA : theme.accentA))
-                               : ((sidebar.theme && sidebar.theme.cardStrong) ? sidebar.theme.cardStrong : theme.card)
+            ColumnLayout {
+                id: navContent
+                width: list.width
+                spacing: sidebar.theme.tokens.spaceSm
+
+                Repeater {
+                    id: navigationGroups
+                    model: sidebar.groups
+
+                    delegate: ColumnLayout {
+                        id: group
+                        required property var modelData
+                        Layout.fillWidth: true
+                        spacing: sidebar.theme.tokens.spaceXs
+
+                        function entryFor(pageId) {
+                            for (let i = 0; i < entries.count; ++i) {
+                                const entry = entries.itemAt(i);
+                                if (entry?.modelData.id === pageId)
+                                    return entry;
+                            }
+                            return null;
+                        }
 
                         Label {
-                            anchors.centerIn: parent
-                            text: menuCard.modelData.marker
-                            color: sidebar.currentIndex === menuCard.index
-                                   ? theme.card
-                                   : ((sidebar.theme && sidebar.theme.sidebarMuted) ? sidebar.theme.sidebarMuted : ((sidebar.theme && sidebar.theme.textSoft) ? sidebar.theme.textSoft : theme.textMuted))
-                            font.pixelSize: 18
+                            Layout.fillWidth: true
+                            Layout.leftMargin: sidebar.theme.tokens.spaceMd
+                            Layout.topMargin: sidebar.theme.tokens.spaceXs
+                            visible: !sidebar.compact
+                            text: group.modelData.title
+                            color: sidebar.theme.text
+                            font.pixelSize: Math.round(sidebar.theme.metrics.caption * sidebar.uiScale)
                             font.weight: Font.DemiBold
+                            wrapMode: Text.Wrap
+                        }
+
+                        Rectangle {
+                            Layout.fillWidth: true
+                            Layout.margins: sidebar.theme.tokens.spaceSm
+                            visible: sidebar.compact && group.modelData.id !== "general"
+                            implicitHeight: 1
+                            color: sidebar.theme.border
+                        }
+
+                        Repeater {
+                            id: entries
+                            model: group.modelData.pages
+
+                            NavigationItem {
+                                id: entry
+                                required property var modelData
+                                objectName: "nav-" + modelData.id
+                                Layout.fillWidth: true
+                                visible: modelData.id !== "oem" || sidebar.hasVendorPage
+                                theme: sidebar.theme
+                                uiScale: sidebar.uiScale
+                                title: modelData.id === "oem" && sidebar.vendorTitle ? sidebar.vendorTitle : modelData.title
+                                iconName: modelData.icon
+                                compact: sidebar.compact
+                                selected: sidebar.currentPageId === modelData.id
+                                onClicked: sidebar.pageRequested(modelData.id)
+                                onActiveFocusChanged: if (activeFocus) sidebar.reveal(entry)
+                            }
                         }
                     }
-
-                    Label {
-                        Layout.fillWidth: true
-                        text: menuCard.modelData.title
-                        color: (sidebar.theme && sidebar.theme.sidebarText) ? sidebar.theme.sidebarText : ((sidebar.theme && sidebar.theme.text) ? sidebar.theme.text : theme.text)
-                        font.pixelSize: 16
-                        font.weight: sidebar.currentIndex === menuCard.index ? Font.DemiBold : Font.Medium
-                    }
-
-                    Rectangle {
-                        implicitWidth: 10
-                        implicitHeight: 10
-                        radius: Style.RoTokens.radiusXs
-                        visible: sidebar.currentIndex === menuCard.index
-                        color: (sidebar.theme && sidebar.theme.sidebarAccent) ? sidebar.theme.sidebarAccent : ((sidebar.theme && sidebar.theme.accentA) ? sidebar.theme.accentA : theme.accentA)
-                    }
-                }
-
-                MouseArea {
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    cursorShape: Qt.PointingHandCursor
-                    onEntered: {
-                        if (sidebar.currentIndex !== menuCard.index)
-                            menuCard.color = (sidebar.theme && sidebar.theme.sidebarHover) ? sidebar.theme.sidebarHover : ((sidebar.theme && sidebar.theme.card) ? sidebar.theme.card : theme.card);
-                    }
-                    onExited: {
-                        if (sidebar.currentIndex !== menuCard.index)
-                            menuCard.color = "transparent";
-                    }
-                    onClicked: sidebar.currentIndex = menuCard.index
                 }
             }
         }
 
-        Item {
-            Layout.fillHeight: true
-        }
     }
 }

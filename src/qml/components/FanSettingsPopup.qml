@@ -23,7 +23,9 @@ Popup {
     property string pendingFanName: ""
     property real fanAngle: 0
     property string operationError: ""
-    readonly property bool hasHardwareControl: currentFan && currentFan.controllable === true
+    readonly property bool hasHardwareControl: currentFan?.controllable === true
+        && fanController?.serviceAvailable === true && fanController.sampleAvailable === true
+        && !fanController.safetyOverrideActive
     readonly property bool compactLayout: width < Math.round(520 * popup.uiScale)
 
     readonly property color bgColor: theme.card
@@ -522,9 +524,8 @@ Popup {
                                 Item { Layout.fillWidth: true }
                                 Label {
                                     text: {
-                                        if (!popup.currentFan) return qsTr("--");
-                                        if (popup.currentFan.rpm > 0) return popup.currentFan.rpm + " RPM";
-                                        return qsTr("0 RPM");
+                                        return popup.fanController?.sampleAvailable === true && Number.isFinite(popup.currentFan?.rpm)
+                                            ? popup.currentFan.rpm + " RPM" : qsTr("No sample");
                                     }
                                     color: popup.textColor
                                     font.pixelSize: Math.round(18 * popup.uiScale)
@@ -533,12 +534,9 @@ Popup {
                             }
 
                             Label {
-                                text: (popup.currentFan && (popup.currentFan.isZeroRpm || popup.currentFan.rpm === 0))
-                                      ? qsTr("Silent Zero-RPM Active")
-                                      : qsTr("Active Airflow Cooling")
-                                color: (popup.currentFan && (popup.currentFan.isZeroRpm || popup.currentFan.rpm === 0))
-                                       ? (theme.success)
-                                       : popup.softTextColor
+                                visible: popup.fanController?.sampleAvailable === true && Number.isFinite(popup.currentFan?.rpm)
+                                text: popup.currentFan?.rpm === 0 ? qsTr("Fan stopped") : qsTr("Active Airflow Cooling")
+                                color: popup.softTextColor
                                 font.pixelSize: Math.round(11 * popup.uiScale)
                                 font.weight: Font.Medium
                             }
@@ -1194,7 +1192,7 @@ Popup {
                             Label {
                                 text: {
                                     if (popup.activeMode === "silent")
-                                        return qsTr("Acoustic priority: Fans remain in Zero-dB silent state under 45°C, ramping gently to 50% at 68°C and 100% at 85°C.");
+                                        return qsTr("Acoustic priority requests lower fan duty. The achievable speed depends on hardware and thermal limits.");
                                     if (popup.activeMode === "performance")
                                         return qsTr("Aggressive cooling: 45% minimum speed floor, ramping rapidly to 80% at 65°C and 100% at 82°C for heavy compute/gaming.");
                                     if (popup.activeMode === "balanced")
@@ -1319,7 +1317,8 @@ Popup {
                 implicitHeight: Math.round(36 * popup.uiScale)
                 Layout.fillWidth: popup.compactLayout
                 hoverEnabled: true
-                enabled: popup.fanController && popup.fanController.controlSupported
+                enabled: popup.hasHardwareControl && popup.fanController.controlSupported
+                         && !popup.fanController.requestInFlight
 
                 background: Rectangle {
                     radius: Style.RoTokens.radiusSm

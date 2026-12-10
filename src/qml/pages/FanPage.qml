@@ -3,9 +3,11 @@ import "../style" as Style
 import QtQuick.Controls
 import QtQuick.Layouts
 import "../components" as Components
+import "../style/StatusText.js" as Status
 
 Item {
     id: page
+    objectName: "coolingPage"
     Style.Theme { id: fallbackTheme; darkMode: page.darkMode }
     required property var systemInfo
     required property var cpuMonitor
@@ -16,6 +18,13 @@ Item {
     property bool darkMode: false
     property bool showAdvancedInfo: true
     property real uiScale: 1.0
+    property bool windowVisible: true
+    property var history: null
+    readonly property bool presenting: visible && windowVisible
+    readonly property bool policyVerified: fanController?.serviceAvailable === true
+        && fanController.sampleAvailable === true && !!fanController.appliedMode
+    readonly property bool canChangePolicy: policyVerified && fanController.controlSupported
+        && !fanController.requestInFlight && !fanController.safetyOverrideActive
     property bool refreshAnimating: false
     property var fanSpeedHistory: []
     property var fanRpmHistory: []
@@ -25,7 +34,7 @@ Item {
     // not user-configurable.
     readonly property bool reorderMode: false
     property int draggingFanIndex: -1
-    readonly property bool hasDetectedFans: orderedFans.length > 0
+    readonly property bool hasDetectedFans: orderedFans.length > 0 || (fanController?.systemFans?.length ?? 0) > 0
     readonly property bool hasControllableFan: {
         for (var i = 0; i < orderedFans.length; ++i) {
             if (orderedFans[i].controllable)
@@ -34,7 +43,7 @@ Item {
         return false;
     }
     readonly property bool supportsBatteryFanSync: hasControllableFan
-                                                   && (systemInfo.onBattery || systemInfo.deviceType === "Laptop")
+                                                   && (systemInfo?.onBattery || systemInfo?.deviceType === "Laptop")
 
     readonly property color bgColor: theme.card
     readonly property color cardColor: theme.cardStrong
@@ -48,58 +57,6 @@ Item {
     readonly property color warningText: theme.warning
     readonly property color successBg: theme.successBg
     readonly property color successText: theme.success
-
-    component TelemetrySparkline: Canvas {
-        id: sparkline
-        property var values: []
-        property color lineColor: page.accentColor
-        property color fillColor: Qt.rgba(lineColor.r, lineColor.g, lineColor.b, 0.15)
-        property real maxValue: 100.0
-
-        renderTarget: Canvas.Image
-        renderStrategy: Canvas.Immediate
-        visible: page.visible
-
-        onValuesChanged: if (page.visible) Qt.callLater(requestPaint)
-        onWidthChanged: if (page.visible) Qt.callLater(requestPaint)
-        onHeightChanged: if (page.visible) Qt.callLater(requestPaint)
-
-        onPaint: {
-            var ctx = getContext("2d");
-            ctx.reset();
-            var w = width;
-            var h = height;
-            if (w <= 0 || h <= 0 || !values || values.length < 2)
-                return;
-
-            ctx.clearRect(0, 0, w, h);
-
-            var len = values.length;
-            var step = w / (len - 1);
-
-            ctx.beginPath();
-            for (var i = 0; i < len; ++i) {
-                var val = Math.max(0, Math.min(maxValue, values[i]));
-                var x = i * step;
-                var y = h - (val / maxValue) * (h - 4) - 2;
-                if (i === 0) {
-                    ctx.moveTo(x, y);
-                } else {
-                    ctx.lineTo(x, y);
-                }
-            }
-
-            ctx.strokeStyle = lineColor;
-            ctx.lineWidth = 1.8;
-            ctx.stroke();
-
-            ctx.lineTo(w, h);
-            ctx.lineTo(0, h);
-            ctx.closePath();
-            ctx.fillStyle = fillColor;
-            ctx.fill();
-        }
-    }
 
     function syncOrderedFans() {
         if (!page.fanController)
@@ -126,18 +83,18 @@ Item {
         page.syncOrderedFans();
     }
 
-    onVisibleChanged: {
-        if (visible) {
+    onPresentingChanged: {
+        if (presenting) {
             syncOrderedFans();
             pushFanHistory();
         }
     }
 
     function pushFanHistory() {
-        if (!page.visible)
+        if (!page.presenting)
             return;
-        var spd = page.fanController ? page.fanController.currentFanSpeedPercent : 0;
-        var rpm = page.fanController ? page.fanController.currentRpm : 0;
+        const spd = page.policyVerified ? page.fanController.currentFanSpeedPercent : NaN;
+        const rpm = page.policyVerified ? page.fanController.currentRpm : NaN;
 
         var spdArr = page.fanSpeedHistory.slice();
         spdArr.push(spd);
@@ -154,7 +111,7 @@ Item {
             var fans = page.fanController.systemFans;
             for (var i = 0; i < fans.length; ++i) {
                 var fId = fans[i].id;
-                var fSpd = fans[i].speedPercent !== undefined ? fans[i].speedPercent : spd;
+                var fSpd = fans[i].speedAvailable === true ? (fans[i].speedPercent ?? NaN) : NaN;
                 var fArr = map[fId] ? map[fId].slice() : [];
                 fArr.push(fSpd);
                 if (fArr.length > 30) fArr.shift();
@@ -166,19 +123,13 @@ Item {
 
     Connections {
         target: page.fanController
-        enabled: page.visible
+        enabled: page.presenting
         function onSystemFansChanged() {
             if (page.visible) {
                 page.syncOrderedFans();
-                page.pushFanHistory();
             }
         }
-        function onCurrentFanSpeedPercentChanged() {
-            if (page.visible) page.pushFanHistory();
-        }
-        function onCurrentRpmChanged() {
-            if (page.visible) page.pushFanHistory();
-        }
+
     }
 
     function modeTitle(mode) {
@@ -243,6 +194,70 @@ Item {
             width: pageScroll.availableWidth
             spacing: Math.round(Style.RoTokens.spaceMd * page.uiScale)
 
+            Components.PageHeader {
+                Layout.fillWidth: true
+                theme: page.theme
+                uiScale: page.uiScale
+                title: qsTr("Cooling and Thermals")
+            }
+
+            Components.SurfaceCard {
+                Layout.fillWidth: true
+                theme: page.theme
+                uiScale: page.uiScale
+                title: qsTr("Thermal monitoring")
+
+                Components.InfoRow {
+                    Layout.fillWidth: true
+                    theme: page.theme
+                    label: qsTr("CPU temperature")
+                    value: page.cpuMonitor?.metrics?.temperatureMeta?.valid
+                        ? qsTr("%1 °C").arg(page.cpuMonitor.metrics.temperatureC) : qsTr("No valid temperature sample")
+                }
+                Components.InfoRow {
+                    Layout.fillWidth: true
+                    theme: page.theme
+                    label: qsTr("GPU temperature")
+                    value: page.gpuMonitor?.metrics?.meta?.valid && Number.isFinite(page.gpuMonitor.metrics.temperatureC)
+                        ? qsTr("%1 °C").arg(page.gpuMonitor.metrics.temperatureC) : qsTr("No valid temperature sample")
+                }
+                Components.InfoRow {
+                    Layout.fillWidth: true
+                    theme: page.theme
+                    label: qsTr("Fan control target")
+                    value: page.policyVerified && page.fanController.controlSupported
+                        ? page.fanController.primaryDeviceId : qsTr("No verified control target")
+                }
+                Components.EmptyState {
+                    Layout.fillWidth: true
+                    theme: page.theme
+                    visible: !page.fanController?.serviceAvailable || !page.fanController.sampleAvailable || !page.hasDetectedFans
+                    text: !page.fanController?.serviceAvailable ? qsTr("The ro-Control system service is unavailable.")
+                        : !page.fanController.sampleAvailable ? qsTr("Waiting for a valid fan controller sample.")
+                        : qsTr("No supported fan channels were detected.")
+                }
+                Components.DisclosureButton {
+                    id: thermalHistory
+                    theme: page.theme
+                    caption: qsTr("Thermal history")
+                    visible: !!page.history
+                }
+                Components.TelemetryChart {
+                    Layout.fillWidth: true
+                    visible: thermalHistory.visible && thermalHistory.checked
+                    theme: page.theme
+                    uiScale: page.uiScale
+                    title: qsTr("Temperature history")
+                    plotHeight: 140
+                    buffer: page.history
+                    active: visible && page.presenting
+                    ceiling: 120
+                    unit: "°C"
+                    series: [{key: "cpuTemp", label: qsTr("CPU"), tint: page.theme.cpu},
+                             {key: "gpuTemp", label: qsTr("GPU"), tint: page.theme.gpu}]
+                }
+            }
+
             // Section 1: Detected System Fans Grid
             Rectangle {
                 Layout.fillWidth: true
@@ -264,7 +279,7 @@ Item {
 
                         Label {
                             Layout.fillWidth: true
-                            text: qsTr("Cooling Channels (%1)").arg(page.fanController ? page.fanController.systemFanCount : 0)
+                            text: page.hasDetectedFans ? qsTr("Cooling Channels (%1)").arg(page.orderedFans.length) : qsTr("Cooling Channels")
                             color: page.textColor
                             font.pixelSize: Math.round(15 * page.uiScale)
                             font.weight: Font.DemiBold
@@ -429,6 +444,7 @@ Item {
 
                                         Label {
                                             text: fanCard.modelData.name || qsTr("Fan Device")
+                                            textFormat: Text.PlainText
                                             color: page.textColor
                                             font.pixelSize: Math.round(14 * page.uiScale)
                                             font.weight: Font.DemiBold
@@ -481,8 +497,8 @@ Item {
                                             }
 
                                             Label {
-                                                text: fanCard.modelData && fanCard.modelData.speedPercent !== undefined
-                                                      ? (fanCard.modelData.speedPercent + "%")
+                                                text: fanCard.modelData.speedAvailable === true && Number.isFinite(fanCard.modelData.speedPercent)
+                                                      ? Status.percent(fanCard.modelData.speedPercent, 0)
                                                       : qsTr("--")
                                                 color: page.textColor
                                                 font.pixelSize: Math.round(18 * page.uiScale)
@@ -512,11 +528,10 @@ Item {
 
                                             Label {
                                                 text: {
-                                                    if (!fanCard.modelData)
-                                                        return qsTr("--");
-                                                    if (fanCard.modelData.rpm > 0)
-                                                        return fanCard.modelData.rpm + " RPM";
-                                                    return qsTr("0 RPM");
+                                                    const rpm = fanCard.modelData.rpm;
+                                                    return Number.isFinite(rpm) && rpm >= 0
+                                                        ? qsTr("%1 RPM").arg(rpm.toLocaleString(Qt.locale(), "f", 0))
+                                                        : qsTr("Unavailable");
                                                 }
                                                 color: page.textColor
                                                 font.pixelSize: Math.round(18 * page.uiScale)
@@ -556,12 +571,15 @@ Item {
                                     }
 
                                     // Real-time sparkline telemetry (per-fan live stream)
-                                    TelemetrySparkline {
+                                    Components.TelemetrySparkline {
+                            theme: page.theme
+                                        active: page.visible
+                                        visible: page.visible
                                         Layout.fillWidth: true
                                         Layout.preferredHeight: Math.round(28 * page.uiScale)
                                         values: (page.perFanHistories && fanCard.modelData && page.perFanHistories[fanCard.modelData.id])
                                                 ? page.perFanHistories[fanCard.modelData.id]
-                                                : page.fanSpeedHistory
+                                                : []
                                         lineColor: (page.fanController && page.fanController.selectedFanIndex === fanCard.index)
                                                    ? page.accentColor
                                                    : (theme.accentA)
@@ -736,9 +754,9 @@ Item {
                                         return qsTr("APPLYING...");
                                     if (page.fanController && page.fanController.safetyOverrideActive)
                                         return qsTr("THERMAL OVERRIDE (100%)");
-                                    if (page.fanController && page.fanController.controlSupported)
-                                        return qsTr("ACTIVE: %1").arg(page.fanController.appliedMode.toUpperCase());
-                                    return qsTr("MANAGED: %1").arg(page.fanController ? page.fanController.fanMode.toUpperCase() : "AUTO");
+                                    if (page.policyVerified && page.fanController.controlSupported)
+                                        return qsTr("Active profile: %1").arg(page.modeTitle(page.fanController.appliedMode));
+                                    return qsTr("Profile not verified");
                                 }
                                 color: (page.fanController && (!page.fanController.serviceAvailable || page.fanController.safetyOverrideActive))
                                        ? page.warningText
@@ -793,7 +811,7 @@ Item {
                         Repeater {
                             model: [
                                 { mode: "auto", label: qsTr("Auto"), desc: qsTr("Hardware dynamic") },
-                                { mode: "silent", label: qsTr("Silent"), desc: qsTr("Zero-dB quiet") },
+                                { mode: "silent", label: qsTr("Silent"), desc: qsTr("Acoustic priority") },
                                 { mode: "balanced", label: qsTr("Balanced"), desc: qsTr("Optimized blend") },
                                 { mode: "performance", label: qsTr("Performance"), desc: qsTr("Maximum airflow") },
                                 { mode: "manual", label: qsTr("Manual"), desc: qsTr("Locked speed") },
@@ -807,20 +825,20 @@ Item {
                                 implicitHeight: Math.round(52 * page.uiScale)
                                 hoverEnabled: true
 
-                                readonly property bool isCurrent: page.fanController && page.fanController.fanMode === modeBtn.modelData.mode
-                                enabled: page.fanController
-                                         && page.fanController.serviceAvailable
-                                         && !page.fanController.requestInFlight
-                                         && !page.fanController.safetyOverrideActive
-                                         && page.fanController.controlSupported
+                                readonly property bool isCurrent: page.policyVerified && page.fanController.controlSupported
+                                    && page.fanController.appliedMode === modeBtn.modelData.mode
+                                Accessible.name: modelData.label
+                                Accessible.selected: isCurrent
+                                enabled: page.canChangePolicy
+                                         && page.fanController.availableModes.includes(modeBtn.modelData.mode)
 
                                 background: Rectangle {
                                     radius: Style.RoTokens.radiusSm
                                     color: modeBtn.isCurrent
                                            ? (page.darkMode ? theme.cardStrong : theme.accentC)
                                            : (modeBtn.hovered ? (theme.hover) : page.bgColor)
-                                    border.width: modeBtn.isCurrent ? 2 : 1
-                                    border.color: modeBtn.isCurrent ? page.accentColor : page.borderColor
+                                    border.width: modeBtn.visualFocus || modeBtn.isCurrent ? 2 : 1
+                                    border.color: modeBtn.visualFocus || modeBtn.isCurrent ? page.accentColor : page.borderColor
 
                                 }
 
@@ -907,6 +925,7 @@ Item {
 
                                 Button {
                                     id: configureStudioBtn
+                                    enabled: page.canChangePolicy
                                     text: qsTr("Open Curve Studio & Live Tuner ↗")
                                     implicitHeight: Math.round(34 * page.uiScale)
                                     hoverEnabled: true
@@ -943,7 +962,7 @@ Item {
                                 rowSpacing: Math.round(8 * page.uiScale)
 
                                 Repeater {
-                                    model: 4
+                                    model: page.fanController?.customCurvePoints?.length ?? 0
 
                                     delegate: Rectangle {
                                         id: ptCard
@@ -952,7 +971,7 @@ Item {
                                             var pts = page.fanController ? page.fanController.customCurvePoints : [];
                                             if (pts && pts.length > ptCard.index)
                                                 return pts[ptCard.index];
-                                            return { temp: 40 + ptCard.index * 15, speed: 30 + ptCard.index * 20 };
+                                            return {temp: null, speed: null};
                                         }
 
                                         Layout.fillWidth: true
@@ -1043,7 +1062,7 @@ Item {
 
                                 Repeater {
                                     model: [
-                                        { id: "stealth", name: qsTr("Zero-dB Stealth") },
+                                        { id: "stealth", name: qsTr("Acoustic priority") },
                                         { id: "balanced", name: qsTr("Balanced") },
                                         { id: "aggressive", name: qsTr("Aggressive") },
                                         { id: "stepped", name: qsTr("Stepped") }
@@ -1051,6 +1070,7 @@ Item {
 
                                     delegate: Button {
                                         id: presetBtn
+                                        enabled: page.canChangePolicy
                                         required property var modelData
                                         text: presetBtn.modelData.name
                                         implicitHeight: Math.round(28 * page.uiScale)
@@ -1126,33 +1146,12 @@ Item {
                                     }
                                 }
 
-                                Switch {
+                                Components.ThemedSwitch {
+                                    theme: page.theme
                                     id: smoothingSwitch
+                                    enabled: page.canChangePolicy
+                                    Accessible.name: qsTr("Response Smoothing")
                                     checked: page.fanController ? page.fanController.smoothingEnabled : false
-                                    implicitWidth: Math.round(44 * page.uiScale)
-                                    implicitHeight: Math.round(24 * page.uiScale)
-
-                                    indicator: Rectangle {
-                                        implicitWidth: Math.round(44 * page.uiScale)
-                                        implicitHeight: Math.round(24 * page.uiScale)
-                                        radius: Math.round(Style.RoTokens.radiusMd * page.uiScale)
-                                        color: smoothingSwitch.checked ? page.accentColor : theme.hover
-                                        border.width: 1
-                                        border.color: smoothingSwitch.checked ? page.accentColor : page.borderColor
-
-
-                                        Rectangle {
-                                            x: smoothingSwitch.checked ? (parent.width - width - 2) : 2
-                                            y: (parent.height - height) / 2
-                                            width: Math.round(20 * page.uiScale)
-                                            height: Math.round(20 * page.uiScale)
-                                            radius: Math.round(Style.RoTokens.radiusSm * page.uiScale)
-                                            color: theme.card
-
-                                            Behavior on x { NumberAnimation { duration: Style.Motion.fastMs; easing.type: Easing.InOutQuad } }
-                                        }
-                                    }
-
                                     onToggled: {
                                         if (page.fanController)
                                             page.fanController.setSmoothingEnabled(checked);
@@ -1199,33 +1198,12 @@ Item {
                                     }
                                 }
 
-                                Switch {
+                                Components.ThemedSwitch {
+                                    theme: page.theme
                                     id: batterySyncSwitch
+                                    enabled: page.canChangePolicy
+                                    Accessible.name: qsTr("Battery Profile Sync")
                                     checked: page.fanController ? page.fanController.batteryProfileSyncEnabled : false
-                                    implicitWidth: Math.round(44 * page.uiScale)
-                                    implicitHeight: Math.round(24 * page.uiScale)
-
-                                    indicator: Rectangle {
-                                        implicitWidth: Math.round(44 * page.uiScale)
-                                        implicitHeight: Math.round(24 * page.uiScale)
-                                        radius: Math.round(Style.RoTokens.radiusMd * page.uiScale)
-                                        color: batterySyncSwitch.checked ? page.accentColor : theme.hover
-                                        border.width: 1
-                                        border.color: batterySyncSwitch.checked ? page.accentColor : page.borderColor
-
-
-                                        Rectangle {
-                                            x: batterySyncSwitch.checked ? (parent.width - width - 2) : 2
-                                            y: (parent.height - height) / 2
-                                            width: Math.round(20 * page.uiScale)
-                                            height: Math.round(20 * page.uiScale)
-                                            radius: Math.round(Style.RoTokens.radiusSm * page.uiScale)
-                                            color: theme.card
-
-                                            Behavior on x { NumberAnimation { duration: Style.Motion.fastMs; easing.type: Easing.InOutQuad } }
-                                        }
-                                    }
-
                                     onToggled: {
                                         if (page.fanController)
                                             page.fanController.batteryProfileSyncEnabled = checked;
@@ -1272,7 +1250,7 @@ Item {
         id: historySampler
         interval: 400
         repeat: true
-        running: true
+        running: page.presenting && page.hasDetectedFans
         onTriggered: page.pushFanHistory()
     }
 }

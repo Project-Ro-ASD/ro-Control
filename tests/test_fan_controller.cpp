@@ -5,6 +5,7 @@
 #include <QTextStream>
 
 #include "fan/fancontroller.h"
+#include "system/controlclient.h"
 
 class TestFanController : public QObject {
   Q_OBJECT
@@ -34,6 +35,16 @@ private slots:
     QVERIFY(fan.customCurvePoints().size() >= 4);
     QVERIFY(!fan.safetyOverrideActive());
     QCOMPARE(fan.thermalThresholdC(), 85);
+  }
+
+  void testClientProxySkipsLocalStartup() {
+    qputenv("RO_CONTROL_MOCK_FAN_CAPABILITY", "controllable");
+    RoControl::ControlClient client(nullptr, false, true);
+    FanController fan(nullptr, &client);
+    QVERIFY(fan.isClientProxy());
+    QVERIFY(!fan.running());
+    QVERIFY(!fan.hardwareSetupComplete());
+    QVERIFY(!fan.controlSupported());
   }
 
   void testModeTransitions() {
@@ -151,6 +162,7 @@ private slots:
   }
 
   void testDirectionalHysteresisAndAntiHunting() {
+    qputenv("RO_CONTROL_MOCK_FAN_CAPABILITY", "controllable");
     FanController fan;
     fan.stop();
     fan.setSmoothingEnabled(false);
@@ -400,7 +412,7 @@ private slots:
     const QString argsLogPath = tempDir.filePath(QStringLiteral("args.log"));
     QFile script(scriptPath);
     QVERIFY(script.open(QIODevice::WriteOnly | QIODevice::Text));
-    script.write("#!/bin/sh\nprintf '%s\\n' \"$@\" > "
+    script.write("#!/bin/sh\nprintf '%s\\n' \"$@\" >> "
                  "\"$RO_CONTROL_NVIDIA_SETTINGS_ARGS_LOG\"\necho 0\nexit 0\n");
     script.close();
     QVERIFY(QFile::setPermissions(scriptPath, QFileDevice::ReadOwner |
@@ -476,6 +488,7 @@ private slots:
     qputenv("RO_CONTROL_COMMAND_NVIDIA_SETTINGS", scriptPath.toUtf8());
     FanController fan;
     fan.stop();
+    fan.updateTemperature(54);
     fan.setFanMode(QStringLiteral("balanced"));
 
     QVERIFY(fan.setFanDisplayName(QStringLiteral("gpu_0"),

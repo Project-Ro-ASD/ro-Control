@@ -83,8 +83,13 @@ QString presetForSystemProfile(const QString &profile) {
 
 } // namespace
 
-PowerController::PowerController(QObject *parent)
+PowerController::PowerController(QObject *parent,
+                                 RoControl::ControlClient *client)
     : QObject(parent), m_timer(this) {
+  if (client) {
+    attachControlClient(client);
+    return;
+  }
   loadSettings();
   detectCapabilities();
 
@@ -100,7 +105,8 @@ PowerController::PowerController(QObject *parent)
 
 PowerController::~PowerController() {
   m_timer.stop();
-  saveSettings();
+  if (!m_controlClient)
+    saveSettings();
 }
 
 bool PowerController::supported() const { return m_supported; }
@@ -188,6 +194,8 @@ void PowerController::attachControlClient(RoControl::ControlClient *client) {
 
   connect(m_controlClient, &RoControl::ControlClient::serviceAvailableChanged,
           this, [this](bool available) {
+            if (!available)
+              setVerifiedControlTarget({});
             if (m_serviceAvailable != available) {
               m_serviceAvailable = available;
               emit serviceAvailableChanged();
@@ -236,9 +244,25 @@ QJsonObject PowerController::toStateJson() const {
   return obj;
 }
 
+void PowerController::setVerifiedControlTarget(const QString &target) {
+  if (m_verifiedControlTarget != target) {
+    m_verifiedControlTarget = target;
+    emit verifiedControlTargetChanged();
+  }
+}
+
 void PowerController::applyRemoteState(const QJsonObject &state) {
   if (state.isEmpty()) {
     return;
+  }
+
+  if (state.contains(QStringLiteral("controlSupported"))) {
+    const auto target = state.value(QStringLiteral("deviceId")).toString();
+    setVerifiedControlTarget(
+        m_serviceAvailable && target == m_primaryDeviceId &&
+                state.value(QStringLiteral("controlSupported")).toBool()
+            ? target
+            : QString{});
   }
 
   const bool nextSupported =
@@ -365,31 +389,48 @@ void PowerController::loadSettings() {
   settings.endGroup();
 }
 
-void PowerController::saveSettings() {
-  if (m_controlClient) {
-    return;
+void PowerController::setDeferredSettingsPersistence(bool defer) {
+  m_deferSettingsPersistence = defer;
+}
+
+QMap<QString, QVariantMap> PowerController::capturePolicySnapshot() const {
+  QMap<QString, QVariantMap> groups;
+  QVariantMap power;
+  power.insert(QString::fromLatin1(kKeyPreset), m_powerPreset);
+  power.insert(QString::fromLatin1(kKeyPersistenceMode),
+               m_persistenceModeEnabled);
+  power.insert(QString::fromLatin1(kKeyLastTargetWatts), m_powerLimitW);
+  power.insert(QStringLiteral("CoreClockOffset"), m_coreClockOffsetMHz);
+  power.insert(QStringLiteral("MemoryClockOffset"), m_memoryClockOffsetMHz);
+  groups.insert(QString::fromLatin1(kSettingsGroup), power);
+  return groups;
+}
+
+bool PowerController::saveSettings() {
+  if (m_controlClient || m_deferSettingsPersistence) {
+    return true;
   }
-  auto settingsPtr = openPowerPolicySettings();
-  QSettings &settings = *settingsPtr;
-  settings.beginGroup(QString::fromLatin1(kSettingsGroup));
-  settings.setValue(QString::fromLatin1(kKeyPreset), m_powerPreset);
-  settings.setValue(QString::fromLatin1(kKeyPersistenceMode),
-                    m_persistenceModeEnabled);
-  settings.setValue(QString::fromLatin1(kKeyLastTargetWatts), m_powerLimitW);
-  settings.setValue(QStringLiteral("CoreClockOffset"), m_coreClockOffsetMHz);
-  settings.setValue(QStringLiteral("MemoryClockOffset"),
-                    m_memoryClockOffsetMHz);
-  settings.endGroup();
+  const QString policyFile =
+      qEnvironmentVariable("RO_CONTROL_POLICY_FILE").trimmed();
+  QString err;
+  m_lastPersistenceOk = RoControl::PolicyStore::writeGroupsAtomically(
+      policyFile, capturePolicySnapshot(), &err);
+  if (!m_lastPersistenceOk && !err.isEmpty()) {
+    setStatusMessage(err);
+  }
+  return m_lastPersistenceOk;
 }
 
 void PowerController::detectCapabilities() {
   querySystemPowerProfile();
-  NvidiaDetector detector;
-  detector.refresh();
 
-  const bool hasNvidiaGpu = detector.gpuFound();
   const bool hasNvidiaSmi =
       CapabilityProbe::isToolAvailable(QStringLiteral("nvidia-smi"));
+  bool hasNvidiaGpu = false;
+  if (hasNvidiaSmi) {
+    NvidiaDetector detector;
+    hasNvidiaGpu = detector.hasNvidiaGpu();
+  }
 
   const bool nextSupported = hasNvidiaGpu && hasNvidiaSmi;
   if (m_supported != nextSupported) {
@@ -497,9 +538,13 @@ void PowerController::updatePowerDraw(double watts) {
 void PowerController::refresh() {
   if (m_controlClient) {
     setRequestInFlight(true);
-    const auto res = m_controlClient->getPowerStatus(m_primaryDeviceId);
-    setRequestInFlight(false);
-    applyRemoteResult(res);
+    m_controlClient->getPowerStatusAsync(
+        m_primaryDeviceId, this, [this](const RoControl::ControlResult &res) {
+          setRequestInFlight(false);
+          applyRemoteResult(res);
+          if (!res.isOk())
+            setVerifiedControlTarget({});
+        });
     return;
   }
   detectCapabilities();
@@ -623,8 +668,8 @@ bool PowerController::applySystemPowerProfile(const QString &preset) {
                                     ? QStringLiteral("throughput-performance")
                                     : QStringLiteral("balanced");
     PolkitHelper polkit;
-    const auto result = polkit.runPrivileged(
-        QStringLiteral("tuned-adm"), {QStringLiteral("profile"), tunedTarget});
+    const auto result = polkit.runPrivilegedAction(
+        QStringLiteral("power-set-tuned-profile"), {tunedTarget});
     success = result.success();
     error = result.stderr.trimmed();
   }
@@ -681,9 +726,8 @@ bool PowerController::setPowerLimit(double watts) {
                            QStringLiteral("-pl"), wattsStr});
     } else {
       PolkitHelper polkit;
-      result = polkit.runPrivileged(QStringLiteral("nvidia-smi"),
-                                    {QStringLiteral("-i"), QStringLiteral("0"),
-                                     QStringLiteral("-pl"), wattsStr});
+      result = polkit.runPrivilegedAction(QStringLiteral("gpu-set-power-limit"),
+                                          {QStringLiteral("0"), wattsStr});
     }
     success = result.success();
     errorMessage = result.stderr.trimmed();
@@ -729,9 +773,9 @@ bool PowerController::setPersistenceMode(bool enabled) {
                            QStringLiteral("-pm"), flag});
     } else {
       PolkitHelper polkit;
-      result = polkit.runPrivileged(QStringLiteral("nvidia-smi"),
-                                    {QStringLiteral("-i"), QStringLiteral("0"),
-                                     QStringLiteral("-pm"), flag});
+      result =
+          polkit.runPrivilegedAction(QStringLiteral("gpu-set-persistence-mode"),
+                                     {QStringLiteral("0"), flag});
     }
     success = result.success();
     errorMessage = result.stderr.trimmed();
@@ -856,7 +900,6 @@ bool PowerController::setClockOffsets(int coreOffsetMHz, int memoryOffsetMHz) {
   const int clampedMem =
       std::clamp(memoryOffsetMHz, minMemoryOffsetMHz(), maxMemoryOffsetMHz());
 
-  PolkitHelper polkit;
   CommandRunner runner;
   CommandRunner::RunOptions options;
   options.timeoutMs = 2000;
@@ -876,18 +919,6 @@ bool PowerController::setClockOffsets(int coreOffsetMHz, int memoryOffsetMHz) {
                         .arg(clampedMem)},
                    options);
     success = result.success();
-  }
-
-  if (!success) {
-    const auto privRes = polkit.runPrivileged(
-        QStringLiteral("nvidia-settings"),
-        {QStringLiteral("-a"),
-         QStringLiteral("[gpu:0]/GPUGraphicsClockOffset[3]=%1")
-             .arg(clampedCore),
-         QStringLiteral("-a"),
-         QStringLiteral("[gpu:0]/GPUMemoryTransferRateOffset[3]=%1")
-             .arg(clampedMem)});
-    success = privRes.success();
   }
 
   if (qEnvironmentVariableIsSet("RO_CONTROL_MOCK_POWER_CONTROL") ||

@@ -40,6 +40,8 @@ int HealthGuard::cpuCriticalThresholdC() const {
 
 bool HealthGuard::alertActive() const { return m_alertActive; }
 
+bool HealthGuard::lastAlertIsGpu() const { return m_lastAlertIsGpu; }
+
 QString HealthGuard::lastAlertTitle() const { return m_lastAlertTitle; }
 
 QString HealthGuard::lastAlertMessage() const { return m_lastAlertMessage; }
@@ -118,32 +120,25 @@ void HealthGuard::loadSettings() {
   settings.endGroup();
 }
 
-void HealthGuard::saveSettings() {
+bool HealthGuard::saveSettings() {
   const QString policyFile =
       qEnvironmentVariable("RO_CONTROL_POLICY_FILE").trimmed();
-  std::unique_ptr<QSettings> settingsPtr =
-      policyFile.isEmpty() ? std::make_unique<QSettings>()
-                           : RoControl::PolicyStore(policyFile).openSettings();
-  QSettings &settings = *settingsPtr;
-  settings.beginGroup(QString::fromLatin1(kSettingsGroup));
-  settings.setValue(QString::fromLatin1(kKeyNotifications),
-                    m_notificationsEnabled);
-  settings.setValue(QString::fromLatin1(kKeyGpuWarning),
-                    m_gpuWarningThresholdC);
-  settings.setValue(QString::fromLatin1(kKeyGpuCritical),
-                    m_gpuCriticalThresholdC);
-  settings.setValue(QString::fromLatin1(kKeyCpuWarning),
-                    m_cpuWarningThresholdC);
-  settings.setValue(QString::fromLatin1(kKeyCpuCritical),
-                    m_cpuCriticalThresholdC);
-  settings.endGroup();
+  QMap<QString, QVariantMap> groups;
+  QVariantMap hg;
+  hg.insert(QString::fromLatin1(kKeyNotifications), m_notificationsEnabled);
+  hg.insert(QString::fromLatin1(kKeyGpuWarning), m_gpuWarningThresholdC);
+  hg.insert(QString::fromLatin1(kKeyGpuCritical), m_gpuCriticalThresholdC);
+  hg.insert(QString::fromLatin1(kKeyCpuWarning), m_cpuWarningThresholdC);
+  hg.insert(QString::fromLatin1(kKeyCpuCritical), m_cpuCriticalThresholdC);
+  groups.insert(QString::fromLatin1(kSettingsGroup), hg);
+  m_lastPersistenceOk =
+      RoControl::PolicyStore::writeGroupsAtomically(policyFile, groups);
+  return m_lastPersistenceOk;
 }
 
-void HealthGuard::updateGpuTemperature(int tempC) {
-  if (tempC <= 0) {
-    return;
-  }
-  m_currentGpuTempC = tempC;
+void HealthGuard::updateGpuTemperature(int tempC, QDeadlineTimer deadline) {
+  m_gpuTemperatureDeadline = deadline;
+  m_currentGpuTempC = qMax(0, tempC);
   evaluateAlerts();
 }
 
@@ -158,10 +153,19 @@ void HealthGuard::updateCpuTemperature(int tempC) {
 void HealthGuard::evaluateAlerts() {
   const qint64 now = QDateTime::currentSecsSinceEpoch();
 
+  if (m_gpuTemperatureDeadline.hasExpired() || m_currentGpuTempC == 0) {
+    m_currentGpuTempC = 0;
+    m_lastGpuAlertTime = 0;
+    if (m_alertActive && m_lastAlertIsGpu) {
+      clearAlert();
+    }
+  }
+
   // GPU check
   if (m_currentGpuTempC >= m_gpuCriticalThresholdC) {
     if (now - m_lastGpuAlertTime > kAlertCooldownSecs) {
       m_lastGpuAlertTime = now;
+      m_lastAlertIsGpu = true;
       m_alertActive = true;
       m_lastAlertTitle = tr("GPU Critical Temperature Alert");
       m_lastAlertMessage =
@@ -180,6 +184,7 @@ void HealthGuard::evaluateAlerts() {
   } else if (m_currentGpuTempC >= m_gpuWarningThresholdC) {
     if (now - m_lastGpuAlertTime > kAlertCooldownSecs) {
       m_lastGpuAlertTime = now;
+      m_lastAlertIsGpu = true;
       m_alertActive = true;
       m_lastAlertTitle = tr("GPU High Temperature Warning");
       m_lastAlertMessage = tr("GPU temperature is %1°C (warning limit: %2°C).")
@@ -196,6 +201,7 @@ void HealthGuard::evaluateAlerts() {
   } else if (m_currentCpuTempC >= m_cpuCriticalThresholdC) {
     if (now - m_lastCpuAlertTime > kAlertCooldownSecs) {
       m_lastCpuAlertTime = now;
+      m_lastAlertIsGpu = false;
       m_alertActive = true;
       m_lastAlertTitle = tr("CPU Critical Temperature Alert");
       m_lastAlertMessage =
@@ -213,6 +219,7 @@ void HealthGuard::evaluateAlerts() {
   } else if (m_currentCpuTempC >= m_cpuWarningThresholdC) {
     if (now - m_lastCpuAlertTime > kAlertCooldownSecs) {
       m_lastCpuAlertTime = now;
+      m_lastAlertIsGpu = false;
       m_alertActive = true;
       m_lastAlertTitle = tr("CPU High Temperature Warning");
       m_lastAlertMessage = tr("CPU temperature is %1°C (warning limit: %2°C).")

@@ -102,14 +102,19 @@ bool s_extraFanChannelsProbed = false;
 
 } // namespace
 
-FanController::FanController(QObject *parent) : QObject(parent) {
+FanController::FanController(QObject *parent, RoControl::ControlClient *client)
+    : QObject(parent) {
   m_customCurve = defaultCustomCurve();
-  loadSettings();
 
   m_timer.setInterval(2000);
   m_timer.setTimerType(Qt::CoarseTimer);
   connect(&m_timer, &QTimer::timeout, this, &FanController::refresh);
 
+  if (client) {
+    attachControlClient(client);
+    return;
+  }
+  loadSettings();
   detectHardwareCapabilities();
   refresh();
   if (!m_hardwareSetupComplete) {
@@ -121,7 +126,7 @@ FanController::FanController(QObject *parent) : QObject(parent) {
 FanController::~FanController() {
   // Safe restoration: only the local hardware owner restores auto on exit;
   // GUI client proxies never write directly to hardware.
-  if (!m_controlClient && !m_lastAppliedModeWasAuto && m_controlSupported) {
+  if (!m_controlClient && m_manualWriteAttempted) {
     executeSetFanSpeed(0, true);
   }
 }
@@ -172,7 +177,11 @@ bool FanController::safetyOverrideActive() const {
   return m_safetyOverrideActive;
 }
 
-int FanController::thermalThresholdC() const { return m_thermalThresholdC; }
+int FanController::thermalThresholdC() const {
+  return m_deviceThermalLimitC > 0
+             ? std::min(m_thermalThresholdC, m_deviceThermalLimitC)
+             : m_thermalThresholdC;
+}
 
 QString FanController::statusMessage() const { return m_statusMessage; }
 
@@ -192,7 +201,30 @@ QVector<FanCurvePoint> FanController::customCurvePoints() const {
   return m_customCurve;
 }
 
-int FanController::gpuTemperatureC() const { return m_gpuTemperatureC; }
+int FanController::gpuTemperatureC() const {
+  return gpuTemperatureValid() ? m_gpuTemperatureC : 0;
+}
+
+bool FanController::gpuTemperatureValid() const {
+  return m_gpuTemperatureC > 0 && !m_gpuTemperatureDeadline.hasExpired();
+}
+
+bool FanController::matchesGpuTemperatureSource(
+    const QString &deviceId, const QString &devicePath,
+    const QString &pciAddress) const {
+  if (!m_controlGpuUuid.isEmpty()) {
+    return deviceId.compare(m_controlGpuUuid, Qt::CaseInsensitive) == 0;
+  }
+  if (m_verifiedHwmonPwmPath.isEmpty()) {
+    return false;
+  }
+  const auto hwmon = QFileInfo(m_verifiedHwmonPwmPath).absolutePath();
+  const auto device =
+      QFileInfo(hwmon + QStringLiteral("/device")).canonicalFilePath();
+  return !device.isEmpty() &&
+         (pciAddress.isEmpty() ? device == devicePath
+                               : QFileInfo(device).fileName() == pciAddress);
+}
 
 int FanController::cpuTemperatureC() const { return m_cpuTemperatureC; }
 
@@ -484,6 +516,7 @@ void FanController::applyRemoteState(const QJsonObject &state) {
 
   const int nextGpuTemp =
       state.value(QStringLiteral("gpuTemperatureC")).toInt(m_gpuTemperatureC);
+  m_gpuTemperatureDeadline = QDeadlineTimer::Forever;
   if (m_gpuTemperatureC != nextGpuTemp) {
     m_gpuTemperatureC = nextGpuTemp;
     emit gpuTemperatureCChanged();
@@ -601,9 +634,10 @@ QJsonObject FanController::toStateJson() const {
   obj.insert(QStringLiteral("appliedSpeedPercent"), m_appliedSpeedPercent);
   obj.insert(QStringLiteral("manualFanSpeedPercent"), m_manualFanSpeedPercent);
   obj.insert(QStringLiteral("fanRpm"), m_currentRpm);
-  obj.insert(QStringLiteral("gpuTemperatureC"), m_gpuTemperatureC);
+  obj.insert(QStringLiteral("gpuTemperatureC"), gpuTemperatureC());
+  obj.insert(QStringLiteral("gpuTemperatureValid"), gpuTemperatureValid());
   obj.insert(QStringLiteral("cpuTemperatureC"), m_cpuTemperatureC);
-  obj.insert(QStringLiteral("thermalThresholdC"), m_thermalThresholdC);
+  obj.insert(QStringLiteral("thermalThresholdC"), thermalThresholdC());
   obj.insert(QStringLiteral("safetyOverrideActive"), m_safetyOverrideActive);
   obj.insert(QStringLiteral("sampleAvailable"), m_sampleAvailable);
   obj.insert(QStringLiteral("smoothingEnabled"), m_smoothingEnabled);
@@ -696,9 +730,33 @@ void FanController::setThermalThresholdC(int tempC) {
   }
 }
 
-bool FanController::applyCurrentPolicyNow() {
-  evaluateAndApplyFanSpeed(true);
-  return m_lastWriteSucceeded;
+bool FanController::applyRequestedPolicy(const QString &mode,
+                                         std::optional<int> manualSpeed) {
+  const auto previousMode = m_mode;
+  const int previousSpeed = m_manualFanSpeedPercent;
+  m_mode = stringToMode(mode);
+  m_manualFanSpeedPercent = manualSpeed.value_or(previousSpeed);
+  if (m_controlSupported || m_manualWriteAttempted) {
+    evaluateAndApplyFanSpeed(true);
+    if (!m_lastWriteSucceeded) {
+      const auto failure = statusMessage();
+      m_mode = previousMode;
+      m_manualFanSpeedPercent = previousSpeed;
+      evaluateAndApplyFanSpeed(true);
+      setStatusMessage(failure);
+      return false;
+    }
+  }
+  if (m_mode != previousMode || m_manualFanSpeedPercent != previousSpeed) {
+    saveSettings();
+    if (m_mode != previousMode) {
+      emit fanModeChanged();
+    }
+    if (m_manualFanSpeedPercent != previousSpeed) {
+      emit manualFanSpeedPercentChanged();
+    }
+  }
+  return true;
 }
 
 void FanController::setSmoothingEnabled(bool enabled) {
@@ -798,24 +856,8 @@ bool FanController::enableNvidiaCoolbits() {
     return false;
   }
 
-  const QString configScript = QStringLiteral(
-      "mkdir -p /etc/X11/xorg.conf.d && "
-      "cat << 'EOF' > /etc/X11/xorg.conf.d/99-nvidia-coolbits.conf\n"
-      "Section \"OutputClass\"\n"
-      "    Identifier \"nvidia\"\n"
-      "    MatchDriver \"nvidia-drm\"\n"
-      "    Driver \"nvidia\"\n"
-      "    Option \"Coolbits\" \"28\"\n"
-      "EndSection\n\n"
-      "Section \"Device\"\n"
-      "    Identifier \"NvidiaCard\"\n"
-      "    Driver \"nvidia\"\n"
-      "    Option \"Coolbits\" \"28\"\n"
-      "EndSection\n"
-      "EOF\n");
-
-  const auto result = polkit.runPrivileged(
-      QStringLiteral("sh"), {QStringLiteral("-c"), configScript});
+  const auto result =
+      polkit.runPrivilegedAction(QStringLiteral("nvidia-enable-coolbits"));
   if (result.success()) {
     setStatusMessage(tr("Coolbits enabled successfully! A session restart or "
                         "reboot is required to activate manual fan control."));
@@ -983,9 +1025,11 @@ void FanController::stop() {
 void FanController::refresh() {
   if (m_controlClient) {
     setRequestInFlight(true);
-    const auto res = m_controlClient->getFanStatus(m_primaryDeviceId);
-    setRequestInFlight(false);
-    applyRemoteResult(res);
+    m_controlClient->getFanStatusAsync(
+        m_primaryDeviceId, this, [this](const RoControl::ControlResult &res) {
+          setRequestInFlight(false);
+          applyRemoteResult(res);
+        });
     return;
   }
   detectHardwareCapabilities();
@@ -993,19 +1037,38 @@ void FanController::refresh() {
   evaluateAndApplyFanSpeed(false);
 }
 
-void FanController::updateTemperature(int tempC) {
+void FanController::updateTemperature(int tempC, QDeadlineTimer deadline,
+                                      int deviceLimitC,
+                                      std::optional<bool> criticalOverride) {
   if (m_controlClient) {
     return;
   }
-  if (tempC >= 0) {
-    if (tempC > 0) {
-      setSampleAvailable(true);
-    }
-    if (m_gpuTemperatureC != tempC) {
-      m_gpuTemperatureC = tempC;
-      emit gpuTemperatureCChanged();
-      evaluateAndApplyFanSpeed(false);
-    }
+  const int nextTemp = tempC > 0 && !deadline.hasExpired() ? tempC : 0;
+  const bool changed = m_gpuTemperatureC != nextTemp;
+  const int oldThreshold = thermalThresholdC();
+  const bool oldOverride = m_externalThermalOverride;
+  m_gpuTemperatureC = nextTemp;
+  m_gpuTemperatureDeadline = deadline;
+  m_deviceThermalLimitC =
+      nextTemp > 0 && deviceLimitC >= 60 && deviceLimitC <= 110 ? deviceLimitC
+                                                                : 0;
+  if (nextTemp > 0) {
+    setSampleAvailable(true);
+    m_externalThermalOverride =
+        criticalOverride.value_or(m_externalThermalOverride);
+  } else {
+    m_lastEvaluatedTempC = 0;
+  }
+  if (!nextTemp || changed || oldThreshold != thermalThresholdC() ||
+      oldOverride != m_externalThermalOverride ||
+      (m_manualWriteAttempted && !m_lastWriteSucceeded)) {
+    evaluateAndApplyFanSpeed(false);
+  }
+  if (changed) {
+    emit gpuTemperatureCChanged();
+  }
+  if (oldThreshold != thermalThresholdC()) {
+    emit thermalThresholdCChanged();
   }
 }
 
@@ -1021,16 +1084,6 @@ void FanController::updateGpuFanSpeed(int percent) {
   emit currentFanSpeedPercentChanged();
   setSupported(true);
   updateSystemFansTelemetry();
-}
-
-void FanController::updateGpuThermalLimit(int limitC) {
-  if (m_controlClient) {
-    return;
-  }
-  if (limitC >= 60 && limitC <= 110 && m_thermalThresholdC != limitC) {
-    m_thermalThresholdC = limitC;
-    emit thermalThresholdCChanged();
-  }
 }
 
 void FanController::setFanMode(const QString &mode) {
@@ -1342,71 +1395,100 @@ void FanController::loadSettings() {
   settings.endGroup();
 }
 
-void FanController::saveSettings() {
-  if (m_controlClient) {
-    return;
+void FanController::setDeferredSettingsPersistence(bool defer) {
+  m_deferSettingsPersistence = defer;
+}
+
+void FanController::setSmoothingSettings(bool enabled, int rampUp, int rampDown,
+                                         int hysteresis) {
+  const bool prevDefer = m_deferSettingsPersistence;
+  m_deferSettingsPersistence = true;
+  setSmoothingEnabled(enabled);
+  if (rampUp > 0) {
+    setRampUpRatePercent(rampUp);
   }
-  auto settingsPtr = openFanPolicySettings();
-  QSettings &settings = *settingsPtr;
-  settings.beginGroup(QStringLiteral("FanControl"));
+  if (rampDown > 0) {
+    setRampDownRatePercent(rampDown);
+  }
+  if (hysteresis >= 0) {
+    setHysteresisTempC(hysteresis);
+  }
+  m_deferSettingsPersistence = prevDefer;
+  if (!m_deferSettingsPersistence) {
+    saveSettings();
+  }
+}
 
-  settings.setValue(QStringLiteral("mode"), modeToString(m_mode));
-  settings.setValue(QStringLiteral("manualSpeed"), m_manualFanSpeedPercent);
-  settings.setValue(QStringLiteral("thermalThreshold"), m_thermalThresholdC);
-  settings.setValue(QStringLiteral("smoothingEnabled"), m_smoothingEnabled);
-  settings.setValue(QStringLiteral("hardwareSetupComplete"),
-                    m_hardwareSetupComplete);
-  settings.setValue(QStringLiteral("batteryProfileSyncEnabled"),
-                    m_batteryProfileSyncEnabled);
-  settings.setValue(QStringLiteral("rampUpRate"), m_rampUpRatePercent);
-  settings.setValue(QStringLiteral("rampDownRate"), m_rampDownRatePercent);
-  settings.setValue(QStringLiteral("hysteresisTempC"), m_hysteresisTempC);
-  settings.setValue(QStringLiteral("displayName"), m_gpuDisplayName);
-  settings.setValue(QStringLiteral("curveCount"), m_customCurve.size());
+QMap<QString, QVariantMap> FanController::capturePolicySnapshot() const {
+  QMap<QString, QVariantMap> groups;
 
+  QVariantMap gpu;
+  gpu.insert(QStringLiteral("mode"), modeToString(m_mode));
+  gpu.insert(QStringLiteral("manualSpeed"), m_manualFanSpeedPercent);
+  gpu.insert(QStringLiteral("thermalThreshold"), m_thermalThresholdC);
+  gpu.insert(QStringLiteral("smoothingEnabled"), m_smoothingEnabled);
+  gpu.insert(QStringLiteral("hardwareSetupComplete"), m_hardwareSetupComplete);
+  gpu.insert(QStringLiteral("batteryProfileSyncEnabled"),
+             m_batteryProfileSyncEnabled);
+  gpu.insert(QStringLiteral("rampUpRate"), m_rampUpRatePercent);
+  gpu.insert(QStringLiteral("rampDownRate"), m_rampDownRatePercent);
+  gpu.insert(QStringLiteral("hysteresisTempC"), m_hysteresisTempC);
+  gpu.insert(QStringLiteral("displayName"), m_gpuDisplayName);
+  gpu.insert(QStringLiteral("curveCount"), m_customCurve.size());
   for (qsizetype i = 0; i < m_customCurve.size(); ++i) {
-    settings.setValue(QStringLiteral("curveTemp_%1").arg(i),
-                      m_customCurve.at(i).temperatureC);
-    settings.setValue(QStringLiteral("curveSpeed_%1").arg(i),
-                      m_customCurve.at(i).fanSpeedPercent);
+    gpu.insert(QStringLiteral("curveTemp_%1").arg(i),
+               m_customCurve.at(i).temperatureC);
+    gpu.insert(QStringLiteral("curveSpeed_%1").arg(i),
+               m_customCurve.at(i).fanSpeedPercent);
   }
-  settings.endGroup();
+  groups.insert(QStringLiteral("FanControl"), gpu);
 
-  // CPU
-  settings.beginGroup(QStringLiteral("FanControl_cpu"));
-  settings.setValue(QStringLiteral("mode"), modeToString(m_cpuProfile.mode));
-  settings.setValue(QStringLiteral("manualSpeed"),
-                    m_cpuProfile.manualSpeedPercent);
-  settings.setValue(QStringLiteral("thermalThreshold"),
-                    m_cpuProfile.thermalThresholdC);
-  settings.setValue(QStringLiteral("displayName"), m_cpuProfile.name);
-  settings.setValue(QStringLiteral("curveCount"),
-                    m_cpuProfile.customCurve.size());
+  QVariantMap cpu;
+  cpu.insert(QStringLiteral("mode"), modeToString(m_cpuProfile.mode));
+  cpu.insert(QStringLiteral("manualSpeed"), m_cpuProfile.manualSpeedPercent);
+  cpu.insert(QStringLiteral("thermalThreshold"),
+             m_cpuProfile.thermalThresholdC);
+  cpu.insert(QStringLiteral("displayName"), m_cpuProfile.name);
+  cpu.insert(QStringLiteral("curveCount"), m_cpuProfile.customCurve.size());
   for (qsizetype i = 0; i < m_cpuProfile.customCurve.size(); ++i) {
-    settings.setValue(QStringLiteral("curveTemp_%1").arg(i),
-                      m_cpuProfile.customCurve.at(i).temperatureC);
-    settings.setValue(QStringLiteral("curveSpeed_%1").arg(i),
-                      m_cpuProfile.customCurve.at(i).fanSpeedPercent);
+    cpu.insert(QStringLiteral("curveTemp_%1").arg(i),
+               m_cpuProfile.customCurve.at(i).temperatureC);
+    cpu.insert(QStringLiteral("curveSpeed_%1").arg(i),
+               m_cpuProfile.customCurve.at(i).fanSpeedPercent);
   }
-  settings.endGroup();
+  groups.insert(QStringLiteral("FanControl_cpu"), cpu);
 
-  // SYS
-  settings.beginGroup(QStringLiteral("FanControl_sys"));
-  settings.setValue(QStringLiteral("mode"), modeToString(m_sysProfile.mode));
-  settings.setValue(QStringLiteral("manualSpeed"),
-                    m_sysProfile.manualSpeedPercent);
-  settings.setValue(QStringLiteral("thermalThreshold"),
-                    m_sysProfile.thermalThresholdC);
-  settings.setValue(QStringLiteral("displayName"), m_sysProfile.name);
-  settings.setValue(QStringLiteral("curveCount"),
-                    m_sysProfile.customCurve.size());
+  QVariantMap sys;
+  sys.insert(QStringLiteral("mode"), modeToString(m_sysProfile.mode));
+  sys.insert(QStringLiteral("manualSpeed"), m_sysProfile.manualSpeedPercent);
+  sys.insert(QStringLiteral("thermalThreshold"),
+             m_sysProfile.thermalThresholdC);
+  sys.insert(QStringLiteral("displayName"), m_sysProfile.name);
+  sys.insert(QStringLiteral("curveCount"), m_sysProfile.customCurve.size());
   for (qsizetype i = 0; i < m_sysProfile.customCurve.size(); ++i) {
-    settings.setValue(QStringLiteral("curveTemp_%1").arg(i),
-                      m_sysProfile.customCurve.at(i).temperatureC);
-    settings.setValue(QStringLiteral("curveSpeed_%1").arg(i),
-                      m_sysProfile.customCurve.at(i).fanSpeedPercent);
+    sys.insert(QStringLiteral("curveTemp_%1").arg(i),
+               m_sysProfile.customCurve.at(i).temperatureC);
+    sys.insert(QStringLiteral("curveSpeed_%1").arg(i),
+               m_sysProfile.customCurve.at(i).fanSpeedPercent);
   }
-  settings.endGroup();
+  groups.insert(QStringLiteral("FanControl_sys"), sys);
+
+  return groups;
+}
+
+bool FanController::saveSettings() {
+  if (m_controlClient || m_deferSettingsPersistence) {
+    return true;
+  }
+  const QString policyFile =
+      qEnvironmentVariable("RO_CONTROL_POLICY_FILE").trimmed();
+  QString err;
+  m_lastPersistenceOk = RoControl::PolicyStore::writeGroupsAtomically(
+      policyFile, capturePolicySnapshot(), &err);
+  if (!m_lastPersistenceOk && !err.isEmpty()) {
+    setStatusMessage(err);
+  }
+  return m_lastPersistenceOk;
 }
 
 void FanController::detectHardwareCapabilities(bool force) {
@@ -1495,6 +1577,14 @@ void FanController::detectHardwareCapabilities(bool force) {
       }
 
       if (testRes.success() && !hasPermissionError) {
+        const auto uuid =
+            runner.run(QStringLiteral("nvidia-settings"),
+                       {QStringLiteral("-q"), QStringLiteral("[gpu:0]/GPUUUID"),
+                        QStringLiteral("-t")},
+                       testOpts);
+        if (uuid.success()) {
+          m_controlGpuUuid = uuid.stdout.trimmed();
+        }
         setPrimaryDeviceId(QStringLiteral("nvidia:gpu0"));
         setSupported(true);
         setControlSupported(true);
@@ -1545,7 +1635,7 @@ void FanController::detectHardwareCapabilities(bool force) {
       detectedHwmonStableId =
           buildStableHwmonId(basePath, chipName, QStringLiteral("pwm1"));
       QFileInfo pwmInfo(pwmPath);
-      if (pwmInfo.isWritable()) {
+      if (pwmInfo.isWritable() && QFileInfo(pwmEnablePath).isWritable()) {
         pwmWritable = true;
         m_verifiedHwmonPwmPath = pwmPath;
         m_verifiedHwmonPwmEnablePath = pwmEnablePath;
@@ -1642,7 +1732,7 @@ void FanController::updateSystemFansTelemetry() {
 
   // 2. CPU Fan (Intel CPU Cooler)
   int cpuTemp = m_cpuTemperatureC;
-  int cpuRpm = 0;
+  int cpuRpm = -1;
 
   int ambientTemp = 0;
 
@@ -1819,7 +1909,7 @@ void FanController::updateSystemFansTelemetry() {
   }
 
   // 3. Chassis Airflow Fan
-  int sysRpm = 0;
+  int sysRpm = -1;
   if (!s_cachedSysFanRpmInput.isEmpty()) {
     bool ok = false;
     const int rpm = readTextFile(s_cachedSysFanRpmInput).toInt(&ok);
@@ -2124,15 +2214,17 @@ void FanController::evaluateAndApplyFanSpeed(bool force) {
   if (m_controlClient) {
     return;
   }
-  // Thermal safety watchdog model with hysteresis margin
-  if (m_externalThermalOverride || m_gpuTemperatureC >= m_thermalThresholdC) {
+  const bool temperatureValid = gpuTemperatureValid();
+  const int threshold = thermalThresholdC();
+  // A fresh measurement is required to release a latched thermal override.
+  if (m_externalThermalOverride ||
+      (temperatureValid && m_gpuTemperatureC >= threshold)) {
     if (!m_safetyOverrideActive) {
       m_safetyOverrideActive = true;
       emit safetyOverrideActiveChanged();
     }
-  } else if (!m_externalThermalOverride &&
-             m_gpuTemperatureC <=
-                 (m_thermalThresholdC - m_thermalRecoveryMarginC) &&
+  } else if (temperatureValid &&
+             m_gpuTemperatureC <= (threshold - m_thermalRecoveryMarginC) &&
              m_safetyOverrideActive) {
     m_safetyOverrideActive = false;
     emit safetyOverrideActiveChanged();
@@ -2143,10 +2235,17 @@ void FanController::evaluateAndApplyFanSpeed(bool force) {
 
   if (m_safetyOverrideActive) {
     calculatedSpeed = 100;
-    setStatusMessage(tr("Safety Override Active: GPU is hot (%1°C >= %2°C). "
-                        "Fan forced to 100%.")
-                         .arg(m_gpuTemperatureC)
-                         .arg(m_thermalThresholdC));
+    setStatusMessage(temperatureValid
+                         ? tr("GPU thermal safety override active at %1°C. Fan "
+                              "forced to 100%.")
+                               .arg(m_gpuTemperatureC)
+                         : tr("GPU temperature unavailable. Thermal safety "
+                              "override retained."));
+  } else if (!temperatureValid) {
+    isAuto = true;
+    setStatusMessage(
+        tr("GPU temperature unavailable for the fan control target. "
+           "Automatic cooling policy selected."));
   } else {
     switch (m_mode) {
     case FanMode::Auto:
@@ -2214,7 +2313,7 @@ void FanController::evaluateAndApplyFanSpeed(bool force) {
     }
   }
 
-  m_lastEvaluatedTempC = m_gpuTemperatureC;
+  m_lastEvaluatedTempC = gpuTemperatureC();
 
   if (m_targetFanSpeedPercent != calculatedSpeed) {
     m_targetFanSpeedPercent = calculatedSpeed;
@@ -2222,15 +2321,17 @@ void FanController::evaluateAndApplyFanSpeed(bool force) {
   }
 
   const bool skipHardwareWrite =
-      !force && ((isAuto && m_lastAppliedModeWasAuto) ||
-                 (!isAuto && !m_lastAppliedModeWasAuto &&
-                  calculatedSpeed == m_lastAppliedPercent));
+      !force &&
+      ((isAuto && !m_manualWriteAttempted) ||
+       (!isAuto && m_lastWriteSucceeded && !m_lastAppliedModeWasAuto &&
+        calculatedSpeed == m_lastAppliedPercent));
 
-  m_lastAppliedPercent = calculatedSpeed;
-  m_lastAppliedModeWasAuto = isAuto;
-
-  if (!skipHardwareWrite) {
-    executeSetFanSpeed(calculatedSpeed, isAuto);
+  if (!skipHardwareWrite &&
+      (m_controlSupported || (isAuto && m_manualWriteAttempted)) &&
+      !executeSetFanSpeed(calculatedSpeed, isAuto) && isAuto &&
+      !temperatureValid) {
+    setStatusMessage(tr("GPU temperature unavailable. Failed to restore "
+                        "automatic cooling; restoration will be retried."));
   }
 }
 
@@ -2291,10 +2392,19 @@ bool FanController::executeSetFanSpeed(int percent, bool isAutoMode) {
     m_lastWriteSucceeded = false;
     return false;
   }
-  if (!m_controlSupported) {
+  if (!m_controlSupported && !(isAutoMode && m_manualWriteAttempted)) {
     m_lastWriteSucceeded = false;
     emit fanSpeedApplied(percent, false);
     return false;
+  }
+
+  if (!isAutoMode) {
+    if (!m_safetyOverrideActive && !gpuTemperatureValid()) {
+      m_lastWriteSucceeded = false;
+      return false;
+    }
+    // A provider can enter manual mode before reporting a write failure.
+    m_manualWriteAttempted = true;
   }
 
   if (qEnvironmentVariable("RO_CONTROL_MOCK_FAN_WRITE_ERROR").trimmed() ==
@@ -2365,13 +2475,10 @@ bool FanController::executeSetFanSpeed(int percent, bool isAutoMode) {
       success = result.success();
     }
   } else if (!m_verifiedHwmonPwmPath.isEmpty()) {
-    bool enableOk = true;
-    if (!m_verifiedHwmonPwmEnablePath.isEmpty() &&
-        QFile::exists(m_verifiedHwmonPwmEnablePath)) {
-      enableOk =
-          writeTextFile(m_verifiedHwmonPwmEnablePath,
-                        isAutoMode ? QStringLiteral("2") : QStringLiteral("1"));
-    }
+    const bool enableOk =
+        QFile::exists(m_verifiedHwmonPwmEnablePath) &&
+        writeTextFile(m_verifiedHwmonPwmEnablePath,
+                      isAutoMode ? QStringLiteral("2") : QStringLiteral("1"));
     if (!enableOk) {
       success = false;
     } else if (!isAutoMode && QFile::exists(m_verifiedHwmonPwmPath)) {
@@ -2386,6 +2493,7 @@ bool FanController::executeSetFanSpeed(int percent, bool isAutoMode) {
 
   m_lastWriteSucceeded = success;
   if (success) {
+    m_manualWriteAttempted = !isAutoMode;
     m_lastAppliedPercent = percent;
     m_lastAppliedModeWasAuto = isAutoMode;
     QString readBackMode =
@@ -2604,7 +2712,8 @@ bool FanController::testFanSpeedForFan(const QString &fanId, int percent) {
   if (m_controlClient) {
     return setManualSpeedForFan(fanId, percent);
   }
-  if (!isPrimaryControlTarget(fanId) || !m_controlSupported) {
+  if (!isPrimaryControlTarget(fanId) || !m_controlSupported ||
+      !gpuTemperatureValid() || m_safetyOverrideActive) {
     return false;
   }
   return executeSetFanSpeed(std::clamp(percent, 0, 100), false);

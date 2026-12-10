@@ -4,12 +4,13 @@ import QtQuick.Controls
 
 Button {
     id: control
-    Style.Theme { id: fallbackTheme; darkMode: false }
-
     required property var theme
     property string tone: "neutral"
+    property bool compact: false
+    property real uiScale: 1
 
-    readonly property color fillColor: tone === "primary" ? theme.accentA : theme.cardStrong
+    readonly property color fillColor: tone === "primary" ? theme.accentA : tone === "tertiary" ? "transparent"
+                                     : tone === "danger" ? theme.dangerBg : theme.cardStrong
     readonly property color borderColor: tone === "danger" ? theme.danger
                                          : tone === "warning" ? theme.warning
                                          : tone === "success" ? theme.success
@@ -20,37 +21,40 @@ Button {
                                        : tone === "warning" ? theme.warning
                                        : tone === "success" ? theme.success : theme.text
     activeFocusOnTab: true
-    opacity: enabled ? 1 : Style.RoTokens.opacityDisabled
 
-    implicitHeight: 46
-    implicitWidth: Math.max(160, contentItem.implicitWidth + leftPadding + rightPadding)
+    implicitHeight: compact ? Math.max(Math.round(theme.metrics.controlHeight * uiScale),
+                                       contentItem.implicitHeight + topPadding + bottomPadding) : 46
+    implicitWidth: Math.max(compact ? 0 : 160, contentItem.implicitWidth + leftPadding + rightPadding)
     leftPadding: Style.RoTokens.spaceLg
     rightPadding: Style.RoTokens.spaceLg
-    topPadding: Style.RoTokens.spaceMd
-    bottomPadding: Style.RoTokens.spaceMd
+    topPadding: compact ? Style.RoTokens.spaceXs : Style.RoTokens.spaceMd
+    bottomPadding: topPadding
 
     contentItem: Text {
         text: control.text
         color: control.textColor
-        font.pixelSize: 15
+        font.pixelSize: control.compact ? Math.round(control.theme.metrics.body * control.uiScale) : 15
         font.weight: Font.DemiBold
         horizontalAlignment: Text.AlignHCenter
         verticalAlignment: Text.AlignVCenter
-        elide: Text.ElideRight
+        wrapMode: Text.Wrap
+        textFormat: Text.PlainText
     }
 
     background: Rectangle {
-        radius: Style.RoTokens.radiusMd
-        color: control.down && control.tone !== "primary" ? control.theme.pressed
-                            : control.hovered && control.tone !== "primary" ? control.theme.hover
-                            : control.fillColor
+        radius: control.compact ? Style.RoTokens.radiusSm : Style.RoTokens.radiusMd
+        color: !control.enabled ? control.theme.cardStrong
+            : control.down ? control.theme.mix(control.fillColor.a ? control.fillColor : control.theme.card, control.textColor, 0.18)
+            : control.hovered ? control.theme.mix(control.fillColor.a ? control.fillColor : control.theme.card, control.textColor, 0.10)
+            : control.fillColor
         border.width: control.visualFocus ? 2 * Style.RoTokens.borderWidth : Style.RoTokens.borderWidth
-        border.color: control.visualFocus ? control.theme.accentA : control.borderColor
+        border.color: control.visualFocus ? control.theme.accentA : !control.enabled ? control.theme.border
+            : control.tone === "tertiary" ? "transparent" : control.borderColor
         Rectangle {
             objectName: "keyboardFocusRing"
             anchors.fill: parent
             anchors.margins: -Style.RoTokens.spaceXs
-            radius: Style.RoTokens.radiusMd + Style.RoTokens.spaceXs
+            radius: parent.radius + Style.RoTokens.spaceXs
             color: "transparent"
             border.width: 2 * Style.RoTokens.borderWidth
             border.color: control.theme.accentA

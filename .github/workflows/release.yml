@@ -77,6 +77,7 @@ jobs:
         run: |
           dnf install -y \
             python3 \
+            /usr/bin/flock \
             git \
             rpm-build \
             systemd-rpm-macros \
@@ -90,6 +91,7 @@ jobs:
             qt6-qtwayland-devel \
             kf6-qqc2-desktop-style \
             polkit-devel \
+            dbus-daemon \
             systemd-devel \
             desktop-file-utils \
             appstream
@@ -209,8 +211,8 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          dnf install -y python3 python3-jsonschema rpm rpmlint dnf-plugins-core
-          python3 -m unittest discover -s packaging/tests -v
+          dnf install -y python3 /usr/bin/flock python3-jsonschema rpm rpmlint dnf-plugins-core
+          python3 packaging/scripts/run-packaging-tests.py
           (cd release-assets && sha256sum -- *.rpm > SHA256SUMS)
           # ID 1 is an explicit preflight placeholder, never a release identity.
           python3 packaging/scripts/build-ro-repo-manifest.py \
@@ -246,8 +248,8 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          dnf install -y python3 rpm rpmlint
-          python3 -m unittest discover -s packaging/tests -v
+          dnf install -y python3 /usr/bin/flock rpm rpmlint
+          python3 packaging/scripts/run-packaging-tests.py
           python3 packaging/scripts/build-compatibility-report.py compatibility-assets
           (cd compatibility-assets && sha256sum --check SHA256SUMS)
           rpmlint compatibility-assets/*.rpm

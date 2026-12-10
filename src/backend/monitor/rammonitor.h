@@ -2,10 +2,13 @@
 
 #include <QObject>
 #include <QTimer>
+#include <QVariantMap>
 
 // Gercek zamanli RAM istatistikleri
 class RamMonitor : public QObject {
   Q_OBJECT
+  Q_PROPERTY(QVariantMap metrics READ metrics NOTIFY metricsChanged)
+  Q_PROPERTY(QVariantList usageHistory READ usageHistory NOTIFY metricsChanged)
   Q_PROPERTY(bool available READ available NOTIFY availableChanged)
   Q_PROPERTY(bool running READ running NOTIFY runningChanged)
   Q_PROPERTY(int totalMiB READ totalMiB NOTIFY totalMiBChanged)
@@ -24,6 +27,8 @@ class RamMonitor : public QObject {
 public:
   explicit RamMonitor(QObject *parent = nullptr);
 
+  QVariantMap metrics() const;
+  QVariantList usageHistory() const { return m_usageHistory; }
   bool available() const;
   bool running() const;
   int totalMiB() const;
@@ -43,6 +48,7 @@ public:
   void setUpdateInterval(int intervalMs);
 
 signals:
+  void metricsChanged();
   void availableChanged();
   void runningChanged();
   void totalMiBChanged();
@@ -58,6 +64,10 @@ private:
   void setAvailable(bool value);
 
   QTimer m_timer;
+  QVariantMap m_metrics;
+  QVariantMap m_zramMetrics;
+  QVariantList m_usageHistory;
+  qint64 m_capturedAt = 0;
   bool m_available = false;
   int m_totalMiB = 0;
   int m_usedMiB = 0;
@@ -68,4 +78,5 @@ private:
   int m_zramPhysicalMiB = 0;
   double m_zramCompressionRatio = 0.0;
   bool m_zswapEnabled = false;
+  bool m_zswapKnown = false;
 };

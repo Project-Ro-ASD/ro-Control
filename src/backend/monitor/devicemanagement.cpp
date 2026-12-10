@@ -20,6 +20,7 @@
 #include <QRegularExpression>
 #include <QtConcurrentRun>
 #include <algorithm>
+#include <limits>
 
 namespace {
 
@@ -300,20 +301,24 @@ PowerEndpoint powerEndpoint(QVariantMap &properties) {
   return legacy;
 }
 
-QVariantList batteries() {
-  const auto path =
+QVariantMap batterySnapshot() {
+  const QDir root(
       qEnvironmentVariable("RO_CONTROL_POWER_SUPPLY_ROOT",
-                           QStringLiteral("/sys/class/power_supply"));
+                           QStringLiteral("/sys/class/power_supply")));
+  bool available = root.exists() && root.isReadable();
   QVariantList result;
   for (const auto &device :
-       QDir(path).entryInfoList(QDir::Dirs | QDir::NoDotAndDotDot)) {
+       root.entryInfoList(QDir::Dirs | QDir::NoDotAndDotDot)) {
     const QDir directory(device.absoluteFilePath());
     const auto read = [&directory](const QString &attribute) {
       QFile file(directory.filePath(attribute));
       return file.open(QIODevice::ReadOnly) ? file.read(256).trimmed()
                                             : QByteArray{};
     };
-    if (read(QStringLiteral("type")) != "Battery" ||
+    const auto type = read(QStringLiteral("type"));
+    if (type.isEmpty())
+      available = false;
+    if (type != "Battery" || read(QStringLiteral("scope")) == "Device" ||
         read(QStringLiteral("present")) == "0")
       continue;
 
@@ -323,17 +328,39 @@ QVariantList batteries() {
          QString::fromUtf8(read(QStringLiteral("status")))},
         {QStringLiteral("model"),
          QString::fromUtf8(read(QStringLiteral("model_name")))}};
-    const auto number = [&read, &battery](const QString &attribute,
-                                          const QString &key,
-                                          qlonglong minimum = 0) {
+    const auto number = [&read,
+                         &battery](const QString &attribute, const QString &key,
+                                   qlonglong maximum =
+                                       std::numeric_limits<qlonglong>::max()) {
       bool ok = false;
       const auto value = read(attribute).toLongLong(&ok);
-      if (ok && value >= minimum)
+      if (ok && value >= 0 && value <= maximum)
         battery.insert(key, value);
     };
-    number(QStringLiteral("capacity"), QStringLiteral("percent"));
+    number(QStringLiteral("capacity"), QStringLiteral("percent"), 100);
     number(QStringLiteral("cycle_count"), QStringLiteral("cycles"));
     number(QStringLiteral("power_now"), QStringLiteral("microwatts"));
+    bool nowOk = false;
+    bool fullEnergyOk = false;
+    const auto energyNow =
+        read(QStringLiteral("energy_now")).toLongLong(&nowOk);
+    const auto fullEnergy =
+        read(QStringLiteral("energy_full")).toLongLong(&fullEnergyOk);
+    if (fullEnergyOk && fullEnergy > 0)
+      battery.insert(QStringLiteral("energyFullWh"), fullEnergy / 1e6);
+    const auto state = battery.value(QStringLiteral("status")).toString();
+    const auto draw = battery.value(QStringLiteral("microwatts")).toLongLong();
+    // Both values are measured in micro-units. A positive instantaneous rate
+    // gives an estimate only for an explicitly charging or discharging pack.
+    if (nowOk && fullEnergyOk && fullEnergy > 0 && draw > 0 && energyNow >= 0 &&
+        energyNow <= fullEnergy) {
+      if (state == QStringLiteral("Charging"))
+        battery.insert(QStringLiteral("remainingSeconds"),
+                       3600.0 * (fullEnergy - energyNow) / draw);
+      else if (state == QStringLiteral("Discharging"))
+        battery.insert(QStringLiteral("remainingSeconds"),
+                       3600.0 * energyNow / draw);
+    }
     for (const auto &prefix :
          {QStringLiteral("energy"), QStringLiteral("charge")}) {
       bool fullOk = false;
@@ -349,7 +376,7 @@ QVariantList batteries() {
     }
     result.append(battery);
   }
-  return result;
+  return {{"batteries", result}, {"batteryInventoryAvailable", available}};
 }
 
 QString sysfsValue(const QString &path) {
@@ -399,13 +426,14 @@ QVariantMap powerSnapshot(const QVariantMap &properties) {
         profiles.append(name);
     }
   }
-  return {{QStringLiteral("profiles"), profiles},
-          {QStringLiteral("activeProfile"),
-           properties.value(QStringLiteral("ActiveProfile"))},
-          {QStringLiteral("degraded"),
-           properties.value(QStringLiteral("PerformanceDegraded"))},
-          {QStringLiteral("batteries"), batteries()},
-          {QStringLiteral("sensors"), temperatureSensors()}};
+  auto snapshot = batterySnapshot();
+  snapshot.insert(QStringLiteral("profiles"), profiles);
+  snapshot.insert(QStringLiteral("activeProfile"),
+                  properties.value(QStringLiteral("ActiveProfile")));
+  snapshot.insert(QStringLiteral("degraded"),
+                  properties.value(QStringLiteral("PerformanceDegraded")));
+  snapshot.insert(QStringLiteral("sensors"), temperatureSensors());
+  return snapshot;
 }
 
 QVariantMap findRow(const QVariantMap &snapshot, const QString &key,
@@ -550,6 +578,19 @@ void DeviceManagement::storageAction(const QString &id, const QString &action) {
         message +=
             QLatin1Char(' ') +
             tr("SMART also reported historical errors or warning thresholds.");
+      QVariantMap smart{
+          {"deviceId", id},
+          {"passed", health.toBool()},
+          {"capturedAtUtcMs", QDateTime::currentMSecsSinceEpoch()}};
+      if (temperature.isDouble())
+        smart.insert("temperatureC", temperature.toInt());
+      if (wear.isDouble())
+        smart.insert("enduranceUsedPercent", wear.toInt());
+      if (mediaErrors.isDouble())
+        smart.insert("mediaErrors", mediaErrors.toInteger());
+      if (hours.isDouble())
+        smart.insert("powerOnHours", hours.toInteger());
+      inventory.insert("smart", smart);
       inventory.insert(health.toBool() ? QStringLiteral("message")
                                        : QStringLiteral("error"),
                        message);

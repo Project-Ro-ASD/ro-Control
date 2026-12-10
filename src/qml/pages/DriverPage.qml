@@ -1,5 +1,6 @@
 import QtQuick
 import "../style" as Style
+import "../style/StatusText.js" as Status
 import QtQuick.Controls
 import QtQuick.Layouts
 import "../components" as Components
@@ -10,7 +11,16 @@ Item {
     required property var nvidiaDetector
     required property var nvidiaInstaller
     required property var nvidiaUpdater
+    property var driverCenter: null
+    property var ecosystemCenter: null
     property var systemInfo: null
+
+    readonly property var universalGpus: page.driverCenter && page.driverCenter.gpus ? Array.from(page.driverCenter.gpus) : []
+    readonly property var driverNotifications: page.driverCenter && page.driverCenter.notifications ? Array.from(page.driverCenter.notifications) : []
+    readonly property var roStoreRecommendations: page.driverCenter && page.driverCenter.roStoreRecommendations ? Array.from(page.driverCenter.roStoreRecommendations) : []
+    property string roStoreActionMessage: ""
+    readonly property var roStoreBoundary: page.driverCenter && page.driverCenter.roStoreBoundary ? page.driverCenter.roStoreBoundary : ({})
+    readonly property bool universalRebootRequired: !!(page.driverCenter && page.driverCenter.anyRebootRequired)
 
     property var theme: fallbackTheme
     property bool darkMode: false
@@ -23,6 +33,7 @@ Item {
     property string operationPhase: ""
     property string operationDetail: ""
     property bool operationActive: false
+    property bool showNvidiaDetails: nvidiaHardwareAvailable || driverInstalledLocally
     property bool suppressPassiveStatus: true
     property bool activityFollowTail: true
     property bool activityExpanded: false
@@ -32,7 +43,10 @@ Item {
     property string pendingDriverStateText: ""
     property string pendingDriverStateTone: "info"
     property bool postOperationRefreshPending: false
-    readonly property bool backendBusy: page.nvidiaInstaller.busy || page.nvidiaUpdater.busy
+    readonly property var driverTransaction: page.nvidiaInstaller && page.nvidiaInstaller.transaction ? page.nvidiaInstaller.transaction : null
+    readonly property bool transactionVisible: !!(driverTransaction && driverTransaction.hasVisibleStatus)
+    readonly property bool transactionRebootRequired: !!(driverTransaction && driverTransaction.rebootRequired)
+    readonly property bool backendBusy: page.nvidiaInstaller.busy || page.nvidiaUpdater.busy || !!(driverTransaction && driverTransaction.active)
     readonly property bool operationRunning: page.operationActive || page.backendBusy
     readonly property bool remoteDriverCatalogAvailable: page.nvidiaUpdater.latestVersion.length > 0 || page.nvidiaUpdater.availableVersions.length > 0
     readonly property bool canInstallLatestRemoteDriver: page.nvidiaDetector.gpuFound && remoteDriverCatalogAvailable
@@ -381,9 +395,44 @@ Item {
         postOperationRefreshPending = true;
         page.appendLog(qsTr("System"), qsTr("Refreshing driver status shown on this page..."));
         page.nvidiaDetector.refresh();
+        if (page.driverTransaction && page.driverTransaction.reconcileWithSystem)
+            page.driverTransaction.reconcileWithSystem();
         page.suppressPassiveStatus = true;
         page.nvidiaUpdater.checkForUpdate();
         page.nvidiaInstaller.refreshProprietaryAgreement();
+    }
+
+    function triggerRecoveryOption(optionId) {
+        if (optionId === "restart") {
+            restartPopup.open();
+            return;
+        }
+        if (optionId === "rebuild_kernel_modules") {
+            page.openDriverActionInfo("rebuild");
+            return;
+        }
+        if (optionId === "deep_clean") {
+            page.openDriverActionInfo("clean");
+            return;
+        }
+        if (optionId === "retry" && page.driverTransaction) {
+            const op = page.driverTransaction.operation || "";
+            if (page.driverTransaction.partialState) {
+                page.openDriverActionInfo("rebuild");
+                return;
+            }
+            if (op === "install_proprietary") {
+                page.continueClosedSourceInstall();
+            } else if (op === "install_open_source") {
+                page.openDriverActionInfo("open");
+            } else if (op === "update_driver" || op === "switch_version") {
+                page.openDriverActionInfo("update");
+            } else if (op === "deep_clean" || op === "remove_driver") {
+                page.openDriverActionInfo("clean");
+            } else if (op === "rebuild_kernel_modules") {
+                page.openDriverActionInfo("rebuild");
+            }
+        }
     }
 
     function closedSourceDriverAlreadyCurrent() {
@@ -531,6 +580,15 @@ Item {
         }
     }
 
+    function deviceClassLabel(code) {
+        switch (code) {
+        case "integrated": return qsTr("Integrated");
+        case "discrete": return qsTr("Discrete");
+        case "virtual": return qsTr("Virtual");
+        default: return qsTr("Unknown");
+        }
+    }
+
     function driverVersionMainLabel() {
         if (page.pendingDriverStateText.length > 0)
             return page.pendingDriverStateText;
@@ -642,12 +700,618 @@ Item {
             width: pageScroll.availableWidth
             spacing: Style.RoTokens.spaceMd
 
-            Rectangle { visible: page.nvidiaDetector && page.nvidiaDetector.activeDriver.indexOf("Restart Required") !== -1; Layout.fillWidth: true; implicitHeight: 44; radius: Style.RoTokens.radiusSm; color: page.warningBg; border.width: 1; border.color: page.theme.warning
-                Label { anchors.fill: parent; anchors.margins: Style.RoTokens.spaceMd; text: qsTr("Restart required — the installed NVIDIA driver will be active after reboot."); color: page.textColor; verticalAlignment: Text.AlignVCenter; font.weight: Font.DemiBold }
+            Components.PageHeader {
+                Layout.fillWidth: true
+                theme: page.theme
+                uiScale: page.uiScale
+                title: qsTr("Drivers")
+            }
+
+            Rectangle {
+                visible: (page.nvidiaDetector && page.nvidiaDetector.activeDriver.indexOf("Restart Required") !== -1) || page.transactionRebootRequired || page.universalRebootRequired
+                Layout.fillWidth: true
+                implicitHeight: 44
+                radius: Style.RoTokens.radiusSm
+                color: page.warningBg
+                border.width: 1
+                border.color: page.theme.warning
+
+                RowLayout {
+                    anchors.fill: parent
+                    anchors.leftMargin: Style.RoTokens.spaceMd
+                    anchors.rightMargin: Style.RoTokens.spaceSm
+                    spacing: Style.RoTokens.spaceSm
+
+                    Label {
+                        Layout.fillWidth: true
+                        text: page.universalRebootRequired && page.driverCenter && page.driverCenter.rebootReason
+                              ? qsTr("Restart required — %1").arg(page.driverCenter.rebootReason)
+                              : qsTr("Restart required — the prepared NVIDIA driver will be active after reboot.")
+                        color: page.textColor
+                        verticalAlignment: Text.AlignVCenter
+                        font.weight: Font.DemiBold
+                        elide: Text.ElideRight
+                    }
+
+                    ModernMiniButton {
+                        text: qsTr("Restart Now")
+                        tone: "primary"
+                        onClicked: restartPopup.open()
+                    }
+                }
+            }
+
+            // Universal Multi-Vendor GPU Driver Inventory (NVIDIA, AMD, Intel)
+            Rectangle {
+                id: universalDriverCenterCard
+                objectName: "universalDriverCenterCard"
+                visible: page.universalGpus.length > 0
+                Layout.fillWidth: true
+                implicitHeight: universalCol.implicitHeight + Math.round(28 * page.uiScale)
+                radius: Style.RoTokens.radiusMd
+                color: page.cardColor
+                border.width: 1
+                border.color: page.borderColor
+
+                ColumnLayout {
+                    id: universalCol
+                    anchors.fill: parent
+                    anchors.margins: Math.round(14 * page.uiScale)
+                    spacing: Math.round(10 * page.uiScale)
+
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: Style.RoTokens.spaceSm
+
+                        Label {
+                            Layout.fillWidth: true
+                            text: qsTr("Universal Driver Center (%1 GPU)").arg(page.universalGpus.length)
+                            color: page.textColor
+                            font.pixelSize: Math.round(15 * page.uiScale)
+                            font.weight: Font.Bold
+                        }
+
+                        ModernMiniButton {
+                            objectName: "universalRefreshButton"
+                            text: qsTr("Refresh")
+                            enabled: !!(page.driverCenter && !page.driverCenter.busy)
+                            onClicked: if (page.driverCenter) page.driverCenter.refreshInventory(true)
+                        }
+
+                        ModernMiniButton {
+                            objectName: "universalCheckUpdatesButton"
+                            text: page.driverCenter && page.driverCenter.busy ? qsTr("Checking...") : qsTr("Check Updates")
+                            tone: "primary"
+                            enabled: !!(page.driverCenter && !page.driverCenter.busy)
+                            onClicked: if (page.driverCenter) page.driverCenter.checkForUpdates(false)
+                        }
+                    }
+
+                    Repeater {
+                        model: page.universalGpus
+                        delegate: Rectangle {
+                            required property var modelData
+                            objectName: "universalGpuCard"
+                            Layout.fillWidth: true
+                            implicitHeight: gpuCardCol.implicitHeight + Math.round(20 * page.uiScale)
+                            radius: Style.RoTokens.radiusSm
+                            color: page.bgColor
+                            border.width: 1
+                            border.color: page.borderColor
+
+                            ColumnLayout {
+                                id: gpuCardCol
+                                anchors.fill: parent
+                                anchors.margins: Math.round(10 * page.uiScale)
+                                spacing: Math.round(6 * page.uiScale)
+
+                                RowLayout {
+                                    Layout.fillWidth: true
+                                    spacing: Style.RoTokens.spaceSm
+
+                                    Label {
+                                        Layout.fillWidth: true
+                                        text: qsTr("%1 • %2 (%3)")
+                                            .arg(modelData.vendor || qsTr("Unknown"))
+                                            .arg(modelData.model || qsTr("GPU"))
+                                            .arg(page.deviceClassLabel(modelData.gpuClass))
+                                        color: page.textColor
+                                        font.pixelSize: Math.round(13 * page.uiScale)
+                                        font.weight: Font.DemiBold
+                                        wrapMode: Text.WordWrap
+                                    }
+
+                                    Label {
+                                        text: modelData.providerStatus === "ready" ? qsTr("Provider available")
+                                            : Status.integration(modelData.providerStatus)
+                                        color: modelData.providerStatus === "ready" ? theme.success
+                                             : modelData.providerStatus === "degraded" ? theme.warning
+                                             : page.softTextColor
+                                        font.pixelSize: Math.round(11 * page.uiScale)
+                                        font.weight: Font.Bold
+                                    }
+                                }
+
+                                Components.InfoRow {
+                                    Layout.fillWidth: true
+                                    theme: page.theme
+                                    label: qsTr("Current driver version")
+                                    value: modelData.driverVersion || qsTr("Unverified")
+                                }
+
+                                Components.InfoRow {
+                                    Layout.fillWidth: true
+                                    theme: page.theme
+                                    label: qsTr("Updates")
+                                    value: modelData.updateStatus === "update_available" ? qsTr("Package update available")
+                                        : modelData.updateStatus === "up_to_date" ? qsTr("Up to date") : qsTr("Unverified")
+                                }
+
+                                Components.InfoRow {
+                                    Layout.fillWidth: true
+                                    theme: page.theme
+                                    label: qsTr("Compatibility")
+                                    value: qsTr("Kernel: %1 · Distribution: %2")
+                                        .arg(Status.integration(modelData.kernelCompatibility))
+                                        .arg(Status.integration(modelData.distroCompatibility))
+                                }
+
+                                Components.DisclosureButton {
+                                    id: driverEvidence
+                                    theme: page.theme
+                                    caption: qsTr("Technical evidence")
+                                }
+
+                                Label {
+                                    Layout.fillWidth: true
+                                    wrapMode: Text.WordWrap
+                                    color: page.softTextColor
+                                    font.pixelSize: Math.round(11 * page.uiScale)
+                                    visible: driverEvidence.checked
+                                    text: qsTr("Hardware ID: %1  •  Kernel driver: %2 (%3)  •  Driver: %4  •  Stack: %5")
+                                        .arg(modelData.hardwareId || qsTr("Unavailable"))
+                                        .arg(modelData.kernelDriver || qsTr("None"))
+                                        .arg(modelData.kernelModuleLoaded ? qsTr("loaded") : qsTr("not loaded"))
+                                        .arg(modelData.driverVersion || qsTr("Unverified"))
+                                        .arg(modelData.graphicsStackVersion || qsTr("Unverified"))
+                                }
+
+                                Label {
+                                    Layout.fillWidth: true
+                                    wrapMode: Text.WordWrap
+                                    color: page.softTextColor
+                                    font.pixelSize: Math.round(11 * page.uiScale)
+                                    visible: driverEvidence.checked
+                                    text: qsTr("Firmware: %1%2  •  Compatibility: kernel %3 / distro %4  •  Updates: %5")
+                                        .arg(modelData.firmwareStatus || qsTr("unknown"))
+                                        .arg(modelData.firmwareDetails ? (" (" + modelData.firmwareDetails + ")") : "")
+                                        .arg(modelData.kernelCompatibility || qsTr("unknown"))
+                                        .arg(modelData.distroCompatibility || qsTr("unknown"))
+                                        .arg(modelData.updateStatus === "update_available" ? qsTr("Package update available")
+                                            : modelData.updateStatus === "up_to_date" ? qsTr("Up to date")
+                                            : qsTr("Unverified"))
+                                }
+
+                                Label {
+                                    visible: Array.from(modelData.missingComponents || []).length > 0
+                                    Layout.fillWidth: true
+                                    wrapMode: Text.WordWrap
+                                    color: theme.warning
+                                    font.pixelSize: Math.round(11 * page.uiScale)
+                                    font.weight: Font.Medium
+                                    text: qsTr("Missing components: %1")
+                                        .arg(Array.from(modelData.missingComponents || []).join(", "))
+                                }
+
+                                Label {
+                                    visible: driverEvidence.checked && Array.from(modelData.compatibilityReasons || []).length > 0
+                                    Layout.fillWidth: true
+                                    wrapMode: Text.WordWrap
+                                    color: page.softTextColor
+                                    font.pixelSize: Math.round(11 * page.uiScale)
+                                    text: qsTr("Compatibility notes: %1")
+                                        .arg(Array.from(modelData.compatibilityReasons || []).join(" "))
+                                }
+
+                                Label {
+                                    visible: driverEvidence.checked && Array.from(modelData.notes || []).length > 0
+                                    Layout.fillWidth: true
+                                    wrapMode: Text.WordWrap
+                                    color: page.softTextColor
+                                    font.pixelSize: Math.round(11 * page.uiScale)
+                                    text: Array.from(modelData.notes || []).join(" ")
+                                }
+
+                                Flow {
+                                    Layout.fillWidth: true
+                                    spacing: Style.RoTokens.spaceXs
+
+                                    Repeater {
+                                        model: Array.from(modelData.supportedActions || [])
+                                        delegate: Rectangle {
+                                            required property var modelData
+                                            implicitHeight: actionRow.implicitHeight + 8
+                                            implicitWidth: Math.min(gpuCardCol.width, actionRow.implicitWidth + 14)
+                                            radius: Style.RoTokens.radiusXs
+                                            color: modelData.supported ? page.infoBg : page.cardColor
+                                            border.width: 1
+                                            border.color: modelData.supported ? page.accentColor : page.borderColor
+                                            opacity: modelData.supported ? 1.0 : 0.72
+
+                                            RowLayout {
+                                                id: actionRow
+                                                anchors.centerIn: parent
+                                                spacing: 4
+
+                                                Label {
+                                                    readonly property string actionName: modelData.id === "drivers.check_updates"
+                                                        ? qsTr("Check package updates") : modelData.label
+                                                    text: modelData.supported
+                                                          ? actionName
+                                                          : qsTr("%1 (Unsupported: %2)")
+                                                                .arg(actionName)
+                                                                .arg(modelData.unsupportedReason || qsTr("Not available"))
+                                                    color: modelData.supported ? page.textColor : page.softTextColor
+                                                    font.pixelSize: Math.round(10 * page.uiScale)
+                                                    font.weight: modelData.supported ? Font.DemiBold : Font.Normal
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Driver Updates & RO Store Readiness Card
+            Rectangle {
+                id: driverUpdatesAndRoStoreCard
+                objectName: "driverUpdatesAndRoStoreCard"
+                visible: !!page.driverCenter && (page.driverNotifications.length > 0 || page.roStoreRecommendations.length > 0 || !!page.roStoreBoundary.reason || (page.driverCenter.updateCheckState && page.driverCenter.updateCheckState !== "idle"))
+                Layout.fillWidth: true
+                implicitHeight: updatesCol.implicitHeight + Math.round(24 * page.uiScale)
+                radius: Style.RoTokens.radiusMd
+                color: page.cardColor
+                border.width: 1
+                border.color: page.borderColor
+
+                ColumnLayout {
+                    id: updatesCol
+                    anchors.fill: parent
+                    anchors.margins: Math.round(14 * page.uiScale)
+                    spacing: Math.round(8 * page.uiScale)
+
+                    RowLayout {
+                        Layout.fillWidth: true
+                        Label {
+                            Layout.fillWidth: true
+                            text: qsTr("Driver Updates & Package Guidance")
+                            color: page.textColor
+                            font.pixelSize: Math.round(14 * page.uiScale)
+                            font.weight: Font.Bold
+                        }
+                        Label {
+                            visible: !!(page.driverCenter && page.driverCenter.lastUpdateCheckDisplay)
+                            text: qsTr("Checked: %1 (%2)")
+                                .arg(page.driverCenter ? page.driverCenter.lastUpdateCheckDisplay : "")
+                                .arg(page.driverCenter ? page.driverCenter.updateCheckSource : "")
+                            color: page.softTextColor
+                            font.pixelSize: Math.round(11 * page.uiScale)
+                        }
+                    }
+
+                    Label {
+                        visible: !!(page.driverCenter && page.driverCenter.updateCheckError)
+                        Layout.fillWidth: true
+                        wrapMode: Text.WordWrap
+                        color: theme.warning
+                        font.pixelSize: Math.round(11 * page.uiScale)
+                        text: page.driverCenter ? page.driverCenter.updateCheckError : ""
+                    }
+
+                    Repeater {
+                        model: page.driverNotifications
+                        delegate: Label {
+                            required property var modelData
+                            Layout.fillWidth: true
+                            wrapMode: Text.WordWrap
+                            color: modelData.status === "missing_package" ? theme.warning : page.textColor
+                            font.pixelSize: Math.round(12 * page.uiScale)
+                            text: qsTr("• %1 — %2").arg(modelData.summary || "").arg(modelData.guidance || "")
+                        }
+                    }
+
+                    Repeater {
+                        model: page.roStoreRecommendations.filter(rec => {
+                            return page.roStoreRecommendations.findIndex(item => item.packageId === rec.packageId)
+                                === page.roStoreRecommendations.indexOf(rec);
+                        })
+                        delegate: RowLayout {
+                            required property var modelData
+                            Layout.fillWidth: true
+
+                            Label {
+                                Layout.fillWidth: true
+                                wrapMode: Text.WordWrap
+                                color: page.textColor
+                                textFormat: Text.PlainText
+                                text: qsTr("%1 · %2 · %3")
+                                    .arg(modelData.packageId || qsTr("Unknown package"))
+                                    .arg(modelData.packageSource || qsTr("Unknown source"))
+                                    .arg(modelData.canOpenPackage ? qsTr("Repository match") : qsTr("Package availability unverified"))
+                            }
+
+                            Components.ActionButton {
+                                theme: page.theme
+                                uiScale: page.uiScale
+                                compact: true
+                                Layout.maximumWidth: parent.width * 0.48
+                                visible: !!(page.driverCenter && page.driverCenter.requestRoStorePackageHandoff)
+                                enabled: page.roStoreBoundary.available === true
+                                text: page.roStoreBoundary.contractVerified && modelData.canOpenPackage
+                                      && page.roStoreBoundary.status === "package_handoff_supported"
+                                      ? qsTr("View in Ro-Store") : qsTr("Open Ro-Store")
+                                Accessible.name: text + " — " + modelData.packageId
+                                onClicked: {
+                                    const result = page.driverCenter.requestRoStorePackageHandoff(modelData.packageId, true);
+                                    page.roStoreActionMessage = result.message || "";
+                                }
+                            }
+                        }
+                    }
+
+                    Label {
+                        visible: page.roStoreActionMessage.length > 0
+                        Layout.fillWidth: true
+                        wrapMode: Text.WordWrap
+                        color: page.textColor
+                        textFormat: Text.PlainText
+                        text: page.roStoreActionMessage
+                    }
+
+                    Components.DisclosureButton {
+                        id: platformDetails
+                        theme: page.theme
+                        caption: qsTr("Kernel and repository details")
+                    }
+
+                    Label {
+                        objectName: "driverKernelCompatibilitySummary"
+                        visible: platformDetails.checked && !!page.ecosystemCenter && !!(page.ecosystemCenter.kernelInfo && page.ecosystemCenter.kernelInfo.runningKernel)
+                        Layout.fillWidth: true
+                        wrapMode: Text.WordWrap
+                        color: page.ecosystemCenter && page.ecosystemCenter.rebootRequired ? (theme && theme.warning ? theme.warning : page.softTextColor) : page.softTextColor
+                        font.pixelSize: Math.round(11 * page.uiScale)
+                        text: {
+                            const ki = (page.ecosystemCenter && page.ecosystemCenter.kernelInfo) || {};
+                            const develText = ki.kernelDevelVerified
+                                              ? (ki.kernelDevelPresent ? qsTr("Present") : qsTr("Missing"))
+                                              : qsTr("Unverified");
+                            const rebootNote = (page.ecosystemCenter && page.ecosystemCenter.rebootRequired)
+                                               ? (" • " + qsTr("Reboot required for pending kernel %1").arg(ki.latestInstalledKernel || ""))
+                                               : "";
+                            return qsTr("Kernel: %1 (%2) • RO-Kernel: %3 • kernel-devel: %4 • Secure Boot: %5%6")
+                                .arg(ki.runningKernel || qsTr("unknown"))
+                                .arg(ki.kernelProvider || qsTr("unknown"))
+                                .arg(ki.roKernelStatus || qsTr("unknown"))
+                                .arg(develText)
+                                .arg(Status.secureBoot(ki.secureBootState))
+                                .arg(rebootNote);
+                        }
+                    }
+
+                    Label {
+                        visible: !!(page.roStoreBoundary && page.roStoreBoundary.reason)
+                        Layout.fillWidth: true
+                        wrapMode: Text.WordWrap
+                        color: page.softTextColor
+                        font.pixelSize: Math.round(11 * page.uiScale)
+                        text: qsTr("RO Store handoff (%1): %2")
+                            .arg(Status.integration(page.roStoreBoundary.status ?? "unknown"))
+                            .arg(page.roStoreBoundary.reason || "")
+                    }
+                    Repeater {
+                        model: platformDetails.checked ? (page.driverCenter?.repositories ?? []) : []
+                        delegate: Label {
+                            required property var modelData
+                            Layout.fillWidth: true
+                            wrapMode: Text.WordWrap
+                            color: page.softTextColor
+                            text: qsTr("%1 · local configuration: %2, %3 · package GPG: %4 · metadata GPG: %5 · freshness: %6")
+                                .arg(modelData.id).arg(modelData.configurationStatus).arg(modelData.enabled)
+                                .arg(modelData.packageGpgCheck).arg(modelData.repositoryGpgCheck)
+                                .arg(modelData.metadataFreshness)
+                        }
+                    }
+                }
+            }
+
+            Rectangle {
+                id: driverTransactionCard
+                objectName: "driverTransactionCard"
+                visible: page.transactionVisible
+                Layout.fillWidth: true
+                implicitHeight: txCol.implicitHeight + Math.round(24 * page.uiScale)
+                radius: Style.RoTokens.radiusMd
+                color: page.cardColor
+                border.width: 1
+                border.color: !page.driverTransaction ? page.borderColor
+                              : page.driverTransaction.statusTone === "error" ? theme.danger
+                              : page.driverTransaction.statusTone === "warning" ? theme.warning
+                              : page.driverTransaction.statusTone === "success" ? theme.success
+                              : page.accentColor
+
+                ColumnLayout {
+                    id: txCol
+                    anchors.fill: parent
+                    anchors.margins: Math.round(Style.RoTokens.spaceMd * page.uiScale)
+                    spacing: Math.round(Style.RoTokens.spaceSm * page.uiScale)
+
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: Style.RoTokens.spaceSm
+
+                        Label {
+                            Layout.fillWidth: true
+                            text: page.driverTransaction ? page.driverTransaction.operationLabel : ""
+                            color: page.textColor
+                            font.pixelSize: Math.round(14 * page.uiScale)
+                            font.weight: Font.DemiBold
+                            elide: Text.ElideRight
+                        }
+
+                        Rectangle {
+                            implicitHeight: Math.round(22 * page.uiScale)
+                            implicitWidth: txStageLabel.implicitWidth + Math.round(14 * page.uiScale)
+                            radius: Style.RoTokens.radiusXs
+                            color: !page.driverTransaction ? page.infoBg
+                                   : page.driverTransaction.statusTone === "error" ? page.dangerBg
+                                   : page.driverTransaction.statusTone === "warning" ? page.warningBg
+                                   : page.driverTransaction.statusTone === "success" ? page.successBg
+                                   : page.infoBg
+                            border.width: 1
+                            border.color: driverTransactionCard.border.color
+
+                            Label {
+                                id: txStageLabel
+                                anchors.centerIn: parent
+                                text: page.driverTransaction ? page.driverTransaction.stageLabel : ""
+                                color: page.textColor
+                                font.pixelSize: Math.round(11 * page.uiScale)
+                                font.weight: Font.Bold
+                            }
+                        }
+
+                        Label {
+                            visible: !!(page.driverTransaction && page.driverTransaction.active)
+                            text: page.driverTransaction ? Status.percent(page.driverTransaction.progressPercent, 0) : ""
+                            color: page.softTextColor
+                            font.pixelSize: Math.round(11 * page.uiScale)
+                            font.weight: Font.DemiBold
+                        }
+                    }
+
+                    Components.ThemedProgressBar {
+                        Layout.fillWidth: true
+                        theme: page.theme
+                        Accessible.name: qsTr("Driver transaction progress")
+                        from: 0
+                        to: 100
+                        value: page.driverTransaction ? page.driverTransaction.progressPercent : 0
+                        visible: !!(page.driverTransaction && (page.driverTransaction.active || page.driverTransaction.progressPercent > 0))
+                    }
+
+                    Label {
+                        Layout.fillWidth: true
+                        visible: !!(page.driverTransaction && page.driverTransaction.completedStages && page.driverTransaction.completedStages.length > 0)
+                        text: page.driverTransaction ? qsTr("Completed stages: %1").arg(page.driverTransaction.completedStages.join(" → ")) : ""
+                        color: page.softTextColor
+                        font.pixelSize: Math.round(11 * page.uiScale)
+                        wrapMode: Text.Wrap
+                    }
+
+                    Label {
+                        Layout.fillWidth: true
+                        visible: !!(page.driverTransaction && page.driverTransaction.failedStageLabel && page.driverTransaction.failedStageLabel.length > 0)
+                        text: page.driverTransaction ? qsTr("Failed stage: %1").arg(page.driverTransaction.failedStageLabel) : ""
+                        color: theme.danger
+                        font.pixelSize: Math.round(12 * page.uiScale)
+                        font.weight: Font.DemiBold
+                        wrapMode: Text.Wrap
+                    }
+
+                    Label {
+                        Layout.fillWidth: true
+                        visible: !!(page.driverTransaction && page.driverTransaction.errorMessage && page.driverTransaction.errorMessage.length > 0)
+                        text: page.driverTransaction ? page.driverTransaction.errorMessage : ""
+                        color: page.textColor
+                        font.pixelSize: Math.round(12 * page.uiScale)
+                        wrapMode: Text.Wrap
+                    }
+
+                    Label {
+                        Layout.fillWidth: true
+                        visible: !!(page.driverTransaction && page.driverTransaction.systemStateSummary && page.driverTransaction.systemStateSummary.length > 0)
+                        text: page.driverTransaction ? qsTr("System state: %1").arg(page.driverTransaction.systemStateSummary) : ""
+                        color: page.softTextColor
+                        font.pixelSize: Math.round(11 * page.uiScale)
+                        wrapMode: Text.Wrap
+                    }
+
+                    Label {
+                        Layout.fillWidth: true
+                        visible: !!(page.driverTransaction && page.driverTransaction.rollbackNotice && page.driverTransaction.rollbackNotice.length > 0)
+                        text: page.driverTransaction ? page.driverTransaction.rollbackNotice : ""
+                        color: theme.warning
+                        font.pixelSize: Math.round(11 * page.uiScale)
+                        wrapMode: Text.Wrap
+                    }
+
+                    RowLayout {
+                        Layout.fillWidth: true
+                        visible: !!(page.driverTransaction && !page.driverTransaction.active && ((page.driverTransaction.recoveryOptions && page.driverTransaction.recoveryOptions.length > 0) || page.driverTransaction.hasVisibleStatus))
+                        spacing: Style.RoTokens.spaceSm
+
+                        Repeater {
+                            model: page.driverTransaction && page.driverTransaction.recoveryOptions ? page.driverTransaction.recoveryOptions : []
+                            delegate: ModernMiniButton {
+                                required property var modelData
+                                text: modelData.label || ""
+                                tone: modelData.recommended ? "primary" : (modelData.id === "deep_clean" ? "danger" : "neutral")
+                                enabled: !page.operationRunning
+                                onClicked: page.triggerRecoveryOption(modelData.id)
+                            }
+                        }
+
+                        Item { Layout.fillWidth: true }
+
+                        ModernMiniButton {
+                            text: qsTr("Dismiss")
+                            tone: "neutral"
+                            visible: !!(page.driverTransaction && !page.driverTransaction.active && !page.driverTransaction.partialState)
+                            onClicked: {
+                                if (page.driverTransaction && page.driverTransaction.dismissStatus)
+                                    page.driverTransaction.dismissStatus();
+                            }
+                        }
+                    }
+                }
+            }
+
+            Components.SurfaceCard {
+                Layout.fillWidth: true
+                theme: page.theme
+                uiScale: page.uiScale
+                visible: !page.nvidiaHardwareAvailable && page.universalGpus.length === 0
+                title: qsTr("Graphics devices")
+                Components.EmptyState {
+                    Layout.fillWidth: true
+                    theme: page.theme
+                    text: page.driverCenter?.busy ? qsTr("Detecting graphics devices…")
+                        : qsTr("No graphics driver provider has reported a device.")
+                }
+                Components.ActionButton {
+                    theme: page.theme
+                    compact: true
+                    text: qsTr("Refresh")
+                    enabled: !!page.driverCenter && !page.driverCenter.busy
+                    onClicked: page.driverCenter.refreshInventory(true)
+                }
+            }
+
+            Components.DisclosureButton {
+                id: nvidiaDetails
+                Layout.fillWidth: true
+                theme: page.theme
+                caption: qsTr("NVIDIA driver diagnostics")
+                visible: !page.nvidiaHardwareAvailable && !page.driverInstalledLocally
             }
 
             GridLayout {
                 Layout.fillWidth: true
+                visible: page.showNvidiaDetails || nvidiaDetails.checked
                 columns: width > 900 ? (page.nvidiaDetector.gpuFound ? 3 : 2) : 1
                 columnSpacing: 10
                 rowSpacing: 10
@@ -851,6 +1515,7 @@ Item {
                 color: page.cardColor
                 border.width: 1
                 border.color: page.borderColor
+                visible: page.showNvidiaDetails || nvidiaDetails.checked
                 implicitHeight: actionLayout.implicitHeight + 24
 
                 ColumnLayout {
@@ -1268,6 +1933,9 @@ Item {
     Component.onCompleted: {
         page.nvidiaDetector.refresh();
         page.nvidiaInstaller.refreshProprietaryAgreement();
+        if (page.driverTransaction && page.driverTransaction.reconcileWithSystem) {
+            page.driverTransaction.reconcileWithSystem();
+        }
         if (!page.catalogAvailable && page.nvidiaDetector.gpuFound) {
             page.nvidiaUpdater.checkForUpdate();
         }
@@ -1728,7 +2396,8 @@ Item {
                 color: page.borderColor
             }
 
-            CheckBox {
+            Components.ThemedCheckBox {
+                theme: page.theme
                 visible: driverActionModalPopup.secureBootAcknowledgementRequired
                 Layout.fillWidth: true
                 text: qsTr("I have completed the required akmods MOK key enrollment and understand that the NVIDIA module will not load without it.")
@@ -1919,6 +2588,9 @@ Item {
 
                 Button {
                     id: closeMokBtn
+                    Accessible.name: qsTr("Close")
+                    ToolTip.visible: hovered
+                    ToolTip.text: Accessible.name
                     implicitWidth: Math.round(30 * page.uiScale)
                     implicitHeight: Math.round(30 * page.uiScale)
                     background: Rectangle {

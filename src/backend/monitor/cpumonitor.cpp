@@ -1,15 +1,23 @@
 // CPU istatistikleri
 
 #include "cpumonitor.h"
+#include "linuxmetrics.h"
+#include "system/capabilityprobe.h"
 #include "system/commandrunner.h"
+#include "system/hardwareprobe.h"
+#include "telemetrycontract.h"
+#include <unistd.h>
 
 #include <QDir>
 #include <QElapsedTimer>
 #include <QFile>
+#include <QFutureWatcher>
 #include <QRegularExpression>
 #include <QTextStream>
+#include <QtConcurrent>
 
 #include <algorithm>
+#include <cmath>
 
 namespace {
 
@@ -33,7 +41,7 @@ QString pathOverrideOrDefault(const char *envVarName, const QString &fallback) {
 int parseMilliCelsius(const QString &value) {
   bool ok = false;
   const int milliC = value.trimmed().toInt(&ok);
-  return ok && milliC > 0 ? milliC / 1000 : 0;
+  return ok && milliC >= 1000 && milliC <= 150000 ? milliC / 1000 : 0;
 }
 
 bool isPreferredCpuSensorType(const QString &sensorType) {
@@ -141,27 +149,11 @@ int parseTemperatureFromPlainText(const QString &text) {
 }
 
 int readCpuTemperatureFromSensors() {
-  CommandRunner runner;
-  auto result = runner.run(QStringLiteral("sensors"), {QStringLiteral("-u")});
-  if (result.success()) {
-    static const QRegularExpression inputPattern(
-        QStringLiteral(R"(\btemp\d+_input:\s*([+-]?\d+(?:\.\d+)?))"));
-    const QStringList lines = result.stdout.split(QLatin1Char('\n'));
-    for (const QString &line : lines) {
-      const auto match = inputPattern.match(line.trimmed());
-      if (!match.hasMatch()) {
-        continue;
-      }
-
-      bool ok = false;
-      const double value = match.captured(1).toDouble(&ok);
-      if (ok && value > 0.0) {
-        return static_cast<int>(value);
-      }
-    }
+  if (!CapabilityProbe::isToolAvailable(QStringLiteral("sensors"))) {
+    return 0;
   }
-
-  result = runner.run(QStringLiteral("sensors"));
+  CommandRunner runner;
+  const auto result = runner.run(QStringLiteral("sensors"));
   if (!result.success()) {
     return 0;
   }
@@ -177,7 +169,7 @@ int readCpuTemperatureFromSensors() {
     if (preferredMatch.hasMatch()) {
       bool ok = false;
       const double value = preferredMatch.captured(2).toDouble(&ok);
-      if (ok && value > 0.0) {
+      if (ok && value >= 1.0 && value <= 150.0) {
         return static_cast<int>(value);
       }
     }
@@ -187,6 +179,9 @@ int readCpuTemperatureFromSensors() {
 }
 
 int readCpuTemperatureFromAcpi() {
+  if (!CapabilityProbe::isToolAvailable(QStringLiteral("acpi"))) {
+    return 0;
+  }
   CommandRunner runner;
   const auto result =
       runner.run(QStringLiteral("acpi"), {QStringLiteral("-t")});
@@ -194,13 +189,33 @@ int readCpuTemperatureFromAcpi() {
 }
 
 int readCpuTemperatureFromVcgencmd() {
+  if (!CapabilityProbe::isToolAvailable(QStringLiteral("vcgencmd"))) {
+    return 0;
+  }
   CommandRunner runner;
   const auto result =
       runner.run(QStringLiteral("vcgencmd"), {QStringLiteral("measure_temp")});
   return result.success() ? parseTemperatureFromPlainText(result.stdout) : 0;
 }
 
-int readCpuTemperatureC() {
+int readCpuTemperatureFromSysfs() {
+  const QString rootsKey =
+      pathOverrideOrDefault("RO_CONTROL_THERMAL_ROOT",
+                            QStringLiteral("/sys/class/thermal")) +
+      QLatin1Char('|') +
+      pathOverrideOrDefault("RO_CONTROL_HWMON_ROOT",
+                            QStringLiteral("/sys/class/hwmon"));
+
+  static QString s_lastRootsKey;
+  static QElapsedTimer s_negativeSysfsTimer;
+  static bool s_negativeSysfsCached = false;
+
+  if (s_lastRootsKey != rootsKey) {
+    s_cachedCpuTempPath.clear();
+    s_negativeSysfsCached = false;
+    s_lastRootsKey = rootsKey;
+  }
+
   if (!s_cachedCpuTempPath.isEmpty()) {
     const int cachedTemp = parseMilliCelsius(readFileText(s_cachedCpuTempPath));
     if (cachedTemp > 0) {
@@ -209,35 +224,38 @@ int readCpuTemperatureC() {
     s_cachedCpuTempPath.clear();
   }
 
+  if (s_negativeSysfsCached && s_negativeSysfsTimer.isValid() &&
+      s_negativeSysfsTimer.elapsed() < 60000) {
+    return 0;
+  }
+
   const int thermalZoneTemperature = readCpuTemperatureFromThermalZones();
   if (thermalZoneTemperature > 0) {
+    s_negativeSysfsCached = false;
     return thermalZoneTemperature;
   }
 
   const int hwmonTemperature = readCpuTemperatureFromHwmon();
   if (hwmonTemperature > 0) {
+    s_negativeSysfsCached = false;
     return hwmonTemperature;
   }
 
-  static int s_cachedSpawnedTemp = 0;
-  static QElapsedTimer s_spawnedCacheTimer;
-  static bool s_spawnedCacheValid = false;
-  if (s_spawnedCacheValid && s_spawnedCacheTimer.isValid() &&
-      s_spawnedCacheTimer.elapsed() < kSensorsCacheWindowMs) {
-    return s_cachedSpawnedTemp;
-  }
+  s_negativeSysfsCached = true;
+  s_negativeSysfsTimer.start();
+  return 0;
+}
 
+int probeExternalCpuTemperature() {
   const int sensorsTemperature = readCpuTemperatureFromSensors();
-  const int acpiTemperature = sensorsTemperature > 0
-                                  ? sensorsTemperature
-                                  : readCpuTemperatureFromAcpi();
-  const int finalTemp =
-      acpiTemperature > 0 ? acpiTemperature : readCpuTemperatureFromVcgencmd();
-
-  s_cachedSpawnedTemp = finalTemp;
-  s_spawnedCacheTimer.start();
-  s_spawnedCacheValid = true;
-  return finalTemp;
+  if (sensorsTemperature > 0) {
+    return sensorsTemperature;
+  }
+  const int acpiTemperature = readCpuTemperatureFromAcpi();
+  if (acpiTemperature > 0) {
+    return acpiTemperature;
+  }
+  return readCpuTemperatureFromVcgencmd();
 }
 
 } // namespace
@@ -265,80 +283,146 @@ bool CpuMonitor::running() const { return m_timer.isActive(); }
 int CpuMonitor::updateInterval() const { return m_timer.interval(); }
 
 void CpuMonitor::refresh() {
-  QFile statFile("/proc/stat");
-  if (!statFile.open(QIODevice::ReadOnly | QIODevice::Text)) {
-    setAvailable(false);
-    setUsagePercent(0.0);
-    setTemperatureC(0);
-    return;
-  }
-
-  QTextStream stream(&statFile);
-  const QString firstLine = stream.readLine();
-
-  if (!firstLine.startsWith("cpu ")) {
-    setAvailable(false);
-    return;
-  }
-
-  const QStringList parts = firstLine.split(' ', Qt::SkipEmptyParts);
-  if (parts.size() < 8) {
-    setAvailable(false);
-    return;
-  }
-
-  bool ok = true;
-  const quint64 user = parts.value(1).toULongLong(&ok);
-  if (!ok) {
-    setAvailable(false);
-    return;
-  }
-
-  const quint64 nice = parts.value(2).toULongLong(&ok);
-  const quint64 system = parts.value(3).toULongLong(&ok);
-  const quint64 idle = parts.value(4).toULongLong(&ok);
-  const quint64 iowait = parts.value(5).toULongLong(&ok);
-  const quint64 irq = parts.value(6).toULongLong(&ok);
-  const quint64 softirq = parts.value(7).toULongLong(&ok);
-  const quint64 steal = parts.size() > 8 ? parts.value(8).toULongLong(&ok) : 0;
-
-  if (!ok) {
-    setAvailable(false);
-    return;
-  }
-
-  const quint64 idleAll = idle + iowait;
-  const quint64 nonIdle = user + nice + system + irq + softirq + steal;
-  const quint64 total = idleAll + nonIdle;
-  const qint64 elapsedMs =
-      m_sampleTimer.isValid() ? m_sampleTimer.elapsed() : kMinimumUsageSampleMs;
-
-  if (m_prevTotal > 0 && total >= m_prevTotal && idleAll >= m_prevIdle &&
-      elapsedMs >= kMinimumUsageSampleMs) {
-    const quint64 totalDelta = total - m_prevTotal;
-    const quint64 idleDelta = idleAll - m_prevIdle;
-
-    if (totalDelta > 0) {
-      const double value = (static_cast<double>(totalDelta - idleDelta) /
-                            static_cast<double>(totalDelta)) *
-                           100.0;
-      setUsagePercent(std::clamp(value, 0.0, 100.0));
+  using namespace RoControl::LinuxMetrics;
+  QHash<QString, CpuTicks> current;
+  QVariantList processors;
+  QVariantMap aggregate;
+  const auto lines =
+      read(path("RO_CONTROL_PROC_STAT_PATH", "/proc/stat")).split('\n');
+  const double ticksPerSecond = sysconf(_SC_CLK_TCK);
+  const bool sampleDue = m_previousTicks.isEmpty() ||
+                         m_sampleTimer.elapsed() >= kMinimumUsageSampleMs;
+  for (const auto &line : lines) {
+    if (!line.startsWith("cpu"))
+      break;
+    const auto fields = line.simplified().split(' ');
+    if (fields.size() < 8)
+      continue;
+    const QString id = QString::fromLatin1(fields.first());
+    bool logicalOk = false;
+    const int logicalId = id.mid(3).toInt(&logicalOk);
+    if (id != "cpu" && (!logicalOk || logicalId < 0))
+      continue;
+    CpuTicks ticks{};
+    bool countersValid = true;
+    for (size_t i = 0; i < ticks.size() && i + 1 < size_t(fields.size()); ++i) {
+      bool ok = false;
+      ticks[i] = fields.at(i + 1).toULongLong(&ok);
+      countersValid &= ok;
+    }
+    if (!countersValid)
+      continue;
+    current.insert(id, ticks);
+    if (!sampleDue)
+      continue;
+    QVariantMap row;
+    if (ticksPerSecond > 0) {
+      row.insert("userSeconds", (double(ticks[0]) + ticks[1]) / ticksPerSecond);
+      row.insert("systemSeconds", double(ticks[2]) / ticksPerSecond);
+      row.insert("idleSeconds", double(ticks[3]) / ticksPerSecond);
+      row.insert("ioWaitSeconds", double(ticks[4]) / ticksPerSecond);
+    }
+    if (m_previousTicks.contains(id)) {
+      const auto previous = m_previousTicks.value(id);
+      double total = 0, idle = 0;
+      bool valid = true;
+      for (size_t i = 0; i < ticks.size(); ++i) {
+        if (ticks[i] < previous[i]) {
+          valid = false;
+          break;
+        }
+        const auto delta = ticks[i] - previous[i];
+        total += double(delta);
+        if (i == 3 || i == 4)
+          idle += double(delta);
+      }
+      if (valid && total > 0)
+        row.insert("usagePercent", (total - idle) * 100.0 / total);
+    }
+    if (id == "cpu") {
+      aggregate = row;
+    } else {
+      row.insert("id", logicalId);
+      processors.append(row);
     }
   }
-
-  if (m_prevTotal == 0 || elapsedMs >= kMinimumUsageSampleMs) {
-    m_prevTotal = total;
-    m_prevIdle = idleAll;
+  if (sampleDue || !current.contains("cpu")) {
+    if (!current.contains("cpu") || current.size() != m_previousTicks.size() ||
+        std::any_of(current.keyBegin(), current.keyEnd(),
+                    [this](const QString &id) {
+                      return !m_previousTicks.contains(id);
+                    }))
+      aggregate.remove("usagePercent");
+    const auto load = read(path("RO_CONTROL_LOADAVG_PATH", "/proc/loadavg"))
+                          .simplified()
+                          .split(' ');
+    constexpr const char *loadKeys[] = {"load1", "load5", "load15"};
+    for (int i = 0; i < 3 && i < load.size(); ++i) {
+      bool ok = false;
+      const double value = load.at(i).toDouble(&ok);
+      if (ok && std::isfinite(value) && value >= 0)
+        aggregate.insert(loadKeys[i], value);
+    }
+    aggregate.insert("logicalProcessors", processors);
+    aggregate.insert("statAvailable", current.contains("cpu"));
+    m_cpuCapturedAt = QDateTime::currentMSecsSinceEpoch();
+    m_cpuMetrics = aggregate;
+    m_previousTicks = current.contains("cpu") ? std::move(current)
+                                              : QHash<QString, CpuTicks>{};
     m_sampleTimer.restart();
+    setUsagePercent(aggregate.value("usagePercent").toDouble());
   }
+  setAvailable(m_cpuMetrics.value("statAvailable").toBool());
+  if (m_advancedSamplingEnabled)
+    scheduleHardwareProbe();
 
-  const int temperatureC = readCpuTemperatureC();
+  int temperatureC = readCpuTemperatureFromSysfs();
+  if (temperatureC > 0) {
+    m_temperatureCapturedAt = QDateTime::currentMSecsSinceEpoch();
+  } else {
+    if (m_hasExternalTempSample &&
+        m_externalProbeCooldown.elapsed() < kSensorsCacheWindowMs) {
+      temperatureC = m_lastExternalTempC;
+    }
+    scheduleExternalTemperatureProbe();
+  }
   setTemperatureC(temperatureC);
   setStatusMessage(
       temperatureC > 0
           ? tr("CPU temperature is being read from system sensors.")
           : tr("CPU temperature sensor is not exposed by the kernel."));
-  setAvailable(true);
+  emit metricsChanged();
+}
+
+void CpuMonitor::scheduleExternalTemperatureProbe() {
+  if (m_externalTempProbeInFlight) {
+    return;
+  }
+  if (m_externalProbeCooldown.isValid() &&
+      m_externalProbeCooldown.elapsed() < m_externalProbeBackoffMs) {
+    return;
+  }
+  m_externalTempProbeInFlight = true;
+  m_externalProbeCooldown.start();
+  auto *watcher = new QFutureWatcher<int>(this);
+  connect(watcher, &QFutureWatcher<int>::finished, this, [this, watcher]() {
+    const int tempC = watcher->result();
+    watcher->deleteLater();
+    m_externalTempProbeInFlight = false;
+    m_hasExternalTempSample = true;
+    m_lastExternalTempC = tempC;
+    if (tempC > 0) {
+      m_externalProbeBackoffMs = kSensorsCacheWindowMs;
+      m_temperatureCapturedAt = QDateTime::currentMSecsSinceEpoch();
+      setTemperatureC(tempC);
+      emit metricsChanged();
+      setStatusMessage(
+          tr("CPU temperature is being read from system sensors."));
+    } else {
+      m_externalProbeBackoffMs = std::min(m_externalProbeBackoffMs * 2, 60000);
+    }
+  });
+  watcher->setFuture(QtConcurrent::run(&probeExternalCpuTemperature));
 }
 
 void CpuMonitor::start() {
@@ -402,4 +486,85 @@ void CpuMonitor::setAvailable(bool value) {
 
   m_available = value;
   emit availableChanged();
+}
+
+QVariantMap CpuMonitor::metrics() const {
+  auto result = m_cpuMetrics;
+  auto meta = RoControl::sampleMetadata(m_cpuCapturedAt, available(),
+                                        "/proc/stat", updateInterval() * 3LL);
+  result.insert("meta", meta);
+  if (!meta.value("valid").toBool())
+    result.remove("usagePercent");
+  auto hardware = m_hardwareMetrics;
+  hardware.insert("meta", RoControl::sampleMetadata(
+                              m_hardwareCapturedAt,
+                              !m_hardwareMetrics.isEmpty(), "sysfs", 15000));
+  result.insert("hardware", hardware);
+  const auto tempMeta = RoControl::sampleMetadata(
+      m_temperatureCapturedAt, temperatureC() > 0, "cpu sensors", 15000);
+  result.insert("temperatureMeta", tempMeta);
+  if (tempMeta.value("valid").toBool())
+    result.insert("temperatureC", temperatureC());
+  return result;
+}
+
+QVariantMap CpuMonitor::batteryMetrics() const {
+  auto result = m_batteryMetrics;
+  result.insert("meta", RoControl::sampleMetadata(
+                            result.value("capturedAtUtcMs").toLongLong(),
+                            result.value("sourceAvailable").toBool(),
+                            "power_supply", 15000));
+  return result;
+}
+
+void CpuMonitor::setAdvancedSamplingEnabled(bool enabled) {
+  m_advancedSamplingEnabled = enabled;
+  if (enabled)
+    scheduleHardwareProbe();
+}
+
+void CpuMonitor::scheduleHardwareProbe() {
+  if (m_hardwareInFlight ||
+      (m_hardwareTimer.isValid() && m_hardwareTimer.elapsed() < 4000))
+    return;
+  m_hardwareTimer.start();
+  m_hardwareInFlight = true;
+  using Snapshots = std::pair<QVariantMap, QVariantMap>;
+  auto *watcher = new QFutureWatcher<Snapshots>(this);
+  connect(watcher, &QFutureWatcher<Snapshots>::finished, this, [this, watcher] {
+    auto [hardware, battery] = watcher->result();
+    watcher->deleteLater();
+    m_hardwareInFlight = false;
+    QHash<QString, double> previousEnergy;
+    for (const auto &entry :
+         m_hardwareMetrics.value("energyDomains").toList()) {
+      const auto domain = entry.toMap();
+      previousEnergy.insert(domain.value("id").toString(),
+                            domain.value("energyJ").toDouble());
+    }
+    auto domains = hardware.value("energyDomains").toList();
+    const auto elapsed = m_energyTimer.isValid() ? m_energyTimer.elapsed() : 0;
+    if (elapsed > 0 && elapsed < 15000) {
+      for (auto &entry : domains) {
+        auto domain = entry.toMap();
+        const auto id = domain.value("id").toString();
+        const double energy = domain.value("energyJ").toDouble();
+        if (previousEnergy.contains(id) && energy >= previousEnergy.value(id))
+          domain.insert("powerW",
+                        (energy - previousEnergy.value(id)) * 1000 / elapsed);
+        entry = domain;
+      }
+    }
+    if (!domains.isEmpty())
+      hardware.insert("energyDomains", domains);
+    m_energyTimer.start();
+    m_hardwareCapturedAt = battery.value("capturedAtUtcMs").toLongLong();
+    m_hardwareMetrics = std::move(hardware);
+    m_batteryMetrics = std::move(battery);
+    emit metricsChanged();
+  });
+  watcher->setFuture(QtConcurrent::run([] {
+    return Snapshots{RoControl::HardwareProbe::readCpuHardwareMetrics(),
+                     RoControl::HardwareProbe::readBatteryMetrics()};
+  }));
 }

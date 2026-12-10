@@ -1,13 +1,27 @@
 #pragma once
 
+#include <QDeadlineTimer>
+#include <QHash>
 #include <QObject>
 #include <QTimer>
+#include <QVariantMap>
 
 #include "system/commandrunner.h"
 
 // Gercek zamanli GPU istatistikleri
 class GpuMonitor : public QObject {
   Q_OBJECT
+  Q_PROPERTY(QVariantList monitoringDevices READ monitoringDevices NOTIFY
+                 metricsChanged)
+  Q_PROPERTY(QVariantMap metrics READ metrics NOTIFY metricsChanged)
+  Q_PROPERTY(
+      QVariantMap hybridGraphics READ hybridGraphics NOTIFY metricsChanged)
+  Q_PROPERTY(QVariantMap hardwareCompatibility READ hardwareCompatibility NOTIFY
+                 metricsChanged)
+  Q_PROPERTY(bool monitoringActive READ monitoringActive WRITE
+                 setMonitoringActive NOTIFY monitoringActiveChanged)
+  Q_PROPERTY(QString monitoredGpuId READ monitoredGpuId WRITE setMonitoredGpuId
+                 NOTIFY monitoredGpuIdChanged)
   Q_PROPERTY(bool available READ available NOTIFY availableChanged)
   Q_PROPERTY(bool running READ running NOTIFY runningChanged)
   Q_PROPERTY(QString gpuName READ gpuName NOTIFY gpuNameChanged)
@@ -49,11 +63,26 @@ class GpuMonitor : public QObject {
                  NOTIFY updateIntervalChanged)
 
 public:
-  explicit GpuMonitor(QObject *parent = nullptr);
+  explicit GpuMonitor(QObject *parent = nullptr,
+                      bool processSamplingEnabled = true);
 
+  QVariantMap metrics() const;
   bool available() const;
   bool running() const;
   QString gpuName() const;
+  struct ThermalSample {
+    QString deviceId;
+    QString devicePath;
+    QString pciAddress;
+    quint64 generation = 0;
+    int temperatureC = 0;
+    QDeadlineTimer deadline;
+
+    bool isValid() const {
+      return !deviceId.isEmpty() && temperatureC > 0 && !deadline.hasExpired();
+    }
+  };
+  ThermalSample thermalSample() const;
   int temperatureC() const;
   int hotspotTemperatureC() const;
   int memoryTemperatureC() const;
@@ -73,6 +102,12 @@ public:
   int gpuCount() const;
   int selectedGpuIndex() const;
   QVariantList gpuDevices() const;
+  QString gpuUuidForIndex(int index) const;
+  enum class SelectionResult { Applied, InvalidTarget, SettingsError };
+  static QVariantList
+  probeGpuDevices(const std::shared_ptr<std::atomic_bool> &cancelRequested);
+  SelectionResult selectPresentGpu(int index, const QString &expectedUuid,
+                                   const QVariantList &inventory);
   QString statusMessage() const;
   int updateInterval() const;
 
@@ -82,15 +117,32 @@ public:
   void refreshAsync();
   Q_INVOKABLE void start();
   Q_INVOKABLE void stop();
+  QVariantList monitoringDevices() const { return m_monitoringDevices; }
+  Q_INVOKABLE QVariantMap monitoringMetrics(const QString &gpuId) const;
+  QVariantMap hybridGraphics() const;
+  QVariantMap hardwareCompatibility() const;
+  bool monitoringActive() const { return m_monitoringActive; }
+  Q_INVOKABLE void setMonitoringActive(bool active);
+  QString monitoredGpuId() const { return m_monitoredGpuId; }
+  Q_INVOKABLE void setMonitoredGpuId(const QString &gpuId);
+  Q_INVOKABLE void handleSystemResume();
   Q_INVOKABLE bool killProcess(int pid);
+  Q_INVOKABLE bool verifyGpuProcess(int pid, qint64 startTicks,
+                                    const QString &gpuId) const;
+  Q_INVOKABLE bool killGpuProcessVerified(int pid, qint64 startTicks,
+                                          const QString &gpuId);
+  void setProcessSamplingEnabled(bool enabled);
   Q_INVOKABLE void setSelectedGpuIndex(int index);
   void setUpdateInterval(int intervalMs);
 
 signals:
+  void metricsChanged();
   void availableChanged();
   void runningChanged();
   void gpuNameChanged();
   void temperatureCChanged();
+  void thermalSampleChanged();
+  void temperatureSampled(int temperatureC);
   void hotspotTemperatureCChanged();
   void memoryTemperatureCChanged();
   void utilizationPercentChanged();
@@ -109,16 +161,29 @@ signals:
   void selectedGpuIndexChanged();
   void statusMessageChanged();
   void updateIntervalChanged();
+  void monitoringActiveChanged();
+  void monitoredGpuIdChanged();
 
 private:
-  void processRefreshResult(const CommandRunner::Result &result);
+  struct Sample;
+  static Sample fetchSample(int index, const QString &uuid,
+                            const QString &drmDevice, QDeadlineTimer deadline,
+                            bool collectInventory, bool probeNvidia);
+  void publishSample(const Sample &sample);
+  void processRefreshResult(const Sample &sample);
   void clearMetrics();
   void setAvailable(bool value);
   void setStatusMessage(const QString &value);
-  void queryGpuProcesses(bool force = false);
-  void queryGpuDevices(bool force = false);
+  static QVariantList probeGpuProcesses(const QString &uuid);
+  void queryGpuProcesses();
+  bool saveSelection(int index, const QString &uuid);
 
+  QVariantMap m_metrics;
+  qint64 m_metricsCapturedAt = 0;
+  QDeadlineTimer m_metricsDeadline;
   QTimer m_timer;
+  QTimer m_thermalExpiry;
+  ThermalSample m_thermalSample;
   bool m_available = false;
   QString m_gpuName;
   QString m_statusMessage;
@@ -139,6 +204,31 @@ private:
   QVariantList m_gpuProcesses;
   QVariantList m_gpuDevices;
   int m_selectedGpuIndex = 0;
+  QString m_selectedGpuUuid;
+  QString m_drmDevice;
+  bool m_invalidSelectionFile = false;
+  quint64 m_generation = 0;
+  QVariantList m_monitoringDevices;
+  QHash<QString, QVariantMap> m_monitoringSamples;
+  mutable QVariantMap m_compatibilityReport;
+  mutable QVariantList m_compatibilityDevices;
+  mutable QDeadlineTimer m_compatibilityDeadline;
+  mutable quint64 m_compatibilityDriverGeneration = 0;
+  mutable quint64 m_compatibilityHardwareGeneration = 0;
+  qint64 m_inventoryCapturedAt = 0;
+  QDeadlineTimer m_inventoryDeadline;
+  qint64 m_drmCapturedAt = 0;
+  qint64 m_drmMonotonicMs = 0;
+  qint64 m_lastWallClockMs = 0;
+  QDeadlineTimer m_drmDeadline;
+  QDeadlineTimer m_nvidiaRetry;
+  int m_nvidiaFailureCount = 0;
+  quint64 m_inventoryGeneration = 0;
+  bool m_monitoringActive = true;
+  QString m_monitoredGpuId;
+  bool m_processSamplingEnabled;
+  quint64 m_processSamplingGeneration = 0;
+  bool m_processQueryInFlight = false;
   quint64 m_refreshTickCount = 0;
   bool m_asyncRefreshInFlight = false;
 };

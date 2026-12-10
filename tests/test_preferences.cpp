@@ -49,6 +49,8 @@ void TestPreferences::testUiPreferencesDefaults() {
   QCOMPARE(preferences.showAdvancedInfo(), true);
   QCOMPARE(preferences.availableThemeModes().size(), 3);
   QCOMPARE(preferences.selectedThemeMode(), QStringLiteral("system"));
+  QVERIFY(!preferences.sidebarCompact());
+  QVERIFY(!preferences.reducedMotion());
 }
 
 void TestPreferences::testUiPreferencesPersistChanges() {
@@ -59,6 +61,13 @@ void TestPreferences::testUiPreferencesPersistChanges() {
 
   preferences.setThemeMode(QStringLiteral("dark"));
   preferences.setShowAdvancedInfo(false);
+  preferences.setSidebarCompact(true);
+  preferences.setReducedMotion(true);
+  preferences.setMonitorRefreshInterval(1750);
+  preferences.setChartWindowSeconds(300);
+  preferences.setChartMetricMask(257);
+  preferences.setProcessSortMode(1);
+  preferences.setProcessUserFilter(QStringLiteral(" fixture "));
 
   QCOMPARE(themeSpy.count(), 1);
   QCOMPARE(advancedSpy.count(), 1);
@@ -66,6 +75,28 @@ void TestPreferences::testUiPreferencesPersistChanges() {
   UiPreferencesManager reloadedPreferences;
   QCOMPARE(reloadedPreferences.selectedThemeMode(), QStringLiteral("dark"));
   QCOMPARE(reloadedPreferences.showAdvancedInfo(), false);
+  QVERIFY(reloadedPreferences.sidebarCompact());
+  QVERIFY(reloadedPreferences.reducedMotion());
+  QCOMPARE(reloadedPreferences.monitorRefreshInterval(), 1750);
+  QCOMPARE(reloadedPreferences.chartWindowSeconds(), 300);
+  QCOMPARE(reloadedPreferences.chartMetricMask(), 257);
+  QCOMPARE(reloadedPreferences.processSortMode(), 1);
+  QCOMPARE(reloadedPreferences.processUserFilter(), QStringLiteral("fixture"));
+  reloadedPreferences.resetAppearance();
+  QVERIFY(!reloadedPreferences.sidebarCompact());
+  QVERIFY(!reloadedPreferences.reducedMotion());
+  QCOMPARE(reloadedPreferences.selectedThemeMode(), QStringLiteral("system"));
+  QCOMPARE(reloadedPreferences.processUserFilter(), QStringLiteral("fixture"));
+
+  reloadedPreferences.resetToDefaults();
+  UiPreferencesManager reset;
+  QCOMPARE(reset.monitorRefreshInterval(), 1000);
+  QVERIFY(!reset.sidebarCompact());
+  QVERIFY(!reset.reducedMotion());
+  QCOMPARE(reset.chartWindowSeconds(), 60);
+  QCOMPARE(reset.chartMetricMask(), 31);
+  QCOMPARE(reset.processSortMode(), 0);
+  QVERIFY(reset.processUserFilter().isEmpty());
 }
 
 void TestPreferences::testUiPreferencesNormalizesInvalidThemeMode() {
@@ -117,10 +148,19 @@ void TestPreferences::testLanguageManagerDynamicLocaleChange() {
   manager.setCurrentLanguage(QStringLiteral("es"));
   QCOMPARE(manager.followsSystem(), false);
   QCOMPARE(manager.currentLanguage(), QStringLiteral("es"));
+  QCOMPARE(QLocale(), QLocale(QStringLiteral("es")));
+
+  manager.setCurrentLanguage(QStringLiteral("tr"));
+#ifdef RO_CONTROL_TEST_TRANSLATIONS
+  const auto percentTemplate = QCoreApplication::translate("StatusText", "%1%");
+  QCOMPARE(percentTemplate.arg(QLocale().toString(37.4, 'f', 1)),
+           QString::fromUtf8("%37,4"));
+#endif
 
   // Setting back to system
   manager.setFollowsSystem(true);
   QCOMPARE(manager.followsSystem(), true);
+  QCOMPARE(QLocale(), QLocale::system());
 
   // Triggering LocaleChange event via QCoreApplication
   QEvent localeEvent(QEvent::LocaleChange);

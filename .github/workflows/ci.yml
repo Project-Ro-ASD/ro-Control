@@ -35,6 +35,7 @@ jobs:
         run: |
           dnf install -y \
             python3 \
+            /usr/bin/flock \
             cmake \
             extra-cmake-modules \
             gcc-c++ \
@@ -45,6 +46,7 @@ jobs:
             qt6-qtwayland-devel \
             kf6-qqc2-desktop-style \
             polkit-devel \
+            dbus-daemon \
             systemd-devel \
             clang-tools-extra \
             desktop-file-utils \
@@ -68,7 +70,9 @@ jobs:
         env:
           QT_QPA_PLATFORM: offscreen
           QT_QUICK_CONTROLS_STYLE: Basic
-        run: ctest --test-dir build --output-on-failure
+        run: |
+          python3 packaging/scripts/run-packaging-tests.py
+          python3 packaging/scripts/run-ctest.py build --output-on-failure
 
       - name: Validate desktop metadata
         run: |
@@ -106,6 +110,7 @@ jobs:
         run: |
           dnf install -y \
             python3 \
+            /usr/bin/flock \
             git \
             rpm-build \
             rpmlint \
@@ -121,6 +126,7 @@ jobs:
             qt6-qtwayland-devel \
             kf6-qqc2-desktop-style \
             polkit-devel \
+            dbus-daemon \
             systemd-devel \
             desktop-file-utils \
             appstream

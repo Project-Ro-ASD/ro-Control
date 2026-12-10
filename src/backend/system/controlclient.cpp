@@ -2,7 +2,9 @@
 
 #include <QDBusConnectionInterface>
 #include <QDBusMessage>
+#include <QDBusPendingCallWatcher>
 #include <QJsonDocument>
+#include <QMetaObject>
 
 namespace RoControl {
 
@@ -40,6 +42,7 @@ ControlClient::ControlClient(QObject *parent, bool forceSystemBus,
                   SLOT(onAuditEvent(QString)));
   }
 
+  m_cacheClock.start();
   refreshServiceAvailability();
 }
 
@@ -58,35 +61,66 @@ void ControlClient::refreshServiceAvailability() {
 void ControlClient::setServiceAvailable(bool available) {
   if (m_serviceAvailable != available) {
     m_serviceAvailable = available;
+    invalidateReadCache();
     emit serviceAvailableChanged(available);
   }
 }
 
-ControlResult ControlClient::callStringMethod(const QString &method,
-                                              const QVariantList &args,
-                                              int timeoutMs) {
-  if (!m_bus.isConnected()) {
-    setServiceAvailable(false);
-    ControlResult result;
-    result.code = ControlResultCode::ServiceUnavailable;
-    result.message = QStringLiteral("D-Bus connection is not available.");
-    return result;
+void ControlClient::invalidateReadCache(const QString &prefix) {
+  if (prefix.isEmpty()) {
+    m_readCache.clear();
+    return;
+  }
+  for (auto it = m_readCache.begin(); it != m_readCache.end();) {
+    if (it.key().startsWith(prefix)) {
+      it = m_readCache.erase(it);
+    } else {
+      ++it;
+    }
+  }
+}
+
+ControlResult ControlClient::callCachedRead(const QString &method,
+                                            const QString &deviceId,
+                                            int timeoutMs, qint64 ttlMs) {
+  const QString key = method + QLatin1Char('|') + deviceId;
+  const qint64 now = m_cacheClock.elapsed();
+  const auto it = m_readCache.constFind(key);
+  if (it != m_readCache.cend() && (now - it->capturedMs) < ttlMs) {
+    return it->result;
   }
 
-  QDBusMessage call = QDBusMessage::createMethodCall(
-      m_serviceName, QString::fromLatin1(kDBusObjectPath),
-      QString::fromLatin1(kDBusControlInterface), method);
-  call.setArguments(args);
+  ControlResult result = callStringMethod(method, {deviceId}, timeoutMs);
+  if (result.isOk()) {
+    m_readCache.insert(key, {result, m_cacheClock.elapsed()});
+  } else {
+    m_readCache.remove(key);
+  }
+  return result;
+}
 
-  const QDBusMessage reply = m_bus.call(call, QDBus::Block, timeoutMs);
+ControlResult ControlClient::parseMethodReply(const QDBusMessage &reply) {
   if (reply.type() == QDBusMessage::ErrorMessage) {
     const QString errName = reply.errorName();
+    if (errName == QStringLiteral("org.freedesktop.DBus.Error.NoReply")) {
+      // A client-side timeout does not necessarily mean the daemon exited; a
+      // late-completing mutation may still finish and emit state broadcasts.
+      // Clear cached reads and re-verify bus registration so broadcasts remain
+      // active and subsequent reads reconcile with the daemon's real state.
+      invalidateReadCache();
+      refreshServiceAvailability();
+      ControlResult result;
+      result.code = ControlResultCode::ServiceUnavailable;
+      result.message =
+          QStringLiteral("ro-Control system service request timed out (%1).")
+              .arg(reply.errorMessage());
+      return result;
+    }
     if (errName ==
             QStringLiteral("org.freedesktop.DBus.Error.ServiceUnknown") ||
         errName ==
             QStringLiteral("org.freedesktop.DBus.Error.NameHasNoOwner") ||
-        errName == QStringLiteral("org.freedesktop.DBus.Error.Disconnected") ||
-        errName == QStringLiteral("org.freedesktop.DBus.Error.NoReply")) {
+        errName == QStringLiteral("org.freedesktop.DBus.Error.Disconnected")) {
       setServiceAvailable(false);
       ControlResult result;
       result.code = ControlResultCode::ServiceUnavailable;
@@ -113,26 +147,155 @@ ControlResult ControlClient::callStringMethod(const QString &method,
   return ControlResult::fromJsonString(reply.arguments().first().toString());
 }
 
+ControlResult ControlClient::callStringMethod(const QString &method,
+                                              const QVariantList &args,
+                                              int timeoutMs) {
+  if (!m_bus.isConnected()) {
+    setServiceAvailable(false);
+    ControlResult result;
+    result.code = ControlResultCode::ServiceUnavailable;
+    result.message = QStringLiteral("D-Bus connection is not available.");
+    return result;
+  }
+
+  QDBusMessage call = QDBusMessage::createMethodCall(
+      m_serviceName, QString::fromLatin1(kDBusObjectPath),
+      QString::fromLatin1(kDBusControlInterface), method);
+  call.setArguments(args);
+
+  const QDBusMessage reply = m_bus.call(call, QDBus::Block, timeoutMs);
+  return parseMethodReply(reply);
+}
+
+void ControlClient::callCachedReadAsync(const QString &method,
+                                        const QString &deviceId, int timeoutMs,
+                                        qint64 ttlMs, QObject *context,
+                                        ResultCallback callback) {
+  if (!callback) {
+    return;
+  }
+
+  auto deliverDeferred = [this, context](ResultCallback cb,
+                                         ControlResult result) {
+    QPointer<QObject> guard(context);
+    const bool hasCtx = (context != nullptr);
+    QMetaObject::invokeMethod(
+        this,
+        [guard, hasCtx, cb = std::move(cb), res = std::move(result)]() mutable {
+          if (hasCtx && guard.isNull()) {
+            return;
+          }
+          cb(res);
+        },
+        Qt::QueuedConnection);
+  };
+
+  const QString key = method + QLatin1Char('|') + deviceId;
+  const qint64 now = m_cacheClock.elapsed();
+  const auto it = m_readCache.constFind(key);
+  if (it != m_readCache.cend() && (now - it->capturedMs) < ttlMs) {
+    deliverDeferred(std::move(callback), it->result);
+    return;
+  }
+
+  if (!m_bus.isConnected()) {
+    setServiceAvailable(false);
+    ControlResult result;
+    result.code = ControlResultCode::ServiceUnavailable;
+    result.message = QStringLiteral("D-Bus connection is not available.");
+    deliverDeferred(std::move(callback), result);
+    return;
+  }
+
+  PendingReadCallback entry;
+  entry.context = context;
+  entry.hasContext = (context != nullptr);
+  entry.callback = std::move(callback);
+
+  auto inFlightIt = m_inFlightReads.find(key);
+  if (inFlightIt != m_inFlightReads.end()) {
+    // Coalesce identical concurrent reads onto the single in-flight D-Bus call.
+    inFlightIt->append(std::move(entry));
+    return;
+  }
+
+  m_inFlightReads.insert(key, {std::move(entry)});
+
+  QDBusMessage call = QDBusMessage::createMethodCall(
+      m_serviceName, QString::fromLatin1(kDBusObjectPath),
+      QString::fromLatin1(kDBusControlInterface), method);
+  call.setArguments({deviceId});
+
+  auto *watcher =
+      new QDBusPendingCallWatcher(m_bus.asyncCall(call, timeoutMs), this);
+  connect(watcher, &QDBusPendingCallWatcher::finished, this,
+          [this, watcher, key]() {
+            const ControlResult result = parseMethodReply(watcher->reply());
+            watcher->deleteLater();
+            if (result.isOk()) {
+              m_readCache.insert(key, {result, m_cacheClock.elapsed()});
+            } else {
+              m_readCache.remove(key);
+            }
+            const auto waiters = m_inFlightReads.take(key);
+            for (const auto &waiter : waiters) {
+              if (waiter.hasContext && waiter.context.isNull()) {
+                continue;
+              }
+              if (waiter.callback) {
+                waiter.callback(result);
+              }
+            }
+          });
+}
+
+int ControlClient::inFlightReadCount() const { return m_inFlightReads.size(); }
+
+void ControlClient::getFanCapabilitiesAsync(const QString &deviceId,
+                                            QObject *context,
+                                            ResultCallback callback) {
+  callCachedReadAsync(QStringLiteral("GetFanCapabilities"), deviceId,
+                      kClientReadTimeoutMs, 15000, context,
+                      std::move(callback));
+}
+
+void ControlClient::getFanStatusAsync(const QString &deviceId, QObject *context,
+                                      ResultCallback callback) {
+  callCachedReadAsync(QStringLiteral("GetFanStatus"), deviceId,
+                      kClientReadTimeoutMs, 1000, context, std::move(callback));
+}
+
+void ControlClient::getPowerStatusAsync(const QString &deviceId,
+                                        QObject *context,
+                                        ResultCallback callback) {
+  callCachedReadAsync(QStringLiteral("GetPowerStatus"), deviceId,
+                      kClientReadTimeoutMs, 1000, context, std::move(callback));
+}
+
 ControlResult ControlClient::getFanCapabilities(const QString &deviceId) {
-  return callStringMethod(QStringLiteral("GetFanCapabilities"), {deviceId},
-                          5000);
+  return callCachedRead(QStringLiteral("GetFanCapabilities"), deviceId,
+                        kClientReadTimeoutMs, 15000);
 }
 
 ControlResult ControlClient::getFanStatus(const QString &deviceId) {
-  return callStringMethod(QStringLiteral("GetFanStatus"), {deviceId}, 5000);
+  return callCachedRead(QStringLiteral("GetFanStatus"), deviceId,
+                        kClientReadTimeoutMs, 1000);
 }
 
 ControlResult ControlClient::setFanMode(const QString &deviceId,
                                         const QString &mode) {
+  invalidateReadCache(QStringLiteral("GetFan"));
   return callStringMethod(QStringLiteral("SetFanMode"), {deviceId, mode});
 }
 
 ControlResult ControlClient::setFanSpeed(const QString &deviceId, int percent) {
+  invalidateReadCache(QStringLiteral("GetFan"));
   return callStringMethod(QStringLiteral("SetFanSpeed"), {deviceId, percent});
 }
 
 ControlResult ControlClient::setFanCurve(const QString &deviceId,
                                          const QJsonArray &curvePoints) {
+  invalidateReadCache(QStringLiteral("GetFan"));
   const QString curveJson = QString::fromUtf8(
       QJsonDocument(curvePoints).toJson(QJsonDocument::Compact));
   return callStringMethod(QStringLiteral("SetFanCurve"), {deviceId, curveJson});
@@ -140,63 +303,75 @@ ControlResult ControlClient::setFanCurve(const QString &deviceId,
 
 ControlResult ControlClient::applyFanCurvePreset(const QString &deviceId,
                                                  const QString &presetName) {
+  invalidateReadCache(QStringLiteral("GetFan"));
   return callStringMethod(QStringLiteral("ApplyFanCurvePreset"),
                           {deviceId, presetName});
 }
 
 ControlResult ControlClient::resetFanCurve(const QString &deviceId) {
+  invalidateReadCache(QStringLiteral("GetFan"));
   return callStringMethod(QStringLiteral("ResetFanCurve"), {deviceId});
 }
 
 ControlResult ControlClient::setFanSmoothing(const QString &deviceId,
                                              bool enabled, int rampUp,
                                              int rampDown, int hysteresis) {
+  invalidateReadCache(QStringLiteral("GetFan"));
   return callStringMethod(QStringLiteral("SetFanSmoothing"),
                           {deviceId, enabled, rampUp, rampDown, hysteresis});
 }
 
 ControlResult ControlClient::setThermalThreshold(const QString &deviceId,
                                                  int tempC) {
+  invalidateReadCache(QStringLiteral("GetFan"));
   return callStringMethod(QStringLiteral("SetThermalThreshold"),
                           {deviceId, tempC});
 }
 
 ControlResult ControlClient::resetFanToAuto(const QString &deviceId) {
+  invalidateReadCache(QStringLiteral("GetFan"));
   return callStringMethod(QStringLiteral("ResetFanToAuto"), {deviceId});
 }
 
 ControlResult ControlClient::getPowerStatus(const QString &deviceId) {
-  return callStringMethod(QStringLiteral("GetPowerStatus"), {deviceId}, 5000);
+  return callCachedRead(QStringLiteral("GetPowerStatus"), deviceId,
+                        kClientReadTimeoutMs, 1000);
 }
 
 ControlResult ControlClient::setPowerLimit(const QString &deviceId,
                                            double watts) {
+  invalidateReadCache(QStringLiteral("GetPower"));
   return callStringMethod(QStringLiteral("SetPowerLimit"), {deviceId, watts});
 }
 
 ControlResult ControlClient::setPowerPreset(const QString &deviceId,
                                             const QString &preset) {
+  invalidateReadCache(QStringLiteral("GetPower"));
   return callStringMethod(QStringLiteral("SetPowerPreset"), {deviceId, preset});
 }
 
 ControlResult ControlClient::setPersistenceMode(const QString &deviceId,
                                                 bool enabled) {
+  invalidateReadCache(QStringLiteral("GetPower"));
   return callStringMethod(QStringLiteral("SetPersistenceMode"),
                           {deviceId, enabled});
 }
 
 ControlResult ControlClient::setClockOffsets(const QString &deviceId,
                                              int coreMhz, int memMhz) {
+  invalidateReadCache(QStringLiteral("GetPower"));
   return callStringMethod(QStringLiteral("SetClockOffsets"),
                           {deviceId, coreMhz, memMhz});
 }
 
 ControlResult ControlClient::getAuditLog(int limit) {
-  return callStringMethod(QStringLiteral("GetAuditLog"), {limit}, 5000);
+  return callStringMethod(QStringLiteral("GetAuditLog"), {limit},
+                          kClientInteractiveTimeoutMs);
 }
 
 void ControlClient::onFanStateChanged(const QString &deviceId,
                                       const QString &stateJson) {
+  invalidateReadCache(QStringLiteral("GetFan"));
   const QJsonDocument doc = QJsonDocument::fromJson(stateJson.toUtf8());
   if (doc.isObject()) {
     emit fanStateChanged(deviceId, doc.object());
@@ -205,6 +380,7 @@ void ControlClient::onFanStateChanged(const QString &deviceId,
 
 void ControlClient::onPowerStateChanged(const QString &deviceId,
                                         const QString &stateJson) {
+  invalidateReadCache(QStringLiteral("GetPower"));
   const QJsonDocument doc = QJsonDocument::fromJson(stateJson.toUtf8());
   if (doc.isObject()) {
     emit powerStateChanged(deviceId, doc.object());

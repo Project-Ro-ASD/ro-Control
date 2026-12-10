@@ -4,7 +4,6 @@ import QtQuick.Controls
 
 ToolButton {
     id: control
-    Style.Theme { id: fallbackTheme; darkMode: control.darkMode }
 
     required property var theme
     property real uiScale: 1.0
@@ -12,13 +11,15 @@ ToolButton {
     property bool darkMode: false
     property string tooltip: qsTr("Refresh")
 
-    implicitWidth: Math.round((darkMode ? 40 : 42) * uiScale)
-    implicitHeight: Math.round((darkMode ? 40 : 42) * uiScale)
+    implicitWidth: Math.round(theme.metrics.controlHeight * uiScale)
+    implicitHeight: implicitWidth
+    Accessible.name: tooltip
+    Accessible.description: busy ? qsTr("Refreshing…") : ""
     display: AbstractButton.IconOnly
     opacity: enabled ? 1.0 : 0.55
     ToolTip {
         id: refreshTip
-        visible: control.tooltip.length > 0 && control.hovered
+        visible: control.tooltip.length > 0 && (control.hovered || control.visualFocus)
         text: control.tooltip
         delay: 300
         timeout: 5000
@@ -61,8 +62,11 @@ ToolButton {
             anchors.centerIn: parent
             width: Math.round(20 * control.uiScale)
             height: Math.round(20 * control.uiScale)
-            source: control.darkMode ? "qrc:/qt/qml/rocontrol/assets/icon-refresh-light.svg"
-                                     : "qrc:/qt/qml/rocontrol/assets/icon-refresh.svg"
+            source: {
+                const name = control.darkMode ? "icon-refresh-light.svg" : "icon-refresh.svg";
+                return Qt.resolvedUrl(".").toString().startsWith("qrc:")
+                    ? "qrc:/qt/qml/rocontrol/assets/" + name : Qt.resolvedUrl("../assets/" + name);
+            }
             fillMode: Image.PreserveAspectFit
             smooth: true
             antialiasing: true
@@ -77,7 +81,7 @@ ToolButton {
                 id: busySpin
                 target: refreshIcon
                 property: "rotation"
-                running: control.busy && Style.Motion.factor > 0
+                running: control.visible && control.busy && Style.Motion.factor > 0
                 from: 0
                 to: 360
                 duration: 900 * Style.Motion.factor
@@ -96,31 +100,11 @@ ToolButton {
         }
     }
 
-    background: Item {
-        Rectangle {
-            anchors.fill: parent
-            visible: !control.darkMode
-            radius: width / 2
-            color: "transparent"
-            border.width: control.enabled ? Math.max(1, Math.round(2 * control.uiScale)) : 1
-            border.color: control.enabled
-                          ? (control.darkMode ? control.theme.accentB : control.theme.accentA)
-                          : control.theme.border
-            opacity: control.enabled ? 0.95 : 0.45
-        }
-
-        Rectangle {
-            anchors.fill: parent
-            anchors.margins: control.darkMode ? 0 : Math.max(3, Math.round(3 * control.uiScale))
-            radius: width / 2
-            color: !control.enabled ? "transparent"
-                  : control.down ? Qt.tint(control.theme.infoBg, control.darkMode ? Qt.rgba(theme.text.r, theme.text.g, theme.text.b, 0.1882) : Qt.rgba(theme.window.r, theme.window.g, theme.window.b, 0.0941))
-                  : control.hovered ? Qt.tint(control.theme.infoBg, control.darkMode ? Qt.rgba(theme.text.r, theme.text.g, theme.text.b, 0.2510) : Qt.rgba(theme.window.r, theme.window.g, theme.window.b, 0.0706))
-                  : control.theme.infoBg
-            border.width: 1
-            border.color: control.hovered && control.enabled ? control.theme.accentA
-                                                             : control.theme.accentB
-        }
+    background: Rectangle {
+        radius: control.theme.tokens.radiusSm
+        color: control.down ? control.theme.pressed : control.hovered ? control.theme.hover : control.theme.cardStrong
+        border.width: control.visualFocus ? 2 : 1
+        border.color: control.visualFocus ? control.theme.accentA : control.theme.controlBorder
     }
 
     onClicked: {

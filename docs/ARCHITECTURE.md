@@ -46,7 +46,7 @@
 - **`ProcessMonitor`:** Reads `/proc/<pid>/stat`, `/proc/<pid>/cmdline`, and `/proc/<pid>/io` to expose live process telemetry (PID, user, CPU %, RSS, VSZ, I/O bytes, state, nice, threads) with Task Manager–style top-N sorting by CPU and memory. Process termination (`kill -<signal> <pid>`) and priority changes (`renice -n <nice> -p <pid>`) are routed through `CommandRunner`.
 - **`DiskMonitor`:** Enumerates real block-device mount points from `/proc/mounts`, reports capacity/usage via `statvfs`, and reads `/proc/diskstats` sector counters to compute per-device read/write throughput.
 - **`NetworkMonitor`:** Parses `/proc/net/dev` counters per interface and computes rx/tx bytes-per-second deltas alongside packet, error, and drop statistics.
-- **`DBusService`:** Runs the versioned machine-control interface on the system bus with operation-specific Polkit authorization. A user-session bridge forwards legacy requests. The ownership and compatibility rules are documented in [ADR 001](ADR-001-SERVICE-OWNERSHIP.md).
+- **`DBusService`:** Runs the versioned machine-control interface (`Control1`) and legacy compatibility interface on the system bus with tiered Polkit authorization (`read-status`, `read-processes`, `read-audit`, `manage-fan`, `manage-power`). A user-session bridge (`--session-bridge`) exposes read-only telemetry and thermal alert relay only; privileged writes are rejected locally on the session bus to prevent authority transfer. The ownership, telemetry tiers, and audit rules are documented in [ADR 001](ADR-001-SERVICE-OWNERSHIP.md).
 
 ---
 
@@ -58,23 +58,29 @@
 
 ### Methods
 
-| Method | Signature | Description |
-| :--- | :--- | :--- |
-| `GetTelemetry` | `() -> (s: json)` | Returns complete live system, GPU, CPU, and fan telemetry |
-| `GetGpuDevices` | `() -> (s: json)` | Enumerates detected graphics cards |
-| `GetGpuProcesses` | `() -> (s: json)` | Lists running applications using GPU VRAM |
-| `GetThermalStatus` | `() -> (s: json)` | Returns active thermal zones and temperatures |
-| `GetGpuHealth` | `() -> (s: json)` | Returns GPU health and thermal status snapshot |
-| `SelectGpu` | `(i: index) -> (b: success)` | Switches active target GPU for monitoring and tuning |
-| `SetFanMode` | `(s: mode) -> (b: success)` | Sets cooling profile (`auto`, `silent`, `balanced`, `performance`, `manual`, `custom`) |
-| `CycleFanMode` | `() -> (s: mode)` | Cycles to the next cooling profile and returns the active mode |
-| `GetFanModes` | `() -> (as: modes)` | Lists all available cooling profiles |
-| `SetFanSpeed` | `(i: percent) -> (b: success)` | Applies fixed manual fan speed (0–100%) |
-| `ApplyFanCurvePreset`| `(s: preset) -> (b: success)` | Applies curve template (`stealth`/`zero-db`/`quiet`, `balanced`, `aggressive`/`gaming`/`extreme`, `stepped`/`ladder`) |
-| `SetFanSmoothing` | `(b: enabled, i: rampUp, i: rampDown, i: hysteresis) -> (b: success)` | Configures fan ramp smoothing and directional hysteresis |
-| `SetPowerLimit` | `(d: watts) -> (b: success)` | Sets maximum GPU TDP power limit |
-| `SetClockOffsets` | `(i: coreMhz, i: memMhz) -> (b: success)` | Sets GPU core and memory clock offsets in MHz |
-| `SetPersistenceMode`| `(b: enabled) -> (b: success)` | Toggles NVIDIA driver persistence daemon |
+| Method | Signature | Access Policy | Description |
+| :--- | :--- | :--- | :--- |
+| `GetTelemetry` | `() -> (s: json)` | `read-status` (non-interactive) | Returns complete live system, GPU, CPU, and fan telemetry |
+| `GetGpuDevices` | `() -> (s: json)` | `read-status` (non-interactive) | Enumerates detected graphics cards |
+| `GetGpuProcesses` | `() -> (s: json)` | `read-processes` (admin) | Lists system-wide applications using GPU VRAM |
+| `GetThermalStatus` | `() -> (s: json)` | `read-status` (non-interactive) | Returns active thermal zones and temperatures |
+| `GetGpuHealth` | `() -> (s: json)` | `read-status` (non-interactive) | Returns GPU health and thermal status snapshot |
+| `SelectGpu` | `(i: index) -> (b: success)` | `manage-fan` (system bus only) | Switches active target GPU for monitoring and tuning |
+| `SetFanMode` | `(s: mode) -> (b: success)` | `manage-fan` (system bus only) | Sets cooling profile (`auto`, `silent`, `balanced`, `performance`, `manual`, `custom`) |
+| `CycleFanMode` | `() -> (s: mode)` | `manage-fan` (system bus only) | Cycles to the next cooling profile and returns the active mode |
+| `GetFanModes` | `() -> (as: modes)` | `read-status` (non-interactive) | Lists all available cooling profiles |
+| `SetFanSpeed` | `(i: percent) -> (b: success)` | `manage-fan` (system bus only) | Applies fixed manual fan speed (0–100%) |
+| `ApplyFanCurvePreset`| `(s: preset) -> (b: success)` | `manage-fan` (system bus only) | Applies curve template (`stealth`/`zero-db`/`quiet`, `balanced`, `aggressive`/`gaming`/`extreme`, `stepped`/`ladder`) |
+| `SetFanSmoothing` | `(b: enabled, i: rampUp, i: rampDown, i: hysteresis) -> (b: success)` | `manage-fan` (system bus only) | Configures fan ramp smoothing and directional hysteresis |
+| `SetPowerLimit` | `(d: watts) -> (b: success)` | `manage-power` (system bus only) | Sets maximum GPU TDP power limit |
+| `SetClockOffsets` | `(i: coreMhz, i: memMhz) -> (b: success)` | `manage-power` (system bus only) | Sets GPU core and memory clock offsets in MHz |
+| `SetPersistenceMode`| `(b: enabled) -> (b: success)` | `manage-power` (system bus only) | Toggles NVIDIA driver persistence daemon |
+
+### Control1 Audit & Access Boundaries (Sentinel-Ready)
+
+- **`Control1` (`io.github.ProjectRoASD.rocontrol.Control1`):** General status/capability reads (`GetFanCapabilities`, `GetFanStatus`, `GetPowerStatus`) use `read-status` with `allowUserInteraction = false` so routine monitoring never prompts for admin authentication. `GetAuditLog(int limit)` requires `io.github.ProjectRoASD.rocontrol.read-audit` (`auth_admin` / `auth_admin_keep`).
+- **Audit Signal Privacy & Bounds:** `Control1::AuditEvent` is retained in the interface declaration for ABI compatibility but is not broadcast publicly on the system bus (and is explicitly denied to default users in `io.github.ProjectRoASD.rocontrol.conf`). Audit records strip control characters, avoid logging raw untrusted arguments, cap field lengths (`action <= 64`, `target <= 128`, `detail <= 256`), and retain at most `200` entries in memory.
+- **Session Bridge Transition Policy:** `RoControlSessionBridge` (`--session-bridge`) verifies session caller identity (unique bus name + matching UID) for read-only telemetry (`GetTelemetry`, `GetThermalStatus`, `GetFanModes`) and rejects all state-mutating calls with `org.freedesktop.DBus.Error.AccessDenied`, directing callers to `Control1` on the system bus.
 
 ### Signals
 
@@ -99,3 +105,15 @@ the separate daemon mode do not acquire this GUI lock.
 
 `test_gui_instance` covers real subprocess exclusion, simultaneous startup, crash recovery,
 early activation, hidden/minimized restoration and unusable lock paths.
+
+---
+
+## 5. Privileged Helper Security Model (`ro-control-helper`)
+
+Privileged administrative operations are executed through `pkexec` targeting `/usr/libexec/ro-control-helper` under the Polkit action `io.github.ProjectRoASD.rocontrol.manage-drivers` (`auth_admin` / `auth_admin_keep`, without `allow_gui` X11 environment exposure).
+
+- **Explicit Action Dispatch:** `ro-control-helper` is not a general-purpose command proxy. It accepts only documented action IDs (`auth-check`, `dnf-version`, `dnf-clean-all`, `dnf-install`, `dnf-remove`, `dnf-update`, `nvidia-enable-rpmfusion`, `nvidia-install-proprietary`, `nvidia-install-open`, `nvidia-update-driver`, `nvidia-install-wayland-support`, `nvidia-remove-driver`, `nvidia-deep-clean`, `nvidia-build-akmods`, `nvidia-rebuild-initramfs`, `nvidia-configure-boot-args`, `nvidia-enable-coolbits`, `gpu-set-power-limit`, `gpu-set-persistence-mode`, `power-set-tuned-profile`, `process-signal`, `process-renice`, `system-reboot`, `system-reboot-firmware`) with strict per-action argument validation. Raw commands (`sh`, `env`, `dnf`, `systemctl`, etc.) are rejected with exit code `64`.
+- **Constrained Batch Mode:** `--batch` reads tab-separated action lines (at most 16 actions, 4096 bytes per line) restricted strictly to driver and kernel transaction actions, failing fast on malformed input or step failure.
+- **Trusted Execution Environment:** The helper pins `PATH=/usr/sbin:/usr/bin:/sbin:/bin`, sets `umask 022`, strips `LD_*`, `IFS`, `ENV`, `BASH_ENV`, and test variables, resolves binaries only from fixed system paths, and refuses symlink traversal when writing `/etc/X11/xorg.conf.d/99-nvidia-coolbits.conf`.
+- **Production vs. Test Isolation:** Helper test overrides (`RO_CONTROL_HELPER_TEST_MODE=1`, `RO_CONTROL_HELPER_TEST_BIN_DIR`, `RO_CONTROL_HELPER_TEST_ROOT`) and `CommandRunner` command/helper overrides are disabled whenever running as UID 0 (root) and require explicit opt-in during unprivileged automated testing.
+- **Defense in Depth:** `CommandRunner::runPrivilegedAction` / `runPrivilegedActionBatch` and `DnfManager` validate action IDs, arguments, and package names before invoking `pkexec`, never auto-retry on Polkit authorization denial (`exit 126`), and avoid logging raw untrusted arguments.

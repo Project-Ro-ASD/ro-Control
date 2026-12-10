@@ -1,5 +1,8 @@
 #pragma once
 
+#include <QDeadlineTimer>
+#include <optional>
+
 #include <QElapsedTimer>
 #include <QJsonObject>
 #include <QObject>
@@ -113,7 +116,8 @@ public:
   };
   Q_ENUM(ControlCapability)
 
-  explicit FanController(QObject *parent = nullptr);
+  explicit FanController(QObject *parent = nullptr,
+                         RoControl::ControlClient *client = nullptr);
   ~FanController() override;
 
   bool supported() const;
@@ -136,6 +140,10 @@ public:
   QVariantList customCurvePointsVariant() const;
   QVector<FanCurvePoint> customCurvePoints() const;
   int gpuTemperatureC() const;
+  bool gpuTemperatureValid() const;
+  bool matchesGpuTemperatureSource(const QString &deviceId,
+                                   const QString &devicePath,
+                                   const QString &pciAddress) const;
   int cpuTemperatureC() const;
   QVariantList systemFans() const;
   int systemFanCount() const;
@@ -169,7 +177,8 @@ public:
                                   const QString &reason = QString());
   bool setCustomCurvePoints(const QVector<FanCurvePoint> &points);
   void setThermalThresholdC(int tempC);
-  bool applyCurrentPolicyNow();
+  bool applyRequestedPolicy(const QString &mode,
+                            std::optional<int> manualSpeed = std::nullopt);
 
   static QString modeToString(FanMode mode);
   static FanMode stringToMode(const QString &modeStr);
@@ -196,10 +205,12 @@ public:
   Q_INVOKABLE bool applyCurvePreset(const QString &presetName);
   Q_INVOKABLE QString cycleFanMode();
   Q_INVOKABLE void resetToAuto();
-  Q_INVOKABLE void updateTemperature(int tempC);
+  void updateTemperature(int tempC,
+                         QDeadlineTimer deadline = QDeadlineTimer::Forever,
+                         int deviceLimitC = 0,
+                         std::optional<bool> criticalOverride = std::nullopt);
   Q_INVOKABLE void updateCpuTemperature(int tempC);
   Q_INVOKABLE void updateGpuFanSpeed(int percent);
-  Q_INVOKABLE void updateGpuThermalLimit(int limitC);
   Q_INVOKABLE void selectFan(int index);
   Q_INVOKABLE void selectFanById(const QString &id);
   Q_INVOKABLE void setSelectedFanIndex(int index);
@@ -210,6 +221,11 @@ public:
   Q_INVOKABLE void setRampUpRatePercent(int percent);
   Q_INVOKABLE void setRampDownRatePercent(int percent);
   Q_INVOKABLE void setHysteresisTempC(int degrees);
+  void setSmoothingSettings(bool enabled, int rampUp, int rampDown,
+                            int hysteresis);
+  void setDeferredSettingsPersistence(bool defer);
+  bool lastPersistenceSucceeded() const { return m_lastPersistenceOk; }
+  QMap<QString, QVariantMap> capturePolicySnapshot() const;
 
   // Profile JSON export / import API
   Q_INVOKABLE bool exportProfile(const QString &profileName,
@@ -274,7 +290,7 @@ signals:
 
 private:
   void loadSettings();
-  void saveSettings();
+  bool saveSettings();
   void detectHardwareCapabilities(bool force = false);
   void evaluateAndApplyFanSpeed(bool force = false);
   bool executeSetFanSpeed(int percent, bool isAutoMode);
@@ -298,6 +314,8 @@ private:
   QTimer m_timer;
   RoControl::ControlClient *m_controlClient = nullptr;
   bool m_serviceAvailable = true;
+  bool m_deferSettingsPersistence = false;
+  bool m_lastPersistenceOk = true;
   bool m_requestInFlight = false;
   QString m_lastOperationCode = QStringLiteral("ok");
   QString m_appliedMode = QStringLiteral("auto");
@@ -328,6 +346,10 @@ private:
   QString m_statusMessage;
   QVector<FanCurvePoint> m_customCurve;
   int m_gpuTemperatureC = 0;
+  QDeadlineTimer m_gpuTemperatureDeadline;
+  int m_deviceThermalLimitC = 0;
+  QString m_controlGpuUuid;
+  bool m_manualWriteAttempted = false;
   int m_cpuTemperatureC = 0;
   int m_lastAppliedPercent = -1;
   bool m_lastAppliedModeWasAuto = true;

@@ -13,6 +13,7 @@ Source0:        https://github.com/Project-Ro-ASD/ro-Control/archive/refs/tags/v
 ExclusiveArch:  x86_64 aarch64
 
 BuildRequires:  python3
+BuildRequires:  /usr/bin/flock
 BuildRequires:  cmake
 BuildRequires:  gcc-c++
 BuildRequires:  extra-cmake-modules
@@ -23,6 +24,7 @@ BuildRequires:  qt6-qttools-devel
 BuildRequires:  qt6-qtwayland-devel
 BuildRequires:  kf6-qqc2-desktop-style
 BuildRequires:  polkit-devel
+BuildRequires:  dbus-daemon
 BuildRequires:  pkgconfig(libsystemd)
 BuildRequires:  systemd-rpm-macros
 BuildRequires:  desktop-file-utils
@@ -38,6 +40,7 @@ Requires:       /usr/bin/pkexec
 Requires:       /usr/bin/rpm
 Requires:       pciutils
 Requires:       /usr/bin/free
+Requires:       /usr/bin/flock
 Recommends:     mokutil
 Recommends:     kmod
 Recommends:     /usr/bin/sensors
@@ -71,10 +74,10 @@ tar -xzf %{SOURCE0} --strip-components=1
 %cmake_install
 
 %check
-python3 -m unittest discover -s packaging/tests -v
+python3 packaging/scripts/run-packaging-tests.py
 export QT_QPA_PLATFORM=offscreen
 export QT_QUICK_CONTROLS_STYLE=Basic
-%ctest --output-on-failure
+python3 packaging/scripts/run-ctest.py %{_vpath_builddir} --output-on-failure --force-new-ctest-process
 desktop-file-validate %{buildroot}%{_datadir}/applications/io.github.projectroasd.rocontrol.desktop
 
 %post
@@ -112,8 +115,8 @@ fi
 %{_datadir}/bash-completion/completions/ro-control
 %{_datadir}/zsh/site-functions/_ro-control
 %{_datadir}/fish/vendor_completions.d/ro-control.fish
-%{_libexecdir}/ro-control-helper
-%{_datadir}/polkit-1/actions/io.github.ProjectRoASD.rocontrol.policy
+%attr(0755,root,root) %{_libexecdir}/ro-control-helper
+%attr(0644,root,root) %{_datadir}/polkit-1/actions/io.github.ProjectRoASD.rocontrol.policy
 %{_datadir}/dbus-1/system.d/io.github.ProjectRoASD.rocontrol.conf
 %{_prefix}/lib/systemd/system/ro-control.service
 %{_prefix}/lib/systemd/user/ro-control.service

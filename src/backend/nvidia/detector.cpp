@@ -2,6 +2,7 @@
 
 #include "system/capabilityprobe.h"
 #include "system/commandrunner.h"
+#include "system/hardwareprobe.h"
 #include "system/sessionutil.h"
 #include "system/systeminfoprovider.h"
 
@@ -288,20 +289,17 @@ QString NvidiaDetector::detectGpuNameFromProc() {
   return {};
 }
 
+QString queryLspciMachineReadable() {
+  return RoControl::HardwareProbe::queryLspciMachineReadable();
+}
+
 QString NvidiaDetector::detectDisplayAdapterName() const {
-  if (!CapabilityProbe::isToolAvailable(QStringLiteral("lspci"))) {
+  const QString output = queryLspciMachineReadable();
+  if (output.isEmpty()) {
     return {};
   }
 
-  CommandRunner runner;
-
-  const auto result =
-      runner.run(QStringLiteral("lspci"), {QStringLiteral("-mm")});
-
-  if (!result.success())
-    return {};
-
-  const QStringList lines = result.stdout.split(QLatin1Char('\n'));
+  const QStringList lines = output.split(QLatin1Char('\n'));
   for (const QString &line : lines) {
     if (line.contains(QStringLiteral("VGA"), Qt::CaseInsensitive) ||
         line.contains(QStringLiteral("3D controller"), Qt::CaseInsensitive) ||
@@ -347,30 +345,27 @@ QString NvidiaDetector::detectGpuName() const {
     }
   }
 
-  // 3. Fallback to lspci
-  if (CapabilityProbe::isToolAvailable(QStringLiteral("lspci"))) {
-    const auto result =
-        runner.run(QStringLiteral("lspci"), {QStringLiteral("-mm")});
-    if (result.success()) {
-      const QStringList lines = result.stdout.split(QLatin1Char('\n'));
-      for (const QString &line : lines) {
-        if (line.contains(QStringLiteral("NVIDIA"), Qt::CaseInsensitive) &&
-            (line.contains(QStringLiteral("VGA"), Qt::CaseInsensitive) ||
-             line.contains(QStringLiteral("3D controller"),
-                           Qt::CaseInsensitive) ||
-             line.contains(QStringLiteral("Display controller"),
-                           Qt::CaseInsensitive))) {
-          static const QRegularExpression re(QStringLiteral("\"([^\"]+)\""));
-          auto it = re.globalMatch(line);
-          QStringList parts;
-          while (it.hasNext())
-            parts << it.next().captured(1);
+  // 3. Fallback to lspci (reuses short-lived cached lspci -mm output)
+  const QString lspciOutput = queryLspciMachineReadable();
+  if (!lspciOutput.isEmpty()) {
+    const QStringList lines = lspciOutput.split(QLatin1Char('\n'));
+    for (const QString &line : lines) {
+      if (line.contains(QStringLiteral("NVIDIA"), Qt::CaseInsensitive) &&
+          (line.contains(QStringLiteral("VGA"), Qt::CaseInsensitive) ||
+           line.contains(QStringLiteral("3D controller"),
+                         Qt::CaseInsensitive) ||
+           line.contains(QStringLiteral("Display controller"),
+                         Qt::CaseInsensitive))) {
+        static const QRegularExpression re(QStringLiteral("\"([^\"]+)\""));
+        auto it = re.globalMatch(line);
+        QStringList parts;
+        while (it.hasNext())
+          parts << it.next().captured(1);
 
-          if (parts.size() >= 3) {
-            const QString vendor =
-                parts.size() >= 2 ? parts[1] : QStringLiteral("NVIDIA");
-            return cleanGpuName(parts[2], vendor);
-          }
+        if (parts.size() >= 3) {
+          const QString vendor =
+              parts.size() >= 2 ? parts[1] : QStringLiteral("NVIDIA");
+          return cleanGpuName(parts[2], vendor);
         }
       }
     }
@@ -414,22 +409,7 @@ QString NvidiaDetector::detectDriverVersion() const {
       return result.stdout.trimmed();
   }
 
-  if (!CapabilityProbe::isToolAvailable(QStringLiteral("modinfo"))) {
-    return {};
-  }
-
-  const auto modinfo =
-      runner.run(QStringLiteral("modinfo"), {QStringLiteral("nvidia")});
-
-  if (modinfo.success()) {
-    static const QRegularExpression re(QStringLiteral("^version:\\s+(.+)$"),
-                                       QRegularExpression::MultilineOption);
-    const auto match = re.match(modinfo.stdout);
-    if (match.hasMatch())
-      return match.captured(1).trimmed();
-  }
-
-  return {};
+  return RoControl::HardwareProbe::queryModuleVersion(QStringLiteral("nvidia"));
 }
 
 struct InstalledPackagesSnapshot {
@@ -438,64 +418,25 @@ struct InstalledPackagesSnapshot {
 };
 
 InstalledPackagesSnapshot queryInstalledDriverPackages() {
-  static InstalledPackagesSnapshot cached;
-  static QElapsedTimer cacheTimer;
-  static bool cacheValid = false;
-  static QMutex cacheMutex;
-  static QString cachedRpmPath;
+  static const QStringList kNvidiaPackages = {
+      QStringLiteral("akmod-nvidia"),
+      QStringLiteral("akmod-nvidia-open"),
+      QStringLiteral("xorg-x11-drv-nvidia"),
+      QStringLiteral("xorg-x11-drv-nvidia-open"),
+  };
 
-  QMutexLocker locker(&cacheMutex);
-  const QString rpmPath =
-      CommandRunner::resolveProgramPath(QStringLiteral("rpm"));
-  if (cacheValid && cachedRpmPath == rpmPath && cacheTimer.isValid() &&
-      cacheTimer.elapsed() < 5000) {
-    return cached;
-  }
-
-  cached.installedPackages.clear();
-  cached.detectedVersion.clear();
-
-  if (rpmPath.isEmpty()) {
-    cacheValid = false;
-    cachedRpmPath.clear();
-    return cached;
-  }
-
-  CommandRunner runner;
-  CommandRunner::RunOptions opts;
-  opts.timeoutMs = 1200;
-  const auto result = runner.run(
-      QStringLiteral("rpm"),
-      {QStringLiteral("-q"), QStringLiteral("--qf"),
-       QStringLiteral("%{NAME}|%{EPOCH}:%{VERSION}-%{RELEASE}\n"),
-       QStringLiteral("akmod-nvidia"), QStringLiteral("akmod-nvidia-open"),
-       QStringLiteral("xorg-x11-drv-nvidia"),
-       QStringLiteral("xorg-x11-drv-nvidia-open")},
-      opts);
-
-  if (result.success() || !result.stdout.isEmpty()) {
-    const QStringList lines =
-        result.stdout.split(QLatin1Char('\n'), Qt::SkipEmptyParts);
-    for (const QString &line : lines) {
-      if (line.contains(QStringLiteral("is not installed"))) {
-        continue;
-      }
-      const QStringList parts = line.split(QLatin1Char('|'));
-      if (parts.size() >= 2) {
-        const QString pkgName = parts.at(0).trimmed();
-        const QString rawVer = parts.at(1).trimmed();
-        cached.installedPackages.insert(pkgName);
-        if (cached.detectedVersion.isEmpty()) {
-          cached.detectedVersion = normalizedRpmDriverVersion(rawVer);
-        }
-      }
+  const auto rpmSnap =
+      RoControl::HardwareProbe::queryRpmPackages(kNvidiaPackages);
+  InstalledPackagesSnapshot snapshot;
+  snapshot.installedPackages = rpmSnap.installedPackages;
+  for (const QString &pkg : kNvidiaPackages) {
+    const auto it = rpmSnap.installedVersions.constFind(pkg);
+    if (it != rpmSnap.installedVersions.cend() && !it->isEmpty()) {
+      snapshot.detectedVersion = normalizedRpmDriverVersion(*it);
+      break;
     }
   }
-
-  cacheTimer.start();
-  cachedRpmPath = rpmPath;
-  cacheValid = true;
-  return cached;
+  return snapshot;
 }
 
 QString NvidiaDetector::detectDriverPackageVersion() const {
@@ -564,19 +505,7 @@ bool NvidiaDetector::isPackageInstalled(const QString &packageName) const {
 }
 
 bool NvidiaDetector::isModuleLoaded(const QString &moduleName) const {
-  QFile modules(overriddenSystemPath("RO_CONTROL_PROC_MODULES_PATH",
-                                     QStringLiteral("/proc/modules")));
-  if (!modules.open(QIODevice::ReadOnly | QIODevice::Text))
-    return false;
-
-  QTextStream stream(&modules);
-  while (!stream.atEnd()) {
-    const QString line = stream.readLine();
-    if (line.startsWith(moduleName + QLatin1Char(' ')))
-      return true;
-  }
-
-  return false;
+  return RoControl::HardwareProbe::isKernelModuleLoaded(moduleName);
 }
 
 bool NvidiaDetector::detectSecureBoot(bool *known) const {
@@ -589,9 +518,46 @@ bool NvidiaDetector::detectSecureBoot(bool *known) const {
     return enabled;
   }
 
+  const QString mokutilPath =
+      CommandRunner::resolveProgramPath(QStringLiteral("mokutil"));
+  const QString bootctlPath =
+      CommandRunner::resolveProgramPath(QStringLiteral("bootctl"));
+  const QString overridePath =
+      qEnvironmentVariable("RO_CONTROL_SECURE_BOOT_EFIVAR_PATH").trimmed();
+  const QString cacheKey = mokutilPath + QLatin1Char('|') + bootctlPath +
+                           QLatin1Char('|') + overridePath;
+
+  static QMutex sbMutex;
+  static QElapsedTimer sbTimer;
+  static bool sbCacheValid = false;
+  static QString sbCachedKey;
+  static bool sbCachedEnabled = false;
+  static bool sbCachedKnown = false;
+
+  QMutexLocker locker(&sbMutex);
+  if (overridePath.isEmpty() && sbCacheValid && sbCachedKey == cacheKey &&
+      sbTimer.isValid() && sbTimer.elapsed() < 30000) {
+    if (known != nullptr) {
+      *known = sbCachedKnown;
+    }
+    return sbCachedEnabled;
+  }
+
+  auto storeAndReturn = [&](bool isEnabled, bool isKnown) {
+    sbCachedEnabled = isEnabled;
+    sbCachedKnown = isKnown;
+    sbCachedKey = cacheKey;
+    sbTimer.start();
+    sbCacheValid = overridePath.isEmpty();
+    if (known != nullptr) {
+      *known = isKnown;
+    }
+    return isEnabled;
+  };
+
   CommandRunner runner;
 
-  if (CapabilityProbe::isToolAvailable(QStringLiteral("mokutil"))) {
+  if (!mokutilPath.isEmpty()) {
     const auto result =
         runner.run(QStringLiteral("mokutil"), {QStringLiteral("--sb-state")});
     // mokutil outputs: "SecureBoot enabled\n" or "SecureBoot disabled\n"
@@ -600,21 +566,15 @@ bool NvidiaDetector::detectSecureBoot(bool *known) const {
         (result.stdout + QLatin1Char(' ') + result.stderr).toLower().trimmed();
 
     if (combined.contains(QStringLiteral("secureboot enabled"))) {
-      if (known != nullptr) {
-        *known = true;
-      }
-      return true;
+      return storeAndReturn(true, true);
     }
     if (combined.contains(QStringLiteral("secureboot disabled"))) {
-      if (known != nullptr) {
-        *known = true;
-      }
-      return false;
+      return storeAndReturn(false, true);
     }
     // mokutil present but output unrecognized — do not mark as known
   }
 
-  if (CapabilityProbe::isToolAvailable(QStringLiteral("bootctl"))) {
+  if (!bootctlPath.isEmpty()) {
     const auto result =
         runner.run(QStringLiteral("bootctl"), {QStringLiteral("status")});
     if (result.success()) {
@@ -623,20 +583,15 @@ bool NvidiaDetector::detectSecureBoot(bool *known) const {
           QRegularExpression::CaseInsensitiveOption);
       const auto match = sbRegex.match(result.stdout);
       if (match.hasMatch()) {
-        if (known != nullptr) {
-          *known = true;
-        }
-        return match.captured(1).compare(QStringLiteral("enabled"),
-                                         Qt::CaseInsensitive) == 0;
+        return storeAndReturn(
+            match.captured(1).compare(QStringLiteral("enabled"),
+                                      Qt::CaseInsensitive) == 0,
+            true);
       }
     }
   }
 
-  if (known != nullptr) {
-    *known = false;
-  }
-
-  return false;
+  return storeAndReturn(false, false);
 }
 
 bool NvidiaDetector::detectSecureBootFromEfivars(bool *enabled,

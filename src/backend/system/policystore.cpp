@@ -34,6 +34,54 @@ QString PolicyStore::defaultPolicyFilePath() {
   return QDir(configDir).filePath(QStringLiteral("machine-policy.conf"));
 }
 
+bool PolicyStore::syncAndVerify(QSettings &settings, QString *errorOut) {
+  settings.sync();
+  const auto st = settings.status();
+  if (st == QSettings::NoError) {
+    return true;
+  }
+  if (errorOut) {
+    *errorOut =
+        st == QSettings::AccessError
+            ? QStringLiteral("Policy storage access error (cannot write '%1').")
+                  .arg(settings.fileName())
+            : QStringLiteral("Policy storage format error ('%1').")
+                  .arg(settings.fileName());
+  }
+  return false;
+}
+
+bool PolicyStore::writeGroupsAtomically(
+    const QString &policyFilePath, const QMap<QString, QVariantMap> &groups,
+    QString *errorOut) {
+  std::unique_ptr<QSettings> settingsPtr;
+  if (!policyFilePath.isEmpty()) {
+    const QFileInfo info(policyFilePath);
+    if (!QDir().mkpath(info.absolutePath())) {
+      if (errorOut) {
+        *errorOut = QStringLiteral("Cannot create policy directory '%1'.")
+                        .arg(info.absolutePath());
+      }
+      return false;
+    }
+    settingsPtr =
+        std::make_unique<QSettings>(policyFilePath, QSettings::IniFormat);
+  } else {
+    settingsPtr = std::make_unique<QSettings>();
+  }
+
+  QSettings &settings = *settingsPtr;
+  for (auto groupIt = groups.cbegin(); groupIt != groups.cend(); ++groupIt) {
+    settings.beginGroup(groupIt.key());
+    const QVariantMap &entries = groupIt.value();
+    for (auto it = entries.cbegin(); it != entries.cend(); ++it) {
+      settings.setValue(it.key(), it.value());
+    }
+    settings.endGroup();
+  }
+  return syncAndVerify(settings, errorOut);
+}
+
 PolicyStore::PolicyStore(const QString &policyFilePath)
     : m_filePath(policyFilePath.isEmpty() ? defaultPolicyFilePath()
                                           : policyFilePath) {}

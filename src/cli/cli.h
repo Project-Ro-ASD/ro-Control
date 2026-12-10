@@ -1,5 +1,8 @@
 #pragma once
 
+#include <QJsonArray>
+#include <QJsonObject>
+
 #include <QString>
 #include <QStringList>
 
@@ -52,6 +55,8 @@ enum class CommandAction {
   Services,
   UpdateCandidates,
   UpgradePreview,
+  PrintAiStatusText,
+  PrintAiStatusJson,
   Invalid,
 };
 
@@ -94,6 +99,13 @@ struct DiagnosticsSnapshot {
   int gpuUtilizationPercent = 0;
   int gpuMemoryUsedMiB = 0;
   int gpuMemoryTotalMiB = 0;
+  QJsonArray gpuTelemetryProviders;
+  QJsonObject hybridGraphics;
+  QJsonObject hardwareCompatibility;
+  QJsonObject driverCenter;
+  QJsonObject kernelInfo;
+  QJsonObject ecosystem;
+  QJsonObject aiRuntime;
   int gpuMemoryUsagePercent = 0;
   int gpuFanSpeedPercent = 0;
   int gpuCount = 1;
@@ -133,6 +145,8 @@ struct DiagnosticsSnapshot {
   bool diskAvailable = false;
   QStringList diskSummaryLines;
 
+  QJsonObject resourceMetrics;
+
   bool networkAvailable = false;
   QStringList networkInterfaceLines;
 };
@@ -149,5 +163,6 @@ QString renderStatusText(const DiagnosticsSnapshot &snapshot);
 QString renderDiagnosticsText(const DiagnosticsSnapshot &snapshot);
 QJsonObject renderDiagnosticsJsonObject(const DiagnosticsSnapshot &snapshot);
 QJsonObject renderStatusJsonObject(const DiagnosticsSnapshot &snapshot);
+QString renderAiStatusText(const QJsonObject &aiRuntime);
 
 } // namespace RoControlCli
