@@ -2,6 +2,11 @@
 
 ## Depo ve kanıt kaynakları
 
+> **Ekosistem Mimari Güncellemesi (`ROC-SEC-001`):** `RO-Repo` **kaynak kod deposunun** arşivlenmesi ve paket üretim, imzalama ve yayın altyapısı geliştirme çalışmalarının **Ro-Infrastructure** üzerinden sürdürülmesi planlanmaktadır. Bu geçişte:
+> - **Kaynak kod deposu vs. RPM paket deposu:** `RO-Repo` kaynak kod deposu ile son kullanıcı sistemlerindeki RPM paket deposu kanalları (`ro-asd-stable`, `ro-asd-beta`, `ro-asd-beta-legacy`, `ro-asd-dev`) birbirinden ayrıdır; mevcut RPM depo kimlikleri doğrulanmış geçiş tamamlanmadan kaldırılmaz.
+> - **Ro-Infrastructure kapsamı:** `Ro-Infrastructure` bir yerel masaüstü uygulaması veya yerel sistem daemon'u değildir; paket derleme, GPG imzalama ve dağıtım altyapısıdır. Gerçek `Ro-Infrastructure` yayın entegrasyonu `ROC-INT-001` kapsamındadır.
+> - **RO Store sınırı:** Paket kurulumu, güncelleme ve GPG/üstveri doğrulaması RO Store ve DNF katmanının sorumluluğundadır; ro-Control yalnızca yerel `/etc/yum.repos.d` yapılandırmasını salt okunur denetler ve RO Store'u ayrıcalıksız başlatır (`launch_app_only`).
+
 ro-Control RPM spec’i ve yayın iş akışı mevcut paket üretim yolunu tanımlar. İş akışı RO-Repo V2 paket ön kontrolünü `9fb1deb363ab6f43b595bf526bba966ec0587c27` tüketici referansına sabitler. Yerelde RO-Repo kaynak checkout’u bulunmadı. Çalışma zamanı için bu yayın sözleşmesinden katalog API’si veya metadata biçimi türetilmedi. [ro-Control yayın iş akışı](../.github/workflows/release.yml)
 
 Ro-Store’un Fedora 44 `ro-asd.repo` örneğinde `ro-asd-beta` etkin, `ro-asd-dev`, `ro-asd-beta-legacy` ve `ro-asd-stable` kapalı. Örnekte dört depo için paket/depo GPG ve TLS kontrolleri açık, metadata süre sonu 300 saniye. Örnek ayrıca iki kapalı kaynak RPM kanalı tanımlar. Yerel ro-Control modeli istenen dört ikili kanalın `/etc/yum.repos.d` altındaki açık ayarlarını okur. Eksik ve yinelenen tanımlar görünür. DNF varsayılanları, eklentileri, dağıtım ve depo override’ları nedeniyle etkin yapılandırmanın tamamı buradan çıkarılamaz. [Ro-Store depo tanımları](https://github.com/Project-Ro-ASD/Ro-Store/blob/12beb601c7cbb4552827225fa1ad2bb91a01c3ef/packaging/repository/ro-asd.repo)

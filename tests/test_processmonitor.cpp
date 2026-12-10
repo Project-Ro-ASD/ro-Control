@@ -522,6 +522,8 @@ private slots:
     QCOMPARE(mismatchRenice.value(QStringLiteral("status")).toString(),
              QStringLiteral("identity_mismatch"));
 
+    QVERIFY(!pm.setProcessPriority(123, 5));
+
     // Default ProcessMonitor refuses signal delivery under simulated /proc.
     const QVariantMap simKill = pm.killProcessVerified(123, 1000, SIGTERM);
     QVERIFY(!simKill.value(QStringLiteral("ok")).toBool());
@@ -610,12 +612,13 @@ private slots:
     QCOMPARE(badRenice.value(QStringLiteral("status")).toString(),
              QStringLiteral("identity_mismatch"));
 
-    // 3. Valid renice to higher nice (+5) succeeds on own child.
+    // 3. Valid renice to higher nice (+5) succeeds on the verified child.
     const QVariantMap okRenice =
         pm.setProcessPriorityVerified(childPid, childStartTicks, 5);
     QVERIFY(okRenice.value(QStringLiteral("ok")).toBool());
     QCOMPARE(okRenice.value(QStringLiteral("status")).toString(),
              QStringLiteral("success"));
+    QVERIFY(!okRenice.value(QStringLiteral("usedPidfd")).toBool());
 
     // 4. Permission denied renice check on own child when running as non-root.
     if (geteuid() != 0) {
@@ -644,6 +647,43 @@ private slots:
 
     // Restore fake proc path for any subsequent tests.
     qputenv("RO_CONTROL_PROC_PATH", m_procDir.path().toLocal8Bit());
+  }
+
+  void testProtectedPidAndSignalAllowlistHardening() {
+    ProcessMonitor pm(nullptr, false);
+    const int selfPid = static_cast<int>(::getpid());
+
+    // PID 1 and self PID must always be rejected across legacy and verified
+    // APIs.
+    QVERIFY(!pm.killProcess(1, SIGTERM));
+    QVERIFY(!pm.killProcess(selfPid, SIGTERM));
+    QVERIFY(!pm.setProcessPriority(1, 5));
+    QVERIFY(!pm.setProcessPriority(selfPid, 5));
+
+    for (const int protectedPid : {1, selfPid}) {
+      const QVariantMap killRes =
+          pm.killProcessVerified(protectedPid, 1000, SIGTERM);
+      QVERIFY(!killRes.value(QStringLiteral("ok")).toBool());
+      QCOMPARE(killRes.value(QStringLiteral("status")).toString(),
+               QStringLiteral("invalid_argument"));
+
+      const QVariantMap reniceRes =
+          pm.setProcessPriorityVerified(protectedPid, 1000, 5);
+      QVERIFY(!reniceRes.value(QStringLiteral("ok")).toBool());
+      QCOMPARE(reniceRes.value(QStringLiteral("status")).toString(),
+               QStringLiteral("invalid_argument"));
+    }
+
+    // Signals outside the explicit allowlist {1, 2, 9, 15, 18, 19} must be
+    // rejected.
+    for (const int badSignal : {10, 11, 31, 999}) {
+      QVERIFY(!pm.killProcess(123, badSignal));
+      const QVariantMap badSigRes =
+          pm.killProcessVerified(123, 1000, badSignal);
+      QVERIFY(!badSigRes.value(QStringLiteral("ok")).toBool());
+      QCOMPARE(badSigRes.value(QStringLiteral("status")).toString(),
+               QStringLiteral("invalid_argument"));
+    }
   }
 
 private:

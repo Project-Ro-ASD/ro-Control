@@ -111,6 +111,44 @@ private slots:
     // Valid range update
     guard.setGpuWarningThresholdC(80);
     QCOMPARE(guard.gpuWarningThresholdC(), 80);
+
+    // Warning cannot be raised >= critical, and critical cannot be lowered <=
+    // warning.
+    guard.setGpuCriticalThresholdC(86);
+    QCOMPARE(guard.gpuCriticalThresholdC(), 86);
+    guard.setGpuWarningThresholdC(86);
+    QCOMPARE(guard.gpuWarningThresholdC(), 80);
+    guard.setGpuWarningThresholdC(90);
+    QCOMPARE(guard.gpuWarningThresholdC(), 80);
+    guard.setGpuCriticalThresholdC(80);
+    QCOMPARE(guard.gpuCriticalThresholdC(), 86);
+    guard.setGpuCriticalThresholdC(75);
+    QCOMPARE(guard.gpuCriticalThresholdC(), 86);
+  }
+
+  void testCorruptedPersistedThresholdsRepairedOnLoad() {
+    {
+      QSettings settings;
+      settings.beginGroup(QStringLiteral("HealthGuard"));
+      settings.setValue(QStringLiteral("GpuWarningThreshold"), 999);
+      settings.setValue(QStringLiteral("GpuCriticalThreshold"), -20);
+      settings.setValue(QStringLiteral("CpuWarningThreshold"), 112);
+      settings.setValue(QStringLiteral("CpuCriticalThreshold"), 70);
+      settings.endGroup();
+      settings.sync();
+    }
+
+    HealthGuard guard;
+    QVERIFY(guard.gpuWarningThresholdC() >= 41 &&
+            guard.gpuWarningThresholdC() <= 109);
+    QVERIFY(guard.gpuCriticalThresholdC() >= 46 &&
+            guard.gpuCriticalThresholdC() <= 114);
+    QVERIFY(guard.gpuWarningThresholdC() < guard.gpuCriticalThresholdC());
+    QVERIFY(guard.cpuWarningThresholdC() >= 41 &&
+            guard.cpuWarningThresholdC() <= 114);
+    QVERIFY(guard.cpuCriticalThresholdC() >= 51 &&
+            guard.cpuCriticalThresholdC() <= 124);
+    QVERIFY(guard.cpuWarningThresholdC() < guard.cpuCriticalThresholdC());
   }
 };
 

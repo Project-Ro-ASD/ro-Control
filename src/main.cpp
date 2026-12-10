@@ -13,6 +13,8 @@
 #include <QQmlApplicationEngine>
 #include <QQuickWindow>
 #include <QSGRendererInterface>
+#include <QScopeGuard>
+#include <QSocketNotifier>
 #include <QStandardPaths>
 #include <QStringList>
 #include <QTextStream>
@@ -22,7 +24,11 @@
 #include <QtQuickControls2/QQuickStyle>
 
 #include <algorithm>
+#include <cerrno>
+#include <csignal>
+#include <fcntl.h>
 #include <functional>
+#include <unistd.h>
 
 #include <QMenu>
 #include <QSystemTrayIcon>
@@ -59,6 +65,20 @@
 #include "cli/clirunner.h"
 
 namespace {
+
+volatile std::sig_atomic_t daemonStopFd = -1;
+
+void requestDaemonStop(int) {
+  const int savedErrno = errno;
+  const int fd = daemonStopFd;
+  if (fd >= 0) {
+    const char event = 1;
+    // A full pipe already has a stop notification pending.
+    const auto written = ::write(fd, &event, sizeof(event));
+    Q_UNUSED(written);
+  }
+  errno = savedErrno;
+}
 
 void configureGuiGraphicsEnvironment() {
 #if defined(Q_OS_LINUX)
@@ -124,6 +144,34 @@ int main(int argc, char *argv[]) {
     daemonApp.setApplicationName(QString::fromLatin1(kApplicationName));
     daemonApp.setApplicationVersion(QString::fromLatin1(kApplicationVersion));
 
+    int stopPipe[2];
+    if (::pipe2(stopPipe, O_NONBLOCK | O_CLOEXEC) != 0) {
+      err << "Failed to initialize daemon shutdown notification." << Qt::endl;
+      return 1;
+    }
+    const auto closeStopPipe = qScopeGuard([&] {
+      daemonStopFd = -1;
+      ::close(stopPipe[0]);
+      ::close(stopPipe[1]);
+    });
+    struct sigaction stopAction {};
+    struct sigaction previousAction {};
+    stopAction.sa_handler = requestDaemonStop;
+    ::sigemptyset(&stopAction.sa_mask);
+    daemonStopFd = stopPipe[1];
+    if (::sigaction(SIGTERM, &stopAction, &previousAction) != 0) {
+      err << "Failed to install daemon shutdown handler." << Qt::endl;
+      return 1;
+    }
+    const auto restoreStopAction = qScopeGuard(
+        [&] { ::sigaction(SIGTERM, &previousAction, nullptr); });
+    QSocketNotifier stopNotifier(stopPipe[0], QSocketNotifier::Read);
+    QObject::connect(&stopNotifier, &QSocketNotifier::activated, &daemonApp,
+                     [&] {
+                       stopNotifier.setEnabled(false);
+                       daemonApp.quit();
+                     });
+
     const QString legacyConfigPath =
         qEnvironmentVariable("RO_CONTROL_LEGACY_CONFIG_FILE").trimmed();
     if (!legacyConfigPath.isEmpty()) {
@@ -133,6 +181,7 @@ int main(int argc, char *argv[]) {
 
     CpuMonitor cpuMonitor;
     GpuMonitor gpuMonitor;
+    gpuMonitor.setUpdateInterval(250);
     RamMonitor ramMonitor;
     DiskMonitor diskMonitor;
     NetworkMonitor networkMonitor;

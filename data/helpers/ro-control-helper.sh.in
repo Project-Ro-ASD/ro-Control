@@ -264,23 +264,18 @@ enforce_category_policy() {
     exit 126
   fi
 
-  caller_pid="${PPID:-$$}"
-  if [ "${euid}" -eq 0 ] && [ -r "/proc/${PPID:-0}/stat" ]; then
-    IFS= read -r pp_stat < "/proc/${PPID}/stat" || pp_stat=""
-    case "${pp_stat}" in
-      *') '*)
-        pp_after="${pp_stat##*) }"
-        # shellcheck disable=SC2086
-        set -- ${pp_after}
-        if [ "$#" -ge 2 ] && is_valid_pid "$2"; then
-          caller_pid="$2"
-        fi
-        ;;
-    esac
+  # pkexec replaces itself with the helper. Its parent is the caller.
+  caller_pid="${PPID:-0}"
+  caller_start_ticks="$(read_proc_start_time "${caller_pid}" || true)"
+  if ! is_valid_pid "${caller_pid}" || ! is_valid_start_time "${caller_start_ticks}" || \
+     ! is_uint "${CALLER_PKEXEC_UID}"; then
+    echo "ro-control-helper: cannot verify caller identity for policy: ${required_policy}" >&2
+    exit 126
   fi
 
   if ! "${pkcheck_bin}" --action-id "${required_policy}" \
-        --process "${caller_pid}" --allow-user-interaction >/dev/null 2>&1; then
+        --process "${caller_pid},${caller_start_ticks},${CALLER_PKEXEC_UID}" \
+        --allow-user-interaction >/dev/null 2>&1; then
     echo "ro-control-helper: authorization denied for policy: ${required_policy}" >&2
     exit 126
   fi
@@ -336,11 +331,15 @@ acquire_machine_driver_lock() {
   fi
 
   mkdir -p "${lock_dir}"
-  chmod 0755 "${lock_dir}"
   if [ -L "${lock_dir}" ] || [ ! -d "${lock_dir}" ]; then
     echo "ro-control-helper: invalid driver transaction lock directory" >&2
     exit 73
   fi
+  if [ "${TEST_MODE}" -eq 0 ] && [ "${euid}" -eq 0 ] && [ ! -O "${lock_dir}" ]; then
+    echo "ro-control-helper: refusing untrusted owner on driver transaction lock directory" >&2
+    exit 73
+  fi
+  chmod 0755 "${lock_dir}"
 
   flock_bin="$(resolve_trusted_binary flock /usr/bin/flock /bin/flock || true)"
   if [ -z "${flock_bin}" ]; then
@@ -352,9 +351,22 @@ acquire_machine_driver_lock() {
     echo "ro-control-helper: refusing symlink driver transaction lock file" >&2
     exit 73
   fi
+  if [ -e "${lock_file}" ] && [ ! -f "${lock_file}" ]; then
+    echo "ro-control-helper: invalid driver transaction lock file" >&2
+    exit 73
+  fi
+  if [ -e "${lock_file}" ] && [ "${TEST_MODE}" -eq 0 ] && [ "${euid}" -eq 0 ] && [ ! -O "${lock_file}" ]; then
+    echo "ro-control-helper: refusing untrusted owner on driver transaction lock file" >&2
+    exit 73
+  fi
 
   # Open in append mode so an active holder's lock file is never truncated.
   exec 9>>"${lock_file}"
+  if [ -L "${lock_file}" ] || { [ "${TEST_MODE}" -eq 0 ] && [ "${euid}" -eq 0 ] && [ ! -O "${lock_file}" ]; }; then
+    exec 9>&-
+    echo "ro-control-helper: driver transaction lock file failed ownership verification" >&2
+    exit 73
+  fi
   chmod 0644 "${lock_file}" 2>/dev/null || true
   if ! "${flock_bin}" -n 9; then
     echo "ro-control-helper: another driver transaction is already in progress" >&2

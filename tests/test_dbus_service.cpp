@@ -1749,6 +1749,14 @@ esac
     const QString badDevice =
         QStringLiteral("dev-secret-456\n\t") + QString(300, QLatin1Char('Y'));
 
+    writeFile(m_environment.filePath("authority-mode"),
+              QStringLiteral("read-only"));
+    const auto deniedTarget = controlCall(
+        QStringLiteral("SetFanMode"), {badDevice, QStringLiteral("auto")});
+    QCOMPARE(deniedTarget.code, RoControl::ControlResultCode::Unauthorized);
+    writeFile(m_environment.filePath("authority-mode"),
+              QStringLiteral("allow"));
+
     const auto invalidModeRes =
         controlCall(QStringLiteral("SetFanMode"), {QString(), secretMode});
     QCOMPARE(invalidModeRes.code,
@@ -1841,6 +1849,8 @@ esac
     const auto modeRes = controlCall(QStringLiteral("SetFanMode"),
                                      {QString(), QStringLiteral("balanced")});
     tickTimer.stop();
+    qInfo() << "Event-loop ticks and maximum gap (ms) during 600 ms authorizer delay:"
+            << ticks << maxGapMs;
     QVERIFY2(modeRes.isOk(), qPrintable(modeRes.message));
     QCOMPARE(fan.fanMode(), QStringLiteral("balanced"));
     QVERIFY2(ticks >= 6,
@@ -1903,6 +1913,196 @@ esac
     QCOMPARE(fan.rampUpRatePercent(), 12);
     QCOMPARE(fan.rampDownRatePercent(), 6);
     QCOMPARE(fan.hysteresisTempC(), 3);
+  }
+
+  void testDefensiveInputValidationAuditCoverageAndResumeLifecycle() {
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const QString policyPath = dir.filePath(QStringLiteral("policy.conf"));
+    qputenv("RO_CONTROL_POLICY_FILE", policyPath.toUtf8());
+    qputenv("RO_CONTROL_MOCK_FAN_CAPABILITY", "controllable");
+    qputenv("RO_CONTROL_MOCK_POWER_CONTROL", "1");
+    const auto restoreEnv = qScopeGuard([] {
+      qunsetenv("RO_CONTROL_POLICY_FILE");
+      qunsetenv("RO_CONTROL_MOCK_FAN_CAPABILITY");
+      qunsetenv("RO_CONTROL_MOCK_POWER_CONTROL");
+    });
+
+    QProcess authority;
+    const auto stopAuthority = qScopeGuard([&] { stopChild(authority); });
+    startAuthority(authority, QStringLiteral("allow"));
+
+    {
+      GpuMonitor gpu;
+      gpu.stop();
+      FanController fan;
+      fan.stop();
+      PowerController power;
+      RoControlDBusService service(nullptr, nullptr, &gpu, nullptr, nullptr,
+                                   nullptr, &fan, &power, nullptr, true);
+      QVERIFY(service.isRegistered());
+      fan.updateTemperature(50);
+      QSignalSpy audit(&service, &RoControlDBusService::auditEventBroadcast);
+
+      // 1. IEEE-754 NaN and Inf power limits must fail closed with
+      // InvalidArgument and emit sanitized audit records.
+      const double beforeWatts = power.powerLimitW();
+      for (const double badWatts : {std::numeric_limits<double>::quiet_NaN(),
+                                    std::numeric_limits<double>::infinity(),
+                                    -std::numeric_limits<double>::infinity()}) {
+        audit.clear();
+        const auto nanRes =
+            controlCall(QStringLiteral("SetPowerLimit"), {QString(), badWatts});
+        QCOMPARE(nanRes.code, RoControl::ControlResultCode::InvalidArgument);
+        QCOMPARE(power.powerLimitW(), beforeWatts);
+        QCOMPARE(audit.size(), 1);
+        QCOMPARE(auditObject(audit).value(QStringLiteral("action")).toString(),
+                 QStringLiteral("power.set_limit"));
+        QCOMPARE(auditObject(audit).value(QStringLiteral("code")).toString(),
+                 QStringLiteral("invalid_argument"));
+      }
+
+      // 2. Oversized SetFanCurve JSON (> 16 KiB) must be rejected before parse
+      // and audited.
+      audit.clear();
+      const QString hugeCurve =
+          QStringLiteral("[") + QString(17000, QLatin1Char(' ')) +
+          QStringLiteral(
+              "{\"temp\":40,\"speed\":40},{\"temp\":80,\"speed\":90}]");
+      const auto hugeRes =
+          controlCall(QStringLiteral("SetFanCurve"), {QString(), hugeCurve});
+      QCOMPARE(hugeRes.code, RoControl::ControlResultCode::InvalidArgument);
+      QCOMPARE(audit.size(), 1);
+      QCOMPARE(auditObject(audit).value(QStringLiteral("action")).toString(),
+               QStringLiteral("fan.set_curve"));
+      QCOMPARE(auditObject(audit).value(QStringLiteral("code")).toString(),
+               QStringLiteral("invalid_argument"));
+
+      // 3. Unknown fan curve preset must be rejected (no silent fallback) and
+      // must NOT echo untrusted preset input into audit records.
+      audit.clear();
+      const auto curveBefore = fan.customCurvePoints();
+      const auto badPreset =
+          controlCall(QStringLiteral("ApplyFanCurvePreset"),
+                      {QString(), QStringLiteral("unknown-secret-preset-999")});
+      QCOMPARE(badPreset.code, RoControl::ControlResultCode::InvalidArgument);
+      QCOMPARE(fan.customCurvePoints(), curveBefore);
+      QCOMPARE(audit.size(), 1);
+      QCOMPARE(auditObject(audit).value(QStringLiteral("code")).toString(),
+               QStringLiteral("invalid_argument"));
+      QVERIFY(!auditObject(audit)
+                   .value(QStringLiteral("detail"))
+                   .toString()
+                   .contains(QStringLiteral("unknown-secret-preset-999")));
+
+      // 4. Unknown fan target on SetFanSmoothing must fail closed with
+      // InvalidTarget and record a sanitized invalid_target audit entry.
+      audit.clear();
+      const auto badTargetSmooth = controlCall(
+          QStringLiteral("SetFanSmoothing"),
+          {QStringLiteral("unknown-fan-secret-777"), true, 15, 5, 2});
+      QCOMPARE(badTargetSmooth.code,
+               RoControl::ControlResultCode::InvalidTarget);
+      QCOMPARE(audit.size(), 1);
+      QCOMPARE(auditObject(audit).value(QStringLiteral("target")).toString(),
+               QStringLiteral("invalid_target"));
+      QVERIFY(!auditObject(audit)
+                   .value(QStringLiteral("detail"))
+                   .toString()
+                   .contains(QStringLiteral("unknown-fan-secret-777")));
+
+      // 5. Symlink policy target must be refused fail-closed without modifying
+      // the symlink destination.
+      const QString victimFile = dir.filePath(QStringLiteral("victim.conf"));
+      writeFile(victimFile, QStringLiteral("DO_NOT_OVERWRITE"));
+      const QString symlinkPolicy =
+          dir.filePath(QStringLiteral("symlink-policy.conf"));
+      QVERIFY(QFile::link(victimFile, symlinkPolicy));
+      QVERIFY(!RoControl::PolicyStore(symlinkPolicy).openSettings());
+      qputenv("RO_CONTROL_POLICY_FILE", symlinkPolicy.toUtf8());
+      audit.clear();
+      const auto symRes = controlCall(QStringLiteral("SetFanMode"),
+                                      {QString(), QStringLiteral("balanced")});
+      QCOMPARE(symRes.code, RoControl::ControlResultCode::ProviderError);
+      QCOMPARE(readFile(victimFile), QStringLiteral("DO_NOT_OVERWRITE"));
+      QCOMPARE(auditObject(audit).value(QStringLiteral("code")).toString(),
+               QStringLiteral("provider_error"));
+      qputenv("RO_CONTROL_POLICY_FILE", policyPath.toUtf8());
+
+      // 6. systemd-logind PrepareForSleep(false) signal on the system bus must
+      // trigger GpuMonitor::handleSystemResume() and bump telemetry generation.
+      const quint64 genBefore = gpu.metrics()
+                                    .value(QStringLiteral("meta"))
+                                    .toMap()
+                                    .value(QStringLiteral("generation"))
+                                    .toULongLong();
+      const auto busAddr = qEnvironmentVariable("DBUS_SYSTEM_BUS_ADDRESS");
+      auto loginBus = QDBusConnection::connectToBus(
+          busAddr, QStringLiteral("mock-logind-resume"));
+      const auto disconnectLogin = qScopeGuard([] {
+        QDBusConnection::disconnectFromBus(
+            QStringLiteral("mock-logind-resume"));
+      });
+      QVERIFY(loginBus.isConnected());
+      QVERIFY(
+          loginBus.registerService(QStringLiteral("org.freedesktop.login1")));
+      QDBusMessage resumeSig = QDBusMessage::createSignal(
+          QStringLiteral("/org/freedesktop/login1"),
+          QStringLiteral("org.freedesktop.login1.Manager"),
+          QStringLiteral("PrepareForSleep"));
+      resumeSig << false;
+      const QString authorityMode = m_environment.filePath("authority-mode");
+      const QString authorityLog = m_environment.filePath("authority-log");
+      writeFile(authorityMode, QStringLiteral("allow 600"));
+      QFile::remove(authorityLog);
+      bool resumeSent = false;
+      QTimer resumeTimer;
+      QObject::connect(&resumeTimer, &QTimer::timeout, [&] {
+        if (!readFile(authorityLog).contains(
+                QString::fromLatin1(RoControl::kPolkitActionManageFan))) {
+          return;
+        }
+        resumeTimer.stop();
+        resumeSent = loginBus.send(resumeSig);
+      });
+      resumeTimer.start(10);
+      const int beforeRamp = fan.rampUpRatePercent();
+      const auto stale = controlCall(QStringLiteral("SetFanSmoothing"),
+                                     {QString(), true, 17, 5, 2});
+      QVERIFY(resumeSent);
+      QCOMPARE(stale.code, RoControl::ControlResultCode::InvalidTarget);
+      QCOMPARE(fan.rampUpRatePercent(), beforeRamp);
+      writeFile(authorityMode, QStringLiteral("allow"));
+      QTRY_VERIFY_WITH_TIMEOUT(gpu.metrics()
+                                       .value(QStringLiteral("meta"))
+                                       .toMap()
+                                       .value(QStringLiteral("generation"))
+                                       .toULongLong() > genBefore,
+                               1500);
+    }
+
+    // 7. Read-only (telemetry_only) fan targets must reject ResetFanCurve,
+    // SetFanSmoothing, and SetThermalThreshold consistently with Unsupported
+    // and record an audit entry for each rejected mutation.
+    qputenv("RO_CONTROL_MOCK_FAN_CAPABILITY", "telemetry_only");
+    FanController roFan;
+    roFan.stop();
+    RoControlDBusService roService(nullptr, nullptr, nullptr, nullptr, nullptr,
+                                   nullptr, &roFan, nullptr, nullptr, true);
+    QVERIFY(roService.isRegistered());
+    QSignalSpy roAudit(&roService, &RoControlDBusService::auditEventBroadcast);
+
+    for (const auto &[method, args] : QList<QPair<QString, QVariantList>>{
+             {QStringLiteral("ResetFanCurve"), {QString()}},
+             {QStringLiteral("SetFanSmoothing"), {QString(), true, 15, 5, 2}},
+             {QStringLiteral("SetThermalThreshold"), {QString(), 85}}}) {
+      roAudit.clear();
+      const auto res = controlCall(method, args);
+      QCOMPARE(res.code, RoControl::ControlResultCode::Unsupported);
+      QCOMPARE(roAudit.size(), 1);
+      QCOMPARE(auditObject(roAudit).value(QStringLiteral("code")).toString(),
+               QStringLiteral("unsupported"));
+    }
   }
 };
 

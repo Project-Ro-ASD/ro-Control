@@ -2,8 +2,11 @@
 
 #include <QDateTime>
 #include <QDir>
+#include <QFile>
 #include <QFileInfo>
 #include <QStandardPaths>
+#include <cerrno>
+#include <sys/stat.h>
 #include <unistd.h>
 
 namespace RoControl {
@@ -15,10 +18,22 @@ const QStringList kMigratedGroups = {
     QStringLiteral("FanControl_sys"), QStringLiteral("Power"),
     QStringLiteral("HealthGuard"),
 };
+constexpr auto kMaxPolicySize = 1024 * 1024;
 
 } // namespace
 
 QString PolicyStore::defaultPolicyFilePath() {
+  const QString machinePath = machinePolicyFilePath();
+  if (!machinePath.isEmpty()) {
+    return machinePath;
+  }
+
+  const QString configDir =
+      QStandardPaths::writableLocation(QStandardPaths::AppConfigLocation);
+  return QDir(configDir).filePath(QStringLiteral("machine-policy.conf"));
+}
+
+QString PolicyStore::machinePolicyFilePath() {
   const QString envPath =
       qEnvironmentVariable("RO_CONTROL_POLICY_FILE").trimmed();
   if (!envPath.isEmpty()) {
@@ -29,9 +44,53 @@ QString PolicyStore::defaultPolicyFilePath() {
     return QStringLiteral("/var/lib/ro-control/policy.conf");
   }
 
-  const QString configDir =
-      QStandardPaths::writableLocation(QStandardPaths::AppConfigLocation);
-  return QDir(configDir).filePath(QStringLiteral("machine-policy.conf"));
+  return {};
+}
+
+bool PolicyStore::isUnsafePolicyTarget(const QString &policyFilePath,
+                                       QString *errorOut) {
+  if (policyFilePath.isEmpty()) {
+    return false;
+  }
+
+  struct stat st{};
+  const QByteArray encoded = QFile::encodeName(policyFilePath);
+  if (::lstat(encoded.constData(), &st) == 0) {
+    if (S_ISLNK(st.st_mode)) {
+      if (errorOut) {
+        *errorOut =
+            QStringLiteral("Policy storage refused symlink target ('%1').")
+                .arg(policyFilePath);
+      }
+      return true;
+    }
+    if (!S_ISREG(st.st_mode) || st.st_size > kMaxPolicySize) {
+      if (errorOut) {
+        *errorOut =
+            QStringLiteral("Policy storage access error (cannot write '%1').")
+                .arg(policyFilePath);
+      }
+      return true;
+    }
+  } else if (errno != ENOENT) {
+    if (errorOut) {
+      *errorOut = QStringLiteral("Cannot inspect policy file ('%1').")
+                      .arg(policyFilePath);
+    }
+    return true;
+  }
+
+  const QFileInfo parentInfo(QFileInfo(policyFilePath).absolutePath());
+  if (parentInfo.isSymLink()) {
+    if (errorOut) {
+      *errorOut = QStringLiteral(
+                      "Policy storage refused symlink parent directory ('%1').")
+                      .arg(parentInfo.filePath());
+    }
+    return true;
+  }
+
+  return false;
 }
 
 bool PolicyStore::syncAndVerify(QSettings &settings, QString *errorOut) {
@@ -54,9 +113,14 @@ bool PolicyStore::syncAndVerify(QSettings &settings, QString *errorOut) {
 bool PolicyStore::writeGroupsAtomically(
     const QString &policyFilePath, const QMap<QString, QVariantMap> &groups,
     QString *errorOut) {
+  const QString resolvedPath =
+      policyFilePath.isEmpty() ? machinePolicyFilePath() : policyFilePath;
   std::unique_ptr<QSettings> settingsPtr;
-  if (!policyFilePath.isEmpty()) {
-    const QFileInfo info(policyFilePath);
+  if (!resolvedPath.isEmpty()) {
+    if (isUnsafePolicyTarget(resolvedPath, errorOut)) {
+      return false;
+    }
+    const QFileInfo info(resolvedPath);
     if (!QDir().mkpath(info.absolutePath())) {
       if (errorOut) {
         *errorOut = QStringLiteral("Cannot create policy directory '%1'.")
@@ -64,8 +128,11 @@ bool PolicyStore::writeGroupsAtomically(
       }
       return false;
     }
+    if (isUnsafePolicyTarget(resolvedPath, errorOut)) {
+      return false;
+    }
     settingsPtr =
-        std::make_unique<QSettings>(policyFilePath, QSettings::IniFormat);
+        std::make_unique<QSettings>(resolvedPath, QSettings::IniFormat);
   } else {
     settingsPtr = std::make_unique<QSettings>();
   }
@@ -79,7 +146,14 @@ bool PolicyStore::writeGroupsAtomically(
     }
     settings.endGroup();
   }
-  return syncAndVerify(settings, errorOut);
+  if (!syncAndVerify(settings, errorOut)) {
+    return false;
+  }
+  if (::geteuid() == 0 && !resolvedPath.isEmpty()) {
+    QFile::setPermissions(resolvedPath,
+                          QFileDevice::ReadOwner | QFileDevice::WriteOwner);
+  }
+  return true;
 }
 
 PolicyStore::PolicyStore(const QString &policyFilePath)
@@ -91,7 +165,7 @@ QString PolicyStore::filePath() const { return m_filePath; }
 bool PolicyStore::exists() const { return QFileInfo::exists(m_filePath); }
 
 int PolicyStore::schemaVersion() const {
-  if (!exists()) {
+  if (!exists() || isUnsafePolicyTarget(m_filePath)) {
     return 0;
   }
   QSettings settings(m_filePath, QSettings::IniFormat);
@@ -99,13 +173,19 @@ int PolicyStore::schemaVersion() const {
 }
 
 std::unique_ptr<QSettings> PolicyStore::openSettings() const {
+  if (isUnsafePolicyTarget(m_filePath)) {
+    return nullptr;
+  }
   const QFileInfo info(m_filePath);
-  QDir().mkpath(info.absolutePath());
+  if (!QDir().mkpath(info.absolutePath()) || isUnsafePolicyTarget(m_filePath)) {
+    return nullptr;
+  }
   return std::make_unique<QSettings>(m_filePath, QSettings::IniFormat);
 }
 
 bool PolicyStore::migrateFromLegacyFile(const QString &legacyIniPath) {
-  if (legacyIniPath.isEmpty() || !QFileInfo::exists(legacyIniPath)) {
+  if (legacyIniPath.isEmpty() || !QFileInfo::exists(legacyIniPath) ||
+      isUnsafePolicyTarget(legacyIniPath) || isUnsafePolicyTarget(m_filePath)) {
     return false;
   }
 
@@ -116,6 +196,9 @@ bool PolicyStore::migrateFromLegacyFile(const QString &legacyIniPath) {
 
   QSettings legacy(legacyIniPath, QSettings::IniFormat);
   auto target = openSettings();
+  if (!target) {
+    return false;
+  }
 
   bool copiedAny = false;
   for (const QString &group : kMigratedGroups) {
@@ -138,7 +221,13 @@ bool PolicyStore::migrateFromLegacyFile(const QString &legacyIniPath) {
   target->setValue(QStringLiteral("migratedAt"),
                    QDateTime::currentDateTimeUtc().toString(Qt::ISODate));
   target->endGroup();
-  target->sync();
+  if (!syncAndVerify(*target)) {
+    return false;
+  }
+  if (::geteuid() == 0 && !m_filePath.isEmpty()) {
+    QFile::setPermissions(m_filePath,
+                          QFileDevice::ReadOwner | QFileDevice::WriteOwner);
+  }
 
   return copiedAny;
 }

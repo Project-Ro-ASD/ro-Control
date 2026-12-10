@@ -44,8 +44,7 @@ QString readTextFile(const QString &path) {
 }
 
 std::unique_ptr<QSettings> openFanPolicySettings() {
-  const QString policyFile =
-      qEnvironmentVariable("RO_CONTROL_POLICY_FILE").trimmed();
+  const QString policyFile = RoControl::PolicyStore::machinePolicyFilePath();
   if (!policyFile.isEmpty()) {
     RoControl::PolicyStore store(policyFile);
     return store.openSettings();
@@ -1192,6 +1191,23 @@ void FanController::resetCustomCurve() {
   }
 }
 
+bool FanController::isValidCurvePresetName(const QString &presetName) {
+  const QString lower = presetName.trimmed().toLower();
+  return lower == QStringLiteral("stealth") ||
+         lower == QStringLiteral("zero-db") ||
+         lower == QStringLiteral("quiet") ||
+         lower == QStringLiteral("balanced") ||
+         lower == QStringLiteral("default") ||
+         lower == QStringLiteral("silent") ||
+         lower == QStringLiteral("performance") ||
+         lower == QStringLiteral("aggressive") ||
+         lower == QStringLiteral("overclock") ||
+         lower == QStringLiteral("extreme") ||
+         lower == QStringLiteral("gaming") ||
+         lower == QStringLiteral("stepped") ||
+         lower == QStringLiteral("ladder");
+}
+
 static QVector<FanCurvePoint> presetToCurve(const QString &presetName) {
   const QString lower = presetName.trimmed().toLower();
   if (lower == QStringLiteral("stealth") ||
@@ -1216,6 +1232,9 @@ static QVector<FanCurvePoint> presetToCurve(const QString &presetName) {
 }
 
 bool FanController::applyCurvePreset(const QString &presetName) {
+  if (!isValidCurvePresetName(presetName)) {
+    return false;
+  }
   if (m_controlClient) {
     setRequestInFlight(true);
     const auto res =
@@ -1266,7 +1285,18 @@ void FanController::resetToAuto() {
 }
 
 void FanController::loadSettings() {
+  m_customCurve = defaultCustomCurve();
+  m_cpuProfile.id = QStringLiteral("cpu_fan_0");
+  m_cpuProfile.type = QStringLiteral("CPU");
+  m_cpuProfile.customCurve = defaultBalancedCurve();
+  m_sysProfile.id = QStringLiteral("sys_fan_0");
+  m_sysProfile.type = QStringLiteral("SYS");
+  m_sysProfile.customCurve = defaultSilentCurve();
+
   auto settingsPtr = openFanPolicySettings();
+  if (!settingsPtr) {
+    return;
+  }
   QSettings &settings = *settingsPtr;
   settings.beginGroup(QStringLiteral("FanControl"));
 
@@ -1300,8 +1330,6 @@ void FanController::loadSettings() {
                 });
       m_customCurve = loadedCurve;
     }
-  } else {
-    m_customCurve = defaultCustomCurve();
   }
 
   m_thermalThresholdC =
@@ -1327,10 +1355,6 @@ void FanController::loadSettings() {
   settings.endGroup();
 
   // CPU Profile initialization & loading
-  m_cpuProfile.id = QStringLiteral("cpu_fan_0");
-  m_cpuProfile.name = QStringLiteral("Intel CPU Cooler Fan");
-  m_cpuProfile.type = QStringLiteral("CPU");
-  m_cpuProfile.customCurve = defaultBalancedCurve();
   settings.beginGroup(QStringLiteral("FanControl_cpu"));
   m_cpuProfile.mode = stringToMode(
       settings.value(QStringLiteral("mode"), QStringLiteral("auto"))
@@ -1361,10 +1385,6 @@ void FanController::loadSettings() {
   settings.endGroup();
 
   // SYS Profile initialization & loading
-  m_sysProfile.id = QStringLiteral("sys_fan_0");
-  m_sysProfile.name = QStringLiteral("Chassis Airflow Fan");
-  m_sysProfile.type = QStringLiteral("SYS");
-  m_sysProfile.customCurve = defaultSilentCurve();
   settings.beginGroup(QStringLiteral("FanControl_sys"));
   m_sysProfile.mode = stringToMode(
       settings.value(QStringLiteral("mode"), QStringLiteral("auto"))
@@ -1480,8 +1500,7 @@ bool FanController::saveSettings() {
   if (m_controlClient || m_deferSettingsPersistence) {
     return true;
   }
-  const QString policyFile =
-      qEnvironmentVariable("RO_CONTROL_POLICY_FILE").trimmed();
+  const QString policyFile = RoControl::PolicyStore::machinePolicyFilePath();
   QString err;
   m_lastPersistenceOk = RoControl::PolicyStore::writeGroupsAtomically(
       policyFile, capturePolicySnapshot(), &err);

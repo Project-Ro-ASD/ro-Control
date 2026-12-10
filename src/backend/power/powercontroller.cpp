@@ -7,6 +7,7 @@
 #include <QRegularExpression>
 #include <QSettings>
 #include <algorithm>
+#include <cmath>
 #include <memory>
 #include <unistd.h>
 
@@ -25,8 +26,7 @@ constexpr auto kKeyLastTargetWatts = "LastTargetWatts";
 constexpr auto kKeyPersistenceMode = "PersistenceMode";
 
 std::unique_ptr<QSettings> openPowerPolicySettings() {
-  const QString policyFile =
-      qEnvironmentVariable("RO_CONTROL_POLICY_FILE").trimmed();
+  const QString policyFile = RoControl::PolicyStore::machinePolicyFilePath();
   if (!policyFile.isEmpty()) {
     RoControl::PolicyStore store(policyFile);
     return store.openSettings();
@@ -374,6 +374,9 @@ void PowerController::setStatusMessage(const QString &msg) {
 
 void PowerController::loadSettings() {
   auto settingsPtr = openPowerPolicySettings();
+  if (!settingsPtr) {
+    return;
+  }
   QSettings &settings = *settingsPtr;
   settings.beginGroup(QString::fromLatin1(kSettingsGroup));
   m_powerPreset =
@@ -410,8 +413,7 @@ bool PowerController::saveSettings() {
   if (m_controlClient || m_deferSettingsPersistence) {
     return true;
   }
-  const QString policyFile =
-      qEnvironmentVariable("RO_CONTROL_POLICY_FILE").trimmed();
+  const QString policyFile = RoControl::PolicyStore::machinePolicyFilePath();
   QString err;
   m_lastPersistenceOk = RoControl::PolicyStore::writeGroupsAtomically(
       policyFile, capturePolicySnapshot(), &err);
@@ -529,6 +531,9 @@ void PowerController::queryPowerMetrics() {
 }
 
 void PowerController::updatePowerDraw(double watts) {
+  if (!std::isfinite(watts) || watts < 0.0) {
+    return;
+  }
   if (!qFuzzyCompare(m_currentPowerDrawW, watts)) {
     m_currentPowerDrawW = watts;
     emit currentPowerDrawWChanged();
@@ -696,7 +701,7 @@ bool PowerController::setPowerLimit(double watts) {
     emit powerLimitApplied(watts, res.isOk());
     return res.isOk();
   }
-  if (watts <= 0.0) {
+  if (!std::isfinite(watts) || watts <= 0.0 || watts > 2000.0) {
     setStatusMessage(QStringLiteral("Invalid power limit value."));
     emit powerLimitApplied(watts, false);
     return false;

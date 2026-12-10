@@ -4,6 +4,7 @@
 #include "processmonitor.h"
 #include "system/capabilityprobe.h"
 #include "system/commandrunner.h"
+#include "system/policystore.h"
 #include "system/providercontract.h"
 #include "telemetrycontract.h"
 #include <cmath>
@@ -511,6 +512,11 @@ bool validUuid(const QString &uuid) {
 }
 
 QString selectionPath() {
+  if (::geteuid() == 0 &&
+      qEnvironmentVariable("RO_CONTROL_POLICY_FILE").trimmed().isEmpty()) {
+    return RoControl::PolicyStore::machinePolicyFilePath() +
+           QStringLiteral(".gpu-selection");
+  }
   return QSettings().fileName() + QStringLiteral(".gpu-selection");
 }
 
@@ -1482,6 +1488,7 @@ void GpuMonitor::setUpdateInterval(int intervalMs) {
     return;
   }
 
+  m_timer.setTimerType(intervalMs <= 500 ? Qt::PreciseTimer : Qt::CoarseTimer);
   m_timer.setInterval(intervalMs);
   emit updateIntervalChanged();
 }
