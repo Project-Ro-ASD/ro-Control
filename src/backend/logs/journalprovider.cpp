@@ -250,7 +250,8 @@ QVariantMap JournalProvider::kernelHealthSummary() {
       addMatchStr(raw, QByteArrayLiteral("_BOOT_ID=") + boot.toLatin1()) < 0)
     return data;
   for (int priority = 0; priority <= 4; ++priority)
-    if (addMatchStr(raw, QByteArrayLiteral("PRIORITY=") + QByteArray::number(priority)) < 0)
+    if (addMatchStr(raw, QByteArrayLiteral("PRIORITY=") +
+                             QByteArray::number(priority)) < 0)
       return data;
   if (sd_journal_seek_tail(raw) < 0)
     return data;
@@ -273,8 +274,10 @@ QVariantMap JournalProvider::kernelHealthSummary() {
     const int priority = readField(raw, "PRIORITY").toInt(&priorityOk);
     errors += priorityOk && priority <= 3;
     const auto message = readField(raw, "MESSAGE");
-    oomKills += message.startsWith(QLatin1String("Out of memory: Killed process ")) ||
-                message.startsWith(QLatin1String("Memory cgroup out of memory: Killed process "));
+    oomKills +=
+        message.startsWith(QLatin1String("Out of memory: Killed process ")) ||
+        message.startsWith(
+            QLatin1String("Memory cgroup out of memory: Killed process "));
   }
   data.insert("state", "ready");
   data.insert("kernelErrors", errors);

@@ -219,7 +219,8 @@ std::optional<int> readCpuTemperatureFromSysfs() {
   }
 
   if (!s_cachedCpuTempPath.isEmpty()) {
-    const auto cachedTemp = parseMilliCelsius(readFileText(s_cachedCpuTempPath));
+    const auto cachedTemp =
+        parseMilliCelsius(readFileText(s_cachedCpuTempPath));
     if (cachedTemp) {
       return cachedTemp;
     }
@@ -366,8 +367,8 @@ void CpuMonitor::refresh() {
         aggregate.insert(loadKeys[i], value);
     }
     aggregate.insert("logicalProcessors", processors);
-    const auto pressure = readPressure(
-        path("RO_CONTROL_CPU_PSI_PATH", "/proc/pressure/cpu"));
+    const auto pressure =
+        readPressure(path("RO_CONTROL_CPU_PSI_PATH", "/proc/pressure/cpu"));
     if (!pressure.isEmpty())
       aggregate.insert("pressure", pressure);
     aggregate.insert("statAvailable", current.contains("cpu"));
@@ -392,8 +393,11 @@ void CpuMonitor::refresh() {
       m_temperatureLimits.clear();
       if (m_limitedSensorPath.endsWith(QLatin1String("_input"))) {
         const auto channel = m_limitedSensorPath.chopped(6);
-        for (const auto &key : {QStringLiteral("deviceCriticalC"), QStringLiteral("deviceMaximumC")}) {
-          const auto limit = read(channel + (key == "deviceCriticalC" ? "_crit" : "_max")).toLongLong();
+        for (const auto &key : {QStringLiteral("deviceCriticalC"),
+                                QStringLiteral("deviceMaximumC")}) {
+          const auto limit =
+              read(channel + (key == "deviceCriticalC" ? "_crit" : "_max"))
+                  .toLongLong();
           if (limit > 0 && limit <= 150000)
             m_temperatureLimits.insert(key, limit / 1000.0);
         }

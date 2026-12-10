@@ -276,13 +276,17 @@ void readDrmSensors(const QString &devicePath, QVariantMap &metrics,
       const auto semantic = label.toLower();
       const auto temperature = milliC / 1000.0;
       QVariantMap sensor{{"source", hwmon.fileName() + "/" + input.fileName()},
-                         {"label", label}, {"temperatureC", temperature}};
+                         {"label", label},
+                         {"temperatureC", temperature}};
       const auto channel = input.absoluteFilePath().chopped(6);
       qint64 limit = 0;
-      if (readIntegerFile(channel + "_crit", &limit) && limit > 0 && limit <= 150000)
+      if (readIntegerFile(channel + "_crit", &limit) && limit > 0 &&
+          limit <= 150000)
         sensor.insert("criticalC", limit / 1000.0);
-      if (readIntegerFile(channel + "_max", &limit) && limit > 0 && limit <= 150000 &&
-          (!sensor.contains("criticalC") || limit / 1000.0 < sensor.value("criticalC").toDouble()))
+      if (readIntegerFile(channel + "_max", &limit) && limit > 0 &&
+          limit <= 150000 &&
+          (!sensor.contains("criticalC") ||
+           limit / 1000.0 < sensor.value("criticalC").toDouble()))
         sensor.insert("maximumC", limit / 1000.0);
       temperatures.append(sensor);
       const auto set = [&](const QString &key) {
@@ -1143,7 +1147,8 @@ GpuMonitor::Sample GpuMonitor::fetchSample(int index, const QString &uuid,
         QDeadlineTimer::current(Qt::PreciseTimer).deadline();
   }
   sample.queryDurationMs = queryTimer.elapsed();
-  sample.capturedMonotonicMs = QDeadlineTimer::current(Qt::PreciseTimer).deadline();
+  sample.capturedMonotonicMs =
+      QDeadlineTimer::current(Qt::PreciseTimer).deadline();
   return sample;
 }
 
@@ -1188,7 +1193,8 @@ void GpuMonitor::refreshAsync() {
   m_asyncRefreshInFlight = true;
   const auto generation = m_generation;
   const bool collectInventory =
-      (m_processSamplingEnabled && m_monitoringActive) || m_diagnosticsInventoryEnabled;
+      (m_processSamplingEnabled && m_monitoringActive) ||
+      m_diagnosticsInventoryEnabled;
   auto *watcher = new QFutureWatcher<Sample>(this);
   connect(watcher, &QFutureWatcher<Sample>::finished, this,
           [this, watcher, generation] {
@@ -1212,9 +1218,10 @@ void GpuMonitor::refreshAsync() {
 void GpuMonitor::publishSample(const Sample &sample) {
   m_queryDurationMs = sample.queryDurationMs;
   m_samplingCapturedAt = sample.capturedAt;
-  m_sampleIntervalMs = m_lastSampleMonotonicMs < 0
-                           ? -1
-                           : sample.capturedMonotonicMs - m_lastSampleMonotonicMs;
+  m_sampleIntervalMs =
+      m_lastSampleMonotonicMs < 0
+          ? -1
+          : sample.capturedMonotonicMs - m_lastSampleMonotonicMs;
   m_lastSampleMonotonicMs = sample.capturedMonotonicMs;
   ++m_samplingGeneration;
   if (sample.nvidiaQueryFailed)

@@ -831,8 +831,9 @@ void RoControlDBusService::finishPendingOperation(
        *op->controlTargetRevision != m_controlTargetRevision)) {
     authorized = false;
     failCode = RoControl::ControlResultCode::InvalidTarget;
-    failReason = QStringLiteral("The hardware target changed during "
-                                "authorization. Retry with current device information.");
+    failReason =
+        QStringLiteral("The hardware target changed during "
+                       "authorization. Retry with current device information.");
   }
   op->completed = true;
   m_pendingOperations.removeOne(op);
@@ -1214,7 +1215,7 @@ void RoControlDBusService::recordAudit(const RoControl::DBusCaller &caller,
   const bool unknownPower = action.startsWith(QLatin1String("power.")) &&
                             (!m_power || !m_power->isValidDeviceTarget(target));
   rec.target = unknownFan || unknownPower ? QStringLiteral("invalid_target")
-                                         : sanitizeAuditTarget(target);
+                                          : sanitizeAuditTarget(target);
   rec.caller =
       caller.isValid() ? caller.sender() : QStringLiteral("unverified");
   rec.code = code;
@@ -1447,7 +1448,8 @@ RoControlDBusService::handleGetFanStatus(const RoControl::DBusCaller &caller,
   if (m_gpu) {
     auto timing = m_gpu->samplingDiagnostics();
     timing.insert("daemon", true);
-    result.data.insert("samplingDiagnostics", QJsonObject::fromVariantMap(timing));
+    result.data.insert("samplingDiagnostics",
+                       QJsonObject::fromVariantMap(timing));
   }
   return result;
 }

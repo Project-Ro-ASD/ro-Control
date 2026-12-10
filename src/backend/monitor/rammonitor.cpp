@@ -156,8 +156,8 @@ void RamMonitor::refresh() {
   if (swapFree >= 0 && swapFree <= swap)
     addBytes("swapUsedBytes", swap - swapFree);
 
-  const auto pressure = readPressure(
-      path("RO_CONTROL_MEMORY_PSI_PATH", "/proc/pressure/memory"));
+  const auto pressure =
+      readPressure(path("RO_CONTROL_MEMORY_PSI_PATH", "/proc/pressure/memory"));
   if (!pressure.isEmpty())
     m_metrics.insert("pressure", pressure);
   m_metrics.insert("zram", m_zramMetrics);

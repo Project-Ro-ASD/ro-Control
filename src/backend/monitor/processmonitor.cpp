@@ -846,7 +846,8 @@ bool ProcessMonitor::setProcessPriority(int pid, int niceValue) {
             .arg(pid));
     return false;
   }
-  const auto direct = setProcessPriorityVerified(pid, startTimeTicks, niceValue);
+  const auto direct =
+      setProcessPriorityVerified(pid, startTimeTicks, niceValue);
   if (direct.value(QStringLiteral("ok")).toBool()) {
     return true;
   }

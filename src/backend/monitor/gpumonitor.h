@@ -137,7 +137,9 @@ public:
     m_diagnosticsInventoryEnabled = enabled;
   }
   QVariantMap samplingDiagnostics() const;
-  bool inventoryObserved() const { return m_drmCapturedAt > 0 && !m_drmDeadline.hasExpired(); }
+  bool inventoryObserved() const {
+    return m_drmCapturedAt > 0 && !m_drmDeadline.hasExpired();
+  }
   Q_INVOKABLE void setSelectedGpuIndex(int index);
   void setUpdateInterval(int intervalMs);
 

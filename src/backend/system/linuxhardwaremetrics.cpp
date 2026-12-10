@@ -80,7 +80,8 @@ QVariantMap readCpuHardwareMetrics() {
       frequencySum += cpu.value("frequencyMHz").toDouble();
       ++frequencyCount;
     }
-    if (const auto count = number(base + "/thermal_throttle/core_throttle_count"))
+    if (const auto count =
+            number(base + "/thermal_throttle/core_throttle_count"))
       throttleCounters.insert(name, *count);
     cpus.append(cpu);
   }

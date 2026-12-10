@@ -1751,8 +1751,8 @@ esac
 
     writeFile(m_environment.filePath("authority-mode"),
               QStringLiteral("read-only"));
-    const auto deniedTarget = controlCall(
-        QStringLiteral("SetFanMode"), {badDevice, QStringLiteral("auto")});
+    const auto deniedTarget = controlCall(QStringLiteral("SetFanMode"),
+                                          {badDevice, QStringLiteral("auto")});
     QCOMPARE(deniedTarget.code, RoControl::ControlResultCode::Unauthorized);
     writeFile(m_environment.filePath("authority-mode"),
               QStringLiteral("allow"));
@@ -1849,7 +1849,8 @@ esac
     const auto modeRes = controlCall(QStringLiteral("SetFanMode"),
                                      {QString(), QStringLiteral("balanced")});
     tickTimer.stop();
-    qInfo() << "Event-loop ticks and maximum gap (ms) during 600 ms authorizer delay:"
+    qInfo() << "Event-loop ticks and maximum gap (ms) during 600 ms authorizer "
+               "delay:"
             << ticks << maxGapMs;
     QVERIFY2(modeRes.isOk(), qPrintable(modeRes.message));
     QCOMPARE(fan.fanMode(), QStringLiteral("balanced"));
@@ -2058,8 +2059,9 @@ esac
       bool resumeSent = false;
       QTimer resumeTimer;
       QObject::connect(&resumeTimer, &QTimer::timeout, [&] {
-        if (!readFile(authorityLog).contains(
-                QString::fromLatin1(RoControl::kPolkitActionManageFan))) {
+        if (!readFile(authorityLog)
+                 .contains(
+                     QString::fromLatin1(RoControl::kPolkitActionManageFan))) {
           return;
         }
         resumeTimer.stop();

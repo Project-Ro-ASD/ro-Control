@@ -27,9 +27,7 @@ inline std::optional<qint64> number(const QString &path) {
 
 inline QVariantMap readPressure(const QString &pathname) {
   QVariantMap pressure;
-  for (const auto &line :
-       read(pathname)
-           .split('\n')) {
+  for (const auto &line : read(pathname).split('\n')) {
     const auto fields = line.simplified().split(' ');
     const auto scope = fields.value(0);
     if (scope != "some" && scope != "full")

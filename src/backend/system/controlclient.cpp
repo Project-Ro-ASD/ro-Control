@@ -372,7 +372,8 @@ void ControlClient::requestAuditSummary() {
     return;
   QDBusMessage call = QDBusMessage::createMethodCall(
       m_serviceName, QString::fromLatin1(kDBusObjectPath),
-      QString::fromLatin1(kDBusControlInterface), QStringLiteral("GetAuditLog"));
+      QString::fromLatin1(kDBusControlInterface),
+      QStringLiteral("GetAuditLog"));
   call.setArguments({200});
   m_auditPending = true;
   auto *watcher = new QDBusPendingCallWatcher(

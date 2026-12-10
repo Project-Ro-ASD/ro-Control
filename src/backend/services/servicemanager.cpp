@@ -381,7 +381,8 @@ void ServiceManager::refreshDiagnostics() {
   if (!m_loading)
     refresh();
   const auto other = m_activeScope == ServiceScope::System
-                         ? ServiceScope::User : ServiceScope::System;
+                         ? ServiceScope::User
+                         : ServiceScope::System;
   if (!m_diagnosticRequests.values().contains(other)) {
     const auto request = ++m_backgroundRequestId;
     m_diagnosticRequests.insert(request, other);
@@ -537,9 +538,10 @@ void ServiceManager::onServiceDetailFetched(quint64 requestId,
 void ServiceManager::onConnectionStateChanged(ServiceScope scope,
                                               bool connected) {
   if (!connected) {
-    m_diagnosticRequests.removeIf([scope](QHash<quint64, ServiceScope>::iterator entry) {
-      return entry.value() == scope;
-    });
+    m_diagnosticRequests.removeIf(
+        [scope](QHash<quint64, ServiceScope>::iterator entry) {
+          return entry.value() == scope;
+        });
   }
   if (scope != m_activeScope) {
     return;

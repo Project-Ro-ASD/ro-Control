@@ -561,7 +561,8 @@ void DeviceManagement::storageAction(const QString &id, const QString &action) {
       const auto nvme =
           result.value(QStringLiteral("nvme_smart_health_information_log"))
               .toObject();
-      const auto criticalWarning = nvme.value(QStringLiteral("critical_warning"));
+      const auto criticalWarning =
+          nvme.value(QStringLiteral("critical_warning"));
       const auto wear = nvme.value(QStringLiteral("percentage_used"));
       if (wear.isDouble())
         message += QLatin1Char(' ') +
