@@ -221,7 +221,18 @@ private slots:
              QStringLiteral("general"));
     QVERIFY(snapshot.value(QStringLiteral("platform")).isObject());
     QVERIFY(snapshot.value(QStringLiteral("hardware")).isObject());
-    QCOMPARE(snapshot.value(QStringLiteral("providers")).toArray().size(), 4);
+    const QJsonArray providers =
+        snapshot.value(QStringLiteral("providers")).toArray();
+    QVERIFY(providers.size() >= 4);
+    QStringList domains;
+    for (const QJsonValue &entry : providers) {
+      domains.append(
+          entry.toObject().value(QStringLiteral("domain")).toString());
+    }
+    QVERIFY(domains.contains(QStringLiteral("gpu_telemetry")));
+    QVERIFY(domains.contains(QStringLiteral("cpu_telemetry")));
+    QVERIFY(domains.contains(QStringLiteral("fan_control")));
+    QVERIFY(domains.contains(QStringLiteral("power_control")));
   }
 
   void testTelemetrySerializerMatchesContract() {
