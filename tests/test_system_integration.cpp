@@ -27,7 +27,12 @@ namespace {
 QTemporaryDir createExecutableTempDir() {
   const QString basePath = QDir::cleanPath(
       QDir::currentPath() + QStringLiteral("/ro-control-test-XXXXXX"));
-  return QTemporaryDir(basePath);
+  QTemporaryDir dir(basePath);
+  if (dir.isValid()) {
+    return dir;
+  }
+  return QTemporaryDir(QDir::cleanPath(
+      QDir::tempPath() + QStringLiteral("/ro-control-test-XXXXXX")));
 }
 
 bool writeCommandFixture(const QString &path, const QByteArray &contents) {
