@@ -1732,7 +1732,7 @@ void FanController::updateSystemFansTelemetry() {
 
   // 2. CPU Fan (Intel CPU Cooler)
   int cpuTemp = m_cpuTemperatureC;
-  int cpuRpm = 0;
+  int cpuRpm = -1;
 
   int ambientTemp = 0;
 
@@ -1909,7 +1909,7 @@ void FanController::updateSystemFansTelemetry() {
   }
 
   // 3. Chassis Airflow Fan
-  int sysRpm = 0;
+  int sysRpm = -1;
   if (!s_cachedSysFanRpmInput.isEmpty()) {
     bool ok = false;
     const int rpm = readTextFile(s_cachedSysFanRpmInput).toInt(&ok);

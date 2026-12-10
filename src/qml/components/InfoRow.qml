@@ -11,12 +11,12 @@ RowLayout {
     spacing: theme.tokens.spaceMd
 
     Label {
-        Layout.preferredWidth: 150
+        Layout.preferredWidth: 170
         Layout.maximumWidth: 240
         Layout.minimumWidth: 60
         text: row.label
         textFormat: Text.PlainText
-        wrapMode: Text.Wrap
+        wrapMode: Text.WrapAnywhere
         color: row.theme.textMuted
     }
     Label {
@@ -24,7 +24,7 @@ RowLayout {
         Layout.minimumWidth: 0
         text: row.value
         textFormat: Text.PlainText
-        wrapMode: Text.Wrap
+        wrapMode: Text.WrapAnywhere
         horizontalAlignment: row.numeric ? Text.AlignRight : Text.AlignLeft
         color: row.theme.text
     }

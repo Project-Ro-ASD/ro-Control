@@ -23,6 +23,9 @@ Item {
     property string currentView: "cpu"
     property string networkId: ""
     property string storageId: ""
+    readonly property var historyBuffer: sharedHistory ?? standaloneHistory
+    readonly property string storageHistoryKey: storageId && selectedStorage
+        ? historyBuffer.diskIdentity(selectedStorage) : ""
     readonly property var resources: [
         {id: "cpu", label: qsTr("CPU"), icon: "cpu", key: "cpu", tint: theme.cpu},
         {id: "gpu", label: qsTr("GPU"), icon: "video-display", key: "gpu", tint: theme.gpu},
@@ -35,14 +38,15 @@ Item {
         ? Array.from(networkMonitor?.interfaces ?? []).filter(row => row.kind !== "loopback") : []
     readonly property var storageRows: currentView === "storage"
         ? Array.from(diskMonitor?.metrics?.blockDevices ?? []).filter(row => row.kind === "physical") : []
-    readonly property var selectedNetwork: networkRows.find(row => page.interfaceId(row) === networkId)
-    readonly property var selectedStorage: storageRows.find(row => row.name === storageId) ?? storageRows[0]
+    readonly property var selectedNetwork: networkId ? networkRows.find(row => page.interfaceId(row) === networkId) : undefined
+    readonly property var selectedStorage: storageRows.find(row => row.name === storageId)
+        ?? (storageId ? undefined : storageRows[0])
     property string monitoredGpuId: ""
     property double pendingTerminationStart: 0
     property string pendingTerminationGpu: ""
     readonly property var controlGpuMetrics: page.gpuMonitor?.metrics ?? ({})
     readonly property var inventory: Array.from(page.gpuMonitor?.monitoringDevices ?? page.gpuMonitor?.gpuDevices ?? [])
-        .filter(device => device.uuid && device.uuid !== "N/A")
+        .filter(device => device.uuid && device.uuid !== "N/A" && device.name)
     readonly property string effectiveGpuId: inventory.some(row => row.uuid === monitoredGpuId) ? monitoredGpuId
         : (inventory.some(device => device.uuid === controlGpuMetrics.hardwareId)
             ? controlGpuMetrics.hardwareId : (inventory[0]?.uuid ?? ""))
@@ -200,6 +204,8 @@ Item {
             return qsTr("Suspended");
         if (meta?.status === "stale")
             return qsTr("Stale");
+        if (meta?.status === "loading")
+            return qsTr("Waiting for data");
         if (!meta || meta.status === "missing")
             return qsTr("No sample");
         if (!meta.valid)
@@ -233,10 +239,12 @@ Item {
     }
 
     function interfaceId(row) {
-        return String(row.ifIndex ?? row.name) + ":" + row.name;
+        return historyBuffer.interfaceIdentity(row);
     }
 
     function networkTrace() {
+        if (networkId && !selectedNetwork)
+            return [];
         const id = selectedNetwork ? interfaceId(selectedNetwork) : "";
         return [
             {key: id ? "rx:" + id : "networkRx", label: qsTr("Receive (RX)"), tint: theme.network},
@@ -308,29 +316,28 @@ Item {
 
                     Components.ThemedComboBox {
                         Layout.fillWidth: true
-                        visible: page.currentView === "gpu"
-                        enabled: page.inventory.length > 0
+                        visible: page.currentView === "gpu" && page.inventory.length > 0
                         theme: page.theme
                         uiScale: page.uiScale
                         Accessible.name: qsTr("GPU to monitor")
                         model: visible ? page.inventory : []
                         textRole: "name"
                         valueRole: "uuid"
-                        currentIndex: indexOfValue(page.effectiveGpuId)
+                        currentIndex: count ? indexOfValue(page.effectiveGpuId) : -1
                         onActivated: page.monitoredGpuId = currentValue
                     }
 
                     Components.ThemedComboBox {
                         Layout.fillWidth: true
-                        visible: page.currentView === "network"
+                        visible: page.currentView === "network" && count > 1
                         theme: page.theme
                         uiScale: page.uiScale
                         Accessible.name: qsTr("Network interface to monitor")
                         model: [{id: "", label: qsTr("All network interfaces")}].concat(
-                            page.networkRows.map(row => ({id: page.interfaceId(row), label: row.name})))
+                            page.networkRows.filter(row => page.interfaceId(row)).map(row => ({id: page.interfaceId(row), label: row.name})))
                         textRole: "label"
                         valueRole: "id"
-                        currentIndex: Math.max(0, indexOfValue(page.networkId))
+                        currentIndex: count ? indexOfValue(page.networkId) : -1
                         onActivated: page.networkId = currentValue
                     }
 
@@ -338,7 +345,8 @@ Item {
                         Layout.fillWidth: true
                         theme: page.theme
                         uiScale: page.uiScale
-                        title: page.currentView === "storage" ? qsTr("Peak physical disk activity") : page.resource.label
+                        title: page.currentView !== "storage" ? page.resource.label : page.storageId
+                            ? qsTr("Disk activity · %1").arg(page.storageId) : qsTr("Peak physical disk activity")
                         plotHeight: 220
                         buffer: page.sharedHistory ?? standaloneHistory
                         preferences: page.uiPreferences
@@ -346,7 +354,9 @@ Item {
                         unit: page.currentView === "network" ? qsTr("MiB/s") : "%"
                         ceiling: page.currentView === "network" ? 0 : 100
                         series: !active ? [] : page.currentView === "network" ? page.networkTrace()
-                            : [{key: page.resource.key, label: title, tint: page.resource.tint}]
+                            : page.currentView === "storage" && page.storageId
+                                ? (page.storageHistoryKey ? [{key: "disk:" + page.storageHistoryKey, label: page.storageId, tint: page.theme.storage}] : [])
+                                : [{key: page.resource.key, label: title, tint: page.resource.tint}]
                     }
                 }
             }
@@ -377,9 +387,8 @@ Item {
                         {label: qsTr("Swap used / total"), value: ["swapUsedBytes", "swapTotalBytes"].map(key =>
                             page.metric(page.ramMetrics.meta, page.mib(page.ramMetrics[key]), "MiB")).join(" / ")},
                         {label: qsTr("ZRAM allocated"), value: page.metric(page.ramMetrics.meta, page.mib(page.ramMetrics.zram?.allocatedBytes), "MiB")},
-                        {label: qsTr("ZRAM physical memory"), value: page.metric(page.ramMetrics.meta, page.ramMonitor?.zramPhysicalMiB, "MiB")},
-                        {label: qsTr("ZRAM compression ratio"), value: page.metric(page.ramMetrics.meta, page.ramMonitor?.zramCompressionRatio, "×")},
-                        {label: qsTr("zswap"), value: page.ramMonitor?.zswapEnabled ? qsTr("Enabled") : qsTr("Inactive or unavailable")},
+                        {label: qsTr("ZRAM compression ratio"), value: page.metric(page.ramMetrics.meta, page.ramMetrics.zram?.compressionRatio, "×")},
+                        {label: qsTr("zswap"), value: typeof page.ramMetrics.zswapEnabled === "boolean" ? (page.ramMetrics.zswapEnabled ? qsTr("Enabled") : qsTr("Inactive")) : qsTr("Unavailable")},
                         {label: qsTr("Memory pressure (10 s)"), value: page.metric(page.ramMetrics.meta, page.ramMetrics.pressure?.some?.avg10Percent, "%")}
                     ] : []
                     Components.InfoRow {
@@ -404,11 +413,13 @@ Item {
                     Layout.fillWidth: true
                     theme: page.theme
                     uiScale: page.uiScale
+                    visible: page.storageRows.length > 0
                     Accessible.name: qsTr("Storage device")
-                    textRole: "name"
                     valueRole: "name"
-                    model: page.storageRows
-                    currentIndex: indexOfValue(page.selectedStorage?.name ?? "")
+                    model: [{name: "", label: qsTr("All physical disks")}].concat(
+                        page.storageRows.map(device => ({name: device.name, label: device.name})))
+                    textRole: "label"
+                    currentIndex: count ? indexOfValue(page.storageId) : -1
                     onActivated: page.storageId = currentValue
                 }
 
@@ -417,6 +428,20 @@ Item {
                     visible: !page.selectedStorage
                     theme: page.theme
                     text: qsTr("No physical disk telemetry is available.")
+                }
+
+                Components.InfoRow {
+                    Layout.fillWidth: true
+                    visible: !!page.selectedStorage
+                    theme: page.theme
+                    label: qsTr("Device measurements")
+                    value: page.selectedStorage?.name ?? ""
+                }
+                Components.EmptyState {
+                    Layout.fillWidth: true
+                    visible: !!page.selectedStorage && !!page.storageId && !page.storageHistoryKey
+                    theme: page.theme
+                    text: qsTr("Device history requires a verified disk identity.")
                 }
 
                 Repeater {
@@ -631,13 +656,13 @@ Item {
             Components.SectionPanel {
                 Layout.fillWidth: true
                 theme: page.theme
-                title: qsTr("CPU, memory and batteries")
-                visible: page.showAdvancedInfo && (page.currentView === "cpu" || page.currentView === "memory")
+                title: qsTr("Processor topology and per-core usage")
+                visible: page.currentView === "cpu"
 
-                Button {
+                Components.DisclosureButton {
                     id: showDetails
-                    text: checked ? qsTr("Hide details") : qsTr("Show details")
-                    checkable: true
+                    theme: page.theme
+                    caption: qsTr("Logical processors")
                 }
 
                 Loader {
@@ -651,18 +676,12 @@ Item {
                             color: page.textColor
                             text: {
                                 const cpu = page.cpuMetrics.hardware;
-                                const ram = page.ramMetrics;
                                 return [
                                     qsTr("Packages: %1 · Cores: %2 · Threads: %3")
                                         .arg(page.metric(cpu?.meta, cpu?.packageCount, ""))
                                         .arg(page.metric(cpu?.meta, cpu?.coreCount, ""))
                                         .arg(page.metric(cpu?.meta, cpu?.threadCount, "")),
-                                    qsTr("CPU frequency: %1").arg(page.metric(cpu?.meta, cpu?.frequencyMHz, "MHz")),
-                                    qsTr("RAM available: %1").arg(page.metric(ram.meta, page.mib(ram.availableBytes), "MiB")),
-                                    qsTr("Swap: %1 / %2").arg(page.metric(ram.meta, page.mib(ram.swapUsedBytes), "MiB"))
-                                        .arg(page.metric(ram.meta, page.mib(ram.swapTotalBytes), "MiB")),
-                                    qsTr("Zram allocated: %1").arg(page.metric(ram.meta, page.mib(ram.zram?.allocatedBytes), "MiB")),
-                                    qsTr("Memory pressure (10 s): %1").arg(page.metric(ram.meta, ram.pressure?.some?.avg10Percent, "%"))
+                                    qsTr("CPU frequency: %1").arg(page.metric(cpu?.meta, cpu?.frequencyMHz, "MHz"))
                                 ].join("\n");
                             }
                         }

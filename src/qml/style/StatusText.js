@@ -25,6 +25,7 @@ function label(code) {
     case "installed_not_running": return qsTr("Installed, service inactive");
     case "installed": return qsTr("Installed");
     case "supported": return qsTr("Supported");
+    case "limited": return qsTr("Limited");
     case "accessible": return qsTr("Accessible");
     case "available": return qsTr("Available (Unverified)");
     case "verified_ready": return qsTr("Verified Ready");

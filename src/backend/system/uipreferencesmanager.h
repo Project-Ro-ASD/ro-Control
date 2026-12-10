@@ -68,6 +68,7 @@ public:
   Q_INVOKABLE void setMonitorRefreshInterval(int intervalMs);
   Q_INVOKABLE void setProcessRefreshInterval(int intervalMs);
   Q_INVOKABLE void setProcessListLimit(int limit);
+  Q_INVOKABLE void resetAppearance();
   Q_INVOKABLE void resetToDefaults();
 
 signals:

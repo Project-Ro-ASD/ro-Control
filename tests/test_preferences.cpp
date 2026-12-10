@@ -82,6 +82,12 @@ void TestPreferences::testUiPreferencesPersistChanges() {
   QCOMPARE(reloadedPreferences.chartMetricMask(), 257);
   QCOMPARE(reloadedPreferences.processSortMode(), 1);
   QCOMPARE(reloadedPreferences.processUserFilter(), QStringLiteral("fixture"));
+  reloadedPreferences.resetAppearance();
+  QVERIFY(!reloadedPreferences.sidebarCompact());
+  QVERIFY(!reloadedPreferences.reducedMotion());
+  QCOMPARE(reloadedPreferences.selectedThemeMode(), QStringLiteral("system"));
+  QCOMPARE(reloadedPreferences.processUserFilter(), QStringLiteral("fixture"));
+
   reloadedPreferences.resetToDefaults();
   UiPreferencesManager reset;
   QCOMPARE(reset.monitorRefreshInterval(), 1000);

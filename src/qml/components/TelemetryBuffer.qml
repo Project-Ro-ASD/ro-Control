@@ -98,6 +98,14 @@ Item {
         }
     }
 
+    function diskIdentity(row) {
+        return row?.generation && row.deviceNumber ? row.deviceNumber + ":" + row.generation : "";
+    }
+
+    function interfaceIdentity(row) {
+        return row?.ifIndex > 0 && row.name ? row.ifIndex + ":" + row.name : "";
+    }
+
     function captureDisk() {
         if (!active || !diskMonitor)
             return;
@@ -108,6 +116,11 @@ Item {
         append("diskTemp", disk.meta, temperatures.length ? Math.max(...temperatures) : undefined);
         append("disk", disk.meta, rates.length && rates.every(Number.isFinite)
                                   ? Math.max(...rates) : undefined, physical.length ? "missing" : "unsupported");
+        for (const device of physical) {
+            const id = diskIdentity(device);
+            if (id)
+                append("disk:" + id, disk.meta, device.io?.ioBusyPercent, "missing");
+        }
     }
 
     function captureNetwork() {
@@ -122,8 +135,18 @@ Item {
         append("network", meta, rx + tx, absent);
         append("networkRx", meta, rx, absent);
         append("networkTx", meta, tx, absent);
+        const activeIds = new Set(interfaces.filter(row => row.rateValid).map(interfaceIdentity));
+        for (const key of Object.keys(buffers)) {
+            if ((key.startsWith("rx:") || key.startsWith("tx:")) && !activeIds.has(key.slice(3))) {
+                delete buffers[key];
+                delete breaks[key];
+                dirty = true;
+            }
+        }
         for (const row of interfaces) {
-            const id = String(row.ifIndex ?? row.name) + ":" + row.name;
+            const id = interfaceIdentity(row);
+            if (!id)
+                continue;
             append("rx:" + id, meta, row.rateValid ? row.rxBytesPerSec / 1048576 : undefined, "missing");
             append("tx:" + id, meta, row.rateValid ? row.txBytesPerSec / 1048576 : undefined, "missing");
         }
@@ -142,8 +165,14 @@ Item {
             now = Date.now();
             capture();
         } else {
-            for (const key of Object.keys(buffers))
-                breaks[key] = true;
+            for (const key of Object.keys(buffers)) {
+                if (key.startsWith("rx:") || key.startsWith("tx:")) {
+                    delete buffers[key];
+                    dirty = true;
+                } else {
+                    breaks[key] = true;
+                }
+            }
         }
     }
 

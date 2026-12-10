@@ -88,6 +88,7 @@ private:
   // Previous I/O counters (per base device name) for rate computation.
   struct IoCounters {
     QString deviceNumber;
+    QString generation;
     quint64 read = 0;
     quint64 written = 0;
     quint64 reads = 0;
@@ -97,8 +98,8 @@ private:
     quint64 busyMs = 0;
 
     bool follows(const IoCounters &old) const {
-      return deviceNumber == old.deviceNumber && read >= old.read &&
-             written >= old.written && reads >= old.reads &&
+      return deviceNumber == old.deviceNumber && generation == old.generation &&
+             read >= old.read && written >= old.written && reads >= old.reads &&
              writes >= old.writes && readMs >= old.readMs &&
              writeMs >= old.writeMs && busyMs >= old.busyMs;
     }

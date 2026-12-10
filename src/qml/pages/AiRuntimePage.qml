@@ -15,7 +15,20 @@ Flickable {
     property bool showAdvancedInfo: true
     property real uiScale: 1.0
     property bool active: false
-    property bool showOtherRuntimes: false
+    readonly property var runtimeRows: currentView === "runtimes" ? Array.from(aiRuntimeCenter?.runtimes ?? []) : []
+    readonly property var nonmatchingRuntimes: runtimeRows.filter(row => row.hardwareEligibility === "no_matching_hardware")
+    readonly property var applicableRuntimes: runtimeRows.filter(row => row.hardwareEligibility !== "no_matching_hardware")
+        .sort((a, b) => runtimePriority(a) - runtimePriority(b))
+
+    function runtimePriority(runtime) {
+        if (runtime.status === "verified_ready" || runtime.status === "available")
+            return 0;
+        if (runtime.installationState === "installed")
+            return 1;
+        if (runtime.hardwareEligibility === "supported")
+            return 2;
+        return 3;
+    }
     property string currentView: "overview"
     property var aiRuntimeCenter: null
 
@@ -34,9 +47,7 @@ Flickable {
     clip: true
     boundsBehavior: Flickable.StopAtBounds
 
-    ScrollBar.vertical: ScrollBar {
-        policy: ScrollBar.AsNeeded
-    }
+    ScrollBar.vertical: ThemedScrollBar { theme: page.theme }
 
     onActiveChanged: {
         if (active && aiRuntimeCenter && !aiRuntimeCenter.busy) {
@@ -58,26 +69,6 @@ Flickable {
         default:
             return qsTr("Not Detected");
         }
-    }
-
-    function runtimeStatusColor(status) {
-        switch (status) {
-        case "verified_ready": return page.theme.success;
-        case "available": return page.theme.accentA;
-        case "installed":
-        case "compatibility_unknown": return page.theme.warning;
-        case "dependencies_missing":
-        case "permission_required":
-        case "error": return page.theme.danger;
-        case "hardware_unsupported": return page.theme.cardStrong;
-        default: return page.theme.cardStrong;
-        }
-    }
-
-    function runtimeStatusTextColor(status) {
-        if (status === "not_detected" || status === "hardware_unsupported" || !status)
-            return page.theme.textMuted;
-        return page.theme.onAccent;
     }
 
     function sentinelCompatLabel(compat) {
@@ -328,18 +319,26 @@ Flickable {
             visible: page.currentView === "runtimes"
             subtitle: qsTr("Installation, hardware eligibility, user permissions, runtime verification, and Sentinel compatibility are tracked independently.")
 
+            Repeater {
+                model: page.applicableRuntimes
+                delegate: runtimeCard
+            }
+
             DisclosureButton {
+                id: otherRuntimes
                 theme: page.theme
                 caption: qsTr("Runtimes without matching hardware")
-                visible: Array.from(page.aiRuntimeCenter?.runtimes ?? []).some(row => row.hardwareEligibility === "unsupported" || row.status === "hardware_unsupported")
-                onToggled: page.showOtherRuntimes = checked
+                visible: page.nonmatchingRuntimes.length > 0
             }
 
             Repeater {
-                model: page.currentView === "runtimes" ? Array.from(page.aiRuntimeCenter?.runtimes ?? []).filter(
-                    row => page.showOtherRuntimes || (row.hardwareEligibility !== "unsupported" && row.status !== "hardware_unsupported")) : []
+                model: otherRuntimes.checked ? page.nonmatchingRuntimes : []
+                delegate: runtimeCard
+            }
 
-                delegate: Rectangle {
+            Component {
+                id: runtimeCard
+                Rectangle {
                     id: rtCard
                     required property var modelData
                     Layout.fillWidth: true
@@ -367,19 +366,14 @@ Flickable {
                                 Layout.fillWidth: true
                             }
 
-                            InfoBadge {
+                            StatusIndicator {
                                 theme: page.theme
-                                text: page.sentinelCompatLabel(rtCard.modelData.sentinelCompatibility)
-                                backgroundColor: rtCard.modelData.sentinelCompatibility === "unsupported_by_sentinel"
-                                                 ? page.theme.cardStrong : page.theme.card
-                                foregroundColor: page.theme.textSoft
-                            }
-
-                            InfoBadge {
-                                theme: page.theme
-                                text: page.runtimeStatusLabel(rtCard.modelData.status)
-                                backgroundColor: page.runtimeStatusColor(rtCard.modelData.status)
-                                foregroundColor: page.runtimeStatusTextColor(rtCard.modelData.status)
+                                Layout.maximumWidth: rtCard.width * 0.48
+                                text: rtCard.modelData.hardwareEligibility === "no_matching_hardware"
+                                    ? qsTr("No matching hardware") : page.runtimeStatusLabel(rtCard.modelData.status)
+                                tone: rtCard.modelData.hardwareEligibility === "no_matching_hardware" ? "neutral"
+                                    : rtCard.modelData.status === "verified_ready" ? "success"
+                                    : rtCard.modelData.status === "error" ? "error" : "neutral"
                             }
                         }
 
@@ -400,12 +394,21 @@ Flickable {
                                     const tk = r.toolkitInstalled ? (r.toolkitVersion || qsTr("installed")) : qsTr("not installed");
                                     line += " • " + qsTr("Driver API: %1 • Toolkit: %2").arg(api).arg(tk);
                                 }
-                                return line;
+                                return line + " · " + page.sentinelCompatLabel(r.sentinelCompatibility);
                             }
                         }
 
+                        DisclosureButton {
+                            id: runtimeDetails
+                            theme: page.theme
+                            caption: qsTr("Technical diagnostics")
+                            visible: (rtCard.modelData.reasons || []).length > 0 ||
+                                (rtCard.modelData.missingComponents || []).length > 0 ||
+                                (rtCard.modelData.uncertainties || []).length > 0
+                        }
+
                         Label {
-                            visible: (rtCard.modelData.reasons || []).length > 0
+                            visible: runtimeDetails.checked && (rtCard.modelData.reasons || []).length > 0
                             Layout.fillWidth: true
                             wrapMode: Text.Wrap
                             color: page.theme.text
@@ -414,7 +417,7 @@ Flickable {
                         }
 
                         Label {
-                            visible: (rtCard.modelData.missingComponents || []).length > 0
+                            visible: runtimeDetails.checked && (rtCard.modelData.missingComponents || []).length > 0
                             Layout.fillWidth: true
                             wrapMode: Text.Wrap
                             color: page.theme.danger
@@ -423,7 +426,7 @@ Flickable {
                         }
 
                         Label {
-                            visible: page.showAdvancedInfo && (rtCard.modelData.uncertainties || []).length > 0
+                            visible: runtimeDetails.checked && (rtCard.modelData.uncertainties || []).length > 0
                             Layout.fillWidth: true
                             wrapMode: Text.Wrap
                             color: page.theme.textMuted
@@ -545,7 +548,11 @@ Flickable {
                 text: {
                     const sc = page.aiRuntimeCenter ? page.aiRuntimeCenter.sentinelConnection : null;
                     if (!sc || !sc.reachable)
-                        return qsTr("Connect Sentinel daemon to inspect local models. Hardware and runtime analysis above continues to work offline.");
+                        return qsTr("Connect the Sentinel daemon to view local models.");
+                    if (!sc.protocolCompatible)
+                        return qsTr("Local models require a compatible Sentinel connection.");
+                    if (sc.boundary?.supportsModelList !== true)
+                        return qsTr("This Sentinel connection does not expose the local model list.");
                     return qsTr("No models reported by Sentinel yet. Manage downloads directly in Sentinel.");
                 }
             }

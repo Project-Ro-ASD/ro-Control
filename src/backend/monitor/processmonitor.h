@@ -41,6 +41,10 @@ class ProcessMonitor : public QObject {
   Q_PROPERTY(bool available READ available NOTIFY availableChanged)
   Q_PROPERTY(int processCount READ processCount NOTIFY processesChanged)
   Q_PROPERTY(
+      int scannedProcessCount READ scannedProcessCount NOTIFY processesChanged)
+  Q_PROPERTY(bool scanPermissionDenied READ scanPermissionDenied NOTIFY
+                 processesChanged)
+  Q_PROPERTY(
       QVariantList allProcesses READ allProcesses NOTIFY processesChanged)
   Q_PROPERTY(QVariantList filteredProcesses READ filteredProcesses NOTIFY
                  filteredProcessesChanged)
@@ -141,6 +145,8 @@ public:
   bool running() const;
   bool available() const;
   int processCount() const;
+  int scannedProcessCount() const { return m_scannedProcessCount; }
+  bool scanPermissionDenied() const { return m_scanPermissionDenied; }
   QVariantList allProcesses() const;
   QVariantList filteredProcesses() const;
   int matchedProcessCount() const;
@@ -262,6 +268,8 @@ private:
 
   struct ScanSnapshot {
     bool available = false;
+    bool permissionDenied = false;
+    int scannedProcessCount = 0;
     QVector<ProcessInfo> processes;
     QHash<QPair<int, qint64>, qint64> cpuTicks;
     qint64 totalCpuTicks = 0;
@@ -286,6 +294,8 @@ private:
   int m_listLimit = 50;
   int m_resultPage = 0;
   bool m_scanCompleted = false;
+  bool m_scanPermissionDenied = false;
+  int m_scannedProcessCount = 0;
   QVariantList m_filteredProcesses;
   int m_matchedProcessCount = 0;
 

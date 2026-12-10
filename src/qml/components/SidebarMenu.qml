@@ -100,7 +100,7 @@ Rectangle {
             flickableDirection: Flickable.VerticalFlick
             boundsBehavior: Flickable.StopAtBounds
             clip: true
-            ScrollBar.vertical: ScrollBar {}
+            ScrollBar.vertical: ThemedScrollBar { theme: sidebar.theme }
 
             ColumnLayout {
                 id: navContent

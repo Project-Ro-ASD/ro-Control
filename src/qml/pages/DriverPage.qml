@@ -580,6 +580,15 @@ Item {
         }
     }
 
+    function deviceClassLabel(code) {
+        switch (code) {
+        case "integrated": return qsTr("Integrated");
+        case "discrete": return qsTr("Discrete");
+        case "virtual": return qsTr("Virtual");
+        default: return qsTr("Unknown");
+        }
+    }
+
     function driverVersionMainLabel() {
         if (page.pendingDriverStateText.length > 0)
             return page.pendingDriverStateText;
@@ -804,8 +813,8 @@ Item {
                                         Layout.fillWidth: true
                                         text: qsTr("%1 • %2 (%3)")
                                             .arg(modelData.vendor || qsTr("Unknown"))
-                                            .arg(modelData.model || modelData.hardwareId || qsTr("GPU"))
-                                            .arg(modelData.gpuClass || qsTr("unknown"))
+                                            .arg(modelData.model || qsTr("GPU"))
+                                            .arg(page.deviceClassLabel(modelData.gpuClass))
                                         color: page.textColor
                                         font.pixelSize: Math.round(13 * page.uiScale)
                                         font.weight: Font.DemiBold
@@ -813,7 +822,7 @@ Item {
                                     }
 
                                     Label {
-                                        text: modelData.providerStatus === "ready" ? qsTr("Ready")
+                                        text: modelData.providerStatus === "ready" ? qsTr("Provider available")
                                             : Status.integration(modelData.providerStatus)
                                         color: modelData.providerStatus === "ready" ? theme.success
                                              : modelData.providerStatus === "degraded" ? theme.warning
@@ -823,11 +832,42 @@ Item {
                                     }
                                 }
 
+                                Components.InfoRow {
+                                    Layout.fillWidth: true
+                                    theme: page.theme
+                                    label: qsTr("Current driver version")
+                                    value: modelData.driverVersion || qsTr("Unverified")
+                                }
+
+                                Components.InfoRow {
+                                    Layout.fillWidth: true
+                                    theme: page.theme
+                                    label: qsTr("Updates")
+                                    value: modelData.updateStatus === "update_available" ? qsTr("Package update available")
+                                        : modelData.updateStatus === "up_to_date" ? qsTr("Up to date") : qsTr("Unverified")
+                                }
+
+                                Components.InfoRow {
+                                    Layout.fillWidth: true
+                                    theme: page.theme
+                                    label: qsTr("Compatibility")
+                                    value: qsTr("Kernel: %1 · Distribution: %2")
+                                        .arg(Status.integration(modelData.kernelCompatibility))
+                                        .arg(Status.integration(modelData.distroCompatibility))
+                                }
+
+                                Components.DisclosureButton {
+                                    id: driverEvidence
+                                    theme: page.theme
+                                    caption: qsTr("Technical evidence")
+                                }
+
                                 Label {
                                     Layout.fillWidth: true
                                     wrapMode: Text.WordWrap
                                     color: page.softTextColor
                                     font.pixelSize: Math.round(11 * page.uiScale)
+                                    visible: driverEvidence.checked
                                     text: qsTr("Hardware ID: %1  •  Kernel driver: %2 (%3)  •  Driver: %4  •  Stack: %5")
                                         .arg(modelData.hardwareId || qsTr("Unavailable"))
                                         .arg(modelData.kernelDriver || qsTr("None"))
@@ -841,6 +881,7 @@ Item {
                                     wrapMode: Text.WordWrap
                                     color: page.softTextColor
                                     font.pixelSize: Math.round(11 * page.uiScale)
+                                    visible: driverEvidence.checked
                                     text: qsTr("Firmware: %1%2  •  Compatibility: kernel %3 / distro %4  •  Updates: %5")
                                         .arg(modelData.firmwareStatus || qsTr("unknown"))
                                         .arg(modelData.firmwareDetails ? (" (" + modelData.firmwareDetails + ")") : "")
@@ -863,7 +904,7 @@ Item {
                                 }
 
                                 Label {
-                                    visible: Array.from(modelData.compatibilityReasons || []).length > 0
+                                    visible: driverEvidence.checked && Array.from(modelData.compatibilityReasons || []).length > 0
                                     Layout.fillWidth: true
                                     wrapMode: Text.WordWrap
                                     color: page.softTextColor
@@ -873,7 +914,7 @@ Item {
                                 }
 
                                 Label {
-                                    visible: Array.from(modelData.notes || []).length > 0
+                                    visible: driverEvidence.checked && Array.from(modelData.notes || []).length > 0
                                     Layout.fillWidth: true
                                     wrapMode: Text.WordWrap
                                     color: page.softTextColor
@@ -2347,7 +2388,8 @@ Item {
                 color: page.borderColor
             }
 
-            CheckBox {
+            Components.ThemedCheckBox {
+                theme: page.theme
                 visible: driverActionModalPopup.secureBootAcknowledgementRequired
                 Layout.fillWidth: true
                 text: qsTr("I have completed the required akmods MOK key enrollment and understand that the NVIDIA module will not load without it.")

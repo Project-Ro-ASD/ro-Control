@@ -240,10 +240,14 @@ void UiPreferencesManager::setReducedMotion(bool reduced) {
   emit reducedMotionChanged();
 }
 
-void UiPreferencesManager::resetToDefaults() {
+void UiPreferencesManager::resetAppearance() {
   setSidebarCompact(false);
   setReducedMotion(false);
   setThemeMode(QStringLiteral("system"));
+}
+
+void UiPreferencesManager::resetToDefaults() {
+  resetAppearance();
   setShowAdvancedInfo(true);
   setMonitorRefreshInterval(1000);
   setProcessRefreshInterval(2000);

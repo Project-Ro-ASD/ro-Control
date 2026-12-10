@@ -10,7 +10,20 @@ ComboBox {
     implicitWidth: Math.max(Math.round(148 * uiScale), implicitContentWidth + leftPadding + rightPadding)
     implicitHeight: Math.max(Math.round(theme.metrics.controlHeight * uiScale),
                              contentItem.implicitHeight + topPadding + bottomPadding)
+    leftPadding: theme.tokens.spaceMd
     rightPadding: indicator.width + 2 * theme.tokens.spaceSm
+    palette.text: theme.text
+    palette.base: theme.card
+    palette.highlight: theme.accentA
+    palette.highlightedText: theme.onAccent
+
+    contentItem: Label {
+        text: box.displayText
+        textFormat: Text.PlainText
+        color: box.enabled ? box.theme.text : box.theme.textMuted
+        verticalAlignment: Text.AlignVCenter
+        elide: Text.ElideRight
+    }
 
     indicator: Label {
         x: box.width - width - box.theme.tokens.spaceSm

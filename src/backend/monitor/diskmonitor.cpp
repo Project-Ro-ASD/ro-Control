@@ -274,6 +274,10 @@ DiskMonitor::collect(const QHash<QString, IoCounters> &previousIo,
     if (!valid || io.read > std::numeric_limits<quint64>::max() / 512 ||
         io.written > std::numeric_limits<quint64>::max() / 512)
       continue;
+    const QString base = blockRoot.filePath(name);
+    if (const auto sequence = number(base + "/diskseq");
+        sequence && *sequence > 0)
+      io.generation = QString::number(*sequence);
     counters.insert(name, io);
     QVariantMap stats{{"readBytes", io.read * 512},
                       {"writeBytes", io.written * 512},
@@ -304,7 +308,6 @@ DiskMonitor::collect(const QHash<QString, IoCounters> &previousIo,
                      double(io.writeMs - previous->writeMs) / writes);
     }
     ioMetrics.insert(name, stats);
-    const QString base = blockRoot.filePath(name);
     if (!QFileInfo::exists(base))
       continue;
     const auto canonical = QFileInfo(base).canonicalFilePath();
@@ -320,6 +323,8 @@ DiskMonitor::collect(const QHash<QString, IoCounters> &previousIo,
                                                      : "physical"},
                        {"backingDevices", backing},
                        {"io", stats}};
+    if (!io.generation.isEmpty())
+      device.insert("generation", io.generation);
     if (partition) {
       const QString parent = QFileInfo(QFileInfo(canonical).path()).fileName();
       device.insert("parentDevice", parent);

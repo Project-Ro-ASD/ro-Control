@@ -291,6 +291,7 @@ ScrollView {
             columnSpacing: page.theme.tokens.spaceMd
             rowSpacing: page.theme.tokens.spaceMd
             uniformCellWidths: true
+            uniformCellHeights: true
 
             Components.MetricCard {
                 objectName: "overviewCpuCard"
@@ -389,19 +390,22 @@ ScrollView {
                 Layout.fillWidth: true
                 Layout.preferredWidth: overviewSections.columns === 2 ? overviewSections.width * 0.60 : overviewSections.width
                 Layout.minimumWidth: 0
-                Layout.fillHeight: true
+                Layout.alignment: Qt.AlignTop
                 theme: page.theme
                 uiScale: page.uiScale
                 title: qsTr("Resource Activity")
 
                 Components.DisclosureButton {
                     id: resourceHistory
+                    checked: true
                     theme: page.theme
                     caption: qsTr("Inspect resource history")
                 }
 
                 Components.TelemetryChart {
-                    title: qsTr("Resource Activity")
+                    plotHeight: 100
+                    compactWhenEmpty: true
+                    accessibleTitle: qsTr("Resource Activity")
                     visible: resourceHistory.checked
                     Layout.fillWidth: true
                     theme: page.theme
@@ -421,17 +425,17 @@ ScrollView {
                 Layout.fillWidth: true
                 Layout.preferredWidth: overviewSections.columns === 2 ? overviewSections.width * 0.40 : overviewSections.width
                 Layout.minimumWidth: 0
-                Layout.fillHeight: true
+                Layout.alignment: Qt.AlignTop
                 theme: page.theme
                 uiScale: page.uiScale
                 title: qsTr("System Health")
 
                 Components.StatusIndicator {
                     Layout.fillWidth: true
+                    visible: !["critical", "warning", "override"].includes(page.thermalState)
                     theme: page.theme
                     text: page.thermalLabel()
-                    tone: page.thermalState === "critical" ? "error"
-                        : ["warning", "override"].includes(page.thermalState) ? "warning" : "neutral"
+                    tone: page.thermalState === "normal" ? "success" : "neutral"
                 }
 
                 HealthRow {

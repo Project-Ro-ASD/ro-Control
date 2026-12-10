@@ -940,6 +940,234 @@ Third-party akmod modules require MOK signing.</translation>
         <source>Deep Clean</source>
         <translation>Deep Clean</translation>
     </message>
+    <message>
+        <source>Integrated</source>
+        <translation>Integrated</translation>
+    </message>
+    <message>
+        <source>Discrete</source>
+        <translation>Discrete</translation>
+    </message>
+    <message>
+        <source>Virtual</source>
+        <translation>Virtual</translation>
+    </message>
+    <message>
+        <source>Drivers</source>
+        <translation>Drivers</translation>
+    </message>
+    <message>
+        <source>Restart required — %1</source>
+        <translation>Restart required — %1</translation>
+    </message>
+    <message>
+        <source>Restart required — the prepared NVIDIA driver will be active after reboot.</source>
+        <translation>Restart required — the prepared NVIDIA driver will be active after reboot.</translation>
+    </message>
+    <message>
+        <source>Universal Driver Center (%1 GPU)</source>
+        <translation>Universal Driver Center (%1 GPU)</translation>
+    </message>
+    <message>
+        <source>Refresh</source>
+        <translation>Refresh</translation>
+    </message>
+    <message>
+        <source>Checking...</source>
+        <translation>Checking...</translation>
+    </message>
+    <message>
+        <source>Check Updates</source>
+        <translation>Check Updates</translation>
+    </message>
+    <message>
+        <source>%1 • %2 (%3)</source>
+        <translation>%1 • %2 (%3)</translation>
+    </message>
+    <message>
+        <source>Provider available</source>
+        <translation>Provider available</translation>
+    </message>
+    <message>
+        <source>Current driver version</source>
+        <translation>Current driver version</translation>
+    </message>
+    <message>
+        <source>Unverified</source>
+        <translation>Unverified</translation>
+    </message>
+    <message>
+        <source>Updates</source>
+        <translation>Updates</translation>
+    </message>
+    <message>
+        <source>Package update available</source>
+        <translation>Package update available</translation>
+    </message>
+    <message>
+        <source>Up to date</source>
+        <translation>Up to date</translation>
+    </message>
+    <message>
+        <source>Compatibility</source>
+        <translation>Compatibility</translation>
+    </message>
+    <message>
+        <source>Kernel: %1 · Distribution: %2</source>
+        <translation>Kernel: %1 · Distribution: %2</translation>
+    </message>
+    <message>
+        <source>Technical evidence</source>
+        <translation>Technical evidence</translation>
+    </message>
+    <message>
+        <source>Hardware ID: %1  •  Kernel driver: %2 (%3)  •  Driver: %4  •  Stack: %5</source>
+        <translation>Hardware ID: %1  •  Kernel driver: %2 (%3)  •  Driver: %4  •  Stack: %5</translation>
+    </message>
+    <message>
+        <source>Unavailable</source>
+        <translation>Unavailable</translation>
+    </message>
+    <message>
+        <source>None</source>
+        <translation>None</translation>
+    </message>
+    <message>
+        <source>loaded</source>
+        <translation>loaded</translation>
+    </message>
+    <message>
+        <source>not loaded</source>
+        <translation>not loaded</translation>
+    </message>
+    <message>
+        <source>Firmware: %1%2  •  Compatibility: kernel %3 / distro %4  •  Updates: %5</source>
+        <translation>Firmware: %1%2  •  Compatibility: kernel %3 / distro %4  •  Updates: %5</translation>
+    </message>
+    <message>
+        <source>unknown</source>
+        <translation>unknown</translation>
+    </message>
+    <message>
+        <source>Missing components: %1</source>
+        <translation>Missing components: %1</translation>
+    </message>
+    <message>
+        <source>Compatibility notes: %1</source>
+        <translation>Compatibility notes: %1</translation>
+    </message>
+    <message>
+        <source>%1 (Unsupported: %2)</source>
+        <translation>%1 (Unsupported: %2)</translation>
+    </message>
+    <message>
+        <source>Not available</source>
+        <translation>Not available</translation>
+    </message>
+    <message>
+        <source>Driver Updates &amp; Package Guidance</source>
+        <translation>Driver Updates &amp; Package Guidance</translation>
+    </message>
+    <message>
+        <source>Checked: %1 (%2)</source>
+        <translation>Checked: %1 (%2)</translation>
+    </message>
+    <message>
+        <source>• %1 — %2</source>
+        <translation>• %1 — %2</translation>
+    </message>
+    <message>
+        <source>%1 · %2 · %3</source>
+        <translation>%1 · %2 · %3</translation>
+    </message>
+    <message>
+        <source>Unknown package</source>
+        <translation>Unknown package</translation>
+    </message>
+    <message>
+        <source>Unknown source</source>
+        <translation>Unknown source</translation>
+    </message>
+    <message>
+        <source>Repository match</source>
+        <translation>Repository match</translation>
+    </message>
+    <message>
+        <source>Package availability unverified</source>
+        <translation>Package availability unverified</translation>
+    </message>
+    <message>
+        <source>View in Ro-Store</source>
+        <translation>View in Ro-Store</translation>
+    </message>
+    <message>
+        <source>Open Ro-Store</source>
+        <translation>Open Ro-Store</translation>
+    </message>
+    <message>
+        <source>Kernel and repository details</source>
+        <translation>Kernel and repository details</translation>
+    </message>
+    <message>
+        <source>Present</source>
+        <translation>Present</translation>
+    </message>
+    <message>
+        <source>Missing</source>
+        <translation>Missing</translation>
+    </message>
+    <message>
+        <source>Reboot required for pending kernel %1</source>
+        <translation>Reboot required for pending kernel %1</translation>
+    </message>
+    <message>
+        <source>Kernel: %1 (%2) • RO-Kernel: %3 • kernel-devel: %4 • Secure Boot: %5%6</source>
+        <translation>Kernel: %1 (%2) • RO-Kernel: %3 • kernel-devel: %4 • Secure Boot: %5%6</translation>
+    </message>
+    <message>
+        <source>RO Store handoff (%1): %2</source>
+        <translation>RO Store handoff (%1): %2</translation>
+    </message>
+    <message>
+        <source>not_integrated</source>
+        <translation>not_integrated</translation>
+    </message>
+    <message>
+        <source>%1 · local configuration: %2, %3 · package GPG: %4 · metadata GPG: %5 · freshness: %6</source>
+        <translation>%1 · local configuration: %2, %3 · package GPG: %4 · metadata GPG: %5 · freshness: %6</translation>
+    </message>
+    <message>
+        <source>Completed stages: %1</source>
+        <translation>Completed stages: %1</translation>
+    </message>
+    <message>
+        <source>Failed stage: %1</source>
+        <translation>Failed stage: %1</translation>
+    </message>
+    <message>
+        <source>System state: %1</source>
+        <translation>System state: %1</translation>
+    </message>
+    <message>
+        <source>Dismiss</source>
+        <translation>Dismiss</translation>
+    </message>
+    <message>
+        <source>Graphics devices</source>
+        <translation>Graphics devices</translation>
+    </message>
+    <message>
+        <source>Detecting graphics devices…</source>
+        <translation>Detecting graphics devices…</translation>
+    </message>
+    <message>
+        <source>No graphics driver provider has reported a device.</source>
+        <translation>No graphics driver provider has reported a device.</translation>
+    </message>
+    <message>
+        <source>NVIDIA driver diagnostics</source>
+        <translation>NVIDIA driver diagnostics</translation>
+    </message>
 </context>
 <context>
     <name>FanController</name>
@@ -1067,6 +1295,30 @@ Third-party akmod modules require MOK signing.</translation>
         <location filename="../src/backend/fan/fancontroller.cpp" line="1780" />
         <source>This fan is monitored by firmware and cannot be controlled by ro-Control.</source>
         <translation>This fan is monitored by firmware and cannot be controlled by ro-Control.</translation>
+    </message>
+    <message>
+        <source>ro-Control system service is unavailable.</source>
+        <translation>ro-Control system service is unavailable.</translation>
+    </message>
+    <message>
+        <source>GPU thermal safety override active at %1°C. Fan forced to 100%.</source>
+        <translation>GPU thermal safety override active at %1°C. Fan forced to 100%.</translation>
+    </message>
+    <message>
+        <source>GPU temperature unavailable. Thermal safety override retained.</source>
+        <translation>GPU temperature unavailable. Thermal safety override retained.</translation>
+    </message>
+    <message>
+        <source>GPU temperature unavailable for the fan control target. Automatic cooling policy selected.</source>
+        <translation>GPU temperature unavailable for the fan control target. Automatic cooling policy selected.</translation>
+    </message>
+    <message>
+        <source>GPU temperature unavailable. Failed to restore automatic cooling; restoration will be retried.</source>
+        <translation>GPU temperature unavailable. Failed to restore automatic cooling; restoration will be retried.</translation>
+    </message>
+    <message>
+        <source>Transient hardware error while applying fan speed.</source>
+        <translation>Transient hardware error while applying fan speed.</translation>
     </message>
 </context>
 <context>
@@ -1319,6 +1571,114 @@ Third-party akmod modules require MOK signing.</translation>
         <location filename="../src/qml/pages/FanPage.qml" line="1130" />
         <source>Battery Profile Sync</source>
         <translation>Battery Profile Sync</translation>
+    </message>
+    <message>
+        <source>Cooling and Thermals</source>
+        <translation>Cooling and Thermals</translation>
+    </message>
+    <message>
+        <source>Thermal monitoring</source>
+        <translation>Thermal monitoring</translation>
+    </message>
+    <message>
+        <source>CPU temperature</source>
+        <translation>CPU temperature</translation>
+    </message>
+    <message>
+        <source>%1 °C</source>
+        <translation>%1 °C</translation>
+    </message>
+    <message>
+        <source>No valid temperature sample</source>
+        <translation>No valid temperature sample</translation>
+    </message>
+    <message>
+        <source>GPU temperature</source>
+        <translation>GPU temperature</translation>
+    </message>
+    <message>
+        <source>Fan control target</source>
+        <translation>Fan control target</translation>
+    </message>
+    <message>
+        <source>No verified control target</source>
+        <translation>No verified control target</translation>
+    </message>
+    <message>
+        <source>The ro-Control system service is unavailable.</source>
+        <translation>The ro-Control system service is unavailable.</translation>
+    </message>
+    <message>
+        <source>Waiting for a valid fan controller sample.</source>
+        <translation>Waiting for a valid fan controller sample.</translation>
+    </message>
+    <message>
+        <source>No supported fan channels were detected.</source>
+        <translation>No supported fan channels were detected.</translation>
+    </message>
+    <message>
+        <source>Thermal history</source>
+        <translation>Thermal history</translation>
+    </message>
+    <message>
+        <source>Temperature history</source>
+        <translation>Temperature history</translation>
+    </message>
+    <message>
+        <source>CPU</source>
+        <translation>CPU</translation>
+    </message>
+    <message>
+        <source>GPU</source>
+        <translation>GPU</translation>
+    </message>
+    <message>
+        <source>Cooling Channels</source>
+        <translation>Cooling Channels</translation>
+    </message>
+    <message>
+        <source>SERVICE UNAVAILABLE</source>
+        <translation>SERVICE UNAVAILABLE</translation>
+    </message>
+    <message>
+        <source>APPLYING...</source>
+        <translation>APPLYING...</translation>
+    </message>
+    <message>
+        <source>THERMAL OVERRIDE (100%)</source>
+        <translation>THERMAL OVERRIDE (100%)</translation>
+    </message>
+    <message>
+        <source>Active profile: %1</source>
+        <translation>Active profile: %1</translation>
+    </message>
+    <message>
+        <source>Profile not verified</source>
+        <translation>Profile not verified</translation>
+    </message>
+    <message>
+        <source>ro-Control system service is unavailable. Start ro-control.service to read or change fan policies.</source>
+        <translation>ro-Control system service is unavailable. Start ro-control.service to read or change fan policies.</translation>
+    </message>
+    <message>
+        <source>Thermal safety override is active (%1 °C &gt;= %2 °C). Fan speed is locked at 100% until temperature recovers.</source>
+        <translation>Thermal safety override is active (%1 °C &gt;= %2 °C). Fan speed is locked at 100% until temperature recovers.</translation>
+    </message>
+    <message>
+        <source>Authorization denied: %1</source>
+        <translation>Authorization denied: %1</translation>
+    </message>
+    <message>
+        <source>Acoustic priority</source>
+        <translation>Acoustic priority</translation>
+    </message>
+    <message>
+        <source>%1 RPM</source>
+        <translation>%1 RPM</translation>
+    </message>
+    <message>
+        <source>Unavailable</source>
+        <translation>Unavailable</translation>
     </message>
 </context>
 <context>
@@ -1819,6 +2179,18 @@ Third-party akmod modules require MOK signing.</translation>
         <source>Apply &amp; Save Settings</source>
         <translation>Apply &amp; Save Settings</translation>
     </message>
+    <message>
+        <source>No sample</source>
+        <translation>No sample</translation>
+    </message>
+    <message>
+        <source>Fan stopped</source>
+        <translation>Fan stopped</translation>
+    </message>
+    <message>
+        <source>Acoustic priority requests lower fan duty. The achievable speed depends on hardware and thermal limits.</source>
+        <translation>Acoustic priority requests lower fan duty. The achievable speed depends on hardware and thermal limits.</translation>
+    </message>
 </context>
 <context>
     <name>GpuMonitor</name>
@@ -1875,6 +2247,26 @@ Third-party akmod modules require MOK signing.</translation>
     <message>
         <source>The selected GPU process identity could not be verified.</source>
         <translation>The selected GPU process identity could not be verified.</translation>
+    </message>
+    <message>
+        <source>GPU temperature measurement expired.</source>
+        <translation>GPU temperature measurement expired.</translation>
+    </message>
+    <message>
+        <source>Waiting for the selected GPU temperature.</source>
+        <translation>Waiting for the selected GPU temperature.</translation>
+    </message>
+    <message>
+        <source>GPU telemetry is unavailable for the selected device.</source>
+        <translation>GPU telemetry is unavailable for the selected device.</translation>
+    </message>
+    <message>
+        <source>GPU temperature is unavailable for the selected device.</source>
+        <translation>GPU temperature is unavailable for the selected device.</translation>
+    </message>
+    <message>
+        <source>System resumed from suspend; refreshing GPU telemetry.</source>
+        <translation>System resumed from suspend; refreshing GPU telemetry.</translation>
     </message>
 </context>
 <context>
@@ -2143,6 +2535,66 @@ Third-party akmod modules require MOK signing.</translation>
     <message>
         <source>Monitor refresh interval in milliseconds</source>
         <translation>Monitor refresh interval in milliseconds</translation>
+    </message>
+    <message>
+        <source>General</source>
+        <translation>General</translation>
+    </message>
+    <message>
+        <source>Overview</source>
+        <translation>Overview</translation>
+    </message>
+    <message>
+        <source>Hardware</source>
+        <translation>Hardware</translation>
+    </message>
+    <message>
+        <source>System Monitor</source>
+        <translation>System Monitor</translation>
+    </message>
+    <message>
+        <source>Live Telemetry</source>
+        <translation>Live Telemetry</translation>
+    </message>
+    <message>
+        <source>Device Management</source>
+        <translation>Device Management</translation>
+    </message>
+    <message>
+        <source>Drivers</source>
+        <translation>Drivers</translation>
+    </message>
+    <message>
+        <source>Cooling</source>
+        <translation>Cooling</translation>
+    </message>
+    <message>
+        <source>Power</source>
+        <translation>Power</translation>
+    </message>
+    <message>
+        <source>Device Center</source>
+        <translation>Device Center</translation>
+    </message>
+    <message>
+        <source>Intelligence</source>
+        <translation>Intelligence</translation>
+    </message>
+    <message>
+        <source>Local AI</source>
+        <translation>Local AI</translation>
+    </message>
+    <message>
+        <source>Services</source>
+        <translation>Services</translation>
+    </message>
+    <message>
+        <source>Logs</source>
+        <translation>Logs</translation>
+    </message>
+    <message>
+        <source>RO-ASD Ecosystem</source>
+        <translation>RO-ASD Ecosystem</translation>
     </message>
 </context>
 <context>
@@ -2620,6 +3072,344 @@ GPU control target: %3</translation>
         <source>External power disconnected</source>
         <translation>External power disconnected</translation>
     </message>
+    <message>
+        <source>Storage</source>
+        <translation>Storage</translation>
+    </message>
+    <message>
+        <source>Network</source>
+        <translation>Network</translation>
+    </message>
+    <message>
+        <source>Suspended</source>
+        <translation>Suspended</translation>
+    </message>
+    <message>
+        <source>Integrated</source>
+        <translation>Integrated</translation>
+    </message>
+    <message>
+        <source>Discrete</source>
+        <translation>Discrete</translation>
+    </message>
+    <message>
+        <source>Virtual</source>
+        <translation>Virtual</translation>
+    </message>
+    <message>
+        <source>Unknown</source>
+        <translation>Unknown</translation>
+    </message>
+    <message>
+        <source>Supported</source>
+        <translation>Supported</translation>
+    </message>
+    <message>
+        <source>Receive (RX)</source>
+        <translation>Receive (RX)</translation>
+    </message>
+    <message>
+        <source>Transmit (TX)</source>
+        <translation>Transmit (TX)</translation>
+    </message>
+    <message>
+        <source>Live Telemetry</source>
+        <translation>Live Telemetry</translation>
+    </message>
+    <message>
+        <source>Network interface to monitor</source>
+        <translation>Network interface to monitor</translation>
+    </message>
+    <message>
+        <source>All network interfaces</source>
+        <translation>All network interfaces</translation>
+    </message>
+    <message>
+        <source>Disk activity · %1</source>
+        <translation>Disk activity · %1</translation>
+    </message>
+    <message>
+        <source>Peak physical disk activity</source>
+        <translation>Peak physical disk activity</translation>
+    </message>
+    <message>
+        <source>MiB/s</source>
+        <translation>MiB/s</translation>
+    </message>
+    <message>
+        <source>Current measurements</source>
+        <translation>Current measurements</translation>
+    </message>
+    <message>
+        <source>CPU usage</source>
+        <translation>CPU usage</translation>
+    </message>
+    <message>
+        <source>Clock frequency</source>
+        <translation>Clock frequency</translation>
+    </message>
+    <message>
+        <source>Temperature</source>
+        <translation>Temperature</translation>
+    </message>
+    <message>
+        <source>Load average (1 / 5 / 15 min)</source>
+        <translation>Load average (1 / 5 / 15 min)</translation>
+    </message>
+    <message>
+        <source>CPU package power</source>
+        <translation>CPU package power</translation>
+    </message>
+    <message>
+        <source>Usage</source>
+        <translation>Usage</translation>
+    </message>
+    <message>
+        <source>Used RAM</source>
+        <translation>Used RAM</translation>
+    </message>
+    <message>
+        <source>Available RAM</source>
+        <translation>Available RAM</translation>
+    </message>
+    <message>
+        <source>Cache</source>
+        <translation>Cache</translation>
+    </message>
+    <message>
+        <source>Buffers</source>
+        <translation>Buffers</translation>
+    </message>
+    <message>
+        <source>Swap used / total</source>
+        <translation>Swap used / total</translation>
+    </message>
+    <message>
+        <source>ZRAM allocated</source>
+        <translation>ZRAM allocated</translation>
+    </message>
+    <message>
+        <source>ZRAM compression ratio</source>
+        <translation>ZRAM compression ratio</translation>
+    </message>
+    <message>
+        <source>zswap</source>
+        <translation>zswap</translation>
+    </message>
+    <message>
+        <source>Enabled</source>
+        <translation>Enabled</translation>
+    </message>
+    <message>
+        <source>Inactive</source>
+        <translation>Inactive</translation>
+    </message>
+    <message>
+        <source>Memory pressure (10 s)</source>
+        <translation>Memory pressure (10 s)</translation>
+    </message>
+    <message>
+        <source>Physical device details</source>
+        <translation>Physical device details</translation>
+    </message>
+    <message>
+        <source>Storage device</source>
+        <translation>Storage device</translation>
+    </message>
+    <message>
+        <source>All physical disks</source>
+        <translation>All physical disks</translation>
+    </message>
+    <message>
+        <source>No physical disk telemetry is available.</source>
+        <translation>No physical disk telemetry is available.</translation>
+    </message>
+    <message>
+        <source>Device measurements</source>
+        <translation>Device measurements</translation>
+    </message>
+    <message>
+        <source>Device history requires a verified disk identity.</source>
+        <translation>Device history requires a verified disk identity.</translation>
+    </message>
+    <message>
+        <source>Disk activity</source>
+        <translation>Disk activity</translation>
+    </message>
+    <message>
+        <source>Read speed</source>
+        <translation>Read speed</translation>
+    </message>
+    <message>
+        <source>Write speed</source>
+        <translation>Write speed</translation>
+    </message>
+    <message>
+        <source>Read IOPS</source>
+        <translation>Read IOPS</translation>
+    </message>
+    <message>
+        <source>Write IOPS</source>
+        <translation>Write IOPS</translation>
+    </message>
+    <message>
+        <source>Read latency</source>
+        <translation>Read latency</translation>
+    </message>
+    <message>
+        <source>Write latency</source>
+        <translation>Write latency</translation>
+    </message>
+    <message>
+        <source>Network interfaces</source>
+        <translation>Network interfaces</translation>
+    </message>
+    <message>
+        <source>No network interface telemetry is available.</source>
+        <translation>No network interface telemetry is available.</translation>
+    </message>
+    <message>
+        <source>RX errors: %1 · TX errors: %2</source>
+        <translation>RX errors: %1 · TX errors: %2</translation>
+    </message>
+    <message>
+        <source> (active fan/power control target)</source>
+        <translation> (active fan/power control target)</translation>
+    </message>
+    <message>
+        <source> (monitoring only; fan/power controls remain bound to control target)</source>
+        <translation> (monitoring only; fan/power controls remain bound to control target)</translation>
+    </message>
+    <message>
+        <source>Monitoring: %1 [%2] · %3%4
+Fan &amp; power control target: %5</source>
+        <translation>Monitoring: %1 [%2] · %3%4
+Fan &amp; power control target: %5</translation>
+    </message>
+    <message>
+        <source>Shared system memory</source>
+        <translation>Shared system memory</translation>
+    </message>
+    <message>
+        <source>Dedicated GPU memory</source>
+        <translation>Dedicated GPU memory</translation>
+    </message>
+    <message>
+        <source>Vendor: %1</source>
+        <translation>Vendor: %1</translation>
+    </message>
+    <message>
+        <source>Class: %1</source>
+        <translation>Class: %1</translation>
+    </message>
+    <message>
+        <source>Driver: %1</source>
+        <translation>Driver: %1</translation>
+    </message>
+    <message>
+        <source>Kernel module: %1</source>
+        <translation>Kernel module: %1</translation>
+    </message>
+    <message>
+        <source>Power state: %1</source>
+        <translation>Power state: %1</translation>
+    </message>
+    <message>
+        <source>unknown</source>
+        <translation>unknown</translation>
+    </message>
+    <message>
+        <source>Suspended (power saving)</source>
+        <translation>Suspended (power saving)</translation>
+    </message>
+    <message>
+        <source>Shared memory (driver-reported VRAM)</source>
+        <translation>Shared memory (driver-reported VRAM)</translation>
+    </message>
+    <message>
+        <source>GT0 active: %1</source>
+        <translation>GT0 active: %1</translation>
+    </message>
+    <message>
+        <source>Utilization: %1</source>
+        <translation>Utilization: %1</translation>
+    </message>
+    <message>
+        <source>Temperature: %1</source>
+        <translation>Temperature: %1</translation>
+    </message>
+    <message>
+        <source>Graphics clock: %1</source>
+        <translation>Graphics clock: %1</translation>
+    </message>
+    <message>
+        <source>Memory clock: %1</source>
+        <translation>Memory clock: %1</translation>
+    </message>
+    <message>
+        <source>Fan: %1 / %2</source>
+        <translation>Fan: %1 / %2</translation>
+    </message>
+    <message>
+        <source>%1 (%2): %3</source>
+        <translation>%1 (%2): %3</translation>
+    </message>
+    <message>
+        <source>Temperature sensor</source>
+        <translation>Temperature sensor</translation>
+    </message>
+    <message>
+        <source>Note: %1</source>
+        <translation>Note: %1</translation>
+    </message>
+    <message>
+        <source>%1: %2</source>
+        <translation>%1: %2</translation>
+    </message>
+    <message>
+        <source>Graphics topology: %1</source>
+        <translation>Graphics topology: %1</translation>
+    </message>
+    <message>
+        <source>Hybrid (iGPU + dGPU)</source>
+        <translation>Hybrid (iGPU + dGPU)</translation>
+    </message>
+    <message>
+        <source>Session: %1</source>
+        <translation>Session: %1</translation>
+    </message>
+    <message>
+        <source>Render offload: %1</source>
+        <translation>Render offload: %1</translation>
+    </message>
+    <message>
+        <source>MUX switch: %1</source>
+        <translation>MUX switch: %1</translation>
+    </message>
+    <message>
+        <source>Compatibility: %1</source>
+        <translation>Compatibility: %1</translation>
+    </message>
+    <message>
+        <source>Operating options (read-only): %1</source>
+        <translation>Operating options (read-only): %1</translation>
+    </message>
+    <message>
+        <source>Additional metric histories</source>
+        <translation>Additional metric histories</translation>
+    </message>
+    <message>
+        <source>Processor topology and per-core usage</source>
+        <translation>Processor topology and per-core usage</translation>
+    </message>
+    <message>
+        <source>Logical processors</source>
+        <translation>Logical processors</translation>
+    </message>
+    <message>
+        <source>Waiting for data</source>
+        <translation>Waiting for data</translation>
+    </message>
 </context>
 <context>
     <name>NvidiaDetector</name>
@@ -2920,6 +3710,10 @@ Choose Accept to continue with the closed-source installation, or Reject to canc
         <source>Legacy NVIDIA cleanup completed.</source>
         <translation>Legacy NVIDIA cleanup completed.</translation>
     </message>
+    <message>
+        <source>No retryable installer operation is recorded.</source>
+        <translation>No retryable installer operation is recorded.</translation>
+    </message>
 </context>
 <context>
     <name>NvidiaUpdater</name>
@@ -3094,6 +3888,10 @@ Choose Accept to continue with the closed-source installation, or Reject to canc
         <source>Refresh</source>
         <translation>Refresh</translation>
     </message>
+    <message>
+        <source>Refreshing…</source>
+        <translation>Refreshing…</translation>
+    </message>
 </context>
 <context>
     <name>SidebarMenu</name>
@@ -3111,6 +3909,18 @@ Choose Accept to continue with the closed-source installation, or Reject to canc
         <location filename="../src/qml/components/SidebarMenu.qml" line="20" />
         <source>Monitor</source>
         <translation>Monitor</translation>
+    </message>
+    <message>
+        <source>ro-Control</source>
+        <translation>ro-Control</translation>
+    </message>
+    <message>
+        <source>Expand sidebar</source>
+        <translation>Expand sidebar</translation>
+    </message>
+    <message>
+        <source>Collapse sidebar</source>
+        <translation>Collapse sidebar</translation>
     </message>
 </context>
 <context>
@@ -3484,6 +4294,610 @@ Choose Accept to continue with the closed-source installation, or Reject to canc
         <source>Your system will restart immediately and boot directly into the UEFI / BIOS firmware setup utility.</source>
         <translation>Your system will restart immediately and boot directly into the UEFI / BIOS firmware setup utility.</translation>
     </message>
+    <message>
+        <source>Fully Integrated</source>
+        <translation>Fully Integrated</translation>
+    </message>
+    <message>
+        <source>Running</source>
+        <translation>Running</translation>
+    </message>
+    <message>
+        <source>Reachable</source>
+        <translation>Reachable</translation>
+    </message>
+    <message>
+        <source>Installed</source>
+        <translation>Installed</translation>
+    </message>
+    <message>
+        <source>Not Installed</source>
+        <translation>Not Installed</translation>
+    </message>
+    <message>
+        <source>Degraded</source>
+        <translation>Degraded</translation>
+    </message>
+    <message>
+        <source>Unknown</source>
+        <translation>Unknown</translation>
+    </message>
+    <message>
+        <source>Verified RO-Kernel</source>
+        <translation>Verified RO-Kernel</translation>
+    </message>
+    <message>
+        <source>Unverified RO-Kernel Hint</source>
+        <translation>Unverified RO-Kernel Hint</translation>
+    </message>
+    <message>
+        <source>Standard Linux Kernel</source>
+        <translation>Standard Linux Kernel</translation>
+    </message>
+    <message>
+        <source>Graphics driver matching</source>
+        <translation>Graphics driver matching</translation>
+    </message>
+    <message>
+        <source>Kernel modules</source>
+        <translation>Kernel modules</translation>
+    </message>
+    <message>
+        <source>Platform compatibility</source>
+        <translation>Platform compatibility</translation>
+    </message>
+    <message>
+        <source>Telemetry support</source>
+        <translation>Telemetry support</translation>
+    </message>
+    <message>
+        <source>Hardware control support</source>
+        <translation>Hardware control support</translation>
+    </message>
+    <message>
+        <source>Hybrid graphics</source>
+        <translation>Hybrid graphics</translation>
+    </message>
+    <message>
+        <source>Kernel development files</source>
+        <translation>Kernel development files</translation>
+    </message>
+    <message>
+        <source>Kernel update readiness</source>
+        <translation>Kernel update readiness</translation>
+    </message>
+    <message>
+        <source>OEM platform drivers</source>
+        <translation>OEM platform drivers</translation>
+    </message>
+    <message>
+        <source>External kernel modules</source>
+        <translation>External kernel modules</translation>
+    </message>
+    <message>
+        <source>Secure Boot</source>
+        <translation>Secure Boot</translation>
+    </message>
+    <message>
+        <source>Kernel module signing</source>
+        <translation>Kernel module signing</translation>
+    </message>
+    <message>
+        <source>Firmware components</source>
+        <translation>Firmware components</translation>
+    </message>
+    <message>
+        <source>Hardware check</source>
+        <translation>Hardware check</translation>
+    </message>
+    <message>
+        <source>Supported</source>
+        <translation>Supported</translation>
+    </message>
+    <message>
+        <source>Limited</source>
+        <translation>Limited</translation>
+    </message>
+    <message>
+        <source>Unavailable</source>
+        <translation>Unavailable</translation>
+    </message>
+    <message>
+        <source>Unsupported</source>
+        <translation>Unsupported</translation>
+    </message>
+    <message>
+        <source>Integrated</source>
+        <translation>Integrated</translation>
+    </message>
+    <message>
+        <source>Discrete</source>
+        <translation>Discrete</translation>
+    </message>
+    <message>
+        <source>Virtual</source>
+        <translation>Virtual</translation>
+    </message>
+    <message>
+        <source>Enforcing</source>
+        <translation>Enforcing</translation>
+    </message>
+    <message>
+        <source>Permissive</source>
+        <translation>Permissive</translation>
+    </message>
+    <message>
+        <source>SELinux</source>
+        <translation>SELinux</translation>
+    </message>
+    <message>
+        <source>Desktop Controls</source>
+        <translation>Desktop Controls</translation>
+    </message>
+    <message>
+        <source>Sound</source>
+        <translation>Sound</translation>
+    </message>
+    <message>
+        <source>No audio outputs found.</source>
+        <translation>No audio outputs found.</translation>
+    </message>
+    <message>
+        <source>Default audio output</source>
+        <translation>Default audio output</translation>
+    </message>
+    <message>
+        <source>Volume</source>
+        <translation>Volume</translation>
+    </message>
+    <message>
+        <source>Output volume</source>
+        <translation>Output volume</translation>
+    </message>
+    <message>
+        <source>%1%</source>
+        <translation>%1%</translation>
+    </message>
+    <message>
+        <source>Apply</source>
+        <translation>Apply</translation>
+    </message>
+    <message>
+        <source>Unmute</source>
+        <translation>Unmute</translation>
+    </message>
+    <message>
+        <source>Mute</source>
+        <translation>Mute</translation>
+    </message>
+    <message>
+        <source>Display Brightness</source>
+        <translation>Display Brightness</translation>
+    </message>
+    <message>
+        <source>No hardware backlight found.</source>
+        <translation>No hardware backlight found.</translation>
+    </message>
+    <message>
+        <source>Brightness for %1</source>
+        <translation>Brightness for %1</translation>
+    </message>
+    <message>
+        <source>Update Transaction Preview</source>
+        <translation>Update Transaction Preview</translation>
+    </message>
+    <message>
+        <source>Resolving the transaction with DNF5…</source>
+        <translation>Resolving the transaction with DNF5…</translation>
+    </message>
+    <message>
+        <source>The preview declines the DNF5 confirmation. No packages are applied.</source>
+        <translation>The preview declines the DNF5 confirmation. No packages are applied.</translation>
+    </message>
+    <message>
+        <source>System Updates</source>
+        <translation>System Updates</translation>
+    </message>
+    <message>
+        <source>Refreshing package repository metadata…</source>
+        <translation>Refreshing package repository metadata…</translation>
+    </message>
+    <message>
+        <source>Reading the local DNF5 cache…</source>
+        <translation>Reading the local DNF5 cache…</translation>
+    </message>
+    <message>
+        <source>Update candidates from refreshed repositories: %1</source>
+        <translation>Update candidates from refreshed repositories: %1</translation>
+    </message>
+    <message>
+        <source>Update candidates in the local cache: %1</source>
+        <translation>Update candidates in the local cache: %1</translation>
+    </message>
+    <message>
+        <source>Results may be incomplete (%1 candidates).</source>
+        <translation>Results may be incomplete (%1 candidates).</translation>
+    </message>
+    <message>
+        <source>DNF5 is unavailable.</source>
+        <translation>DNF5 is unavailable.</translation>
+    </message>
+    <message>
+        <source>The package cache returned an unreadable result.</source>
+        <translation>The package cache returned an unreadable result.</translation>
+    </message>
+    <message>
+        <source>Could not refresh package repositories.</source>
+        <translation>Could not refresh package repositories.</translation>
+    </message>
+    <message>
+        <source>The local package cache is unavailable.</source>
+        <translation>The local package cache is unavailable.</translation>
+    </message>
+    <message>
+        <source>Read Cache</source>
+        <translation>Read Cache</translation>
+    </message>
+    <message>
+        <source>Refresh Repositories</source>
+        <translation>Refresh Repositories</translation>
+    </message>
+    <message>
+        <source>Preview Transaction</source>
+        <translation>Preview Transaction</translation>
+    </message>
+    <message>
+        <source>Power</source>
+        <translation>Power</translation>
+    </message>
+    <message>
+        <source>RO-ASD Ecosystem</source>
+        <translation>RO-ASD Ecosystem</translation>
+    </message>
+    <message>
+        <source>Hardware</source>
+        <translation>Hardware</translation>
+    </message>
+    <message>
+        <source>System power profile</source>
+        <translation>System power profile</translation>
+    </message>
+    <message>
+        <source>Power information is unavailable.</source>
+        <translation>Power information is unavailable.</translation>
+    </message>
+    <message>
+        <source>Power source</source>
+        <translation>Power source</translation>
+    </message>
+    <message>
+        <source>Active profile</source>
+        <translation>Active profile</translation>
+    </message>
+    <message>
+        <source>The current provider exposes no selectable system profiles.</source>
+        <translation>The current provider exposes no selectable system profiles.</translation>
+    </message>
+    <message>
+        <source>Performance is limited: %1</source>
+        <translation>Performance is limited: %1</translation>
+    </message>
+    <message>
+        <source>Available power measurements</source>
+        <translation>Available power measurements</translation>
+    </message>
+    <message>
+        <source>CPU package power</source>
+        <translation>CPU package power</translation>
+    </message>
+    <message>
+        <source>%1 W</source>
+        <translation>%1 W</translation>
+    </message>
+    <message>
+        <source>GPU power draw</source>
+        <translation>GPU power draw</translation>
+    </message>
+    <message>
+        <source>Battery monitoring</source>
+        <translation>Battery monitoring</translation>
+    </message>
+    <message>
+        <source>Reading battery information…</source>
+        <translation>Reading battery information…</translation>
+    </message>
+    <message>
+        <source>Battery information is unavailable.</source>
+        <translation>Battery information is unavailable.</translation>
+    </message>
+    <message>
+        <source>No battery detected.</source>
+        <translation>No battery detected.</translation>
+    </message>
+    <message>
+        <source>Charge</source>
+        <translation>Charge</translation>
+    </message>
+    <message>
+        <source>Charging</source>
+        <translation>Charging</translation>
+    </message>
+    <message>
+        <source>Discharging</source>
+        <translation>Discharging</translation>
+    </message>
+    <message>
+        <source>Full</source>
+        <translation>Full</translation>
+    </message>
+    <message>
+        <source>Not charging</source>
+        <translation>Not charging</translation>
+    </message>
+    <message>
+        <source>Battery state</source>
+        <translation>Battery state</translation>
+    </message>
+    <message>
+        <source>Full charge capacity</source>
+        <translation>Full charge capacity</translation>
+    </message>
+    <message>
+        <source>%1 Wh</source>
+        <translation>%1 Wh</translation>
+    </message>
+    <message>
+        <source>Capacity health</source>
+        <translation>Capacity health</translation>
+    </message>
+    <message>
+        <source>Cycles</source>
+        <translation>Cycles</translation>
+    </message>
+    <message>
+        <source>Charge power</source>
+        <translation>Charge power</translation>
+    </message>
+    <message>
+        <source>Discharge power</source>
+        <translation>Discharge power</translation>
+    </message>
+    <message>
+        <source>Battery power</source>
+        <translation>Battery power</translation>
+    </message>
+    <message>
+        <source>Estimated time to full</source>
+        <translation>Estimated time to full</translation>
+    </message>
+    <message>
+        <source>Estimated time remaining</source>
+        <translation>Estimated time remaining</translation>
+    </message>
+    <message>
+        <source>%1 h %2 min</source>
+        <translation>%1 h %2 min</translation>
+    </message>
+    <message>
+        <source>Open OEM battery controls</source>
+        <translation>Open OEM battery controls</translation>
+    </message>
+    <message>
+        <source>Hardware temperature sensors</source>
+        <translation>Hardware temperature sensors</translation>
+    </message>
+    <message>
+        <source>Hardware and Power</source>
+        <translation>Hardware and Power</translation>
+    </message>
+    <message>
+        <source>Updates</source>
+        <translation>Updates</translation>
+    </message>
+    <message>
+        <source>System Information</source>
+        <translation>System Information</translation>
+    </message>
+    <message>
+        <source>Device and power</source>
+        <translation>Device and power</translation>
+    </message>
+    <message>
+        <source>Platform security</source>
+        <translation>Platform security</translation>
+    </message>
+    <message>
+        <source>CPU</source>
+        <translation>CPU</translation>
+    </message>
+    <message>
+        <source>Processor</source>
+        <translation>Processor</translation>
+    </message>
+    <message>
+        <source>Memory</source>
+        <translation>Memory</translation>
+    </message>
+    <message>
+        <source>Installed RAM</source>
+        <translation>Installed RAM</translation>
+    </message>
+    <message>
+        <source>%1 GiB</source>
+        <translation>%1 GiB</translation>
+    </message>
+    <message>
+        <source>Motherboard and Firmware</source>
+        <translation>Motherboard and Firmware</translation>
+    </message>
+    <message>
+        <source>GPU Devices and Hardware Compatibility</source>
+        <translation>GPU Devices and Hardware Compatibility</translation>
+    </message>
+    <message>
+        <source>Topology: %1  •  Session: %2  •  Render offload: %3  •  MUX switch: %4</source>
+        <translation>Topology: %1  •  Session: %2  •  Render offload: %3  •  MUX switch: %4</translation>
+    </message>
+    <message>
+        <source>Hybrid (iGPU + dGPU)</source>
+        <translation>Hybrid (iGPU + dGPU)</translation>
+    </message>
+    <message>
+        <source>unknown</source>
+        <translation>unknown</translation>
+    </message>
+    <message>
+        <source>%1 [%2]%3</source>
+        <translation>%1 [%2]%3</translation>
+    </message>
+    <message>
+        <source>GPU</source>
+        <translation>GPU</translation>
+    </message>
+    <message>
+        <source> • Control Target</source>
+        <translation> • Control Target</translation>
+    </message>
+    <message>
+        <source>Kernel driver</source>
+        <translation>Kernel driver</translation>
+    </message>
+    <message>
+        <source>Technical evidence</source>
+        <translation>Technical evidence</translation>
+    </message>
+    <message>
+        <source>ID: %1  •  Vendor: %2  •  Driver: %3  •  Provider: %4  •  Power: %5</source>
+        <translation>ID: %1  •  Vendor: %2  •  Driver: %3  •  Provider: %4  •  Power: %5</translation>
+    </message>
+    <message>
+        <source>None</source>
+        <translation>None</translation>
+    </message>
+    <message>
+        <source>Reboot required: %1</source>
+        <translation>Reboot required: %1</translation>
+    </message>
+    <message>
+        <source>Kernel or driver changes require a restart.</source>
+        <translation>Kernel or driver changes require a restart.</translation>
+    </message>
+    <message>
+        <source>Secure Boot: %1  •  kernel-devel: %2  •  Firmware dir: %3  •  Module signing: %4 signed / %5 unsigned / %6 unverified</source>
+        <translation>Secure Boot: %1  •  kernel-devel: %2  •  Firmware dir: %3  •  Module signing: %4 signed / %5 unsigned / %6 unverified</translation>
+    </message>
+    <message>
+        <source>present</source>
+        <translation>present</translation>
+    </message>
+    <message>
+        <source>missing</source>
+        <translation>missing</translation>
+    </message>
+    <message>
+        <source>unverified</source>
+        <translation>unverified</translation>
+    </message>
+    <message>
+        <source>Uncertainties: %1</source>
+        <translation>Uncertainties: %1</translation>
+    </message>
+    <message>
+        <source>Ecosystem information is unavailable.</source>
+        <translation>Ecosystem information is unavailable.</translation>
+    </message>
+    <message>
+        <source>RO-ASD Ecosystem &amp; Kernel Compatibility</source>
+        <translation>RO-ASD Ecosystem &amp; Kernel Compatibility</translation>
+    </message>
+    <message>
+        <source>Checking...</source>
+        <translation>Checking...</translation>
+    </message>
+    <message>
+        <source>Running kernel</source>
+        <translation>Running kernel</translation>
+    </message>
+    <message>
+        <source>Unverified</source>
+        <translation>Unverified</translation>
+    </message>
+    <message>
+        <source>Present</source>
+        <translation>Present</translation>
+    </message>
+    <message>
+        <source>Missing</source>
+        <translation>Missing</translation>
+    </message>
+    <message>
+        <source>Reboot Required: %1</source>
+        <translation>Reboot Required: %1</translation>
+    </message>
+    <message>
+        <source>A newer kernel is installed.</source>
+        <translation>A newer kernel is installed.</translation>
+    </message>
+    <message>
+        <source>Ro-Store: %1 • RO-Repo Channels: %2 • Last Verified: %3</source>
+        <translation>Ro-Store: %1 • RO-Repo Channels: %2 • Last Verified: %3</translation>
+    </message>
+    <message>
+        <source>Never</source>
+        <translation>Never</translation>
+    </message>
+    <message>
+        <source>Ecosystem Components</source>
+        <translation>Ecosystem Components</translation>
+    </message>
+    <message>
+        <source>GUI running</source>
+        <translation>GUI running</translation>
+    </message>
+    <message>
+        <source>IPC verified</source>
+        <translation>IPC verified</translation>
+    </message>
+    <message>
+        <source>Local IPC v%1 · Capabilities: %2</source>
+        <translation>Local IPC v%1 · Capabilities: %2</translation>
+    </message>
+    <message>
+        <source>None negotiated</source>
+        <translation>None negotiated</translation>
+    </message>
+    <message>
+        <source>Open Local AI to check the Sentinel connection and negotiated capabilities.</source>
+        <translation>Open Local AI to check the Sentinel connection and negotiated capabilities.</translation>
+    </message>
+    <message>
+        <source>ro-Control system daemon</source>
+        <translation>ro-Control system daemon</translation>
+    </message>
+    <message>
+        <source>Connected</source>
+        <translation>Connected</translation>
+    </message>
+    <message>
+        <source>systemd service connection</source>
+        <translation>systemd service connection</translation>
+    </message>
+    <message>
+        <source>Open Local AI</source>
+        <translation>Open Local AI</translation>
+    </message>
+    <message>
+        <source>Package channels</source>
+        <translation>Package channels</translation>
+    </message>
+    <message>
+        <source>System Requirements &amp; Guidance</source>
+        <translation>System Requirements &amp; Guidance</translation>
+    </message>
+    <message>
+        <source>Open in Ro-Store</source>
+        <translation>Open in Ro-Store</translation>
+    </message>
 </context>
 <context>
     <name>T</name>
@@ -3501,6 +4915,14 @@ Choose Accept to continue with the closed-source installation, or Reject to canc
         <location filename="../src/backend/asyncrunner.h" line="72" />
         <source>Command finished (attempt %1, exit %2, %3 ms): %4</source>
         <translation>Command finished (attempt %1, exit %2, %3 ms): %4</translation>
+    </message>
+    <message>
+        <source>Starting privileged transaction batch (attempt %1). The action progress and package manager output will appear below.</source>
+        <translation>Starting privileged transaction batch (attempt %1). The action progress and package manager output will appear below.</translation>
+    </message>
+    <message>
+        <source>Starting privileged action (attempt %1): %2</source>
+        <translation>Starting privileged action (attempt %1): %2</translation>
     </message>
 </context>
 <context>
@@ -3526,6 +4948,300 @@ Choose Accept to continue with the closed-source installation, or Reject to canc
     <message>
         <source>Stale</source>
         <translation>Stale</translation>
+    </message>
+    <message>
+        <source>B</source>
+        <translation>B</translation>
+    </message>
+    <message>
+        <source>KiB</source>
+        <translation>KiB</translation>
+    </message>
+    <message>
+        <source>MiB</source>
+        <translation>MiB</translation>
+    </message>
+    <message>
+        <source>GiB</source>
+        <translation>GiB</translation>
+    </message>
+    <message>
+        <source>TiB</source>
+        <translation>TiB</translation>
+    </message>
+    <message>
+        <source>%1 %2</source>
+        <translation>%1 %2</translation>
+    </message>
+    <message>
+        <source>%1%</source>
+        <translation>%1%</translation>
+    </message>
+    <message>
+        <source>%1 °C</source>
+        <translation>%1 °C</translation>
+    </message>
+    <message>
+        <source>Battery %1</source>
+        <translation>Battery %1</translation>
+    </message>
+    <message>
+        <source>Processor utilization</source>
+        <translation>Processor utilization</translation>
+    </message>
+    <message>
+        <source>%1/s</source>
+        <translation>%1/s</translation>
+    </message>
+    <message>
+        <source>Critical thermal alert</source>
+        <translation>Critical thermal alert</translation>
+    </message>
+    <message>
+        <source>Thermal warning</source>
+        <translation>Thermal warning</translation>
+    </message>
+    <message>
+        <source>Fan safety override active</source>
+        <translation>Fan safety override active</translation>
+    </message>
+    <message>
+        <source>No active thermal alerts</source>
+        <translation>No active thermal alerts</translation>
+    </message>
+    <message>
+        <source>Thermal status could not be verified</source>
+        <translation>Thermal status could not be verified</translation>
+    </message>
+    <message>
+        <source>%1 failed out of %2 services</source>
+        <translation>%1 failed out of %2 services</translation>
+    </message>
+    <message>
+        <source>Safety override active</source>
+        <translation>Safety override active</translation>
+    </message>
+    <message>
+        <source>Fan telemetry unavailable</source>
+        <translation>Fan telemetry unavailable</translation>
+    </message>
+    <message>
+        <source>IPC connection verified</source>
+        <translation>IPC connection verified</translation>
+    </message>
+    <message>
+        <source>Service detected · IPC unverified</source>
+        <translation>Service detected · IPC unverified</translation>
+    </message>
+    <message>
+        <source>Installed · IPC unverified</source>
+        <translation>Installed · IPC unverified</translation>
+    </message>
+    <message>
+        <source>Package handoff verified</source>
+        <translation>Package handoff verified</translation>
+    </message>
+    <message>
+        <source>Running RO-Kernel verified</source>
+        <translation>Running RO-Kernel verified</translation>
+    </message>
+    <message>
+        <source>Standard kernel running</source>
+        <translation>Standard kernel running</translation>
+    </message>
+    <message>
+        <source>Local channels configured</source>
+        <translation>Local channels configured</translation>
+    </message>
+    <message>
+        <source>Channel configuration needs attention</source>
+        <translation>Channel configuration needs attention</translation>
+    </message>
+    <message>
+        <source>System Overview</source>
+        <translation>System Overview</translation>
+    </message>
+    <message>
+        <source>Live resources, system health and device status</source>
+        <translation>Live resources, system health and device status</translation>
+    </message>
+    <message>
+        <source>Control service connected</source>
+        <translation>Control service connected</translation>
+    </message>
+    <message>
+        <source>Control service unavailable</source>
+        <translation>Control service unavailable</translation>
+    </message>
+    <message>
+        <source>%1. Open Live Telemetry for details.</source>
+        <translation>%1. Open Live Telemetry for details.</translation>
+    </message>
+    <message>
+        <source>CPU</source>
+        <translation>CPU</translation>
+    </message>
+    <message>
+        <source>GPU</source>
+        <translation>GPU</translation>
+    </message>
+    <message>
+        <source>%1 MHz</source>
+        <translation>%1 MHz</translation>
+    </message>
+    <message>
+        <source>Memory</source>
+        <translation>Memory</translation>
+    </message>
+    <message>
+        <source>%1 of %2 used</source>
+        <translation>%1 of %2 used</translation>
+    </message>
+    <message>
+        <source>Storage</source>
+        <translation>Storage</translation>
+    </message>
+    <message>
+        <source>%1 of %2 used · %3</source>
+        <translation>%1 of %2 used · %3</translation>
+    </message>
+    <message>
+        <source>Filesystem capacity unavailable</source>
+        <translation>Filesystem capacity unavailable</translation>
+    </message>
+    <message>
+        <source>Physical disk activity</source>
+        <translation>Physical disk activity</translation>
+    </message>
+    <message>
+        <source>Resource Activity</source>
+        <translation>Resource Activity</translation>
+    </message>
+    <message>
+        <source>Inspect resource history</source>
+        <translation>Inspect resource history</translation>
+    </message>
+    <message>
+        <source>System Health</source>
+        <translation>System Health</translation>
+    </message>
+    <message>
+        <source>CPU temperature</source>
+        <translation>CPU temperature</translation>
+    </message>
+    <message>
+        <source>GPU temperature</source>
+        <translation>GPU temperature</translation>
+    </message>
+    <message>
+        <source>Power profile</source>
+        <translation>Power profile</translation>
+    </message>
+    <message>
+        <source>Fans</source>
+        <translation>Fans</translation>
+    </message>
+    <message>
+        <source>System services</source>
+        <translation>System services</translation>
+    </message>
+    <message>
+        <source>Inspect failed services</source>
+        <translation>Inspect failed services</translation>
+    </message>
+    <message>
+        <source>Open services</source>
+        <translation>Open services</translation>
+    </message>
+    <message>
+        <source>Power details</source>
+        <translation>Power details</translation>
+    </message>
+    <message>
+        <source>RO-ASD Ecosystem</source>
+        <translation>RO-ASD Ecosystem</translation>
+    </message>
+    <message>
+        <source>Restart required</source>
+        <translation>Restart required</translation>
+    </message>
+    <message>
+        <source>Ecosystem details</source>
+        <translation>Ecosystem details</translation>
+    </message>
+    <message>
+        <source>Network Activity</source>
+        <translation>Network Activity</translation>
+    </message>
+    <message>
+        <source>Download</source>
+        <translation>Download</translation>
+    </message>
+    <message>
+        <source>Upload</source>
+        <translation>Upload</translation>
+    </message>
+    <message>
+        <source>No network interfaces to measure</source>
+        <translation>No network interfaces to measure</translation>
+    </message>
+    <message>
+        <source>Network throughput</source>
+        <translation>Network throughput</translation>
+    </message>
+    <message>
+        <source>MiB/s</source>
+        <translation>MiB/s</translation>
+    </message>
+    <message>
+        <source>Receive (RX)</source>
+        <translation>Receive (RX)</translation>
+    </message>
+    <message>
+        <source>Transmit (TX)</source>
+        <translation>Transmit (TX)</translation>
+    </message>
+    <message>
+        <source>Network details</source>
+        <translation>Network details</translation>
+    </message>
+    <message>
+        <source>Quick Access</source>
+        <translation>Quick Access</translation>
+    </message>
+    <message>
+        <source>Processes</source>
+        <translation>Processes</translation>
+    </message>
+    <message>
+        <source>All services</source>
+        <translation>All services</translation>
+    </message>
+    <message>
+        <source>System Logs</source>
+        <translation>System Logs</translation>
+    </message>
+    <message>
+        <source>Driver updates available</source>
+        <translation>Driver updates available</translation>
+    </message>
+    <message>
+        <source>System Information</source>
+        <translation>System Information</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n detected fan(s)</source>
+        <translation>
+            <numerusform>%n detected fan</numerusform>
+            <numerusform>%n detected fans</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n measured interface(s)</source>
+        <translation>
+            <numerusform>%n measured interface</numerusform>
+            <numerusform>%n measured interfaces</numerusform>
+        </translation>
     </message>
 </context>
 <context>
@@ -3674,6 +5390,414 @@ Choose Accept to continue with the closed-source installation, or Reject to canc
         <source>Change priority</source>
         <translation>Change priority</translation>
     </message>
+    <message>
+        <source>Storage Devices</source>
+        <translation>Storage Devices</translation>
+    </message>
+    <message>
+        <source>Network Profiles</source>
+        <translation>Network Profiles</translation>
+    </message>
+    <message>
+        <source>Confirm %1</source>
+        <translation>Confirm %1</translation>
+    </message>
+    <message>
+        <source>Disconnect</source>
+        <translation>Disconnect</translation>
+    </message>
+    <message>
+        <source>Disconnect %1? Active connections may be interrupted.</source>
+        <translation>Disconnect %1? Active connections may be interrupted.</translation>
+    </message>
+    <message>
+        <source>%1 %2?</source>
+        <translation>%1 %2?</translation>
+    </message>
+    <message>
+        <source>Refresh</source>
+        <translation>Refresh</translation>
+    </message>
+    <message>
+        <source>Scan Wi-Fi</source>
+        <translation>Scan Wi-Fi</translation>
+    </message>
+    <message>
+        <source>No block devices found.</source>
+        <translation>No block devices found.</translation>
+    </message>
+    <message>
+        <source>No saved profiles found.</source>
+        <translation>No saved profiles found.</translation>
+    </message>
+    <message>
+        <source>Read-only</source>
+        <translation>Read-only</translation>
+    </message>
+    <message>
+        <source>Disconnected</source>
+        <translation>Disconnected</translation>
+    </message>
+    <message>
+        <source>SMART</source>
+        <translation>SMART</translation>
+    </message>
+    <message>
+        <source>Safely Remove</source>
+        <translation>Safely Remove</translation>
+    </message>
+    <message>
+        <source>Unmount</source>
+        <translation>Unmount</translation>
+    </message>
+    <message>
+        <source>Mount</source>
+        <translation>Mount</translation>
+    </message>
+    <message>
+        <source>Connect</source>
+        <translation>Connect</translation>
+    </message>
+    <message>
+        <source>Nearby Wi-Fi networks</source>
+        <translation>Nearby Wi-Fi networks</translation>
+    </message>
+    <message>
+        <source>Open</source>
+        <translation>Open</translation>
+    </message>
+    <message>
+        <source>Connect to open Wi-Fi</source>
+        <translation>Connect to open Wi-Fi</translation>
+    </message>
+    <message>
+        <source>Sort by this column</source>
+        <translation>Sort by this column</translation>
+    </message>
+    <message>
+        <source>Sorted descending</source>
+        <translation>Sorted descending</translation>
+    </message>
+    <message>
+        <source>Sorted ascending</source>
+        <translation>Sorted ascending</translation>
+    </message>
+    <message>
+        <source>Waiting for the first process scan…</source>
+        <translation>Waiting for the first process scan…</translation>
+    </message>
+    <message>
+        <source>Permission required</source>
+        <translation>Permission required</translation>
+    </message>
+    <message>
+        <source>Process telemetry unavailable</source>
+        <translation>Process telemetry unavailable</translation>
+    </message>
+    <message>
+        <source>Showing %1–%2 of %3 matches · %4 scanned · %5 per page</source>
+        <translation>Showing %1–%2 of %3 matches · %4 scanned · %5 per page</translation>
+    </message>
+    <message>
+        <source>process</source>
+        <translation>process</translation>
+    </message>
+    <message>
+        <source>SIGTERM sent to PID %1 (%2).</source>
+        <translation>SIGTERM sent to PID %1 (%2).</translation>
+    </message>
+    <message>
+        <source>Failed to terminate PID %1 (%2).</source>
+        <translation>Failed to terminate PID %1 (%2).</translation>
+    </message>
+    <message>
+        <source>Failed to change priority of PID %1.</source>
+        <translation>Failed to change priority of PID %1.</translation>
+    </message>
+    <message>
+        <source>System Monitor</source>
+        <translation>System Monitor</translation>
+    </message>
+    <message>
+        <source>Processes</source>
+        <translation>Processes</translation>
+    </message>
+    <message>
+        <source>Storage</source>
+        <translation>Storage</translation>
+    </message>
+    <message>
+        <source>Network</source>
+        <translation>Network</translation>
+    </message>
+    <message>
+        <source>Search all processes by name or PID. Click a process to inspect its details and systemd service.</source>
+        <translation>Search all processes by name or PID. Click a process to inspect its details and systemd service.</translation>
+    </message>
+    <message>
+        <source>Search by process name or PID...</source>
+        <translation>Search by process name or PID...</translation>
+    </message>
+    <message>
+        <source>Clear</source>
+        <translation>Clear</translation>
+    </message>
+    <message>
+        <source>Previous page</source>
+        <translation>Previous page</translation>
+    </message>
+    <message>
+        <source>Next page</source>
+        <translation>Next page</translation>
+    </message>
+    <message>
+        <source>PID</source>
+        <translation>PID</translation>
+    </message>
+    <message>
+        <source>Process</source>
+        <translation>Process</translation>
+    </message>
+    <message>
+        <source>Memory</source>
+        <translation>Memory</translation>
+    </message>
+    <message>
+        <source>User</source>
+        <translation>User</translation>
+    </message>
+    <message>
+        <source>State</source>
+        <translation>State</translation>
+    </message>
+    <message>
+        <source>%1, PID %2, %3, user %4, CPU %5, memory %6</source>
+        <translation>%1, PID %2, %3, user %4, CPU %5, memory %6</translation>
+    </message>
+    <message>
+        <source>unknown</source>
+        <translation>unknown</translation>
+    </message>
+    <message>
+        <source>No processes match the current search filter.</source>
+        <translation>No processes match the current search filter.</translation>
+    </message>
+    <message>
+        <source>The completed scan returned no process records.</source>
+        <translation>The completed scan returned no process records.</translation>
+    </message>
+    <message>
+        <source>Permission denied while reading the process filesystem.</source>
+        <translation>Permission denied while reading the process filesystem.</translation>
+    </message>
+    <message>
+        <source>Process telemetry is not available. The /proc filesystem is not mounted or readable.</source>
+        <translation>Process telemetry is not available. The /proc filesystem is not mounted or readable.</translation>
+    </message>
+    <message>
+        <source>Selected Process: %1 (PID %2)</source>
+        <translation>Selected Process: %1 (PID %2)</translation>
+    </message>
+    <message>
+        <source>Selected Process</source>
+        <translation>Selected Process</translation>
+    </message>
+    <message>
+        <source>User: %1</source>
+        <translation>User: %1</translation>
+    </message>
+    <message>
+        <source>Memory: %1</source>
+        <translation>Memory: %1</translation>
+    </message>
+    <message>
+        <source>Nice: %1</source>
+        <translation>Nice: %1</translation>
+    </message>
+    <message>
+        <source>Systemd Service:</source>
+        <translation>Systemd Service:</translation>
+    </message>
+    <message>
+        <source>System</source>
+        <translation>System</translation>
+    </message>
+    <message>
+        <source>Checking systemd unit...</source>
+        <translation>Checking systemd unit...</translation>
+    </message>
+    <message>
+        <source>No related systemd service found.</source>
+        <translation>No related systemd service found.</translation>
+    </message>
+    <message>
+        <source>Retry</source>
+        <translation>Retry</translation>
+    </message>
+    <message>
+        <source>Open related service</source>
+        <translation>Open related service</translation>
+    </message>
+    <message>
+        <source>Open service logs</source>
+        <translation>Open service logs</translation>
+    </message>
+    <message>
+        <source>Terminate (SIGTERM)</source>
+        <translation>Terminate (SIGTERM)</translation>
+    </message>
+    <message>
+        <source>Lower priority (+1 nice)</source>
+        <translation>Lower priority (+1 nice)</translation>
+    </message>
+    <message>
+        <source>Raise priority (-1 nice)</source>
+        <translation>Raise priority (-1 nice)</translation>
+    </message>
+    <message>
+        <source>Clear selection</source>
+        <translation>Clear selection</translation>
+    </message>
+    <message>
+        <source>Block device I/O counters and filesystem usage</source>
+        <translation>Block device I/O counters and filesystem usage</translation>
+    </message>
+    <message>
+        <source>Manage Storage</source>
+        <translation>Manage Storage</translation>
+    </message>
+    <message>
+        <source>%1 physical · %2 logical or virtual</source>
+        <translation>%1 physical · %2 logical or virtual</translation>
+    </message>
+    <message>
+        <source>%1 %2 °C</source>
+        <translation>%1 %2 °C</translation>
+    </message>
+    <message>
+        <source>Block device details</source>
+        <translation>Block device details</translation>
+    </message>
+    <message>
+        <source>Capacity unavailable</source>
+        <translation>Capacity unavailable</translation>
+    </message>
+    <message>
+        <source>Filesystem capacity</source>
+        <translation>Filesystem capacity</translation>
+    </message>
+    <message>
+        <source>Read/write</source>
+        <translation>Read/write</translation>
+    </message>
+    <message>
+        <source>Parent device: %1</source>
+        <translation>Parent device: %1</translation>
+    </message>
+    <message>
+        <source>Encrypted: %1</source>
+        <translation>Encrypted: %1</translation>
+    </message>
+    <message>
+        <source>Available: %1</source>
+        <translation>Available: %1</translation>
+    </message>
+    <message>
+        <source>Read: %1/s   Write: %2/s</source>
+        <translation>Read: %1/s   Write: %2/s</translation>
+    </message>
+    <message>
+        <source>I/O rates unavailable</source>
+        <translation>I/O rates unavailable</translation>
+    </message>
+    <message>
+        <source>Read/write IOPS %1 / %2</source>
+        <translation>Read/write IOPS %1 / %2</translation>
+    </message>
+    <message>
+        <source>No block devices to display.</source>
+        <translation>No block devices to display.</translation>
+    </message>
+    <message>
+        <source>Network Interfaces</source>
+        <translation>Network Interfaces</translation>
+    </message>
+    <message>
+        <source>Per-interface receive/transmit throughput and error counters</source>
+        <translation>Per-interface receive/transmit throughput and error counters</translation>
+    </message>
+    <message>
+        <source>Show network addresses</source>
+        <translation>Show network addresses</translation>
+    </message>
+    <message>
+        <source>Manage Network</source>
+        <translation>Manage Network</translation>
+    </message>
+    <message>
+        <source>Receive %1/s · Transmit %2/s</source>
+        <translation>Receive %1/s · Transmit %2/s</translation>
+    </message>
+    <message>
+        <source>Rates unavailable</source>
+        <translation>Rates unavailable</translation>
+    </message>
+    <message>
+        <source>err rx/tx</source>
+        <translation>err rx/tx</translation>
+    </message>
+    <message>
+        <source>drop</source>
+        <translation>drop</translation>
+    </message>
+    <message>
+        <source>Up</source>
+        <translation>Up</translation>
+    </message>
+    <message>
+        <source>Down</source>
+        <translation>Down</translation>
+    </message>
+    <message>
+        <source>No carrier</source>
+        <translation>No carrier</translation>
+    </message>
+    <message>
+        <source>Link state unavailable</source>
+        <translation>Link state unavailable</translation>
+    </message>
+    <message>
+        <source>Loopback</source>
+        <translation>Loopback</translation>
+    </message>
+    <message>
+        <source>Tunnel</source>
+        <translation>Tunnel</translation>
+    </message>
+    <message>
+        <source>Wi-Fi</source>
+        <translation>Wi-Fi</translation>
+    </message>
+    <message>
+        <source>%1 Mb/s</source>
+        <translation>%1 Mb/s</translation>
+    </message>
+    <message>
+        <source>Received %1 • Sent %2</source>
+        <translation>Received %1 • Sent %2</translation>
+    </message>
+    <message>
+        <source>MTU: %1</source>
+        <translation>MTU: %1</translation>
+    </message>
+    <message>
+        <source>No network interfaces to display.</source>
+        <translation>No network interfaces to display.</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Cancel</translation>
+    </message>
 </context>
 <context>
     <name>TelemetryHistory</name>
@@ -3787,6 +5911,2420 @@ Choose Accept to continue with the closed-source installation, or Reject to canc
     <message>
         <source>Unavailable</source>
         <translation>Unavailable</translation>
+    </message>
+</context>
+<context>
+    <name>AiRuntimePage</name>
+    <message>
+        <source>Verified Ready</source>
+        <translation>Verified Ready</translation>
+    </message>
+    <message>
+        <source>Available (Unverified)</source>
+        <translation>Available (Unverified)</translation>
+    </message>
+    <message>
+        <source>Installed Only</source>
+        <translation>Installed Only</translation>
+    </message>
+    <message>
+        <source>Dependencies Missing</source>
+        <translation>Dependencies Missing</translation>
+    </message>
+    <message>
+        <source>Permission Required</source>
+        <translation>Permission Required</translation>
+    </message>
+    <message>
+        <source>Hardware Unsupported</source>
+        <translation>Hardware Unsupported</translation>
+    </message>
+    <message>
+        <source>Compatibility Unknown</source>
+        <translation>Compatibility Unknown</translation>
+    </message>
+    <message>
+        <source>Probe Error</source>
+        <translation>Probe Error</translation>
+    </message>
+    <message>
+        <source>Not Detected</source>
+        <translation>Not Detected</translation>
+    </message>
+    <message>
+        <source>Sentinel: via local engine</source>
+        <translation>Sentinel: via local engine</translation>
+    </message>
+    <message>
+        <source>Sentinel: CPU fallback</source>
+        <translation>Sentinel: CPU fallback</translation>
+    </message>
+    <message>
+        <source>Not integrated in Sentinel</source>
+        <translation>Not integrated in Sentinel</translation>
+    </message>
+    <message>
+        <source>Sentinel: Unknown</source>
+        <translation>Sentinel: Unknown</translation>
+    </message>
+    <message>
+        <source>0 MiB</source>
+        <translation>0 MiB</translation>
+    </message>
+    <message>
+        <source>Unknown</source>
+        <translation>Unknown</translation>
+    </message>
+    <message>
+        <source>Connected (Capabilities Verified)</source>
+        <translation>Connected (Capabilities Verified)</translation>
+    </message>
+    <message>
+        <source>Local Service Reachable</source>
+        <translation>Local Service Reachable</translation>
+    </message>
+    <message>
+        <source>Installed (Daemon Not Running)</source>
+        <translation>Installed (Daemon Not Running)</translation>
+    </message>
+    <message>
+        <source>Protocol Incompatible</source>
+        <translation>Protocol Incompatible</translation>
+    </message>
+    <message>
+        <source>Temporarily Unavailable</source>
+        <translation>Temporarily Unavailable</translation>
+    </message>
+    <message>
+        <source>Upstream Support Required</source>
+        <translation>Upstream Support Required</translation>
+    </message>
+    <message>
+        <source>Connection Error</source>
+        <translation>Connection Error</translation>
+    </message>
+    <message>
+        <source>Not Installed</source>
+        <translation>Not Installed</translation>
+    </message>
+    <message>
+        <source>Likely Fits Single GPU (Unverified)</source>
+        <translation>Likely Fits Single GPU (Unverified)</translation>
+    </message>
+    <message>
+        <source>Tight GPU / Partial Offload</source>
+        <translation>Tight GPU / Partial Offload</translation>
+    </message>
+    <message>
+        <source>CPU Fallback Only</source>
+        <translation>CPU Fallback Only</translation>
+    </message>
+    <message>
+        <source>Estimated Memory Shortfall</source>
+        <translation>Estimated Memory Shortfall</translation>
+    </message>
+    <message>
+        <source>Local AI</source>
+        <translation>Local AI</translation>
+    </message>
+    <message>
+        <source>Overview</source>
+        <translation>Overview</translation>
+    </message>
+    <message>
+        <source>Compute Runtimes</source>
+        <translation>Compute Runtimes</translation>
+    </message>
+    <message>
+        <source>Local Models</source>
+        <translation>Local Models</translation>
+    </message>
+    <message>
+        <source>Permissions and Diagnostics</source>
+        <translation>Permissions and Diagnostics</translation>
+    </message>
+    <message>
+        <source>Checked: %1</source>
+        <translation>Checked: %1</translation>
+    </message>
+    <message>
+        <source>Not checked</source>
+        <translation>Not checked</translation>
+    </message>
+    <message>
+        <source>Scanning...</source>
+        <translation>Scanning...</translation>
+    </message>
+    <message>
+        <source>Refresh</source>
+        <translation>Refresh</translation>
+    </message>
+    <message>
+        <source>Deep Probe</source>
+        <translation>Deep Probe</translation>
+    </message>
+    <message>
+        <source>AI Hardware Capabilities</source>
+        <translation>AI Hardware Capabilities</translation>
+    </message>
+    <message>
+        <source>CPU instruction sets, system memory, and per-GPU memory (dedicated VRAM is never pooled across GPUs or conflated with shared system RAM).</source>
+        <translation>CPU instruction sets, system memory, and per-GPU memory (dedicated VRAM is never pooled across GPUs or conflated with shared system RAM).</translation>
+    </message>
+    <message>
+        <source>CPU Architecture &amp; Cores</source>
+        <translation>CPU Architecture &amp; Cores</translation>
+    </message>
+    <message>
+        <source>Verified CPU Vector ISA</source>
+        <translation>Verified CPU Vector ISA</translation>
+    </message>
+    <message>
+        <source>Unverified</source>
+        <translation>Unverified</translation>
+    </message>
+    <message>
+        <source>None verified</source>
+        <translation>None verified</translation>
+    </message>
+    <message>
+        <source>System RAM (Total / Available)</source>
+        <translation>System RAM (Total / Available)</translation>
+    </message>
+    <message>
+        <source>Unavailable</source>
+        <translation>Unavailable</translation>
+    </message>
+    <message>
+        <source>GPU Topology</source>
+        <translation>GPU Topology</translation>
+    </message>
+    <message>
+        <source>No GPU detected</source>
+        <translation>No GPU detected</translation>
+    </message>
+    <message>
+        <source>%1 GPUs (Hybrid Graphics)</source>
+        <translation>%1 GPUs (Hybrid Graphics)</translation>
+    </message>
+    <message>
+        <source>%1 GPUs (Multi-GPU, unpooled VRAM)</source>
+        <translation>%1 GPUs (Multi-GPU, unpooled VRAM)</translation>
+    </message>
+    <message>
+        <source>1 GPU</source>
+        <translation>1 GPU</translation>
+    </message>
+    <message>
+        <source>GPU</source>
+        <translation>GPU</translation>
+    </message>
+    <message>
+        <source>Dedicated VRAM: %1 total / %2 available</source>
+        <translation>Dedicated VRAM: %1 total / %2 available</translation>
+    </message>
+    <message>
+        <source>Dedicated VRAM: unverified</source>
+        <translation>Dedicated VRAM: unverified</translation>
+    </message>
+    <message>
+        <source>Shared System Memory (not dedicated VRAM)</source>
+        <translation>Shared System Memory (not dedicated VRAM)</translation>
+    </message>
+    <message>
+        <source>Memory kind: unknown</source>
+        <translation>Memory kind: unknown</translation>
+    </message>
+    <message>
+        <source>unverified arch</source>
+        <translation>unverified arch</translation>
+    </message>
+    <message>
+        <source>ID: %1 • Driver: %2 • Arch: %3 • %4 • Power: %5</source>
+        <translation>ID: %1 • Driver: %2 • Arch: %3 • %4 • Power: %5</translation>
+    </message>
+    <message>
+        <source>AI Compute Runtimes</source>
+        <translation>AI Compute Runtimes</translation>
+    </message>
+    <message>
+        <source>Installation, hardware eligibility, user permissions, runtime verification, and Sentinel compatibility are tracked independently.</source>
+        <translation>Installation, hardware eligibility, user permissions, runtime verification, and Sentinel compatibility are tracked independently.</translation>
+    </message>
+    <message>
+        <source>Runtimes without matching hardware</source>
+        <translation>Runtimes without matching hardware</translation>
+    </message>
+    <message>
+        <source>No matching hardware</source>
+        <translation>No matching hardware</translation>
+    </message>
+    <message>
+        <source>Install: %1 • Hardware: %2 • Access: %3 • Runtime: %4</source>
+        <translation>Install: %1 • Hardware: %2 • Access: %3 • Runtime: %4</translation>
+    </message>
+    <message>
+        <source>none</source>
+        <translation>none</translation>
+    </message>
+    <message>
+        <source>installed</source>
+        <translation>installed</translation>
+    </message>
+    <message>
+        <source>not installed</source>
+        <translation>not installed</translation>
+    </message>
+    <message>
+        <source>Driver API: %1 • Toolkit: %2</source>
+        <translation>Driver API: %1 • Toolkit: %2</translation>
+    </message>
+    <message>
+        <source>Technical diagnostics</source>
+        <translation>Technical diagnostics</translation>
+    </message>
+    <message>
+        <source>Missing: %1</source>
+        <translation>Missing: %1</translation>
+    </message>
+    <message>
+        <source>Note: %1</source>
+        <translation>Note: %1</translation>
+    </message>
+    <message>
+        <source>Sentinel Connection</source>
+        <translation>Sentinel Connection</translation>
+    </message>
+    <message>
+        <source>Local Unix socket IPC status (protocol v1.1). Sentinel is never started automatically without your consent.</source>
+        <translation>Local Unix socket IPC status (protocol v1.1). Sentinel is never started automatically without your consent.</translation>
+    </message>
+    <message>
+        <source>Connection State</source>
+        <translation>Connection State</translation>
+    </message>
+    <message>
+        <source>Protocol &amp; Daemon Version</source>
+        <translation>Protocol &amp; Daemon Version</translation>
+    </message>
+    <message>
+        <source>Not connected</source>
+        <translation>Not connected</translation>
+    </message>
+    <message>
+        <source>IPC v%1 • Daemon %2</source>
+        <translation>IPC v%1 • Daemon %2</translation>
+    </message>
+    <message>
+        <source>Verified Capabilities</source>
+        <translation>Verified Capabilities</translation>
+    </message>
+    <message>
+        <source>None negotiated</source>
+        <translation>None negotiated</translation>
+    </message>
+    <message>
+        <source>Detected Local Inference Engines</source>
+        <translation>Detected Local Inference Engines</translation>
+    </message>
+    <message>
+        <source>None</source>
+        <translation>None</translation>
+    </message>
+    <message>
+        <source>None detected locally</source>
+        <translation>None detected locally</translation>
+    </message>
+    <message>
+        <source>Open Sentinel</source>
+        <translation>Open Sentinel</translation>
+    </message>
+    <message>
+        <source>Model downloads, inference, and permission changes are owned by Sentinel.</source>
+        <translation>Model downloads, inference, and permission changes are owned by Sentinel.</translation>
+    </message>
+    <message>
+        <source>Models reported by Sentinel over verified local IPC. Model lifecycle and inference remain in Sentinel.</source>
+        <translation>Models reported by Sentinel over verified local IPC. Model lifecycle and inference remain in Sentinel.</translation>
+    </message>
+    <message>
+        <source>Connect the Sentinel daemon to view local models.</source>
+        <translation>Connect the Sentinel daemon to view local models.</translation>
+    </message>
+    <message>
+        <source>Local models require a compatible Sentinel connection.</source>
+        <translation>Local models require a compatible Sentinel connection.</translation>
+    </message>
+    <message>
+        <source>This Sentinel connection does not expose the local model list.</source>
+        <translation>This Sentinel connection does not expose the local model list.</translation>
+    </message>
+    <message>
+        <source>No models reported by Sentinel yet. Manage downloads directly in Sentinel.</source>
+        <translation>No models reported by Sentinel yet. Manage downloads directly in Sentinel.</translation>
+    </message>
+    <message>
+        <source> (Active)</source>
+        <translation> (Active)</translation>
+    </message>
+    <message>
+        <source>Provider: %1 • State: %2 • Health: %3%4</source>
+        <translation>Provider: %1 • State: %2 • Health: %3%4</translation>
+    </message>
+    <message>
+        <source>Installed</source>
+        <translation>Installed</translation>
+    </message>
+    <message>
+        <source>Downloadable</source>
+        <translation>Downloadable</translation>
+    </message>
+    <message>
+        <source>Installation Unknown</source>
+        <translation>Installation Unknown</translation>
+    </message>
+    <message>
+        <source>Selected</source>
+        <translation>Selected</translation>
+    </message>
+    <message>
+        <source>Select Model</source>
+        <translation>Select Model</translation>
+    </message>
+    <message>
+        <source>Model Compatibility</source>
+        <translation>Model Compatibility</translation>
+    </message>
+    <message>
+        <source>Conservative memory fit estimates against single-GPU VRAM and available RAM. File size does not equal total working memory; VRAM is never pooled across GPUs.</source>
+        <translation>Conservative memory fit estimates against single-GPU VRAM and available RAM. File size does not equal total working memory; VRAM is never pooled across GPUs.</translation>
+    </message>
+    <message>
+        <source>File: %1 • Est. Working Memory: %2 • Single-GPU VRAM: %3 • Avail. RAM: %4</source>
+        <translation>File: %1 • Est. Working Memory: %2 • Single-GPU VRAM: %3 • Avail. RAM: %4</translation>
+    </message>
+    <message>
+        <source>Active Runtime Status</source>
+        <translation>Active Runtime Status</translation>
+    </message>
+    <message>
+        <source>Live Sentinel daemon runtime activity and active model download progress.</source>
+        <translation>Live Sentinel daemon runtime activity and active model download progress.</translation>
+    </message>
+    <message>
+        <source>Active Model</source>
+        <translation>Active Model</translation>
+    </message>
+    <message>
+        <source>None selected</source>
+        <translation>None selected</translation>
+    </message>
+    <message>
+        <source>Daemon Activity</source>
+        <translation>Daemon Activity</translation>
+    </message>
+    <message>
+        <source>Daemon inactive or unreachable</source>
+        <translation>Daemon inactive or unreachable</translation>
+    </message>
+    <message>
+        <source>Active runs: %1 • Sessions: %2</source>
+        <translation>Active runs: %1 • Sessions: %2</translation>
+    </message>
+    <message>
+        <source>Model Download Status</source>
+        <translation>Model Download Status</translation>
+    </message>
+    <message>
+        <source>Error: %1</source>
+        <translation>Error: %1</translation>
+    </message>
+    <message>
+        <source>Idle</source>
+        <translation>Idle</translation>
+    </message>
+    <message>
+        <source>Pulling %1 (%2%) %3</source>
+        <translation>Pulling %1 (%2%) %3</translation>
+    </message>
+    <message>
+        <source>Permissions and Approvals</source>
+        <translation>Permissions and Approvals</translation>
+    </message>
+    <message>
+        <source>Security boundaries enforced between ro-Control and Sentinel. Polkit remains authoritative for all privileged actions.</source>
+        <translation>Security boundaries enforced between ro-Control and Sentinel. Polkit remains authoritative for all privileged actions.</translation>
+    </message>
+    <message>
+        <source>Sentinel Policy Status</source>
+        <translation>Sentinel Policy Status</translation>
+    </message>
+    <message>
+        <source>Unverified (mutating permission controls disabled)</source>
+        <translation>Unverified (mutating permission controls disabled)</translation>
+    </message>
+    <message>
+        <source>Policy: %1 • Network: %2</source>
+        <translation>Policy: %1 • Network: %2</translation>
+    </message>
+    <message>
+        <source>Security Enforcement</source>
+        <translation>Security Enforcement</translation>
+    </message>
+    <message>
+        <source>Read-only telemetry • Explicit user consent for model ops • Polkit authoritative</source>
+        <translation>Read-only telemetry • Explicit user consent for model ops • Polkit authoritative</translation>
+    </message>
+    <message>
+        <source>Sentinel permissions are managed in Sentinel. AI agents cannot modify fan, power, driver, or hardware settings.</source>
+        <translation>Sentinel permissions are managed in Sentinel. AI agents cannot modify fan, power, driver, or hardware settings.</translation>
+    </message>
+    <message>
+        <source>Required Packages</source>
+        <translation>Required Packages</translation>
+    </message>
+    <message>
+        <source>Verified distribution package suggestions only. Automatic installation is disabled; Ro-Store handoff requires explicit user confirmation.</source>
+        <translation>Verified distribution package suggestions only. Automatic installation is disabled; Ro-Store handoff requires explicit user confirmation.</translation>
+    </message>
+    <message>
+        <source>Arch: %1 • Verification: %2</source>
+        <translation>Arch: %1 • Verification: %2</translation>
+    </message>
+    <message>
+        <source>Open in Ro-Store</source>
+        <translation>Open in Ro-Store</translation>
+    </message>
+    <message>
+        <source>Ecosystem Integration</source>
+        <translation>Ecosystem Integration</translation>
+    </message>
+    <message>
+        <source>Versioned read-only hardware contract and upstream coordination status across Sentinel, Ro-Store, and Ro-Infrastructure.</source>
+        <translation>Versioned read-only hardware contract and upstream coordination status across Sentinel, Ro-Store, and Ro-Infrastructure.</translation>
+    </message>
+    <message>
+        <source>Hardware Capability Contract</source>
+        <translation>Hardware Capability Contract</translation>
+    </message>
+    <message>
+        <source>ro-control.ai-capabilities.v1 (v1.0, read-only, vramPooled=false)</source>
+        <translation>ro-control.ai-capabilities.v1 (v1.0, read-only, vramPooled=false)</translation>
+    </message>
+    <message>
+        <source>Ro-Store Handoff Mode</source>
+        <translation>Ro-Store Handoff Mode</translation>
+    </message>
+    <message>
+        <source>Pending upstream support: %1</source>
+        <translation>Pending upstream support: %1</translation>
+    </message>
+    <message>
+        <source>All verified ecosystem boundaries active.</source>
+        <translation>All verified ecosystem boundaries active.</translation>
+    </message>
+    <message>
+        <source>Confirm Sentinel Action</source>
+        <translation>Confirm Sentinel Action</translation>
+    </message>
+    <message>
+        <source>Ask Sentinel to select model '%1' on provider '%2'?</source>
+        <translation>Ask Sentinel to select model '%1' on provider '%2'?</translation>
+    </message>
+    <message>
+        <source>Launch Sentinel desktop application?</source>
+        <translation>Launch Sentinel desktop application?</translation>
+    </message>
+    <message>
+        <source>Waiting for Sentinel…</source>
+        <translation>Waiting for Sentinel…</translation>
+    </message>
+    <message>
+        <source>Confirm Ro-Store Handoff</source>
+        <translation>Confirm Ro-Store Handoff</translation>
+    </message>
+    <message>
+        <source>Open Ro-Store for package '%1'?
+%2
+
+No packages will be installed automatically.</source>
+        <translation>Open Ro-Store for package '%1'?
+%2
+
+No packages will be installed automatically.</translation>
+    </message>
+</context>
+<context>
+    <name>DeviceManagement</name>
+    <message>
+        <source>The audio service did not respond.</source>
+        <translation>The audio service did not respond.</translation>
+    </message>
+    <message>
+        <source>Audio controls require pactl.</source>
+        <translation>Audio controls require pactl.</translation>
+    </message>
+    <message>
+        <source>Brightness control requires a supported local login session.</source>
+        <translation>Brightness control requires a supported local login session.</translation>
+    </message>
+    <message>
+        <source>The selected display or brightness level is unavailable.</source>
+        <translation>The selected display or brightness level is unavailable.</translation>
+    </message>
+    <message>
+        <source>The new brightness level could not be confirmed.</source>
+        <translation>The new brightness level could not be confirmed.</translation>
+    </message>
+    <message>
+        <source>Brightness updated.</source>
+        <translation>Brightness updated.</translation>
+    </message>
+    <message>
+        <source>The selected audio output or setting is unavailable.</source>
+        <translation>The selected audio output or setting is unavailable.</translation>
+    </message>
+    <message>
+        <source>The new audio setting could not be confirmed.</source>
+        <translation>The new audio setting could not be confirmed.</translation>
+    </message>
+    <message>
+        <source>Audio setting updated.</source>
+        <translation>Audio setting updated.</translation>
+    </message>
+    <message>
+        <source>Invalid block device inventory.</source>
+        <translation>Invalid block device inventory.</translation>
+    </message>
+    <message>
+        <source>The selected power profile is unavailable.</source>
+        <translation>The selected power profile is unavailable.</translation>
+    </message>
+    <message>
+        <source>The new power profile could not be confirmed.</source>
+        <translation>The new power profile could not be confirmed.</translation>
+    </message>
+    <message>
+        <source>Power profile applied.</source>
+        <translation>Power profile applied.</translation>
+    </message>
+    <message>
+        <source>The selected device is no longer available.</source>
+        <translation>The selected device is no longer available.</translation>
+    </message>
+    <message>
+        <source>SMART is unavailable for this device.</source>
+        <translation>SMART is unavailable for this device.</translation>
+    </message>
+    <message>
+        <source>SMART data could not be read. %1</source>
+        <translation>SMART data could not be read. %1</translation>
+    </message>
+    <message>
+        <source>SMART health check passed.</source>
+        <translation>SMART health check passed.</translation>
+    </message>
+    <message>
+        <source>SMART reports a failing drive.</source>
+        <translation>SMART reports a failing drive.</translation>
+    </message>
+    <message>
+        <source>Temperature %1 °C.</source>
+        <translation>Temperature %1 °C.</translation>
+    </message>
+    <message>
+        <source>NVMe endurance used: %1%.</source>
+        <translation>NVMe endurance used: %1%.</translation>
+    </message>
+    <message>
+        <source>NVMe media errors: %1.</source>
+        <translation>NVMe media errors: %1.</translation>
+    </message>
+    <message>
+        <source>Power-on hours: %1.</source>
+        <translation>Power-on hours: %1.</translation>
+    </message>
+    <message>
+        <source>SMART also reported historical errors or warning thresholds.</source>
+        <translation>SMART also reported historical errors or warning thresholds.</translation>
+    </message>
+    <message>
+        <source>Unmount all filesystems and close active mappings before removing the drive.</source>
+        <translation>Unmount all filesystems and close active mappings before removing the drive.</translation>
+    </message>
+    <message>
+        <source>Drive removal could not be confirmed.</source>
+        <translation>Drive removal could not be confirmed.</translation>
+    </message>
+    <message>
+        <source>Drive powered off. It is safe to remove.</source>
+        <translation>Drive powered off. It is safe to remove.</translation>
+    </message>
+    <message>
+        <source>This action is unavailable for the selected filesystem.</source>
+        <translation>This action is unavailable for the selected filesystem.</translation>
+    </message>
+    <message>
+        <source>The resulting mount state could not be confirmed.</source>
+        <translation>The resulting mount state could not be confirmed.</translation>
+    </message>
+    <message>
+        <source>Filesystem mounted.</source>
+        <translation>Filesystem mounted.</translation>
+    </message>
+    <message>
+        <source>Filesystem unmounted.</source>
+        <translation>Filesystem unmounted.</translation>
+    </message>
+    <message>
+        <source>The selected open network is no longer available.</source>
+        <translation>The selected open network is no longer available.</translation>
+    </message>
+    <message>
+        <source>The resulting Wi-Fi connection could not be confirmed.</source>
+        <translation>The resulting Wi-Fi connection could not be confirmed.</translation>
+    </message>
+    <message>
+        <source>Wi-Fi network connected.</source>
+        <translation>Wi-Fi network connected.</translation>
+    </message>
+    <message>
+        <source>The selected connection profile is no longer available.</source>
+        <translation>The selected connection profile is no longer available.</translation>
+    </message>
+    <message>
+        <source>The resulting connection state could not be confirmed.</source>
+        <translation>The resulting connection state could not be confirmed.</translation>
+    </message>
+    <message>
+        <source>Profile connected.</source>
+        <translation>Profile connected.</translation>
+    </message>
+    <message>
+        <source>Profile disconnected.</source>
+        <translation>Profile disconnected.</translation>
+    </message>
+</context>
+<context>
+    <name>DisclosureButton</name>
+    <message>
+        <source>Expanded</source>
+        <translation>Expanded</translation>
+    </message>
+    <message>
+        <source>Collapsed</source>
+        <translation>Collapsed</translation>
+    </message>
+</context>
+<context>
+    <name>LogsPage</name>
+    <message>
+        <source>Current Boot</source>
+        <translation>Current Boot</translation>
+    </message>
+    <message>
+        <source>Previous Boot</source>
+        <translation>Previous Boot</translation>
+    </message>
+    <message>
+        <source>All Boots</source>
+        <translation>All Boots</translation>
+    </message>
+    <message>
+        <source>All Time</source>
+        <translation>All Time</translation>
+    </message>
+    <message>
+        <source>15 min</source>
+        <translation>15 min</translation>
+    </message>
+    <message>
+        <source>1 hour</source>
+        <translation>1 hour</translation>
+    </message>
+    <message>
+        <source>24 hours</source>
+        <translation>24 hours</translation>
+    </message>
+    <message>
+        <source>7 days</source>
+        <translation>7 days</translation>
+    </message>
+    <message>
+        <source>All</source>
+        <translation>All</translation>
+    </message>
+    <message>
+        <source>Info+</source>
+        <translation>Info+</translation>
+    </message>
+    <message>
+        <source>Notice+</source>
+        <translation>Notice+</translation>
+    </message>
+    <message>
+        <source>Warning+</source>
+        <translation>Warning+</translation>
+    </message>
+    <message>
+        <source>Error+</source>
+        <translation>Error+</translation>
+    </message>
+    <message>
+        <source>User</source>
+        <translation>User</translation>
+    </message>
+    <message>
+        <source>System</source>
+        <translation>System</translation>
+    </message>
+    <message>
+        <source>Support Report</source>
+        <translation>Support Report</translation>
+    </message>
+    <message>
+        <source>Save Support Report</source>
+        <translation>Save Support Report</translation>
+    </message>
+    <message>
+        <source>JSON files (*.json)</source>
+        <translation>JSON files (*.json)</translation>
+    </message>
+    <message>
+        <source>Report saved.</source>
+        <translation>Report saved.</translation>
+    </message>
+    <message>
+        <source>Could not save the report.</source>
+        <translation>Could not save the report.</translation>
+    </message>
+    <message>
+        <source>Include up to 200 loaded messages from the visible filters</source>
+        <translation>Include up to 200 loaded messages from the visible filters</translation>
+    </message>
+    <message>
+        <source>Review the messages for personal or sensitive information before sharing.</source>
+        <translation>Review the messages for personal or sensitive information before sharing.</translation>
+    </message>
+    <message>
+        <source>Copy Report</source>
+        <translation>Copy Report</translation>
+    </message>
+    <message>
+        <source>Report copied.</source>
+        <translation>Report copied.</translation>
+    </message>
+    <message>
+        <source>Could not copy the report.</source>
+        <translation>Could not copy the report.</translation>
+    </message>
+    <message>
+        <source>Save Report</source>
+        <translation>Save Report</translation>
+    </message>
+    <message>
+        <source>Logs</source>
+        <translation>Logs</translation>
+    </message>
+    <message>
+        <source>Logs: %1</source>
+        <translation>Logs: %1</translation>
+    </message>
+    <message>
+        <source>Service Logs</source>
+        <translation>Service Logs</translation>
+    </message>
+    <message>
+        <source>Inspect systemd journal entries for a selected service (read-only)</source>
+        <translation>Inspect systemd journal entries for a selected service (read-only)</translation>
+    </message>
+    <message>
+        <source>Services</source>
+        <translation>Services</translation>
+    </message>
+    <message>
+        <source>Scope: %1</source>
+        <translation>Scope: %1</translation>
+    </message>
+    <message>
+        <source>Loaded: %1</source>
+        <translation>Loaded: %1</translation>
+    </message>
+    <message>
+        <source>Refresh logs</source>
+        <translation>Refresh logs</translation>
+    </message>
+    <message>
+        <source>Boot:</source>
+        <translation>Boot:</translation>
+    </message>
+    <message>
+        <source>Range:</source>
+        <translation>Range:</translation>
+    </message>
+    <message>
+        <source>Priority:</source>
+        <translation>Priority:</translation>
+    </message>
+    <message>
+        <source>Refresh</source>
+        <translation>Refresh</translation>
+    </message>
+    <message>
+        <source>Loading older entries...</source>
+        <translation>Loading older entries...</translation>
+    </message>
+    <message>
+        <source>Load older entries</source>
+        <translation>Load older entries</translation>
+    </message>
+    <message>
+        <source>End of available logs for the active filters.</source>
+        <translation>End of available logs for the active filters.</translation>
+    </message>
+    <message>
+        <source>No service selected</source>
+        <translation>No service selected</translation>
+    </message>
+    <message>
+        <source>Loading journal entries...</source>
+        <translation>Loading journal entries...</translation>
+    </message>
+    <message>
+        <source>Access denied</source>
+        <translation>Access denied</translation>
+    </message>
+    <message>
+        <source>Failed to query systemd journal</source>
+        <translation>Failed to query systemd journal</translation>
+    </message>
+    <message>
+        <source>No log entries found</source>
+        <translation>No log entries found</translation>
+    </message>
+    <message>
+        <source>Select a service in the Services tab and choose Open Logs to inspect its journal entries.</source>
+        <translation>Select a service in the Services tab and choose Open Logs to inspect its journal entries.</translation>
+    </message>
+    <message>
+        <source>Reading newest matching records asynchronously with your current account permissions.</source>
+        <translation>Reading newest matching records asynchronously with your current account permissions.</translation>
+    </message>
+    <message>
+        <source>Your account does not have permission to read logs for this scope.</source>
+        <translation>Your account does not have permission to read logs for this scope.</translation>
+    </message>
+    <message>
+        <source>An error occurred while reading from systemd-journald.</source>
+        <translation>An error occurred while reading from systemd-journald.</translation>
+    </message>
+    <message>
+        <source>No matching records were found for this unit in the selected boot, time range, and priority filter.</source>
+        <translation>No matching records were found for this unit in the selected boot, time range, and priority filter.</translation>
+    </message>
+    <message>
+        <source>Go to Services</source>
+        <translation>Go to Services</translation>
+    </message>
+    <message>
+        <source>Retry</source>
+        <translation>Retry</translation>
+    </message>
+</context>
+<context>
+    <name>MetricCard</name>
+    <message>
+        <source>%1%</source>
+        <translation>%1%</translation>
+    </message>
+    <message>
+        <source>%1 · %2</source>
+        <translation>%1 · %2</translation>
+    </message>
+</context>
+<context>
+    <name>ProcessMonitor</name>
+    <message>
+        <source>Process telemetry is being read from /proc.</source>
+        <translation>Process telemetry is being read from /proc.</translation>
+    </message>
+    <message>
+        <source>Invalid process id.</source>
+        <translation>Invalid process id.</translation>
+    </message>
+    <message>
+        <source>Cannot verify process identity for PID %1; privileged signal aborted.</source>
+        <translation>Cannot verify process identity for PID %1; privileged signal aborted.</translation>
+    </message>
+    <message>
+        <source>Failed to send signal %1 to process %2.</source>
+        <translation>Failed to send signal %1 to process %2.</translation>
+    </message>
+    <message>
+        <source>Invalid process termination parameters.</source>
+        <translation>Invalid process termination parameters.</translation>
+    </message>
+    <message>
+        <source>Process PID %1 has already exited. No signal was sent.</source>
+        <translation>Process PID %1 has already exited. No signal was sent.</translation>
+    </message>
+    <message>
+        <source>PID %1 now belongs to a different process. Termination aborted.</source>
+        <translation>PID %1 now belongs to a different process. Termination aborted.</translation>
+    </message>
+    <message>
+        <source>Signal %1 sent to process PID %2.</source>
+        <translation>Signal %1 sent to process PID %2.</translation>
+    </message>
+    <message>
+        <source>Process PID %1 exited before the signal was delivered.</source>
+        <translation>Process PID %1 exited before the signal was delivered.</translation>
+    </message>
+    <message>
+        <source>PID %1 was reused by another process before signal delivery. Termination aborted.</source>
+        <translation>PID %1 was reused by another process before signal delivery. Termination aborted.</translation>
+    </message>
+    <message>
+        <source>Permission denied while terminating process PID %1.</source>
+        <translation>Permission denied while terminating process PID %1.</translation>
+    </message>
+    <message>
+        <source>Signal delivery is disabled when using a simulated /proc root.</source>
+        <translation>Signal delivery is disabled when using a simulated /proc root.</translation>
+    </message>
+    <message>
+        <source>Failed to send signal %1 to PID %2: %3</source>
+        <translation>Failed to send signal %1 to PID %2: %3</translation>
+    </message>
+    <message>
+        <source>Nice value must be between -20 and 19.</source>
+        <translation>Nice value must be between -20 and 19.</translation>
+    </message>
+    <message>
+        <source>Cannot verify process identity for PID %1; privileged renice aborted.</source>
+        <translation>Cannot verify process identity for PID %1; privileged renice aborted.</translation>
+    </message>
+    <message>
+        <source>Failed to renice process %1 to %2.</source>
+        <translation>Failed to renice process %1 to %2.</translation>
+    </message>
+    <message>
+        <source>Invalid process priority parameters.</source>
+        <translation>Invalid process priority parameters.</translation>
+    </message>
+    <message>
+        <source>Process PID %1 has already exited. Priority was not changed.</source>
+        <translation>Process PID %1 has already exited. Priority was not changed.</translation>
+    </message>
+    <message>
+        <source>PID %1 now belongs to a different process. Priority change aborted.</source>
+        <translation>PID %1 now belongs to a different process. Priority change aborted.</translation>
+    </message>
+    <message>
+        <source>Priority changes are disabled when using a simulated /proc root.</source>
+        <translation>Priority changes are disabled when using a simulated /proc root.</translation>
+    </message>
+    <message>
+        <source>Process PID %1 priority set to nice %2.</source>
+        <translation>Process PID %1 priority set to nice %2.</translation>
+    </message>
+    <message>
+        <source>Process PID %1 exited before priority could be changed.</source>
+        <translation>Process PID %1 exited before priority could be changed.</translation>
+    </message>
+    <message>
+        <source>Permission denied while changing priority of PID %1.</source>
+        <translation>Permission denied while changing priority of PID %1.</translation>
+    </message>
+    <message>
+        <source>Failed to change priority of PID %1: %2</source>
+        <translation>Failed to change priority of PID %1: %2</translation>
+    </message>
+    <message>
+        <source>Systemd provider is not attached.</source>
+        <translation>Systemd provider is not attached.</translation>
+    </message>
+    <message>
+        <source>Resolving systemd service...</source>
+        <translation>Resolving systemd service...</translation>
+    </message>
+    <message>
+        <source>Process belongs to scope unit '%1' (not a systemd service).</source>
+        <translation>Process belongs to scope unit '%1' (not a systemd service).</translation>
+    </message>
+    <message>
+        <source>No systemd service is associated with this process.</source>
+        <translation>No systemd service is associated with this process.</translation>
+    </message>
+    <message>
+        <source>Access denied while querying systemd.</source>
+        <translation>Access denied while querying systemd.</translation>
+    </message>
+    <message>
+        <source>Connection to systemd is unavailable.</source>
+        <translation>Connection to systemd is unavailable.</translation>
+    </message>
+    <message>
+        <source>Failed to query systemd for this process.</source>
+        <translation>Failed to query systemd for this process.</translation>
+    </message>
+</context>
+<context>
+    <name>RoControl::DriverTransactionManager</name>
+    <message>
+        <source>Another user or process holds the machine-wide driver transaction lock (%1).</source>
+        <translation>Another user or process holds the machine-wide driver transaction lock (%1).</translation>
+    </message>
+    <message>
+        <source>Another package manager process (PID %1) holds %2.</source>
+        <translation>Another package manager process (PID %1) holds %2.</translation>
+    </message>
+    <message>
+        <source>Supported distribution and platform</source>
+        <translation>Supported distribution and platform</translation>
+    </message>
+    <message>
+        <source>Fedora %1 detected.</source>
+        <translation>Fedora %1 detected.</translation>
+    </message>
+    <message>
+        <source>compatible</source>
+        <translation>compatible</translation>
+    </message>
+    <message>
+        <source>Unsupported distribution or Fedora release could not be verified.</source>
+        <translation>Unsupported distribution or Fedora release could not be verified.</translation>
+    </message>
+    <message>
+        <source>NVIDIA hardware compatibility</source>
+        <translation>NVIDIA hardware compatibility</translation>
+    </message>
+    <message>
+        <source>Compatible NVIDIA hardware detected.</source>
+        <translation>Compatible NVIDIA hardware detected.</translation>
+    </message>
+    <message>
+        <source>No NVIDIA GPU or installed NVIDIA driver was detected.</source>
+        <translation>No NVIDIA GPU or installed NVIDIA driver was detected.</translation>
+    </message>
+    <message>
+        <source>Driver stack conflict check</source>
+        <translation>Driver stack conflict check</translation>
+    </message>
+    <message>
+        <source>NVIDIA Open Kernel Modules detected. Run Deep Clean before installing the proprietary NVIDIA kernel module.</source>
+        <translation>NVIDIA Open Kernel Modules detected. Run Deep Clean before installing the proprietary NVIDIA kernel module.</translation>
+    </message>
+    <message>
+        <source>Proprietary NVIDIA kernel module detected. Run Deep Clean before installing NVIDIA Open Kernel Modules.</source>
+        <translation>Proprietary NVIDIA kernel module detected. Run Deep Clean before installing NVIDIA Open Kernel Modules.</translation>
+    </message>
+    <message>
+        <source>Display session compatibility</source>
+        <translation>Display session compatibility</translation>
+    </message>
+    <message>
+        <source>Wayland session verified.</source>
+        <translation>Wayland session verified.</translation>
+    </message>
+    <message>
+        <source>The active display session could not be detected as Wayland. ro-Control supports Wayland driver setup only.</source>
+        <translation>The active display session could not be detected as Wayland. ro-Control supports Wayland driver setup only.</translation>
+    </message>
+    <message>
+        <source>NVIDIA license confirmation</source>
+        <translation>NVIDIA license confirmation</translation>
+    </message>
+    <message>
+        <source>Proprietary license terms accepted.</source>
+        <translation>Proprietary license terms accepted.</translation>
+    </message>
+    <message>
+        <source>NVIDIA license review confirmation is required before installation.</source>
+        <translation>NVIDIA license review confirmation is required before installation.</translation>
+    </message>
+    <message>
+        <source>Package availability</source>
+        <translation>Package availability</translation>
+    </message>
+    <message>
+        <source>DNF package manager is not available.</source>
+        <translation>DNF package manager is not available.</translation>
+    </message>
+    <message>
+        <source>Required package tooling and repositories are available.</source>
+        <translation>Required package tooling and repositories are available.</translation>
+    </message>
+    <message>
+        <source>Required NVIDIA driver packages are not available in configured repositories.</source>
+        <translation>Required NVIDIA driver packages are not available in configured repositories.</translation>
+    </message>
+    <message>
+        <source>Kernel module compatibility</source>
+        <translation>Kernel module compatibility</translation>
+    </message>
+    <message>
+        <source>Kernel headers available for %1.</source>
+        <translation>Kernel headers available for %1.</translation>
+    </message>
+    <message>
+        <source>Kernel development headers (kernel-devel) for running kernel %1 were not found. Kernel module compilation cannot proceed safely.</source>
+        <translation>Kernel development headers (kernel-devel) for running kernel %1 were not found. Kernel module compilation cannot proceed safely.</translation>
+    </message>
+    <message>
+        <source>(unknown)</source>
+        <translation>(unknown)</translation>
+    </message>
+    <message>
+        <source>Secure Boot status</source>
+        <translation>Secure Boot status</translation>
+    </message>
+    <message>
+        <source>Secure Boot state could not be read. Verify MOK signing before rebooting.</source>
+        <translation>Secure Boot state could not be read. Verify MOK signing before rebooting.</translation>
+    </message>
+    <message>
+        <source>Secure Boot is enabled. Ensure the akmods MOK key is enrolled before restarting, or the NVIDIA kernel module will not load.</source>
+        <translation>Secure Boot is enabled. Ensure the akmods MOK key is enrolled before restarting, or the NVIDIA kernel module will not load.</translation>
+    </message>
+    <message>
+        <source>Secure Boot is disabled; module signing not required.</source>
+        <translation>Secure Boot is disabled; module signing not required.</translation>
+    </message>
+    <message>
+        <source>Root filesystem free space</source>
+        <translation>Root filesystem free space</translation>
+    </message>
+    <message>
+        <source>%1 MiB available on /.</source>
+        <translation>%1 MiB available on /.</translation>
+    </message>
+    <message>
+        <source>Insufficient disk space on / (%1 MiB free, %2 MiB required).</source>
+        <translation>Insufficient disk space on / (%1 MiB free, %2 MiB required).</translation>
+    </message>
+    <message>
+        <source>Boot partition free space</source>
+        <translation>Boot partition free space</translation>
+    </message>
+    <message>
+        <source>%1 MiB available on /boot.</source>
+        <translation>%1 MiB available on /boot.</translation>
+    </message>
+    <message>
+        <source>Insufficient disk space on /boot (%1 MiB free, %2 MiB required for initramfs).</source>
+        <translation>Insufficient disk space on /boot (%1 MiB free, %2 MiB required for initramfs).</translation>
+    </message>
+    <message>
+        <source>Active package manager check</source>
+        <translation>Active package manager check</translation>
+    </message>
+    <message>
+        <source>No conflicting package operations detected.</source>
+        <translation>No conflicting package operations detected.</translation>
+    </message>
+    <message>
+        <source>Another package manager operation is currently in progress. Wait for it to finish before starting a driver transaction.</source>
+        <translation>Another package manager operation is currently in progress. Wait for it to finish before starting a driver transaction.</translation>
+    </message>
+    <message>
+        <source>Another driver transaction is already in progress.</source>
+        <translation>Another driver transaction is already in progress.</translation>
+    </message>
+    <message>
+        <source>Another ro-Control instance is currently running a driver transaction.</source>
+        <translation>Another ro-Control instance is currently running a driver transaction.</translation>
+    </message>
+    <message>
+        <source>Partial driver state: NVIDIA packages are installed, but the kernel module or initramfs setup is incomplete or not loaded.</source>
+        <translation>Partial driver state: NVIDIA packages are installed, but the kernel module or initramfs setup is incomplete or not loaded.</translation>
+    </message>
+    <message>
+        <source>Partial driver state: earlier transaction steps completed, but a subsequent step failed.</source>
+        <translation>Partial driver state: earlier transaction steps completed, but a subsequent step failed.</translation>
+    </message>
+    <message>
+        <source>NVIDIA driver is installed and active.</source>
+        <translation>NVIDIA driver is installed and active.</translation>
+    </message>
+    <message>
+        <source>NVIDIA driver %1 is installed and active.</source>
+        <translation>NVIDIA driver %1 is installed and active.</translation>
+    </message>
+    <message>
+        <source>NVIDIA driver packages are installed (reboot required to activate).</source>
+        <translation>NVIDIA driver packages are installed (reboot required to activate).</translation>
+    </message>
+    <message>
+        <source>NVIDIA driver packages (%1) are installed (reboot required to activate).</source>
+        <translation>NVIDIA driver packages (%1) are installed (reboot required to activate).</translation>
+    </message>
+    <message>
+        <source>No NVIDIA driver packages are currently installed.</source>
+        <translation>No NVIDIA driver packages are currently installed.</translation>
+    </message>
+    <message>
+        <source>Running preflight checks for %1...</source>
+        <translation>Running preflight checks for %1...</translation>
+    </message>
+    <message>
+        <source>No system packages were modified because preflight checks failed.</source>
+        <translation>No system packages were modified because preflight checks failed.</translation>
+    </message>
+    <message>
+        <source>Preflight checks passed. Requesting authorization...</source>
+        <translation>Preflight checks passed. Requesting authorization...</translation>
+    </message>
+    <message>
+        <source>Stage: %1</source>
+        <translation>Stage: %1</translation>
+    </message>
+    <message>
+        <source>Operation was canceled after package changes completed (stopped at %1). Review recovery options before restarting.</source>
+        <translation>Operation was canceled after package changes completed (stopped at %1). Review recovery options before restarting.</translation>
+    </message>
+    <message>
+        <source>Operation canceled by user.</source>
+        <translation>Operation canceled by user.</translation>
+    </message>
+    <message>
+        <source>Another user or process is already running a driver transaction. Wait for it to finish before retrying.</source>
+        <translation>Another user or process is already running a driver transaction. Wait for it to finish before retrying.</translation>
+    </message>
+    <message>
+        <source>Authorization was canceled. No system changes were made.</source>
+        <translation>Authorization was canceled. No system changes were made.</translation>
+    </message>
+    <message>
+        <source>Authorization was denied by PolicyKit. No system changes were made.</source>
+        <translation>Authorization was denied by PolicyKit. No system changes were made.</translation>
+    </message>
+    <message>
+        <source>%1 failed at stage "%2"%3</source>
+        <translation>%1 failed at stage "%2"%3</translation>
+    </message>
+    <message>
+        <source>Automatic rollback is not performed because driver packages were already modified and cannot be safely reverted without verification. Choose Retry (Resume) to finish kernel module and initramfs preparation, or run Deep Clean after confirmation.</source>
+        <translation>Automatic rollback is not performed because driver packages were already modified and cannot be safely reverted without verification. Choose Retry (Resume) to finish kernel module and initramfs preparation, or run Deep Clean after confirmation.</translation>
+    </message>
+    <message>
+        <source>Automatic package rollback is not applied because partial DNF/RPM state cannot be safely verified automatically. Retry the operation or run Deep Clean if needed.</source>
+        <translation>Automatic package rollback is not applied because partial DNF/RPM state cannot be safely verified automatically. Retry the operation or run Deep Clean if needed.</translation>
+    </message>
+    <message>
+        <source>No driver packages were modified before failure.</source>
+        <translation>No driver packages were modified before failure.</translation>
+    </message>
+    <message>
+        <source>Verifying system state after driver operation...</source>
+        <translation>Verifying system state after driver operation...</translation>
+    </message>
+    <message>
+        <source>Post-operation verification failed: NVIDIA driver packages were not detected after the transaction.</source>
+        <translation>Post-operation verification failed: NVIDIA driver packages were not detected after the transaction.</translation>
+    </message>
+    <message>
+        <source>Post-operation verification failed: NVIDIA driver packages are still present after removal.</source>
+        <translation>Post-operation verification failed: NVIDIA driver packages are still present after removal.</translation>
+    </message>
+    <message>
+        <source>Post-operation verification did not confirm the expected driver state. Automatic rollback is disabled; review system state and choose a confirmed recovery action.</source>
+        <translation>Post-operation verification did not confirm the expected driver state. Automatic rollback is disabled; review system state and choose a confirmed recovery action.</translation>
+    </message>
+    <message>
+        <source>Driver is already at the requested version.</source>
+        <translation>Driver is already at the requested version.</translation>
+    </message>
+    <message>
+        <source>%1 completed and verified. Please restart the system to activate the driver.</source>
+        <translation>%1 completed and verified. Please restart the system to activate the driver.</translation>
+    </message>
+    <message>
+        <source>%1 completed and verified.</source>
+        <translation>%1 completed and verified.</translation>
+    </message>
+    <message>
+        <source>System restarted, but the NVIDIA kernel module did not load. Secure Boot is enabled — verify MOK enrollment or rebuild kernel modules.</source>
+        <translation>System restarted, but the NVIDIA kernel module did not load. Secure Boot is enabled — verify MOK enrollment or rebuild kernel modules.</translation>
+    </message>
+    <message>
+        <source>System restarted, but the NVIDIA kernel module did not load. Rebuilding kernel modules and initramfs is recommended.</source>
+        <translation>System restarted, but the NVIDIA kernel module did not load. Rebuilding kernel modules and initramfs is recommended.</translation>
+    </message>
+    <message>
+        <source>Automatic rollback is not performed after reboot. Use Rebuild Kernel Modules or Deep Clean with your confirmation.</source>
+        <translation>Automatic rollback is not performed after reboot. Use Rebuild Kernel Modules or Deep Clean with your confirmation.</translation>
+    </message>
+    <message>
+        <source>Mixed proprietary and open NVIDIA driver packages were detected on the system.</source>
+        <translation>Mixed proprietary and open NVIDIA driver packages were detected on the system.</translation>
+    </message>
+    <message>
+        <source>Automatic rollback is not available for mixed driver packages. Run Deep Clean after confirmation.</source>
+        <translation>Automatic rollback is not available for mixed driver packages. Run Deep Clean after confirmation.</translation>
+    </message>
+    <message>
+        <source>Restart Now</source>
+        <translation>Restart Now</translation>
+    </message>
+    <message>
+        <source>Restart the system to activate the newly prepared NVIDIA driver.</source>
+        <translation>Restart the system to activate the newly prepared NVIDIA driver.</translation>
+    </message>
+    <message>
+        <source>Rebuild Kernel Modules &amp; Initramfs</source>
+        <translation>Rebuild Kernel Modules &amp; Initramfs</translation>
+    </message>
+    <message>
+        <source>Resume from kernel module compilation and initramfs generation without reinstalling packages.</source>
+        <translation>Resume from kernel module compilation and initramfs generation without reinstalling packages.</translation>
+    </message>
+    <message>
+        <source>Run Deep Clean</source>
+        <translation>Run Deep Clean</translation>
+    </message>
+    <message>
+        <source>Remove partial NVIDIA driver packages and clear DNF metadata so you can start cleanly.</source>
+        <translation>Remove partial NVIDIA driver packages and clear DNF metadata so you can start cleanly.</translation>
+    </message>
+    <message>
+        <source>Retry Operation</source>
+        <translation>Retry Operation</translation>
+    </message>
+    <message>
+        <source>Re-run preflight checks and retry %1.</source>
+        <translation>Re-run preflight checks and retry %1.</translation>
+    </message>
+    <message>
+        <source>Clear partial NVIDIA packages and cached DNF metadata.</source>
+        <translation>Clear partial NVIDIA packages and cached DNF metadata.</translation>
+    </message>
+    <message>
+        <source>A previous driver transaction was interrupted during stage "%1".</source>
+        <translation>A previous driver transaction was interrupted during stage "%1".</translation>
+    </message>
+    <message>
+        <source>Previous operation ended unexpectedly. Review system status and choose a safe recovery action.</source>
+        <translation>Previous operation ended unexpectedly. Review system status and choose a safe recovery action.</translation>
+    </message>
+    <message>
+        <source>Proprietary Driver Installation</source>
+        <translation>Proprietary Driver Installation</translation>
+    </message>
+    <message>
+        <source>Open Kernel Modules Installation</source>
+        <translation>Open Kernel Modules Installation</translation>
+    </message>
+    <message>
+        <source>Driver Update</source>
+        <translation>Driver Update</translation>
+    </message>
+    <message>
+        <source>Driver Version Switch</source>
+        <translation>Driver Version Switch</translation>
+    </message>
+    <message>
+        <source>Driver Removal</source>
+        <translation>Driver Removal</translation>
+    </message>
+    <message>
+        <source>Driver Deep Clean</source>
+        <translation>Driver Deep Clean</translation>
+    </message>
+    <message>
+        <source>Kernel Module &amp; Initramfs Rebuild</source>
+        <translation>Kernel Module &amp; Initramfs Rebuild</translation>
+    </message>
+    <message>
+        <source>Idle</source>
+        <translation>Idle</translation>
+    </message>
+    <message>
+        <source>Preflight Checks</source>
+        <translation>Preflight Checks</translation>
+    </message>
+    <message>
+        <source>Authorization</source>
+        <translation>Authorization</translation>
+    </message>
+    <message>
+        <source>Repository Setup</source>
+        <translation>Repository Setup</translation>
+    </message>
+    <message>
+        <source>Package Transaction</source>
+        <translation>Package Transaction</translation>
+    </message>
+    <message>
+        <source>Kernel Module Build</source>
+        <translation>Kernel Module Build</translation>
+    </message>
+    <message>
+        <source>Initramfs Preparation</source>
+        <translation>Initramfs Preparation</translation>
+    </message>
+    <message>
+        <source>Boot &amp; Wayland Configuration</source>
+        <translation>Boot &amp; Wayland Configuration</translation>
+    </message>
+    <message>
+        <source>Post-Operation Verification</source>
+        <translation>Post-Operation Verification</translation>
+    </message>
+    <message>
+        <source>Completed</source>
+        <translation>Completed</translation>
+    </message>
+    <message>
+        <source>Completed (Restart Required)</source>
+        <translation>Completed (Restart Required)</translation>
+    </message>
+    <message>
+        <source>Failed</source>
+        <translation>Failed</translation>
+    </message>
+    <message>
+        <source>Partial Failure — Recovery Required</source>
+        <translation>Partial Failure — Recovery Required</translation>
+    </message>
+    <message>
+        <source>Canceled</source>
+        <translation>Canceled</translation>
+    </message>
+    <message>
+        <source>Ready</source>
+        <translation>Ready</translation>
+    </message>
+</context>
+<context>
+    <name>ServicesPage</name>
+    <message>
+        <source>All</source>
+        <translation>All</translation>
+    </message>
+    <message>
+        <source>Active</source>
+        <translation>Active</translation>
+    </message>
+    <message>
+        <source>Failed</source>
+        <translation>Failed</translation>
+    </message>
+    <message>
+        <source>Inactive</source>
+        <translation>Inactive</translation>
+    </message>
+    <message>
+        <source>Enabled</source>
+        <translation>Enabled</translation>
+    </message>
+    <message>
+        <source>Disabled</source>
+        <translation>Disabled</translation>
+    </message>
+    <message>
+        <source>Static</source>
+        <translation>Static</translation>
+    </message>
+    <message>
+        <source>Masked</source>
+        <translation>Masked</translation>
+    </message>
+    <message>
+        <source>Unloaded</source>
+        <translation>Unloaded</translation>
+    </message>
+    <message>
+        <source>User</source>
+        <translation>User</translation>
+    </message>
+    <message>
+        <source>System</source>
+        <translation>System</translation>
+    </message>
+    <message>
+        <source>Connection to systemd was lost. The list will reload automatically when systemd reconnects.</source>
+        <translation>Connection to systemd was lost. The list will reload automatically when systemd reconnects.</translation>
+    </message>
+    <message>
+        <source>Access to systemd services was denied by system policy.</source>
+        <translation>Access to systemd services was denied by system policy.</translation>
+    </message>
+    <message>
+        <source>Unable to load services: %1</source>
+        <translation>Unable to load services: %1</translation>
+    </message>
+    <message>
+        <source>Unable to load services from systemd.</source>
+        <translation>Unable to load services from systemd.</translation>
+    </message>
+    <message>
+        <source>Waiting for systemd…</source>
+        <translation>Waiting for systemd…</translation>
+    </message>
+    <message>
+        <source>Startup configuration verified.</source>
+        <translation>Startup configuration verified.</translation>
+    </message>
+    <message>
+        <source>The systemd job completed.</source>
+        <translation>The systemd job completed.</translation>
+    </message>
+    <message>
+        <source>Authorization was denied or cancelled.</source>
+        <translation>Authorization was denied or cancelled.</translation>
+    </message>
+    <message>
+        <source>The target service was not found.</source>
+        <translation>The target service was not found.</translation>
+    </message>
+    <message>
+        <source>The job outcome is unknown. Check the current service status.</source>
+        <translation>The job outcome is unknown. Check the current service status.</translation>
+    </message>
+    <message>
+        <source>Connection to systemd is unavailable.</source>
+        <translation>Connection to systemd is unavailable.</translation>
+    </message>
+    <message>
+        <source>The connection to systemd timed out before submitting the job.</source>
+        <translation>The connection to systemd timed out before submitting the job.</translation>
+    </message>
+    <message>
+        <source>The systemd job failed (%1).</source>
+        <translation>The systemd job failed (%1).</translation>
+    </message>
+    <message>
+        <source>This startup state cannot be changed here (%1).</source>
+        <translation>This startup state cannot be changed here (%1).</translation>
+    </message>
+    <message>
+        <source>The startup configuration did not match the request (%1).</source>
+        <translation>The startup configuration did not match the request (%1).</translation>
+    </message>
+    <message>
+        <source>systemd rejected the request. %1</source>
+        <translation>systemd rejected the request. %1</translation>
+    </message>
+    <message>
+        <source>Stop %1? This interrupts the running service.</source>
+        <translation>Stop %1? This interrupts the running service.</translation>
+    </message>
+    <message>
+        <source>%1: %2</source>
+        <translation>%1: %2</translation>
+    </message>
+    <message>
+        <source>The selected service unit could not be found.</source>
+        <translation>The selected service unit could not be found.</translation>
+    </message>
+    <message>
+        <source>Access denied while reading service details.</source>
+        <translation>Access denied while reading service details.</translation>
+    </message>
+    <message>
+        <source>Connection to systemd was lost while loading service details.</source>
+        <translation>Connection to systemd was lost while loading service details.</translation>
+    </message>
+    <message>
+        <source>Failed to load service details: %1</source>
+        <translation>Failed to load service details: %1</translation>
+    </message>
+    <message>
+        <source>Failed to load service details.</source>
+        <translation>Failed to load service details.</translation>
+    </message>
+    <message>
+        <source>Services</source>
+        <translation>Services</translation>
+    </message>
+    <message>
+        <source>System Services</source>
+        <translation>System Services</translation>
+    </message>
+    <message>
+        <source>Inspect loaded and installed systemd service units (read-only)</source>
+        <translation>Inspect loaded and installed systemd service units (read-only)</translation>
+    </message>
+    <message>
+        <source>Refresh services</source>
+        <translation>Refresh services</translation>
+    </message>
+    <message>
+        <source>Total: %1</source>
+        <translation>Total: %1</translation>
+    </message>
+    <message>
+        <source>Active: %1</source>
+        <translation>Active: %1</translation>
+    </message>
+    <message>
+        <source>Failed: %1</source>
+        <translation>Failed: %1</translation>
+    </message>
+    <message>
+        <source>Inactive: %1</source>
+        <translation>Inactive: %1</translation>
+    </message>
+    <message>
+        <source>Search by service name or description...</source>
+        <translation>Search by service name or description...</translation>
+    </message>
+    <message>
+        <source>Clear</source>
+        <translation>Clear</translation>
+    </message>
+    <message>
+        <source>Showing %1 of %2 services</source>
+        <translation>Showing %1 of %2 services</translation>
+    </message>
+    <message>
+        <source>Loading...</source>
+        <translation>Loading...</translation>
+    </message>
+    <message>
+        <source>No description</source>
+        <translation>No description</translation>
+    </message>
+    <message>
+        <source>Installed unit file (not loaded)</source>
+        <translation>Installed unit file (not loaded)</translation>
+    </message>
+    <message>
+        <source>Loading systemd services...</source>
+        <translation>Loading systemd services...</translation>
+    </message>
+    <message>
+        <source>systemd connection unavailable</source>
+        <translation>systemd connection unavailable</translation>
+    </message>
+    <message>
+        <source>Access denied</source>
+        <translation>Access denied</translation>
+    </message>
+    <message>
+        <source>Failed to query systemd</source>
+        <translation>Failed to query systemd</translation>
+    </message>
+    <message>
+        <source>No services reported</source>
+        <translation>No services reported</translation>
+    </message>
+    <message>
+        <source>No matching services</source>
+        <translation>No matching services</translation>
+    </message>
+    <message>
+        <source>Fetching loaded units and installed unit files asynchronously.</source>
+        <translation>Fetching loaded units and installed unit files asynchronously.</translation>
+    </message>
+    <message>
+        <source>Waiting for systemd to become available again.</source>
+        <translation>Waiting for systemd to become available again.</translation>
+    </message>
+    <message>
+        <source>Your account does not have permission to list units in this scope.</source>
+        <translation>Your account does not have permission to list units in this scope.</translation>
+    </message>
+    <message>
+        <source>systemd returned an empty service list for this scope.</source>
+        <translation>systemd returned an empty service list for this scope.</translation>
+    </message>
+    <message>
+        <source>Try clearing the search query or selecting a different status filter.</source>
+        <translation>Try clearing the search query or selecting a different status filter.</translation>
+    </message>
+    <message>
+        <source>Retry</source>
+        <translation>Retry</translation>
+    </message>
+    <message>
+        <source>Service Details</source>
+        <translation>Service Details</translation>
+    </message>
+    <message>
+        <source>Open Logs</source>
+        <translation>Open Logs</translation>
+    </message>
+    <message>
+        <source>Start</source>
+        <translation>Start</translation>
+    </message>
+    <message>
+        <source>Stop</source>
+        <translation>Stop</translation>
+    </message>
+    <message>
+        <source>Restart</source>
+        <translation>Restart</translation>
+    </message>
+    <message>
+        <source>Enable at Startup</source>
+        <translation>Enable at Startup</translation>
+    </message>
+    <message>
+        <source>Disable at Startup</source>
+        <translation>Disable at Startup</translation>
+    </message>
+    <message>
+        <source>Select a service from the list to inspect its runtime state, boot configuration, last execution result, and main PID.</source>
+        <translation>Select a service from the list to inspect its runtime state, boot configuration, last execution result, and main PID.</translation>
+    </message>
+    <message>
+        <source>Loading details for %1...</source>
+        <translation>Loading details for %1...</translation>
+    </message>
+    <message>
+        <source>Unit Name</source>
+        <translation>Unit Name</translation>
+    </message>
+    <message>
+        <source>Scope</source>
+        <translation>Scope</translation>
+    </message>
+    <message>
+        <source>Description</source>
+        <translation>Description</translation>
+    </message>
+    <message>
+        <source>—</source>
+        <translation>—</translation>
+    </message>
+    <message>
+        <source>Runtime State</source>
+        <translation>Runtime State</translation>
+    </message>
+    <message>
+        <source>Boot State</source>
+        <translation>Boot State</translation>
+    </message>
+    <message>
+        <source>Load State</source>
+        <translation>Load State</translation>
+    </message>
+    <message>
+        <source>Last Result</source>
+        <translation>Last Result</translation>
+    </message>
+    <message>
+        <source>Main PID</source>
+        <translation>Main PID</translation>
+    </message>
+    <message>
+        <source>None</source>
+        <translation>None</translation>
+    </message>
+    <message>
+        <source>Active Since</source>
+        <translation>Active Since</translation>
+    </message>
+    <message>
+        <source>Unit File</source>
+        <translation>Unit File</translation>
+    </message>
+    <message>
+        <source>Model ID</source>
+        <translation>Model ID</translation>
+    </message>
+</context>
+<context>
+    <name>SettingsPage</name>
+    <message>
+        <source>Settings</source>
+        <translation>Settings</translation>
+    </message>
+    <message>
+        <source>Language</source>
+        <translation>Language</translation>
+    </message>
+    <message>
+        <source>Interface language</source>
+        <translation>Interface language</translation>
+    </message>
+    <message>
+        <source>Follow system language</source>
+        <translation>Follow system language</translation>
+    </message>
+    <message>
+        <source>Appearance</source>
+        <translation>Appearance</translation>
+    </message>
+    <message>
+        <source>Theme</source>
+        <translation>Theme</translation>
+    </message>
+    <message>
+        <source>System uses the desktop’s current color palette.</source>
+        <translation>System uses the desktop’s current color palette.</translation>
+    </message>
+    <message>
+        <source>System</source>
+        <translation>System</translation>
+    </message>
+    <message>
+        <source>Light</source>
+        <translation>Light</translation>
+    </message>
+    <message>
+        <source>Dark</source>
+        <translation>Dark</translation>
+    </message>
+    <message>
+        <source>Compact sidebar</source>
+        <translation>Compact sidebar</translation>
+    </message>
+    <message>
+        <source>Reduce motion</source>
+        <translation>Reduce motion</translation>
+    </message>
+    <message>
+        <source>Reset appearance settings</source>
+        <translation>Reset appearance settings</translation>
+    </message>
+    <message>
+        <source>Monitoring</source>
+        <translation>Monitoring</translation>
+    </message>
+    <message>
+        <source>Show advanced information</source>
+        <translation>Show advanced information</translation>
+    </message>
+    <message>
+        <source>Monitor refresh (ms)</source>
+        <translation>Monitor refresh (ms)</translation>
+    </message>
+    <message>
+        <source>Controls how often the interface samples resources.</source>
+        <translation>Controls how often the interface samples resources.</translation>
+    </message>
+    <message>
+        <source>Monitor refresh interval in milliseconds</source>
+        <translation>Monitor refresh interval in milliseconds</translation>
+    </message>
+</context>
+<context>
+    <name>StatusText</name>
+    <message>
+        <source>Waiting for data</source>
+        <translation>Waiting for data</translation>
+    </message>
+    <message>
+        <source>No sample</source>
+        <translation>No sample</translation>
+    </message>
+    <message>
+        <source>Data is stale</source>
+        <translation>Data is stale</translation>
+    </message>
+    <message>
+        <source>Device asleep</source>
+        <translation>Device asleep</translation>
+    </message>
+    <message>
+        <source>Requirement met</source>
+        <translation>Requirement met</translation>
+    </message>
+    <message>
+        <source>App launch only</source>
+        <translation>App launch only</translation>
+    </message>
+    <message>
+        <source>Package handoff supported</source>
+        <translation>Package handoff supported</translation>
+    </message>
+    <message>
+        <source>Not installed</source>
+        <translation>Not installed</translation>
+    </message>
+    <message>
+        <source>Not applicable</source>
+        <translation>Not applicable</translation>
+    </message>
+    <message>
+        <source>Unavailable</source>
+        <translation>Unavailable</translation>
+    </message>
+    <message>
+        <source>Permission required</source>
+        <translation>Permission required</translation>
+    </message>
+    <message>
+        <source>Unsupported hardware</source>
+        <translation>Unsupported hardware</translation>
+    </message>
+    <message>
+        <source>Not supported</source>
+        <translation>Not supported</translation>
+    </message>
+    <message>
+        <source>No matching hardware</source>
+        <translation>No matching hardware</translation>
+    </message>
+    <message>
+        <source>Connection lost</source>
+        <translation>Connection lost</translation>
+    </message>
+    <message>
+        <source>Could not complete</source>
+        <translation>Could not complete</translation>
+    </message>
+    <message>
+        <source>Installed, service inactive</source>
+        <translation>Installed, service inactive</translation>
+    </message>
+    <message>
+        <source>Installed</source>
+        <translation>Installed</translation>
+    </message>
+    <message>
+        <source>Supported</source>
+        <translation>Supported</translation>
+    </message>
+    <message>
+        <source>Accessible</source>
+        <translation>Accessible</translation>
+    </message>
+    <message>
+        <source>Available (Unverified)</source>
+        <translation>Available (Unverified)</translation>
+    </message>
+    <message>
+        <source>Verified Ready</source>
+        <translation>Verified Ready</translation>
+    </message>
+    <message>
+        <source>Not Detected</source>
+        <translation>Not Detected</translation>
+    </message>
+    <message>
+        <source>Dependencies Missing</source>
+        <translation>Dependencies Missing</translation>
+    </message>
+    <message>
+        <source>Enabled</source>
+        <translation>Enabled</translation>
+    </message>
+    <message>
+        <source>Disabled</source>
+        <translation>Disabled</translation>
+    </message>
+    <message>
+        <source>Not found</source>
+        <translation>Not found</translation>
+    </message>
+    <message>
+        <source>Unknown</source>
+        <translation>Unknown</translation>
+    </message>
+    <message>
+        <source>Limited availability</source>
+        <translation>Limited availability</translation>
+    </message>
+    <message>
+        <source>Incompatible protocol</source>
+        <translation>Incompatible protocol</translation>
+    </message>
+    <message>
+        <source>Could not verify</source>
+        <translation>Could not verify</translation>
+    </message>
+    <message>
+        <source>Power saver</source>
+        <translation>Power saver</translation>
+    </message>
+    <message>
+        <source>Balanced</source>
+        <translation>Balanced</translation>
+    </message>
+    <message>
+        <source>Performance</source>
+        <translation>Performance</translation>
+    </message>
+    <message>
+        <source>Limited</source>
+        <translation>Limited</translation>
+    </message>
+</context>
+<context>
+    <name>TelemetryChart</name>
+    <message>
+        <source>%1%</source>
+        <translation>%1%</translation>
+    </message>
+    <message>
+        <source>%1 %2</source>
+        <translation>%1 %2</translation>
+    </message>
+    <message>
+        <source>History time range</source>
+        <translation>History time range</translation>
+    </message>
+    <message>
+        <source>Last 30 seconds</source>
+        <translation>Last 30 seconds</translation>
+    </message>
+    <message>
+        <source>Last minute</source>
+        <translation>Last minute</translation>
+    </message>
+    <message>
+        <source>Last 5 minutes</source>
+        <translation>Last 5 minutes</translation>
+    </message>
+    <message>
+        <source>No live samples in this range</source>
+        <translation>No live samples in this range</translation>
+    </message>
+    <message>
+        <source>Collecting more samples…</source>
+        <translation>Collecting more samples…</translation>
+    </message>
+    <message>
+        <source>Hover or use arrow keys to inspect samples.</source>
+        <translation>Hover or use arrow keys to inspect samples.</translation>
+    </message>
+    <message>
+        <source>%1: %2</source>
+        <translation>%1: %2</translation>
+    </message>
+    <message>
+        <source>Stale</source>
+        <translation>Stale</translation>
+    </message>
+    <message>
+        <source>No sample</source>
+        <translation>No sample</translation>
+    </message>
+</context>
+<context>
+    <name>VendorDevicePage</name>
+    <message>
+        <source>Supported</source>
+        <translation>Supported</translation>
+    </message>
+    <message>
+        <source>Read-Only</source>
+        <translation>Read-Only</translation>
+    </message>
+    <message>
+        <source>Vendor Tool</source>
+        <translation>Vendor Tool</translation>
+    </message>
+    <message>
+        <source>Controlled</source>
+        <translation>Controlled</translation>
+    </message>
+    <message>
+        <source>Limited</source>
+        <translation>Limited</translation>
+    </message>
+    <message>
+        <source>Version Mismatch</source>
+        <translation>Version Mismatch</translation>
+    </message>
+    <message>
+        <source>Unavailable</source>
+        <translation>Unavailable</translation>
+    </message>
+    <message>
+        <source>Unsupported</source>
+        <translation>Unsupported</translation>
+    </message>
+    <message>
+        <source>Unknown</source>
+        <translation>Unknown</translation>
+    </message>
+    <message>
+        <source>Device Center</source>
+        <translation>Device Center</translation>
+    </message>
+    <message>
+        <source>Device and controls</source>
+        <translation>Device and controls</translation>
+    </message>
+    <message>
+        <source>Capabilities and tools</source>
+        <translation>Capabilities and tools</translation>
+    </message>
+    <message>
+        <source>Vendor Device Center</source>
+        <translation>Vendor Device Center</translation>
+    </message>
+    <message>
+        <source>Generic Linux</source>
+        <translation>Generic Linux</translation>
+    </message>
+    <message>
+        <source>Unknown Model</source>
+        <translation>Unknown Model</translation>
+    </message>
+    <message>
+        <source>unknown</source>
+        <translation>unknown</translation>
+    </message>
+    <message>
+        <source>Refreshing…</source>
+        <translation>Refreshing…</translation>
+    </message>
+    <message>
+        <source>Refresh</source>
+        <translation>Refresh</translation>
+    </message>
+    <message>
+        <source>Refresh vendor hardware detection</source>
+        <translation>Refresh vendor hardware detection</translation>
+    </message>
+    <message>
+        <source>OEM hardware detection active.</source>
+        <translation>OEM hardware detection active.</translation>
+    </message>
+    <message>
+        <source>Applying verified OEM action and reading back hardware state…</source>
+        <translation>Applying verified OEM action and reading back hardware state…</translation>
+    </message>
+    <message>
+        <source>Technical evidence</source>
+        <translation>Technical evidence</translation>
+    </message>
+    <message>
+        <source>System Vendor: %1</source>
+        <translation>System Vendor: %1</translation>
+    </message>
+    <message>
+        <source>Product Family: %1</source>
+        <translation>Product Family: %1</translation>
+    </message>
+    <message>
+        <source>Motherboard: %1 %2</source>
+        <translation>Motherboard: %1 %2</translation>
+    </message>
+    <message>
+        <source>BIOS/UEFI: %1 %2</source>
+        <translation>BIOS/UEFI: %1 %2</translation>
+    </message>
+    <message>
+        <source>Kernel Driver: %1</source>
+        <translation>Kernel Driver: %1</translation>
+    </message>
+    <message>
+        <source>None loaded</source>
+        <translation>None loaded</translation>
+    </message>
+    <message>
+        <source>Detection: %1 (%2)</source>
+        <translation>Detection: %1 (%2)</translation>
+    </message>
+    <message>
+        <source>unverified</source>
+        <translation>unverified</translation>
+    </message>
+    <message>
+        <source>Performance Profile</source>
+        <translation>Performance Profile</translation>
+    </message>
+    <message>
+        <source>Current: %1 (%2)</source>
+        <translation>Current: %1 (%2)</translation>
+    </message>
+    <message>
+        <source>Set performance profile %1</source>
+        <translation>Set performance profile %1</translation>
+    </message>
+    <message>
+        <source>Confirm Performance Profile</source>
+        <translation>Confirm Performance Profile</translation>
+    </message>
+    <message>
+        <source>Switch platform performance profile to '%1'? The setting will be verified after applying.</source>
+        <translation>Switch platform performance profile to '%1'? The setting will be verified after applying.</translation>
+    </message>
+    <message>
+        <source>Battery Management</source>
+        <translation>Battery Management</translation>
+    </message>
+    <message>
+        <source>Charge Limit: %1% (%2)</source>
+        <translation>Charge Limit: %1% (%2)</translation>
+    </message>
+    <message>
+        <source>Charge Limit: %1</source>
+        <translation>Charge Limit: %1</translation>
+    </message>
+    <message>
+        <source>Set battery charge limit to %1 percent</source>
+        <translation>Set battery charge limit to %1 percent</translation>
+    </message>
+    <message>
+        <source>Confirm Battery Charge Limit</source>
+        <translation>Confirm Battery Charge Limit</translation>
+    </message>
+    <message>
+        <source>Set charge threshold on %1 to %2%? The value will be verified after applying.</source>
+        <translation>Set charge threshold on %1 to %2%? The value will be verified after applying.</translation>
+    </message>
+    <message>
+        <source>Protection: %1</source>
+        <translation>Protection: %1</translation>
+    </message>
+    <message>
+        <source>Read-only kernel telemetry.</source>
+        <translation>Read-only kernel telemetry.</translation>
+    </message>
+    <message>
+        <source>Keyboard Backlight</source>
+        <translation>Keyboard Backlight</translation>
+    </message>
+    <message>
+        <source>Level: %1 / %2 (%3)</source>
+        <translation>Level: %1 / %2 (%3)</translation>
+    </message>
+    <message>
+        <source>Status: %1</source>
+        <translation>Status: %1</translation>
+    </message>
+    <message>
+        <source>Off</source>
+        <translation>Off</translation>
+    </message>
+    <message>
+        <source>Set keyboard backlight level %1</source>
+        <translation>Set keyboard backlight level %1</translation>
+    </message>
+    <message>
+        <source>Confirm Keyboard Backlight</source>
+        <translation>Confirm Keyboard Backlight</translation>
+    </message>
+    <message>
+        <source>Set keyboard backlight level on %1 to %2?</source>
+        <translation>Set keyboard backlight level on %1 to %2?</translation>
+    </message>
+    <message>
+        <source>Cooling &amp; Thermals</source>
+        <translation>Cooling &amp; Thermals</translation>
+    </message>
+    <message>
+        <source>OEM Fan Profile: %1 (%2)</source>
+        <translation>OEM Fan Profile: %1 (%2)</translation>
+    </message>
+    <message>
+        <source>Temperature Sensors: %1</source>
+        <translation>Temperature Sensors: %1</translation>
+    </message>
+    <message>
+        <source>Open %1 for Fan Profiles</source>
+        <translation>Open %1 for Fan Profiles</translation>
+    </message>
+    <message>
+        <source>Open Vendor Application</source>
+        <translation>Open Vendor Application</translation>
+    </message>
+    <message>
+        <source>Launch verified vendor application '%1' to manage fan profiles?</source>
+        <translation>Launch verified vendor application '%1' to manage fan profiles?</translation>
+    </message>
+    <message>
+        <source>Graphics &amp; MUX Configuration</source>
+        <translation>Graphics &amp; MUX Configuration</translation>
+    </message>
+    <message>
+        <source>Open %1</source>
+        <translation>Open %1</translation>
+    </message>
+    <message>
+        <source>Open Vendor Graphics Tool</source>
+        <translation>Open Vendor Graphics Tool</translation>
+    </message>
+    <message>
+        <source>Launch verified vendor application '%1' for hybrid graphics or MUX settings?</source>
+        <translation>Launch verified vendor application '%1' for hybrid graphics or MUX settings?</translation>
+    </message>
+    <message>
+        <source>Topology: %1 • Session: %2 • MUX/Offload: %3</source>
+        <translation>Topology: %1 • Session: %2 • MUX/Offload: %3</translation>
+    </message>
+    <message>
+        <source>Detected Hardware Capabilities</source>
+        <translation>Detected Hardware Capabilities</translation>
+    </message>
+    <message>
+        <source>Source: %1</source>
+        <translation>Source: %1</translation>
+    </message>
+    <message>
+        <source>Linux Community Tools &amp; Integrations</source>
+        <translation>Linux Community Tools &amp; Integrations</translation>
+    </message>
+    <message>
+        <source>Installed (%1)</source>
+        <translation>Installed (%1)</translation>
+    </message>
+    <message>
+        <source>Not installed</source>
+        <translation>Not installed</translation>
+    </message>
+    <message>
+        <source>Open App</source>
+        <translation>Open App</translation>
+    </message>
+    <message>
+        <source>Launch verified vendor application '%1'?</source>
+        <translation>Launch verified vendor application '%1'?</translation>
+    </message>
+    <message>
+        <source>Service: %1 • %2</source>
+        <translation>Service: %1 • %2</translation>
+    </message>
+    <message>
+        <source>Session: %1</source>
+        <translation>Session: %1</translation>
+    </message>
+    <message>
+        <source>Missing dependencies: %1</source>
+        <translation>Missing dependencies: %1</translation>
+    </message>
+    <message>
+        <source>Package &amp; RO-Repo Recommendations</source>
+        <translation>Package &amp; RO-Repo Recommendations</translation>
+    </message>
+    <message>
+        <source>%1 (Package: %2)</source>
+        <translation>%1 (Package: %2)</translation>
+    </message>
+    <message>
+        <source>View in Ro-Store</source>
+        <translation>View in Ro-Store</translation>
+    </message>
+    <message>
+        <source>Open Ro-Store</source>
+        <translation>Open Ro-Store</translation>
+    </message>
+    <message>
+        <source>Open Ro-Store for package %1</source>
+        <translation>Open Ro-Store for package %1</translation>
+    </message>
+    <message>
+        <source>Open Ro-Store to review package '%1'? Installation always requires your approval inside Ro-Store.</source>
+        <translation>Open Ro-Store to review package '%1'? Installation always requires your approval inside Ro-Store.</translation>
+    </message>
+    <message>
+        <source>Repo: %1 • RO-Repo: %2 • License: %3</source>
+        <translation>Repo: %1 • RO-Repo: %2 • License: %3</translation>
+    </message>
+    <message>
+        <source>Packaging required</source>
+        <translation>Packaging required</translation>
+    </message>
+    <message>
+        <source>See source</source>
+        <translation>See source</translation>
+    </message>
+    <message>
+        <source>RO Store handoff (%1): %2</source>
+        <translation>RO Store handoff (%1): %2</translation>
+    </message>
+    <message>
+        <source>RO Store package handoff is not yet integrated; tools are never installed automatically.</source>
+        <translation>RO Store package handoff is not yet integrated; tools are never installed automatically.</translation>
     </message>
 </context>
 </TS>

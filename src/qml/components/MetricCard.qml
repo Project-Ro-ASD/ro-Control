@@ -72,7 +72,7 @@ Button {
             implicitHeight: card.theme.tokens.spaceXs
             radius: height / 2
             color: card.theme.grid
-            visible: !miniChart.visible || card.historyKey === "disk"
+            visible: card.historyKey === "disk"
 
             Rectangle {
                 visible: Number.isFinite(card.percent)
@@ -84,9 +84,8 @@ Button {
         }
 
         ColumnLayout {
-            id: miniChart
             Layout.fillWidth: true
-            visible: card.historyActive && spark.points.some(point => point.status === "ready")
+            visible: card.historyKey !== "disk" || spark.hasTrend
             spacing: card.theme.tokens.spaceXs
 
             Label {
@@ -97,28 +96,55 @@ Button {
                 wrapMode: Text.Wrap
             }
 
-            TelemetrySparkline {
-                id: spark
+            Item {
                 Layout.fillWidth: true
-                Layout.preferredHeight: card.historyLabel.length ? 28 : 20
-                active: card.historyActive && miniChart.visible
-                interactive: false
-                theme: card.theme
-                lineColor: card.metricColor
-                points: card.historyActive && card.history && card.historyKey
-                    ? card.history.points(card.historyKey, endTime, 30, card.history.revision) : []
-                endTime: card.history?.now ?? 0
-                windowMs: 30000
+                Layout.preferredHeight: 20
+
+                Rectangle {
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    anchors.verticalCenter: parent.verticalCenter
+                    height: card.theme.tokens.spaceXs
+                    radius: height / 2
+                    color: card.theme.grid
+                    visible: !spark.hasTrend
+
+                    Rectangle {
+                        width: parent.width * (Number.isFinite(card.percent) ? Math.max(0, Math.min(100, card.percent)) / 100 : 0)
+                        height: parent.height
+                        radius: parent.radius
+                        color: card.metricColor
+                    }
+                }
+
+                TelemetrySparkline {
+                    id: spark
+                    objectName: "metricTrend"
+                    readonly property bool hasTrend: points.filter(point => point.status === "ready").length >= 2
+                    anchors.fill: parent
+                    visible: hasTrend
+                    active: card.historyActive && visible
+                    interactive: false
+                    theme: card.theme
+                    lineColor: card.metricColor
+                    points: card.historyActive && card.history && card.historyKey
+                        ? card.history.points(card.historyKey, endTime, 30, card.history.revision) : []
+                    endTime: card.history?.now ?? 0
+                    windowMs: 30000
+                }
             }
         }
 
         Label {
             Layout.fillWidth: true
             text: card.stateText || card.detail
+            Layout.alignment: Qt.AlignTop
             textFormat: Text.PlainText
             wrapMode: Text.Wrap
             color: card.theme.textMuted
             font.pixelSize: Math.round(card.theme.metrics.caption * card.uiScale)
         }
+
+        Item { Layout.fillHeight: true }
     }
 }

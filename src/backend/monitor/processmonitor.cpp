@@ -384,9 +384,13 @@ ProcessMonitor::ScanSnapshot ProcessMonitor::scanSnapshot(
     const QHash<QPair<int, qint64>, qint64> &prevCpuTicks,
     qint64 prevTotalCpuTicks, qint64 elapsedMs) {
   ScanSnapshot snapshot;
-  if (!QFileInfo::exists(procRoot)) {
+  const QByteArray root = QFile::encodeName(procRoot);
+  if (::access(root.constData(), R_OK | X_OK) != 0) {
+    snapshot.permissionDenied = errno == EACCES || errno == EPERM;
     return snapshot;
   }
+  if (!QFileInfo(procRoot).isDir())
+    return snapshot;
 
   const qint64 totalTicks = readTotalCpuTicks();
   const int cpuCount = onlineCpuCount();
@@ -407,6 +411,7 @@ ProcessMonitor::ScanSnapshot ProcessMonitor::scanSnapshot(
       continue;
     }
 
+    ++snapshot.scannedProcessCount;
     ProcessInfo info;
     info.pid = pid;
     const uint ownerId = entry.ownerId();
@@ -495,12 +500,16 @@ ProcessMonitor::ScanSnapshot ProcessMonitor::scanSnapshot(
 }
 
 void ProcessMonitor::applySnapshot(ScanSnapshot snapshot) {
-  const bool firstScan = !m_scanCompleted;
+  const bool scanStateChanged =
+      !m_scanCompleted || m_scanPermissionDenied != snapshot.permissionDenied ||
+      m_scannedProcessCount != snapshot.scannedProcessCount;
   m_scanCompleted = true;
+  m_scanPermissionDenied = snapshot.permissionDenied;
+  m_scannedProcessCount = snapshot.scannedProcessCount;
   if (!snapshot.available) {
     setAvailable(false);
     clearProcesses();
-    if (firstScan)
+    if (scanStateChanged)
       emit processesChanged();
     return;
   }

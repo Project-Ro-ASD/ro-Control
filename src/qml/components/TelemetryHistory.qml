@@ -56,7 +56,8 @@ SectionPanel {
         {key: "diskTemp", label: qsTr("Highest disk temperature"), unit: "°C"}
     ]
 
-    ComboBox {
+    ThemedComboBox {
+        theme: history.theme
         Accessible.name: qsTr("History time range")
         textRole: "label"
         model: [
@@ -73,10 +74,10 @@ SectionPanel {
         }
     }
 
-    ToolButton {
+    DisclosureButton {
         id: showMetrics
-        text: checked ? qsTr("Hide metric choices") : qsTr("Choose metrics")
-        checkable: true
+        theme: history.theme
+        caption: qsTr("Choose metrics")
     }
 
     Flow {
@@ -84,7 +85,8 @@ SectionPanel {
         visible: showMetrics.checked
         Repeater {
             model: history.metrics
-            CheckBox {
+            ThemedCheckBox {
+                theme: history.theme
                 required property var modelData
                 required property int index
                 text: modelData.label

@@ -187,6 +187,8 @@ void RamMonitor::refresh() {
   if (!pressure.isEmpty())
     m_metrics.insert("pressure", pressure);
   m_metrics.insert("zram", m_zramMetrics);
+  if (m_zswapKnown)
+    m_metrics.insert("zswapEnabled", m_zswapEnabled);
   if (!snapshot.valid) {
     setAvailable(false);
     clearMetrics();
@@ -338,12 +340,16 @@ void RamMonitor::refreshCompressionTelemetry() {
 
   QFile zswap(zswapEnabledPath());
   bool zswapEnabled = false;
+  m_zswapKnown = false;
   if (zswap.open(QIODevice::ReadOnly | QIODevice::Text)) {
     const QString value =
         QString::fromUtf8(zswap.readAll()).trimmed().toLower();
     zswapEnabled = value == QStringLiteral("y") ||
                    value == QStringLiteral("1") ||
                    value == QStringLiteral("enabled");
+    m_zswapKnown = zswapEnabled || value == QStringLiteral("n") ||
+                   value == QStringLiteral("0") ||
+                   value == QStringLiteral("disabled");
   }
   if (m_zswapEnabled != zswapEnabled) {
     m_zswapEnabled = zswapEnabled;

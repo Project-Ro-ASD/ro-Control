@@ -147,6 +147,7 @@ ApplicationWindow {
     palette.button: colors.cardStrong
     palette.windowText: colors.text
     palette.text: colors.text
+    palette.placeholderText: colors.textMuted
     palette.buttonText: colors.text
     palette.highlight: colors.accentA
     palette.highlightedText: colors.onAccent

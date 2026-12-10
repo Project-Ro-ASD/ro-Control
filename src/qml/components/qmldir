@@ -22,3 +22,8 @@ ViewSelector 1.0 ViewSelector.qml
 InfoRow 1.0 InfoRow.qml
 EmptyState 1.0 EmptyState.qml
 DisclosureButton 1.0 DisclosureButton.qml
+ThemedTextField 1.0 ThemedTextField.qml
+ThemedSwitch 1.0 ThemedSwitch.qml
+ThemedCheckBox 1.0 ThemedCheckBox.qml
+ThemedSpinBox 1.0 ThemedSpinBox.qml
+ThemedScrollBar 1.0 ThemedScrollBar.qml

@@ -294,6 +294,11 @@ qt_add_qml_module(ro-control
         src/qml/components/SurfaceCard.qml
         src/qml/components/MetricCard.qml
         src/qml/components/StatusIndicator.qml
+        src/qml/components/ThemedTextField.qml
+        src/qml/components/ThemedSwitch.qml
+        src/qml/components/ThemedCheckBox.qml
+        src/qml/components/ThemedSpinBox.qml
+        src/qml/components/ThemedScrollBar.qml
         src/qml/components/ThemedComboBox.qml
         src/qml/components/TelemetryChart.qml
         src/qml/components/TelemetryBuffer.qml

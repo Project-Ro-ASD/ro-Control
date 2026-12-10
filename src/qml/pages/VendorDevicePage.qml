@@ -337,9 +337,16 @@ Item {
                         }
                     }
 
+                    Components.DisclosureButton {
+                        id: identityDetails
+                        theme: page.theme
+                        caption: qsTr("Technical evidence")
+                    }
+
                     GridLayout {
                         Layout.fillWidth: true
-                        columns: 2
+                        visible: identityDetails.checked
+                        columns: width > 680 * page.uiScale ? 2 : 1
                         columnSpacing: Math.round(Style.RoTokens.spaceMd * page.uiScale)
                         rowSpacing: Math.round(Style.RoTokens.spaceXs * page.uiScale)
 
@@ -348,36 +355,48 @@ Item {
                             color: page.theme.text
                             font.pixelSize: Math.round(12 * page.uiScale)
                             Layout.fillWidth: true
+                            textFormat: Text.PlainText
+                            wrapMode: Text.Wrap
                         }
                         Label {
                             text: qsTr("Product Family: %1").arg(page.displayValue(page.identity.productFamily, qsTr("Unknown")))
                             color: page.theme.text
                             font.pixelSize: Math.round(12 * page.uiScale)
                             Layout.fillWidth: true
+                            textFormat: Text.PlainText
+                            wrapMode: Text.Wrap
                         }
                         Label {
                             text: qsTr("Motherboard: %1 %2").arg(page.displayValue(page.identity.boardVendorNormalized, qsTr("Unknown"))).arg(page.displayValue(page.identity.boardName, ""))
                             color: page.theme.textMuted
                             font.pixelSize: Math.round(12 * page.uiScale)
                             Layout.fillWidth: true
+                            textFormat: Text.PlainText
+                            wrapMode: Text.Wrap
                         }
                         Label {
                             text: qsTr("BIOS/UEFI: %1 %2").arg(page.displayValue(page.identity.biosVendor, qsTr("Unknown"))).arg(page.displayValue(page.identity.biosVersion, ""))
                             color: page.theme.textMuted
                             font.pixelSize: Math.round(12 * page.uiScale)
                             Layout.fillWidth: true
+                            textFormat: Text.PlainText
+                            wrapMode: Text.Wrap
                         }
                         Label {
                             text: qsTr("Kernel Driver: %1").arg(page.displayValue(page.provider.activeKernelDriver, qsTr("None loaded")))
                             color: page.theme.textMuted
                             font.pixelSize: Math.round(12 * page.uiScale)
                             Layout.fillWidth: true
+                            textFormat: Text.PlainText
+                            wrapMode: Text.Wrap
                         }
                         Label {
                             text: qsTr("Detection: %1 (%2)").arg(page.displayValue(page.identity.detectionSource, qsTr("unknown"))).arg(page.displayValue(page.identity.detectionConfidence, qsTr("unverified")))
                             color: page.theme.textMuted
                             font.pixelSize: Math.round(12 * page.uiScale)
                             Layout.fillWidth: true
+                            textFormat: Text.PlainText
+                            wrapMode: Text.Wrap
                         }
                     }
                 }

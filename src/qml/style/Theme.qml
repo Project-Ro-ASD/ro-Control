@@ -34,7 +34,7 @@ QtObject {
     readonly property color textSoft: textMuted
     readonly property color cardStrong: useNative ? nativePalette.button : colors.raised
     readonly property color border: useNative ? mix(card, text, 0.18) : colors.border
-    readonly property color controlBorder: fallback.controlBorder
+    readonly property color controlBorder: useNative ? mix(card, text, 0.48) : fallback.controlBorder
     readonly property color accentA: useNative ? nativePalette.highlight : colors.accent
     readonly property color accentB: accentA
     readonly property color accentC: mix(card, accentA, tokens.opacityListCurrent)

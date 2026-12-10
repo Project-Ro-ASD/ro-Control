@@ -973,6 +973,202 @@ Third-party akmod modules require MOK signing.</source>
         <source>Up to date</source>
         <translation>Güncel</translation>
     </message>
+    <message>
+        <source>Integrated</source>
+        <translation>Tümleşik</translation>
+    </message>
+    <message>
+        <source>Discrete</source>
+        <translation>Harici</translation>
+    </message>
+    <message>
+        <source>Virtual</source>
+        <translation>Sanal</translation>
+    </message>
+    <message>
+        <source>Refresh</source>
+        <translation>Yenile</translation>
+    </message>
+    <message>
+        <source>Provider available</source>
+        <translation>Sağlayıcı kullanılabilir</translation>
+    </message>
+    <message>
+        <source>Current driver version</source>
+        <translation>Geçerli sürücü sürümü</translation>
+    </message>
+    <message>
+        <source>Unverified</source>
+        <translation>Doğrulanmadı</translation>
+    </message>
+    <message>
+        <source>Kernel: %1 · Distribution: %2</source>
+        <translation>Çekirdek: %1 · Dağıtım: %2</translation>
+    </message>
+    <message>
+        <source>Technical evidence</source>
+        <translation>Teknik kanıt</translation>
+    </message>
+    <message>
+        <source>Unavailable</source>
+        <translation>Kullanılamıyor</translation>
+    </message>
+    <message>
+        <source>unknown</source>
+        <translation>bilinmiyor</translation>
+    </message>
+    <message>
+        <source>Driver Updates &amp; Package Guidance</source>
+        <translation>Sürücü güncellemeleri ve paket rehberi</translation>
+    </message>
+    <message>
+        <source>Package availability unverified</source>
+        <translation>Paket kullanılabilirliği doğrulanmadı</translation>
+    </message>
+    <message>
+        <source>View in Ro-Store</source>
+        <translation>Ro-Store’da görüntüle</translation>
+    </message>
+    <message>
+        <source>Open Ro-Store</source>
+        <translation>Ro-Store’u aç</translation>
+    </message>
+    <message>
+        <source>Restart required — %1</source>
+        <translation>Yeniden başlatma gerekli — %1</translation>
+    </message>
+    <message>
+        <source>Restart required — the prepared NVIDIA driver will be active after reboot.</source>
+        <translation>Yeniden başlatma gerekli. Hazırlanan NVIDIA sürücüsü yeniden başlatınca etkinleşir.</translation>
+    </message>
+    <message>
+        <source>Universal Driver Center (%1 GPU)</source>
+        <translation>Genel sürücü merkezi (%1 GPU)</translation>
+    </message>
+    <message>
+        <source>Checking...</source>
+        <translation>Kontrol ediliyor…</translation>
+    </message>
+    <message>
+        <source>Check Updates</source>
+        <translation>Güncellemeleri denetle</translation>
+    </message>
+    <message>
+        <source>Updates</source>
+        <translation>Güncellemeler</translation>
+    </message>
+    <message>
+        <source>Compatibility</source>
+        <translation>Uyumluluk</translation>
+    </message>
+    <message>
+        <source>Hardware ID: %1  •  Kernel driver: %2 (%3)  •  Driver: %4  •  Stack: %5</source>
+        <translation>Donanım kimliği: %1 • Çekirdek sürücüsü: %2 (%3) • Sürücü: %4 • Grafik yığını: %5</translation>
+    </message>
+    <message>
+        <source>None</source>
+        <translation>Yok</translation>
+    </message>
+    <message>
+        <source>loaded</source>
+        <translation>yüklü</translation>
+    </message>
+    <message>
+        <source>not loaded</source>
+        <translation>yüklü değil</translation>
+    </message>
+    <message>
+        <source>Firmware: %1%2  •  Compatibility: kernel %3 / distro %4  •  Updates: %5</source>
+        <translation>Ürün yazılımı: %1%2 • Uyumluluk: çekirdek %3 / dağıtım %4 • Güncellemeler: %5</translation>
+    </message>
+    <message>
+        <source>Missing components: %1</source>
+        <translation>Eksik bileşenler: %1</translation>
+    </message>
+    <message>
+        <source>Compatibility notes: %1</source>
+        <translation>Uyumluluk notları: %1</translation>
+    </message>
+    <message>
+        <source>%1 (Unsupported: %2)</source>
+        <translation>%1 (Desteklenmiyor: %2)</translation>
+    </message>
+    <message>
+        <source>Not available</source>
+        <translation>Kullanılamıyor</translation>
+    </message>
+    <message>
+        <source>Checked: %1 (%2)</source>
+        <translation>Kontrol: %1 (%2)</translation>
+    </message>
+    <message>
+        <source>Unknown package</source>
+        <translation>Bilinmeyen paket</translation>
+    </message>
+    <message>
+        <source>Unknown source</source>
+        <translation>Bilinmeyen kaynak</translation>
+    </message>
+    <message>
+        <source>Repository match</source>
+        <translation>Depo eşleşmesi</translation>
+    </message>
+    <message>
+        <source>Present</source>
+        <translation>Mevcut</translation>
+    </message>
+    <message>
+        <source>Missing</source>
+        <translation>Eksik</translation>
+    </message>
+    <message>
+        <source>Reboot required for pending kernel %1</source>
+        <translation>Bekleyen %1 çekirdeği için yeniden başlatma gerekli</translation>
+    </message>
+    <message>
+        <source>Kernel: %1 (%2) • RO-Kernel: %3 • kernel-devel: %4 • Secure Boot: %5%6</source>
+        <translation>Çekirdek: %1 (%2) • RO-Kernel: %3 • kernel-devel: %4 • Güvenli Önyükleme: %5%6</translation>
+    </message>
+    <message>
+        <source>RO Store handoff (%1): %2</source>
+        <translation>Ro-Store aktarımı (%1): %2</translation>
+    </message>
+    <message>
+        <source>not_integrated</source>
+        <translation>entegre değil</translation>
+    </message>
+    <message>
+        <source>%1 · local configuration: %2, %3 · package GPG: %4 · metadata GPG: %5 · freshness: %6</source>
+        <translation>%1 · yerel yapılandırma: %2, %3 · paket GPG: %4 · üst veri GPG: %5 · güncellik: %6</translation>
+    </message>
+    <message>
+        <source>Completed stages: %1</source>
+        <translation>Tamamlanan aşamalar: %1</translation>
+    </message>
+    <message>
+        <source>Failed stage: %1</source>
+        <translation>Başarısız aşama: %1</translation>
+    </message>
+    <message>
+        <source>System state: %1</source>
+        <translation>Sistem durumu: %1</translation>
+    </message>
+    <message>
+        <source>Dismiss</source>
+        <translation>Kapat</translation>
+    </message>
+    <message>
+        <source>%1 • %2 (%3)</source>
+        <translation>%1 • %2 (%3)</translation>
+    </message>
+    <message>
+        <source>• %1 — %2</source>
+        <translation>• %1 — %2</translation>
+    </message>
+    <message>
+        <source>%1 · %2 · %3</source>
+        <translation>%1 · %2 · %3</translation>
+    </message>
 </context>
 <context>
     <name>FanController</name>
@@ -1428,6 +1624,38 @@ Third-party akmod modules require MOK signing.</source>
     <message>
         <source>Waiting for a valid fan controller sample.</source>
         <translation>Geçerli fan denetleyicisi örneği bekleniyor.</translation>
+    </message>
+    <message>
+        <source>SERVICE UNAVAILABLE</source>
+        <translation>SERVİS KULLANILAMIYOR</translation>
+    </message>
+    <message>
+        <source>APPLYING...</source>
+        <translation>UYGULANIYOR…</translation>
+    </message>
+    <message>
+        <source>THERMAL OVERRIDE (100%)</source>
+        <translation>TERMAL KORUMA (%100)</translation>
+    </message>
+    <message>
+        <source>ro-Control system service is unavailable. Start ro-control.service to read or change fan policies.</source>
+        <translation>ro-Control sistem servisi kullanılamıyor. Fan ilkelerini okumak veya değiştirmek için ro-control.service birimini başlatın.</translation>
+    </message>
+    <message>
+        <source>Thermal safety override is active (%1 °C &gt;= %2 °C). Fan speed is locked at 100% until temperature recovers.</source>
+        <translation>Termal koruma etkin (%1 °C ≥ %2 °C). Sıcaklık düşene kadar fan hızı yüzde 100’de kalır.</translation>
+    </message>
+    <message>
+        <source>Authorization denied: %1</source>
+        <translation>Yetkilendirme reddedildi: %1</translation>
+    </message>
+    <message>
+        <source>%1 RPM</source>
+        <translation>%1 dev/dk</translation>
+    </message>
+    <message>
+        <source>Unavailable</source>
+        <translation>Kullanılamıyor</translation>
     </message>
 </context>
 <context>
@@ -2964,7 +3192,7 @@ GPU kontrol hedefi: %3</translation>
     </message>
     <message>
         <source>ZRAM allocated</source>
-        <translation>Ayrılan ZRAM</translation>
+        <translation>ZRAM fiziksel bellek kullanımı</translation>
     </message>
     <message>
         <source>ZRAM compression ratio</source>
@@ -2977,6 +3205,183 @@ GPU kontrol hedefi: %3</translation>
     <message>
         <source>zswap</source>
         <translation>zswap</translation>
+    </message>
+    <message>
+        <source>Suspended</source>
+        <translation>Askıda</translation>
+    </message>
+    <message>
+        <source>Integrated</source>
+        <translation>Tümleşik</translation>
+    </message>
+    <message>
+        <source>Discrete</source>
+        <translation>Harici</translation>
+    </message>
+    <message>
+        <source>Virtual</source>
+        <translation>Sanal</translation>
+    </message>
+    <message>
+        <source>Unknown</source>
+        <translation>Bilinmiyor</translation>
+    </message>
+    <message>
+        <source>Supported</source>
+        <translation>Destekleniyor</translation>
+    </message>
+    <message>
+        <source>Disk activity · %1</source>
+        <translation>Disk etkinliği · %1</translation>
+    </message>
+    <message>
+        <source>Inactive</source>
+        <translation>Etkin değil</translation>
+    </message>
+    <message>
+        <source>All physical disks</source>
+        <translation>Tüm fiziksel diskler</translation>
+    </message>
+    <message>
+        <source>Device measurements</source>
+        <translation>Aygıt ölçümleri</translation>
+    </message>
+    <message>
+        <source>Device history requires a verified disk identity.</source>
+        <translation>Aygıt geçmişi için doğrulanmış disk kimliği gerekir.</translation>
+    </message>
+    <message>
+        <source>Driver: %1</source>
+        <translation>Sürücü: %1</translation>
+    </message>
+    <message>
+        <source>unknown</source>
+        <translation>bilinmiyor</translation>
+    </message>
+    <message>
+        <source>Processor topology and per-core usage</source>
+        <translation>İşlemci topolojisi ve çekirdek kullanımı</translation>
+    </message>
+    <message>
+        <source>Logical processors</source>
+        <translation>Mantıksal işlemciler</translation>
+    </message>
+    <message>
+        <source> (active fan/power control target)</source>
+        <translation> (etkin fan/güç denetim hedefi)</translation>
+    </message>
+    <message>
+        <source> (monitoring only; fan/power controls remain bound to control target)</source>
+        <translation> (yalnızca izleme; fan ve güç ayarları denetim hedefine bağlı)</translation>
+    </message>
+    <message>
+        <source>Monitoring: %1 [%2] · %3%4
+Fan &amp; power control target: %5</source>
+        <translation>İzlenen: %1 [%2] · %3%4\nFan ve güç denetim hedefi: %5</translation>
+    </message>
+    <message>
+        <source>Shared system memory</source>
+        <translation>Paylaşılan sistem belleği</translation>
+    </message>
+    <message>
+        <source>Dedicated GPU memory</source>
+        <translation>Ayrılmış GPU belleği</translation>
+    </message>
+    <message>
+        <source>Vendor: %1</source>
+        <translation>Üretici: %1</translation>
+    </message>
+    <message>
+        <source>Class: %1</source>
+        <translation>Sınıf: %1</translation>
+    </message>
+    <message>
+        <source>Kernel module: %1</source>
+        <translation>Çekirdek modülü: %1</translation>
+    </message>
+    <message>
+        <source>Power state: %1</source>
+        <translation>Güç durumu: %1</translation>
+    </message>
+    <message>
+        <source>Suspended (power saving)</source>
+        <translation>Askıda (güç tasarrufu)</translation>
+    </message>
+    <message>
+        <source>Shared memory (driver-reported VRAM)</source>
+        <translation>Paylaşılan bellek (sürücünün bildirdiği VRAM)</translation>
+    </message>
+    <message>
+        <source>GT0 active: %1</source>
+        <translation>GT0 etkin: %1</translation>
+    </message>
+    <message>
+        <source>Utilization: %1</source>
+        <translation>Kullanım: %1</translation>
+    </message>
+    <message>
+        <source>Temperature: %1</source>
+        <translation>Sıcaklık: %1</translation>
+    </message>
+    <message>
+        <source>Graphics clock: %1</source>
+        <translation>Grafik saat hızı: %1</translation>
+    </message>
+    <message>
+        <source>Memory clock: %1</source>
+        <translation>Bellek saat hızı: %1</translation>
+    </message>
+    <message>
+        <source>Fan: %1 / %2</source>
+        <translation>Fan: %1 / %2</translation>
+    </message>
+    <message>
+        <source>Temperature sensor</source>
+        <translation>Sıcaklık algılayıcısı</translation>
+    </message>
+    <message>
+        <source>Note: %1</source>
+        <translation>Not: %1</translation>
+    </message>
+    <message>
+        <source>Graphics topology: %1</source>
+        <translation>Grafik topolojisi: %1</translation>
+    </message>
+    <message>
+        <source>Hybrid (iGPU + dGPU)</source>
+        <translation>Hibrit (iGPU + dGPU)</translation>
+    </message>
+    <message>
+        <source>Session: %1</source>
+        <translation>Oturum: %1</translation>
+    </message>
+    <message>
+        <source>Render offload: %1</source>
+        <translation>Grafik işlem aktarımı: %1</translation>
+    </message>
+    <message>
+        <source>MUX switch: %1</source>
+        <translation>MUX anahtarı: %1</translation>
+    </message>
+    <message>
+        <source>Compatibility: %1</source>
+        <translation>Uyumluluk: %1</translation>
+    </message>
+    <message>
+        <source>Operating options (read-only): %1</source>
+        <translation>Çalışma seçenekleri (salt okunur): %1</translation>
+    </message>
+    <message>
+        <source>Waiting for data</source>
+        <translation>Veri bekleniyor</translation>
+    </message>
+    <message>
+        <source>%1 (%2): %3</source>
+        <translation>%1 (%2): %3</translation>
+    </message>
+    <message>
+        <source>%1: %2</source>
+        <translation>%1: %2</translation>
     </message>
 </context>
 <context>
@@ -3473,6 +3878,10 @@ Kapalı kaynak kuruluma devam etmek için Kabul Et&apos;i, iptal etmek için Red
         <source>Failed to renice process %1 to %2.</source>
         <translation>%1 sürecinin nice değeri %2 olarak değiştirilemedi.</translation>
     </message>
+    <message>
+        <source>Connection to systemd is unavailable.</source>
+        <translation>systemd bağlantısı kullanılamıyor.</translation>
+    </message>
 </context>
 <context>
     <name>RefreshToolButton</name>
@@ -3480,6 +3889,10 @@ Kapalı kaynak kuruluma devam etmek için Kabul Et&apos;i, iptal etmek için Red
         <location filename="../src/qml/components/RefreshToolButton.qml" line="+13"/>
         <source>Refresh</source>
         <translation>Yenile</translation>
+    </message>
+    <message>
+        <source>Refreshing…</source>
+        <translation>Yenileniyor…</translation>
     </message>
 </context>
 <context>
@@ -3922,6 +4335,294 @@ Kapalı kaynak kuruluma devam etmek için Kabul Et&apos;i, iptal etmek için Red
     <message>
         <source>The completed scan returned no process records.</source>
         <translation>Tamamlanan taramada süreç kaydı bulunmadı.</translation>
+    </message>
+    <message>
+        <source>Storage Devices</source>
+        <translation>Depolama aygıtları</translation>
+    </message>
+    <message>
+        <source>Network Profiles</source>
+        <translation>Ağ profilleri</translation>
+    </message>
+    <message>
+        <source>Read-only</source>
+        <translation>Salt okunur</translation>
+    </message>
+    <message>
+        <source>Open</source>
+        <translation>Aç</translation>
+    </message>
+    <message>
+        <source>Sorted descending</source>
+        <translation>Azalan sırada</translation>
+    </message>
+    <message>
+        <source>Sorted ascending</source>
+        <translation>Artan sırada</translation>
+    </message>
+    <message>
+        <source>Permission required</source>
+        <translation>İzin gerekli</translation>
+    </message>
+    <message>
+        <source>Process telemetry unavailable</source>
+        <translation>Süreç telemetrisi kullanılamıyor</translation>
+    </message>
+    <message>
+        <source>Search all processes by name or PID. Click a process to inspect its details and systemd service.</source>
+        <translation>Süreçleri ad veya PID ile arayın. Ayrıntılarını ve systemd servisini görmek için bir süreç seçin.</translation>
+    </message>
+    <message>
+        <source>Search by process name or PID...</source>
+        <translation>Süreç adıyla veya PID ile ara…</translation>
+    </message>
+    <message>
+        <source>Clear</source>
+        <translation>Temizle</translation>
+    </message>
+    <message>
+        <source>User</source>
+        <translation>Kullanıcı</translation>
+    </message>
+    <message>
+        <source>No processes match the current search filter.</source>
+        <translation>Arama filtresiyle eşleşen süreç yok.</translation>
+    </message>
+    <message>
+        <source>Permission denied while reading the process filesystem.</source>
+        <translation>Süreç dosya sistemini okuma izni reddedildi.</translation>
+    </message>
+    <message>
+        <source>Selected Process: %1 (PID %2)</source>
+        <translation>Seçili süreç: %1 (PID %2)</translation>
+    </message>
+    <message>
+        <source>Selected Process</source>
+        <translation>Seçili süreç</translation>
+    </message>
+    <message>
+        <source>User: %1</source>
+        <translation>Kullanıcı: %1</translation>
+    </message>
+    <message>
+        <source>Memory: %1</source>
+        <translation>Bellek: %1</translation>
+    </message>
+    <message>
+        <source>System</source>
+        <translation>Sistem</translation>
+    </message>
+    <message>
+        <source>Retry</source>
+        <translation>Yeniden dene</translation>
+    </message>
+    <message>
+        <source>Lower priority (+1 nice)</source>
+        <translation>Önceliği düşür (+1 nice)</translation>
+    </message>
+    <message>
+        <source>Raise priority (-1 nice)</source>
+        <translation>Önceliği yükselt (-1 nice)</translation>
+    </message>
+    <message>
+        <source>Clear selection</source>
+        <translation>Seçimi temizle</translation>
+    </message>
+    <message>
+        <source>Manage Storage</source>
+        <translation>Depolamayı yönet</translation>
+    </message>
+    <message>
+        <source>Block device details</source>
+        <translation>Blok aygıtı ayrıntıları</translation>
+    </message>
+    <message>
+        <source>Capacity unavailable</source>
+        <translation>Kapasite bilgisi yok</translation>
+    </message>
+    <message>
+        <source>Filesystem capacity</source>
+        <translation>Dosya sistemi kapasitesi</translation>
+    </message>
+    <message>
+        <source>Read/write</source>
+        <translation>Okuma/yazma</translation>
+    </message>
+    <message>
+        <source>I/O rates unavailable</source>
+        <translation>G/Ç hızları kullanılamıyor</translation>
+    </message>
+    <message>
+        <source>Manage Network</source>
+        <translation>Ağı yönet</translation>
+    </message>
+    <message>
+        <source>Receive %1/s · Transmit %2/s</source>
+        <translation>Alım %1/sn · Gönderim %2/sn</translation>
+    </message>
+    <message>
+        <source>Rates unavailable</source>
+        <translation>Hız ölçümü kullanılamıyor</translation>
+    </message>
+    <message>
+        <source>Up</source>
+        <translation>Bağlı</translation>
+    </message>
+    <message>
+        <source>Down</source>
+        <translation>Kapalı</translation>
+    </message>
+    <message>
+        <source>No carrier</source>
+        <translation>Taşıyıcı sinyal yok</translation>
+    </message>
+    <message>
+        <source>Link state unavailable</source>
+        <translation>Bağlantı durumu kullanılamıyor</translation>
+    </message>
+    <message>
+        <source>Loopback</source>
+        <translation>Geri döngü</translation>
+    </message>
+    <message>
+        <source>Tunnel</source>
+        <translation>Tünel</translation>
+    </message>
+    <message>
+        <source>Confirm %1</source>
+        <translation>%1 işlemini onayla</translation>
+    </message>
+    <message>
+        <source>Disconnect</source>
+        <translation>Bağlantıyı kes</translation>
+    </message>
+    <message>
+        <source>Disconnect %1? Active connections may be interrupted.</source>
+        <translation>%1 bağlantısı kesilsin mi? Etkin bağlantılar kesilebilir.</translation>
+    </message>
+    <message>
+        <source>Scan Wi-Fi</source>
+        <translation>Wi-Fi ağlarını tara</translation>
+    </message>
+    <message>
+        <source>No block devices found.</source>
+        <translation>Blok aygıtı bulunamadı.</translation>
+    </message>
+    <message>
+        <source>No saved profiles found.</source>
+        <translation>Kayıtlı profil bulunamadı.</translation>
+    </message>
+    <message>
+        <source>Disconnected</source>
+        <translation>Bağlantı kesildi</translation>
+    </message>
+    <message>
+        <source>Safely Remove</source>
+        <translation>Güvenle çıkar</translation>
+    </message>
+    <message>
+        <source>Unmount</source>
+        <translation>Ayır</translation>
+    </message>
+    <message>
+        <source>Mount</source>
+        <translation>Bağla</translation>
+    </message>
+    <message>
+        <source>Connect</source>
+        <translation>Bağlan</translation>
+    </message>
+    <message>
+        <source>Nearby Wi-Fi networks</source>
+        <translation>Yakındaki Wi-Fi ağları</translation>
+    </message>
+    <message>
+        <source>Connect to open Wi-Fi</source>
+        <translation>Açık Wi-Fi ağına bağlan</translation>
+    </message>
+    <message>
+        <source>Failed to terminate PID %1 (%2).</source>
+        <translation>PID %1 (%2) sonlandırılamadı.</translation>
+    </message>
+    <message>
+        <source>Failed to change priority of PID %1.</source>
+        <translation>PID %1 önceliği değiştirilemedi.</translation>
+    </message>
+    <message>
+        <source>Systemd Service:</source>
+        <translation>systemd servisi:</translation>
+    </message>
+    <message>
+        <source>Checking systemd unit...</source>
+        <translation>systemd birimi kontrol ediliyor…</translation>
+    </message>
+    <message>
+        <source>No related systemd service found.</source>
+        <translation>İlgili systemd servisi bulunamadı.</translation>
+    </message>
+    <message>
+        <source>Open related service</source>
+        <translation>İlgili servisi aç</translation>
+    </message>
+    <message>
+        <source>Terminate (SIGTERM)</source>
+        <translation>Sonlandır (SIGTERM)</translation>
+    </message>
+    <message>
+        <source>%1 physical · %2 logical or virtual</source>
+        <translation>%1 fiziksel · %2 mantıksal veya sanal</translation>
+    </message>
+    <message>
+        <source>Parent device: %1</source>
+        <translation>Üst aygıt: %1</translation>
+    </message>
+    <message>
+        <source>Encrypted: %1</source>
+        <translation>Şifreli: %1</translation>
+    </message>
+    <message>
+        <source>Available: %1</source>
+        <translation>Kullanılabilir: %1</translation>
+    </message>
+    <message>
+        <source>Read: %1/s   Write: %2/s</source>
+        <translation>Okuma: %1/sn   Yazma: %2/sn</translation>
+    </message>
+    <message>
+        <source>Read/write IOPS %1 / %2</source>
+        <translation>Okuma/yazma IOPS %1 / %2</translation>
+    </message>
+    <message>
+        <source>Wi-Fi</source>
+        <translation>Wi-Fi</translation>
+    </message>
+    <message>
+        <source>Received %1 • Sent %2</source>
+        <translation>Alınan %1 • Gönderilen %2</translation>
+    </message>
+    <message>
+        <source>%1 %2?</source>
+        <translation>%1 %2?</translation>
+    </message>
+    <message>
+        <source>SMART</source>
+        <translation>SMART</translation>
+    </message>
+    <message>
+        <source>Nice: %1</source>
+        <translation>Nice: %1</translation>
+    </message>
+    <message>
+        <source>%1 %2 °C</source>
+        <translation>%1 %2 °C</translation>
+    </message>
+    <message>
+        <source>%1 Mb/s</source>
+        <translation>%1 Mb/sn</translation>
+    </message>
+    <message>
+        <source>MTU: %1</source>
+        <translation>MTU: %1</translation>
     </message>
 </context>
 <context>
@@ -4511,6 +5212,394 @@ Kapalı kaynak kuruluma devam etmek için Kabul Et&apos;i, iptal etmek için Red
         <source>Running kernel</source>
         <translation>Çalışan çekirdek</translation>
     </message>
+    <message>
+        <source>Fully Integrated</source>
+        <translation>Tam entegre</translation>
+    </message>
+    <message>
+        <source>Running</source>
+        <translation>Çalışıyor</translation>
+    </message>
+    <message>
+        <source>Reachable</source>
+        <translation>Erişilebilir</translation>
+    </message>
+    <message>
+        <source>Installed</source>
+        <translation>Kurulu</translation>
+    </message>
+    <message>
+        <source>Not Installed</source>
+        <translation>Kurulu değil</translation>
+    </message>
+    <message>
+        <source>Degraded</source>
+        <translation>Kısıtlı</translation>
+    </message>
+    <message>
+        <source>Unknown</source>
+        <translation>Bilinmiyor</translation>
+    </message>
+    <message>
+        <source>Verified RO-Kernel</source>
+        <translation>Doğrulanmış RO-Kernel</translation>
+    </message>
+    <message>
+        <source>Unverified RO-Kernel Hint</source>
+        <translation>Doğrulanmamış RO-Kernel işareti</translation>
+    </message>
+    <message>
+        <source>Standard Linux Kernel</source>
+        <translation>Standart Linux çekirdeği</translation>
+    </message>
+    <message>
+        <source>Graphics driver matching</source>
+        <translation>Grafik sürücüsü eşleşmesi</translation>
+    </message>
+    <message>
+        <source>Kernel modules</source>
+        <translation>Çekirdek modülleri</translation>
+    </message>
+    <message>
+        <source>Platform compatibility</source>
+        <translation>Platform uyumluluğu</translation>
+    </message>
+    <message>
+        <source>Telemetry support</source>
+        <translation>Telemetri desteği</translation>
+    </message>
+    <message>
+        <source>Hardware control support</source>
+        <translation>Donanım denetimi desteği</translation>
+    </message>
+    <message>
+        <source>Hybrid graphics</source>
+        <translation>Hibrit grafikler</translation>
+    </message>
+    <message>
+        <source>Kernel development files</source>
+        <translation>Çekirdek geliştirme dosyaları</translation>
+    </message>
+    <message>
+        <source>Kernel update readiness</source>
+        <translation>Çekirdek güncellemesine hazırlık</translation>
+    </message>
+    <message>
+        <source>OEM platform drivers</source>
+        <translation>OEM platform sürücüleri</translation>
+    </message>
+    <message>
+        <source>External kernel modules</source>
+        <translation>Harici çekirdek modülleri</translation>
+    </message>
+    <message>
+        <source>Hardware check</source>
+        <translation>Donanım denetimi</translation>
+    </message>
+    <message>
+        <source>Supported</source>
+        <translation>Destekleniyor</translation>
+    </message>
+    <message>
+        <source>Limited</source>
+        <translation>Sınırlı</translation>
+    </message>
+    <message>
+        <source>Unavailable</source>
+        <translation>Kullanılamıyor</translation>
+    </message>
+    <message>
+        <source>Unsupported</source>
+        <translation>Desteklenmiyor</translation>
+    </message>
+    <message>
+        <source>Integrated</source>
+        <translation>Tümleşik</translation>
+    </message>
+    <message>
+        <source>Discrete</source>
+        <translation>Harici</translation>
+    </message>
+    <message>
+        <source>Virtual</source>
+        <translation>Sanal</translation>
+    </message>
+    <message>
+        <source>unknown</source>
+        <translation>bilinmiyor</translation>
+    </message>
+    <message>
+        <source>Kernel driver</source>
+        <translation>Çekirdek sürücüsü</translation>
+    </message>
+    <message>
+        <source>unverified</source>
+        <translation>doğrulanmadı</translation>
+    </message>
+    <message>
+        <source>RO-ASD Ecosystem &amp; Kernel Compatibility</source>
+        <translation>RO-ASD ekosistemi ve çekirdek uyumluluğu</translation>
+    </message>
+    <message>
+        <source>Unverified</source>
+        <translation>Doğrulanmadı</translation>
+    </message>
+    <message>
+        <source>Ecosystem Components</source>
+        <translation>Ekosistem bileşenleri</translation>
+    </message>
+    <message>
+        <source>System Requirements &amp; Guidance</source>
+        <translation>Sistem gereksinimleri ve yönlendirme</translation>
+    </message>
+    <message>
+        <source>Open in Ro-Store</source>
+        <translation>Ro-Store’da aç</translation>
+    </message>
+    <message>
+        <source>Desktop Controls</source>
+        <translation>Masaüstü denetimleri</translation>
+    </message>
+    <message>
+        <source>Sound</source>
+        <translation>Ses</translation>
+    </message>
+    <message>
+        <source>No audio outputs found.</source>
+        <translation>Ses çıkışı bulunamadı.</translation>
+    </message>
+    <message>
+        <source>Default audio output</source>
+        <translation>Varsayılan ses çıkışı</translation>
+    </message>
+    <message>
+        <source>Volume</source>
+        <translation>Ses düzeyi</translation>
+    </message>
+    <message>
+        <source>Output volume</source>
+        <translation>Çıkış ses düzeyi</translation>
+    </message>
+    <message>
+        <source>Apply</source>
+        <translation>Uygula</translation>
+    </message>
+    <message>
+        <source>Unmute</source>
+        <translation>Sesi aç</translation>
+    </message>
+    <message>
+        <source>Mute</source>
+        <translation>Sesi kapat</translation>
+    </message>
+    <message>
+        <source>Display Brightness</source>
+        <translation>Ekran parlaklığı</translation>
+    </message>
+    <message>
+        <source>No hardware backlight found.</source>
+        <translation>Donanım arka aydınlatması bulunamadı.</translation>
+    </message>
+    <message>
+        <source>Brightness for %1</source>
+        <translation>%1 parlaklığı</translation>
+    </message>
+    <message>
+        <source>Update Transaction Preview</source>
+        <translation>Güncelleme işlemi önizlemesi</translation>
+    </message>
+    <message>
+        <source>Resolving the transaction with DNF5…</source>
+        <translation>İşlem DNF5 ile çözümleniyor…</translation>
+    </message>
+    <message>
+        <source>The preview declines the DNF5 confirmation. No packages are applied.</source>
+        <translation>Önizleme DNF5 onayını reddeder ve paketlerde değişiklik yapmaz.</translation>
+    </message>
+    <message>
+        <source>System Updates</source>
+        <translation>Sistem güncellemeleri</translation>
+    </message>
+    <message>
+        <source>Refreshing package repository metadata…</source>
+        <translation>Paket deposu üst verileri yenileniyor…</translation>
+    </message>
+    <message>
+        <source>Reading the local DNF5 cache…</source>
+        <translation>Yerel DNF5 önbelleği okunuyor…</translation>
+    </message>
+    <message>
+        <source>Update candidates from refreshed repositories: %1</source>
+        <translation>Yenilenen depolardaki güncelleme adayları: %1</translation>
+    </message>
+    <message>
+        <source>Update candidates in the local cache: %1</source>
+        <translation>Yerel önbellekteki güncelleme adayları: %1</translation>
+    </message>
+    <message>
+        <source>Results may be incomplete (%1 candidates).</source>
+        <translation>Sonuçlar eksik olabilir (%1 aday).</translation>
+    </message>
+    <message>
+        <source>DNF5 is unavailable.</source>
+        <translation>DNF5 kullanılamıyor.</translation>
+    </message>
+    <message>
+        <source>The package cache returned an unreadable result.</source>
+        <translation>Paket önbelleği okunamayan bir sonuç verdi.</translation>
+    </message>
+    <message>
+        <source>Could not refresh package repositories.</source>
+        <translation>Paket depoları yenilenemedi.</translation>
+    </message>
+    <message>
+        <source>The local package cache is unavailable.</source>
+        <translation>Yerel paket önbelleği kullanılamıyor.</translation>
+    </message>
+    <message>
+        <source>Read Cache</source>
+        <translation>Önbelleği oku</translation>
+    </message>
+    <message>
+        <source>Refresh Repositories</source>
+        <translation>Depoları yenile</translation>
+    </message>
+    <message>
+        <source>Preview Transaction</source>
+        <translation>İşlemi önizle</translation>
+    </message>
+    <message>
+        <source>Performance is limited: %1</source>
+        <translation>Performans sınırlı: %1</translation>
+    </message>
+    <message>
+        <source>No battery detected.</source>
+        <translation>Pil algılanmadı.</translation>
+    </message>
+    <message>
+        <source>Charging</source>
+        <translation>Şarj oluyor</translation>
+    </message>
+    <message>
+        <source>Discharging</source>
+        <translation>Şarj azalıyor</translation>
+    </message>
+    <message>
+        <source>Full</source>
+        <translation>Dolu</translation>
+    </message>
+    <message>
+        <source>Not charging</source>
+        <translation>Şarj olmuyor</translation>
+    </message>
+    <message>
+        <source>Hardware temperature sensors</source>
+        <translation>Donanım sıcaklık algılayıcıları</translation>
+    </message>
+    <message>
+        <source>Hardware and Power</source>
+        <translation>Donanım ve güç</translation>
+    </message>
+    <message>
+        <source>Updates</source>
+        <translation>Güncellemeler</translation>
+    </message>
+    <message>
+        <source>Topology: %1  •  Session: %2  •  Render offload: %3  •  MUX switch: %4</source>
+        <translation>Topoloji: %1 • Oturum: %2 • Grafik işlem aktarımı: %3 • MUX anahtarı: %4</translation>
+    </message>
+    <message>
+        <source>Hybrid (iGPU + dGPU)</source>
+        <translation>Hibrit (iGPU + dGPU)</translation>
+    </message>
+    <message>
+        <source> • Control Target</source>
+        <translation> • Denetim hedefi</translation>
+    </message>
+    <message>
+        <source>ID: %1  •  Vendor: %2  •  Driver: %3  •  Provider: %4  •  Power: %5</source>
+        <translation>Kimlik: %1 • Üretici: %2 • Sürücü: %3 • Sağlayıcı: %4 • Güç: %5</translation>
+    </message>
+    <message>
+        <source>None</source>
+        <translation>Yok</translation>
+    </message>
+    <message>
+        <source>Reboot required: %1</source>
+        <translation>Yeniden başlatma gerekli: %1</translation>
+    </message>
+    <message>
+        <source>Kernel or driver changes require a restart.</source>
+        <translation>Çekirdek veya sürücü değişiklikleri yeniden başlatma gerektiriyor.</translation>
+    </message>
+    <message>
+        <source>Secure Boot: %1  •  kernel-devel: %2  •  Firmware dir: %3  •  Module signing: %4 signed / %5 unsigned / %6 unverified</source>
+        <translation>Güvenli Önyükleme: %1 • kernel-devel: %2 • Ürün yazılımı dizini: %3 • Modül imzası: %4 imzalı / %5 imzasız / %6 doğrulanmadı</translation>
+    </message>
+    <message>
+        <source>present</source>
+        <translation>mevcut</translation>
+    </message>
+    <message>
+        <source>missing</source>
+        <translation>eksik</translation>
+    </message>
+    <message>
+        <source>Uncertainties: %1</source>
+        <translation>Belirsizlikler: %1</translation>
+    </message>
+    <message>
+        <source>Checking...</source>
+        <translation>Kontrol ediliyor…</translation>
+    </message>
+    <message>
+        <source>Present</source>
+        <translation>Mevcut</translation>
+    </message>
+    <message>
+        <source>Missing</source>
+        <translation>Eksik</translation>
+    </message>
+    <message>
+        <source>Reboot Required: %1</source>
+        <translation>Yeniden başlatma gerekli: %1</translation>
+    </message>
+    <message>
+        <source>A newer kernel is installed.</source>
+        <translation>Daha yeni bir çekirdek kurulu.</translation>
+    </message>
+    <message>
+        <source>Ro-Store: %1 • RO-Repo Channels: %2 • Last Verified: %3</source>
+        <translation>Ro-Store: %1 • RO-Repo kanalları: %2 • Son doğrulama: %3</translation>
+    </message>
+    <message>
+        <source>Never</source>
+        <translation>Hiçbir zaman</translation>
+    </message>
+    <message>
+        <source>Enforcing</source>
+        <translation>Zorunlu</translation>
+    </message>
+    <message>
+        <source>Permissive</source>
+        <translation>İzinli</translation>
+    </message>
+    <message>
+        <source>SELinux</source>
+        <translation>SELinux</translation>
+    </message>
+    <message>
+        <source>%1%</source>
+        <translation>%%1</translation>
+    </message>
+    <message>
+        <source>%1 [%2]%3</source>
+        <translation>%1 [%2]%3</translation>
+    </message>
+    <message>
+        <source>GPU</source>
+        <translation>GPU</translation>
+    </message>
 </context>
 <context>
     <name>T</name>
@@ -4580,7 +5669,7 @@ Kapalı kaynak kuruluma devam etmek için Kabul Et&apos;i, iptal etmek için Red
     </message>
     <message>
         <source>%1%</source>
-        <translation>%1%</translation>
+        <translation>%%1</translation>
     </message>
     <message>
         <source>%1 °C</source>
@@ -4846,6 +5935,10 @@ Kapalı kaynak kuruluma devam etmek için Kabul Et&apos;i, iptal etmek için Red
         <source>Inspect resource history</source>
         <translation>Kaynak geçmişini incele</translation>
     </message>
+    <message>
+        <source>%1 MHz</source>
+        <translation>%1 MHz</translation>
+    </message>
 </context>
 <context>
     <name>TelemetryHistory</name>
@@ -4965,7 +6058,7 @@ Kapalı kaynak kuruluma devam etmek için Kabul Et&apos;i, iptal etmek için Red
     <name>MetricCard</name>
     <message>
         <source>%1%</source>
-        <translation>%1%</translation>
+        <translation>%%1</translation>
     </message>
     <message>
         <source>%1 · %2</source>
@@ -5041,6 +6134,18 @@ Kapalı kaynak kuruluma devam etmek için Kabul Et&apos;i, iptal etmek için Red
     <message>
         <source>Navigation</source>
         <translation>Gezinme</translation>
+    </message>
+    <message>
+        <source>Interface language</source>
+        <translation>Arayüz dili</translation>
+    </message>
+    <message>
+        <source>System uses the desktop’s current color palette.</source>
+        <translation>Sistem modu masaüstünün geçerli renk paletini kullanır.</translation>
+    </message>
+    <message>
+        <source>Controls how often the interface samples resources.</source>
+        <translation>Arayüzün kaynakları ne sıklıkla örnekleyeceğini belirler.</translation>
     </message>
 </context>
 <context>
@@ -5181,6 +6286,10 @@ Kapalı kaynak kuruluma devam etmek için Kabul Et&apos;i, iptal etmek için Red
         <source>Verified Ready</source>
         <translation>Hazır olduğu doğrulandı</translation>
     </message>
+    <message>
+        <source>Limited</source>
+        <translation>Sınırlı</translation>
+    </message>
 </context>
 <context>
     <name>TelemetryChart</name>
@@ -5222,7 +6331,7 @@ Kapalı kaynak kuruluma devam etmek için Kabul Et&apos;i, iptal etmek için Red
     </message>
     <message>
         <source>%1%</source>
-        <translation>%1%</translation>
+        <translation>%%1</translation>
     </message>
     <message>
         <source>Stale</source>
@@ -5259,6 +6368,521 @@ Kapalı kaynak kuruluma devam etmek için Kabul Et&apos;i, iptal etmek için Red
         <source>Runtimes without matching hardware</source>
         <translation>Eşleşen donanımı olmayan çalışma ortamları</translation>
     </message>
+    <message>
+        <source>Verified Ready</source>
+        <translation>Hazır olduğu doğrulandı</translation>
+    </message>
+    <message>
+        <source>Available (Unverified)</source>
+        <translation>Kullanılabilir (doğrulanmadı)</translation>
+    </message>
+    <message>
+        <source>Dependencies Missing</source>
+        <translation>Eksik bağımlılıklar</translation>
+    </message>
+    <message>
+        <source>Not Detected</source>
+        <translation>Algılanmadı</translation>
+    </message>
+    <message>
+        <source>Unknown</source>
+        <translation>Bilinmiyor</translation>
+    </message>
+    <message>
+        <source>Not Installed</source>
+        <translation>Kurulu değil</translation>
+    </message>
+    <message>
+        <source>Local Models</source>
+        <translation>Yerel modeller</translation>
+    </message>
+    <message>
+        <source>Refresh</source>
+        <translation>Yenile</translation>
+    </message>
+    <message>
+        <source>AI Hardware Capabilities</source>
+        <translation>Yapay zekâ donanım yetenekleri</translation>
+    </message>
+    <message>
+        <source>Unverified</source>
+        <translation>Doğrulanmadı</translation>
+    </message>
+    <message>
+        <source>Unavailable</source>
+        <translation>Kullanılamıyor</translation>
+    </message>
+    <message>
+        <source>AI Compute Runtimes</source>
+        <translation>Yapay zekâ çalışma ortamları</translation>
+    </message>
+    <message>
+        <source>No matching hardware</source>
+        <translation>Eşleşen donanım yok</translation>
+    </message>
+    <message>
+        <source>Technical diagnostics</source>
+        <translation>Teknik tanılama</translation>
+    </message>
+    <message>
+        <source>Sentinel Connection</source>
+        <translation>Sentinel bağlantısı</translation>
+    </message>
+    <message>
+        <source>Connection State</source>
+        <translation>Bağlantı durumu</translation>
+    </message>
+    <message>
+        <source>Verified Capabilities</source>
+        <translation>Doğrulanmış yetenekler</translation>
+    </message>
+    <message>
+        <source>None negotiated</source>
+        <translation>Yetenek anlaşması yok</translation>
+    </message>
+    <message>
+        <source>Open Sentinel</source>
+        <translation>Sentinel’i aç</translation>
+    </message>
+    <message>
+        <source>Connect the Sentinel daemon to view local models.</source>
+        <translation>Yerel modelleri görmek için Sentinel arka plan hizmetine bağlanın.</translation>
+    </message>
+    <message>
+        <source>Local models require a compatible Sentinel connection.</source>
+        <translation>Yerel modeller için uyumlu bir Sentinel bağlantısı gerekir.</translation>
+    </message>
+    <message>
+        <source>This Sentinel connection does not expose the local model list.</source>
+        <translation>Bu Sentinel bağlantısı yerel model listesini sunmuyor.</translation>
+    </message>
+    <message>
+        <source>No models reported by Sentinel yet. Manage downloads directly in Sentinel.</source>
+        <translation>Sentinel henüz model bildirmedi. İndirmeleri Sentinel’de yönetin.</translation>
+    </message>
+    <message>
+        <source>Installed</source>
+        <translation>Kurulu</translation>
+    </message>
+    <message>
+        <source>Model Compatibility</source>
+        <translation>Model uyumluluğu</translation>
+    </message>
+    <message>
+        <source>Idle</source>
+        <translation>Boşta</translation>
+    </message>
+    <message>
+        <source>Open in Ro-Store</source>
+        <translation>Ro-Store’da aç</translation>
+    </message>
+    <message>
+        <source>Installed Only</source>
+        <translation>Yalnızca kurulu</translation>
+    </message>
+    <message>
+        <source>Permission Required</source>
+        <translation>İzin gerekli</translation>
+    </message>
+    <message>
+        <source>Hardware Unsupported</source>
+        <translation>Donanım desteklenmiyor</translation>
+    </message>
+    <message>
+        <source>Compatibility Unknown</source>
+        <translation>Uyumluluk bilinmiyor</translation>
+    </message>
+    <message>
+        <source>Probe Error</source>
+        <translation>Algılama hatası</translation>
+    </message>
+    <message>
+        <source>Sentinel: via local engine</source>
+        <translation>Sentinel: yerel motor üzerinden</translation>
+    </message>
+    <message>
+        <source>Sentinel: CPU fallback</source>
+        <translation>Sentinel: CPU’ya geri dönüş</translation>
+    </message>
+    <message>
+        <source>Not integrated in Sentinel</source>
+        <translation>Sentinel entegrasyonu yok</translation>
+    </message>
+    <message>
+        <source>Sentinel: Unknown</source>
+        <translation>Sentinel: bilinmiyor</translation>
+    </message>
+    <message>
+        <source>Connected (Capabilities Verified)</source>
+        <translation>Bağlı (yetenekler doğrulandı)</translation>
+    </message>
+    <message>
+        <source>Local Service Reachable</source>
+        <translation>Yerel servise erişilebiliyor</translation>
+    </message>
+    <message>
+        <source>Installed (Daemon Not Running)</source>
+        <translation>Kurulu (arka plan hizmeti çalışmıyor)</translation>
+    </message>
+    <message>
+        <source>Protocol Incompatible</source>
+        <translation>Protokol uyumsuz</translation>
+    </message>
+    <message>
+        <source>Temporarily Unavailable</source>
+        <translation>Geçici olarak kullanılamıyor</translation>
+    </message>
+    <message>
+        <source>Upstream Support Required</source>
+        <translation>Üst proje desteği gerekli</translation>
+    </message>
+    <message>
+        <source>Connection Error</source>
+        <translation>Bağlantı hatası</translation>
+    </message>
+    <message>
+        <source>Likely Fits Single GPU (Unverified)</source>
+        <translation>Muhtemelen tek GPU’ya sığar (doğrulanmadı)</translation>
+    </message>
+    <message>
+        <source>Tight GPU / Partial Offload</source>
+        <translation>GPU belleği sınırlı / kısmi aktarım</translation>
+    </message>
+    <message>
+        <source>CPU Fallback Only</source>
+        <translation>Yalnızca CPU seçeneği</translation>
+    </message>
+    <message>
+        <source>Estimated Memory Shortfall</source>
+        <translation>Tahmini bellek açığı</translation>
+    </message>
+    <message>
+        <source>Checked: %1</source>
+        <translation>Kontrol: %1</translation>
+    </message>
+    <message>
+        <source>Not checked</source>
+        <translation>Kontrol edilmedi</translation>
+    </message>
+    <message>
+        <source>Scanning...</source>
+        <translation>Taranıyor…</translation>
+    </message>
+    <message>
+        <source>Deep Probe</source>
+        <translation>Ayrıntılı tara</translation>
+    </message>
+    <message>
+        <source>CPU instruction sets, system memory, and per-GPU memory (dedicated VRAM is never pooled across GPUs or conflated with shared system RAM).</source>
+        <translation>CPU komut kümeleri, sistem belleği ve GPU başına bellek. Ayrılmış VRAM her GPU için ayrı raporlanır.</translation>
+    </message>
+    <message>
+        <source>CPU Architecture &amp; Cores</source>
+        <translation>CPU mimarisi ve çekirdekleri</translation>
+    </message>
+    <message>
+        <source>Verified CPU Vector ISA</source>
+        <translation>Doğrulanmış CPU vektör komut kümeleri</translation>
+    </message>
+    <message>
+        <source>None verified</source>
+        <translation>Doğrulanan yok</translation>
+    </message>
+    <message>
+        <source>System RAM (Total / Available)</source>
+        <translation>Sistem belleği (toplam / kullanılabilir)</translation>
+    </message>
+    <message>
+        <source>GPU Topology</source>
+        <translation>GPU topolojisi</translation>
+    </message>
+    <message>
+        <source>No GPU detected</source>
+        <translation>GPU algılanmadı</translation>
+    </message>
+    <message>
+        <source>%1 GPUs (Hybrid Graphics)</source>
+        <translation>%1 GPU (hibrit grafikler)</translation>
+    </message>
+    <message>
+        <source>%1 GPUs (Multi-GPU, unpooled VRAM)</source>
+        <translation>%1 GPU (ayrı VRAM)</translation>
+    </message>
+    <message>
+        <source>Dedicated VRAM: %1 total / %2 available</source>
+        <translation>Ayrılmış VRAM: %1 toplam / %2 kullanılabilir</translation>
+    </message>
+    <message>
+        <source>Dedicated VRAM: unverified</source>
+        <translation>Ayrılmış VRAM: doğrulanmadı</translation>
+    </message>
+    <message>
+        <source>Shared System Memory (not dedicated VRAM)</source>
+        <translation>Paylaşılan sistem belleği (ayrılmış VRAM değil)</translation>
+    </message>
+    <message>
+        <source>Memory kind: unknown</source>
+        <translation>Bellek türü: bilinmiyor</translation>
+    </message>
+    <message>
+        <source>unverified arch</source>
+        <translation>doğrulanmamış mimari</translation>
+    </message>
+    <message>
+        <source>ID: %1 • Driver: %2 • Arch: %3 • %4 • Power: %5</source>
+        <translation>Kimlik: %1 • Sürücü: %2 • Mimari: %3 • %4 • Güç: %5</translation>
+    </message>
+    <message>
+        <source>Installation, hardware eligibility, user permissions, runtime verification, and Sentinel compatibility are tracked independently.</source>
+        <translation>Kurulum, donanım uygunluğu, kullanıcı izinleri, çalışma ortamı doğrulaması ve Sentinel uyumluluğu ayrı ayrı izlenir.</translation>
+    </message>
+    <message>
+        <source>Install: %1 • Hardware: %2 • Access: %3 • Runtime: %4</source>
+        <translation>Kurulum: %1 • Donanım: %2 • Erişim: %3 • Çalışma ortamı: %4</translation>
+    </message>
+    <message>
+        <source>none</source>
+        <translation>yok</translation>
+    </message>
+    <message>
+        <source>installed</source>
+        <translation>kurulu</translation>
+    </message>
+    <message>
+        <source>not installed</source>
+        <translation>kurulu değil</translation>
+    </message>
+    <message>
+        <source>Driver API: %1 • Toolkit: %2</source>
+        <translation>Sürücü API’si: %1 • Araç kiti: %2</translation>
+    </message>
+    <message>
+        <source>Missing: %1</source>
+        <translation>Eksik: %1</translation>
+    </message>
+    <message>
+        <source>Note: %1</source>
+        <translation>Not: %1</translation>
+    </message>
+    <message>
+        <source>Local Unix socket IPC status (protocol v1.1). Sentinel is never started automatically without your consent.</source>
+        <translation>Yerel Unix soketi IPC durumu (protokol v1.1). Sentinel yalnızca onayınızla başlatılır.</translation>
+    </message>
+    <message>
+        <source>Protocol &amp; Daemon Version</source>
+        <translation>Protokol ve hizmet sürümü</translation>
+    </message>
+    <message>
+        <source>Not connected</source>
+        <translation>Bağlı değil</translation>
+    </message>
+    <message>
+        <source>IPC v%1 • Daemon %2</source>
+        <translation>IPC v%1 • Hizmet %2</translation>
+    </message>
+    <message>
+        <source>Detected Local Inference Engines</source>
+        <translation>Algılanan yerel çıkarım motorları</translation>
+    </message>
+    <message>
+        <source>None</source>
+        <translation>Yok</translation>
+    </message>
+    <message>
+        <source>None detected locally</source>
+        <translation>Yerelde algılanmadı</translation>
+    </message>
+    <message>
+        <source>Model downloads, inference, and permission changes are owned by Sentinel.</source>
+        <translation>Model indirmeleri, çıkarım ve izin değişiklikleri Sentinel tarafından yönetilir.</translation>
+    </message>
+    <message>
+        <source>Models reported by Sentinel over verified local IPC. Model lifecycle and inference remain in Sentinel.</source>
+        <translation>Modeller, Sentinel’in doğrulanmış yerel IPC bağlantısından gelir. Model yönetimi ve çıkarım Sentinel’de yapılır.</translation>
+    </message>
+    <message>
+        <source> (Active)</source>
+        <translation> (Etkin)</translation>
+    </message>
+    <message>
+        <source>Provider: %1 • State: %2 • Health: %3%4</source>
+        <translation>Sağlayıcı: %1 • Durum: %2 • Sağlık: %3%4</translation>
+    </message>
+    <message>
+        <source>Downloadable</source>
+        <translation>İndirilebilir</translation>
+    </message>
+    <message>
+        <source>Installation Unknown</source>
+        <translation>Kurulum durumu bilinmiyor</translation>
+    </message>
+    <message>
+        <source>Selected</source>
+        <translation>Seçili</translation>
+    </message>
+    <message>
+        <source>Select Model</source>
+        <translation>Model seç</translation>
+    </message>
+    <message>
+        <source>Conservative memory fit estimates against single-GPU VRAM and available RAM. File size does not equal total working memory; VRAM is never pooled across GPUs.</source>
+        <translation>Bellek tahminleri tek GPU’nun VRAM’ini ve kullanılabilir RAM’i esas alır. Dosya boyutu, çalışma belleğinin tamamını göstermez.</translation>
+    </message>
+    <message>
+        <source>File: %1 • Est. Working Memory: %2 • Single-GPU VRAM: %3 • Avail. RAM: %4</source>
+        <translation>Dosya: %1 • Tahmini çalışma belleği: %2 • Tek GPU VRAM: %3 • Kullanılabilir RAM: %4</translation>
+    </message>
+    <message>
+        <source>Active Runtime Status</source>
+        <translation>Etkin çalışma ortamının durumu</translation>
+    </message>
+    <message>
+        <source>Live Sentinel daemon runtime activity and active model download progress.</source>
+        <translation>Sentinel hizmetinin anlık etkinliği ve devam eden model indirmeleri.</translation>
+    </message>
+    <message>
+        <source>Active Model</source>
+        <translation>Etkin model</translation>
+    </message>
+    <message>
+        <source>None selected</source>
+        <translation>Seçim yok</translation>
+    </message>
+    <message>
+        <source>Daemon Activity</source>
+        <translation>Hizmet etkinliği</translation>
+    </message>
+    <message>
+        <source>Daemon inactive or unreachable</source>
+        <translation>Hizmet kapalı veya erişilemiyor</translation>
+    </message>
+    <message>
+        <source>Active runs: %1 • Sessions: %2</source>
+        <translation>Etkin çalıştırmalar: %1 • Oturumlar: %2</translation>
+    </message>
+    <message>
+        <source>Model Download Status</source>
+        <translation>Model indirme durumu</translation>
+    </message>
+    <message>
+        <source>Error: %1</source>
+        <translation>Hata: %1</translation>
+    </message>
+    <message>
+        <source>Pulling %1 (%2%) %3</source>
+        <translation>%1 indiriliyor (%%2) %3</translation>
+    </message>
+    <message>
+        <source>Permissions and Approvals</source>
+        <translation>İzinler ve onaylar</translation>
+    </message>
+    <message>
+        <source>Security boundaries enforced between ro-Control and Sentinel. Polkit remains authoritative for all privileged actions.</source>
+        <translation>ro-Control ile Sentinel arasındaki güvenlik sınırları. Ayrıcalıklı işlemleri Polkit yetkilendirir.</translation>
+    </message>
+    <message>
+        <source>Sentinel Policy Status</source>
+        <translation>Sentinel ilkesi durumu</translation>
+    </message>
+    <message>
+        <source>Unverified (mutating permission controls disabled)</source>
+        <translation>Doğrulanmadı (izin değiştirme kapalı)</translation>
+    </message>
+    <message>
+        <source>Policy: %1 • Network: %2</source>
+        <translation>İlke: %1 • Ağ: %2</translation>
+    </message>
+    <message>
+        <source>Security Enforcement</source>
+        <translation>Güvenlik denetimleri</translation>
+    </message>
+    <message>
+        <source>Read-only telemetry • Explicit user consent for model ops • Polkit authoritative</source>
+        <translation>Salt okunur telemetri • Model işlemlerinde açık kullanıcı onayı • Polkit yetkilendirmesi</translation>
+    </message>
+    <message>
+        <source>Sentinel permissions are managed in Sentinel. AI agents cannot modify fan, power, driver, or hardware settings.</source>
+        <translation>Sentinel izinleri Sentinel’de yönetilir. Yapay zekâ aracıları fan, güç, sürücü veya donanım ayarlarını değiştiremez.</translation>
+    </message>
+    <message>
+        <source>Required Packages</source>
+        <translation>Gerekli paketler</translation>
+    </message>
+    <message>
+        <source>Verified distribution package suggestions only. Automatic installation is disabled; Ro-Store handoff requires explicit user confirmation.</source>
+        <translation>Yalnızca doğrulanmış dağıtım paketleri önerilir. Ro-Store’a geçiş açık onay gerektirir ve kurulum Ro-Store’da yapılır.</translation>
+    </message>
+    <message>
+        <source>Arch: %1 • Verification: %2</source>
+        <translation>Mimari: %1 • Doğrulama: %2</translation>
+    </message>
+    <message>
+        <source>Ecosystem Integration</source>
+        <translation>Ekosistem entegrasyonu</translation>
+    </message>
+    <message>
+        <source>Versioned read-only hardware contract and upstream coordination status across Sentinel, Ro-Store, and Ro-Infrastructure.</source>
+        <translation>Salt okunur donanım sözleşmesinin sürümü ve Sentinel, Ro-Store ile Ro-Infrastructure arasındaki koordinasyon durumu.</translation>
+    </message>
+    <message>
+        <source>Hardware Capability Contract</source>
+        <translation>Donanım yetenekleri sözleşmesi</translation>
+    </message>
+    <message>
+        <source>Ro-Store Handoff Mode</source>
+        <translation>Ro-Store’a aktarım modu</translation>
+    </message>
+    <message>
+        <source>Pending upstream support: %1</source>
+        <translation>Üst proje desteği bekleniyor: %1</translation>
+    </message>
+    <message>
+        <source>All verified ecosystem boundaries active.</source>
+        <translation>Doğrulanmış ekosistem sınırlarının tümü etkin.</translation>
+    </message>
+    <message>
+        <source>Confirm Sentinel Action</source>
+        <translation>Sentinel işlemini onayla</translation>
+    </message>
+    <message>
+        <source>Ask Sentinel to select model '%1' on provider '%2'?</source>
+        <translation>Sentinel’den '%2' sağlayıcısındaki '%1' modelini seçmesi istensin mi?</translation>
+    </message>
+    <message>
+        <source>Launch Sentinel desktop application?</source>
+        <translation>Sentinel masaüstü uygulaması açılsın mı?</translation>
+    </message>
+    <message>
+        <source>Waiting for Sentinel…</source>
+        <translation>Sentinel bekleniyor…</translation>
+    </message>
+    <message>
+        <source>Confirm Ro-Store Handoff</source>
+        <translation>Ro-Store’a geçişi onayla</translation>
+    </message>
+    <message>
+        <source>Open Ro-Store for package '%1'?
+%2
+
+No packages will be installed automatically.</source>
+        <translation>'%1' paketi için Ro-Store açılsın mı?\n%2\n\nPaketler otomatik kurulmaz.</translation>
+    </message>
+    <message>
+        <source>0 MiB</source>
+        <translation>0 MiB</translation>
+    </message>
+    <message>
+        <source>1 GPU</source>
+        <translation>1 GPU</translation>
+    </message>
+    <message>
+        <source>GPU</source>
+        <translation>GPU</translation>
+    </message>
+    <message>
+        <source>ro-control.ai-capabilities.v1 (v1.0, read-only, vramPooled=false)</source>
+        <translation>ro-control.ai-capabilities.v1 (v1.0, salt okunur, vramPooled=false)</translation>
+    </message>
 </context>
 <context>
     <name>DisclosureButton</name>
@@ -5277,12 +6901,544 @@ Kapalı kaynak kuruluma devam etmek için Kabul Et&apos;i, iptal etmek için Red
         <source>Logs</source>
         <translation>Günlükler</translation>
     </message>
+    <message>
+        <source>Current Boot</source>
+        <translation>Geçerli önyükleme</translation>
+    </message>
+    <message>
+        <source>Previous Boot</source>
+        <translation>Önceki önyükleme</translation>
+    </message>
+    <message>
+        <source>All Boots</source>
+        <translation>Tüm önyüklemeler</translation>
+    </message>
+    <message>
+        <source>All Time</source>
+        <translation>Tüm zamanlar</translation>
+    </message>
+    <message>
+        <source>All</source>
+        <translation>Tümü</translation>
+    </message>
+    <message>
+        <source>User</source>
+        <translation>Kullanıcı</translation>
+    </message>
+    <message>
+        <source>System</source>
+        <translation>Sistem</translation>
+    </message>
+    <message>
+        <source>Logs: %1</source>
+        <translation>Günlükler: %1</translation>
+    </message>
+    <message>
+        <source>Service Logs</source>
+        <translation>Servis günlükleri</translation>
+    </message>
+    <message>
+        <source>Inspect systemd journal entries for a selected service (read-only)</source>
+        <translation>Seçili servisin systemd günlüklerini inceleyin (salt okunur)</translation>
+    </message>
+    <message>
+        <source>Services</source>
+        <translation>Hizmetler</translation>
+    </message>
+    <message>
+        <source>Scope: %1</source>
+        <translation>Kapsam: %1</translation>
+    </message>
+    <message>
+        <source>Loaded: %1</source>
+        <translation>Yüklenen: %1</translation>
+    </message>
+    <message>
+        <source>Refresh logs</source>
+        <translation>Günlükleri yenile</translation>
+    </message>
+    <message>
+        <source>Boot:</source>
+        <translation>Önyükleme:</translation>
+    </message>
+    <message>
+        <source>Range:</source>
+        <translation>Aralık:</translation>
+    </message>
+    <message>
+        <source>Priority:</source>
+        <translation>Öncelik:</translation>
+    </message>
+    <message>
+        <source>Refresh</source>
+        <translation>Yenile</translation>
+    </message>
+    <message>
+        <source>Loading older entries...</source>
+        <translation>Eski kayıtlar yükleniyor…</translation>
+    </message>
+    <message>
+        <source>Load older entries</source>
+        <translation>Eski kayıtları yükle</translation>
+    </message>
+    <message>
+        <source>End of available logs for the active filters.</source>
+        <translation>Etkin filtrelere uyan başka günlük yok.</translation>
+    </message>
+    <message>
+        <source>No service selected</source>
+        <translation>Servis seçilmedi</translation>
+    </message>
+    <message>
+        <source>Loading journal entries...</source>
+        <translation>Günlük kayıtları yükleniyor…</translation>
+    </message>
+    <message>
+        <source>Access denied</source>
+        <translation>Erişim reddedildi</translation>
+    </message>
+    <message>
+        <source>No log entries found</source>
+        <translation>Günlük kaydı bulunamadı</translation>
+    </message>
+    <message>
+        <source>No matching records were found for this unit in the selected boot, time range, and priority filter.</source>
+        <translation>Seçilen önyükleme, zaman aralığı ve önceliğe uyan birim kaydı yok.</translation>
+    </message>
+    <message>
+        <source>Go to Services</source>
+        <translation>Servislere git</translation>
+    </message>
+    <message>
+        <source>Retry</source>
+        <translation>Yeniden dene</translation>
+    </message>
+    <message>
+        <source>1 hour</source>
+        <translation>1 saat</translation>
+    </message>
+    <message>
+        <source>24 hours</source>
+        <translation>24 saat</translation>
+    </message>
+    <message>
+        <source>7 days</source>
+        <translation>7 gün</translation>
+    </message>
+    <message>
+        <source>Notice+</source>
+        <translation>Bildirim ve üstü</translation>
+    </message>
+    <message>
+        <source>Warning+</source>
+        <translation>Uyarı ve üstü</translation>
+    </message>
+    <message>
+        <source>Error+</source>
+        <translation>Hata ve üstü</translation>
+    </message>
+    <message>
+        <source>Support Report</source>
+        <translation>Destek raporu</translation>
+    </message>
+    <message>
+        <source>Save Support Report</source>
+        <translation>Destek raporunu kaydet</translation>
+    </message>
+    <message>
+        <source>JSON files (*.json)</source>
+        <translation>JSON dosyaları (*.json)</translation>
+    </message>
+    <message>
+        <source>Report saved.</source>
+        <translation>Rapor kaydedildi.</translation>
+    </message>
+    <message>
+        <source>Could not save the report.</source>
+        <translation>Rapor kaydedilemedi.</translation>
+    </message>
+    <message>
+        <source>Include up to 200 loaded messages from the visible filters</source>
+        <translation>Görünen filtrelere uyan en fazla 200 yüklü iletiyi ekle</translation>
+    </message>
+    <message>
+        <source>Review the messages for personal or sensitive information before sharing.</source>
+        <translation>Paylaşmadan önce iletilerdeki kişisel veya hassas bilgileri kontrol edin.</translation>
+    </message>
+    <message>
+        <source>Copy Report</source>
+        <translation>Raporu kopyala</translation>
+    </message>
+    <message>
+        <source>Report copied.</source>
+        <translation>Rapor kopyalandı.</translation>
+    </message>
+    <message>
+        <source>Could not copy the report.</source>
+        <translation>Rapor kopyalanamadı.</translation>
+    </message>
+    <message>
+        <source>Save Report</source>
+        <translation>Raporu kaydet</translation>
+    </message>
+    <message>
+        <source>Failed to query systemd journal</source>
+        <translation>systemd günlüğü sorgulanamadı</translation>
+    </message>
+    <message>
+        <source>Select a service in the Services tab and choose Open Logs to inspect its journal entries.</source>
+        <translation>Servisler sekmesinde bir servis seçip kayıtlarını incelemek için Günlükleri aç’a basın.</translation>
+    </message>
+    <message>
+        <source>Reading newest matching records asynchronously with your current account permissions.</source>
+        <translation>Geçerli hesap izinlerinizle eşleşen en yeni kayıtlar arka planda okunuyor.</translation>
+    </message>
+    <message>
+        <source>Your account does not have permission to read logs for this scope.</source>
+        <translation>Hesabınızın bu kapsamdaki günlükleri okuma izni yok.</translation>
+    </message>
+    <message>
+        <source>An error occurred while reading from systemd-journald.</source>
+        <translation>systemd-journald okunurken hata oluştu.</translation>
+    </message>
+    <message>
+        <source>15 min</source>
+        <translation>15 dk</translation>
+    </message>
+    <message>
+        <source>Info+</source>
+        <translation>Bilgi ve üstü</translation>
+    </message>
 </context>
 <context>
     <name>ServicesPage</name>
     <message>
         <source>Services</source>
         <translation>Hizmetler</translation>
+    </message>
+    <message>
+        <source>All</source>
+        <translation>Tümü</translation>
+    </message>
+    <message>
+        <source>Active</source>
+        <translation>Etkin</translation>
+    </message>
+    <message>
+        <source>Failed</source>
+        <translation>Başarısız</translation>
+    </message>
+    <message>
+        <source>Inactive</source>
+        <translation>Etkin değil</translation>
+    </message>
+    <message>
+        <source>Enabled</source>
+        <translation>Etkin</translation>
+    </message>
+    <message>
+        <source>Disabled</source>
+        <translation>Devre dışı</translation>
+    </message>
+    <message>
+        <source>Static</source>
+        <translation>Statik</translation>
+    </message>
+    <message>
+        <source>Masked</source>
+        <translation>Maskeli</translation>
+    </message>
+    <message>
+        <source>Unloaded</source>
+        <translation>Yüklenmemiş</translation>
+    </message>
+    <message>
+        <source>User</source>
+        <translation>Kullanıcı</translation>
+    </message>
+    <message>
+        <source>System</source>
+        <translation>Sistem</translation>
+    </message>
+    <message>
+        <source>System Services</source>
+        <translation>Sistem servisleri</translation>
+    </message>
+    <message>
+        <source>Inspect loaded and installed systemd service units (read-only)</source>
+        <translation>Yüklü ve kurulu systemd servis birimlerini inceleyin (salt okunur)</translation>
+    </message>
+    <message>
+        <source>Refresh services</source>
+        <translation>Servisleri yenile</translation>
+    </message>
+    <message>
+        <source>Total: %1</source>
+        <translation>Toplam: %1</translation>
+    </message>
+    <message>
+        <source>Active: %1</source>
+        <translation>Etkin: %1</translation>
+    </message>
+    <message>
+        <source>Failed: %1</source>
+        <translation>Başarısız: %1</translation>
+    </message>
+    <message>
+        <source>Inactive: %1</source>
+        <translation>Etkin değil: %1</translation>
+    </message>
+    <message>
+        <source>Search by service name or description...</source>
+        <translation>Servis adı veya açıklamasıyla ara…</translation>
+    </message>
+    <message>
+        <source>Clear</source>
+        <translation>Temizle</translation>
+    </message>
+    <message>
+        <source>Showing %1 of %2 services</source>
+        <translation>%2 servisten %1 tanesi gösteriliyor</translation>
+    </message>
+    <message>
+        <source>Loading...</source>
+        <translation>Yükleniyor…</translation>
+    </message>
+    <message>
+        <source>No description</source>
+        <translation>Açıklama yok</translation>
+    </message>
+    <message>
+        <source>systemd connection unavailable</source>
+        <translation>systemd bağlantısı yok</translation>
+    </message>
+    <message>
+        <source>Access denied</source>
+        <translation>Erişim reddedildi</translation>
+    </message>
+    <message>
+        <source>No services reported</source>
+        <translation>Servis bildirilmedi</translation>
+    </message>
+    <message>
+        <source>No matching services</source>
+        <translation>Eşleşen servis yok</translation>
+    </message>
+    <message>
+        <source>Retry</source>
+        <translation>Yeniden dene</translation>
+    </message>
+    <message>
+        <source>Service Details</source>
+        <translation>Servis ayrıntıları</translation>
+    </message>
+    <message>
+        <source>Open Logs</source>
+        <translation>Günlükleri aç</translation>
+    </message>
+    <message>
+        <source>Start</source>
+        <translation>Başlat</translation>
+    </message>
+    <message>
+        <source>Stop</source>
+        <translation>Durdur</translation>
+    </message>
+    <message>
+        <source>Restart</source>
+        <translation>Yeniden başlat</translation>
+    </message>
+    <message>
+        <source>Unit Name</source>
+        <translation>Birim adı</translation>
+    </message>
+    <message>
+        <source>Scope</source>
+        <translation>Kapsam</translation>
+    </message>
+    <message>
+        <source>Main PID</source>
+        <translation>Ana PID</translation>
+    </message>
+    <message>
+        <source>Active Since</source>
+        <translation>Etkinleşme zamanı</translation>
+    </message>
+    <message>
+        <source>Unit File</source>
+        <translation>Birim dosyası</translation>
+    </message>
+    <message>
+        <source>Connection to systemd was lost. The list will reload automatically when systemd reconnects.</source>
+        <translation>systemd bağlantısı kesildi. Bağlantı geri geldiğinde liste otomatik yenilenecek.</translation>
+    </message>
+    <message>
+        <source>Access to systemd services was denied by system policy.</source>
+        <translation>Sistem ilkesi, systemd servislerine erişimi reddetti.</translation>
+    </message>
+    <message>
+        <source>Unable to load services: %1</source>
+        <translation>Servisler yüklenemedi: %1</translation>
+    </message>
+    <message>
+        <source>Unable to load services from systemd.</source>
+        <translation>Servisler systemd’den yüklenemedi.</translation>
+    </message>
+    <message>
+        <source>Waiting for systemd…</source>
+        <translation>systemd bekleniyor…</translation>
+    </message>
+    <message>
+        <source>Startup configuration verified.</source>
+        <translation>Başlangıç yapılandırması doğrulandı.</translation>
+    </message>
+    <message>
+        <source>The systemd job completed.</source>
+        <translation>systemd görevi tamamlandı.</translation>
+    </message>
+    <message>
+        <source>Authorization was denied or cancelled.</source>
+        <translation>Yetkilendirme reddedildi ya da iptal edildi.</translation>
+    </message>
+    <message>
+        <source>The target service was not found.</source>
+        <translation>Hedef servis bulunamadı.</translation>
+    </message>
+    <message>
+        <source>The job outcome is unknown. Check the current service status.</source>
+        <translation>Görevin sonucu bilinmiyor. Servisin geçerli durumunu kontrol edin.</translation>
+    </message>
+    <message>
+        <source>Connection to systemd is unavailable.</source>
+        <translation>systemd bağlantısı kullanılamıyor.</translation>
+    </message>
+    <message>
+        <source>The connection to systemd timed out before submitting the job.</source>
+        <translation>Görev gönderilmeden önce systemd bağlantısı zaman aşımına uğradı.</translation>
+    </message>
+    <message>
+        <source>The systemd job failed (%1).</source>
+        <translation>systemd görevi başarısız oldu (%1).</translation>
+    </message>
+    <message>
+        <source>This startup state cannot be changed here (%1).</source>
+        <translation>Bu başlangıç durumu buradan değiştirilemez (%1).</translation>
+    </message>
+    <message>
+        <source>The startup configuration did not match the request (%1).</source>
+        <translation>Başlangıç yapılandırması istekle eşleşmedi (%1).</translation>
+    </message>
+    <message>
+        <source>systemd rejected the request. %1</source>
+        <translation>systemd isteği reddetti. %1</translation>
+    </message>
+    <message>
+        <source>Stop %1? This interrupts the running service.</source>
+        <translation>%1 durdurulsun mu? Çalışan servis kesintiye uğrar.</translation>
+    </message>
+    <message>
+        <source>The selected service unit could not be found.</source>
+        <translation>Seçili servis birimi bulunamadı.</translation>
+    </message>
+    <message>
+        <source>Access denied while reading service details.</source>
+        <translation>Servis ayrıntılarını okuma izni reddedildi.</translation>
+    </message>
+    <message>
+        <source>Connection to systemd was lost while loading service details.</source>
+        <translation>Servis ayrıntıları yüklenirken systemd bağlantısı kesildi.</translation>
+    </message>
+    <message>
+        <source>Failed to load service details: %1</source>
+        <translation>Servis ayrıntıları yüklenemedi: %1</translation>
+    </message>
+    <message>
+        <source>Failed to load service details.</source>
+        <translation>Servis ayrıntıları yüklenemedi.</translation>
+    </message>
+    <message>
+        <source>Installed unit file (not loaded)</source>
+        <translation>Kurulu birim dosyası (yüklenmedi)</translation>
+    </message>
+    <message>
+        <source>Loading systemd services...</source>
+        <translation>systemd servisleri yükleniyor…</translation>
+    </message>
+    <message>
+        <source>Failed to query systemd</source>
+        <translation>systemd sorgulanamadı</translation>
+    </message>
+    <message>
+        <source>Fetching loaded units and installed unit files asynchronously.</source>
+        <translation>Yüklü birimler ve kurulu birim dosyaları arka planda alınıyor.</translation>
+    </message>
+    <message>
+        <source>Waiting for systemd to become available again.</source>
+        <translation>systemd’nin yeniden kullanılabilir olması bekleniyor.</translation>
+    </message>
+    <message>
+        <source>Your account does not have permission to list units in this scope.</source>
+        <translation>Hesabınız bu kapsamdaki birimleri listeleyemez.</translation>
+    </message>
+    <message>
+        <source>systemd returned an empty service list for this scope.</source>
+        <translation>systemd bu kapsam için boş servis listesi döndürdü.</translation>
+    </message>
+    <message>
+        <source>Try clearing the search query or selecting a different status filter.</source>
+        <translation>Arama sorgusunu temizlemeyi veya başka bir durum filtresi seçmeyi deneyin.</translation>
+    </message>
+    <message>
+        <source>Enable at Startup</source>
+        <translation>Başlangıçta etkinleştir</translation>
+    </message>
+    <message>
+        <source>Disable at Startup</source>
+        <translation>Başlangıçta devre dışı bırak</translation>
+    </message>
+    <message>
+        <source>Select a service from the list to inspect its runtime state, boot configuration, last execution result, and main PID.</source>
+        <translation>Çalışma durumunu, başlangıç ayarlarını, son çalıştırma sonucunu ve ana PID’yi görmek için listeden bir servis seçin.</translation>
+    </message>
+    <message>
+        <source>Loading details for %1...</source>
+        <translation>%1 ayrıntıları yükleniyor…</translation>
+    </message>
+    <message>
+        <source>Description</source>
+        <translation>Açıklama</translation>
+    </message>
+    <message>
+        <source>Runtime State</source>
+        <translation>Çalışma durumu</translation>
+    </message>
+    <message>
+        <source>Boot State</source>
+        <translation>Başlangıç durumu</translation>
+    </message>
+    <message>
+        <source>Load State</source>
+        <translation>Yüklenme durumu</translation>
+    </message>
+    <message>
+        <source>Last Result</source>
+        <translation>Son sonuç</translation>
+    </message>
+    <message>
+        <source>None</source>
+        <translation>Yok</translation>
+    </message>
+    <message>
+        <source>Model ID</source>
+        <translation>Model kimliği</translation>
+    </message>
+    <message>
+        <source>%1: %2</source>
+        <translation>%1: %2</translation>
+    </message>
+    <message>
+        <source>—</source>
+        <translation>—</translation>
     </message>
 </context>
 <context>
@@ -5298,6 +7454,369 @@ Kapalı kaynak kuruluma devam etmek için Kabul Et&apos;i, iptal etmek için Red
     <message>
         <source>Device and controls</source>
         <translation>Cihaz ve kontroller</translation>
+    </message>
+    <message>
+        <source>Supported</source>
+        <translation>Destekleniyor</translation>
+    </message>
+    <message>
+        <source>Limited</source>
+        <translation>Sınırlı</translation>
+    </message>
+    <message>
+        <source>Unavailable</source>
+        <translation>Kullanılamıyor</translation>
+    </message>
+    <message>
+        <source>Unsupported</source>
+        <translation>Desteklenmiyor</translation>
+    </message>
+    <message>
+        <source>Unknown</source>
+        <translation>Bilinmiyor</translation>
+    </message>
+    <message>
+        <source>Vendor Device Center</source>
+        <translation>Üretici aygıt merkezi</translation>
+    </message>
+    <message>
+        <source>unknown</source>
+        <translation>bilinmiyor</translation>
+    </message>
+    <message>
+        <source>Refreshing…</source>
+        <translation>Yenileniyor…</translation>
+    </message>
+    <message>
+        <source>Refresh</source>
+        <translation>Yenile</translation>
+    </message>
+    <message>
+        <source>Technical evidence</source>
+        <translation>Teknik kanıt</translation>
+    </message>
+    <message>
+        <source>unverified</source>
+        <translation>doğrulanmadı</translation>
+    </message>
+    <message>
+        <source>Performance Profile</source>
+        <translation>Performans profili</translation>
+    </message>
+    <message>
+        <source>Battery Management</source>
+        <translation>Pil yönetimi</translation>
+    </message>
+    <message>
+        <source>Keyboard Backlight</source>
+        <translation>Klavye aydınlatması</translation>
+    </message>
+    <message>
+        <source>Status: %1</source>
+        <translation>Durum: %1</translation>
+    </message>
+    <message>
+        <source>Cooling &amp; Thermals</source>
+        <translation>Soğutma ve sıcaklıklar</translation>
+    </message>
+    <message>
+        <source>Graphics &amp; MUX Configuration</source>
+        <translation>Grafik ve MUX yapılandırması</translation>
+    </message>
+    <message>
+        <source>Detected Hardware Capabilities</source>
+        <translation>Algılanan donanım yetenekleri</translation>
+    </message>
+    <message>
+        <source>Linux Community Tools &amp; Integrations</source>
+        <translation>Linux topluluk araçları ve entegrasyonları</translation>
+    </message>
+    <message>
+        <source>Not installed</source>
+        <translation>Yüklü değil</translation>
+    </message>
+    <message>
+        <source>Package &amp; RO-Repo Recommendations</source>
+        <translation>Paket ve RO-Repo önerileri</translation>
+    </message>
+    <message>
+        <source>View in Ro-Store</source>
+        <translation>Ro-Store’da görüntüle</translation>
+    </message>
+    <message>
+        <source>Open Ro-Store</source>
+        <translation>Ro-Store’u aç</translation>
+    </message>
+    <message>
+        <source>Read-Only</source>
+        <translation>Salt okunur</translation>
+    </message>
+    <message>
+        <source>Vendor Tool</source>
+        <translation>Üretici aracı</translation>
+    </message>
+    <message>
+        <source>Controlled</source>
+        <translation>Denetlenebilir</translation>
+    </message>
+    <message>
+        <source>Version Mismatch</source>
+        <translation>Sürüm uyuşmazlığı</translation>
+    </message>
+    <message>
+        <source>Generic Linux</source>
+        <translation>Genel Linux</translation>
+    </message>
+    <message>
+        <source>Unknown Model</source>
+        <translation>Bilinmeyen model</translation>
+    </message>
+    <message>
+        <source>Refresh vendor hardware detection</source>
+        <translation>Üretici donanım algılamasını yenile</translation>
+    </message>
+    <message>
+        <source>OEM hardware detection active.</source>
+        <translation>OEM donanım algılaması etkin.</translation>
+    </message>
+    <message>
+        <source>Applying verified OEM action and reading back hardware state…</source>
+        <translation>Doğrulanmış OEM işlemi uygulanıyor ve donanım durumu yeniden okunuyor…</translation>
+    </message>
+    <message>
+        <source>System Vendor: %1</source>
+        <translation>Sistem üreticisi: %1</translation>
+    </message>
+    <message>
+        <source>Product Family: %1</source>
+        <translation>Ürün ailesi: %1</translation>
+    </message>
+    <message>
+        <source>Motherboard: %1 %2</source>
+        <translation>Anakart: %1 %2</translation>
+    </message>
+    <message>
+        <source>BIOS/UEFI: %1 %2</source>
+        <translation>BIOS/UEFI: %1 %2</translation>
+    </message>
+    <message>
+        <source>Kernel Driver: %1</source>
+        <translation>Çekirdek sürücüsü: %1</translation>
+    </message>
+    <message>
+        <source>None loaded</source>
+        <translation>Yüklü sürücü yok</translation>
+    </message>
+    <message>
+        <source>Detection: %1 (%2)</source>
+        <translation>Algılama: %1 (%2)</translation>
+    </message>
+    <message>
+        <source>Current: %1 (%2)</source>
+        <translation>Geçerli: %1 (%2)</translation>
+    </message>
+    <message>
+        <source>Set performance profile %1</source>
+        <translation>%1 performans profilini ayarla</translation>
+    </message>
+    <message>
+        <source>Confirm Performance Profile</source>
+        <translation>Performans profilini onayla</translation>
+    </message>
+    <message>
+        <source>Switch platform performance profile to '%1'? The setting will be verified after applying.</source>
+        <translation>Platform performans profili '%1' olarak değiştirilsin mi? Ayar uygulandıktan sonra doğrulanacak.</translation>
+    </message>
+    <message>
+        <source>Charge Limit: %1% (%2)</source>
+        <translation>Şarj sınırı: %%1 (%2)</translation>
+    </message>
+    <message>
+        <source>Charge Limit: %1</source>
+        <translation>Şarj sınırı: %1</translation>
+    </message>
+    <message>
+        <source>Set battery charge limit to %1 percent</source>
+        <translation>Pil şarj sınırını yüzde %1 yap</translation>
+    </message>
+    <message>
+        <source>Confirm Battery Charge Limit</source>
+        <translation>Pil şarj sınırını onayla</translation>
+    </message>
+    <message>
+        <source>Set charge threshold on %1 to %2%? The value will be verified after applying.</source>
+        <translation>%1 şarj sınırı yüzde %2 olsun mu? Değer uygulandıktan sonra doğrulanacak.</translation>
+    </message>
+    <message>
+        <source>Protection: %1</source>
+        <translation>Koruma: %1</translation>
+    </message>
+    <message>
+        <source>Read-only kernel telemetry.</source>
+        <translation>Salt okunur çekirdek telemetrisi.</translation>
+    </message>
+    <message>
+        <source>Level: %1 / %2 (%3)</source>
+        <translation>Düzey: %1 / %2 (%3)</translation>
+    </message>
+    <message>
+        <source>Off</source>
+        <translation>Kapalı</translation>
+    </message>
+    <message>
+        <source>Set keyboard backlight level %1</source>
+        <translation>Klavye aydınlatmasını %1 düzeyine ayarla</translation>
+    </message>
+    <message>
+        <source>Confirm Keyboard Backlight</source>
+        <translation>Klavye aydınlatmasını onayla</translation>
+    </message>
+    <message>
+        <source>Set keyboard backlight level on %1 to %2?</source>
+        <translation>%1 klavye aydınlatması %2 düzeyine ayarlansın mı?</translation>
+    </message>
+    <message>
+        <source>OEM Fan Profile: %1 (%2)</source>
+        <translation>OEM fan profili: %1 (%2)</translation>
+    </message>
+    <message>
+        <source>Temperature Sensors: %1</source>
+        <translation>Sıcaklık algılayıcıları: %1</translation>
+    </message>
+    <message>
+        <source>Open %1 for Fan Profiles</source>
+        <translation>Fan profilleri için %1 uygulamasını aç</translation>
+    </message>
+    <message>
+        <source>Open Vendor Application</source>
+        <translation>Üretici uygulamasını aç</translation>
+    </message>
+    <message>
+        <source>Launch verified vendor application '%1' to manage fan profiles?</source>
+        <translation>Fan profillerini yönetmek için doğrulanmış '%1' üretici uygulaması açılsın mı?</translation>
+    </message>
+    <message>
+        <source>Open %1</source>
+        <translation>%1 uygulamasını aç</translation>
+    </message>
+    <message>
+        <source>Open Vendor Graphics Tool</source>
+        <translation>Üreticinin grafik aracını aç</translation>
+    </message>
+    <message>
+        <source>Launch verified vendor application '%1' for hybrid graphics or MUX settings?</source>
+        <translation>Hibrit grafik veya MUX ayarları için doğrulanmış '%1' üretici uygulaması açılsın mı?</translation>
+    </message>
+    <message>
+        <source>Topology: %1 • Session: %2 • MUX/Offload: %3</source>
+        <translation>Topoloji: %1 • Oturum: %2 • MUX/grafik aktarımı: %3</translation>
+    </message>
+    <message>
+        <source>Source: %1</source>
+        <translation>Kaynak: %1</translation>
+    </message>
+    <message>
+        <source>Installed (%1)</source>
+        <translation>Kurulu (%1)</translation>
+    </message>
+    <message>
+        <source>Open App</source>
+        <translation>Uygulamayı aç</translation>
+    </message>
+    <message>
+        <source>Launch verified vendor application '%1'?</source>
+        <translation>Doğrulanmış '%1' üretici uygulaması açılsın mı?</translation>
+    </message>
+    <message>
+        <source>Service: %1 • %2</source>
+        <translation>Servis: %1 • %2</translation>
+    </message>
+    <message>
+        <source>Session: %1</source>
+        <translation>Oturum: %1</translation>
+    </message>
+    <message>
+        <source>Missing dependencies: %1</source>
+        <translation>Eksik bağımlılıklar: %1</translation>
+    </message>
+    <message>
+        <source>%1 (Package: %2)</source>
+        <translation>%1 (Paket: %2)</translation>
+    </message>
+    <message>
+        <source>Open Ro-Store for package %1</source>
+        <translation>%1 paketi için Ro-Store’u aç</translation>
+    </message>
+    <message>
+        <source>Open Ro-Store to review package '%1'? Installation always requires your approval inside Ro-Store.</source>
+        <translation>'%1' paketini incelemek için Ro-Store açılsın mı? Kurulum için Ro-Store’da onay vermeniz gerekir.</translation>
+    </message>
+    <message>
+        <source>Repo: %1 • RO-Repo: %2 • License: %3</source>
+        <translation>Depo: %1 • RO-Repo: %2 • Lisans: %3</translation>
+    </message>
+    <message>
+        <source>Packaging required</source>
+        <translation>Paketleme gerekli</translation>
+    </message>
+    <message>
+        <source>See source</source>
+        <translation>Kaynağa bak</translation>
+    </message>
+    <message>
+        <source>RO Store handoff (%1): %2</source>
+        <translation>Ro-Store aktarımı (%1): %2</translation>
+    </message>
+    <message>
+        <source>RO Store package handoff is not yet integrated; tools are never installed automatically.</source>
+        <translation>Ro-Store paket aktarımı henüz entegre değil. Araçlar otomatik kurulmaz.</translation>
+    </message>
+</context>
+<context>
+    <name>RoControl::DriverTransactionManager</name>
+    <message>
+        <source>NVIDIA Open Kernel Modules detected. Run Deep Clean before installing the proprietary NVIDIA kernel module.</source>
+        <translation>NVIDIA Açık Çekirdek Modülleri algılandı. Tescilli NVIDIA çekirdek modülünü kurmadan önce Derin Temizlik çalıştırın.</translation>
+    </message>
+    <message>
+        <source>Proprietary NVIDIA kernel module detected. Run Deep Clean before installing NVIDIA Open Kernel Modules.</source>
+        <translation>Tescilli NVIDIA çekirdek modülü algılandı. NVIDIA Açık Çekirdek Modüllerini kurmadan önce Derin Temizlik çalıştırın.</translation>
+    </message>
+    <message>
+        <source>The active display session could not be detected as Wayland. ro-Control supports Wayland driver setup only.</source>
+        <translation>Etkin görüntü oturumu Wayland olarak algılanamadı. ro-Control yalnızca Wayland sürücü kurulumunu destekler.</translation>
+    </message>
+    <message>
+        <source>NVIDIA license review confirmation is required before installation.</source>
+        <translation>Kurulumdan önce NVIDIA lisans inceleme onayı gerekir.</translation>
+    </message>
+    <message>
+        <source>Operation canceled by user.</source>
+        <translation>İşlem kullanıcı tarafından iptal edildi.</translation>
+    </message>
+    <message>
+        <source>Restart Now</source>
+        <translation>Şimdi Yeniden Başlat</translation>
+    </message>
+    <message>
+        <source>Rebuild Kernel Modules &amp; Initramfs</source>
+        <translation>Çekirdek Modüllerini ve Initramfs'i Yeniden Derle</translation>
+    </message>
+    <message>
+        <source>Run Deep Clean</source>
+        <translation>Derin Temizlik Başlat</translation>
+    </message>
+    <message>
+        <source>Idle</source>
+        <translation>Boşta</translation>
+    </message>
+    <message>
+        <source>Failed</source>
+        <translation>Başarısız</translation>
+    </message>
+    <message>
+        <source>Ready</source>
+        <translation>Hazır</translation>
     </message>
 </context>
 </TS>

@@ -78,4 +78,5 @@ private:
   int m_zramPhysicalMiB = 0;
   double m_zramCompressionRatio = 0.0;
   bool m_zswapEnabled = false;
+  bool m_zswapKnown = false;
 };

@@ -103,10 +103,20 @@ Item {
 
     function compatibilityName(id) {
         switch (id) {
+        case "gpu_driver_match": return qsTr("Graphics driver matching");
+        case "kernel_modules": return qsTr("Kernel modules");
+        case "platform": return qsTr("Platform compatibility");
+        case "telemetry_providers": return qsTr("Telemetry support");
+        case "control_capabilities": return qsTr("Hardware control support");
+        case "hybrid_graphics": return qsTr("Hybrid graphics");
+        case "kernel_devel": return qsTr("Kernel development files");
+        case "post_kernel_update": return qsTr("Kernel update readiness");
+        case "oem_platform_drivers": return qsTr("OEM platform drivers");
+        case "out_of_tree_modules": return qsTr("External kernel modules");
         case "secure_boot": return qsTr("Secure Boot");
         case "module_signing": return qsTr("Kernel module signing");
         case "firmware_components": return qsTr("Firmware components");
-        default: return String(id ?? "").replace(/_/g, " ");
+        default: return qsTr("Hardware check");
         }
     }
 
@@ -389,7 +399,9 @@ Item {
                     wrapMode: Text.Wrap
                 }
 
-                ComboBox {
+                Components.ThemedComboBox {
+                    theme: page.theme
+                    uiScale: page.uiScale
                     id: audioOutputSelector
                     objectName: "desktopAudioOutput"
                     Layout.fillWidth: true
@@ -579,7 +591,7 @@ Item {
                 Layout.fillHeight: true
                 clip: true
                 model: updatesDialog.packages
-                ScrollBar.vertical: ScrollBar {}
+                ScrollBar.vertical: Components.ThemedScrollBar { theme: page.theme }
                 delegate: ItemDelegate {
                     required property var modelData
                     width: ListView.view.width
@@ -673,6 +685,7 @@ Item {
                             readonly property bool applied: modelData === page.verifiedPowerProfile
                             tone: applied ? "primary" : "neutral"
                             enabled: !!page.deviceManagement && !powerPanel.snapshot.busy && !applied
+                            Accessible.description: applied ? qsTr("Active profile") : ""
                             // Only a read-back from the provider changes the active indicator.
                             onClicked: page.deviceManagement.setPowerProfile(modelData)
                         }
@@ -768,6 +781,14 @@ Item {
                             color: page.textColor
                             font.weight: Font.DemiBold
                         }
+                        ProgressBar {
+                            Layout.fillWidth: true
+                            visible: Number.isFinite(battery.modelData.percent)
+                            from: 0
+                            to: 100
+                            value: visible ? battery.modelData.percent : 0
+                            Accessible.name: qsTr("Charge")
+                        }
                         Repeater {
                             model: {
                                 const data = battery.modelData;
@@ -824,7 +845,7 @@ Item {
                     visible: count > 0
                     clip: true
                     model: powerPanel.snapshot.sensors || []
-                    ScrollBar.vertical: ScrollBar {}
+                    ScrollBar.vertical: Components.ThemedScrollBar { theme: page.theme }
                     delegate: Label {
                         required property var modelData
                         width: ListView.view.width
@@ -1013,7 +1034,7 @@ Item {
                                 Label {
                                     Layout.fillWidth: true
                                     text: qsTr("%1 [%2]%3")
-                                        .arg(modelData.model || modelData.name || modelData.uuid || qsTr("GPU"))
+                                        .arg(modelData.model || modelData.name || qsTr("GPU"))
                                         .arg(page.gpuClassText(modelData.gpuClass))
                                         .arg(modelData.isControlTarget ? qsTr(" • Control Target") : "")
                                     color: page.textColor
@@ -1022,17 +1043,31 @@ Item {
                                     wrapMode: Text.WordWrap
                                 }
 
+                                Components.InfoRow {
+                                    Layout.fillWidth: true
+                                    theme: page.theme
+                                    label: qsTr("Kernel driver")
+                                    value: modelData.driver || qsTr("Unavailable")
+                                }
+
+                                Components.DisclosureButton {
+                                    id: gpuEvidence
+                                    theme: page.theme
+                                    caption: qsTr("Technical evidence")
+                                }
+
                                 Label {
                                     Layout.fillWidth: true
+                                    visible: gpuEvidence.checked
                                     text: qsTr("ID: %1  •  Vendor: %2  •  Driver: %3  •  Provider: %4  •  Power: %5")
                                         .arg(modelData.hardwareId || modelData.uuid || qsTr("Unavailable"))
                                         .arg(modelData.vendor || qsTr("Unknown"))
                                         .arg(modelData.driver || qsTr("None"))
                                         .arg(modelData.providerId || qsTr("Unavailable"))
-                                        .arg(modelData.runtimePowerStatus || qsTr("unknown"))
+                                        .arg(modelData.runtimePowerStatus || qsTr("Unknown"))
+                                    textFormat: Text.PlainText
                                     color: page.softTextColor
-                                    font.pixelSize: Math.round(11 * page.uiScale)
-                                    wrapMode: Text.WordWrap
+                                    wrapMode: Text.Wrap
                                 }
                             }
                         }
@@ -1091,13 +1126,14 @@ Item {
                                     theme: page.theme
                                     text: page.compatibilityLabel(check.modelData.status)
                                     tone: check.modelData.status === "supported" ? "success"
-                                        : check.modelData.status === "unsupported" ? "error"
+                                        : check.modelData.status === "unsupported" ? "neutral"
                                         : check.modelData.status === "limited" ? "warning" : "neutral"
                                 }
                             }
 
                             Label {
                                 Layout.fillWidth: true
+                                visible: evidence.checked && text.length > 0
                                 text: check.modelData.summary ?? ""
                                 textFormat: Text.PlainText
                                 wrapMode: Text.Wrap
@@ -1274,13 +1310,17 @@ Item {
                                 RowLayout {
                                     Layout.fillWidth: true
                                     Label {
+                                        Layout.fillWidth: true
+                                        wrapMode: Text.Wrap
+                                        textFormat: Text.PlainText
                                         text: (modelData.name || modelData.id || "") + (modelData.version && modelData.version !== "unknown" ? " (" + modelData.version + ")" : "")
                                         color: page.textColor
                                         font.pixelSize: Math.round(12 * page.uiScale)
                                         font.weight: Font.DemiBold
                                     }
-                                    Item { Layout.fillWidth: true }
                                     Label {
+                                        Layout.maximumWidth: compRow.width * 0.48
+                                        wrapMode: Text.Wrap
                                         text: modelData.id === "ro-control" ? qsTr("GUI running")
                                             : modelData.id === "sentinel" && page.sentinelConnection.reachable === true && page.sentinelConnection.protocolCompatible === true
                                                 ? qsTr("IPC verified") : page.ecosystemStateLabel(modelData.availabilityState || "unknown")

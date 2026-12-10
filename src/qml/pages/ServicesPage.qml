@@ -19,6 +19,7 @@ Item {
     signal openLogsRequested(string serviceId)
 
     readonly property var detailObj: serviceManager ? serviceManager.detail : null
+    readonly property bool hasServiceCounts: providerState === "ready" || providerState === "empty"
     readonly property string providerState: serviceManager ? serviceManager.providerState : "idle"
     readonly property string detailState: detailObj ? detailObj.state : "idle"
 
@@ -171,76 +172,17 @@ Item {
                 Layout.fillWidth: true
                 spacing: Math.round(Style.RoTokens.spaceSm * page.uiScale)
 
-                // Scope selector (System default, User optional)
-                RowLayout {
-                    spacing: Math.round(4 * page.uiScale)
-
-                    Repeater {
-                        model: [
-                            { code: "system", label: qsTr("System") },
-                            { code: "user", label: qsTr("User") }
-                        ]
-
-                        delegate: Button {
-                            id: scopeBtn
-                            required property var modelData
-                            readonly property bool selected: page.serviceManager && page.serviceManager.activeScope === modelData.code
-                            text: modelData.label
-                            implicitHeight: Math.round(34 * page.uiScale)
-                            implicitWidth: Math.max(Math.round(76 * page.uiScale), scopeBtnText.implicitWidth + Math.round(20 * page.uiScale))
-                            onClicked: {
-                                if (page.serviceManager)
-                                    page.serviceManager.setActiveScope(modelData.code);
-                            }
-
-                            contentItem: Text {
-                                id: scopeBtnText
-                                text: scopeBtn.text
-                                horizontalAlignment: Text.AlignHCenter
-                                verticalAlignment: Text.AlignVCenter
-                                color: scopeBtn.selected ? page.theme.onAccent : page.theme.text
-                                font.pixelSize: Math.round(12 * page.uiScale)
-                                font.weight: scopeBtn.selected ? Font.DemiBold : Font.Medium
-                            }
-
-                            background: Rectangle {
-                                radius: Math.round(Style.RoTokens.radiusSm * page.uiScale)
-                                color: scopeBtn.selected ? page.theme.accentA : (scopeBtn.hovered ? page.theme.card : page.theme.cardStrong)
-                                border.width: 1
-                                border.color: scopeBtn.selected ? page.theme.accentA : page.theme.border
-                            }
-                        }
-                    }
-                }
-
-                Item { Layout.fillWidth: true }
-
-                Components.InfoBadge {
+                Components.ViewSelector {
+                    Layout.fillWidth: true
                     theme: page.theme
-                    text: qsTr("Total: %1").arg(page.serviceManager ? page.serviceManager.totalCount : 0)
-                    backgroundColor: page.theme.cardStrong
-                    foregroundColor: page.theme.text
-                }
-
-                Components.InfoBadge {
-                    theme: page.theme
-                    text: qsTr("Active: %1").arg(page.serviceManager ? page.serviceManager.activeCount : 0)
-                    backgroundColor: page.theme.successBg
-                    foregroundColor: page.theme.success
-                }
-
-                Components.InfoBadge {
-                    theme: page.theme
-                    text: qsTr("Failed: %1").arg(page.serviceManager ? page.serviceManager.failedCount : 0)
-                    backgroundColor: page.theme.dangerBg
-                    foregroundColor: page.theme.danger
-                }
-
-                Components.InfoBadge {
-                    theme: page.theme
-                    text: qsTr("Inactive: %1").arg(page.serviceManager ? page.serviceManager.inactiveCount : 0)
-                    backgroundColor: page.theme.infoBg
-                    foregroundColor: page.theme.textSoft
+                    uiScale: page.uiScale
+                    currentView: page.serviceManager?.activeScope ?? "system"
+                    views: [
+                        {id: "system", label: qsTr("System")},
+                        {id: "user", label: qsTr("User")}
+                    ]
+                    enabled: !!page.serviceManager
+                    onActivated: id => page.serviceManager.setActiveScope(id)
                 }
 
                 Components.RefreshToolButton {
@@ -258,39 +200,55 @@ Item {
                 }
             }
 
-            // Search and status filter controls
+            Flow {
+                visible: page.hasServiceCounts
+                Layout.fillWidth: true
+                spacing: page.theme.tokens.spaceXs
+
+                Repeater {
+                    model: page.hasServiceCounts ? [
+                        {text: qsTr("Total: %1").arg(page.serviceManager.totalCount), tint: page.theme.text},
+                        {text: qsTr("Active: %1").arg(page.serviceManager.activeCount), tint: page.theme.success},
+                        {text: qsTr("Failed: %1").arg(page.serviceManager.failedCount), tint: page.theme.danger},
+                        {text: qsTr("Inactive: %1").arg(page.serviceManager.inactiveCount), tint: page.theme.textMuted}
+                    ] : []
+                    Components.InfoBadge {
+                        required property var modelData
+                        theme: page.theme
+                        text: modelData.text
+                        backgroundColor: page.theme.cardStrong
+                        foregroundColor: modelData.tint
+                    }
+                }
+            }
+
             RowLayout {
                 Layout.fillWidth: true
-                spacing: Math.round(Style.RoTokens.spaceSm * page.uiScale)
 
-                TextField {
+                Components.ThemedTextField {
                     id: searchField
                     objectName: "servicesSearchField"
+                    theme: page.theme
+                    uiScale: page.uiScale
                     Layout.fillWidth: true
-                    Layout.minimumWidth: Math.round(220 * page.uiScale)
-                    implicitHeight: Math.round(36 * page.uiScale)
                     placeholderText: qsTr("Search by service name or description...")
-                    text: page.serviceManager ? page.serviceManager.searchText : ""
-                    color: page.theme.text
-                    placeholderTextColor: page.theme.textMuted
-                    font.pixelSize: Math.round(13 * page.uiScale)
+                    text: page.serviceManager?.searchText ?? ""
                     onTextChanged: {
                         if (page.serviceManager && page.serviceManager.searchText !== text)
                             page.serviceManager.setSearchText(text);
                     }
-                    background: Rectangle {
-                        radius: Math.round(Style.RoTokens.radiusSm * page.uiScale)
-                        color: page.theme.card
-                        border.width: searchField.activeFocus ? 2 : 1
-                        border.color: searchField.activeFocus ? page.theme.accentA : page.theme.border
-                    }
                 }
 
-                Button {
+                Components.ActionButton {
+                    theme: page.theme
+                    compact: true
+                    tone: "tertiary"
                     visible: searchField.text.length > 0
                     text: qsTr("Clear")
-                    implicitHeight: Math.round(36 * page.uiScale)
-                    onClicked: searchField.text = ""
+                    onClicked: {
+                        searchField.clear();
+                        searchField.forceActiveFocus();
+                    }
                 }
             }
 
@@ -326,8 +284,8 @@ Item {
                         background: Rectangle {
                             radius: Math.round(Style.RoTokens.radiusSm * page.uiScale)
                             color: filterChip.selected ? page.theme.accentA : (filterChip.hovered ? page.theme.cardStrong : page.theme.card)
-                            border.width: 1
-                            border.color: filterChip.selected ? page.theme.accentA : page.theme.border
+                            border.width: filterChip.visualFocus ? 2 : 1
+                            border.color: filterChip.visualFocus ? page.theme.text : filterChip.selected ? page.theme.accentA : page.theme.border
                         }
                     }
                 }
@@ -370,9 +328,9 @@ Item {
                         Layout.rightMargin: Math.round(Style.RoTokens.spaceSm * page.uiScale)
 
                         Label {
-                            text: qsTr("Showing %1 of %2 services")
-                                      .arg(page.serviceManager ? page.serviceManager.filteredCount : 0)
-                                      .arg(page.serviceManager ? page.serviceManager.totalCount : 0)
+                            visible: page.hasServiceCounts
+                            text: page.hasServiceCounts ? qsTr("Showing %1 of %2 services")
+                                .arg(page.serviceManager.filteredCount).arg(page.serviceManager.totalCount) : ""
                             color: page.theme.textSoft
                             font.pixelSize: Math.round(12 * page.uiScale)
                             font.weight: Font.Medium
@@ -401,7 +359,7 @@ Item {
                             model: page.serviceManager ? page.serviceManager.servicesModel : null
                             visible: page.providerState === "ready" && count > 0
 
-                            ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
+                            ScrollBar.vertical: Components.ThemedScrollBar { theme: page.theme }
 
                             delegate: Rectangle {
                                 id: serviceRow

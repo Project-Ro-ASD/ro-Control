@@ -6,6 +6,7 @@ import "../components" as Components
 
 Item {
     id: page
+    objectName: "coolingPage"
     Style.Theme { id: fallbackTheme; darkMode: page.darkMode }
     required property var systemInfo
     required property var cpuMonitor
@@ -32,7 +33,7 @@ Item {
     // not user-configurable.
     readonly property bool reorderMode: false
     property int draggingFanIndex: -1
-    readonly property bool hasDetectedFans: orderedFans.length > 0
+    readonly property bool hasDetectedFans: orderedFans.length > 0 || (fanController?.systemFans?.length ?? 0) > 0
     readonly property bool hasControllableFan: {
         for (var i = 0; i < orderedFans.length; ++i) {
             if (orderedFans[i].controllable)
@@ -109,7 +110,7 @@ Item {
             var fans = page.fanController.systemFans;
             for (var i = 0; i < fans.length; ++i) {
                 var fId = fans[i].id;
-                var fSpd = fans[i].speedPercent ?? NaN;
+                var fSpd = fans[i].speedAvailable === true ? (fans[i].speedPercent ?? NaN) : NaN;
                 var fArr = map[fId] ? map[fId].slice() : [];
                 fArr.push(fSpd);
                 if (fArr.length > 30) fArr.shift();
@@ -442,6 +443,7 @@ Item {
 
                                         Label {
                                             text: fanCard.modelData.name || qsTr("Fan Device")
+                                            textFormat: Text.PlainText
                                             color: page.textColor
                                             font.pixelSize: Math.round(14 * page.uiScale)
                                             font.weight: Font.DemiBold
@@ -494,7 +496,7 @@ Item {
                                             }
 
                                             Label {
-                                                text: fanCard.modelData && fanCard.modelData.speedPercent !== undefined
+                                                text: fanCard.modelData.speedAvailable === true && Number.isFinite(fanCard.modelData.speedPercent)
                                                       ? (fanCard.modelData.speedPercent + "%")
                                                       : qsTr("--")
                                                 color: page.textColor
@@ -525,11 +527,10 @@ Item {
 
                                             Label {
                                                 text: {
-                                                    if (!fanCard.modelData)
-                                                        return qsTr("--");
-                                                    if (fanCard.modelData.rpm > 0)
-                                                        return fanCard.modelData.rpm + " RPM";
-                                                    return qsTr("0 RPM");
+                                                    const rpm = fanCard.modelData.rpm;
+                                                    return Number.isFinite(rpm) && rpm >= 0
+                                                        ? qsTr("%1 RPM").arg(rpm.toLocaleString(Qt.locale(), "f", 0))
+                                                        : qsTr("Unavailable");
                                                 }
                                                 color: page.textColor
                                                 font.pixelSize: Math.round(18 * page.uiScale)
@@ -823,7 +824,10 @@ Item {
                                 implicitHeight: Math.round(52 * page.uiScale)
                                 hoverEnabled: true
 
-                                readonly property bool isCurrent: page.policyVerified && page.fanController.appliedMode === modeBtn.modelData.mode
+                                readonly property bool isCurrent: page.policyVerified && page.fanController.controlSupported
+                                    && page.fanController.appliedMode === modeBtn.modelData.mode
+                                Accessible.name: modelData.label
+                                Accessible.selected: isCurrent
                                 enabled: page.canChangePolicy
                                          && page.fanController.availableModes.includes(modeBtn.modelData.mode)
 
@@ -832,8 +836,8 @@ Item {
                                     color: modeBtn.isCurrent
                                            ? (page.darkMode ? theme.cardStrong : theme.accentC)
                                            : (modeBtn.hovered ? (theme.hover) : page.bgColor)
-                                    border.width: modeBtn.isCurrent ? 2 : 1
-                                    border.color: modeBtn.isCurrent ? page.accentColor : page.borderColor
+                                    border.width: modeBtn.visualFocus || modeBtn.isCurrent ? 2 : 1
+                                    border.color: modeBtn.visualFocus || modeBtn.isCurrent ? page.accentColor : page.borderColor
 
                                 }
 
@@ -1141,35 +1145,12 @@ Item {
                                     }
                                 }
 
-                                Switch {
+                                Components.ThemedSwitch {
+                                    theme: page.theme
                                     id: smoothingSwitch
                                     enabled: page.canChangePolicy
                                     Accessible.name: qsTr("Response Smoothing")
                                     checked: page.fanController ? page.fanController.smoothingEnabled : false
-                                    implicitWidth: Math.round(44 * page.uiScale)
-                                    implicitHeight: Math.round(24 * page.uiScale)
-
-                                    indicator: Rectangle {
-                                        implicitWidth: Math.round(44 * page.uiScale)
-                                        implicitHeight: Math.round(24 * page.uiScale)
-                                        radius: Math.round(Style.RoTokens.radiusMd * page.uiScale)
-                                        color: smoothingSwitch.checked ? page.accentColor : theme.hover
-                                        border.width: 1
-                                        border.color: smoothingSwitch.checked ? page.accentColor : page.borderColor
-
-
-                                        Rectangle {
-                                            x: smoothingSwitch.checked ? (parent.width - width - 2) : 2
-                                            y: (parent.height - height) / 2
-                                            width: Math.round(20 * page.uiScale)
-                                            height: Math.round(20 * page.uiScale)
-                                            radius: Math.round(Style.RoTokens.radiusSm * page.uiScale)
-                                            color: theme.card
-
-                                            Behavior on x { NumberAnimation { duration: Style.Motion.fastMs; easing.type: Easing.InOutQuad } }
-                                        }
-                                    }
-
                                     onToggled: {
                                         if (page.fanController)
                                             page.fanController.setSmoothingEnabled(checked);
@@ -1216,35 +1197,12 @@ Item {
                                     }
                                 }
 
-                                Switch {
+                                Components.ThemedSwitch {
+                                    theme: page.theme
                                     id: batterySyncSwitch
                                     enabled: page.canChangePolicy
                                     Accessible.name: qsTr("Battery Profile Sync")
                                     checked: page.fanController ? page.fanController.batteryProfileSyncEnabled : false
-                                    implicitWidth: Math.round(44 * page.uiScale)
-                                    implicitHeight: Math.round(24 * page.uiScale)
-
-                                    indicator: Rectangle {
-                                        implicitWidth: Math.round(44 * page.uiScale)
-                                        implicitHeight: Math.round(24 * page.uiScale)
-                                        radius: Math.round(Style.RoTokens.radiusMd * page.uiScale)
-                                        color: batterySyncSwitch.checked ? page.accentColor : theme.hover
-                                        border.width: 1
-                                        border.color: batterySyncSwitch.checked ? page.accentColor : page.borderColor
-
-
-                                        Rectangle {
-                                            x: batterySyncSwitch.checked ? (parent.width - width - 2) : 2
-                                            y: (parent.height - height) / 2
-                                            width: Math.round(20 * page.uiScale)
-                                            height: Math.round(20 * page.uiScale)
-                                            radius: Math.round(Style.RoTokens.radiusSm * page.uiScale)
-                                            color: theme.card
-
-                                            Behavior on x { NumberAnimation { duration: Style.Motion.fastMs; easing.type: Easing.InOutQuad } }
-                                        }
-                                    }
-
                                     onToggled: {
                                         if (page.fanController)
                                             page.fanController.batteryProfileSyncEnabled = checked;

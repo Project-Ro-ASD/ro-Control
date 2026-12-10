@@ -8,6 +8,8 @@ ColumnLayout {
     id: chart
     required property var theme
     property string title
+    property string accessibleTitle: title
+    property bool compactWhenEmpty: false
     property var buffer: null
     property var preferences: null
     property var series: []
@@ -47,6 +49,11 @@ ColumnLayout {
                 times.add(point.time);
         return Array.from(times).sort((a, b) => a - b);
     }
+    function latestValue(points) {
+        const point = points[points.length - 1];
+        return point?.status === "ready" ? axisLabel(point.value) : "—";
+    }
+
     readonly property bool hasSamples: traces.some(trace => trace.points.some(point => point.status === "ready"))
     readonly property bool hasHistory: traces.some(trace => trace.points.filter(point => point.status === "ready").length >= 2)
     property double inspectedTime: 0
@@ -87,6 +94,7 @@ ColumnLayout {
 
         Label {
             Layout.fillWidth: true
+            visible: text.length > 0 || parent.columns === 2
             text: chart.title
             color: chart.theme.text
             font.weight: Font.DemiBold
@@ -97,7 +105,7 @@ ColumnLayout {
 
         ThemedComboBox {
             Layout.alignment: Qt.AlignRight
-            visible: chart.showRangeSelector
+            visible: chart.showRangeSelector && (!chart.compactWhenEmpty || chart.hasSamples)
             theme: chart.theme
             uiScale: chart.uiScale
             Accessible.name: qsTr("History time range")
@@ -112,8 +120,16 @@ ColumnLayout {
         }
     }
 
+    EmptyState {
+        Layout.fillWidth: true
+        theme: chart.theme
+        visible: chart.compactWhenEmpty && !chart.hasSamples
+        text: qsTr("No live samples in this range")
+    }
+
     GridLayout {
         Layout.fillWidth: true
+        visible: !chart.compactWhenEmpty || chart.hasSamples
         columns: 2
         columnSpacing: chart.theme.tokens.spaceSm
         rowSpacing: chart.theme.tokens.spaceXs
@@ -156,10 +172,19 @@ ColumnLayout {
             Layout.preferredHeight: Math.round(chart.plotHeight * chart.uiScale)
             activeFocusOnTab: chart.inspectionTimes.length > 0
             Accessible.role: Accessible.StaticText
-            Accessible.name: chart.title
+            Accessible.name: chart.accessibleTitle
             Accessible.description: inspection.text
             Keys.onLeftPressed: chart.step(-1)
             Keys.onRightPressed: chart.step(1)
+            Keys.onPressed: event => {
+                if (event.key === Qt.Key_Home) {
+                    chart.inspectedTime = chart.inspectionTimes[0] ?? 0;
+                    event.accepted = true;
+                } else if (event.key === Qt.Key_End) {
+                    chart.inspectedTime = 0;
+                    event.accepted = true;
+                }
+            }
 
             Rectangle {
                 anchors.fill: parent
@@ -265,6 +290,7 @@ ColumnLayout {
 
     Flow {
         Layout.fillWidth: true
+        visible: !chart.compactWhenEmpty || chart.hasSamples
         spacing: chart.theme.tokens.spaceMd
 
         Repeater {
@@ -272,6 +298,7 @@ ColumnLayout {
 
             RowLayout {
                 required property var modelData
+                required property int index
                 spacing: chart.theme.tokens.spaceXs
                 Rectangle {
                     implicitWidth: chart.theme.tokens.spaceMd
@@ -280,7 +307,7 @@ ColumnLayout {
                     color: parent.modelData.tint
                 }
                 Label {
-                    text: parent.modelData.label
+                    text: parent.modelData.label + "  " + chart.latestValue(chart.traces[parent.index]?.points ?? [])
                     color: chart.theme.text
                 }
             }
@@ -290,6 +317,7 @@ ColumnLayout {
     Label {
         id: inspection
         Layout.fillWidth: true
+        visible: chart.hasSamples
         color: chart.theme.textMuted
         font.pixelSize: Math.round(chart.theme.metrics.caption * chart.uiScale)
         wrapMode: Text.Wrap

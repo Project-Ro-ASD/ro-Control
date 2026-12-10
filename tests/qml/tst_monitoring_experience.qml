@@ -107,6 +107,76 @@ TestCase {
         Components.TelemetrySparkline { width: 300; height: 54 }
     }
 
+    Component {
+        id: telemetryChart
+        Components.TelemetryChart {
+            width: 420
+            theme: testTheme
+            title: "CPU"
+            series: [{key: "cpu", label: "CPU", tint: testTheme.cpu}]
+            active: true
+        }
+    }
+
+    function test_chartKeyboardTravelsBetweenRealSamples() {
+        const time = Date.now();
+        const history = createTemporaryObject(chartPanel, testCase, {now: time});
+        history.append("cpu", {capturedAtUtcMs: time - 2000, valid: true}, 21);
+        history.append("cpu", {capturedAtUtcMs: time - 1000, valid: true}, 23);
+        ++history.revision;
+        const chart = createTemporaryObject(telemetryChart, testCase, {buffer: history});
+        const plot = findChild(chart, "overviewResourcePlot");
+        verify(plot.activeFocusOnTab);
+        plot.forceActiveFocus();
+        verify(plot.activeFocus);
+        keyClick(Qt.Key_Left);
+        compare(chart.inspectedTime, time - 2000);
+        keyClick(Qt.Key_Right);
+        compare(chart.inspectedTime, time - 1000);
+        keyClick(Qt.Key_End);
+        compare(chart.inspectedTime, 0);
+    }
+
+    Component {
+        id: resourceCard
+        Components.MetricCard {
+            width: 240
+            theme: testTheme
+            title: "Memory"
+            iconName: "media-memory"
+            metricColor: testTheme.memory
+            percent: 27
+            historyKey: "ram"
+            historyActive: true
+        }
+    }
+
+    function test_resourceCardUsesHistoryAfterSecondValidSample() {
+        const time = Date.now();
+        const history = createTemporaryObject(chartPanel, testCase, {now: time});
+        const card = createTemporaryObject(resourceCard, testCase, {history});
+        const trend = findChild(card, "metricTrend");
+        verify(trend);
+        history.append("ram", {capturedAtUtcMs: time - 2000, valid: true}, 27);
+        history.append("ram", {capturedAtUtcMs: time - 1000, valid: false}, 100);
+        ++history.revision;
+        compare(trend.points.length, 2);
+        compare(trend.hasTrend, false);
+        history.append("ram", {capturedAtUtcMs: time, valid: true}, 0);
+        ++history.revision;
+        compare(trend.hasTrend, true);
+        compare(trend.points[2].value, 0);
+    }
+
+    function test_deviceHistoryRequiresVerifiedIdentity() {
+        const history = createTemporaryObject(chartPanel, testCase);
+        compare(history.diskIdentity({deviceNumber: "8:0"}), "");
+        compare(history.diskIdentity({deviceNumber: "8:0", generation: "42"}), "8:0:42");
+        compare(history.diskIdentity({deviceNumber: "8:0", generation: "43"}), "8:0:43");
+        compare(history.interfaceIdentity({name: "eth0"}), "");
+        compare(history.interfaceIdentity({name: "eth0", ifIndex: 4}), "4:eth0");
+    }
+
     function test_chartInspectionUsesTimestamps() {
         const chart = createTemporaryObject(sparkline, testCase, {
             endTime: 30000,
