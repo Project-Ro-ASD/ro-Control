@@ -1,6 +1,7 @@
 #pragma once
 
 #include <QObject>
+#include <QVariantMap>
 
 #include "logs/journaltypes.h"
 
@@ -15,6 +16,7 @@ public:
 
   virtual void fetchPage(const JournalQuery &query, quint64 generation);
 
+  static QVariantMap kernelHealthSummary();
   static JournalPageResult executeQuerySync(const JournalQuery &query);
 
 signals:

@@ -528,6 +528,7 @@ void DeviceManagement::storageAction(const QString &id, const QString &action) {
       return inventory;
     }
     if (action == QStringLiteral("smart")) {
+      inventory.insert("smartTarget", id);
       const QString path =
           target.value(QStringLiteral("smartDevice")).toString();
       if (path.isEmpty()) {
@@ -560,6 +561,8 @@ void DeviceManagement::storageAction(const QString &id, const QString &action) {
       const auto nvme =
           result.value(QStringLiteral("nvme_smart_health_information_log"))
               .toObject();
+      const auto criticalWarning =
+          nvme.value(QStringLiteral("critical_warning"));
       const auto wear = nvme.value(QStringLiteral("percentage_used"));
       if (wear.isDouble())
         message += QLatin1Char(' ') +
@@ -581,9 +584,12 @@ void DeviceManagement::storageAction(const QString &id, const QString &action) {
       QVariantMap smart{
           {"deviceId", id},
           {"passed", health.toBool()},
+          {"historicalWarnings", (reply.exitCode & 0xf0) != 0},
           {"capturedAtUtcMs", QDateTime::currentMSecsSinceEpoch()}};
       if (temperature.isDouble())
         smart.insert("temperatureC", temperature.toInt());
+      if (criticalWarning.isDouble())
+        smart.insert("criticalWarning", criticalWarning.toInt());
       if (wear.isDouble())
         smart.insert("enduranceUsedPercent", wear.toInt());
       if (mediaErrors.isDouble())

@@ -164,7 +164,9 @@ ControlResult ControlClient::callStringMethod(const QString &method,
   call.setArguments(args);
 
   const QDBusMessage reply = m_bus.call(call, QDBus::Block, timeoutMs);
-  return parseMethodReply(reply);
+  const auto result = parseMethodReply(reply);
+  emit requestCompleted(method, result);
+  return result;
 }
 
 void ControlClient::callCachedReadAsync(const QString &method,
@@ -229,7 +231,7 @@ void ControlClient::callCachedReadAsync(const QString &method,
   auto *watcher =
       new QDBusPendingCallWatcher(m_bus.asyncCall(call, timeoutMs), this);
   connect(watcher, &QDBusPendingCallWatcher::finished, this,
-          [this, watcher, key]() {
+          [this, watcher, key, method]() {
             const ControlResult result = parseMethodReply(watcher->reply());
             watcher->deleteLater();
             if (result.isOk()) {
@@ -237,6 +239,7 @@ void ControlClient::callCachedReadAsync(const QString &method,
             } else {
               m_readCache.remove(key);
             }
+            emit requestCompleted(method, result);
             const auto waiters = m_inFlightReads.take(key);
             for (const auto &waiter : waiters) {
               if (waiter.hasContext && waiter.context.isNull()) {
@@ -362,6 +365,25 @@ ControlResult ControlClient::setClockOffsets(const QString &deviceId,
   invalidateReadCache(QStringLiteral("GetPower"));
   return callStringMethod(QStringLiteral("SetClockOffsets"),
                           {deviceId, coreMhz, memMhz});
+}
+
+void ControlClient::requestAuditSummary() {
+  if (m_auditPending)
+    return;
+  QDBusMessage call = QDBusMessage::createMethodCall(
+      m_serviceName, QString::fromLatin1(kDBusObjectPath),
+      QString::fromLatin1(kDBusControlInterface),
+      QStringLiteral("GetAuditLog"));
+  call.setArguments({200});
+  m_auditPending = true;
+  auto *watcher = new QDBusPendingCallWatcher(
+      m_bus.asyncCall(call, kClientInteractiveTimeoutMs), this);
+  connect(watcher, &QDBusPendingCallWatcher::finished, this, [this, watcher] {
+    m_auditPending = false;
+    const auto result = parseMethodReply(watcher->reply());
+    watcher->deleteLater();
+    emit auditSummaryReceived(result);
+  });
 }
 
 ControlResult ControlClient::getAuditLog(int limit) {

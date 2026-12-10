@@ -139,6 +139,9 @@ signals:
   void powerStateBroadcast(const QString &deviceId, const QString &stateJson);
   void auditEventBroadcast(const QString &eventJson);
 
+private slots:
+  void onSystemPrepareForSleep(bool goingToSleep);
+
 private:
   friend class RoControlControl1Adaptor;
   friend class RoControlDBusAdaptor;
@@ -200,7 +203,7 @@ private:
   bool isPendingOperationActive(const PendingOperation *op) const;
   void finishPendingOperation(PendingOperation *op, bool authorized,
                               RoControl::ControlResultCode failCode,
-                              const QString &failReason);
+                              QString failReason);
   void cancelAllPendingOperations(RoControl::ControlResultCode code,
                                   const QString &reason);
   bool dispatchAsyncOperation(
@@ -278,6 +281,8 @@ private:
   QList<PendingOperation *> m_pendingOperations;
   GpuSelection *m_gpuSelection = nullptr;
   bool m_gpuInventoryPending = false;
+  bool m_systemSleeping = false;
+  quint64 m_controlTargetRevision = 0;
   QSet<QString> m_busyDevices;
   QList<RoControl::AuditRecord> m_auditLog;
 };

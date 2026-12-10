@@ -64,6 +64,10 @@ private:
   int m_lastExternalTempC = 0;
   bool m_hasExternalTempSample = false;
   double m_usagePercent = 0.0;
+  bool m_temperatureValid = false;
+  QString m_limitedSensorPath;
+  QVariantMap m_temperatureLimits;
+  QElapsedTimer m_limitTimer;
   int m_temperatureC = 0;
   QString m_statusMessage;
   bool m_available = false;

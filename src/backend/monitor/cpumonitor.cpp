@@ -38,10 +38,12 @@ QString pathOverrideOrDefault(const char *envVarName, const QString &fallback) {
   return overridePath.isEmpty() ? fallback : overridePath;
 }
 
-int parseMilliCelsius(const QString &value) {
+std::optional<int> parseMilliCelsius(const QString &value) {
   bool ok = false;
   const int milliC = value.trimmed().toInt(&ok);
-  return ok && milliC >= 1000 && milliC <= 150000 ? milliC / 1000 : 0;
+  if (ok && milliC >= -40000 && milliC <= 150000)
+    return milliC / 1000;
+  return std::nullopt;
 }
 
 bool isPreferredCpuSensorType(const QString &sensorType) {
@@ -58,19 +60,19 @@ bool isPreferredCpuSensorType(const QString &sensorType) {
 
 static QString s_cachedCpuTempPath;
 
-int readFirstValidTemperature(const QStringList &paths) {
+std::optional<int> readFirstValidTemperature(const QStringList &paths) {
   for (const QString &path : paths) {
-    const int temperatureC = parseMilliCelsius(readFileText(path));
-    if (temperatureC > 0) {
+    const auto temperatureC = parseMilliCelsius(readFileText(path));
+    if (temperatureC) {
       s_cachedCpuTempPath = path;
       return temperatureC;
     }
   }
 
-  return 0;
+  return std::nullopt;
 }
 
-int readCpuTemperatureFromThermalZones() {
+std::optional<int> readCpuTemperatureFromThermalZones() {
   QDir thermalDir(pathOverrideOrDefault("RO_CONTROL_THERMAL_ROOT",
                                         QStringLiteral("/sys/class/thermal")));
   const QFileInfoList entries =
@@ -88,17 +90,17 @@ int readCpuTemperatureFromThermalZones() {
       preferredPaths << tempPath;
     }
   }
-  const int preferredTemperature = readFirstValidTemperature(preferredPaths);
-  if (preferredTemperature > 0) {
+  const auto preferredTemperature = readFirstValidTemperature(preferredPaths);
+  if (preferredTemperature) {
     return preferredTemperature;
   }
 
   // A generic thermal zone may represent a GPU, SSD, or chassis sensor.
   // Prefer an explicit "unavailable" result over presenting that value as CPU.
-  return 0;
+  return std::nullopt;
 }
 
-int readCpuTemperatureFromHwmon() {
+std::optional<int> readCpuTemperatureFromHwmon() {
   QDir hwmonDir(pathOverrideOrDefault("RO_CONTROL_HWMON_ROOT",
                                       QStringLiteral("/sys/class/hwmon")));
   const QFileInfoList entries =
@@ -126,13 +128,13 @@ int readCpuTemperatureFromHwmon() {
       }
     }
   }
-  const int preferredTemperature = readFirstValidTemperature(preferredPaths);
-  if (preferredTemperature > 0) {
+  const auto preferredTemperature = readFirstValidTemperature(preferredPaths);
+  if (preferredTemperature) {
     return preferredTemperature;
   }
 
   // Do not relabel an unclassified HWMON sensor as a CPU temperature.
-  return 0;
+  return std::nullopt;
 }
 
 int parseTemperatureFromPlainText(const QString &text) {
@@ -198,7 +200,7 @@ int readCpuTemperatureFromVcgencmd() {
   return result.success() ? parseTemperatureFromPlainText(result.stdout) : 0;
 }
 
-int readCpuTemperatureFromSysfs() {
+std::optional<int> readCpuTemperatureFromSysfs() {
   const QString rootsKey =
       pathOverrideOrDefault("RO_CONTROL_THERMAL_ROOT",
                             QStringLiteral("/sys/class/thermal")) +
@@ -217,8 +219,9 @@ int readCpuTemperatureFromSysfs() {
   }
 
   if (!s_cachedCpuTempPath.isEmpty()) {
-    const int cachedTemp = parseMilliCelsius(readFileText(s_cachedCpuTempPath));
-    if (cachedTemp > 0) {
+    const auto cachedTemp =
+        parseMilliCelsius(readFileText(s_cachedCpuTempPath));
+    if (cachedTemp) {
       return cachedTemp;
     }
     s_cachedCpuTempPath.clear();
@@ -226,24 +229,24 @@ int readCpuTemperatureFromSysfs() {
 
   if (s_negativeSysfsCached && s_negativeSysfsTimer.isValid() &&
       s_negativeSysfsTimer.elapsed() < 60000) {
-    return 0;
+    return std::nullopt;
   }
 
-  const int thermalZoneTemperature = readCpuTemperatureFromThermalZones();
-  if (thermalZoneTemperature > 0) {
+  const auto thermalZoneTemperature = readCpuTemperatureFromThermalZones();
+  if (thermalZoneTemperature) {
     s_negativeSysfsCached = false;
     return thermalZoneTemperature;
   }
 
-  const int hwmonTemperature = readCpuTemperatureFromHwmon();
-  if (hwmonTemperature > 0) {
+  const auto hwmonTemperature = readCpuTemperatureFromHwmon();
+  if (hwmonTemperature) {
     s_negativeSysfsCached = false;
     return hwmonTemperature;
   }
 
   s_negativeSysfsCached = true;
   s_negativeSysfsTimer.start();
-  return 0;
+  return std::nullopt;
 }
 
 int probeExternalCpuTemperature() {
@@ -364,6 +367,10 @@ void CpuMonitor::refresh() {
         aggregate.insert(loadKeys[i], value);
     }
     aggregate.insert("logicalProcessors", processors);
+    const auto pressure =
+        readPressure(path("RO_CONTROL_CPU_PSI_PATH", "/proc/pressure/cpu"));
+    if (!pressure.isEmpty())
+      aggregate.insert("pressure", pressure);
     aggregate.insert("statAvailable", current.contains("cpu"));
     m_cpuCapturedAt = QDateTime::currentMSecsSinceEpoch();
     m_cpuMetrics = aggregate;
@@ -376,19 +383,39 @@ void CpuMonitor::refresh() {
   if (m_advancedSamplingEnabled)
     scheduleHardwareProbe();
 
-  int temperatureC = readCpuTemperatureFromSysfs();
-  if (temperatureC > 0) {
+  auto temperatureC = readCpuTemperatureFromSysfs();
+  if (temperatureC) {
     m_temperatureCapturedAt = QDateTime::currentMSecsSinceEpoch();
+    if (m_limitedSensorPath != s_cachedCpuTempPath || !m_limitTimer.isValid() ||
+        m_limitTimer.elapsed() >= kSensorsCacheWindowMs) {
+      m_limitedSensorPath = s_cachedCpuTempPath;
+      m_limitTimer.start();
+      m_temperatureLimits.clear();
+      if (m_limitedSensorPath.endsWith(QLatin1String("_input"))) {
+        const auto channel = m_limitedSensorPath.chopped(6);
+        for (const auto &key : {QStringLiteral("deviceCriticalC"),
+                                QStringLiteral("deviceMaximumC")}) {
+          const auto limit =
+              read(channel + (key == "deviceCriticalC" ? "_crit" : "_max"))
+                  .toLongLong();
+          if (limit > 0 && limit <= 150000)
+            m_temperatureLimits.insert(key, limit / 1000.0);
+        }
+      }
+    }
   } else {
-    if (m_hasExternalTempSample &&
+    m_limitedSensorPath.clear();
+    m_temperatureLimits.clear();
+    if (m_hasExternalTempSample && m_lastExternalTempC > 0 &&
         m_externalProbeCooldown.elapsed() < kSensorsCacheWindowMs) {
       temperatureC = m_lastExternalTempC;
     }
     scheduleExternalTemperatureProbe();
   }
-  setTemperatureC(temperatureC);
+  m_temperatureValid = temperatureC.has_value();
+  setTemperatureC(temperatureC.value_or(0));
   setStatusMessage(
-      temperatureC > 0
+      temperatureC
           ? tr("CPU temperature is being read from system sensors.")
           : tr("CPU temperature sensor is not exposed by the kernel."));
   emit metricsChanged();
@@ -414,6 +441,7 @@ void CpuMonitor::scheduleExternalTemperatureProbe() {
     if (tempC > 0) {
       m_externalProbeBackoffMs = kSensorsCacheWindowMs;
       m_temperatureCapturedAt = QDateTime::currentMSecsSinceEpoch();
+      m_temperatureValid = true;
       setTemperatureC(tempC);
       emit metricsChanged();
       setStatusMessage(
@@ -501,10 +529,12 @@ QVariantMap CpuMonitor::metrics() const {
                               !m_hardwareMetrics.isEmpty(), "sysfs", 15000));
   result.insert("hardware", hardware);
   const auto tempMeta = RoControl::sampleMetadata(
-      m_temperatureCapturedAt, temperatureC() > 0, "cpu sensors", 15000);
+      m_temperatureCapturedAt, m_temperatureValid, "cpu sensors", 15000);
   result.insert("temperatureMeta", tempMeta);
-  if (tempMeta.value("valid").toBool())
+  if (tempMeta.value("valid").toBool()) {
     result.insert("temperatureC", temperatureC());
+    result.insert(m_temperatureLimits);
+  }
   return result;
 }
 

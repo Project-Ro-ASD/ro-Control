@@ -49,6 +49,24 @@ QVariantMap makeActionResult(ProcessMonitor::ActionStatus status,
   return map;
 }
 
+bool isAllowedProcessSignal(int signal) {
+  switch (signal) {
+  case 1:  // SIGHUP
+  case 2:  // SIGINT
+  case 9:  // SIGKILL
+  case 15: // SIGTERM
+  case 18: // SIGCONT
+  case 19: // SIGSTOP
+    return true;
+  default:
+    return false;
+  }
+}
+
+bool isProtectedProcessId(int pid) {
+  return pid <= 1 || static_cast<pid_t>(pid) == ::getpid();
+}
+
 } // namespace
 
 namespace {
@@ -590,31 +608,47 @@ bool ProcessMonitor::killProcess(int pid, int signal) {
     setStatusMessage(tr("Invalid process id."));
     return false;
   }
+  if (!isAllowedProcessSignal(signal)) {
+    setStatusMessage(tr("Unsupported process signal %1.").arg(signal));
+    return false;
+  }
+  if (isProtectedProcessId(pid)) {
+    setStatusMessage(
+        tr("Refusing to signal protected process PID %1.").arg(pid));
+    return false;
+  }
 
+  const QString procRoot = procPath();
   qint64 startTimeTicks = 0;
   const bool hasIdentity =
-      readCurrentStartTimeTicks(pid, startTimeTicks, procPath());
-
-  CommandRunner runner;
-  auto result =
-      runner.run(QStringLiteral("kill"),
-                 {QStringLiteral("-%1").arg(signal), QString::number(pid)});
-  if (!result.success() && pid > 1) {
-    if (!hasIdentity || startTimeTicks <= 0) {
-      setStatusMessage(
-          tr("Cannot verify process identity for PID %1; privileged signal "
-             "aborted.")
-              .arg(pid));
-      return false;
-    }
-    // If regular kill fails (e.g. process belongs to another user or daemon),
-    // retry via Polkit root helper using the strict process-signal action with
-    // verified /proc/<pid>/stat start-time identity.
-    result = runner.runPrivilegedAction(QStringLiteral("process-signal"),
-                                        {QString::number(signal),
-                                         QString::number(pid),
-                                         QString::number(startTimeTicks)});
+      readCurrentStartTimeTicks(pid, startTimeTicks, procRoot);
+  if (!hasIdentity || startTimeTicks <= 0) {
+    setStatusMessage(
+        tr("Cannot verify process identity for PID %1; signal aborted.")
+            .arg(pid));
+    return false;
   }
+
+  const SignalDispatchResult direct =
+      deliverSignalToVerifiedPid(pid, startTimeTicks, signal, procRoot);
+  if (direct.outcome == SignalDispatchOutcome::Delivered) {
+    return true;
+  }
+  if (direct.outcome != SignalDispatchOutcome::PermissionDenied) {
+    setStatusMessage(
+        tr("Process PID %1 could not be verified for signal delivery.")
+            .arg(pid));
+    return false;
+  }
+
+  // If unprivileged pidfd signal delivery fails with permission denied (e.g.
+  // process belongs to another user or daemon), retry via Polkit root helper
+  // using the strict process-signal action with verified start-time identity.
+  CommandRunner runner;
+  const auto result =
+      runner.runPrivilegedAction(QStringLiteral("process-signal"),
+                                 {QString::number(signal), QString::number(pid),
+                                  QString::number(startTimeTicks)});
   if (result.success()) {
     return true;
   }
@@ -630,8 +664,15 @@ bool ProcessMonitor::killProcess(int pid, int signal) {
 QVariantMap ProcessMonitor::killProcessVerified(int pid,
                                                 qint64 expectedStartTimeTicks,
                                                 int signal) {
-  if (pid <= 0 || expectedStartTimeTicks <= 0 || signal <= 0) {
+  if (pid <= 0 || expectedStartTimeTicks <= 0 ||
+      !isAllowedProcessSignal(signal)) {
     const QString msg = tr("Invalid process termination parameters.");
+    setStatusMessage(msg);
+    return makeActionResult(ActionStatus::InvalidArgument, msg);
+  }
+  if (isProtectedProcessId(pid)) {
+    const QString msg =
+        tr("Refusing to terminate protected process PID %1.").arg(pid);
     setStatusMessage(msg);
     return makeActionResult(ActionStatus::InvalidArgument, msg);
   }
@@ -716,6 +757,9 @@ QVariantMap ProcessMonitor::killProcessVerified(int pid,
 ProcessMonitor::SignalDispatchResult ProcessMonitor::deliverSignalToVerifiedPid(
     int pid, qint64 expectedStartTimeTicks, int signal,
     const QString &procRoot) {
+  if (isProtectedProcessId(pid) || !isAllowedProcessSignal(signal)) {
+    return {SignalDispatchOutcome::Failed, false, EINVAL};
+  }
   if (procRoot != QStringLiteral("/proc")) {
     return {SignalDispatchOutcome::DisabledInSimulatedProc, false, 0};
   }
@@ -787,45 +831,36 @@ bool ProcessMonitor::setProcessPriority(int pid, int niceValue) {
     return false;
   }
 
-  qint64 startTimeTicks = 0;
-  const bool hasIdentity =
-      readCurrentStartTimeTicks(pid, startTimeTicks, procPath());
-
-  CommandRunner runner;
-  CommandRunner::Result result;
-  // Negative nice (higher priority) or renicing another user's process requires
-  // root and verified process start-time identity.
-  if (niceValue < 0) {
-    if (!hasIdentity || startTimeTicks <= 0) {
-      setStatusMessage(
-          tr("Cannot verify process identity for PID %1; privileged renice "
-             "aborted.")
-              .arg(pid));
-      return false;
-    }
-    result = runner.runPrivilegedAction(QStringLiteral("process-renice"),
-                                        {QString::number(niceValue),
-                                         QString::number(pid),
-                                         QString::number(startTimeTicks)});
-  } else {
-    result = runner.run(QStringLiteral("renice"),
-                        {QStringLiteral("-n"), QString::number(niceValue),
-                         QStringLiteral("-p"), QString::number(pid)});
-    if (!result.success() && pid > 1) {
-      if (!hasIdentity || startTimeTicks <= 0) {
-        setStatusMessage(
-            tr("Cannot verify process identity for PID %1; privileged renice "
-               "aborted.")
-                .arg(pid));
-        return false;
-      }
-      result = runner.runPrivilegedAction(QStringLiteral("process-renice"),
-                                          {QString::number(niceValue),
-                                           QString::number(pid),
-                                           QString::number(startTimeTicks)});
-    }
+  if (isProtectedProcessId(pid)) {
+    setStatusMessage(
+        tr("Refusing to renice protected process PID %1.").arg(pid));
+    return false;
   }
 
+  qint64 startTimeTicks = 0;
+  if (!readCurrentStartTimeTicks(pid, startTimeTicks, procPath()) ||
+      startTimeTicks <= 0) {
+    setStatusMessage(
+        tr("Cannot verify process identity for PID %1; privileged renice "
+           "aborted.")
+            .arg(pid));
+    return false;
+  }
+  const auto direct =
+      setProcessPriorityVerified(pid, startTimeTicks, niceValue);
+  if (direct.value(QStringLiteral("ok")).toBool()) {
+    return true;
+  }
+  if (direct.value(QStringLiteral("status")).toString() !=
+      QStringLiteral("permission_denied")) {
+    return false;
+  }
+
+  CommandRunner runner;
+  const auto result = runner.runPrivilegedAction(
+      QStringLiteral("process-renice"),
+      {QString::number(niceValue), QString::number(pid),
+       QString::number(startTimeTicks)});
   if (result.success()) {
     return true;
   }
@@ -848,6 +883,13 @@ QVariantMap ProcessMonitor::setProcessPriorityVerified(
 
   if (niceValue < -20 || niceValue > 19) {
     const QString msg = tr("Nice value must be between -20 and 19.");
+    setStatusMessage(msg);
+    return makeActionResult(ActionStatus::InvalidArgument, msg);
+  }
+
+  if (isProtectedProcessId(pid)) {
+    const QString msg =
+        tr("Refusing to change priority of protected process PID %1.").arg(pid);
     setStatusMessage(msg);
     return makeActionResult(ActionStatus::InvalidArgument, msg);
   }
@@ -881,7 +923,8 @@ QVariantMap ProcessMonitor::setProcessPriorityVerified(
     return makeActionResult(ActionStatus::Failed, msg);
   }
 
-  errno = 0;
+  // Linux setpriority() accepts a numeric PID. The preceding identity
+  // check reduces the reuse window, but cannot bind this syscall to a pidfd.
   const int rc = ::setpriority(PRIO_PROCESS, static_cast<id_t>(pid), niceValue);
   const int savedErrno = errno;
 

@@ -444,3 +444,8 @@ target_link_libraries(test_sentinel_integration PRIVATE
     ro-control-backend
 )
 ro_control_register_test(test_sentinel_integration)
+
+qt_add_executable(test_diagnostics test_diagnostics.cpp)
+ro_control_configure_test(test_diagnostics)
+target_link_libraries(test_diagnostics PRIVATE Qt6::Test ro-control-backend)
+ro_control_register_test(test_diagnostics)

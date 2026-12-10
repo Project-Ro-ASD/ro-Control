@@ -10,6 +10,10 @@ ExecStart=@CMAKE_INSTALL_FULL_BINDIR@/ro-control --session-bridge
 Restart=on-failure
 RestartSec=5s
 Slice=session.slice
+UMask=0077
+NoNewPrivileges=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
 
 [Install]
 WantedBy=graphical-session.target

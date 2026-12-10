@@ -183,6 +183,7 @@ public:
   static QString modeToString(FanMode mode);
   static FanMode stringToMode(const QString &modeStr);
   static QString capabilityToString(ControlCapability cap);
+  static bool isValidCurvePresetName(const QString &presetName);
 
   static int calculateCurveFanSpeed(const QVector<FanCurvePoint> &curve,
                                     int temperatureC);

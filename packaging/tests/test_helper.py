@@ -313,6 +313,15 @@ class HelperSecurityTests(unittest.TestCase):
         )
         pkcheck_script.chmod(0o755)
 
+        allow_env = dict(self.env, RO_CONTROL_HELPER_TEST_PKEXEC_UID='1000', TEST_PKCHECK_EXIT='0')
+        missing_caller = self.run_helper('system-reboot', env=allow_env)
+        self.assertEqual(missing_caller.returncode, 126)
+        self.assertIn('cannot verify caller identity', missing_caller.stderr)
+        self.assertFalse(pkcheck_log.exists())
+        self.assertFalse(self.log_file.exists())
+
+        self._write_fake_proc_stat(os.getpid(), 554433, comm='ro-control')
+
         # Denied by category policy -> exit 126 and never run target tool.
         deny_env = dict(self.env, RO_CONTROL_HELPER_TEST_PKEXEC_UID='1000', TEST_PKCHECK_EXIT='1')
         for args, expected_policy in [
@@ -327,11 +336,14 @@ class HelperSecurityTests(unittest.TestCase):
                 self.assertIn(expected_policy, res.stderr)
         self.assertFalse(self.log_file.exists())
 
-        # Allowed by category policy -> succeeds and logs exact action-id.
-        allow_env = dict(self.env, RO_CONTROL_HELPER_TEST_PKEXEC_UID='1000', TEST_PKCHECK_EXIT='0')
+        # Allowed by category policy -> succeeds, logs exact action-id, and
+        # passes 3-tuple PID,START_TIME,UID to pkcheck.
+        pkcheck_log.unlink(missing_ok=True)
         res = self.run_helper('system-reboot', env=allow_env)
         self.assertEqual(res.returncode, 0, res.stderr)
-        self.assertIn('--action-id io.github.ProjectRoASD.rocontrol.system-reboot', pkcheck_log.read_text())
+        logged_pkcheck = pkcheck_log.read_text()
+        self.assertIn('--action-id io.github.ProjectRoASD.rocontrol.system-reboot', logged_pkcheck)
+        self.assertIn(f'--process {os.getpid()},554433,1000', logged_pkcheck)
 
         # Driver actions do not redundantly invoke pkcheck (already authorized by pkexec).
         pkcheck_log.unlink()
@@ -365,6 +377,16 @@ class HelperSecurityTests(unittest.TestCase):
         sym = self.run_helper('dnf-clean-all')
         self.assertEqual(sym.returncode, 73)
         self.assertEqual(sentinel.read_text(), 'safe')
+
+        # Symlink at lock directory path must also be rejected.
+        lock_file.unlink()
+        lock_dir.rmdir()
+        dir_target = self.root / 'dir-target'
+        dir_target.mkdir()
+        lock_dir.symlink_to(dir_target)
+        sym_dir = self.run_helper('dnf-clean-all')
+        self.assertEqual(sym_dir.returncode, 73)
+        self.assertFalse((dir_target / 'driver-transaction.lock').exists())
 
 
 if __name__ == '__main__':

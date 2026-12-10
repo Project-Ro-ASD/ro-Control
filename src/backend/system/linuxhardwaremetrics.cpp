@@ -31,6 +31,7 @@ QVariantMap readCpuHardwareMetrics() {
   QVariantList cpus;
   QSet<QString> cores;
   QSet<qint64> packages;
+  QVariantMap throttleCounters;
   double frequencySum = 0;
   int frequencyCount = 0;
   bool completePackages = true;
@@ -79,6 +80,9 @@ QVariantMap readCpuHardwareMetrics() {
       frequencySum += cpu.value("frequencyMHz").toDouble();
       ++frequencyCount;
     }
+    if (const auto count =
+            number(base + "/thermal_throttle/core_throttle_count"))
+      throttleCounters.insert(name, *count);
     cpus.append(cpu);
   }
   QVariantMap result;
@@ -92,6 +96,9 @@ QVariantMap readCpuHardwareMetrics() {
     if (frequencyCount)
       result.insert("frequencyMHz", frequencySum / frequencyCount);
   }
+
+  if (!throttleCounters.isEmpty())
+    result.insert("thermalThrottleCounters", throttleCounters);
 
   const QDir powercap(path("RO_CONTROL_POWERCAP_ROOT", "/sys/class/powercap"));
   QVariantList energy;

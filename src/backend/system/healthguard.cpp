@@ -4,6 +4,7 @@
 
 #include <QDateTime>
 #include <QSettings>
+#include <algorithm>
 #include <memory>
 
 namespace {
@@ -57,7 +58,8 @@ void HealthGuard::setNotificationsEnabled(bool enabled) {
 }
 
 void HealthGuard::setGpuWarningThresholdC(int tempC) {
-  if (tempC > 40 && tempC < 110 && m_gpuWarningThresholdC != tempC) {
+  if (tempC > 40 && tempC < 110 && tempC < m_gpuCriticalThresholdC &&
+      m_gpuWarningThresholdC != tempC) {
     m_gpuWarningThresholdC = tempC;
     emit thresholdsChanged();
     saveSettings();
@@ -65,7 +67,8 @@ void HealthGuard::setGpuWarningThresholdC(int tempC) {
 }
 
 void HealthGuard::setGpuCriticalThresholdC(int tempC) {
-  if (tempC > 45 && tempC < 115 && m_gpuCriticalThresholdC != tempC) {
+  if (tempC > 45 && tempC < 115 && tempC > m_gpuWarningThresholdC &&
+      m_gpuCriticalThresholdC != tempC) {
     m_gpuCriticalThresholdC = tempC;
     emit thresholdsChanged();
     saveSettings();
@@ -73,7 +76,8 @@ void HealthGuard::setGpuCriticalThresholdC(int tempC) {
 }
 
 void HealthGuard::setCpuWarningThresholdC(int tempC) {
-  if (tempC > 40 && tempC < 115 && m_cpuWarningThresholdC != tempC) {
+  if (tempC > 40 && tempC < 115 && tempC < m_cpuCriticalThresholdC &&
+      m_cpuWarningThresholdC != tempC) {
     m_cpuWarningThresholdC = tempC;
     emit thresholdsChanged();
     saveSettings();
@@ -81,7 +85,8 @@ void HealthGuard::setCpuWarningThresholdC(int tempC) {
 }
 
 void HealthGuard::setCpuCriticalThresholdC(int tempC) {
-  if (tempC > 50 && tempC < 125 && m_cpuCriticalThresholdC != tempC) {
+  if (tempC > 50 && tempC < 125 && tempC > m_cpuWarningThresholdC &&
+      m_cpuCriticalThresholdC != tempC) {
     m_cpuCriticalThresholdC = tempC;
     emit thresholdsChanged();
     saveSettings();
@@ -100,29 +105,44 @@ void HealthGuard::clearAlert() {
 }
 
 void HealthGuard::loadSettings() {
-  const QString policyFile =
-      qEnvironmentVariable("RO_CONTROL_POLICY_FILE").trimmed();
+  const QString policyFile = RoControl::PolicyStore::machinePolicyFilePath();
   std::unique_ptr<QSettings> settingsPtr =
       policyFile.isEmpty() ? std::make_unique<QSettings>()
                            : RoControl::PolicyStore(policyFile).openSettings();
+  if (!settingsPtr) {
+    return;
+  }
   QSettings &settings = *settingsPtr;
   settings.beginGroup(QString::fromLatin1(kSettingsGroup));
   m_notificationsEnabled =
       settings.value(QString::fromLatin1(kKeyNotifications), true).toBool();
-  m_gpuWarningThresholdC =
-      settings.value(QString::fromLatin1(kKeyGpuWarning), 82).toInt();
-  m_gpuCriticalThresholdC =
-      settings.value(QString::fromLatin1(kKeyGpuCritical), 88).toInt();
-  m_cpuWarningThresholdC =
-      settings.value(QString::fromLatin1(kKeyCpuWarning), 85).toInt();
-  m_cpuCriticalThresholdC =
-      settings.value(QString::fromLatin1(kKeyCpuCritical), 95).toInt();
+  m_gpuWarningThresholdC = std::clamp(
+      settings.value(QString::fromLatin1(kKeyGpuWarning), 82).toInt(), 41, 109);
+  m_gpuCriticalThresholdC = std::clamp(
+      settings.value(QString::fromLatin1(kKeyGpuCritical), 88).toInt(), 46,
+      114);
+  if (m_gpuCriticalThresholdC <= m_gpuWarningThresholdC) {
+    m_gpuCriticalThresholdC = std::min(114, m_gpuWarningThresholdC + 4);
+    if (m_gpuCriticalThresholdC <= m_gpuWarningThresholdC) {
+      m_gpuWarningThresholdC = m_gpuCriticalThresholdC - 2;
+    }
+  }
+  m_cpuWarningThresholdC = std::clamp(
+      settings.value(QString::fromLatin1(kKeyCpuWarning), 85).toInt(), 41, 114);
+  m_cpuCriticalThresholdC = std::clamp(
+      settings.value(QString::fromLatin1(kKeyCpuCritical), 95).toInt(), 51,
+      124);
+  if (m_cpuCriticalThresholdC <= m_cpuWarningThresholdC) {
+    m_cpuCriticalThresholdC = std::min(124, m_cpuWarningThresholdC + 4);
+    if (m_cpuCriticalThresholdC <= m_cpuWarningThresholdC) {
+      m_cpuWarningThresholdC = m_cpuCriticalThresholdC - 2;
+    }
+  }
   settings.endGroup();
 }
 
 bool HealthGuard::saveSettings() {
-  const QString policyFile =
-      qEnvironmentVariable("RO_CONTROL_POLICY_FILE").trimmed();
+  const QString policyFile = RoControl::PolicyStore::machinePolicyFilePath();
   QMap<QString, QVariantMap> groups;
   QVariantMap hg;
   hg.insert(QString::fromLatin1(kKeyNotifications), m_notificationsEnabled);

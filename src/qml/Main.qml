@@ -34,6 +34,7 @@ ApplicationWindow {
     required property var languageManager
     required property var uiPreferences
     property var controlClient: null
+    property var diagnostics: null
     visible: true
     width: 1280
     height: 800
@@ -68,6 +69,7 @@ ApplicationWindow {
     readonly property var navigationGroups: [
         {id: "general", title: qsTr("General"), pages: [
             {id: "overview", title: qsTr("Overview"), icon: "view-dashboard"},
+            {id: "diagnostics", title: qsTr("System Health"), icon: "utilities-system-monitor"},
             {id: "hardware", title: qsTr("Hardware"), icon: "computer"},
             {id: "monitor", title: qsTr("System Monitor"), icon: "view-processes"},
             {id: "telemetry", title: qsTr("Live Telemetry"), icon: "office-chart-line"}
@@ -233,6 +235,8 @@ ApplicationWindow {
                 windowVisible: root.visiblePageId === "overview"
                 preferences: root.uiPreferences
                 controlClient: root.controlClient
+                diagnostics: root.diagnostics
+                onOpenDiagnosticsRequested: root.navigate("diagnostics")
                 aiRuntimeCenter: root.aiRuntimeCenter
                 powerController: root.powerController
                 onOpenPowerRequested: root.navigate("power")
@@ -272,6 +276,31 @@ ApplicationWindow {
                 onOpenSystemRequested: root.navigate("hardware")
                 driverUpdatesAvailable: !!(root.driverCenter && root.driverCenter.anyUpdateAvailable)
                 onOpenDriversRequested: root.navigate("drivers")
+            }
+
+            RetainedPage {
+                pageKey: "diagnostics"
+                sourceComponent: Pages.DiagnosticsPage {
+                    theme: colors
+                    uiScale: root.uiScale
+                    diagnostics: root.diagnostics
+                    windowVisible: root.visiblePageId === "diagnostics"
+                    onOpenRelated: (route, rule, subject) => {
+                        if (route === "services" && ["service.unit", "service.restart"].includes(rule) && subject)
+                            root.serviceManager?.openService(subject);
+                        if (route === "services" && rule === "service.inventory" && subject)
+                            root.serviceManager?.openWithFilter(subject, "failed");
+                        root.navigate(route);
+                        if (route === "monitor" && resourcesPage.item)
+                            resourcesPage.item.currentView = rule.startsWith("storage.") ? "storage" : "network";
+                        if (route === "telemetry" && liveMonitor.item) {
+                            liveMonitor.item.currentView = rule.startsWith("cpu.") ? "cpu"
+                                : rule.startsWith("memory.") ? "memory" : "gpu";
+                            if (rule === "gpu.telemetry" && subject)
+                                liveMonitor.item.monitoredGpuId = subject;
+                        }
+                    }
+                }
             }
 
             RetainedPage {
