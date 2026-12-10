@@ -5,6 +5,7 @@ import "../style" as Style
 import QtQuick.Controls
 import QtQuick.Layouts
 import "../components" as Components
+import "../style/StatusText.js" as Status
 
 Item {
     id: page
@@ -280,11 +281,14 @@ Item {
         Layout.minimumWidth: 0
         Layout.fillHeight: true
         padding: 0
+        ToolTip.visible: (hovered || visualFocus) && headerLabel.truncated
+        ToolTip.text: text
         Accessible.description: !sorted ? qsTr("Sort by this column")
             : descending ? qsTr("Sorted descending") : qsTr("Sorted ascending")
         onClicked: page.sortProcesses(mode)
 
         contentItem: Label {
+            id: headerLabel
             text: header.text + (header.sorted ? (header.descending ? " ↓" : " ↑") : "")
             color: header.sorted ? page.accentColor : page.textColor
             font.weight: Font.DemiBold
@@ -317,10 +321,10 @@ Item {
         if (b < 1024)
             return b + " B";
         if (b < 1024 * 1024)
-            return (b / 1024).toFixed(1) + " KiB";
+            return Status.number(b / 1024, 1) + " KiB";
         if (b < 1024 * 1024 * 1024)
-            return (b / (1024 * 1024)).toFixed(1) + " MiB";
-        return (b / (1024 * 1024 * 1024)).toFixed(2) + " GiB";
+            return Status.number(b / (1024 * 1024), 1) + " MiB";
+        return Status.number(b / (1024 * 1024 * 1024), 2) + " GiB";
     }
 
     function processState(state) {
@@ -483,17 +487,25 @@ Item {
                     Layout.fillWidth: true
                     spacing: Style.RoTokens.spaceSm
 
-                    RowLayout {
+                    GridLayout {
                         Layout.fillWidth: true
-                        spacing: Style.RoTokens.spaceSm
+                        columns: width >= 560 * page.uiScale ? (clearProcessSearch.visible ? 3 : 2) : 2
+                        readonly property bool stacked: width < 560 * page.uiScale
+                        columnSpacing: Style.RoTokens.spaceSm
+                        rowSpacing: Style.RoTokens.spaceSm
 
                         Components.ThemedTextField {
                             id: processSearchField
+                            Accessible.description: placeholderText
                             objectName: "processSearchField"
                             theme: page.theme
                             uiScale: page.uiScale
                             Layout.fillWidth: true
+                            Layout.columnSpan: !clearProcessSearch.visible && parent.stacked ? 2 : 1
                             placeholderText: qsTr("Search by process name or PID...")
+                            Accessible.name: placeholderText
+                            ToolTip.visible: hovered
+                            ToolTip.text: placeholderText
                             text: page.processMonitor?.searchText ?? ""
                             onTextChanged: {
                                 if (page.processMonitor && page.processMonitor.searchText !== text)
@@ -505,6 +517,7 @@ Item {
                             theme: page.theme
                             compact: true
                             tone: "tertiary"
+                            id: clearProcessSearch
                             visible: processSearchField.text.length > 0
                             text: qsTr("Clear")
                             onClicked: {
@@ -516,8 +529,19 @@ Item {
                         Components.ThemedTextField {
                             theme: page.theme
                             uiScale: page.uiScale
-                            Layout.preferredWidth: 180 * page.uiScale
+                            Layout.fillWidth: true
+                            Layout.columnSpan: parent.stacked ? 2 : 1
+                            id: processUserFilter
+                            Layout.preferredWidth: Math.max(220 * page.uiScale, processUserHint.width + leftPadding + rightPadding)
                             placeholderText: qsTr("Filter by exact user name")
+                            Accessible.name: placeholderText
+                            ToolTip.visible: hovered
+                            ToolTip.text: placeholderText
+                            TextMetrics {
+                                id: processUserHint
+                                font: processUserFilter.font
+                                text: processUserFilter.placeholderText
+                            }
                             maximumLength: 128
                             text: page.processMonitor?.userFilter ?? ""
                             onEditingFinished: {
@@ -577,7 +601,7 @@ Item {
                     Rectangle {
                         Layout.fillWidth: true
                         visible: page.processMonitor?.available === true
-                        implicitHeight: page.processRowHeight
+                        implicitHeight: page.processRowHeight + 6
                         radius: Style.RoTokens.radiusSm
                         color: page.bgColor
                         border.width: 1
@@ -622,7 +646,7 @@ Item {
                             Accessible.name: qsTr("%1, PID %2, %3, user %4, CPU %5, memory %6")
                                 .arg(modelData.name).arg(modelData.pid).arg(page.processState(modelData.state))
                                 .arg(modelData.user || qsTr("Unknown"))
-                                .arg(modelData.cpuValid === false ? "—" : Number(modelData.cpuPercent).toFixed(1) + "%")
+                                .arg(modelData.cpuValid === false ? "—" : Status.percent(modelData.cpuPercent, 1))
                                 .arg(page.formatBytes(modelData.memoryBytes))
                             Accessible.selected: isSelected
                             function select() {
@@ -676,7 +700,7 @@ Item {
                                 }
                                 Label {
                                     Layout.preferredWidth: page.processColumnWidths[2]
-                                    text: processRow.modelData.cpuValid === false ? "—" : (processRow.modelData.cpuPercent || 0).toFixed(1)
+                                    text: processRow.modelData.cpuValid === false ? "—" : Status.number(processRow.modelData.cpuPercent, 1)
                                     horizontalAlignment: Text.AlignRight
                                     color: (processRow.modelData.cpuPercent || 0) > 50 ? page.dangerColor : page.textColor
                                     font.family: "monospace"
@@ -960,7 +984,7 @@ Item {
                             .arg(physical.length).arg(logical.length)];
                         for (const device of physical) {
                             if (device.temperatureC !== undefined)
-                                fields.push(qsTr("%1 %2 °C").arg(device.name).arg(device.temperatureC.toFixed(1)));
+                                fields.push(qsTr("%1 %2 °C").arg(device.name).arg(Status.number(device.temperatureC, 1)));
                         }
                         return fields.join("  •  ");
                     }
@@ -991,7 +1015,7 @@ Item {
                                     const d = modelData;
                                     const io = d.io;
                                     const missing = qsTr("Unavailable");
-                                    const formatted = (n) => Number.isFinite(n) ? n.toFixed(1) : missing;
+                                    const formatted = (n) => Number.isFinite(n) ? Status.number(n, 1) : missing;
                                     return qsTr("%1 · %2 · Capacity %3 · Read/write %4 / %5 IOPS · Latency %6 / %7 ms")
                                         .arg(d.name).arg(kinds[d.kind] ?? missing).arg(page.formatBytes(d.capacityBytes))
                                         .arg(formatted(io?.readIops)).arg(formatted(io?.writeIops))
@@ -1046,14 +1070,16 @@ Item {
                                 }
                                 Label {
                                     Layout.preferredWidth: 60
-                                    text: modelData.capacityAvailable ? (Number(modelData.usagePercent || 0)).toFixed(1) + "%" : "—"
+                                    text: modelData.capacityAvailable ? Status.percent(modelData.usagePercent, 1) : "—"
                                     horizontalAlignment: Text.AlignRight
                                     color: (modelData.usagePercent || 0) > 90 ? page.dangerColor : page.textColor
                                     font.family: "monospace"
                                 }
                             }
-                            ProgressBar {
+                            Components.ThemedProgressBar {
                                 Layout.fillWidth: true
+                                theme: page.theme
+                                tint: modelData.usagePercent > 90 ? page.dangerColor : page.theme.storage
                                 visible: modelData.capacityAvailable && Number.isFinite(modelData.usagePercent)
                                 from: 0
                                 to: 100
@@ -1077,8 +1103,8 @@ Item {
                                         : qsTr("I/O rates unavailable"));
                                     if (modelData.io?.rateValid)
                                         fields.push(qsTr("Read/write IOPS %1 / %2")
-                                                    .arg(modelData.io.readIops.toFixed(1))
-                                                    .arg(modelData.io.writeIops.toFixed(1)));
+                                                    .arg(Status.number(modelData.io.readIops, 1))
+                                                    .arg(Status.number(modelData.io.writeIops, 1)));
                                     return fields.join("  •  ");
                                 }
                             }

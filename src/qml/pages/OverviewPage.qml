@@ -52,8 +52,9 @@ ScrollView {
     readonly property var storageUsage: reading(storageMeta, storage?.usagePercent, Math.max(monitorMs, 2000) * 3)
     readonly property var cpuTemperature: reading(cpu.temperatureMeta, cpu.temperatureC, 15000)
     readonly property var gpuTemperature: reading(gpuTelemetry.meta, gpuTelemetry.temperatureC, monitorMs * 1.5)
+    readonly property var connectedInterfaces: interfaces.filter(row => !["down", "no_carrier", "lowerlayerdown", "dormant"].includes(row.linkState))
     readonly property bool networkRatesValid: sampleState(networkMeta, Math.max(monitorMs, 2000) * 3) === "ready"
-        && interfaces.length > 0 && interfaces.every(iface => iface.rateValid
+        && connectedInterfaces.length > 0 && connectedInterfaces.every(iface => iface.rateValid
             && Number.isFinite(iface.rxBytesPerSec) && Number.isFinite(iface.txBytesPerSec))
     readonly property string thermalState: healthGuard?.alertActive ? (healthGuard.lastAlertSeverity === "critical" ? "critical" : "warning")
         : fanController?.safetyOverrideActive ? "override"
@@ -78,7 +79,7 @@ ScrollView {
         if (!meta)
             return "unavailable";
         if (meta.status === "stale" ||
-                (meta.capturedAtUtcMs > 0 && latestTime - meta.capturedAtUtcMs >= maxAge))
+                (meta.valid && meta.capturedAtUtcMs > 0 && latestTime - meta.capturedAtUtcMs >= maxAge))
             return "stale";
         return meta.valid ? "ready" : (meta.status || "missing");
     }
@@ -114,7 +115,7 @@ ScrollView {
     }
 
     function percentText(value) {
-        return Number.isFinite(value) ? qsTr("%1%").arg(value.toLocaleString(Qt.locale(), "f", 1)) : "—";
+        return Status.percent(value, 1);
     }
 
     function cpuValueText() { return percentText(cpuUsage); }
@@ -127,20 +128,20 @@ ScrollView {
         if (battery?.meta?.valid) {
             const charges = Array.from(battery.batteries ?? []).map(row => row.chargePercent).filter(Number.isFinite);
             if (charges.length)
-                parts.push(qsTr("Battery %1").arg(charges.map(charge => qsTr("%1%").arg(charge)).join(" / ")));
+                parts.push(qsTr("Battery %1").arg(charges.map(charge => Status.percent(charge, charge % 1 ? 1 : 0)).join(" / ")));
         }
         return parts.join(" · ") || systemInfo?.cpuModel || qsTr("Processor utilization");
     }
 
     function networkRate(direction) {
-        const total = interfaces.reduce((sum, iface) => sum + iface[direction], 0);
+        const total = connectedInterfaces.reduce((sum, iface) => sum + iface[direction], 0);
         return qsTr("%1/s").arg(formatBytes(total));
     }
 
     function networkValueText() {
         if (!networkRatesValid)
             return "—";
-        const total = interfaces.reduce((sum, iface) => sum + iface.rxBytesPerSec + iface.txBytesPerSec, 0);
+        const total = connectedInterfaces.reduce((sum, iface) => sum + iface.rxBytesPerSec + iface.txBytesPerSec, 0);
         return qsTr("%1/s").arg(formatBytes(total));
     }
 
@@ -307,6 +308,7 @@ ScrollView {
                 detail: page.cpuSubtitleText()
                 stateText: page.metricState(page.cpuMonitor, page.cpu.meta, page.cpu.usagePercent, page.monitorMs * 3, "missing")
                 history: page.history
+                alwaysShowFill: true
                 historyKey: "cpu"
                 historyActive: page.samplingVisible && !resourceHistory.checked
                 onClicked: page.openMonitorRequested("cpu")
@@ -350,6 +352,7 @@ ScrollView {
                          .arg(page.formatBytes(page.ram.totalBytes)) : ""
                 stateText: page.metricState(page.ramMonitor, page.ram.meta, page.ram.usagePercent, page.monitorMs * 3, "missing")
                 history: page.history
+                alwaysShowFill: true
                 historyKey: "ram"
                 historyActive: page.samplingVisible && !resourceHistory.checked
                 onClicked: page.openMonitorRequested("memory")
@@ -371,6 +374,7 @@ ScrollView {
                     : page.metricState(page.diskMonitor, page.storageMeta, page.storage?.usagePercent,
                                        Math.max(page.monitorMs, 2000) * 3, "missing")
                 history: page.history
+                alwaysShowFill: true
                 historyKey: "disk"
                 historyLabel: qsTr("Physical disk activity")
                 historyActive: page.samplingVisible
@@ -515,9 +519,10 @@ ScrollView {
                     Layout.fillWidth: true
                     color: page.theme.textMuted
                     wrapMode: Text.Wrap
-                    text: page.networkRatesValid ? qsTr("%n measured interface(s)", "", page.interfaces.length)
+                    text: page.networkRatesValid ? qsTr("%n measured interface(s)", "", page.connectedInterfaces.length)
                         : page.sampleState(page.networkMeta, Math.max(page.monitorMs, 2000) * 3) === "ready"
-                            ? page.interfaces.length ? Status.label("loading") : qsTr("No network interfaces to measure")
+                            ? page.connectedInterfaces.length ? Status.label("loading")
+                                : page.interfaces.length ? Status.label("disconnected") : qsTr("No network interfaces to measure")
                             : page.metricState(page.networkMonitor, page.networkMeta, NaN, Math.max(page.monitorMs, 2000) * 3, "missing")
                 }
                 Components.TelemetryChart {

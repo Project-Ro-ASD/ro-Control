@@ -37,6 +37,62 @@ TestCase {
         }
     }
 
+    QtObject {
+        id: powerFixture
+        property var desktop: ({})
+        property var power: ({
+            batteries: [
+                {model: "Test pack", name: "BAT0", percent: 0, status: "Discharging", cycles: 0, microwatts: 0},
+                {model: "Test pack", name: "BAT1", status: "Full", energyFullWh: 42}
+            ]
+        })
+        function refreshPower() {}
+    }
+
+    QtObject {
+        id: ecosystemFixture
+        property var repositories: [
+            {id: "enabled", configurationStatus: "configured", enabled: "enabled"},
+            {id: "disabled", configurationStatus: "configured", enabled: "disabled"},
+            {id: "ambiguous", configurationStatus: "ambiguous", enabled: "enabled"},
+            {id: "missing", configurationStatus: "missing"}
+        ]
+        property var components: []
+        function refreshAsync(force) {}
+    }
+
+    Component {
+        id: system
+        Pages.SystemPage {
+            anchors.fill: parent
+            systemInfo: null
+            deviceManagement: powerFixture
+            ecosystemCenter: ecosystemFixture
+        }
+    }
+
+    function test_powerKeepsBatteryValiditySeparate() {
+        const page = createTemporaryObject(system, testCase.parent, {section: "power"});
+        const batteryPanel = findChild(page, "batteryMonitoring");
+        verify(batteryPanel);
+        const cards = batteryPanel.contentItem.children.reduce((children, item) => children.concat(Array.from(item.children)), [])
+            .filter(item => item.title === "Test pack · BAT0" || item.title === "Test pack · BAT1");
+        compare(cards.length, 2);
+        const batteryReadings = card => card.contentItem.children.reduce((children, item) => children.concat(Array.from(item.children)), [])
+            .filter(item => item.value !== undefined && typeof item.value === "string");
+        compare(batteryReadings(cards[0]).find(row => row.label === "Discharging").value, "0.0%");
+        compare(batteryReadings(cards[0]).find(row => row.label === "Cycles").value, "0");
+        compare(batteryReadings(cards[1]).find(row => row.label === "Full").value, "Charge unavailable");
+        compare(batteryReadings(cards[1]).find(row => row.label === "Cycles").value, "Unavailable");
+    }
+
+    function test_ecosystemCountsOnlyConfiguredAndEnabledChannels() {
+        const page = createTemporaryObject(system, testCase.parent, {section: "ecosystem"});
+        const summary = findChild(page, "ecosystemStoreRepoSummary");
+        verify(summary);
+        compare(summary.value, "4 defined · 2 configured · 1 enabled");
+    }
+
     function test_overviewDistinguishesZeroFromMissing() {
         const page = createTemporaryObject(overview, testCase);
         verify(page);

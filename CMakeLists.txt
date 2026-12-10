@@ -300,6 +300,8 @@ qt_add_qml_module(ro-control
         src/qml/components/ThemedSpinBox.qml
         src/qml/components/ThemedScrollBar.qml
         src/qml/components/ThemedComboBox.qml
+        src/qml/components/HistoryRangeSelector.qml
+        src/qml/components/ThemedProgressBar.qml
         src/qml/components/TelemetryChart.qml
         src/qml/components/TelemetryBuffer.qml
         src/qml/components/NavigationItem.qml

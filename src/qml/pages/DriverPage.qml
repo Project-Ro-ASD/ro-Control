@@ -1041,7 +1041,11 @@ Item {
                                     .arg(modelData.canOpenPackage ? qsTr("Repository match") : qsTr("Package availability unverified"))
                             }
 
-                            Button {
+                            Components.ActionButton {
+                                theme: page.theme
+                                uiScale: page.uiScale
+                                compact: true
+                                Layout.maximumWidth: parent.width * 0.48
                                 visible: !!(page.driverCenter && page.driverCenter.requestRoStorePackageHandoff)
                                 enabled: page.roStoreBoundary.available === true
                                 text: page.roStoreBoundary.contractVerified && modelData.canOpenPackage
@@ -1180,15 +1184,17 @@ Item {
 
                         Label {
                             visible: !!(page.driverTransaction && page.driverTransaction.active)
-                            text: page.driverTransaction ? (page.driverTransaction.progressPercent + "%") : ""
+                            text: page.driverTransaction ? Status.percent(page.driverTransaction.progressPercent, 0) : ""
                             color: page.softTextColor
                             font.pixelSize: Math.round(11 * page.uiScale)
                             font.weight: Font.DemiBold
                         }
                     }
 
-                    ProgressBar {
+                    Components.ThemedProgressBar {
                         Layout.fillWidth: true
+                        theme: page.theme
+                        Accessible.name: qsTr("Driver transaction progress")
                         from: 0
                         to: 100
                         value: page.driverTransaction ? page.driverTransaction.progressPercent : 0
@@ -2580,6 +2586,9 @@ Item {
 
                 Button {
                     id: closeMokBtn
+                    Accessible.name: qsTr("Close")
+                    ToolTip.visible: hovered
+                    ToolTip.text: Accessible.name
                     implicitWidth: Math.round(30 * page.uiScale)
                     implicitHeight: Math.round(30 * page.uiScale)
                     background: Rectangle {

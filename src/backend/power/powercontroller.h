@@ -14,6 +14,8 @@ struct ControlResult;
 class PowerController : public QObject {
   Q_OBJECT
 
+  Q_PROPERTY(QString verifiedControlTarget READ verifiedControlTarget NOTIFY
+                 verifiedControlTargetChanged)
   Q_PROPERTY(bool supported READ supported NOTIFY supportedChanged)
   Q_PROPERTY(bool controlSupported READ controlSupported NOTIFY
                  controlSupportedChanged)
@@ -60,6 +62,7 @@ public:
                            RoControl::ControlClient *client = nullptr);
   ~PowerController() override;
 
+  QString verifiedControlTarget() const { return m_verifiedControlTarget; }
   bool supported() const;
   bool controlSupported() const;
   double currentPowerDrawW() const;
@@ -105,6 +108,7 @@ public:
 signals:
   void supportedChanged();
   void controlSupportedChanged();
+  void verifiedControlTargetChanged();
   void currentPowerDrawWChanged();
   void powerLimitWChanged();
   void powerLimitConstraintsChanged();
@@ -143,6 +147,8 @@ private:
   bool m_lastPersistenceOk = true;
   bool m_requestInFlight = false;
   QString m_lastOperationCode = QStringLiteral("ok");
+  void setVerifiedControlTarget(const QString &target);
+  QString m_verifiedControlTarget;
   QString m_primaryDeviceId = QStringLiteral("gpu_0");
   bool m_supported = false;
   bool m_controlSupported = false;

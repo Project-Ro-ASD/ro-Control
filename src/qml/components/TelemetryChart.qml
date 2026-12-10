@@ -3,6 +3,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
+import "../style/StatusText.js" as Status
 
 ColumnLayout {
     id: chart
@@ -30,16 +31,15 @@ ColumnLayout {
         return Math.max(1, Math.ceil(peak));
     }
     function axisLabel(value) {
-        const number = value.toLocaleString(Qt.locale(), "f", value % 1 ? 1 : 0);
-        return unit === "%" ? qsTr("%1%").arg(number) : qsTr("%1 %2").arg(number).arg(unit);
+        return Status.measurement(value, unit, value % 1 ? 1 : 0);
     }
     property int windowSeconds: preferences?.chartWindowSeconds ?? 60
-    readonly property var windows: [30, 60, 300]
     readonly property double endTime: buffer?.now ?? 0
     readonly property double startTime: endTime - windowSeconds * 1000
     readonly property var traces: active && buffer ? series.map(row => ({
         label: row.label,
         tint: row.tint,
+        status: buffer.currentStatus(row.key, endTime, buffer.revision),
         points: buffer.points(row.key, endTime, windowSeconds, buffer.revision)
     })) : []
     readonly property var inspectionTimes: {
@@ -49,11 +49,23 @@ ColumnLayout {
                 times.add(point.time);
         return Array.from(times).sort((a, b) => a - b);
     }
-    function latestValue(points) {
-        const point = points[points.length - 1];
-        return point?.status === "ready" ? axisLabel(point.value) : "—";
+    function latestValue(trace) {
+        if (trace?.status !== "ready")
+            return Status.label(trace?.status ?? "missing");
+        const point = trace.points[trace.points.length - 1];
+        return point?.status === "ready" ? axisLabel(point.value) : Status.label("missing");
     }
 
+    readonly property string emptyStatus: {
+        const statuses = traces.map(trace => trace.status);
+        if (statuses.includes("loading"))
+            return Status.label("loading");
+        if (statuses.includes("disconnected"))
+            return Status.label("disconnected");
+        if (statuses.includes("stale"))
+            return Status.label("stale");
+        return qsTr("No live samples in this range");
+    }
     readonly property bool hasSamples: traces.some(trace => trace.points.some(point => point.status === "ready"))
     readonly property bool hasHistory: traces.some(trace => trace.points.filter(point => point.status === "ready").length >= 2)
     property double inspectedTime: 0
@@ -78,7 +90,12 @@ ColumnLayout {
     }
 
     function tick(time) {
-        return new Date(time).toLocaleTimeString(Qt.locale(), "HH:mm:ss");
+        return new Date(time).toLocaleTimeString(Qt.locale(), Locale.LongFormat);
+    }
+
+    function axisTimeLabel(fraction) {
+        const offset = Math.round((1 - fraction) * windowSeconds);
+        return offset === 0 ? qsTr("Now") : qsTr("%1 s ago").arg(Status.number(offset, 0));
     }
 
     onWindowSecondsChanged: inspectedTime = 0
@@ -88,13 +105,13 @@ ColumnLayout {
 
     GridLayout {
         Layout.fillWidth: true
-        columns: width >= 340 * chart.uiScale ? 2 : 1
+        columns: chart.title.length > 0 && width >= 340 * chart.uiScale ? 2 : 1
         columnSpacing: chart.theme.tokens.spaceSm
         rowSpacing: chart.theme.tokens.spaceSm
 
         Label {
             Layout.fillWidth: true
-            visible: text.length > 0 || parent.columns === 2
+            visible: text.length > 0
             text: chart.title
             color: chart.theme.text
             font.weight: Font.DemiBold
@@ -103,19 +120,19 @@ ColumnLayout {
             Accessible.role: Accessible.Heading
         }
 
-        ThemedComboBox {
+        HistoryRangeSelector {
             Layout.alignment: Qt.AlignRight
-            visible: chart.showRangeSelector && (!chart.compactWhenEmpty || chart.hasSamples)
+            Layout.minimumWidth: 0
+            Layout.maximumWidth: chart.width
+            visible: chart.showRangeSelector
             theme: chart.theme
             uiScale: chart.uiScale
-            Accessible.name: qsTr("History time range")
-            model: [qsTr("Last 30 seconds"), qsTr("Last minute"), qsTr("Last 5 minutes")]
-            currentIndex: chart.windows.indexOf(chart.windowSeconds)
-            onActivated: {
+            seconds: chart.windowSeconds
+            onRangeSelected: seconds => {
                 if (chart.preferences)
-                    chart.preferences.chartWindowSeconds = chart.windows[currentIndex];
+                    chart.preferences.chartWindowSeconds = seconds;
                 else
-                    chart.windowSeconds = chart.windows[currentIndex];
+                    chart.windowSeconds = seconds;
             }
         }
     }
@@ -124,7 +141,7 @@ ColumnLayout {
         Layout.fillWidth: true
         theme: chart.theme
         visible: chart.compactWhenEmpty && !chart.hasSamples
-        text: qsTr("No live samples in this range")
+        text: chart.emptyStatus
     }
 
     GridLayout {
@@ -250,7 +267,7 @@ ColumnLayout {
                 width: parent.width - 2 * chart.theme.tokens.spaceMd
                 anchors.centerIn: parent
                 visible: !chart.hasHistory
-                text: chart.hasSamples ? qsTr("Collecting more samples…") : qsTr("No live samples in this range")
+                text: chart.hasSamples ? qsTr("Collecting more samples…") : chart.emptyStatus
                 color: chart.theme.text
                 horizontalAlignment: Text.AlignHCenter
                 wrapMode: Text.Wrap
@@ -275,11 +292,12 @@ ColumnLayout {
                 model: [0, 0.5, 1]
                 Label {
                     required property real modelData
+                    objectName: "chartTimeTick" + modelData
                     Layout.fillWidth: true
                     visible: chart.endTime > 0
                     horizontalAlignment: modelData === 0 ? Text.AlignLeft
                                        : modelData === 1 ? Text.AlignRight : Text.AlignHCenter
-                    text: chart.tick(chart.startTime + modelData * chart.windowSeconds * 1000)
+                    text: chart.axisTimeLabel(modelData)
                     color: chart.theme.textMuted
                     font.pixelSize: Math.round(chart.theme.metrics.caption * chart.uiScale)
                     elide: Text.ElideRight
@@ -307,7 +325,7 @@ ColumnLayout {
                     color: parent.modelData.tint
                 }
                 Label {
-                    text: parent.modelData.label + "  " + chart.latestValue(chart.traces[parent.index]?.points ?? [])
+                    text: parent.modelData.label + "  " + chart.latestValue(chart.traces[parent.index])
                     color: chart.theme.text
                 }
             }
@@ -328,7 +346,7 @@ ColumnLayout {
                 const sample = trace.points.find(point => point.time === chart.displayedTime);
                 return qsTr("%1: %2").arg(trace.label).arg(sample?.status === "ready"
                     ? chart.axisLabel(sample.value)
-                    : sample?.status === "stale" ? qsTr("Stale") : qsTr("No sample"));
+                    : Status.label(sample?.status ?? "missing"));
             });
             return chart.tick(chart.displayedTime) + "  ·  " + readings.join("  ·  ");
         }

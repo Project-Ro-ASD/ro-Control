@@ -15,13 +15,22 @@ Item {
     readonly property int retentionMs: 300000
     property var buffers: ({})
     property var breaks: ({})
+    property var currentSamples: ({})
     property int revision: 0
     property bool dirty: false
 
-    function append(key, meta, value, absentStatus) {
-        const time = meta?.capturedAtUtcMs;
+    function append(key, meta, value, absentStatus, maxAge) {
         if (!active)
             return;
+        const time = meta?.capturedAtUtcMs ?? 0;
+        const status = !meta?.valid ? (meta?.status ?? "missing")
+                     : Number.isFinite(value) ? "ready" : (absentStatus ?? "unsupported");
+        maxAge = Number.isFinite(maxAge) ? maxAge : 0;
+        const current = currentSamples[key];
+        if (!current || current.time !== time || current.status !== status || current.maxAge !== maxAge) {
+            currentSamples[key] = {time, status, maxAge};
+            dirty = true;
+        }
         if (!Number.isFinite(time) || time <= 0) {
             if (buffers[key]?.length)
                 breaks[key] = true;
@@ -29,18 +38,28 @@ Item {
         }
         const rows = buffers[key] ?? (buffers[key] = []);
         const previous = rows[rows.length - 1];
-        if (previous && time === previous.time)
+        if (previous && time === previous.time) {
+            if (previous.status === "ready" && status !== "ready")
+                breaks[key] = true;
             return;
+        }
         if (previous && time < previous.time)
             rows.length = 0;
-        const status = !meta.valid ? (meta.status ?? "unavailable")
-                     : Number.isFinite(value) ? "ready" : (absentStatus ?? "unsupported");
         rows.push({time: time, value: status === "ready" ? value : null,
                    status: status, gap: !!breaks[key]});
         delete breaks[key];
         while (rows.length > maxSamples || rows[0].time < time - retentionMs)
             rows.shift();
         dirty = true;
+    }
+
+    function currentStatus(key, end, version) {
+        const sample = currentSamples[key];
+        if (!sample)
+            return "missing";
+        if (sample.status === "ready" && sample.maxAge > 0 && end - sample.time >= sample.maxAge)
+            return "stale";
+        return sample.status;
     }
 
     function points(key, end, seconds, version) {
@@ -68,33 +87,45 @@ Item {
         const battery = cpuMonitor.batteryMetrics;
         const domains = Array.from(cpu.hardware?.energyDomains ?? []).filter(domain =>
             /^package[-_ ]?\d*$/.test(domain.name));
-        append("cpu", cpu.meta, cpu.usagePercent, "missing");
+        append("cpu", cpu.meta, cpu.usagePercent, "missing", cpuMonitor.updateInterval * 3);
         const temperatureMeta = cpu.temperatureMeta;
         append("cpuTemp", temperatureMeta?.valid ? temperatureMeta
             : {capturedAtUtcMs: cpu.meta?.capturedAtUtcMs, valid: false,
-               status: temperatureMeta?.status}, cpu.temperatureC);
-        append("cpuPower", cpu.hardware?.meta, sum(domains, "powerW"));
-        append("batteryPower", battery?.meta, sum(battery?.batteries, "powerW"));
+               status: temperatureMeta?.status}, cpu.temperatureC, undefined, 15000);
+        append("cpuPower", cpu.hardware?.meta, sum(domains, "powerW"), undefined, 15000);
+        append("batteryPower", battery?.meta, sum(battery?.batteries, "powerW"), undefined, 15000);
     }
 
     function captureGpu() {
         if (!active || !gpuMonitor)
             return;
         const gpu = gpuIdentity.length ? gpuMonitor.monitoringMetrics(gpuIdentity) : gpuMonitor.metrics;
-        const device = gpuIdentity || gpu.hardwareId || "";
+        const device = gpu.hardwareId || "";
+        if (gpuIdentity && device !== gpuIdentity) {
+            if (sampledGpu !== gpuIdentity) {
+                sampledGpu = gpuIdentity;
+                resetGpuHistory();
+            }
+            append("gpu", null, undefined);
+            append("gpuTemp", null, undefined);
+            append("gpuPower", null, undefined);
+            return;
+        }
         if (sampledGpu !== device) {
             sampledGpu = device;
             resetGpuHistory();
         }
-        append("gpu", gpu.meta, gpu.utilizationPercent);
-        append("gpuTemp", gpu.meta, gpu.temperatureC);
-        append("gpuPower", gpu.meta, gpu.powerDrawW);
+        const meta = device && device !== "N/A" ? gpu.meta : null;
+        const maxAge = gpuMonitor.updateInterval * 1.5;
+        append("gpu", meta, gpu.utilizationPercent, undefined, maxAge);
+        append("gpuTemp", meta, gpu.temperatureC, undefined, maxAge);
+        append("gpuPower", meta, gpu.powerDrawW, undefined, maxAge);
     }
 
     function captureRam() {
         if (active && ramMonitor) {
             const ram = ramMonitor.metrics;
-            append("ram", ram.meta, ram.usagePercent, "missing");
+            append("ram", ram.meta, ram.usagePercent, "missing", ramMonitor.updateInterval * 3);
         }
     }
 
@@ -113,13 +144,15 @@ Item {
         const physical = Array.from(disk.blockDevices ?? []).filter(device => device.kind === "physical");
         const rates = physical.map(device => device.io?.ioBusyPercent);
         const temperatures = physical.map(device => device.temperatureC).filter(Number.isFinite);
-        append("diskTemp", disk.meta, temperatures.length ? Math.max(...temperatures) : undefined);
+        const maxAge = diskMonitor.updateInterval * 3;
+        append("diskTemp", disk.meta, temperatures.length ? Math.max(...temperatures) : undefined, undefined, maxAge);
         append("disk", disk.meta, rates.length && rates.every(Number.isFinite)
-                                  ? Math.max(...rates) : undefined, physical.length ? "missing" : "unsupported");
+                                  ? Math.max(...rates) : undefined, physical.length ? "loading" : "unsupported", maxAge);
         for (const device of physical) {
             const id = diskIdentity(device);
             if (id)
-                append("disk:" + id, disk.meta, device.io?.ioBusyPercent, "missing");
+                append("disk:" + id, disk.meta, device.io?.ioBusyPercent,
+                    device.io?.rateValid === false ? "loading" : "missing", maxAge);
         }
     }
 
@@ -127,19 +160,22 @@ Item {
         if (!active || !networkMonitor)
             return;
         const interfaces = Array.from(networkMonitor.interfaces ?? []).filter(row => row.kind !== "loopback");
-        const valid = interfaces.length && interfaces.every(row => row.rateValid);
+        const present = interfaces.filter(row => !["down", "no_carrier", "lowerlayerdown", "dormant"].includes(row.linkState));
+        const valid = present.length && present.every(row => row.rateValid);
         const meta = networkMonitor.metrics.meta;
-        const rx = valid ? sum(interfaces, "rxBytesPerSec") / 1048576 : undefined;
-        const tx = valid ? sum(interfaces, "txBytesPerSec") / 1048576 : undefined;
-        const absent = interfaces.length ? "missing" : "unsupported";
-        append("network", meta, rx + tx, absent);
-        append("networkRx", meta, rx, absent);
-        append("networkTx", meta, tx, absent);
-        const activeIds = new Set(interfaces.filter(row => row.rateValid).map(interfaceIdentity));
+        const rx = valid ? sum(present, "rxBytesPerSec") / 1048576 : undefined;
+        const tx = valid ? sum(present, "txBytesPerSec") / 1048576 : undefined;
+        const absent = present.length ? "loading" : interfaces.length ? "disconnected" : "unsupported";
+        const maxAge = networkMonitor.updateInterval * 3;
+        append("network", meta, rx + tx, absent, maxAge);
+        append("networkRx", meta, rx, absent, maxAge);
+        append("networkTx", meta, tx, absent, maxAge);
+        const activeIds = new Set(present.map(interfaceIdentity));
         for (const key of Object.keys(buffers)) {
             if ((key.startsWith("rx:") || key.startsWith("tx:")) && !activeIds.has(key.slice(3))) {
                 delete buffers[key];
                 delete breaks[key];
+                delete currentSamples[key];
                 dirty = true;
             }
         }
@@ -147,8 +183,9 @@ Item {
             const id = interfaceIdentity(row);
             if (!id)
                 continue;
-            append("rx:" + id, meta, row.rateValid ? row.rxBytesPerSec / 1048576 : undefined, "missing");
-            append("tx:" + id, meta, row.rateValid ? row.txBytesPerSec / 1048576 : undefined, "missing");
+            const status = activeIds.has(id) ? "loading" : "disconnected";
+            append("rx:" + id, meta, row.rateValid ? row.rxBytesPerSec / 1048576 : undefined, status, maxAge);
+            append("tx:" + id, meta, row.rateValid ? row.txBytesPerSec / 1048576 : undefined, status, maxAge);
         }
     }
 
@@ -168,6 +205,7 @@ Item {
             for (const key of Object.keys(buffers)) {
                 if (key.startsWith("rx:") || key.startsWith("tx:")) {
                     delete buffers[key];
+                    delete currentSamples[key];
                     dirty = true;
                 } else {
                     breaks[key] = true;
@@ -185,6 +223,12 @@ Item {
         delete buffers.gpu;
         delete buffers.gpuTemp;
         delete buffers.gpuPower;
+        delete breaks.gpu;
+        delete breaks.gpuTemp;
+        delete breaks.gpuPower;
+        delete currentSamples.gpu;
+        delete currentSamples.gpuTemp;
+        delete currentSamples.gpuPower;
         ++revision;
     }
 
@@ -222,6 +266,8 @@ Item {
                 if (!rows.length) {
                     delete history.buffers[key];
                     delete history.breaks[key];
+                    delete history.currentSamples[key];
+                    history.dirty = true;
                 }
             }
             if (history.dirty) {

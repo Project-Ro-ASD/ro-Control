@@ -13,7 +13,6 @@ SectionPanel {
     property var networkMonitor: null
     property string gpuIdentity: ""
     property bool active: visible
-    readonly property var windows: [30, 60, 300]
     property int windowSeconds: preferences?.chartWindowSeconds ?? 60
     property int metricMask: preferences?.chartMetricMask ?? 31
     property var sharedBuffer: null
@@ -56,21 +55,15 @@ SectionPanel {
         {key: "diskTemp", label: qsTr("Highest disk temperature"), unit: "°C"}
     ]
 
-    ThemedComboBox {
+    HistoryRangeSelector {
+        Layout.maximumWidth: parent.width
         theme: history.theme
-        Accessible.name: qsTr("History time range")
-        textRole: "label"
-        model: [
-            {label: qsTr("Last 30 seconds")},
-            {label: qsTr("Last minute")},
-            {label: qsTr("Last 5 minutes")}
-        ]
-        currentIndex: history.windows.indexOf(history.windowSeconds)
-        onActivated: {
+        seconds: history.windowSeconds
+        onRangeSelected: seconds => {
             if (history.preferences)
-                history.preferences.chartWindowSeconds = history.windows[currentIndex];
+                history.preferences.chartWindowSeconds = seconds;
             else
-                history.windowSeconds = history.windows[currentIndex];
+                history.windowSeconds = seconds;
         }
     }
 

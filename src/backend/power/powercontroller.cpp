@@ -194,6 +194,8 @@ void PowerController::attachControlClient(RoControl::ControlClient *client) {
 
   connect(m_controlClient, &RoControl::ControlClient::serviceAvailableChanged,
           this, [this](bool available) {
+            if (!available)
+              setVerifiedControlTarget({});
             if (m_serviceAvailable != available) {
               m_serviceAvailable = available;
               emit serviceAvailableChanged();
@@ -242,9 +244,25 @@ QJsonObject PowerController::toStateJson() const {
   return obj;
 }
 
+void PowerController::setVerifiedControlTarget(const QString &target) {
+  if (m_verifiedControlTarget != target) {
+    m_verifiedControlTarget = target;
+    emit verifiedControlTargetChanged();
+  }
+}
+
 void PowerController::applyRemoteState(const QJsonObject &state) {
   if (state.isEmpty()) {
     return;
+  }
+
+  if (state.contains(QStringLiteral("controlSupported"))) {
+    const auto target = state.value(QStringLiteral("deviceId")).toString();
+    setVerifiedControlTarget(
+        m_serviceAvailable && target == m_primaryDeviceId &&
+                state.value(QStringLiteral("controlSupported")).toBool()
+            ? target
+            : QString{});
   }
 
   const bool nextSupported =
@@ -524,6 +542,8 @@ void PowerController::refresh() {
         m_primaryDeviceId, this, [this](const RoControl::ControlResult &res) {
           setRequestInFlight(false);
           applyRemoteResult(res);
+          if (!res.isOk())
+            setVerifiedControlTarget({});
         });
     return;
   }

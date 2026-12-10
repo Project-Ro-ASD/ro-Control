@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
+import "../style/StatusText.js" as Status
 
 Button {
     id: card
@@ -13,11 +14,11 @@ Button {
     property string detail
     property var history: null
     property string historyKey
+    property bool alwaysShowFill: false
     property string historyLabel
     property bool historyActive: false
     property string stateText
-    property string reading: Number.isFinite(percent)
-        ? qsTr("%1%").arg(percent.toLocaleString(Qt.locale(), "f", 1)) : "—"
+    property string reading: Status.percent(percent, 1)
 
     padding: Math.round(theme.tokens.spaceLg * uiScale)
     implicitWidth: 0
@@ -67,25 +68,18 @@ Button {
             Accessible.ignored: true
         }
 
-        Rectangle {
+        ThemedProgressBar {
             Layout.fillWidth: true
-            implicitHeight: card.theme.tokens.spaceXs
-            radius: height / 2
-            color: card.theme.grid
-            visible: card.historyKey === "disk"
-
-            Rectangle {
-                visible: Number.isFinite(card.percent)
-                width: visible ? parent.width * Math.max(0, Math.min(100, card.percent)) / 100 : 0
-                height: parent.height
-                radius: parent.radius
-                color: card.metricColor
-            }
+            theme: card.theme
+            tint: card.metricColor
+            visible: Number.isFinite(card.percent) && (card.alwaysShowFill || !spark.hasTrend)
+            value: Number.isFinite(card.percent) ? card.percent : 0
+            Accessible.ignored: true
         }
 
         ColumnLayout {
             Layout.fillWidth: true
-            visible: card.historyKey !== "disk" || spark.hasTrend
+            visible: spark.hasTrend
             spacing: card.theme.tokens.spaceXs
 
             Label {
@@ -99,23 +93,6 @@ Button {
             Item {
                 Layout.fillWidth: true
                 Layout.preferredHeight: 20
-
-                Rectangle {
-                    anchors.left: parent.left
-                    anchors.right: parent.right
-                    anchors.verticalCenter: parent.verticalCenter
-                    height: card.theme.tokens.spaceXs
-                    radius: height / 2
-                    color: card.theme.grid
-                    visible: !spark.hasTrend
-
-                    Rectangle {
-                        width: parent.width * (Number.isFinite(card.percent) ? Math.max(0, Math.min(100, card.percent)) / 100 : 0)
-                        height: parent.height
-                        radius: parent.radius
-                        color: card.metricColor
-                    }
-                }
 
                 TelemetrySparkline {
                     id: spark

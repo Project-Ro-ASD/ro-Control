@@ -12,6 +12,7 @@
 #include <QFile>
 #include <QFileInfo>
 #include <QFutureWatcher>
+#include <QLocale>
 #include <QRegularExpression>
 #include <QSet>
 #include <QStandardPaths>
@@ -1202,12 +1203,11 @@ QString AiRuntimeCenter::overallSummary() const {
 }
 
 QString AiRuntimeCenter::lastVerifiedDisplay() const {
-  if (m_snapshot.capturedAtUtcMs <= 0) {
-    return QStringLiteral("Not checked yet");
-  }
-  return QDateTime::fromMSecsSinceEpoch(m_snapshot.capturedAtUtcMs)
-      .toLocalTime()
-      .toString(QStringLiteral("HH:mm:ss"));
+  if (m_snapshot.capturedAtUtcMs <= 0)
+    return {};
+  return QLocale().toString(
+      QDateTime::fromMSecsSinceEpoch(m_snapshot.capturedAtUtcMs).toLocalTime(),
+      QLocale::ShortFormat);
 }
 
 // ─── Core Evaluation Engine ─────────────────────────────────────────────────

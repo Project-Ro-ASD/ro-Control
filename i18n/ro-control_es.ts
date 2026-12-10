@@ -1169,6 +1169,10 @@ Los módulos akmod de terceros requieren firma MOK.</translation>
         <source>%1 · %2 · %3</source>
         <translation>%1 · %2 · %3</translation>
     </message>
+    <message>
+        <source>Driver transaction progress</source>
+        <translation>Progreso de la transacción de controladores</translation>
+    </message>
 </context>
 <context>
     <name>FanController</name>
@@ -3382,6 +3386,118 @@ Fan &amp; power control target: %5</source>
     <message>
         <source>%1: %2</source>
         <translation>%1: %2</translation>
+    </message>
+    <message>
+        <source>%1 · %2 · Package %3 / Core %4</source>
+        <translation>%1 · %2 · Paquete %3 / Núcleo %4</translation>
+    </message>
+    <message>
+        <source>CPU %1</source>
+        <translation>CPU %1</translation>
+    </message>
+    <message>
+        <source>CPU frequency</source>
+        <translation>Frecuencia de la CPU</translation>
+    </message>
+    <message>
+        <source>Class</source>
+        <translation>Clase</translation>
+    </message>
+    <message>
+        <source>Cores</source>
+        <translation>Núcleos</translation>
+    </message>
+    <message>
+        <source>Details</source>
+        <translation>Detalles</translation>
+    </message>
+    <message>
+        <source>Device identifier</source>
+        <translation>Identificador del dispositivo</translation>
+    </message>
+    <message>
+        <source>Driver</source>
+        <translation>Controlador</translation>
+    </message>
+    <message>
+        <source>Fan</source>
+        <translation>Ventilador</translation>
+    </message>
+    <message>
+        <source>Fan control target</source>
+        <translation>Objetivo de control del ventilador</translation>
+    </message>
+    <message>
+        <source>GT0 active</source>
+        <translation>Actividad de GT0</translation>
+    </message>
+    <message>
+        <source>Graphics clock</source>
+        <translation>Frecuencia gráfica</translation>
+    </message>
+    <message>
+        <source>Kernel module</source>
+        <translation>Módulo del kernel</translation>
+    </message>
+    <message>
+        <source>Memory clock</source>
+        <translation>Frecuencia de memoria</translation>
+    </message>
+    <message>
+        <source>No logical processor samples.</source>
+        <translation>No hay muestras de procesadores lógicos.</translation>
+    </message>
+    <message>
+        <source>No verified control target</source>
+        <translation>Sin objetivo de control verificado</translation>
+    </message>
+    <message>
+        <source>Packages</source>
+        <translation>Paquetes de CPU</translation>
+    </message>
+    <message>
+        <source>Power</source>
+        <translation>Energía</translation>
+    </message>
+    <message>
+        <source>Power control target</source>
+        <translation>Objetivo del control de potencia</translation>
+    </message>
+    <message>
+        <source>Power state</source>
+        <translation>Estado de energía</translation>
+    </message>
+    <message>
+        <source>Provider</source>
+        <translation>Proveedor</translation>
+    </message>
+    <message>
+        <source>Reported power limit</source>
+        <translation>Límite de potencia indicado</translation>
+    </message>
+    <message>
+        <source>Selected device is unavailable.</source>
+        <translation>El dispositivo seleccionado no está disponible.</translation>
+    </message>
+    <message>
+        <source>Technical details</source>
+        <translation>Detalles técnicos</translation>
+    </message>
+    <message>
+        <source>Telemetry status</source>
+        <translation>Estado de la telemetría</translation>
+    </message>
+    <message>
+        <source>Threads</source>
+        <translation>Hilos</translation>
+    </message>
+    <message>
+        <source>Utilization</source>
+        <translation>Utilización</translation>
+    </message>
+    <message>
+        <source>Vendor</source>
+        <translation>Fabricante</translation>
     </message>
 </context>
 <context>
@@ -5600,6 +5716,74 @@ Elija Aceptar para continuar con la instalación de código cerrado o Rechazar p
         <source>GPU</source>
         <translation>GPU</translation>
     </message>
+    <message>
+        <source>%1 defined · %2 configured · %3 enabled</source>
+        <translation>%1 definidos · %2 configurados · %3 habilitados</translation>
+    </message>
+    <message>
+        <source>App launch only</source>
+        <translation>Solo se puede abrir la aplicación</translation>
+    </message>
+    <message>
+        <source>Battery</source>
+        <translation>Batería</translation>
+    </message>
+    <message>
+        <source>Charge unavailable</source>
+        <translation>Nivel de carga no disponible</translation>
+    </message>
+    <message>
+        <source>Connection</source>
+        <translation>Conexión</translation>
+    </message>
+    <message>
+        <source>Contract verified</source>
+        <translation>Contrato verificado</translation>
+    </message>
+    <message>
+        <source>Incompatible protocol</source>
+        <translation>Protocolo incompatible</translation>
+    </message>
+    <message>
+        <source>Installation</source>
+        <translation>Instalación</translation>
+    </message>
+    <message>
+        <source>Last checked</source>
+        <translation>Última comprobación</translation>
+    </message>
+    <message>
+        <source>Local data only</source>
+        <translation>Solo datos locales</translation>
+    </message>
+    <message>
+        <source>Local repository configuration</source>
+        <translation>Configuración local de repositorios</translation>
+    </message>
+    <message>
+        <source>Not checked</source>
+        <translation>Sin comprobar</translation>
+    </message>
+    <message>
+        <source>Not installed</source>
+        <translation>Sin instalar</translation>
+    </message>
+    <message>
+        <source>RO-Repo channels</source>
+        <translation>Canales de RO-Repo</translation>
+    </message>
+    <message>
+        <source>Technical details</source>
+        <translation>Detalles técnicos</translation>
+    </message>
+    <message>
+        <source>Verification</source>
+        <translation>Verificación</translation>
+    </message>
+    <message>
+        <source>Compatibility</source>
+        <translation>Compatibilidad</translation>
+    </message>
 </context>
 <context>
     <name>T</name>
@@ -6292,6 +6476,14 @@ Elija Aceptar para continuar con la instalación de código cerrado o Rechazar p
         <source>Limited</source>
         <translation>Limitado</translation>
     </message>
+    <message>
+        <source>%1 %2</source>
+        <translation>%1 %2</translation>
+    </message>
+    <message>
+        <source>%1%</source>
+        <translation>%1 %</translation>
+    </message>
 </context>
 <context>
     <name>TelemetryChart</name>
@@ -6346,6 +6538,14 @@ Elija Aceptar para continuar con la instalación de código cerrado o Rechazar p
     <message>
         <source>%1 %2</source>
         <translation>%1 %2</translation>
+    </message>
+    <message>
+        <source>%1 s ago</source>
+        <translation>Hace %1 s</translation>
+    </message>
+    <message>
+        <source>Now</source>
+        <translation>Ahora</translation>
     </message>
 </context>
 <context>
@@ -6884,6 +7084,14 @@ No packages will be installed automatically.</source>
     <message>
         <source>ro-control.ai-capabilities.v1 (v1.0, read-only, vramPooled=false)</source>
         <translation>ro-control.ai-capabilities.v1 (v1.0, solo lectura, vramPooled=false)</translation>
+    </message>
+    <message>
+        <source>GiB</source>
+        <translation>GiB</translation>
+    </message>
+    <message>
+        <source>MiB</source>
+        <translation>MiB</translation>
     </message>
 </context>
 <context>
@@ -7819,6 +8027,25 @@ No packages will be installed automatically.</source>
     <message>
         <source>Ready</source>
         <translation>Listo</translation>
+    </message>
+</context>
+<context>
+    <name>HistoryRangeSelector</name>
+    <message>
+        <source>History time range</source>
+        <translation>Intervalo del historial</translation>
+    </message>
+    <message>
+        <source>Last 30 seconds</source>
+        <translation>Últimos 30 segundos</translation>
+    </message>
+    <message>
+        <source>Last 5 minutes</source>
+        <translation>Últimos 5 minutos</translation>
+    </message>
+    <message>
+        <source>Last minute</source>
+        <translation>Último minuto</translation>
     </message>
 </context>
 </TS>

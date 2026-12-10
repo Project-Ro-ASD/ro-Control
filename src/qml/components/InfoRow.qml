@@ -16,7 +16,7 @@ RowLayout {
         Layout.minimumWidth: 60
         text: row.label
         textFormat: Text.PlainText
-        wrapMode: Text.WrapAnywhere
+        wrapMode: Text.Wrap
         color: row.theme.textMuted
     }
     Label {
@@ -24,7 +24,7 @@ RowLayout {
         Layout.minimumWidth: 0
         text: row.value
         textFormat: Text.PlainText
-        wrapMode: Text.WrapAnywhere
+        wrapMode: Text.Wrap
         horizontalAlignment: row.numeric ? Text.AlignRight : Text.AlignLeft
         color: row.theme.text
     }

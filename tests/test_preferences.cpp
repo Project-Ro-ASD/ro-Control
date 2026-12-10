@@ -148,10 +148,19 @@ void TestPreferences::testLanguageManagerDynamicLocaleChange() {
   manager.setCurrentLanguage(QStringLiteral("es"));
   QCOMPARE(manager.followsSystem(), false);
   QCOMPARE(manager.currentLanguage(), QStringLiteral("es"));
+  QCOMPARE(QLocale(), QLocale(QStringLiteral("es")));
+
+  manager.setCurrentLanguage(QStringLiteral("tr"));
+#ifdef RO_CONTROL_TEST_TRANSLATIONS
+  const auto percentTemplate = QCoreApplication::translate("StatusText", "%1%");
+  QCOMPARE(percentTemplate.arg(QLocale().toString(37.4, 'f', 1)),
+           QString::fromUtf8("%37,4"));
+#endif
 
   // Setting back to system
   manager.setFollowsSystem(true);
   QCOMPARE(manager.followsSystem(), true);
+  QCOMPARE(QLocale(), QLocale::system());
 
   // Triggering LocaleChange event via QCoreApplication
   QEvent localeEvent(QEvent::LocaleChange);

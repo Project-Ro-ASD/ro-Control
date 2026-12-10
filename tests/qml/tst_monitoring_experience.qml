@@ -24,6 +24,7 @@ TestCase {
         id: gpu
         property bool available: true
         property bool running: false
+        property bool wrongIdentity: false
         property var gpuDevices: [
             {uuid: "one", name: "GPU A"},
             {uuid: "two", name: "GPU B"}
@@ -35,13 +36,29 @@ TestCase {
         property string statusMessage: ""
         function monitoringMetrics(id) {
             return id === "one" ? metrics : {
-                hardwareId: id, name: "Radeon", pciAddress: "0000:02:00.0",
+                hardwareId: wrongIdentity ? "other" : id, name: "Radeon", pciAddress: "0000:02:00.0",
                 vendor: "AMD", providerId: "amd.amdgpu", driver: "amdgpu",
                 memoryKind: "shared", memoryTotalMiB: 512, fanRpm: 1600,
                 meta: {valid: true}, utilizationPercent: 10
             };
         }
         function setSelectedGpuIndex() { fail("Control target change during monitoring"); }
+    }
+
+    QtObject {
+        id: fan
+        property bool serviceAvailable: false
+        property bool sampleAvailable: false
+        property bool controlSupported: false
+        property string appliedMode: "auto"
+        property string primaryDeviceId: "gpu_fan"
+    }
+    QtObject {
+        id: power
+        property bool serviceAvailable: false
+        property bool controlSupported: false
+        property string verifiedControlTarget: ""
+        property bool systemPowerProfileSupported: false
     }
 
     Component {
@@ -53,7 +70,8 @@ TestCase {
             cpuMonitor: null
             gpuMonitor: gpu
             ramMonitor: null
-            fanController: null
+            fanController: fan
+            powerController: power
             nvidiaDetector: null
         }
     }
@@ -135,6 +153,98 @@ TestCase {
         compare(chart.inspectedTime, time - 1000);
         keyClick(Qt.Key_End);
         compare(chart.inspectedTime, 0);
+    }
+
+    Component {
+        id: historyPreferences
+        QtObject { property int chartWindowSeconds: 60 }
+    }
+
+    function test_rangeSelectorMatchesPlotAndTicks() {
+        const time = Date.now();
+        const history = createTemporaryObject(chartPanel, testCase, {now: time});
+        history.append("cpu", {capturedAtUtcMs: time - 120000, valid: true}, 1);
+        history.append("cpu", {capturedAtUtcMs: time - 45000, valid: true}, 2);
+        history.append("cpu", {capturedAtUtcMs: time - 5000, valid: true}, 0);
+        ++history.revision;
+        const preferences = createTemporaryObject(historyPreferences, testCase);
+        const chart = createTemporaryObject(telemetryChart, testCase, {buffer: history, preferences});
+        const selector = findChild(chart, "historyRangeSelector");
+        const firstTick = findChild(chart, "chartTimeTick0");
+        verify(selector);
+        verify(firstTick);
+        compare(selector.displayText, "Last minute");
+        compare(chart.traces[0].points.length, 2);
+
+        selector.forceActiveFocus();
+        keyClick(Qt.Key_Up);
+        compare(preferences.chartWindowSeconds, 30);
+        compare(selector.displayText, "Last 30 seconds");
+        compare(chart.endTime - chart.startTime, 30000);
+        compare(firstTick.text, "30 s ago");
+        compare(chart.traces[0].points.length, 1);
+        compare(chart.traces[0].points[0].value, 0);
+
+        preferences.chartWindowSeconds = 300;
+        compare(selector.currentIndex, 2);
+        compare(selector.displayText, "Last 5 minutes");
+        compare(chart.endTime - chart.startTime, 300000);
+        compare(firstTick.text, "300 s ago");
+        compare(chart.traces[0].points.length, 3);
+    }
+
+    function test_currentStatusDoesNotRewriteHistory() {
+        const time = Date.now();
+        const history = createTemporaryObject(chartPanel, testCase, {now: time});
+        history.append("cpu", {capturedAtUtcMs: time - 3500, valid: true}, 0, "missing", 3000);
+        compare(history.currentStatus("cpu", time - 1000, history.revision), "ready");
+        compare(history.currentStatus("cpu", time, history.revision), "stale");
+        history.append("cpu", {valid: false, status: "disconnected"}, undefined);
+        compare(history.currentStatus("cpu", time, history.revision), "disconnected");
+        const recorded = history.points("cpu", time, 30, history.revision);
+        compare(recorded.length, 1);
+        compare(recorded[0].status, "ready");
+        compare(recorded[0].value, 0);
+        history.append("cpu", {capturedAtUtcMs: time, valid: true}, 2);
+        verify(history.points("cpu", time, 30, history.revision)[1].gap);
+    }
+
+    function test_networkFirstSampleZeroAndConnectionLoss() {
+        const history = createTemporaryObject(chartPanel, testCase);
+        const time = Date.now();
+        const network = Qt.createQmlObject('import QtQuick; QtObject { property var interfaces; property var metrics; signal networkStatsChanged() }', history);
+        const baseline = {name: "eth0", kind: "ethernet", ifIndex: 5, linkState: "up", rateValid: false};
+        network.interfaces = [baseline];
+        network.metrics = {meta: {valid: true, capturedAtUtcMs: time - 2000}};
+        history.networkMonitor = network;
+        history.captureNetwork();
+        compare(history.buffers["rx:5:eth0"][0].status, "loading");
+        compare(history.buffers["rx:5:eth0"][0].value, null);
+
+        network.interfaces = [Object.assign({}, baseline, {rateValid: true, rxBytesPerSec: 0, txBytesPerSec: 0})];
+        network.metrics = {meta: {valid: true, capturedAtUtcMs: time - 1000}};
+        history.captureNetwork();
+        compare(history.buffers["rx:5:eth0"][1].status, "ready");
+        compare(history.buffers["rx:5:eth0"][1].value, 0);
+
+        network.interfaces = [Object.assign({}, baseline, {linkState: "down"})];
+        network.metrics = {meta: {valid: true, capturedAtUtcMs: time}};
+        history.captureNetwork();
+        compare(history.buffers["rx:5:eth0"].length, 1);
+        compare(history.buffers["rx:5:eth0"][0].status, "disconnected");
+        compare(history.buffers["rx:5:eth0"][0].value, null);
+    }
+
+    function test_diskSelectionDoesNotFollowReusedName() {
+        const disk = Qt.createQmlObject('import QtQuick; QtObject { property var metrics; signal diskStatsChanged() }', testCase);
+        disk.metrics = {blockDevices: [{name: "sda", kind: "physical", deviceNumber: "8:0", generation: "42"}]};
+        const page = createTemporaryObject(monitor, testCase, {diskMonitor: disk, currentView: "storage"});
+        page.storageId = page.storageSelectionKey(page.storageRows[0]);
+        compare(page.storageHistoryKey, "8:0:42");
+        disk.metrics = {blockDevices: [{name: "sda", kind: "physical", deviceNumber: "8:0", generation: "43"}]};
+        compare(page.selectedStorage, undefined);
+        compare(page.storageHistoryKey, "");
+        disk.destroy();
     }
 
     Component {
@@ -282,18 +392,25 @@ TestCase {
     }
 
     function test_monitoringSelectionIsLocal() {
-        const page = createTemporaryObject(monitor, testCase);
+        const page = createTemporaryObject(monitor, testCase.parent, {currentView: "gpu"});
         verify(page);
         compare(page.inventory.length, 2);
         page.monitoredGpuId = "two";
         compare(page.monitoredGpu.hardwareId, "two");
         compare(page.controlGpuMetrics.hardwareId, "one");
-        const details = findChild(page, "gpuProviderTelemetry");
-        verify(details.text.includes("amd.amdgpu"));
-        verify(details.text.includes("Shared system memory"));
-        verify(details.text.includes("RPM"));
-        verify(details.text.includes("Unsupported"));
-        compare(page.metric({valid: true}, 0, "%"), "0 %");
+        const fanTarget = findChild(page, "gpuFanControlTarget");
+        const powerTarget = findChild(page, "gpuPowerControlTarget");
+        compare(fanTarget.value, "No verified control target");
+        compare(powerTarget.value, "No verified control target");
+        const details = findChild(page, "gpuTechnicalDetails");
+        verify(details && !details.checked);
+        const measurements = details.parent.children.filter(item => item.objectName === "gpuMeasurementRow");
+        verify(measurements.some(row => row.label === "Shared system memory"));
+        verify(measurements.some(row => row.value.includes("RPM")));
+        verify(measurements.some(row => row.value.includes("Unsupported")));
+        details.checked = true;
+        verify(details.parent.children.some(item => item.objectName === "gpuTechnicalRow" && item.value === "amd.amdgpu"));
+        compare(page.metric({valid: true}, 0, "%"), "0%");
         compare(page.metric({valid: false, status: "stale"}, 42, "%"), "Stale");
         compare(page.metric({valid: false, status: "suspended"}, 0, "°C"), "Suspended");
         compare(page.metric({valid: true}, undefined, "%"), "Unsupported");
@@ -302,4 +419,40 @@ TestCase {
         compare(page.gpuClassLabel("virtual"), "Virtual");
         compare(page.compatibilityStatusLabel("limited"), "Limited");
     }
+
+    function test_controlTargetsRequireIndependentVerification() {
+        const page = createTemporaryObject(monitor, testCase, {currentView: "gpu", monitoredGpuId: "two"});
+        fan.controlSupported = true;
+        fan.serviceAvailable = true;
+        compare(page.fanControlTarget, "");
+        fan.sampleAvailable = true;
+        compare(page.fanControlTarget, "gpu_fan");
+        power.controlSupported = true;
+        power.serviceAvailable = true;
+        compare(page.powerControlTarget, "");
+        power.verifiedControlTarget = "gpu_power";
+        compare(page.powerControlTarget, "gpu_power");
+        compare(page.monitoredGpu.hardwareId, "two");
+        fan.serviceAvailable = false;
+        power.serviceAvailable = false;
+        compare(page.fanControlTarget, "");
+        compare(page.powerControlTarget, "");
+        fan.sampleAvailable = false;
+        fan.controlSupported = false;
+        power.controlSupported = false;
+        power.verifiedControlTarget = "";
+    }
+
+    function test_rejectsGpuSampleForDifferentIdentity() {
+        const history = createTemporaryObject(chartPanel, testCase, {gpuMonitor: gpu, gpuIdentity: "two"});
+        const page = createTemporaryObject(monitor, testCase, {currentView: "gpu", monitoredGpuId: "two"});
+        gpu.wrongIdentity = true;
+        gpu.metricsChanged();
+        history.captureGpu();
+        compare(page.monitoredGpu.hardwareId, undefined);
+        verify(!history.buffers.gpu);
+        gpu.wrongIdentity = false;
+        gpu.metricsChanged();
+    }
+
 }

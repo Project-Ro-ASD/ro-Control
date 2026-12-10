@@ -3,6 +3,7 @@ import "../style" as Style
 import QtQuick.Controls
 import QtQuick.Layouts
 import "../components" as Components
+import "../style/StatusText.js" as Status
 
 Item {
     id: page
@@ -497,7 +498,7 @@ Item {
 
                                             Label {
                                                 text: fanCard.modelData.speedAvailable === true && Number.isFinite(fanCard.modelData.speedPercent)
-                                                      ? (fanCard.modelData.speedPercent + "%")
+                                                      ? Status.percent(fanCard.modelData.speedPercent, 0)
                                                       : qsTr("--")
                                                 color: page.textColor
                                                 font.pixelSize: Math.round(18 * page.uiScale)
@@ -578,7 +579,7 @@ Item {
                                         Layout.preferredHeight: Math.round(28 * page.uiScale)
                                         values: (page.perFanHistories && fanCard.modelData && page.perFanHistories[fanCard.modelData.id])
                                                 ? page.perFanHistories[fanCard.modelData.id]
-                                                : page.fanSpeedHistory
+                                                : []
                                         lineColor: (page.fanController && page.fanController.selectedFanIndex === fanCard.index)
                                                    ? page.accentColor
                                                    : (theme.accentA)

@@ -185,17 +185,14 @@ void LanguageManager::setCurrentLanguage(const QString &languageCode) {
   settings.setValue(QStringLiteral("ui/follow_system_language"), false);
   settings.setValue(QStringLiteral("ui/language"), normalizedLanguage);
 
-  if (normalizedLanguage == m_currentLanguage) {
-    return;
-  }
-
   if (!loadLanguage(normalizedLanguage)) {
     return;
   }
 
+  const bool changed = m_currentLanguage != normalizedLanguage;
   m_currentLanguage = normalizedLanguage;
-
-  emit currentLanguageChanged();
+  if (changed)
+    emit currentLanguageChanged();
 }
 
 QString
@@ -261,6 +258,8 @@ bool LanguageManager::loadLanguage(const QString &languageCode) {
     m_application->installTranslator(m_translator);
   }
 
+  QLocale::setDefault(m_followsSystem ? QLocale::system()
+                                      : QLocale(effectiveLanguage));
   m_engine->setUiLanguage(effectiveLanguage);
   m_engine->retranslate();
   return true;

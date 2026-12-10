@@ -1,5 +1,6 @@
 import QtQuick
 import "../style" as Style
+import "../style/StatusText.js" as Status
 
 Canvas {
     id: sparkline
@@ -21,10 +22,8 @@ Canvas {
     readonly property var inspected: points[inspectedIndex] ?? points[points.length - 1]
     readonly property string inspectionText: !inspected ? qsTr("No samples")
         : qsTr("%1 · %2").arg(new Date(inspected.time).toLocaleTimeString(Qt.locale(), Locale.ShortFormat))
-            .arg(inspected.status === "ready" ? qsTr("%1 %2").arg(inspected.value.toLocaleString(Qt.locale(), "f", 1)).arg(unit)
-                : inspected.status === "unsupported" ? qsTr("Unsupported")
-                : inspected.status === "stale" ? qsTr("Stale")
-                : inspected.status === "missing" ? qsTr("No sample") : qsTr("Unavailable"))
+            .arg(inspected.status === "ready" ? Status.measurement(inspected.value, unit, 1)
+                : Status.label(inspected.status))
 
     activeFocusOnTab: interactive && windowMs > 0
     Accessible.ignored: !interactive

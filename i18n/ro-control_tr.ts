@@ -1169,6 +1169,10 @@ Third-party akmod modules require MOK signing.</source>
         <source>%1 · %2 · %3</source>
         <translation>%1 · %2 · %3</translation>
     </message>
+    <message>
+        <source>Driver transaction progress</source>
+        <translation>Sürücü işleminin ilerlemesi</translation>
+    </message>
 </context>
 <context>
     <name>FanController</name>
@@ -3382,6 +3386,118 @@ Fan &amp; power control target: %5</source>
     <message>
         <source>%1: %2</source>
         <translation>%1: %2</translation>
+    </message>
+    <message>
+        <source>%1 · %2 · Package %3 / Core %4</source>
+        <translation>%1 · %2 · Paket %3 / Çekirdek %4</translation>
+    </message>
+    <message>
+        <source>CPU %1</source>
+        <translation>İşlemci %1</translation>
+    </message>
+    <message>
+        <source>CPU frequency</source>
+        <translation>İşlemci frekansı</translation>
+    </message>
+    <message>
+        <source>Class</source>
+        <translation>Sınıf</translation>
+    </message>
+    <message>
+        <source>Cores</source>
+        <translation>Çekirdekler</translation>
+    </message>
+    <message>
+        <source>Details</source>
+        <translation>Ayrıntılar</translation>
+    </message>
+    <message>
+        <source>Device identifier</source>
+        <translation>Aygıt kimliği</translation>
+    </message>
+    <message>
+        <source>Driver</source>
+        <translation>Sürücü</translation>
+    </message>
+    <message>
+        <source>Fan</source>
+        <translation>Fan</translation>
+    </message>
+    <message>
+        <source>Fan control target</source>
+        <translation>Fan kontrol hedefi</translation>
+    </message>
+    <message>
+        <source>GT0 active</source>
+        <translation>GT0 etkinliği</translation>
+    </message>
+    <message>
+        <source>Graphics clock</source>
+        <translation>Grafik saat frekansı</translation>
+    </message>
+    <message>
+        <source>Kernel module</source>
+        <translation>Çekirdek modülü</translation>
+    </message>
+    <message>
+        <source>Memory clock</source>
+        <translation>Bellek saat frekansı</translation>
+    </message>
+    <message>
+        <source>No logical processor samples.</source>
+        <translation>Mantıksal işlemci örneği yok.</translation>
+    </message>
+    <message>
+        <source>No verified control target</source>
+        <translation>Doğrulanmış kontrol hedefi yok</translation>
+    </message>
+    <message>
+        <source>Packages</source>
+        <translation>İşlemci paketleri</translation>
+    </message>
+    <message>
+        <source>Power</source>
+        <translation>Güç</translation>
+    </message>
+    <message>
+        <source>Power control target</source>
+        <translation>Güç kontrol hedefi</translation>
+    </message>
+    <message>
+        <source>Power state</source>
+        <translation>Güç durumu</translation>
+    </message>
+    <message>
+        <source>Provider</source>
+        <translation>Sağlayıcı</translation>
+    </message>
+    <message>
+        <source>Reported power limit</source>
+        <translation>Bildirilen güç sınırı</translation>
+    </message>
+    <message>
+        <source>Selected device is unavailable.</source>
+        <translation>Seçilen aygıta erişilemiyor.</translation>
+    </message>
+    <message>
+        <source>Technical details</source>
+        <translation>Teknik ayrıntılar</translation>
+    </message>
+    <message>
+        <source>Telemetry status</source>
+        <translation>Telemetri durumu</translation>
+    </message>
+    <message>
+        <source>Threads</source>
+        <translation>İş Parçacıkları</translation>
+    </message>
+    <message>
+        <source>Utilization</source>
+        <translation>Kullanım</translation>
+    </message>
+    <message>
+        <source>Vendor</source>
+        <translation>Üretici</translation>
     </message>
 </context>
 <context>
@@ -5600,6 +5716,74 @@ Kapalı kaynak kuruluma devam etmek için Kabul Et&apos;i, iptal etmek için Red
         <source>GPU</source>
         <translation>GPU</translation>
     </message>
+    <message>
+        <source>%1 defined · %2 configured · %3 enabled</source>
+        <translation>%1 tanımlı · %2 yapılandırılmış · %3 etkin</translation>
+    </message>
+    <message>
+        <source>App launch only</source>
+        <translation>Yalnızca uygulama açılabilir</translation>
+    </message>
+    <message>
+        <source>Battery</source>
+        <translation>Pil</translation>
+    </message>
+    <message>
+        <source>Charge unavailable</source>
+        <translation>Doluluk bilgisi kullanılamıyor</translation>
+    </message>
+    <message>
+        <source>Connection</source>
+        <translation>Bağlantı</translation>
+    </message>
+    <message>
+        <source>Contract verified</source>
+        <translation>Sözleşme doğrulandı</translation>
+    </message>
+    <message>
+        <source>Incompatible protocol</source>
+        <translation>Uyumsuz protokol</translation>
+    </message>
+    <message>
+        <source>Installation</source>
+        <translation>Kurulum</translation>
+    </message>
+    <message>
+        <source>Last checked</source>
+        <translation>Son kontrol</translation>
+    </message>
+    <message>
+        <source>Local data only</source>
+        <translation>Yalnızca yerel veri</translation>
+    </message>
+    <message>
+        <source>Local repository configuration</source>
+        <translation>Yerel depo yapılandırması</translation>
+    </message>
+    <message>
+        <source>Not checked</source>
+        <translation>Kontrol edilmedi</translation>
+    </message>
+    <message>
+        <source>Not installed</source>
+        <translation>Yüklü değil</translation>
+    </message>
+    <message>
+        <source>RO-Repo channels</source>
+        <translation>RO-Repo kanalları</translation>
+    </message>
+    <message>
+        <source>Technical details</source>
+        <translation>Teknik ayrıntılar</translation>
+    </message>
+    <message>
+        <source>Verification</source>
+        <translation>Doğrulama</translation>
+    </message>
+    <message>
+        <source>Compatibility</source>
+        <translation>Uyumluluk</translation>
+    </message>
 </context>
 <context>
     <name>T</name>
@@ -6290,6 +6474,14 @@ Kapalı kaynak kuruluma devam etmek için Kabul Et&apos;i, iptal etmek için Red
         <source>Limited</source>
         <translation>Sınırlı</translation>
     </message>
+    <message>
+        <source>%1 %2</source>
+        <translation>%1 %2</translation>
+    </message>
+    <message>
+        <source>%1%</source>
+        <translation>%%1</translation>
+    </message>
 </context>
 <context>
     <name>TelemetryChart</name>
@@ -6344,6 +6536,14 @@ Kapalı kaynak kuruluma devam etmek için Kabul Et&apos;i, iptal etmek için Red
     <message>
         <source>%1 %2</source>
         <translation>%1 %2</translation>
+    </message>
+    <message>
+        <source>%1 s ago</source>
+        <translation>%1 sn önce</translation>
+    </message>
+    <message>
+        <source>Now</source>
+        <translation>Şimdi</translation>
     </message>
 </context>
 <context>
@@ -6882,6 +7082,14 @@ No packages will be installed automatically.</source>
     <message>
         <source>ro-control.ai-capabilities.v1 (v1.0, read-only, vramPooled=false)</source>
         <translation>ro-control.ai-capabilities.v1 (v1.0, salt okunur, vramPooled=false)</translation>
+    </message>
+    <message>
+        <source>GiB</source>
+        <translation>GiB</translation>
+    </message>
+    <message>
+        <source>MiB</source>
+        <translation>MiB</translation>
     </message>
 </context>
 <context>
@@ -7817,6 +8025,25 @@ No packages will be installed automatically.</source>
     <message>
         <source>Ready</source>
         <translation>Hazır</translation>
+    </message>
+</context>
+<context>
+    <name>HistoryRangeSelector</name>
+    <message>
+        <source>History time range</source>
+        <translation>Geçmiş zaman aralığı</translation>
+    </message>
+    <message>
+        <source>Last 30 seconds</source>
+        <translation>Son 30 saniye</translation>
+    </message>
+    <message>
+        <source>Last 5 minutes</source>
+        <translation>Son 5 dakika</translation>
+    </message>
+    <message>
+        <source>Last minute</source>
+        <translation>Son bir dakika</translation>
     </message>
 </context>
 </TS>

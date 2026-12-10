@@ -83,11 +83,11 @@ Flickable {
     function formatMiB(mib, allowZero) {
         if (mib === 0 && allowZero)
             return qsTr("0 MiB");
-        if (!mib || mib <= 0)
+        if (!Number.isFinite(mib) || mib <= 0)
             return qsTr("Unknown");
         if (mib >= 1024)
-            return (mib / 1024.0).toFixed(1) + " GiB";
-        return mib + " MiB";
+            return Status.measurement(mib / 1024, qsTr("GiB"), 1);
+        return Status.measurement(mib, qsTr("MiB"), 0);
     }
 
     function sentinelStateLabel(state) {

@@ -82,7 +82,43 @@ Item {
     readonly property var ecosystemRequirements: Array.from(page.ecosystemCenter?.requirements ?? [])
     readonly property var ecosystemRoStoreBoundary: page.ecosystemCenter?.roStoreBoundary ?? ({})
     readonly property var ecosystemRepositories: Array.from(page.ecosystemCenter?.repositories ?? [])
+    readonly property var configuredRepositories: ecosystemRepositories.filter(repo => repo.configurationStatus === "configured")
+    readonly property int enabledRepositoryCount: configuredRepositories.filter(repo => repo.enabled === "enabled").length
     property string ecosystemActionFeedback: ""
+
+    function ecosystemConnection(component) {
+        if (component.id === "ro-control")
+            return page.controlClient?.serviceAvailable === true ? qsTr("Connected") : qsTr("Unavailable");
+        if (component.id === "sentinel") {
+            if (sentinelConnection.reachable === true)
+                return qsTr("Connected");
+            return sentinelConnection.connectionState ? Status.label(sentinelConnection.connectionState) : qsTr("Not checked");
+        }
+        switch (component.connectionState) {
+        case "connected": return qsTr("Connected");
+        case "fallback_only": return qsTr("App launch only");
+        case "local_only": return qsTr("Local data only");
+        case "disconnected": return qsTr("Unavailable");
+        default: return qsTr("Unknown");
+        }
+    }
+
+    function ecosystemVerification(component) {
+        switch (component.id) {
+        case "ro-repo": return qsTr("Local repository configuration");
+        case "ro-kernel": return roKernelStatusLabel(ecosystemKernel.roKernelStatus);
+        case "ro-store": return ecosystemRoStoreBoundary.contractVerified === true
+            ? qsTr("Contract verified") : qsTr("Unverified");
+        case "sentinel":
+            if (sentinelConnection.reachable !== true)
+                return qsTr("Unverified");
+            if (sentinelConnection.protocolCompatible === true)
+                return qsTr("IPC verified");
+            return qsTr("Unverified");
+        case "ro-control": return qsTr("GUI running");
+        default: return qsTr("Unverified");
+        }
+    }
 
     function ecosystemStateLabel(state) {
         if (state === "fully_integrated") return qsTr("Fully Integrated");
@@ -738,7 +774,7 @@ Item {
                         const hardware = measuredPower.cpuHardware;
                         const domains = Array.from(hardware?.energyDomains ?? []).filter(row => /^package[-_ ]?\d*$/.test(row.name));
                         return hardware?.meta?.valid && domains.length && domains.every(row => Number.isFinite(row.powerW))
-                            ? qsTr("%1 W").arg(domains.reduce((total, row) => total + row.powerW, 0).toFixed(1))
+                            ? qsTr("%1 W").arg(Status.number(domains.reduce((total, row) => total + row.powerW, 0), 1))
                             : qsTr("Unavailable");
                     }
                 }
@@ -748,7 +784,7 @@ Item {
                     label: qsTr("GPU power draw")
                     numeric: true
                     value: measuredPower.gpuSample?.meta?.valid && Number.isFinite(measuredPower.gpuSample.powerDrawW)
-                        ? qsTr("%1 W").arg(measuredPower.gpuSample.powerDrawW.toFixed(1)) : qsTr("Unavailable")
+                        ? qsTr("%1 W").arg(Status.number(measuredPower.gpuSample.powerDrawW, 1)) : qsTr("Unavailable")
                 }
             }
 
@@ -758,6 +794,7 @@ Item {
                 theme: page.theme
                 uiScale: page.uiScale
                 title: qsTr("Battery monitoring")
+                objectName: "batteryMonitoring"
 
                 Components.EmptyState {
                     Layout.fillWidth: true
@@ -769,51 +806,59 @@ Item {
                 }
                 Repeater {
                     model: page.section === "power" ? (powerPanel.snapshot.batteries ?? []) : []
-                    delegate: ColumnLayout {
+                    delegate: Components.SurfaceCard {
                         id: battery
                         required property var modelData
                         Layout.fillWidth: true
-                        Label {
-                            Layout.fillWidth: true
-                            text: battery.modelData.model || battery.modelData.name
-                            textFormat: Text.PlainText
-                            wrapMode: Text.Wrap
-                            color: page.textColor
-                            font.weight: Font.DemiBold
+                        theme: page.theme
+                        uiScale: page.uiScale
+                        title: [modelData.model, modelData.name].filter(Boolean).join(" · ") || qsTr("Battery")
+                        readonly property string batteryState: {
+                            const states = {
+                                Charging: qsTr("Charging"), Discharging: qsTr("Discharging"),
+                                Full: qsTr("Full"), "Not charging": qsTr("Not charging")
+                            };
+                            return states[modelData.status] || qsTr("Unknown");
                         }
-                        ProgressBar {
+
+                        Components.InfoRow {
                             Layout.fillWidth: true
+                            theme: page.theme
+                            label: battery.batteryState
+                            value: Number.isFinite(battery.modelData.percent) ? Status.percent(battery.modelData.percent, 1) : qsTr("Charge unavailable")
+                            numeric: true
+                        }
+
+                        Components.ThemedProgressBar {
+                            Layout.fillWidth: true
+                            theme: page.theme
+                            tint: page.theme.accentA
                             visible: Number.isFinite(battery.modelData.percent)
-                            from: 0
-                            to: 100
-                            value: visible ? battery.modelData.percent : 0
+                            value: Number.isFinite(battery.modelData.percent) ? battery.modelData.percent : 0
                             Accessible.name: qsTr("Charge")
                         }
+
                         Repeater {
                             model: {
                                 const data = battery.modelData;
-                                const statuses = {
-                                    Charging: qsTr("Charging"), Discharging: qsTr("Discharging"),
-                                    Full: qsTr("Full"), "Not charging": qsTr("Not charging")
-                                };
-                                const rows = [{label: qsTr("Battery state"), value: statuses[data.status] || qsTr("Unknown")}];
-                                if (Number.isFinite(data.percent))
-                                    rows.push({label: qsTr("Charge"), value: qsTr("%1%").arg(data.percent)});
-                                if (Number.isFinite(data.energyFullWh))
-                                    rows.push({label: qsTr("Full charge capacity"), value: qsTr("%1 Wh").arg(data.energyFullWh.toFixed(1))});
-                                if (Number.isFinite(data.healthPercent))
-                                    rows.push({label: qsTr("Capacity health"), value: qsTr("%1%").arg(data.healthPercent.toFixed(1))});
-                                if (Number.isFinite(data.cycles))
-                                    rows.push({label: qsTr("Cycles"), value: String(data.cycles)});
-                                if (Number.isFinite(data.microwatts))
-                                    rows.push({label: data.status === "Charging" ? qsTr("Charge power")
+                                const unavailable = qsTr("Unavailable");
+                                return [
+                                    {label: qsTr("Full charge capacity"), value: Number.isFinite(data.energyFullWh)
+                                        ? Status.measurement(data.energyFullWh, "Wh", 1) : unavailable},
+                                    {label: qsTr("Capacity health"), value: Number.isFinite(data.healthPercent)
+                                        ? Status.percent(data.healthPercent, 1) : unavailable},
+                                    {label: qsTr("Cycles"), value: Number.isFinite(data.cycles)
+                                        ? Status.number(data.cycles, 0) : unavailable},
+                                    {label: data.status === "Charging" ? qsTr("Charge power")
                                         : data.status === "Discharging" ? qsTr("Discharge power") : qsTr("Battery power"),
-                                        value: qsTr("%1 W").arg((data.microwatts / 1000000).toFixed(1))});
-                                if (Number.isFinite(data.remainingSeconds))
-                                    rows.push({label: data.status === "Charging" ? qsTr("Estimated time to full") : qsTr("Estimated time remaining"),
-                                        value: qsTr("%1 h %2 min").arg(Math.floor(data.remainingSeconds / 3600))
-                                                                 .arg(Math.floor(data.remainingSeconds % 3600 / 60))});
-                                return rows;
+                                        value: Number.isFinite(data.microwatts)
+                                            ? Status.measurement(data.microwatts / 1000000, "W", 1) : unavailable},
+                                    {label: data.status === "Charging" ? qsTr("Estimated time to full") : qsTr("Estimated time remaining"),
+                                        value: Number.isFinite(data.remainingSeconds)
+                                            ? qsTr("%1 h %2 min").arg(Status.number(Math.floor(data.remainingSeconds / 3600), 0))
+                                                                 .arg(Status.number(Math.floor(data.remainingSeconds % 3600 / 60), 0))
+                                            : unavailable}
+                                ];
                             }
                             Components.InfoRow {
                                 required property var modelData
@@ -852,7 +897,7 @@ Item {
                         elide: Text.ElideRight
                         textFormat: Text.PlainText
                         text: "%1  •  %2  •  %3 °C".arg(modelData.chip).arg(modelData.label)
-                            .arg(Number(modelData.celsius).toFixed(1))
+                            .arg(Status.number(Number(modelData.celsius), 1))
                     }
                 }
 
@@ -1269,16 +1314,15 @@ Item {
                             .arg((page.ecosystemCenter && page.ecosystemCenter.rebootReason) || qsTr("A newer kernel is installed."))
                     }
 
-                    Label {
+                    Components.InfoRow {
                         objectName: "ecosystemStoreRepoSummary"
                         Layout.fillWidth: true
-                        wrapMode: Text.WordWrap
-                        color: page.softTextColor
-                        font.pixelSize: Math.round(11 * page.uiScale)
-                        text: qsTr("Ro-Store: %1 • RO-Repo Channels: %2 • Last Verified: %3")
-                            .arg(Status.integration(page.ecosystemRoStoreBoundary.status))
-                            .arg(page.ecosystemRepositories.length)
-                            .arg(page.ecosystemCenter ? page.ecosystemCenter.lastVerifiedDisplay : qsTr("Never"))
+                        theme: page.theme
+                        label: qsTr("RO-Repo channels")
+                        value: qsTr("%1 defined · %2 configured · %3 enabled")
+                            .arg(Status.number(page.ecosystemRepositories.length, 0))
+                            .arg(Status.number(page.configuredRepositories.length, 0))
+                            .arg(Status.number(page.enabledRepositoryCount, 0))
                     }
 
                     Label {
@@ -1334,25 +1378,54 @@ Item {
                                     }
                                 }
 
-                                Label {
-                                    Layout.fillWidth: true
-                                    wrapMode: Text.WordWrap
-                                    color: page.softTextColor
-                                    font.pixelSize: Math.round(11 * page.uiScale)
-                                    text: modelData.id === "sentinel" ? (page.sentinelConnection.reachable === true && page.sentinelConnection.protocolCompatible === true
-                                            ? qsTr("Local IPC v%1 · Capabilities: %2").arg(page.sentinelConnection.protocolVersion || qsTr("Unknown"))
-                                                .arg(Array.from(page.sentinelConnection.negotiatedCapabilities ?? []).join(", ") || qsTr("None negotiated"))
-                                            : qsTr("Open Local AI to check the Sentinel connection and negotiated capabilities."))
-                                        : modelData.userSummary || ""
-                                    textFormat: Text.PlainText
-                                }
-
                                 Components.InfoRow {
                                     Layout.fillWidth: true
-                                    visible: modelData.id === "ro-control"
                                     theme: page.theme
-                                    label: qsTr("ro-Control system daemon")
-                                    value: page.controlClient?.serviceAvailable === true ? qsTr("Connected") : qsTr("Unavailable")
+                                    label: qsTr("Installation")
+                                    value: modelData.installed ? qsTr("Installed") : qsTr("Not installed")
+                                }
+                                Components.InfoRow {
+                                    Layout.fillWidth: true
+                                    theme: page.theme
+                                    label: modelData.id === "ro-control" ? qsTr("ro-Control system daemon") : qsTr("Connection")
+                                    value: page.ecosystemConnection(modelData)
+                                }
+                                Components.InfoRow {
+                                    Layout.fillWidth: true
+                                    theme: page.theme
+                                    label: qsTr("Verification")
+                                    value: page.ecosystemVerification(modelData)
+                                }
+                                Components.InfoRow {
+                                    Layout.fillWidth: true
+                                    visible: modelData.id === "sentinel" && page.sentinelConnection.reachable === true
+                                        || modelData.id === "ro-store" && page.ecosystemRoStoreBoundary.status === "incompatible_contract"
+                                    theme: page.theme
+                                    label: qsTr("Compatibility")
+                                    value: page.sentinelConnection.protocolCompatible === true && modelData.id === "sentinel"
+                                        ? qsTr("Supported") : qsTr("Incompatible protocol")
+                                }
+                                Components.DisclosureButton {
+                                    id: componentDetails
+                                    visible: !!modelData.userSummary || !!modelData.lastVerifiedUtcMs
+                                    theme: page.theme
+                                    caption: qsTr("Technical details")
+                                }
+                                Components.InfoRow {
+                                    Layout.fillWidth: true
+                                    visible: componentDetails.checked && Number.isFinite(modelData.lastVerifiedUtcMs)
+                                        && modelData.lastVerifiedUtcMs > 0
+                                    theme: page.theme
+                                    label: qsTr("Last checked")
+                                    value: visible ? new Date(modelData.lastVerifiedUtcMs).toLocaleString(Qt.locale(), Locale.ShortFormat) : ""
+                                }
+                                Label {
+                                    Layout.fillWidth: true
+                                    visible: componentDetails.checked && text.length > 0
+                                    wrapMode: Text.Wrap
+                                    color: page.softTextColor
+                                    text: modelData.userSummary || ""
+                                    textFormat: Text.PlainText
                                 }
 
                                 Components.InfoRow {

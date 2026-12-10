@@ -27,3 +27,5 @@ ThemedSwitch 1.0 ThemedSwitch.qml
 ThemedCheckBox 1.0 ThemedCheckBox.qml
 ThemedSpinBox 1.0 ThemedSpinBox.qml
 ThemedScrollBar 1.0 ThemedScrollBar.qml
+HistoryRangeSelector 1.0 HistoryRangeSelector.qml
+ThemedProgressBar 1.0 ThemedProgressBar.qml

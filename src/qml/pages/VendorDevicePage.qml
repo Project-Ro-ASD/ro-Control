@@ -820,11 +820,14 @@ Item {
                                 anchors.margins: Math.round(Style.RoTokens.spaceSm * page.uiScale)
                                 spacing: 2
 
-                                RowLayout {
+                                GridLayout {
                                     Layout.fillWidth: true
-                                    spacing: Math.round(Style.RoTokens.spaceSm * page.uiScale)
+                                    columns: width >= 400 * page.uiScale ? 3 : 1
+                                    columnSpacing: Math.round(Style.RoTokens.spaceSm * page.uiScale)
+                                    rowSpacing: Style.RoTokens.spaceXs
 
                                     Label {
+                                        wrapMode: Text.Wrap
                                         text: page.displayValue(modelData.label, modelData.id)
                                         color: page.theme.text
                                         font.pixelSize: Math.round(12 * page.uiScale)
@@ -833,6 +836,8 @@ Item {
                                     }
 
                                     Label {
+                                        Layout.fillWidth: true
+                                        wrapMode: Text.WrapAnywhere
                                         text: page.displayValue(modelData.currentValue, "")
                                         visible: text.length > 0
                                         color: page.theme.textSoft
@@ -840,8 +845,13 @@ Item {
                                     }
 
                                     Label {
-                                        text: modelData.controlMode ? page.statusLabel(modelData.controlMode) : page.statusLabel(modelData.status)
-                                        color: page.statusColor(modelData.controlMode ? modelData.controlMode : modelData.status)
+                                        Layout.fillWidth: true
+                                        wrapMode: Text.Wrap
+                                        readonly property string capabilityState: ["unsupported", "unavailable", "missing_driver",
+                                            "incompatible_hardware"].includes(modelData.status)
+                                            ? modelData.status : modelData.controlMode || modelData.status
+                                        text: page.statusLabel(capabilityState)
+                                        color: page.statusColor(capabilityState)
                                         font.pixelSize: Math.round(11 * page.uiScale)
                                         font.weight: Font.DemiBold
                                     }

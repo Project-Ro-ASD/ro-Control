@@ -1168,6 +1168,10 @@ Third-party akmod modules require MOK signing.</translation>
         <source>NVIDIA driver diagnostics</source>
         <translation>NVIDIA driver diagnostics</translation>
     </message>
+    <message>
+        <source>Driver transaction progress</source>
+        <translation>Driver transaction progress</translation>
+    </message>
 </context>
 <context>
     <name>FanController</name>
@@ -3410,6 +3414,118 @@ Fan &amp; power control target: %5</translation>
         <source>Waiting for data</source>
         <translation>Waiting for data</translation>
     </message>
+    <message>
+        <source>%1 · %2 · Package %3 / Core %4</source>
+        <translation>%1 · %2 · Package %3 / Core %4</translation>
+    </message>
+    <message>
+        <source>CPU %1</source>
+        <translation>CPU %1</translation>
+    </message>
+    <message>
+        <source>CPU frequency</source>
+        <translation>CPU frequency</translation>
+    </message>
+    <message>
+        <source>Class</source>
+        <translation>Class</translation>
+    </message>
+    <message>
+        <source>Cores</source>
+        <translation>Cores</translation>
+    </message>
+    <message>
+        <source>Details</source>
+        <translation>Details</translation>
+    </message>
+    <message>
+        <source>Device identifier</source>
+        <translation>Device identifier</translation>
+    </message>
+    <message>
+        <source>Driver</source>
+        <translation>Driver</translation>
+    </message>
+    <message>
+        <source>Fan</source>
+        <translation>Fan</translation>
+    </message>
+    <message>
+        <source>Fan control target</source>
+        <translation>Fan control target</translation>
+    </message>
+    <message>
+        <source>GT0 active</source>
+        <translation>GT0 active</translation>
+    </message>
+    <message>
+        <source>Graphics clock</source>
+        <translation>Graphics clock</translation>
+    </message>
+    <message>
+        <source>Kernel module</source>
+        <translation>Kernel module</translation>
+    </message>
+    <message>
+        <source>Memory clock</source>
+        <translation>Memory clock</translation>
+    </message>
+    <message>
+        <source>No logical processor samples.</source>
+        <translation>No logical processor samples.</translation>
+    </message>
+    <message>
+        <source>No verified control target</source>
+        <translation>No verified control target</translation>
+    </message>
+    <message>
+        <source>Packages</source>
+        <translation>Packages</translation>
+    </message>
+    <message>
+        <source>Power</source>
+        <translation>Power</translation>
+    </message>
+    <message>
+        <source>Power control target</source>
+        <translation>Power control target</translation>
+    </message>
+    <message>
+        <source>Power state</source>
+        <translation>Power state</translation>
+    </message>
+    <message>
+        <source>Provider</source>
+        <translation>Provider</translation>
+    </message>
+    <message>
+        <source>Reported power limit</source>
+        <translation>Reported power limit</translation>
+    </message>
+    <message>
+        <source>Selected device is unavailable.</source>
+        <translation>Selected device is unavailable.</translation>
+    </message>
+    <message>
+        <source>Technical details</source>
+        <translation>Technical details</translation>
+    </message>
+    <message>
+        <source>Telemetry status</source>
+        <translation>Telemetry status</translation>
+    </message>
+    <message>
+        <source>Threads</source>
+        <translation>Threads</translation>
+    </message>
+    <message>
+        <source>Utilization</source>
+        <translation>Utilization</translation>
+    </message>
+    <message>
+        <source>Vendor</source>
+        <translation>Vendor</translation>
+    </message>
 </context>
 <context>
     <name>NvidiaDetector</name>
@@ -4897,6 +5013,74 @@ Choose Accept to continue with the closed-source installation, or Reject to canc
     <message>
         <source>Open in Ro-Store</source>
         <translation>Open in Ro-Store</translation>
+    </message>
+    <message>
+        <source>%1 defined · %2 configured · %3 enabled</source>
+        <translation>%1 defined · %2 configured · %3 enabled</translation>
+    </message>
+    <message>
+        <source>App launch only</source>
+        <translation>App launch only</translation>
+    </message>
+    <message>
+        <source>Battery</source>
+        <translation>Battery</translation>
+    </message>
+    <message>
+        <source>Charge unavailable</source>
+        <translation>Charge unavailable</translation>
+    </message>
+    <message>
+        <source>Connection</source>
+        <translation>Connection</translation>
+    </message>
+    <message>
+        <source>Contract verified</source>
+        <translation>Contract verified</translation>
+    </message>
+    <message>
+        <source>Incompatible protocol</source>
+        <translation>Incompatible protocol</translation>
+    </message>
+    <message>
+        <source>Installation</source>
+        <translation>Installation</translation>
+    </message>
+    <message>
+        <source>Last checked</source>
+        <translation>Last checked</translation>
+    </message>
+    <message>
+        <source>Local data only</source>
+        <translation>Local data only</translation>
+    </message>
+    <message>
+        <source>Local repository configuration</source>
+        <translation>Local repository configuration</translation>
+    </message>
+    <message>
+        <source>Not checked</source>
+        <translation>Not checked</translation>
+    </message>
+    <message>
+        <source>Not installed</source>
+        <translation>Not installed</translation>
+    </message>
+    <message>
+        <source>RO-Repo channels</source>
+        <translation>RO-Repo channels</translation>
+    </message>
+    <message>
+        <source>Technical details</source>
+        <translation>Technical details</translation>
+    </message>
+    <message>
+        <source>Verification</source>
+        <translation>Verification</translation>
+    </message>
+    <message>
+        <source>Compatibility</source>
+        <translation>Compatibility</translation>
     </message>
 </context>
 <context>
@@ -6453,6 +6637,14 @@ No packages will be installed automatically.</source>
 
 No packages will be installed automatically.</translation>
     </message>
+    <message>
+        <source>GiB</source>
+        <translation>GiB</translation>
+    </message>
+    <message>
+        <source>MiB</source>
+        <translation>MiB</translation>
+    </message>
 </context>
 <context>
     <name>DeviceManagement</name>
@@ -7944,6 +8136,14 @@ No packages will be installed automatically.</translation>
         <source>Limited</source>
         <translation>Limited</translation>
     </message>
+    <message>
+        <source>%1 %2</source>
+        <translation>%1 %2</translation>
+    </message>
+    <message>
+        <source>%1%</source>
+        <translation>%1%</translation>
+    </message>
 </context>
 <context>
     <name>TelemetryChart</name>
@@ -7994,6 +8194,14 @@ No packages will be installed automatically.</translation>
     <message>
         <source>No sample</source>
         <translation>No sample</translation>
+    </message>
+    <message>
+        <source>%1 s ago</source>
+        <translation>%1 s ago</translation>
+    </message>
+    <message>
+        <source>Now</source>
+        <translation>Now</translation>
     </message>
 </context>
 <context>
@@ -8325,6 +8533,25 @@ No packages will be installed automatically.</translation>
     <message>
         <source>RO Store package handoff is not yet integrated; tools are never installed automatically.</source>
         <translation>RO Store package handoff is not yet integrated; tools are never installed automatically.</translation>
+    </message>
+</context>
+<context>
+    <name>HistoryRangeSelector</name>
+    <message>
+        <source>History time range</source>
+        <translation>History time range</translation>
+    </message>
+    <message>
+        <source>Last 30 seconds</source>
+        <translation>Last 30 seconds</translation>
+    </message>
+    <message>
+        <source>Last 5 minutes</source>
+        <translation>Last 5 minutes</translation>
+    </message>
+    <message>
+        <source>Last minute</source>
+        <translation>Last minute</translation>
     </message>
 </context>
 </TS>

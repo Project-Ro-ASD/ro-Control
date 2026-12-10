@@ -62,3 +62,20 @@ function secureBoot(code) {
     default: return qsTr("Unknown");
     }
 }
+
+function number(value, decimals) {
+    return Number.isFinite(value) ? value.toLocaleString(Qt.locale(), "f", decimals) : "—";
+}
+
+function percent(value, decimals) {
+    return Number.isFinite(value) ? qsTr("%1%").arg(number(value, decimals)) : "—";
+}
+
+function measurement(value, unit, decimals) {
+    if (!Number.isFinite(value))
+        return "—";
+    if (unit === "%")
+        return percent(value, decimals);
+    const formatted = number(value, decimals);
+    return unit ? qsTr("%1 %2").arg(formatted).arg(unit) : formatted;
+}
