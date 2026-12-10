@@ -1112,22 +1112,25 @@ esac
     QCOMPARE(QDBusPendingReply<bool>(auth).value(), true);
     const auto lastAuth = samples.size() - 1;
 
-    // Start the probe 500 ms before a normal 2 s fan tick.
+    // Start the probe ~700 ms before a normal 2 s fan tick (allowing for 5%
+    // coarse-timer jitter and D-Bus/Polkit startup latency) while keeping the
+    // 1 s probe delay within GpuMonitor::probeGpuDevices()'s 1.2 s timeout.
     fan.stop();
     fan.start();
-    QTest::qWait(1500);
+    QTest::qWait(1300);
+    QCOMPARE(fan.currentRpm(), 1200);
+    qputenv("RO_CONTROL_MOCK_FAN_RPM", "1400");
     writeFile(m_environment.filePath("authority-mode"),
               QStringLiteral("allow"));
     writeFile(delay, QStringLiteral("1"));
     const auto beforeProbe = readFile(probes);
     QDBusPendingCallWatcher probe(bus.asyncCall(selectCall(0), 5000));
     QSignalSpy finished(&probe, &QDBusPendingCallWatcher::finished);
-    QTRY_VERIFY_WITH_TIMEOUT(readFile(probes) != beforeProbe, 500);
+    QTRY_VERIFY_WITH_TIMEOUT(readFile(probes) != beforeProbe, 700);
     const auto firstProbe = samples.size();
-    qputenv("RO_CONTROL_MOCK_FAN_RPM", "1400");
-    QTRY_COMPARE_WITH_TIMEOUT(fan.currentRpm(), 1400, 800);
+    QTRY_COMPARE_WITH_TIMEOUT(fan.currentRpm(), 1400, 1100);
     QVERIFY(finished.isEmpty());
-    QTRY_COMPARE_WITH_TIMEOUT(finished.size(), 1, 900);
+    QTRY_COMPARE_WITH_TIMEOUT(finished.size(), 1, 1500);
     QCOMPARE(QDBusPendingReply<bool>(probe).value(), true);
 
     const auto maxGap = [&](qsizetype first, qsizetype last) {
