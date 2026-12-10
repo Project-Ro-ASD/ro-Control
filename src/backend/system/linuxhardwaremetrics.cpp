@@ -33,7 +33,8 @@ QVariantMap readCpuHardwareMetrics() {
   QSet<qint64> packages;
   double frequencySum = 0;
   int frequencyCount = 0;
-  bool completeTopology = true;
+  bool completePackages = true;
+  bool completeCores = true;
   for (const auto &name : cpuRoot.entryList({"cpu*"}, QDir::Dirs)) {
     const auto match = cpuName.match(name);
     if (!match.hasMatch())
@@ -44,20 +45,28 @@ QVariantMap readCpuHardwareMetrics() {
     QVariantMap cpu{{"id", match.captured(1).toInt()}};
     const auto package = number(base + "/topology/physical_package_id");
     const auto core = number(base + "/topology/core_id");
-    if (package && core) {
+    if (package) {
       cpu.insert("packageId", *package);
-      cpu.insert("coreId", *core);
       packages.insert(*package);
-      const auto die = number(base + "/topology/die_id");
-      if (die)
-        cpu.insert("dieId", *die);
+    } else {
+      completePackages = false;
+    }
+    const auto die = number(base + "/topology/die_id");
+    if (die)
+      cpu.insert("dieId", *die);
+    if (core)
+      cpu.insert("coreId", *core);
+    if (package && core) {
       cores.insert(QStringLiteral("%1:%2:%3")
                        .arg(*package)
                        .arg(die.value_or(-1))
                        .arg(*core));
     } else {
-      completeTopology = false;
+      completeCores = false;
     }
+    if (const auto capacity = number(base + "/cpu_capacity");
+        capacity && *capacity > 0)
+      cpu.insert("schedulerCapacity", *capacity);
     const QString freq = base + "/cpufreq/";
     insertPositive(cpu, "frequencyMHz", freq + "scaling_cur_freq", 0.001);
     if (!cpu.contains("frequencyMHz"))
@@ -76,10 +85,10 @@ QVariantMap readCpuHardwareMetrics() {
   if (!cpus.isEmpty()) {
     result.insert("processors", cpus);
     result.insert("threadCount", cpus.size());
-    if (completeTopology) {
+    if (completeCores)
       result.insert("coreCount", cores.size());
+    if (completePackages)
       result.insert("packageCount", packages.size());
-    }
     if (frequencyCount)
       result.insert("frequencyMHz", frequencySum / frequencyCount);
   }
@@ -194,9 +203,8 @@ QVariantMap readBatteryMetrics() {
         const auto remaining =
             [charging](const QVariant &now, const QVariant &full,
                        double rate) -> std::optional<double> {
-          if (rate <= 0 || !now.isValid() ||
-              (charging &&
-               (!full.isValid() || full.toDouble() < now.toDouble())))
+          if (rate <= 0 || !now.isValid() || !full.isValid() ||
+              full.toDouble() < now.toDouble())
             return std::nullopt;
           return 3600 *
                  (charging ? full.toDouble() - now.toDouble()

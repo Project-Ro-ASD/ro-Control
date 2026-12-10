@@ -430,13 +430,18 @@ TestCase {
         const measurements = details.parent.children.filter(item => item.objectName === "gpuMeasurementRow");
         verify(measurements.some(row => row.label === "Shared system memory"));
         verify(measurements.some(row => row.value.includes("RPM")));
-        verify(measurements.some(row => row.value.includes("Unsupported")));
+        verify(measurements.some(row => row.value.includes("Unknown")));
         details.checked = true;
         verify(details.parent.children.some(item => item.objectName === "gpuTechnicalRow" && item.value === "amd.amdgpu"));
         compare(page.metric({valid: true}, 0, "%"), "0%");
         compare(page.metric({valid: false, status: "stale"}, 42, "%"), "Stale");
         compare(page.metric({valid: false, status: "suspended"}, 0, "°C"), "Suspended");
         compare(page.metric({valid: true}, undefined, "%"), "Unsupported");
+        compare(page.gpuMetric({meta: {valid: true}, metricEvidence: {powerDrawW: {measurementState: "invalid"}}},
+                               undefined, "W", "powerDrawW"), "Invalid measurement");
+        compare(page.gpuMetric({meta: {valid: false, status: "unavailable"},
+                                metricEvidence: {fanRpm: {measurementState: "unsupported"}}},
+                               undefined, "RPM", "fanRpm"), "Not supported");
         compare(page.gpuClassLabel("integrated"), "Integrated");
         compare(page.gpuClassLabel("discrete"), "Discrete");
         compare(page.gpuClassLabel("virtual"), "Virtual");

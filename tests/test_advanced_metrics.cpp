@@ -48,6 +48,83 @@ class TestAdvancedMetrics : public QObject {
   Q_OBJECT
 
 private slots:
+  void platformEvidenceDistinguishesNestedEnvironments() {
+    Fixture fixture;
+    fixture.use("RO_CONTROL_COMMAND_SYSTEMD_DETECT_VIRT", "detect-virt");
+    const auto path = fixture.root.filePath("detect-virt");
+    const auto configure = [&](const QByteArray &script) {
+      return fixture.write("detect-virt", "#!/bin/sh\n" + script) &&
+             QFile::setPermissions(path, QFileDevice::ReadOwner |
+                                             QFileDevice::WriteOwner |
+                                             QFileDevice::ExeOwner);
+    };
+    QVERIFY(configure("case \"$1\" in\n"
+                      "--container) echo podman;;\n"
+                      "--vm) echo qemu;;\n"
+                      "esac\n"));
+    auto platform = RoControl::HardwareProbe::queryPlatformInfo(true);
+    QCOMPARE(platform.executionEnvironment, QStringLiteral("container"));
+    QCOMPARE(platform.containerType, QStringLiteral("podman"));
+    QCOMPARE(platform.virtualMachineType, QStringLiteral("qemu"));
+    QVERIFY(configure("test \"$1\" = --vm && echo kvm\n"));
+    platform = RoControl::HardwareProbe::queryPlatformInfo(true);
+    QCOMPARE(platform.executionEnvironment, QStringLiteral("virtual_machine"));
+    QCOMPARE(platform.virtualMachineType, QStringLiteral("kvm"));
+    QVERIFY(configure("echo none\nexit 1\n"));
+    platform = RoControl::HardwareProbe::queryPlatformInfo(true);
+    QCOMPARE(platform.executionEnvironment, QStringLiteral("unknown"));
+    QVERIFY(platform.containerType.isEmpty());
+    QVERIFY(platform.virtualMachineType.isEmpty());
+    RoControl::HardwareProbe::invalidateAllCaches();
+  }
+
+  void pciInventoryWithoutDrmOrPciutils() {
+    Fixture fixture;
+    fixture.use("RO_CONTROL_COMMAND_LSPCI", "no-pciutils");
+    fixture.use("RO_CONTROL_DRM_ROOT", "no-drm");
+    fixture.use("RO_CONTROL_PCI_SYSFS_ROOT", "pci");
+    QVERIFY(fixture.write("pci/0001:65:00.0/class", "0x030200"));
+    QVERIFY(fixture.write("pci/0001:65:00.0/vendor", "0x1002"));
+    QVERIFY(fixture.write("pci/0001:65:00.0/device", "0x1234"));
+    QVERIFY(fixture.write("pci/0000:00:01.0/class", "0x020000"));
+    const auto devices = RoControl::HardwareProbe::queryAllGpuIdentities(true);
+    QCOMPARE(devices.size(), 1);
+    QCOMPARE(devices.first().hardwareId, QStringLiteral("pci:0001:65:00.0"));
+    QCOMPARE(devices.first().vendor, QStringLiteral("AMD"));
+    QCOMPARE(devices.first().gpuClass, QStringLiteral("unknown"));
+    QVERIFY(devices.first().drmCard.isEmpty());
+    QVERIFY(devices.first().driver.isEmpty());
+    QVERIFY(
+        QDir(fixture.root.filePath("pci/0001:65:00.0")).removeRecursively());
+    QVERIFY(RoControl::HardwareProbe::queryAllGpuIdentities().isEmpty());
+  }
+
+  void cpuTopologyCountsKnownPackagesWithIncompleteCores() {
+    Fixture fixture;
+    fixture.use("RO_CONTROL_CPU_SYSFS_ROOT", "cpu");
+    fixture.use("RO_CONTROL_POWERCAP_ROOT", "no-powercap");
+    QVERIFY(fixture.write("cpu/cpu0/topology/physical_package_id", "0"));
+    QVERIFY(fixture.write("cpu/cpu0/topology/core_id", "0"));
+    QVERIFY(fixture.write("cpu/cpu1/topology/physical_package_id", "1"));
+    QVERIFY(fixture.write("cpu/cpu1/topology/core_id", "-1"));
+    QVERIFY(fixture.write("cpu/cpu1/cpu_capacity", "512"));
+    QVERIFY(fixture.write("cpu/cpu2/online", "0"));
+    auto hardware = RoControl::HardwareProbe::readCpuHardwareMetrics();
+    QCOMPARE(hardware.value("threadCount").toInt(), 2);
+    QCOMPARE(hardware.value("packageCount").toInt(), 2);
+    QVERIFY(!hardware.contains("coreCount"));
+    QCOMPARE(hardware.value("processors")
+                 .toList()
+                 .at(1)
+                 .toMap()
+                 .value("schedulerCapacity")
+                 .toLongLong(),
+             512);
+    QVERIFY(fixture.write("cpu/cpu1/topology/core_id", "0"));
+    hardware = RoControl::HardwareProbe::readCpuHardwareMetrics();
+    QCOMPARE(hardware.value("coreCount").toInt(), 2);
+  }
+
   void freshnessStates() {
     using RoControl::sampleMetadata;
     const auto now = QDateTime::currentMSecsSinceEpoch();
@@ -215,6 +292,13 @@ private slots:
     QVERIFY(!batteries.last().toMap().contains("healthPercent"));
     QVERIFY(!batteries.last().toMap().contains("estimatedRemainingSeconds"));
     QVERIFY(!batteries.last().toMap().contains("cycleCount"));
+    QVERIFY(fixture.write("supply/BAT0/energy_now", "50000000"));
+    snapshot = RoControl::HardwareProbe::readBatteryMetrics();
+    QVERIFY(!snapshot.value("batteries")
+                 .toList()
+                 .first()
+                 .toMap()
+                 .contains("estimatedRemainingSeconds"));
   }
 
   void diskDeltasAndLayering() {
@@ -322,7 +406,7 @@ esac
     };
     const QByteArray smi = R"(#!/bin/sh
 if test -f "$0.down"; then exit 1; fi
-printf '%s\n' '0, GeForce, GPU-12345678-0000-0000-0000-000000000001, 0000:01:00.0, 51, 13, 256, 4096, 20, 18, 60, 550, 700, 3, 4, 8, 16, N/A'
+printf '%s\n' '0, GeForce, GPU-12345678-0000-0000-0000-000000000001, 0000:01:00.0, 51, 13, 256, 4096, [Not Supported], 18, N/A, 550, 700, 3, 4, 8, 16, N/A'
 )";
     const QByteArray lspci = R"(#!/bin/sh
 printf x >> "$0.calls"
@@ -392,6 +476,7 @@ printf '%s\n' '02:00.0 "VGA compatible controller" "AMD" "Raphael [Radeon Graphi
     const auto amd = gpu.monitoringMetrics(amdId);
     QCOMPARE(amd.value("providerId").toString(), "amd.amdgpu");
     QCOMPARE(amd.value("kernelModule").toString(), "amdgpu");
+    QCOMPARE(amd.value("drmCard").toString(), "card5");
     QCOMPARE(amd.value("temperatureC").toDouble(), 48.5);
     QCOMPARE(amd.value("hotspotTemperatureC").toDouble(), 62.0);
     QCOMPARE(amd.value("memoryTemperatureC").toDouble(), 51.0);
@@ -427,6 +512,44 @@ printf '%s\n' '02:00.0 "VGA compatible controller" "AMD" "Raphael [Radeon Graphi
     QVERIFY(generic.value("pciAddress").toString().isEmpty());
 
     const auto desc = RoControl::ProviderRegistry::describeGpuSample(amd);
+    const auto metricEvidence = [](const QVariantMap &sample,
+                                   const QString &id) {
+      const auto provider =
+          RoControl::ProviderRegistry::describeGpuSample(sample);
+      for (const auto &cap : provider.capabilities)
+        if (cap.id == id)
+          return cap.evidence;
+      return QVariantMap{};
+    };
+    const auto utilization = metricEvidence(amd, "gpu.utilization");
+    const auto nvidia = gpu.monitoringMetrics(nvidiaId);
+    QCOMPARE(metricEvidence(nvidia, "gpu.fan_percent")
+                 .value("supportState")
+                 .toString(),
+             "unsupported");
+    QCOMPARE(metricEvidence(nvidia, "gpu.power_limit")
+                 .value("measurementState")
+                 .toString(),
+             "unavailable");
+    QCOMPARE(nvidia.value("drmCard").toString(), "card3");
+    QCOMPARE(utilization.value("measurementState").toString(), "valid");
+    QCOMPARE(utilization.value("hardwareId").toString(), amdId);
+    QVERIFY(
+        utilization.value("source").toString().endsWith("/gpu_busy_percent"));
+    QVERIFY(utilization.value("capturedAtUtcMs").toLongLong() > 0);
+    QCOMPARE(metricEvidence(intel, "gpu.utilization")
+                 .value("measurementState")
+                 .toString(),
+             "unknown");
+    auto staleAmd = amd;
+    auto staleMeta = staleAmd.value("meta").toMap();
+    staleMeta.insert("valid", false);
+    staleMeta.insert("status", "stale");
+    staleAmd.insert("meta", staleMeta);
+    QCOMPARE(metricEvidence(staleAmd, "gpu.utilization")
+                 .value("measurementState")
+                 .toString(),
+             "stale");
     QVERIFY(desc.measurementValid);
     QVERIFY(desc.supportsCapability("gpu.memory_capacity"));
     QVERIFY(desc.supportsCapability("gpu.utilization"));
@@ -463,6 +586,10 @@ printf '%s\n' '02:00.0 "VGA compatible controller" "AMD" "Raphael [Radeon Graphi
              "degraded");
     const auto nextAmd = gpu.monitoringMetrics(amdId);
     QVERIFY(!nextAmd.contains("utilizationPercent"));
+    QCOMPARE(metricEvidence(nextAmd, "gpu.utilization")
+                 .value("measurementState")
+                 .toString(),
+             "invalid");
     QCOMPARE(nextAmd.value("temperatureC").toDouble(), 48.5);
     QVERIFY(!gpu.monitoringMetrics("pci:0000:04:00.0")
                  .contains("graphicsActivePercent"));

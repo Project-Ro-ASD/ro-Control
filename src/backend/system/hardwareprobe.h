@@ -120,6 +120,9 @@ struct SystemPlatformInfo {
   QString distroVersion;
   QString kernelRelease;
   QString architecture;
+  QString executionEnvironment = QStringLiteral("unknown");
+  QString containerType;
+  QString virtualMachineType;
   bool isRoKernel = false;
 
   QJsonObject toJson() const;

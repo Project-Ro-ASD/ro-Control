@@ -2608,6 +2608,11 @@ Third-party akmod modules require MOK signing.</translation>
 <context>
     <name>MonitorPage</name>
     <message>
+        <location filename="../src/qml/pages/MonitorPage.qml" line="605" />
+        <source>DRM card</source>
+        <translation>DRM card</translation>
+    </message>
+    <message>
         <location filename="../src/qml/pages/MonitorPage.qml" line="102" />
         <source>VM sensor unavailable</source>
         <translation>VM sensor unavailable</translation>
@@ -2989,8 +2994,8 @@ GPU control target: %3</translation>
         <translation>Status: %1</translation>
     </message>
     <message>
-        <source>Telemetry unsupported</source>
-        <translation>Telemetry unsupported</translation>
+        <source>Invalid measurement</source>
+        <translation>Invalid measurement</translation>
     </message>
     <message>
         <source>Limited</source>
@@ -4046,9 +4051,14 @@ Choose Accept to continue with the closed-source installation, or Reject to canc
 <context>
     <name>SystemPage</name>
     <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="71" />
-        <source>Bare Metal</source>
-        <translation>Bare Metal</translation>
+        <location filename="../src/qml/pages/SystemPage.qml" line="254" />
+        <source>Execution environment unknown</source>
+        <translation>Execution environment unknown</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/SystemPage.qml" line="252" />
+        <source>Container (%1)</source>
+        <translation>Container (%1)</translation>
     </message>
     <message>
         <source>Version</source>

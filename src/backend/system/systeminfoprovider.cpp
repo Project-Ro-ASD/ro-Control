@@ -75,30 +75,6 @@ QString simplifiedDesktopName(const QString &desktop) {
   return trimmed;
 }
 
-QString valueFromOsRelease(const QString &key) {
-  QFile file(QStringLiteral("/etc/os-release"));
-  if (!file.open(QIODevice::ReadOnly | QIODevice::Text)) {
-    return {};
-  }
-
-  QTextStream stream(&file);
-  while (!stream.atEnd()) {
-    const QString line = stream.readLine().trimmed();
-    if (!line.startsWith(key + QLatin1Char('='))) {
-      continue;
-    }
-
-    QString value = line.mid(key.size() + 1).trimmed();
-    if (value.startsWith(QLatin1Char('"')) &&
-        value.endsWith(QLatin1Char('"')) && value.size() >= 2) {
-      value = value.mid(1, value.size() - 2);
-    }
-    return value;
-  }
-
-  return {};
-}
-
 [[maybe_unused]] QString valueFromFile(const QString &path) {
   QFile file(path);
   if (!file.open(QIODevice::ReadOnly | QIODevice::Text)) {
@@ -236,6 +212,11 @@ void SystemInfoProvider::initializeStaticInfo() {
   m_osName = detectOsName();
   m_desktopEnvironment = detectDesktopEnvironment();
   m_kernelVersion = detectKernelVersion();
+  const auto platform = RoControl::HardwareProbe::queryPlatformInfo();
+  m_executionEnvironment = {
+      {QStringLiteral("kind"), platform.executionEnvironment},
+      {QStringLiteral("containerType"), platform.containerType},
+      {QStringLiteral("virtualMachineType"), platform.virtualMachineType}};
   m_cpuModel = detectCpuModel();
   m_motherboardModel = detectMotherboardModel();
   m_biosVersion = detectBiosVersion();
@@ -691,21 +672,10 @@ QString SystemInfoProvider::detectGraphicsApiSummary() const {
 }
 
 QString SystemInfoProvider::detectVirtualizationType() const {
-#if defined(Q_OS_LINUX)
-  CommandRunner runner;
-  const auto virtResult = runner.run(QStringLiteral("systemd-detect-virt"));
-  if (virtResult.success()) {
-    const QString output = virtResult.stdout.trimmed();
-    if (!output.isEmpty() && output != QStringLiteral("none")) {
-      return virtualizationLabel(output);
-    }
-  }
-
-  return virtualizationLabel(
-      valueFromOsRelease(QStringLiteral("VIRTUALIZATION")));
-#else
-  return {};
-#endif
+  const auto platform = RoControl::HardwareProbe::queryPlatformInfo();
+  return platform.executionEnvironment == QStringLiteral("virtual_machine")
+             ? virtualizationLabel(platform.virtualMachineType)
+             : QString();
 }
 
 QString SystemInfoProvider::detectDeviceType() const {

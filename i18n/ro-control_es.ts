@@ -2574,6 +2574,10 @@ Los módulos akmod de terceros requieren firma MOK.</translation>
 <context>
     <name>MonitorPage</name>
     <message>
+        <source>DRM card</source>
+        <translation>Tarjeta DRM</translation>
+    </message>
+    <message>
         <location filename="../src/qml/pages/MonitorPage.qml" line="+105"/>
         <location line="+4"/>
         <location line="+4"/>
@@ -2955,8 +2959,8 @@ Objetivo de control de GPU: %3</translation>
         <translation>Estado: %1</translation>
     </message>
     <message>
-        <source>Telemetry unsupported</source>
-        <translation>Telemetría no compatible</translation>
+        <source>Invalid measurement</source>
+        <translation>Medición no válida</translation>
     </message>
     <message>
         <source>Limited</source>
@@ -4749,8 +4753,12 @@ Elija Aceptar para continuar con la instalación de código cerrado o Rechazar p
     <name>SystemPage</name>
     <message>
         <location filename="../src/qml/pages/SystemPage.qml" line="+73"/>
-        <source>Bare Metal</source>
-        <translation>Hardware físico</translation>
+        <source>Execution environment unknown</source>
+        <translation>Entorno de ejecución desconocido</translation>
+    </message>
+    <message>
+        <source>Container (%1)</source>
+        <translation>Contenedor (%1)</translation>
     </message>
     <message>
         <source>Version</source>

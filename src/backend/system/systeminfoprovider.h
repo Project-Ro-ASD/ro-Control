@@ -17,6 +17,8 @@ class SystemInfoProvider : public QObject {
   Q_PROPERTY(QString kernelVersion READ kernelVersion NOTIFY infoChanged)
   Q_PROPERTY(QString cpuModel READ cpuModel NOTIFY infoChanged)
   Q_PROPERTY(QString deviceType READ deviceType NOTIFY infoChanged)
+  Q_PROPERTY(QVariantMap executionEnvironment READ executionEnvironment NOTIFY
+                 infoChanged)
   Q_PROPERTY(bool virtualMachine READ virtualMachine NOTIFY infoChanged)
   Q_PROPERTY(
       QString virtualizationType READ virtualizationType NOTIFY infoChanged)
@@ -54,6 +56,7 @@ public:
   QString cudaVersion() const { return m_cudaVersion; }
   QString graphicsApiSummary() const { return m_graphicsApiSummary; }
   QString deviceType() const { return m_deviceType; }
+  QVariantMap executionEnvironment() const { return m_executionEnvironment; }
   bool virtualMachine() const { return !m_virtualizationType.isEmpty(); }
   QString virtualizationType() const { return m_virtualizationType; }
   bool onBattery() const { return m_onBattery; }
@@ -120,6 +123,7 @@ private:
   QString m_cudaVersion;
   QString m_graphicsApiSummary;
   QString m_deviceType;
+  QVariantMap m_executionEnvironment;
   QString m_virtualizationType;
   bool m_onBattery = false;
   bool m_staticHardwareLoaded = false;

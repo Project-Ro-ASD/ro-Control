@@ -195,6 +195,16 @@ Item {
         return Status.measurement(value, unit, value % 1 ? 1 : 0);
     }
 
+    function gpuMetric(gpu, reading, unit, key) {
+        const meta = gpu.meta;
+        if (Number.isFinite(reading) || !meta || ["missing", "stale", "suspended", "loading", "disconnected"].includes(meta.status))
+            return page.metric(meta, reading, unit);
+        const state = gpu.metricEvidence?.[key]?.measurementState;
+        if (state === "invalid")
+            return qsTr("Invalid measurement");
+        return Status.label(state === "unauthorized" ? "access_denied" : state || "unknown");
+    }
+
     function gpuClassLabel(gpuClass) {
         if (gpuClass === "integrated")
             return qsTr("Integrated");
@@ -491,6 +501,7 @@ Item {
 
             Rectangle {
                 visible: page.currentView === "gpu" && page.nvidiaGpuDetected && !page.gpuTelemetryAvailable
+                    && page.monitoredGpu.providerId === "nvidia.smi"
                 Layout.fillWidth: true
                 implicitHeight: unavailableGpuLabel.implicitHeight + 24
                 radius: Style.RoTokens.radiusSm
@@ -557,28 +568,26 @@ Item {
                     : gpu.memoryKind === "driver-reported" ? qsTr("Driver-reported memory")
                     : qsTr("Memory type unavailable")
 
-                function value(reading, unit) {
-                    return gpu.inventoryOnly && !["stale", "suspended"].includes(gpu.meta?.status)
-                        ? qsTr("Unsupported") : page.metric(gpu.meta, reading, unit);
+                function value(reading, unit, key) {
+                    return page.gpuMetric(gpu, reading, unit, key);
                 }
 
                 Repeater {
                     model: !gpuPanel.visible || !page.isMonitoringActive ? [] : [
                         {label: qsTr("Telemetry status"), value: gpuPanel.gpu.meta?.status === "suspended"
                             ? qsTr("Suspended (power saving)") : gpuPanel.gpu.meta?.status === "stale" ? qsTr("Stale")
-                            : gpuPanel.gpu.inventoryOnly ? qsTr("Telemetry unsupported")
                             : gpuPanel.gpu.providerStatus === "degraded" ? qsTr("Limited")
                             : gpuPanel.gpu.meta?.valid ? qsTr("Available") : Status.label(gpuPanel.gpu.meta?.status ?? "missing")},
                         {label: gpuPanel.gpu.providerId === "intel.xe" ? qsTr("GT0 active") : qsTr("Utilization"),
                             value: gpuPanel.value(gpuPanel.gpu.providerId === "intel.xe"
-                                ? gpuPanel.gpu.graphicsActivePercent : gpuPanel.gpu.utilizationPercent, "%")},
-                        {label: qsTr("Temperature"), value: gpuPanel.value(gpuPanel.gpu.temperatureC, "°C")},
+                                ? gpuPanel.gpu.graphicsActivePercent : gpuPanel.gpu.utilizationPercent, "%", "utilizationPercent")},
+                        {label: qsTr("Temperature"), value: gpuPanel.value(gpuPanel.gpu.temperatureC, "°C", "temperatureC")},
                         {label: gpuPanel.memoryKind, value: ["Used", "Total"].map(field =>
                             gpuPanel.value(gpuPanel.gpu["memory" + field + "MiB"] ?? gpuPanel.gpu["vram" + field + "MiB"]
-                                ?? gpuPanel.gpu["driverVram" + field + "MiB"], "MiB")).join(" / ")},
-                        {label: qsTr("Power"), value: gpuPanel.value(gpuPanel.gpu.powerDrawW, "W")},
-                        {label: qsTr("Fan"), value: [gpuPanel.value(gpuPanel.gpu.fanSpeedPercent, "%"),
-                            gpuPanel.value(gpuPanel.gpu.fanRpm, "RPM")].join(" / ")}
+                                ?? gpuPanel.gpu["driverVram" + field + "MiB"], "MiB", "memory" + field + "MiB")).join(" / ")},
+                        {label: qsTr("Power"), value: gpuPanel.value(gpuPanel.gpu.powerDrawW, "W", "powerDrawW")},
+                        {label: qsTr("Fan"), value: [gpuPanel.value(gpuPanel.gpu.fanSpeedPercent, "%", "fanSpeedPercent"),
+                            gpuPanel.value(gpuPanel.gpu.fanRpm, "RPM", "fanRpm")].join(" / ")}
                     ]
                     Components.InfoRow {
                         required property var modelData
@@ -602,6 +611,7 @@ Item {
                     model: !gpuPanel.visible || !gpuDetails.checked || !page.isMonitoringActive ? [] : [
                         {label: qsTr("Device identifier"), value: [gpuPanel.gpu.pciAddress,
                             gpuPanel.gpu.hardwareId || page.effectiveGpuId].filter(Boolean).join(" · ") || qsTr("Unavailable")},
+                        ...(gpuPanel.gpu.drmCard ? [{label: qsTr("DRM card"), value: gpuPanel.gpu.drmCard}] : []),
                         {label: qsTr("Vendor"), value: gpuPanel.gpu.vendor || qsTr("Unavailable")},
                         {label: qsTr("Class"), value: page.gpuClassLabel(gpuPanel.gpu.gpuClass)},
                         {label: qsTr("Provider"), value: gpuPanel.gpu.providerId || qsTr("Unavailable")},

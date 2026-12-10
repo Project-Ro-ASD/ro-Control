@@ -2574,6 +2574,10 @@ Akmod-Module von Drittanbietern erfordern eine MOK-Signierung.</translation>
 <context>
     <name>MonitorPage</name>
     <message>
+        <source>DRM card</source>
+        <translation>DRM-Karte</translation>
+    </message>
+    <message>
         <location filename="../src/qml/pages/MonitorPage.qml" line="+105"/>
         <location line="+4"/>
         <location line="+4"/>
@@ -2955,8 +2959,8 @@ GPU-Steuerungsziel: %3</translation>
         <translation>Status: %1</translation>
     </message>
     <message>
-        <source>Telemetry unsupported</source>
-        <translation>Telemetrie nicht unterstützt</translation>
+        <source>Invalid measurement</source>
+        <translation>Ungültiger Messwert</translation>
     </message>
     <message>
         <source>Limited</source>
@@ -4749,8 +4753,12 @@ Wählen Sie Akzeptieren, um mit der Closed-Source-Installation fortzufahren, ode
     <name>SystemPage</name>
     <message>
         <location filename="../src/qml/pages/SystemPage.qml" line="+73"/>
-        <source>Bare Metal</source>
-        <translation>Physische Hardware</translation>
+        <source>Execution environment unknown</source>
+        <translation>Ausführungsumgebung unbekannt</translation>
+    </message>
+    <message>
+        <source>Container (%1)</source>
+        <translation>Container (%1)</translation>
     </message>
     <message>
         <source>Version</source>

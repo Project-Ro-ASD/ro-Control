@@ -268,6 +268,25 @@ printf '%s\n' '{"smart_status":{"passed":true},"temperature":{"current":32}}'
     QVERIFY(!manager.power().contains(QStringLiteral("message")));
   }
 
+  void batteryInventoryDistinguishesEmptyAndMissingSource() {
+    const QTemporaryDir fixture;
+    QVERIFY(fixture.isValid());
+    const auto root = fixture.filePath(QStringLiteral("power"));
+    const CommandOverride batteryRoot("RO_CONTROL_POWER_SUPPLY_ROOT", root);
+    DeviceManagement manager;
+    const auto busy = [&] { return manager.power().value("busy").toBool(); };
+    manager.refreshPower();
+    QTRY_VERIFY_WITH_TIMEOUT(!busy(), 12000);
+    QVERIFY(!manager.power().value("batteryInventoryAvailable").toBool());
+    QVERIFY(manager.power().value("batteries").toList().isEmpty());
+
+    QVERIFY(QDir().mkpath(root));
+    manager.refreshPower();
+    QTRY_VERIFY_WITH_TIMEOUT(!busy(), 12000);
+    QVERIFY(manager.power().value("batteryInventoryAvailable").toBool());
+    QVERIFY(manager.power().value("batteries").toList().isEmpty());
+  }
+
   void powerProfilesVerifyWritesOnIsolatedBus() {
     if (qEnvironmentVariableIsEmpty("RO_CONTROL_TEST_POWER_WRITES") ||
         qEnvironmentVariableIsEmpty("DBUS_SYSTEM_BUS_ADDRESS") ||

@@ -2574,6 +2574,10 @@ Third-party akmod modules require MOK signing.</source>
 <context>
     <name>MonitorPage</name>
     <message>
+        <source>DRM card</source>
+        <translation>DRM kartı</translation>
+    </message>
+    <message>
         <location filename="../src/qml/pages/MonitorPage.qml" line="+105"/>
         <location line="+4"/>
         <location line="+4"/>
@@ -2955,8 +2959,8 @@ GPU kontrol hedefi: %3</translation>
         <translation>Durum: %1</translation>
     </message>
     <message>
-        <source>Telemetry unsupported</source>
-        <translation>Telemetri desteklenmiyor</translation>
+        <source>Invalid measurement</source>
+        <translation>Geçersiz ölçüm</translation>
     </message>
     <message>
         <source>Limited</source>
@@ -4749,8 +4753,12 @@ Kapalı kaynak kuruluma devam etmek için Kabul Et&apos;i, iptal etmek için Red
     <name>SystemPage</name>
     <message>
         <location filename="../src/qml/pages/SystemPage.qml" line="+73"/>
-        <source>Bare Metal</source>
-        <translation>Fiziksel Donanım</translation>
+        <source>Execution environment unknown</source>
+        <translation>Çalışma ortamı bilinmiyor</translation>
+    </message>
+    <message>
+        <source>Container (%1)</source>
+        <translation>Konteyner (%1)</translation>
     </message>
     <message>
         <source>Version</source>

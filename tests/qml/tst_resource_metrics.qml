@@ -86,6 +86,17 @@ TestCase {
         compare(batteryReadings(cards[1]).find(row => row.label === "Cycles").value, "Unavailable");
     }
 
+    function test_platformRequiresEnvironmentEvidence() {
+        const page = createTemporaryObject(system, testCase.parent, {section: "hardware"});
+        compare(page.platformSecuritySummary(), "Execution environment unknown");
+        page.systemInfo = {updates: {}, upgradePreview: {},
+                           executionEnvironment: {kind: "container", containerType: "podman", virtualMachineType: "qemu"}};
+        compare(page.platformSecuritySummary(), "Container (podman)");
+        page.systemInfo = {updates: {}, upgradePreview: {},
+                           executionEnvironment: {kind: "virtual_machine"}, virtualizationType: "QEMU"};
+        compare(page.platformSecuritySummary(), "QEMU");
+    }
+
     function test_ecosystemCountsOnlyConfiguredAndEnabledChannels() {
         const page = createTemporaryObject(system, testCase.parent, {section: "ecosystem"});
         const summary = findChild(page, "ecosystemStoreRepoSummary");

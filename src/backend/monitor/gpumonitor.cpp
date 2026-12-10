@@ -231,14 +231,36 @@ QString pciAddress(const QString &busId) {
 
 void insertDrmMetric(QVariantMap &metrics, const QString &path,
                      const QString &key, double scale = 1.0, qint64 minimum = 0,
-                     qint64 maximum = std::numeric_limits<int>::max()) {
-  qint64 value = 0;
-  if (!metrics.contains(key) && readIntegerFile(path, &value) &&
-      value >= minimum && value <= maximum)
-    metrics.insert(key, value * scale);
+                     qint64 maximum = std::numeric_limits<int>::max(),
+                     QVariantMap *evidence = nullptr) {
+  if (metrics.contains(key))
+    return;
+  QFile file(path);
+  QString state;
+  if (file.open(QIODevice::ReadOnly)) {
+    bool ok = false;
+    const auto value = file.readAll().trimmed().toLongLong(&ok);
+    if (file.error() != QFileDevice::NoError)
+      state = QStringLiteral("unavailable");
+    else if (!ok || value < minimum || value > maximum)
+      state = QStringLiteral("invalid");
+    else {
+      state = QStringLiteral("valid");
+      metrics.insert(key, value * scale);
+    }
+  } else if (file.error() == QFileDevice::PermissionsError) {
+    state = QStringLiteral("unauthorized");
+  } else if (QFileInfo(path).exists()) {
+    state = QStringLiteral("unavailable");
+  }
+  if (evidence && !state.isEmpty() &&
+      (!evidence->contains(key) || state == "valid"))
+    evidence->insert(
+        key, QVariantMap{{"source", path}, {"measurementState", state}});
 }
 
-void readDrmSensors(const QString &devicePath, QVariantMap &metrics) {
+void readDrmSensors(const QString &devicePath, QVariantMap &metrics,
+                    QVariantMap &evidence) {
   QVariantList temperatures;
   for (const auto &hwmon : deviceHwmons(devicePath)) {
     const auto base = hwmon.absoluteFilePath();
@@ -257,8 +279,11 @@ void readDrmSensors(const QString &devicePath, QVariantMap &metrics) {
                       {"label", label},
                       {"temperatureC", temperature}});
       const auto set = [&](const QString &key) {
-        if (!metrics.contains(key))
+        if (!metrics.contains(key)) {
           metrics.insert(key, temperature);
+          evidence.insert(key,
+                          QVariantMap{{"source", input.absoluteFilePath()}});
+        }
       };
       if (semantic == "junction" || semantic == "hotspot")
         set("hotspotTemperatureC");
@@ -270,14 +295,15 @@ void readDrmSensors(const QString &devicePath, QVariantMap &metrics) {
 
     constexpr auto unlimited = std::numeric_limits<qint64>::max();
     insertDrmMetric(metrics, base + "/freq1_input", "graphicsClockMHz", 1e-6, 0,
-                    unlimited);
+                    unlimited, &evidence);
     insertDrmMetric(metrics, base + "/freq2_input", "memoryClockMHz", 1e-6, 0,
-                    unlimited);
+                    unlimited, &evidence);
     insertDrmMetric(metrics, base + "/power1_average", "powerDrawW", 1e-6, 0,
-                    unlimited);
+                    unlimited, &evidence);
     insertDrmMetric(metrics, base + "/power1_input", "powerDrawW", 1e-6, 0,
-                    unlimited);
-    insertDrmMetric(metrics, base + "/fan1_input", "fanRpm");
+                    unlimited, &evidence);
+    insertDrmMetric(metrics, base + "/fan1_input", "fanRpm", 1, 0,
+                    std::numeric_limits<int>::max(), &evidence);
   }
 
   if (!temperatures.isEmpty()) {
@@ -289,14 +315,21 @@ void readDrmSensors(const QString &devicePath, QVariantMap &metrics) {
   }
 }
 
-void readDrmMemory(const QString &base, QVariantMap &metrics) {
-  qint64 total = 0;
-  qint64 used = 0;
-  if (readIntegerFile(base + "_total", &total) && total > 0) {
-    constexpr double bytesPerMiB = 1024.0 * 1024;
-    metrics.insert("memoryTotalMiB", total / bytesPerMiB);
-    if (readIntegerFile(base + "_used", &used) && used >= 0 && used <= total)
-      metrics.insert("memoryUsedMiB", used / bytesPerMiB);
+void readDrmMemory(const QString &base, QVariantMap &metrics,
+                   QVariantMap &evidence) {
+  constexpr auto unlimited = std::numeric_limits<qint64>::max();
+  constexpr double miBPerByte = 1.0 / (1024.0 * 1024);
+  insertDrmMetric(metrics, base + "_total", "memoryTotalMiB", miBPerByte, 1,
+                  unlimited, &evidence);
+  insertDrmMetric(metrics, base + "_used", "memoryUsedMiB", miBPerByte, 0,
+                  unlimited, &evidence);
+  if (metrics.contains("memoryTotalMiB") &&
+      metrics.value("memoryUsedMiB").toDouble() >
+          metrics.value("memoryTotalMiB").toDouble()) {
+    metrics.remove("memoryUsedMiB");
+    evidence.insert("memoryUsedMiB",
+                    QVariantMap{{"source", base + "_used"},
+                                {"measurementState", "invalid"}});
   }
 }
 
@@ -308,6 +341,7 @@ QVariantMap drmMetrics(const QString &path, const QString &card) {
   QVariantMap metrics = identity.toJson().toVariantMap();
   metrics.remove("integrated"); // The PCI name heuristic is not a memory probe.
   metrics.insert("pciAddress", identity.pciSlot);
+  metrics.insert("drmCard", QFileInfo(card).fileName());
   metrics.insert("alternativeId", identity.alternativeId);
   metrics.insert("name", identity.model);
   metrics.insert("gpuClass", identity.gpuClass);
@@ -329,11 +363,12 @@ QVariantMap drmMetrics(const QString &path, const QString &card) {
     return metrics;
   }
 
-  readDrmSensors(path, metrics);
+  QVariantMap evidence;
+  readDrmSensors(path, metrics, evidence);
   if (provider == "amd.amdgpu" || provider == "linux.drm") {
     insertDrmMetric(metrics, path + "/gpu_busy_percent", "utilizationPercent",
-                    1, 0, 100);
-    readDrmMemory(path + "/mem_info_vram", metrics);
+                    1, 0, 100, &evidence);
+    readDrmMemory(path + "/mem_info_vram", metrics, evidence);
     if (metrics.contains("memoryTotalMiB")) {
       metrics.insert("memoryKind", "driver-reported");
       metrics.insert("memoryScope", "driver-vram");
@@ -343,7 +378,7 @@ QVariantMap drmMetrics(const QString &path, const QString &card) {
     insertDrmMetric(metrics, card + "/gt/gt0/rps_act_freq_mhz",
                     "graphicsClockMHz");
     if (!identity.integrated) {
-      readDrmMemory(path + "/mem_info_vram", metrics);
+      readDrmMemory(path + "/mem_info_vram", metrics, evidence);
       if (metrics.contains("memoryTotalMiB"))
         metrics.insert("memoryKind", "driver-reported");
     }
@@ -396,6 +431,8 @@ QVariantMap drmMetrics(const QString &path, const QString &card) {
       !metrics.contains("memoryKind"))
     metrics.insert("memoryKind", "shared");
 
+  if (!evidence.isEmpty())
+    metrics.insert("metricEvidence", evidence);
   return metrics;
 }
 
@@ -481,41 +518,66 @@ QVariantMap nvidiaMetrics(const QStringList &fields) {
   QVariantMap metrics{{"providerId", "nvidia.smi"},
                       {"memoryKind", "framebuffer"},
                       {"vendor", "NVIDIA"},
-                      {"driver", "nvidia"},
-                      {"kernelModule", "nvidia"}};
-  const auto setInt = [&](int column, const char *key, int maximum) {
+                      {"driver", "nvidia"}};
+  QVariantMap evidence;
+  const auto missing = [&](int column, const char *key) {
+    if (column >= fields.size())
+      return;
+    const auto value =
+        fields.at(column).trimmed().toLower().remove('[').remove(']');
+    const bool unsupported = value == "not supported";
+    const bool unavailable =
+        value.isEmpty() || value == "n/a" || value == "not available";
+    evidence.insert(
+        key,
+        QVariantMap{{"source", "nvidia.smi"},
+                    {"supportState", unsupported ? "unsupported" : "unknown"},
+                    {"measurementState", unsupported   ? "unsupported"
+                                         : unavailable ? "unavailable"
+                                                       : "invalid"}});
+  };
+  const auto setInt = [&](int column, const char *key, int maximum,
+                          int minimum = 0) {
     int value = 0;
-    if (parseMetricInt(fields.value(column), &value) && value >= 0 &&
+    if (parseMetricInt(fields.value(column), &value) && value >= minimum &&
         value <= maximum)
       metrics.insert(key, value);
+    else
+      missing(column, key);
   };
   const auto setPower = [&](int column, const char *key) {
     double value = 0;
     if (parseMetricDouble(fields.value(column), &value) &&
         std::isfinite(value) && value >= 0)
       metrics.insert(key, value);
+    else
+      missing(column, key);
   };
-  setInt(1, "temperatureC", 150);
-  if (metrics.value("temperatureC").toInt() <= 0)
-    metrics.remove("temperatureC");
+  setInt(1, "temperatureC", 150, 1);
   setInt(2, "utilizationPercent", 100);
   setInt(3, "vramUsedMiB", std::numeric_limits<int>::max());
-  setInt(4, "vramTotalMiB", std::numeric_limits<int>::max());
+  setInt(4, "vramTotalMiB", std::numeric_limits<int>::max(), 1);
   setInt(5, "fanSpeedPercent", 100);
   setPower(6, "powerDrawW");
   setPower(7, "powerLimitW");
   setInt(8, "graphicsClockMHz", std::numeric_limits<int>::max());
   setInt(9, "memoryClockMHz", std::numeric_limits<int>::max());
-  if (metrics.value("vramTotalMiB").toInt() <= 0 ||
+  if (metrics.contains("vramTotalMiB") &&
       metrics.value("vramUsedMiB").toInt() >
           metrics.value("vramTotalMiB").toInt()) {
     metrics.remove("vramUsedMiB");
-    metrics.remove("vramTotalMiB");
+    missing(3, "vramUsedMiB");
   }
   if (metrics.contains("vramTotalMiB"))
     metrics.insert("memoryTotalMiB", metrics.value("vramTotalMiB"));
   if (metrics.contains("vramUsedMiB"))
     metrics.insert("memoryUsedMiB", metrics.value("vramUsedMiB"));
+  if (evidence.contains("vramTotalMiB"))
+    evidence.insert("memoryTotalMiB", evidence.value("vramTotalMiB"));
+  if (evidence.contains("vramUsedMiB"))
+    evidence.insert("memoryUsedMiB", evidence.value("vramUsedMiB"));
+  if (!evidence.isEmpty())
+    metrics.insert("metricEvidence", evidence);
   return metrics;
 }
 
@@ -830,7 +892,7 @@ GpuMonitor::Sample GpuMonitor::fetchSample(int index, const QString &uuid,
         metrics.insert("gpuClass", QStringLiteral("discrete"));
         metrics.insert("availableProviders",
                        QStringList{QStringLiteral("nvidia.smi")});
-        metrics.insert("runtimePowerStatus", QStringLiteral("active"));
+        metrics.insert("runtimePowerStatus", QStringLiteral("unknown"));
         sample.monitoringSamples.insert(candidate, metrics);
       }
       for (const auto &item : devices) {
@@ -951,12 +1013,29 @@ GpuMonitor::Sample GpuMonitor::fetchSample(int index, const QString &uuid,
              metrics.value("driver") == QVariant("nvidia"))) {
           auto &nvidia = sample.monitoringSamples[nvidiaUuid];
           for (const auto &key :
-               {"deviceId", "fanRpm", "temperatureSensors",
-                "hotspotTemperatureC", "memoryTemperatureC", "bootVga",
-                "bootVgaKnown", "runtimePowerStatus"}) {
+               {"deviceId", "drmCard", "kernelModule", "fanRpm",
+                "temperatureSensors", "hotspotTemperatureC",
+                "memoryTemperatureC", "bootVga", "bootVgaKnown",
+                "runtimePowerStatus"}) {
             if (metrics.contains(key))
               nvidia.insert(key, metrics.value(key));
           }
+          auto evidence = nvidia.value("metricEvidence").toMap();
+          const auto drmEvidence = metrics.value("metricEvidence").toMap();
+          for (const auto &key :
+               {"fanRpm", "temperatureSensors", "hotspotTemperatureC",
+                "memoryTemperatureC"}) {
+            if (!drmEvidence.contains(key) && !metrics.contains(key))
+              continue;
+            auto observation = drmEvidence.value(key).toMap();
+            if (!observation.contains("source"))
+              observation.insert("source", QStringLiteral("linux.drm"));
+            observation.insert("capturedAtUtcMs",
+                               QDateTime::currentMSecsSinceEpoch());
+            evidence.insert(key, observation);
+          }
+          if (!evidence.isEmpty())
+            nvidia.insert("metricEvidence", evidence);
           auto providers = nvidia.value("availableProviders").toStringList();
           if (!providers.contains(QStringLiteral("linux.drm"))) {
             providers.append(QStringLiteral("linux.drm"));

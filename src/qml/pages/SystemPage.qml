@@ -248,7 +248,10 @@ Item {
     }
 
     function platformSecuritySummary() {
-        const virt = (page.systemInfo && page.systemInfo.virtualMachine) ? page.systemInfo.virtualizationType : qsTr("Bare Metal");
+        const environment = page.systemInfo?.executionEnvironment;
+        const virt = environment?.kind === "container" ? qsTr("Container (%1)").arg(environment.containerType)
+                   : environment?.kind === "virtual_machine" ? page.systemInfo.virtualizationType
+                   : qsTr("Execution environment unknown");
         const sb = (page.nvidiaDetector && page.nvidiaDetector.secureBootKnown)
                  ? (page.nvidiaDetector.secureBootEnabled ? qsTr("Secure Boot: On") : qsTr("Secure Boot: Off"))
                  : "";
@@ -837,7 +840,7 @@ Item {
                     theme: page.theme
                     visible: !powerPanel.snapshot.batteries?.length
                     text: powerPanel.snapshot.busy ? qsTr("Reading battery information…")
-                        : !page.deviceManagement ? qsTr("Battery information is unavailable.")
+                        : !powerPanel.snapshot.batteryInventoryAvailable ? qsTr("Battery information is unavailable.")
                         : qsTr("No battery detected.")
                 }
                 Repeater {

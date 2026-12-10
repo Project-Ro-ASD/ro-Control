@@ -301,21 +301,24 @@ PowerEndpoint powerEndpoint(QVariantMap &properties) {
   return legacy;
 }
 
-QVariantList batteries() {
-  const auto path =
+QVariantMap batterySnapshot() {
+  const QDir root(
       qEnvironmentVariable("RO_CONTROL_POWER_SUPPLY_ROOT",
-                           QStringLiteral("/sys/class/power_supply"));
+                           QStringLiteral("/sys/class/power_supply")));
+  bool available = root.exists() && root.isReadable();
   QVariantList result;
   for (const auto &device :
-       QDir(path).entryInfoList(QDir::Dirs | QDir::NoDotAndDotDot)) {
+       root.entryInfoList(QDir::Dirs | QDir::NoDotAndDotDot)) {
     const QDir directory(device.absoluteFilePath());
     const auto read = [&directory](const QString &attribute) {
       QFile file(directory.filePath(attribute));
       return file.open(QIODevice::ReadOnly) ? file.read(256).trimmed()
                                             : QByteArray{};
     };
-    if (read(QStringLiteral("type")) != "Battery" ||
-        read(QStringLiteral("scope")) == "Device" ||
+    const auto type = read(QStringLiteral("type"));
+    if (type.isEmpty())
+      available = false;
+    if (type != "Battery" || read(QStringLiteral("scope")) == "Device" ||
         read(QStringLiteral("present")) == "0")
       continue;
 
@@ -373,7 +376,7 @@ QVariantList batteries() {
     }
     result.append(battery);
   }
-  return result;
+  return {{"batteries", result}, {"batteryInventoryAvailable", available}};
 }
 
 QString sysfsValue(const QString &path) {
@@ -423,13 +426,14 @@ QVariantMap powerSnapshot(const QVariantMap &properties) {
         profiles.append(name);
     }
   }
-  return {{QStringLiteral("profiles"), profiles},
-          {QStringLiteral("activeProfile"),
-           properties.value(QStringLiteral("ActiveProfile"))},
-          {QStringLiteral("degraded"),
-           properties.value(QStringLiteral("PerformanceDegraded"))},
-          {QStringLiteral("batteries"), batteries()},
-          {QStringLiteral("sensors"), temperatureSensors()}};
+  auto snapshot = batterySnapshot();
+  snapshot.insert(QStringLiteral("profiles"), profiles);
+  snapshot.insert(QStringLiteral("activeProfile"),
+                  properties.value(QStringLiteral("ActiveProfile")));
+  snapshot.insert(QStringLiteral("degraded"),
+                  properties.value(QStringLiteral("PerformanceDegraded")));
+  snapshot.insert(QStringLiteral("sensors"), temperatureSensors());
+  return snapshot;
 }
 
 QVariantMap findRow(const QVariantMap &snapshot, const QString &key,

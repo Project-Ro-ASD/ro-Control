@@ -173,13 +173,12 @@ bool isVirtualVendorOrDriver(const QString &vendorId, const QString &vendor,
   const QString drv = driver.toLower();
   const QString mod = kernelModule.toLower();
   static const QStringList virtualDrivers = {
-      QStringLiteral("virtio-pci"),  QStringLiteral("virtio-gpu"),
-      QStringLiteral("virtio_gpu"),  QStringLiteral("vmwgfx"),
-      QStringLiteral("qxl"),         QStringLiteral("bochs-drm"),
-      QStringLiteral("bochs"),       QStringLiteral("vboxvideo"),
-      QStringLiteral("vkms"),        QStringLiteral("simpledrm"),
-      QStringLiteral("hyperv_drm"),  QStringLiteral("cirrus"),
-      QStringLiteral("xen-drmfront")};
+      QStringLiteral("virtio-pci"), QStringLiteral("virtio-gpu"),
+      QStringLiteral("virtio_gpu"), QStringLiteral("vmwgfx"),
+      QStringLiteral("qxl"),        QStringLiteral("bochs-drm"),
+      QStringLiteral("bochs"),      QStringLiteral("vboxvideo"),
+      QStringLiteral("vkms"),       QStringLiteral("hyperv_drm"),
+      QStringLiteral("cirrus"),     QStringLiteral("xen-drmfront")};
   if (virtualDrivers.contains(drv) || virtualDrivers.contains(mod)) {
     return true;
   }
@@ -550,6 +549,9 @@ QJsonObject SystemPlatformInfo::toJson() const {
   obj.insert(QStringLiteral("distroVersion"), distroVersion);
   obj.insert(QStringLiteral("kernelRelease"), kernelRelease);
   obj.insert(QStringLiteral("architecture"), architecture);
+  obj.insert(QStringLiteral("executionEnvironment"), executionEnvironment);
+  obj.insert(QStringLiteral("containerType"), containerType);
+  obj.insert(QStringLiteral("virtualMachineType"), virtualMachineType);
   obj.insert(QStringLiteral("isRoKernel"), isRoKernel);
   return obj;
 }
@@ -646,7 +648,7 @@ QString classifyGpu(const GpuHardwareIdentity &gpu) {
       return QStringLiteral("discrete");
     }
     return gpu.integrated ? QStringLiteral("integrated")
-                          : QStringLiteral("discrete");
+                          : QStringLiteral("unknown");
   }
   return QStringLiteral("unknown");
 }
@@ -713,9 +715,31 @@ GpuHardwareIdentity describeDrmGpu(const QString &devicePath,
 
 QList<GpuHardwareIdentity> queryAllGpuIdentities(bool forceRefresh) {
   QMap<QString, GpuHardwareIdentity> byId;
-  for (const auto &pci : queryGpuIdentities(forceRefresh)) {
+  const auto namedDevices = queryGpuIdentities(forceRefresh);
+  for (const auto &pci : namedDevices) {
     if (!pci.hardwareId.isEmpty()) {
       byId.insert(pci.hardwareId, pci);
+    }
+  }
+
+  // A display controller can exist without a bound DRM driver or pciutils.
+  // Keep DRM fixtures isolated unless they also supply a PCI sysfs root.
+  const QString pciRoot = qEnvironmentVariable("RO_CONTROL_PCI_SYSFS_ROOT");
+  if (namedDevices.isEmpty() &&
+      (!pciRoot.isEmpty() ||
+       drmRootDir() == QStringLiteral("/sys/class/drm"))) {
+    const QDir pci(pciRoot.isEmpty() ? QStringLiteral("/sys/bus/pci/devices")
+                                     : pciRoot);
+    for (const auto &entry : pci.entryList(QDir::Dirs | QDir::NoDotAndDotDot)) {
+      const auto slot = normalizePciSlotFromName(entry);
+      if (slot.isEmpty() || byId.contains(QStringLiteral("pci:") + slot))
+        continue;
+      const auto path = pci.filePath(entry);
+      bool ok = false;
+      const auto deviceClass =
+          readTrimmedFile(path + QStringLiteral("/class")).toUInt(&ok, 16);
+      if (ok && (deviceClass >> 16) == 0x03)
+        byId.insert(QStringLiteral("pci:") + slot, describeDrmGpu(path, slot));
     }
   }
 
@@ -740,6 +764,13 @@ QList<GpuHardwareIdentity> queryAllGpuIdentities(bool forceRefresh) {
     drmGpu.drmCard = card.fileName();
     if (byId.contains(drmGpu.hardwareId)) {
       auto &existing = byId[drmGpu.hardwareId];
+      if ((!drmGpu.vendor.isEmpty() && !existing.vendor.isEmpty() &&
+           drmGpu.vendor != existing.vendor) ||
+          (!drmGpu.deviceId.isEmpty() && !existing.deviceId.isEmpty() &&
+           drmGpu.deviceId != existing.deviceId)) {
+        existing = drmGpu;
+        continue;
+      }
       existing.drmCard = drmGpu.drmCard;
       if (drmGpu.bootVgaKnown) {
         existing.bootVgaKnown = true;
@@ -1315,20 +1346,8 @@ VendorHardwareIdentity queryVendorHardwareIdentity(bool forceRefresh) {
   if (virtHint.isEmpty()) {
     const QString dmiOverride =
         qEnvironmentVariable("RO_CONTROL_DMI_DIR").trimmed();
-    if (dmiOverride.isEmpty() &&
-        isToolAvailable(QStringLiteral("systemd-detect-virt"))) {
-      CommandRunner runner;
-      CommandRunner::RunOptions opts;
-      opts.timeoutMs = 1000;
-      const auto res = runner.run(QStringLiteral("systemd-detect-virt"),
-                                  {QStringLiteral("--vm")}, opts);
-      if (res.success()) {
-        const QString out = res.stdout.trimmed();
-        if (!out.isEmpty() && out != QStringLiteral("none")) {
-          virtHint = out;
-        }
-      }
-    }
+    if (dmiOverride.isEmpty())
+      virtHint = queryPlatformInfo(forceRefresh).virtualMachineType;
   }
 
   g_vendorIdentity = buildVendorHardwareIdentity(dmi, arch, dtModel, virtHint);
@@ -1346,6 +1365,29 @@ SystemPlatformInfo queryPlatformInfo(bool forceRefresh) {
   info.architecture = CapabilityProbe::normalizedCpuArchitecture();
 
 #if defined(Q_OS_LINUX)
+  const auto virtProgram = QStringLiteral("systemd-detect-virt");
+  if (isToolAvailable(virtProgram)) {
+    CommandRunner runner;
+    CommandRunner::RunOptions opts;
+    opts.timeoutMs = 1000;
+    const auto detect = [&](const QString &mode) -> QString {
+      const auto result = runner.run(virtProgram, {mode}, opts);
+      const auto id = result.stdout.trimmed();
+      static const QRegularExpression idPattern(
+          QStringLiteral(R"(\A[a-z0-9][a-z0-9_-]{0,63}\z)"));
+      if (result.success() && id != QStringLiteral("none") &&
+          idPattern.match(id).hasMatch())
+        return id;
+      return {};
+    };
+    info.containerType = detect(QStringLiteral("--container"));
+    info.virtualMachineType = detect(QStringLiteral("--vm"));
+    if (!info.containerType.isEmpty())
+      info.executionEnvironment = QStringLiteral("container");
+    else if (!info.virtualMachineType.isEmpty())
+      info.executionEnvironment = QStringLiteral("virtual_machine");
+  }
+
   QFile osRelease(QStringLiteral("/etc/os-release"));
   if (osRelease.open(QIODevice::ReadOnly | QIODevice::Text)) {
     QTextStream in(&osRelease);

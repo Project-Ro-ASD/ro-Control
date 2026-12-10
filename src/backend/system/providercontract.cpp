@@ -63,6 +63,9 @@ QJsonObject ProviderCapability::toJson() const {
   if (!supported && !unsupportedReason.isEmpty()) {
     obj.insert(QStringLiteral("unsupportedReason"), unsupportedReason);
   }
+  if (!evidence.isEmpty())
+    obj.insert(QStringLiteral("evidence"),
+               QJsonObject::fromVariantMap(evidence));
   return obj;
 }
 
@@ -128,6 +131,8 @@ QJsonObject ProviderDescriptor::toJson() const {
   QJsonObject obj;
   obj.insert(QStringLiteral("schemaVersion"), schemaVersion);
   obj.insert(QStringLiteral("providerId"), providerId);
+  if (!drmCard.isEmpty())
+    obj.insert(QStringLiteral("drmCard"), drmCard);
   obj.insert(QStringLiteral("domain"), providerDomainToString(domain));
   obj.insert(QStringLiteral("hardwareId"), hardwareId);
   obj.insert(QStringLiteral("vendor"), vendor);
@@ -308,6 +313,7 @@ ProviderDescriptor describeGpuSample(const QVariantMap &metrics) {
   desc.providerId = metrics.value("providerId").toString();
   desc.hardwareId = metrics.value("hardwareId").toString();
   desc.pciAddress = metrics.value("pciAddress").toString();
+  desc.drmCard = metrics.value("drmCard").toString();
   desc.alternativeId = metrics.value("alternativeId").toString();
   if (desc.alternativeId.isEmpty()) {
     desc.alternativeId =
@@ -357,17 +363,55 @@ ProviderDescriptor describeGpuSample(const QVariantMap &metrics) {
       {"gpu.fan_rpm", "fanRpm", "RPM"},
       {"gpu.graphics_clock", "graphicsClockMHz", "MHz"},
       {"gpu.memory_clock", "memoryClockMHz", "MHz"}};
+  const auto observations = metrics.value("metricEvidence").toMap();
+  const auto sampleStatus = meta.value("status").toString();
   for (const auto &metric : readOnly) {
     auto value = metrics.value(metric.key);
     if (!value.isValid() && metric.legacyKey)
       value = metrics.value(metric.legacyKey);
     if (value.isValid())
       desc.metrics.insert(metric.key, value);
-    desc.capabilities.append(
-        {QString::fromLatin1(metric.id), CapabilityAccess::ReadOnly,
-         value.isValid(), QString::fromLatin1(metric.unit),
-         value.isValid() ? QString{} : QStringLiteral("Metric not reported")});
+    if (meta.isEmpty())
+      continue;
+    auto evidence = observations.value(metric.key).toMap();
+    const bool observed = value.isValid() || !evidence.isEmpty();
+    const bool fresh = value.isValid() && meta.value("valid").toBool();
+    auto state = evidence.value("measurementState").toString();
+    if (sampleStatus == "suspended")
+      state = QStringLiteral("unavailable");
+    else if (observed && sampleStatus == "stale")
+      state = QStringLiteral("stale");
+    else if (fresh || state.isEmpty() || state == "valid")
+      state = fresh      ? QStringLiteral("valid")
+              : observed ? QStringLiteral("unavailable")
+                         : QStringLiteral("unknown");
+    evidence.insert("measurementState", state);
+    if (!evidence.contains("supportState"))
+      evidence.insert("supportState", observed ? QStringLiteral("reported")
+                                               : QStringLiteral("unknown"));
+    if (observed && !evidence.contains("source"))
+      evidence.insert("source", desc.providerId);
+    if (observed && !desc.hardwareId.isEmpty())
+      evidence.insert("hardwareId", desc.hardwareId);
+    if (observed && !evidence.contains("capturedAtUtcMs") &&
+        desc.measuredAtUtcMs > 0)
+      evidence.insert("capturedAtUtcMs", desc.measuredAtUtcMs);
+    desc.capabilities.append({QString::fromLatin1(metric.id),
+                              CapabilityAccess::ReadOnly,
+                              value.isValid(),
+                              QString::fromLatin1(metric.unit),
+                              {},
+                              std::move(evidence)});
   }
+
+  if (!meta.isEmpty())
+    desc.capabilities.append(
+        {QStringLiteral("gpu.compute_runtime"),
+         CapabilityAccess::ReadOnly,
+         false,
+         {},
+         {},
+         {{"supportState", "unknown"}, {"measurementState", "unknown"}}});
 
   desc.measurementValid =
       meta.value("valid").toBool() && !desc.metrics.isEmpty();
@@ -415,21 +459,22 @@ ProviderDescriptor describeGpuProvider(const GpuMonitor *gpu) {
 
   ProviderDescriptor desc;
   desc.domain = ProviderDomain::GpuTelemetry;
-  const auto gpus = HardwareProbe::queryGpuIdentities();
-  const auto *primaryPci = !gpus.isEmpty() ? &gpus.first() : nullptr;
-  if (primaryPci) {
-    desc.providerId = QStringLiteral("linux.pci");
-    desc.hardwareId = primaryPci->hardwareId;
-    desc.vendor = primaryPci->vendor;
-    desc.model = primaryPci->model;
-    desc.pciAddress = primaryPci->pciSlot;
-    desc.deviceId = primaryPci->deviceId;
-    desc.vendorId = primaryPci->vendorId;
-    desc.driver = primaryPci->driver;
-    desc.kernelModule = primaryPci->kernelModule;
-    desc.status = (primaryPci->vendor == QStringLiteral("NVIDIA"))
-                      ? ProviderStatus::Unavailable
-                      : ProviderStatus::Unsupported;
+  const auto gpus = HardwareProbe::queryAllGpuIdentities();
+  if (!gpus.isEmpty()) {
+    const auto &primary = gpus.first();
+    desc.providerId =
+        primary.isPci ? QStringLiteral("linux.pci") : drmGpuProviderId(primary);
+    desc.hardwareId = primary.hardwareId;
+    desc.vendor = primary.vendor;
+    desc.model = primary.model;
+    desc.pciAddress = primary.pciSlot;
+    desc.deviceId = primary.deviceId;
+    desc.vendorId = primary.vendorId;
+    desc.driver = primary.driver;
+    desc.kernelModule = primary.kernelModule;
+    desc.drmCard = primary.drmCard;
+    desc.gpuClass = primary.gpuClass;
+    desc.status = ProviderStatus::Unavailable;
     desc.errorMessage =
         gpu && !gpu->statusMessage().isEmpty()
             ? gpu->statusMessage()
@@ -484,6 +529,7 @@ QList<ProviderDescriptor> describeAllGpuProviders(const GpuMonitor *gpu) {
     desc.hardwareId = hw.hardwareId;
     desc.alternativeId = hw.alternativeId;
     desc.pciAddress = hw.pciSlot;
+    desc.drmCard = hw.drmCard;
     desc.vendor = hw.vendor;
     desc.vendorId = hw.vendorId;
     desc.deviceId = hw.deviceId;
@@ -502,9 +548,7 @@ QList<ProviderDescriptor> describeAllGpuProviders(const GpuMonitor *gpu) {
           QStringLiteral("GPU is runtime-suspended; live telemetry skipped to "
                          "avoid waking device.");
     } else {
-      desc.status = (hw.vendor == QStringLiteral("NVIDIA"))
-                        ? ProviderStatus::Unavailable
-                        : ProviderStatus::Unsupported;
+      desc.status = ProviderStatus::Unavailable;
       desc.availabilityState = QStringLiteral("unavailable");
       desc.errorMessage =
           QStringLiteral("Active telemetry provider unavailable.");
@@ -1737,6 +1781,10 @@ ProviderDescriptor describeFanProvider(const FanController *fan) {
       {QStringLiteral("fan.curve_write"), CapabilityAccess::Mutating, canWrite,
        QStringLiteral("C:%"), writeUnavailableReason},
   };
+  for (auto &cap : desc.capabilities)
+    if (cap.access == CapabilityAccess::Mutating)
+      cap.evidence = {{"controlVerified", cap.supported},
+                      {"authorizationRequired", true}};
   return desc;
 }
 
@@ -1799,6 +1847,10 @@ ProviderDescriptor describePowerProvider(const PowerController *power) {
        canWriteClocks ? QString()
                       : QStringLiteral("Clock offset control unsupported")},
   };
+  for (auto &cap : desc.capabilities)
+    if (cap.access == CapabilityAccess::Mutating)
+      cap.evidence = {{"controlVerified", cap.supported},
+                      {"authorizationRequired", true}};
   return desc;
 }
 
@@ -1825,6 +1877,8 @@ QJsonObject buildCapabilitiesSnapshot(const GpuMonitor *gpu,
     QJsonObject entry;
     entry.insert(QStringLiteral("hardwareId"), g.hardwareId);
     entry.insert(QStringLiteral("pciSlot"), g.pciAddress);
+    if (!g.drmCard.isEmpty())
+      entry.insert(QStringLiteral("drmCard"), g.drmCard);
     if (!g.alternativeId.isEmpty()) {
       entry.insert(QStringLiteral("alternativeId"), g.alternativeId);
     }
@@ -1860,7 +1914,8 @@ QJsonObject buildCapabilitiesSnapshot(const GpuMonitor *gpu,
     if (!g.memoryScope.isEmpty()) {
       entry.insert(QStringLiteral("memoryScope"), g.memoryScope);
     }
-    if (g.metrics.contains(QStringLiteral("memoryTotalMiB"))) {
+    if (g.measurementValid &&
+        g.metrics.contains(QStringLiteral("memoryTotalMiB"))) {
       entry.insert(
           QStringLiteral("memoryTotalMiB"),
           g.metrics.value(QStringLiteral("memoryTotalMiB")).toDouble());

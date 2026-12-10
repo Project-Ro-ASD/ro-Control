@@ -42,6 +42,7 @@ struct ProviderCapability {
   bool supported = false;
   QString unit;
   QString unsupportedReason;
+  QVariantMap evidence = {};
 
   QJsonObject toJson() const;
 };
@@ -65,6 +66,7 @@ struct ProviderDescriptor {
   QString runtimePowerStatus;
   QString errorMessage;
   QString pciAddress;
+  QString drmCard;
   QString deviceId;
   QString driver;
   QString kernelModule;
