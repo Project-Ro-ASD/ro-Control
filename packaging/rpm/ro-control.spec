@@ -77,7 +77,7 @@ tar -xzf %{SOURCE0} --strip-components=1
 python3 packaging/scripts/run-packaging-tests.py
 export QT_QPA_PLATFORM=offscreen
 export QT_QUICK_CONTROLS_STYLE=Basic
-%ctest --output-on-failure
+python3 packaging/scripts/run-ctest.py %{_vpath_builddir} --output-on-failure --force-new-ctest-process
 desktop-file-validate %{buildroot}%{_datadir}/applications/io.github.projectroasd.rocontrol.desktop
 
 %post
