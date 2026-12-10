@@ -2570,6 +2570,11 @@ Third-party akmod modules require MOK signing.</source>
         <source>Control service unavailable</source>
         <translation>Denetim hizmeti kullanılamıyor</translation>
     </message>
+    <message>
+        <location filename="../src/qml/Main.qml" line="72"/>
+        <source>System Health</source>
+        <translation>Sistem Sağlığı</translation>
+    </message>
 </context>
 <context>
     <name>MonitorPage</name>
@@ -6171,6 +6176,21 @@ Kapalı kaynak kuruluma devam etmek için Kabul Et&apos;i, iptal etmek için Red
         <source>%1 MHz</source>
         <translation>%1 MHz</translation>
     </message>
+    <message>
+        <location filename="../src/qml/pages/OverviewPage.qml" line="299"/>
+        <source>%1. Open System Health for details.</source>
+        <translation>%1. Ayrıntılar için Sistem Sağlığı'nı açın.</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/OverviewPage.qml" line="457"/>
+        <source>%1 normal · %2 warnings · %3 critical · %4 unknown</source>
+        <translation>%1 normal · %2 uyarı · %3 kritik · %4 bilinmeyen</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/OverviewPage.qml" line="487"/>
+        <source>Open System Health</source>
+        <translation>Sistem Sağlığı'nı aç</translation>
+    </message>
 </context>
 <context>
     <name>TelemetryHistory</name>
@@ -8112,6 +8132,673 @@ No packages will be installed automatically.</source>
     <message>
         <source>Last minute</source>
         <translation>Son bir dakika</translation>
+    </message>
+</context>
+<context>
+    <name>DiagnosticsPage</name>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="38"/>
+        <source>Normal</source>
+        <translation>Normal</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="39"/>
+        <source>Informational</source>
+        <translation>Bilgilendirme</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="40"/>
+        <source>Warning</source>
+        <translation>Uyarı</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="41"/>
+        <source>Critical</source>
+        <translation>Kritik</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="42"/>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="179"/>
+        <source>Unknown</source>
+        <translation>Bilinmiyor</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="48"/>
+        <source>Valid evidence</source>
+        <translation>Geçerli kanıt</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="49"/>
+        <source>Stale sample</source>
+        <translation>Bayat örnek</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="50"/>
+        <source>Invalid measurement</source>
+        <translation>Geçersiz ölçüm</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="51"/>
+        <source>Measurement not supported</source>
+        <translation>Ölçüm desteklenmiyor</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="52"/>
+        <source>Device suspended</source>
+        <translation>Aygıt askıda</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="53"/>
+        <source>Provider disconnected</source>
+        <translation>Sağlayıcı bağlantısı kesildi</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="54"/>
+        <source>Access denied</source>
+        <translation>Erişim reddedildi</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="55"/>
+        <source>Provider error</source>
+        <translation>Sağlayıcı hatası</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="56"/>
+        <source>Measurement unavailable</source>
+        <translation>Ölçüm kullanılamıyor</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="57"/>
+        <source>Awaiting evidence</source>
+        <translation>Kanıt bekleniyor</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="63"/>
+        <source>Ongoing</source>
+        <translation>Devam ediyor</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="64"/>
+        <source>Resolved</source>
+        <translation>Çözüldü</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="65"/>
+        <source>Subject removed</source>
+        <translation>İlgili hedef kaldırıldı</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="66"/>
+        <source>Current status unverified</source>
+        <translation>Güncel durum doğrulanamadı</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="72"/>
+        <source>CPU temperature</source>
+        <translation>CPU sıcaklığı</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="73"/>
+        <source>CPU utilization</source>
+        <translation>CPU kullanımı</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="74"/>
+        <source>CPU frequency and topology</source>
+        <translation>CPU frekansı ve topolojisi</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="75"/>
+        <source>CPU pressure</source>
+        <translation>CPU baskısı</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="76"/>
+        <source>CPU thermal throttling counters</source>
+        <translation>CPU termal kısıtlama sayaçları</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="77"/>
+        <source>Memory, swap and compression</source>
+        <translation>Bellek, takas ve sıkıştırma</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="78"/>
+        <source>Memory pressure</source>
+        <translation>Bellek baskısı</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="79"/>
+        <source>Battery and AC inventory</source>
+        <translation>Batarya ve şebeke gücü envanteri</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="80"/>
+        <source>Battery capacity and charge</source>
+        <translation>Batarya kapasitesi ve şarjı</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="81"/>
+        <source>Graphics inventory</source>
+        <translation>Grafik aygıtı envanteri</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="82"/>
+        <source>Graphics telemetry</source>
+        <translation>Grafik telemetrisi</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="83"/>
+        <source>GPU temperature policy</source>
+        <translation>GPU sıcaklık politikası</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="84"/>
+        <source>Fan safety override</source>
+        <translation>Fan güvenlik müdahalesi</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="85"/>
+        <source>Storage inventory</source>
+        <translation>Depolama envanteri</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="86"/>
+        <source>Filesystem capacity and access</source>
+        <translation>Dosya sistemi kapasitesi ve erişimi</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="87"/>
+        <source>Drive SMART status</source>
+        <translation>Sürücü SMART durumu</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="88"/>
+        <source>Local network inventory</source>
+        <translation>Yerel ağ envanteri</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="89"/>
+        <source>Local link and counters</source>
+        <translation>Yerel bağlantı ve sayaçlar</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="90"/>
+        <source>Service inventory</source>
+        <translation>Hizmet envanteri</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="91"/>
+        <source>Service runtime state</source>
+        <translation>Hizmet çalışma durumu</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="92"/>
+        <source>Latest restart result</source>
+        <translation>Son yeniden başlatma sonucu</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="93"/>
+        <source>Resource observation scope</source>
+        <translation>Kaynak gözlem kapsamı</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="94"/>
+        <source>Kernel and Secure Boot</source>
+        <translation>Çekirdek ve Güvenli Önyükleme</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="95"/>
+        <source>Graphics kernel module</source>
+        <translation>Grafik çekirdek modülü</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="96"/>
+        <source>Kernel journal and OOM kills</source>
+        <translation>Çekirdek günlüğü ve OOM sonlandırmaları</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="97"/>
+        <source>Control service connection</source>
+        <translation>Denetim hizmeti bağlantısı</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="98"/>
+        <source>GPU sampling and timing</source>
+        <translation>GPU örnekleme ve zamanlama</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="99"/>
+        <source>Control operation results</source>
+        <translation>Denetim işlemi sonuçları</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="100"/>
+        <source>Authorized audit summary</source>
+        <translation>Yetkilendirmeli denetim özeti</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="105"/>
+        <source>OEM provider</source>
+        <translation>OEM sağlayıcısı</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="115"/>
+        <source>Temperature is evaluated against the configured HealthGuard policy.</source>
+        <translation>Sıcaklık yapılandırılmış HealthGuard politikasına göre değerlendirilir.</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="118"/>
+        <source>High utilization persisted for at least 30 seconds.</source>
+        <translation>Yüksek kullanım en az 30 saniye sürdü.</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="119"/>
+        <source>Observed utilization and capacity.</source>
+        <translation>Gözlenen kullanım ve kapasite.</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="121"/>
+        <source>The kernel reported sustained time stalled on memory.</source>
+        <translation>Çekirdek bellek kaynaklı sürekli bekleme süresi bildirdi.</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="122"/>
+        <source>Kernel pressure-stall measurements.</source>
+        <translation>Çekirdeğin kaynak baskısı kaynaklı bekleme ölçümleri.</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="124"/>
+        <source>A CPU thermal throttle counter increased between samples.</source>
+        <translation>Örnekler arasında bir CPU termal kısıtlama sayacı arttı.</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="125"/>
+        <source>Counters record thermal events when the CPU exposes them.</source>
+        <translation>CPU termal olayları sunduğunda sayaçlar bunları kaydeder.</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="128"/>
+        <source>One or more GPU sensors reached a limit reported by the device.</source>
+        <translation>Bir veya daha fazla GPU sensörü aygıtın bildirdiği sınıra ulaştı.</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="129"/>
+        <source>Measurements and provider status for this graphics device.</source>
+        <translation>Bu grafik aygıtına ait ölçümler ve sağlayıcı durumu.</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="131"/>
+        <source>The control service reports an active fan safety override.</source>
+        <translation>Denetim hizmeti fan güvenlik müdahalesinin etkin olduğunu bildiriyor.</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="132"/>
+        <source>The control service reports cooling status. Physical control needs hardware verification.</source>
+        <translation>Denetim hizmeti soğutma durumunu bildirir. Fiziksel kontrol donanım doğrulaması gerektirir.</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="134"/>
+        <source>The capacity ratio describes battery aging. It is calculated from comparable full and design values.</source>
+        <translation>Kapasite oranı batarya yaşlanmasını gösterir. Birbiriyle karşılaştırılabilir tam şarj ve tasarım değerlerinden hesaplanır.</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="137"/>
+        <source>This mount changed to read-only during observation.</source>
+        <translation>Bu bağlama noktası gözlem sırasında salt okunur duruma geçti.</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="138"/>
+        <source>This filesystem is approaching its available capacity.</source>
+        <translation>Bu dosya sistemi kullanılabilir kapasitesinin sınırına yaklaşıyor.</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="139"/>
+        <source>Capacity and mount permissions observed by the system.</source>
+        <translation>Sistemin gözlemlediği kapasite ve bağlama izinleri.</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="141"/>
+        <source>Latest explicit SMART read for this drive.</source>
+        <translation>Bu sürücü için isteğe bağlı son SMART ölçümü.</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="143"/>
+        <source>Units in the user service manager.</source>
+        <translation>Kullanıcı hizmeti yöneticisindeki birimler.</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="143"/>
+        <source>Units in the system service manager.</source>
+        <translation>Sistem hizmeti yöneticisindeki birimler.</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="145"/>
+        <source>Bounded sample from the current boot. Only aggregate counts are retained.</source>
+        <translation>Geçerli açılıştan sınırlı örnek. Yalnızca toplam sayılar saklanır.</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="147"/>
+        <source>Resource measurements reflect the files visible to ro-Control. Container quotas need independent evidence.</source>
+        <translation>Kaynak ölçümleri ro-Control'un erişebildiği dosyaları yansıtır. Konteyner kotaları ayrı kanıt gerektirir.</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="149"/>
+        <source>Running and next kernel evidence from Driver Center.</source>
+        <translation>Sürücü Merkezi'nin çalışan ve sonraki çekirdek için sunduğu kanıt.</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="151"/>
+        <source>Status of configured local RPM channels. Package signatures require separate verification.</source>
+        <translation>Yapılandırılmış yerel RPM kanallarının durumu. Paket imzaları ayrı doğrulama gerektirir.</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="153"/>
+        <source>Timing observed by the control service.</source>
+        <translation>Denetim hizmetinin gözlemlediği zamanlama.</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="153"/>
+        <source>Timing observed by the desktop application.</source>
+        <translation>Masaüstü uygulamasının gözlemlediği zamanlama.</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="161"/>
+        <source>Open the related view to check data availability.</source>
+        <translation>Verinin kullanılabilirliğini kontrol etmek için ilgili görünümü açın.</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="163"/>
+        <source>Check the drive details and confirm that a current backup is available.</source>
+        <translation>Sürücü ayrıntılarını inceleyin ve güncel bir yedek olduğunu doğrulayın.</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="165"/>
+        <source>Check the control service and its journal.</source>
+        <translation>Denetim hizmetini ve günlüğünü inceleyin.</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="167"/>
+        <source>Inspect the selected service and its journal.</source>
+        <translation>Seçili hizmeti ve günlüğünü inceleyin.</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="169"/>
+        <source>Review memory pressure and kernel events together.</source>
+        <translation>Bellek baskısını ve çekirdek olaylarını birlikte inceleyin.</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="171"/>
+        <source>Review the affected filesystem and the available capacity.</source>
+        <translation>Etkilenen dosya sistemini ve kullanılabilir kapasiteyi inceleyin.</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="173"/>
+        <source>Inspect memory demand and swap activity.</source>
+        <translation>Bellek talebini ve takas etkinliğini inceleyin.</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="174"/>
+        <source>Inspect recent measurements and the related device status.</source>
+        <translation>Son ölçümleri ve ilgili aygıtın durumunu inceleyin.</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="186"/>
+        <source>Yes</source>
+        <translation>Evet</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="186"/>
+        <source>No</source>
+        <translation>Hayır</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="190"/>
+        <source>%1 %</source>
+        <translation>%%1</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="191"/>
+        <source>%1 °C</source>
+        <translation>%1 °C</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="192"/>
+        <source>%1 ms</source>
+        <translation>%1 ms</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="193"/>
+        <source>%1 MiB</source>
+        <translation>%1 MiB</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="194"/>
+        <source>%1 MHz</source>
+        <translation>%1 MHz</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="195"/>
+        <source>%1 Wh</source>
+        <translation>%1 Wh</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="196"/>
+        <source>%1 B/s</source>
+        <translation>%1 B/sn</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="197"/>
+        <source>%1 B</source>
+        <translation>%1 B</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="198"/>
+        <source>%1 RPM</source>
+        <translation>%1 dev/dk</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="199"/>
+        <source>%1 W</source>
+        <translation>%1 W</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="223"/>
+        <source>System Health</source>
+        <translation>Sistem Sağlığı</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="224"/>
+        <source>Hardware, system services and recent diagnostic events</source>
+        <translation>Donanım, sistem hizmetleri ve son teşhis olayları</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="237"/>
+        <source>%1 %2</source>
+        <translation>%1 %2</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="248"/>
+        <source>Health checks</source>
+        <translation>Sağlık kontrolleri</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="249"/>
+        <source>Event history</source>
+        <translation>Olay geçmişi</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="261"/>
+        <source>Filter by severity</source>
+        <translation>Önem düzeyine göre filtrele</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="262"/>
+        <source>All severities</source>
+        <translation>Tüm önem düzeyleri</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="267"/>
+        <source>Refresh checks</source>
+        <translation>Kontrolleri yenile</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="273"/>
+        <source>Review diagnostic report</source>
+        <translation>Teşhis raporunu incele</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="285"/>
+        <source>Show hidden events</source>
+        <translation>Gizli olayları göster</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="296"/>
+        <source>No matching events</source>
+        <translation>Eşleşen olay yok</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="296"/>
+        <source>No matching checks</source>
+        <translation>Eşleşen kontrol yok</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="344"/>
+        <source>Technical details</source>
+        <translation>Teknik ayrıntılar</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="357"/>
+        <source>Open related view</source>
+        <translation>İlgili görünümü aç</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="363"/>
+        <source>Read audit summary</source>
+        <translation>Denetim özetini oku</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="365"/>
+        <source>Uses the existing audit authorization policy.</source>
+        <translation>Mevcut denetim yetkilendirme politikasını kullanır.</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="369"/>
+        <source>Mark as seen</source>
+        <translation>Görüldü olarak işaretle</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="374"/>
+        <source>Show event</source>
+        <translation>Olayı göster</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="374"/>
+        <source>Hide event</source>
+        <translation>Olayı gizle</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="391"/>
+        <source>Rule %1 · Source %2</source>
+        <translation>Kural %1 · Kaynak %2</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="392"/>
+        <source>Verification %1 · Access %2</source>
+        <translation>Doğrulama %1 · Erişim %2</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="393"/>
+        <source>First observed %1</source>
+        <translation>İlk gözlem %1</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="394"/>
+        <source>Last observed %1</source>
+        <translation>Son gözlem %1</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="395"/>
+        <source>Sample %1 · Generation %2</source>
+        <translation>Örnek %1 · Nesil %2</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="399"/>
+        <source>Last transition %1</source>
+        <translation>Son durum değişikliği %1</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="417"/>
+        <source>Diagnostic report preview</source>
+        <translation>Teşhis raporu önizlemesi</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="430"/>
+        <source>Includes version, resource inventory, provider status, health checks and aggregate error counts. Identifiers are replaced with report-local aliases. Raw logs and private network data are excluded.</source>
+        <translation>Sürüm, kaynak envanteri, sağlayıcı durumu, sağlık kontrolleri ve toplam hata sayılarını içerir. Kimlikler rapora özgü takma adlarla değiştirilir. Ham günlükler ve özel ağ verileri dışarıda bırakılır.</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="441"/>
+        <source>Anonymized report contents</source>
+        <translation>Anonimleştirilmiş rapor içeriği</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="448"/>
+        <source>Save JSON</source>
+        <translation>JSON kaydet</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="452"/>
+        <source>Save Markdown</source>
+        <translation>Markdown kaydet</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="467"/>
+        <source>Save diagnostic report</source>
+        <translation>Teşhis raporunu kaydet</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="470"/>
+        <source>JSON files (*.json)</source>
+        <translation>JSON dosyaları (*.json)</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="470"/>
+        <source>Markdown files (*.md)</source>
+        <translation>Markdown dosyaları (*.md)</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="472"/>
+        <source>Report saved.</source>
+        <translation>Rapor kaydedildi.</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="472"/>
+        <source>Could not save the report.</source>
+        <translation>Rapor kaydedilemedi.</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="115"/>
+        <source>Temperature is evaluated against the sensor limits and the HealthGuard policy.</source>
+        <translation>Sıcaklık, sensör sınırları ve HealthGuard politikasıyla karşılaştırılır.</translation>
+    </message>
+</context>
+<context>
+    <name>RoControl::DiagnosticsCenter</name>
+    <message>
+        <location filename="../src/backend/system/diagnosticscenter.cpp" line="952"/>
+        <source>System diagnostic report</source>
+        <translation>Sistem teşhis raporu</translation>
+    </message>
+    <message>
+        <location filename="../src/backend/system/diagnosticscenter.cpp" line="953"/>
+        <source>Generated (UTC)</source>
+        <translation>Oluşturma zamanı (UTC)</translation>
+    </message>
+    <message>
+        <location filename="../src/backend/system/diagnosticscenter.cpp" line="961"/>
+        <source>Technical details</source>
+        <translation>Teknik ayrıntılar</translation>
     </message>
 </context>
 </TS>

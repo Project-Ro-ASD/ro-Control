@@ -275,10 +275,16 @@ void readDrmSensors(const QString &devicePath, QVariantMap &metrics,
           readFileText(input.absoluteFilePath().chopped(6) + "_label");
       const auto semantic = label.toLower();
       const auto temperature = milliC / 1000.0;
-      temperatures.append(
-          QVariantMap{{"source", hwmon.fileName() + "/" + input.fileName()},
-                      {"label", label},
-                      {"temperatureC", temperature}});
+      QVariantMap sensor{{"source", hwmon.fileName() + "/" + input.fileName()},
+                         {"label", label}, {"temperatureC", temperature}};
+      const auto channel = input.absoluteFilePath().chopped(6);
+      qint64 limit = 0;
+      if (readIntegerFile(channel + "_crit", &limit) && limit > 0 && limit <= 150000)
+        sensor.insert("criticalC", limit / 1000.0);
+      if (readIntegerFile(channel + "_max", &limit) && limit > 0 && limit <= 150000 &&
+          (!sensor.contains("criticalC") || limit / 1000.0 < sensor.value("criticalC").toDouble()))
+        sensor.insert("maximumC", limit / 1000.0);
+      temperatures.append(sensor);
       const auto set = [&](const QString &key) {
         if (!metrics.contains(key)) {
           metrics.insert(key, temperature);
@@ -633,6 +639,8 @@ struct GpuMonitor::Sample {
   QDeadlineTimer deadline;
   qint64 capturedAt = 0;
   bool nvidiaQueryFailed = false;
+  qint64 queryDurationMs = 0;
+  qint64 capturedMonotonicMs = 0;
   qint64 drmCapturedAt = 0;
   qint64 drmMonotonicMs = 0;
   QVariantMap extra;
@@ -680,11 +688,18 @@ GpuMonitor::GpuMonitor(QObject *parent, bool processSamplingEnabled)
 
   m_timer.setInterval(1000);
   m_timer.setTimerType(Qt::CoarseTimer);
-  connect(&m_timer, &QTimer::timeout, this, &GpuMonitor::refreshAsync);
+  m_samplingClock.start();
+  connect(&m_timer, &QTimer::timeout, this, [this] {
+    const auto now = m_samplingClock.elapsed();
+    m_eventLoopDelayMs = qMax<qint64>(0, now - m_nextTimerTickMs);
+    m_nextTimerTickMs = now + m_timer.interval();
+    refreshAsync();
+  });
 
   m_thermalExpiry.setSingleShot(true);
   m_thermalExpiry.setTimerType(Qt::PreciseTimer);
   connect(&m_thermalExpiry, &QTimer::timeout, this, [this] {
+    ++m_staleSamples;
     clearMetrics();
     setAvailable(false);
     setStatusMessage(tr("GPU temperature measurement expired."));
@@ -839,6 +854,8 @@ GpuMonitor::Sample GpuMonitor::fetchSample(int index, const QString &uuid,
   options.timeoutMs = 1500;
   const auto program = QStringLiteral("nvidia-smi");
   const auto format = QStringLiteral("--format=csv,noheader,nounits");
+  QElapsedTimer queryTimer;
+  queryTimer.start();
   const auto thermalQuery =
       QStringLiteral("--query-gpu=index,name,uuid,pci.bus_id,temperature.gpu");
   CommandRunner::Result telemetry;
@@ -1125,7 +1142,25 @@ GpuMonitor::Sample GpuMonitor::fetchSample(int index, const QString &uuid,
     sample.drmMonotonicMs =
         QDeadlineTimer::current(Qt::PreciseTimer).deadline();
   }
+  sample.queryDurationMs = queryTimer.elapsed();
+  sample.capturedMonotonicMs = QDeadlineTimer::current(Qt::PreciseTimer).deadline();
   return sample;
+}
+
+QVariantMap GpuMonitor::samplingDiagnostics() const {
+  QVariantMap data{{"capturedAtUtcMs", m_samplingCapturedAt},
+                   {"generation", m_samplingGeneration},
+                   {"staleSamples", m_staleSamples},
+                   {"providerErrors", m_providerErrors}};
+  if (m_queryDurationMs >= 0)
+    data.insert("queryDurationMs", m_queryDurationMs);
+  if (m_sampleIntervalMs >= 0)
+    data.insert("sampleIntervalMs", m_sampleIntervalMs);
+  if (m_eventLoopDelayMs >= 0)
+    data.insert("eventLoopDelayMs", m_eventLoopDelayMs);
+  if (m_lastValidSampleUtcMs > 0)
+    data.insert("lastValidSampleUtcMs", m_lastValidSampleUtcMs);
+  return data;
 }
 
 void GpuMonitor::refresh() {
@@ -1152,7 +1187,8 @@ void GpuMonitor::refreshAsync() {
   }
   m_asyncRefreshInFlight = true;
   const auto generation = m_generation;
-  const bool collectInventory = m_processSamplingEnabled && m_monitoringActive;
+  const bool collectInventory =
+      (m_processSamplingEnabled && m_monitoringActive) || m_diagnosticsInventoryEnabled;
   auto *watcher = new QFutureWatcher<Sample>(this);
   connect(watcher, &QFutureWatcher<Sample>::finished, this,
           [this, watcher, generation] {
@@ -1174,6 +1210,17 @@ void GpuMonitor::refreshAsync() {
 }
 
 void GpuMonitor::publishSample(const Sample &sample) {
+  m_queryDurationMs = sample.queryDurationMs;
+  m_samplingCapturedAt = sample.capturedAt;
+  m_sampleIntervalMs = m_lastSampleMonotonicMs < 0
+                           ? -1
+                           : sample.capturedMonotonicMs - m_lastSampleMonotonicMs;
+  m_lastSampleMonotonicMs = sample.capturedMonotonicMs;
+  ++m_samplingGeneration;
+  if (sample.nvidiaQueryFailed)
+    ++m_providerErrors;
+  if (sample.deadline.hasExpired())
+    ++m_staleSamples;
   const bool hasInventory = sample.drmCapturedAt > 0;
   const qint64 elapsedMs = sample.drmMonotonicMs - m_drmMonotonicMs;
   const qint64 wallDeltaMs =
@@ -1379,6 +1426,7 @@ void GpuMonitor::processRefreshResult(const Sample &sample) {
                      m_generation,
                      nextTemp,
                      sample.deadline};
+  m_lastValidSampleUtcMs = sample.capturedAt;
   m_thermalExpiry.start(sample.deadline.remainingTime());
 
   if (m_temperatureC != nextTemp) {
@@ -1470,6 +1518,7 @@ void GpuMonitor::start() {
     return;
   }
 
+  m_nextTimerTickMs = m_samplingClock.elapsed() + m_timer.interval();
   m_timer.start();
   emit runningChanged();
 }
@@ -1490,6 +1539,7 @@ void GpuMonitor::setUpdateInterval(int intervalMs) {
 
   m_timer.setTimerType(intervalMs <= 500 ? Qt::PreciseTimer : Qt::CoarseTimer);
   m_timer.setInterval(intervalMs);
+  m_nextTimerTickMs = m_samplingClock.elapsed() + intervalMs;
   emit updateIntervalChanged();
 }
 
@@ -1575,6 +1625,8 @@ void GpuMonitor::handleSystemResume() {
   ++m_generation;
   ++m_inventoryGeneration;
   m_drmMonotonicMs = 0;
+  m_lastSampleMonotonicMs = -1;
+  m_sampleIntervalMs = -1;
   m_lastWallClockMs = 0;
   m_nvidiaFailureCount = 0;
   m_nvidiaRetry = QDeadlineTimer();

@@ -377,6 +377,18 @@ void ServiceManager::refresh() {
   m_provider->fetchServices(m_activeScope, m_listRequestId);
 }
 
+void ServiceManager::refreshDiagnostics() {
+  if (!m_loading)
+    refresh();
+  const auto other = m_activeScope == ServiceScope::System
+                         ? ServiceScope::User : ServiceScope::System;
+  if (!m_diagnosticRequests.values().contains(other)) {
+    const auto request = ++m_backgroundRequestId;
+    m_diagnosticRequests.insert(request, other);
+    m_provider->fetchServices(other, request);
+  }
+}
+
 void ServiceManager::selectService(const QString &serviceId) {
   const ServiceId parsed = ServiceId::fromKey(serviceId);
   const QString normalizedKey = parsed.toKey();
@@ -477,10 +489,17 @@ void ServiceManager::setStatusFilter(const QString &filter) {
 
 void ServiceManager::onServicesFetched(quint64 requestId,
                                        const ServiceListResult &result) {
+  if (m_diagnosticRequests.contains(requestId)) {
+    const auto scope = m_diagnosticRequests.take(requestId);
+    if (scope == result.scope)
+      emit diagnosticSnapshot(result);
+    return;
+  }
   if (requestId != m_listRequestId) {
     return;
   }
 
+  emit diagnosticSnapshot(result);
   if (!result.ok) {
     m_listModel.clear();
     recomputeCounts();
@@ -517,6 +536,11 @@ void ServiceManager::onServiceDetailFetched(quint64 requestId,
 
 void ServiceManager::onConnectionStateChanged(ServiceScope scope,
                                               bool connected) {
+  if (!connected) {
+    m_diagnosticRequests.removeIf([scope](QHash<quint64, ServiceScope>::iterator entry) {
+      return entry.value() == scope;
+    });
+  }
   if (scope != m_activeScope) {
     return;
   }

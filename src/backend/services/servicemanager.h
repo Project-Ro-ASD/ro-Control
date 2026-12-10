@@ -186,6 +186,7 @@ public:
   QString selectedServiceId() const { return m_selectedServiceId; }
 
   QVariantMap selectedAction() const;
+  void refreshDiagnostics();
   Q_INVOKABLE bool canManageService(const QString &serviceId) const;
   Q_INVOKABLE void runServiceAction(const QString &serviceId,
                                     const QString &action);
@@ -205,6 +206,7 @@ signals:
   void searchTextChanged();
   void statusFilterChanged();
   void countsChanged();
+  void diagnosticSnapshot(const RoControl::ServiceListResult &result);
   void selectedServiceIdChanged();
   void selectedActionChanged();
 
@@ -231,6 +233,8 @@ private:
   bool m_loading = false;
 
   quint64 m_listRequestId = 0;
+  quint64 m_backgroundRequestId = (quint64{1} << 63);
+  QHash<quint64, ServiceScope> m_diagnosticRequests;
   quint64 m_detailRequestId = 0;
   QString m_selectedServiceId;
   QHash<QString, QVariantMap> m_serviceActions;

@@ -38,6 +38,7 @@
 #include "backend/ecosystem/ecosystemcenter.h"
 #include "backend/fan/fancontroller.h"
 #include "backend/logs/logmanager.h"
+#include "backend/logs/journalprovider.h"
 #include "backend/monitor/cpumonitor.h"
 #include "backend/monitor/devicemanagement.h"
 #include "backend/monitor/diskmonitor.h"
@@ -52,6 +53,8 @@
 #include "backend/power/powercontroller.h"
 #include "backend/services/servicemanager.h"
 #include "backend/system/controlclient.h"
+#include "backend/system/diagnosticscenter.h"
+#include "backend/system/providercontract.h"
 #include "backend/system/controltypes.h"
 #include "backend/system/dbusservice.h"
 #include "backend/system/dnfmanager.h"
@@ -335,6 +338,140 @@ int main(int argc, char *argv[]) {
       &cpuMonitor, &CpuMonitor::temperatureCChanged, &healthGuard,
       [&]() { healthGuard.updateCpuTemperature(cpuMonitor.temperatureC()); });
 
+  RoControl::DiagnosticsCenter diagnostics;
+  const auto updateCpuHealth = [&] {
+    diagnostics.cpu(cpuMonitor.metrics(), healthGuard.cpuWarningThresholdC(),
+                    healthGuard.cpuCriticalThresholdC(), cpuMonitor.updateInterval());
+    diagnostics.battery(cpuMonitor.batteryMetrics());
+  };
+  QObject::connect(&cpuMonitor, &CpuMonitor::metricsChanged, &diagnostics, updateCpuHealth);
+  QObject::connect(&healthGuard, &HealthGuard::thresholdsChanged, &diagnostics, updateCpuHealth);
+  updateCpuHealth();
+
+  const auto updateGpuHealth = [&] {
+    const auto metrics = gpuMonitor.metrics();
+    QList<RoControl::ProviderDescriptor> descriptors;
+    const auto devices = gpuMonitor.monitoringDevices();
+    for (const auto &item : devices) {
+      const auto id = item.toMap().value("uuid").toString();
+      descriptors.append(RoControl::ProviderRegistry::describeGpuSample(
+          gpuMonitor.monitoringMetrics(id)));
+    }
+    if (devices.isEmpty() && metrics.contains("providerId"))
+      descriptors.append(RoControl::ProviderRegistry::describeGpuSample(metrics));
+    diagnostics.gpu(descriptors, !devices.isEmpty() ||
+                    !descriptors.isEmpty() || gpuMonitor.inventoryObserved(),
+                    gpuMonitor.updateInterval());
+    diagnostics.gpuPolicy(metrics, healthGuard.gpuWarningThresholdC(),
+                          healthGuard.gpuCriticalThresholdC(), gpuMonitor.updateInterval());
+    diagnostics.gpuTiming(gpuMonitor.samplingDiagnostics());
+  };
+  QObject::connect(&gpuMonitor, &GpuMonitor::metricsChanged, &diagnostics, updateGpuHealth);
+  QObject::connect(&healthGuard, &HealthGuard::thresholdsChanged, &diagnostics, updateGpuHealth);
+  updateGpuHealth();
+
+  const auto updateMemoryHealth = [&] { diagnostics.memory(ramMonitor.metrics(), ramMonitor.updateInterval()); };
+  const auto updateDiskHealth = [&] { diagnostics.storage(diskMonitor.metrics(), diskMonitor.diskStats(), diskMonitor.updateInterval()); };
+  const auto updateNetworkHealth = [&] { diagnostics.network(networkMonitor.metrics(), networkMonitor.interfaces(), networkMonitor.updateInterval()); };
+  QObject::connect(&ramMonitor, &RamMonitor::metricsChanged, &diagnostics, updateMemoryHealth);
+  QObject::connect(&diskMonitor, &DiskMonitor::diskStatsChanged, &diagnostics, updateDiskHealth);
+  QObject::connect(&networkMonitor, &NetworkMonitor::networkStatsChanged, &diagnostics, updateNetworkHealth);
+  updateMemoryHealth();
+  updateDiskHealth();
+  updateNetworkHealth();
+  QObject::connect(&deviceManagement, &DeviceManagement::storageChanged, &diagnostics,
+                   [&] { diagnostics.smart(deviceManagement.storage()); });
+
+  diagnostics.platform(systemInfo.executionEnvironment());
+  QObject::connect(&serviceManager, &RoControl::ServiceManager::diagnosticSnapshot,
+                   &diagnostics, &RoControl::DiagnosticsCenter::services);
+  QObject::connect(serviceManager.provider(), &RoControl::SystemdProvider::connectionStateChanged,
+                   &diagnostics, [&](RoControl::ServiceScope scope, bool connected) {
+    if (!connected)
+      diagnostics.serviceDisconnected(RoControl::serviceScopeToString(scope));
+  });
+  QObject::connect(serviceManager.provider(), &RoControl::SystemdProvider::serviceActionFinished,
+                   &diagnostics, [&](const QString &id, const QString &action, const QString &result,
+                                     const QString &, const QString &) {
+    diagnostics.serviceAction(id, action, result);
+  });
+  const auto updateCompatibility = [&] {
+    diagnostics.compatibility(driverCenter.compatibility(), driverCenter.gpus());
+  };
+  QObject::connect(&driverCenter, &RoControl::DriverCenter::snapshotChanged,
+                   &diagnostics, updateCompatibility);
+  updateCompatibility();
+  const auto updateEcosystem = [&] {
+    diagnostics.ecosystem(ecosystemCenter.components(), aiRuntimeCenter.sentinelConnection(),
+                          oemCenter.activeProvider().value("status").toString());
+  };
+  QObject::connect(&ecosystemCenter, &RoControl::EcosystemCenter::snapshotChanged,
+                   &diagnostics, updateEcosystem);
+  QObject::connect(&aiRuntimeCenter, &RoControl::AiRuntimeCenter::snapshotChanged,
+                   &diagnostics, updateEcosystem);
+  QObject::connect(&oemCenter, &RoControl::OemCenter::snapshotChanged,
+                   &diagnostics, updateEcosystem);
+  updateEcosystem();
+
+  bool fanStatusObserved = false;
+  const auto updateCooling = [&] {
+    diagnostics.cooling(controlClient.isServiceAvailable(), fanStatusObserved,
+                        fanController.safetyOverrideActive(), fanController.controlSupported(),
+                        powerController.controlSupported(), fanController.primaryDeviceId());
+  };
+  QObject::connect(&fanController, &FanController::safetyOverrideActiveChanged,
+                   &diagnostics, updateCooling);
+  QObject::connect(&fanController, &FanController::controlSupportedChanged,
+                   &diagnostics, updateCooling);
+  QObject::connect(&powerController, &PowerController::controlSupportedChanged,
+                   &diagnostics, updateCooling);
+  QObject::connect(&controlClient, &RoControl::ControlClient::serviceAvailableChanged,
+                   &diagnostics, [&](bool connected) {
+    diagnostics.connection(connected);
+    if (!connected) {
+      fanStatusObserved = false;
+      updateCooling();
+    }
+  });
+  diagnostics.connection(controlClient.isServiceAvailable());
+  updateCooling();
+  QObject::connect(&controlClient, &RoControl::ControlClient::requestCompleted,
+                   &diagnostics, [&](const QString &method, const RoControl::ControlResult &result) {
+    if (method == "GetFanStatus") {
+      fanStatusObserved = result.isOk() && result.data.contains("safetyOverrideActive");
+      const auto timing = result.data.value("samplingDiagnostics").toObject();
+      if (!timing.isEmpty())
+        diagnostics.gpuTiming(timing.toVariantMap());
+      // The controller applies this result in its own callback.
+      QTimer::singleShot(0, &diagnostics, updateCooling);
+    }
+    if (!method.startsWith("Get"))
+      diagnostics.controlResult(result);
+  });
+  QObject::connect(&controlClient, &RoControl::ControlClient::fanStateChanged,
+                   &diagnostics, [&](const QString &, const QJsonObject &state) {
+    if (state.contains("safetyOverrideActive")) {
+      fanStatusObserved = true;
+      updateCooling();
+    }
+  });
+  QObject::connect(&diagnostics, &RoControl::DiagnosticsCenter::auditRequested,
+                   &controlClient, &RoControl::ControlClient::requestAuditSummary);
+  QObject::connect(&controlClient, &RoControl::ControlClient::auditSummaryReceived,
+                   &diagnostics, [&](const auto &result) { diagnostics.controlResult(result, true); });
+  QFutureWatcher<QVariantMap> kernelHealth;
+  QObject::connect(&kernelHealth, &QFutureWatcher<QVariantMap>::finished, &diagnostics, [&] {
+    const auto result = kernelHealth.result();
+    diagnostics.kernelJournal(result.value("state").toString(), result.value("kernelErrors").toInt(),
+                              result.value("oomKills").toInt(), result.value("capturedAtUtcMs").toLongLong());
+  });
+  QObject::connect(&diagnostics, &RoControl::DiagnosticsCenter::refreshRequested, &diagnostics, [&] {
+    serviceManager.refreshDiagnostics();
+    fanController.refresh();
+    if (!kernelHealth.isRunning())
+      kernelHealth.setFuture(QtConcurrent::run(&RoControl::JournalProvider::kernelHealthSummary));
+  });
+
   auto *detectionWatcher = new QFutureWatcher<NvidiaDetector::GpuInfo>(&app);
   detectionWatcher->setFuture(QtConcurrent::run([] {
     NvidiaDetector startupDetector;
@@ -595,6 +732,7 @@ int main(int argc, char *argv[]) {
                            QVariant::fromValue(&deviceManagement));
   initialProperties.insert(QStringLiteral("controlClient"),
                            QVariant::fromValue(&controlClient));
+  initialProperties.insert(QStringLiteral("diagnostics"), QVariant::fromValue(&diagnostics));
   engine.setInitialProperties(initialProperties);
 
   QObject::connect(
@@ -615,15 +753,15 @@ int main(int argc, char *argv[]) {
         return window->property("visiblePageId").toString();
       };
       const auto usesRam = [](const QString &page) {
-        return page == "overview" || page == "telemetry" || page == "hardware";
+        return page == "overview" || page == "telemetry" || page == "hardware" || page == "diagnostics";
       };
       const auto usesDisk = [window](const QString &page) {
-        return page == "overview" || page == "telemetry" ||
+        return page == "overview" || page == "telemetry" || page == "diagnostics" ||
                (page == "monitor" &&
                 window->property("monitorView") == "storage");
       };
       const auto usesNetwork = [window](const QString &page) {
-        return page == "overview" || page == "telemetry" ||
+        return page == "overview" || page == "telemetry" || page == "diagnostics" ||
                (page == "monitor" &&
                 window->property("monitorView") == "network");
       };
@@ -644,7 +782,8 @@ int main(int argc, char *argv[]) {
         gpuMonitor.setUpdateInterval(coreMs);
         const bool needRam = usesRam(page);
         cpuMonitor.setAdvancedSamplingEnabled(
-            page == "overview" || page == "telemetry" || page == "power");
+            page == "overview" || page == "telemetry" || page == "power" || page == "diagnostics");
+        gpuMonitor.setDiagnosticsInventoryEnabled(page == "diagnostics");
         gpuMonitor.setProcessSamplingEnabled(
             page == "telemetry" && window->property("telemetryView") == "gpu");
         const bool needProcess = usesProcesses(page);

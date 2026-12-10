@@ -1444,6 +1444,11 @@ RoControlDBusService::handleGetFanStatus(const RoControl::DBusCaller &caller,
   result.deviceId = m_fan->resolveDeviceId(deviceId);
   result.appliedValue = m_fan->appliedMode();
   result.data = m_fan->toStateJson();
+  if (m_gpu) {
+    auto timing = m_gpu->samplingDiagnostics();
+    timing.insert("daemon", true);
+    result.data.insert("samplingDiagnostics", QJsonObject::fromVariantMap(timing));
+  }
   return result;
 }
 

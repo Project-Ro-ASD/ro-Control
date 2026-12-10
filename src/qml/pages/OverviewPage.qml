@@ -19,6 +19,7 @@ ScrollView {
     property var networkMonitor: null
     property var processMonitor: null
     property var healthGuard: null
+    property var diagnostics: null
     property var fanController: null
     property var powerController: null
     property string verifiedPowerProfile: powerController?.systemPowerProfileSupported
@@ -56,13 +57,18 @@ ScrollView {
     readonly property bool networkRatesValid: sampleState(networkMeta, Math.max(monitorMs, 2000) * 3) === "ready"
         && connectedInterfaces.length > 0 && connectedInterfaces.every(iface => iface.rateValid
             && Number.isFinite(iface.rxBytesPerSec) && Number.isFinite(iface.txBytesPerSec))
-    readonly property string thermalState: healthGuard?.alertActive ? (healthGuard.lastAlertSeverity === "critical" ? "critical" : "warning")
-        : fanController?.safetyOverrideActive ? "override"
-        : !healthGuard || (!Number.isFinite(cpuTemperature) && !Number.isFinite(gpuTemperature)) ? "unknown" : "clear"
+    readonly property string thermalState: {
+        if (diagnostics)
+            return diagnostics.thermalState;
+        return healthGuard?.alertActive ? (healthGuard.lastAlertSeverity === "critical" ? "critical" : "warning")
+            : fanController?.safetyOverrideActive ? "override"
+            : !healthGuard || (!Number.isFinite(cpuTemperature) && !Number.isFinite(gpuTemperature)) ? "unknown" : "clear";
+    }
     readonly property string serviceState: serviceManager?.providerState ?? "unavailable"
     readonly property bool controlConnected: controlClient?.serviceAvailable === true
     readonly property var ecosystemComponents: Array.from(ecosystemCenter?.components ?? [])
 
+    signal openDiagnosticsRequested()
     signal openMonitorRequested(string view)
     signal openResourcesRequested(string view)
     signal openServicesRequested(string statusFilter)
@@ -279,9 +285,10 @@ ScrollView {
         Components.StatusBanner {
             Layout.fillWidth: true
             theme: page.theme
-            tone: page.thermalState === "critical" ? "error" : "warning"
+            tone: ["critical", "override"].includes(page.thermalState) ? "error" : "warning"
             text: ["critical", "warning", "override"].includes(page.thermalState)
-                ? qsTr("%1. Open Live Telemetry for details.").arg(page.thermalLabel()) : ""
+                ? (page.diagnostics ? qsTr("%1. Open System Health for details.")
+                    : qsTr("%1. Open Live Telemetry for details.")).arg(page.thermalLabel()) : ""
         }
 
         GridLayout {
@@ -436,10 +443,16 @@ ScrollView {
 
                 Components.StatusIndicator {
                     Layout.fillWidth: true
-                    visible: !["critical", "warning", "override"].includes(page.thermalState)
                     theme: page.theme
-                    text: page.thermalLabel()
-                    tone: page.thermalState === "normal" ? "success" : "neutral"
+                    text: page.diagnostics
+                        ? qsTr("%1 normal · %2 warnings · %3 critical · %4 unknown")
+                            .arg((page.diagnostics.counts.normal ?? 0).toLocaleString(Qt.locale(), "f", 0))
+                            .arg((page.diagnostics.counts.warning ?? 0).toLocaleString(Qt.locale(), "f", 0))
+                            .arg((page.diagnostics.counts.critical ?? 0).toLocaleString(Qt.locale(), "f", 0))
+                            .arg((page.diagnostics.counts.unknown ?? 0).toLocaleString(Qt.locale(), "f", 0))
+                        : page.thermalLabel()
+                    tone: page.diagnostics?.counts.critical > 0 ? "error"
+                        : page.diagnostics?.counts.warning > 0 ? "warning" : "neutral"
                 }
 
                 HealthRow {
@@ -460,6 +473,11 @@ ScrollView {
                     Layout.fillWidth: true
                     spacing: page.theme.tokens.spaceSm
 
+                    OverviewAction {
+                        visible: !!page.diagnostics
+                        text: qsTr("Open System Health")
+                        onClicked: page.openDiagnosticsRequested()
+                    }
                     OverviewAction {
                         objectName: "overviewFailedServicesCard"
                         text: page.serviceState === "ready" && page.serviceManager.failedCount > 0

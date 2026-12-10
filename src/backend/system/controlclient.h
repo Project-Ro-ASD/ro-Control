@@ -68,9 +68,12 @@ public:
 
   // Audit
   ControlResult getAuditLog(int limit = 50);
+  void requestAuditSummary();
 
 signals:
   void serviceAvailableChanged(bool available);
+  void requestCompleted(const QString &method, const ControlResult &result);
+  void auditSummaryReceived(const ControlResult &result);
   void fanStateChanged(const QString &deviceId, const QJsonObject &state);
   void powerStateChanged(const QString &deviceId, const QJsonObject &state);
   void thermalAlertReceived(const QString &source, int temperatureC,
@@ -93,6 +96,7 @@ private:
   QString m_serviceName;
   QDBusServiceWatcher m_watcher;
   bool m_serviceAvailable = false;
+  bool m_auditPending = false;
 
   struct CachedRead {
     ControlResult result;

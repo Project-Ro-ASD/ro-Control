@@ -2604,6 +2604,11 @@ Third-party akmod modules require MOK signing.</translation>
         <source>RO-ASD Ecosystem</source>
         <translation>RO-ASD Ecosystem</translation>
     </message>
+    <message>
+        <location filename="../src/qml/Main.qml" line="72"/>
+        <source>System Health</source>
+        <translation>System Health</translation>
+    </message>
 </context>
 <context>
     <name>MonitorPage</name>
@@ -5476,6 +5481,21 @@ Choose Accept to continue with the closed-source installation, or Reject to canc
             <numerusform>%n measured interface</numerusform>
             <numerusform>%n measured interfaces</numerusform>
         </translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/OverviewPage.qml" line="299"/>
+        <source>%1. Open System Health for details.</source>
+        <translation>%1. Open System Health for details.</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/OverviewPage.qml" line="457"/>
+        <source>%1 normal · %2 warnings · %3 critical · %4 unknown</source>
+        <translation>%1 normal · %2 warnings · %3 critical · %4 unknown</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/OverviewPage.qml" line="487"/>
+        <source>Open System Health</source>
+        <translation>Open System Health</translation>
     </message>
 </context>
 <context>
@@ -8622,6 +8642,673 @@ No packages will be installed automatically.</translation>
     <message>
         <source>Last minute</source>
         <translation>Last minute</translation>
+    </message>
+</context>
+<context>
+    <name>DiagnosticsPage</name>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="38"/>
+        <source>Normal</source>
+        <translation>Normal</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="39"/>
+        <source>Informational</source>
+        <translation>Informational</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="40"/>
+        <source>Warning</source>
+        <translation>Warning</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="41"/>
+        <source>Critical</source>
+        <translation>Critical</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="42"/>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="179"/>
+        <source>Unknown</source>
+        <translation>Unknown</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="48"/>
+        <source>Valid evidence</source>
+        <translation>Valid evidence</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="49"/>
+        <source>Stale sample</source>
+        <translation>Stale sample</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="50"/>
+        <source>Invalid measurement</source>
+        <translation>Invalid measurement</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="51"/>
+        <source>Measurement not supported</source>
+        <translation>Measurement not supported</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="52"/>
+        <source>Device suspended</source>
+        <translation>Device suspended</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="53"/>
+        <source>Provider disconnected</source>
+        <translation>Provider disconnected</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="54"/>
+        <source>Access denied</source>
+        <translation>Access denied</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="55"/>
+        <source>Provider error</source>
+        <translation>Provider error</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="56"/>
+        <source>Measurement unavailable</source>
+        <translation>Measurement unavailable</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="57"/>
+        <source>Awaiting evidence</source>
+        <translation>Awaiting evidence</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="63"/>
+        <source>Ongoing</source>
+        <translation>Ongoing</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="64"/>
+        <source>Resolved</source>
+        <translation>Resolved</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="65"/>
+        <source>Subject removed</source>
+        <translation>Subject removed</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="66"/>
+        <source>Current status unverified</source>
+        <translation>Current status unverified</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="72"/>
+        <source>CPU temperature</source>
+        <translation>CPU temperature</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="73"/>
+        <source>CPU utilization</source>
+        <translation>CPU utilization</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="74"/>
+        <source>CPU frequency and topology</source>
+        <translation>CPU frequency and topology</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="75"/>
+        <source>CPU pressure</source>
+        <translation>CPU pressure</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="76"/>
+        <source>CPU thermal throttling counters</source>
+        <translation>CPU thermal throttling counters</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="77"/>
+        <source>Memory, swap and compression</source>
+        <translation>Memory, swap and compression</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="78"/>
+        <source>Memory pressure</source>
+        <translation>Memory pressure</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="79"/>
+        <source>Battery and AC inventory</source>
+        <translation>Battery and AC inventory</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="80"/>
+        <source>Battery capacity and charge</source>
+        <translation>Battery capacity and charge</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="81"/>
+        <source>Graphics inventory</source>
+        <translation>Graphics inventory</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="82"/>
+        <source>Graphics telemetry</source>
+        <translation>Graphics telemetry</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="83"/>
+        <source>GPU temperature policy</source>
+        <translation>GPU temperature policy</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="84"/>
+        <source>Fan safety override</source>
+        <translation>Fan safety override</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="85"/>
+        <source>Storage inventory</source>
+        <translation>Storage inventory</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="86"/>
+        <source>Filesystem capacity and access</source>
+        <translation>Filesystem capacity and access</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="87"/>
+        <source>Drive SMART status</source>
+        <translation>Drive SMART status</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="88"/>
+        <source>Local network inventory</source>
+        <translation>Local network inventory</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="89"/>
+        <source>Local link and counters</source>
+        <translation>Local link and counters</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="90"/>
+        <source>Service inventory</source>
+        <translation>Service inventory</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="91"/>
+        <source>Service runtime state</source>
+        <translation>Service runtime state</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="92"/>
+        <source>Latest restart result</source>
+        <translation>Latest restart result</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="93"/>
+        <source>Resource observation scope</source>
+        <translation>Resource observation scope</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="94"/>
+        <source>Kernel and Secure Boot</source>
+        <translation>Kernel and Secure Boot</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="95"/>
+        <source>Graphics kernel module</source>
+        <translation>Graphics kernel module</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="96"/>
+        <source>Kernel journal and OOM kills</source>
+        <translation>Kernel journal and OOM kills</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="97"/>
+        <source>Control service connection</source>
+        <translation>Control service connection</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="98"/>
+        <source>GPU sampling and timing</source>
+        <translation>GPU sampling and timing</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="99"/>
+        <source>Control operation results</source>
+        <translation>Control operation results</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="100"/>
+        <source>Authorized audit summary</source>
+        <translation>Authorized audit summary</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="105"/>
+        <source>OEM provider</source>
+        <translation>OEM provider</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="115"/>
+        <source>Temperature is evaluated against the configured HealthGuard policy.</source>
+        <translation>Temperature is evaluated against the configured HealthGuard policy.</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="118"/>
+        <source>High utilization persisted for at least 30 seconds.</source>
+        <translation>High utilization persisted for at least 30 seconds.</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="119"/>
+        <source>Observed utilization and capacity.</source>
+        <translation>Observed utilization and capacity.</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="121"/>
+        <source>The kernel reported sustained time stalled on memory.</source>
+        <translation>The kernel reported sustained time stalled on memory.</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="122"/>
+        <source>Kernel pressure-stall measurements.</source>
+        <translation>Kernel pressure-stall measurements.</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="124"/>
+        <source>A CPU thermal throttle counter increased between samples.</source>
+        <translation>A CPU thermal throttle counter increased between samples.</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="125"/>
+        <source>Counters record thermal events when the CPU exposes them.</source>
+        <translation>Counters record thermal events when the CPU exposes them.</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="128"/>
+        <source>One or more GPU sensors reached a limit reported by the device.</source>
+        <translation>One or more GPU sensors reached a limit reported by the device.</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="129"/>
+        <source>Measurements and provider status for this graphics device.</source>
+        <translation>Measurements and provider status for this graphics device.</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="131"/>
+        <source>The control service reports an active fan safety override.</source>
+        <translation>The control service reports an active fan safety override.</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="132"/>
+        <source>The control service reports cooling status. Physical control needs hardware verification.</source>
+        <translation>The control service reports cooling status. Physical control needs hardware verification.</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="134"/>
+        <source>The capacity ratio describes battery aging. It is calculated from comparable full and design values.</source>
+        <translation>The capacity ratio describes battery aging. It is calculated from comparable full and design values.</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="137"/>
+        <source>This mount changed to read-only during observation.</source>
+        <translation>This mount changed to read-only during observation.</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="138"/>
+        <source>This filesystem is approaching its available capacity.</source>
+        <translation>This filesystem is approaching its available capacity.</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="139"/>
+        <source>Capacity and mount permissions observed by the system.</source>
+        <translation>Capacity and mount permissions observed by the system.</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="141"/>
+        <source>Latest explicit SMART read for this drive.</source>
+        <translation>Latest explicit SMART read for this drive.</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="143"/>
+        <source>Units in the user service manager.</source>
+        <translation>Units in the user service manager.</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="143"/>
+        <source>Units in the system service manager.</source>
+        <translation>Units in the system service manager.</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="145"/>
+        <source>Bounded sample from the current boot. Only aggregate counts are retained.</source>
+        <translation>Bounded sample from the current boot. Only aggregate counts are retained.</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="147"/>
+        <source>Resource measurements reflect the files visible to ro-Control. Container quotas need independent evidence.</source>
+        <translation>Resource measurements reflect the files visible to ro-Control. Container quotas need independent evidence.</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="149"/>
+        <source>Running and next kernel evidence from Driver Center.</source>
+        <translation>Running and next kernel evidence from Driver Center.</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="151"/>
+        <source>Status of configured local RPM channels. Package signatures require separate verification.</source>
+        <translation>Status of configured local RPM channels. Package signatures require separate verification.</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="153"/>
+        <source>Timing observed by the control service.</source>
+        <translation>Timing observed by the control service.</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="153"/>
+        <source>Timing observed by the desktop application.</source>
+        <translation>Timing observed by the desktop application.</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="161"/>
+        <source>Open the related view to check data availability.</source>
+        <translation>Open the related view to check data availability.</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="163"/>
+        <source>Check the drive details and confirm that a current backup is available.</source>
+        <translation>Check the drive details and confirm that a current backup is available.</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="165"/>
+        <source>Check the control service and its journal.</source>
+        <translation>Check the control service and its journal.</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="167"/>
+        <source>Inspect the selected service and its journal.</source>
+        <translation>Inspect the selected service and its journal.</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="169"/>
+        <source>Review memory pressure and kernel events together.</source>
+        <translation>Review memory pressure and kernel events together.</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="171"/>
+        <source>Review the affected filesystem and the available capacity.</source>
+        <translation>Review the affected filesystem and the available capacity.</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="173"/>
+        <source>Inspect memory demand and swap activity.</source>
+        <translation>Inspect memory demand and swap activity.</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="174"/>
+        <source>Inspect recent measurements and the related device status.</source>
+        <translation>Inspect recent measurements and the related device status.</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="186"/>
+        <source>Yes</source>
+        <translation>Yes</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="186"/>
+        <source>No</source>
+        <translation>No</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="190"/>
+        <source>%1 %</source>
+        <translation>%1 %</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="191"/>
+        <source>%1 °C</source>
+        <translation>%1 °C</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="192"/>
+        <source>%1 ms</source>
+        <translation>%1 ms</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="193"/>
+        <source>%1 MiB</source>
+        <translation>%1 MiB</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="194"/>
+        <source>%1 MHz</source>
+        <translation>%1 MHz</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="195"/>
+        <source>%1 Wh</source>
+        <translation>%1 Wh</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="196"/>
+        <source>%1 B/s</source>
+        <translation>%1 B/s</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="197"/>
+        <source>%1 B</source>
+        <translation>%1 B</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="198"/>
+        <source>%1 RPM</source>
+        <translation>%1 RPM</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="199"/>
+        <source>%1 W</source>
+        <translation>%1 W</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="223"/>
+        <source>System Health</source>
+        <translation>System Health</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="224"/>
+        <source>Hardware, system services and recent diagnostic events</source>
+        <translation>Hardware, system services and recent diagnostic events</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="237"/>
+        <source>%1 %2</source>
+        <translation>%1 %2</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="248"/>
+        <source>Health checks</source>
+        <translation>Health checks</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="249"/>
+        <source>Event history</source>
+        <translation>Event history</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="261"/>
+        <source>Filter by severity</source>
+        <translation>Filter by severity</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="262"/>
+        <source>All severities</source>
+        <translation>All severities</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="267"/>
+        <source>Refresh checks</source>
+        <translation>Refresh checks</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="273"/>
+        <source>Review diagnostic report</source>
+        <translation>Review diagnostic report</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="285"/>
+        <source>Show hidden events</source>
+        <translation>Show hidden events</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="296"/>
+        <source>No matching events</source>
+        <translation>No matching events</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="296"/>
+        <source>No matching checks</source>
+        <translation>No matching checks</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="344"/>
+        <source>Technical details</source>
+        <translation>Technical details</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="357"/>
+        <source>Open related view</source>
+        <translation>Open related view</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="363"/>
+        <source>Read audit summary</source>
+        <translation>Read audit summary</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="365"/>
+        <source>Uses the existing audit authorization policy.</source>
+        <translation>Uses the existing audit authorization policy.</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="369"/>
+        <source>Mark as seen</source>
+        <translation>Mark as seen</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="374"/>
+        <source>Show event</source>
+        <translation>Show event</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="374"/>
+        <source>Hide event</source>
+        <translation>Hide event</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="391"/>
+        <source>Rule %1 · Source %2</source>
+        <translation>Rule %1 · Source %2</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="392"/>
+        <source>Verification %1 · Access %2</source>
+        <translation>Verification %1 · Access %2</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="393"/>
+        <source>First observed %1</source>
+        <translation>First observed %1</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="394"/>
+        <source>Last observed %1</source>
+        <translation>Last observed %1</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="395"/>
+        <source>Sample %1 · Generation %2</source>
+        <translation>Sample %1 · Generation %2</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="399"/>
+        <source>Last transition %1</source>
+        <translation>Last transition %1</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="417"/>
+        <source>Diagnostic report preview</source>
+        <translation>Diagnostic report preview</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="430"/>
+        <source>Includes version, resource inventory, provider status, health checks and aggregate error counts. Identifiers are replaced with report-local aliases. Raw logs and private network data are excluded.</source>
+        <translation>Includes version, resource inventory, provider status, health checks and aggregate error counts. Identifiers are replaced with report-local aliases. Raw logs and private network data are excluded.</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="441"/>
+        <source>Anonymized report contents</source>
+        <translation>Anonymized report contents</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="448"/>
+        <source>Save JSON</source>
+        <translation>Save JSON</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="452"/>
+        <source>Save Markdown</source>
+        <translation>Save Markdown</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="467"/>
+        <source>Save diagnostic report</source>
+        <translation>Save diagnostic report</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="470"/>
+        <source>JSON files (*.json)</source>
+        <translation>JSON files (*.json)</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="470"/>
+        <source>Markdown files (*.md)</source>
+        <translation>Markdown files (*.md)</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="472"/>
+        <source>Report saved.</source>
+        <translation>Report saved.</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="472"/>
+        <source>Could not save the report.</source>
+        <translation>Could not save the report.</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="115"/>
+        <source>Temperature is evaluated against the sensor limits and the HealthGuard policy.</source>
+        <translation>Temperature is evaluated against the sensor limits and the HealthGuard policy.</translation>
+    </message>
+</context>
+<context>
+    <name>RoControl::DiagnosticsCenter</name>
+    <message>
+        <location filename="../src/backend/system/diagnosticscenter.cpp" line="952"/>
+        <source>System diagnostic report</source>
+        <translation>System diagnostic report</translation>
+    </message>
+    <message>
+        <location filename="../src/backend/system/diagnosticscenter.cpp" line="953"/>
+        <source>Generated (UTC)</source>
+        <translation>Generated (UTC)</translation>
+    </message>
+    <message>
+        <location filename="../src/backend/system/diagnosticscenter.cpp" line="961"/>
+        <source>Technical details</source>
+        <translation>Technical details</translation>
     </message>
 </context>
 </TS>

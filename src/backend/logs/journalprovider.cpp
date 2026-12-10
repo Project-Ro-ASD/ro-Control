@@ -230,6 +230,62 @@ bool applyQueryMatches(sd_journal *j, const JournalQuery &query,
 } // namespace
 #endif
 
+QVariantMap JournalProvider::kernelHealthSummary() {
+  const auto now = QDateTime::currentMSecsSinceEpoch();
+  QVariantMap data{{"capturedAtUtcMs", now}, {"state", "unavailable"}};
+#ifdef RO_CONTROL_HAS_LIBSYSTEMD
+  const auto access = probeSystemJournalFiles();
+  if (!access.anyReadable) {
+    if (access.anyPermissionDenied)
+      data.insert("state", "access_denied");
+    return data;
+  }
+  sd_journal *raw = nullptr;
+  if (sd_journal_open(&raw, SD_JOURNAL_LOCAL_ONLY | SD_JOURNAL_SYSTEM) < 0)
+    return data;
+  JournalPtr journal(raw);
+  const auto boot = currentBootIdString();
+  if (boot.isEmpty() ||
+      addMatchStr(raw, QByteArrayLiteral("_TRANSPORT=kernel")) < 0 ||
+      addMatchStr(raw, QByteArrayLiteral("_BOOT_ID=") + boot.toLatin1()) < 0)
+    return data;
+  for (int priority = 0; priority <= 4; ++priority)
+    if (addMatchStr(raw, QByteArrayLiteral("PRIORITY=") + QByteArray::number(priority)) < 0)
+      return data;
+  if (sd_journal_seek_tail(raw) < 0)
+    return data;
+  const auto cutoff = quint64(now - 24LL * 60 * 60 * 1000) * 1000;
+  int errors = 0;
+  int oomKills = 0;
+  int scanned = 0;
+  for (; scanned < 200; ++scanned) {
+    const int result = sd_journal_previous(raw);
+    if (result < 0)
+      return data;
+    if (result == 0)
+      break;
+    uint64_t time = 0;
+    if (sd_journal_get_realtime_usec(raw, &time) < 0)
+      return data;
+    if (time < cutoff)
+      break;
+    bool priorityOk = false;
+    const int priority = readField(raw, "PRIORITY").toInt(&priorityOk);
+    errors += priorityOk && priority <= 3;
+    const auto message = readField(raw, "MESSAGE");
+    oomKills += message.startsWith(QLatin1String("Out of memory: Killed process ")) ||
+                message.startsWith(QLatin1String("Memory cgroup out of memory: Killed process "));
+  }
+  data.insert("state", "ready");
+  data.insert("kernelErrors", errors);
+  data.insert("oomKills", oomKills);
+  data.insert("entriesScanned", scanned);
+#else
+  data.insert("state", "unsupported");
+#endif
+  return data;
+}
+
 JournalProvider::JournalProvider(QObject *parent) : QObject(parent) {
   registerJournalMetaTypes();
 }

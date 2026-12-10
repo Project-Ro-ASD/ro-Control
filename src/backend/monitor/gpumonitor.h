@@ -1,6 +1,7 @@
 #pragma once
 
 #include <QDeadlineTimer>
+#include <QElapsedTimer>
 #include <QHash>
 #include <QObject>
 #include <QTimer>
@@ -132,6 +133,11 @@ public:
   Q_INVOKABLE bool killGpuProcessVerified(int pid, qint64 startTicks,
                                           const QString &gpuId);
   void setProcessSamplingEnabled(bool enabled);
+  void setDiagnosticsInventoryEnabled(bool enabled) {
+    m_diagnosticsInventoryEnabled = enabled;
+  }
+  QVariantMap samplingDiagnostics() const;
+  bool inventoryObserved() const { return m_drmCapturedAt > 0 && !m_drmDeadline.hasExpired(); }
   Q_INVOKABLE void setSelectedGpuIndex(int index);
   void setUpdateInterval(int intervalMs);
 
@@ -231,4 +237,16 @@ private:
   bool m_processQueryInFlight = false;
   quint64 m_refreshTickCount = 0;
   bool m_asyncRefreshInFlight = false;
+  bool m_diagnosticsInventoryEnabled = false;
+  QElapsedTimer m_samplingClock;
+  qint64 m_queryDurationMs = -1;
+  qint64 m_lastSampleMonotonicMs = -1;
+  qint64 m_sampleIntervalMs = -1;
+  qint64 m_eventLoopDelayMs = -1;
+  qint64 m_nextTimerTickMs = 0;
+  qint64 m_lastValidSampleUtcMs = 0;
+  qint64 m_samplingCapturedAt = 0;
+  quint64 m_staleSamples = 0;
+  quint64 m_providerErrors = 0;
+  quint64 m_samplingGeneration = 0;
 };

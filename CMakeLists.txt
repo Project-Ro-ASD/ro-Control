@@ -142,6 +142,7 @@ set(BACKEND_SOURCES
     src/backend/fan/fancontroller.cpp
     src/backend/power/powercontroller.cpp
     src/backend/system/healthguard.cpp
+    src/backend/system/diagnosticscenter.cpp
     src/backend/system/guiinstance.cpp
     src/backend/system/controltypes.cpp
     src/backend/system/polkitauthorizer.cpp
@@ -276,6 +277,7 @@ qt_add_qml_module(ro-control
         src/qml/style/Palettes.js
         src/qml/Main.qml
         src/qml/pages/OverviewPage.qml
+        src/qml/pages/DiagnosticsPage.qml
         src/qml/pages/SettingsPage.qml
         src/qml/pages/DriverPage.qml
         src/qml/pages/MonitorPage.qml
