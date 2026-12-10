@@ -20,6 +20,7 @@
 #include <QRegularExpression>
 #include <QtConcurrentRun>
 #include <algorithm>
+#include <limits>
 
 namespace {
 
@@ -314,6 +315,7 @@ QVariantList batteries() {
                                             : QByteArray{};
     };
     if (read(QStringLiteral("type")) != "Battery" ||
+        read(QStringLiteral("scope")) == "Device" ||
         read(QStringLiteral("present")) == "0")
       continue;
 
@@ -323,15 +325,16 @@ QVariantList batteries() {
          QString::fromUtf8(read(QStringLiteral("status")))},
         {QStringLiteral("model"),
          QString::fromUtf8(read(QStringLiteral("model_name")))}};
-    const auto number = [&read, &battery](const QString &attribute,
-                                          const QString &key,
-                                          qlonglong minimum = 0) {
+    const auto number = [&read,
+                         &battery](const QString &attribute, const QString &key,
+                                   qlonglong maximum =
+                                       std::numeric_limits<qlonglong>::max()) {
       bool ok = false;
       const auto value = read(attribute).toLongLong(&ok);
-      if (ok && value >= minimum)
+      if (ok && value >= 0 && value <= maximum)
         battery.insert(key, value);
     };
-    number(QStringLiteral("capacity"), QStringLiteral("percent"));
+    number(QStringLiteral("capacity"), QStringLiteral("percent"), 100);
     number(QStringLiteral("cycle_count"), QStringLiteral("cycles"));
     number(QStringLiteral("power_now"), QStringLiteral("microwatts"));
     bool nowOk = false;
@@ -346,7 +349,7 @@ QVariantList batteries() {
     const auto draw = battery.value(QStringLiteral("microwatts")).toLongLong();
     // Both values are measured in micro-units. A positive instantaneous rate
     // gives an estimate only for an explicitly charging or discharging pack.
-    if (nowOk && fullEnergyOk && draw > 0 && energyNow >= 0 &&
+    if (nowOk && fullEnergyOk && fullEnergy > 0 && draw > 0 && energyNow >= 0 &&
         energyNow <= fullEnergy) {
       if (state == QStringLiteral("Charging"))
         battery.insert(QStringLiteral("remainingSeconds"),

@@ -24,6 +24,10 @@
         <translation>Listo</translation>
     </message>
     <message>
+        <source>Check package updates</source>
+        <translation>Buscar actualizaciones de paquetes</translation>
+    </message>
+    <message>
         <location line="-938"/>
         <source>Update</source>
         <translation>Actualización</translation>
@@ -4749,6 +4753,42 @@ Elija Aceptar para continuar con la instalación de código cerrado o Rechazar p
         <translation>Hardware físico</translation>
     </message>
     <message>
+        <source>Version</source>
+        <translation>Versión</translation>
+    </message>
+    <message>
+        <source>Unsigned</source>
+        <translation>Sin firmar</translation>
+    </message>
+    <message>
+        <source>Signed</source>
+        <translation>Firmado</translation>
+    </message>
+    <message>
+        <source>Operation</source>
+        <translation>Estado de ejecución</translation>
+    </message>
+    <message>
+        <source>Not running</source>
+        <translation>No está en ejecución</translation>
+    </message>
+    <message>
+        <source>Mixed signatures</source>
+        <translation>Firmas mixtas</translation>
+    </message>
+    <message>
+        <source>Contract version</source>
+        <translation>Versión del contrato</translation>
+    </message>
+    <message>
+        <source>AC power</source>
+        <translation>Alimentación de CA</translation>
+    </message>
+    <message>
+        <source>AC / Desktop</source>
+        <translation>CA / Equipo de escritorio</translation>
+    </message>
+    <message>
         <location line="-5"/>
         <location line="+7"/>
         <source>Secure Boot: On</source>
@@ -6492,6 +6532,10 @@ Elija Aceptar para continuar con la instalación de código cerrado o Rechazar p
         <translation>Intervalo del historial</translation>
     </message>
     <message>
+        <source>Latest plotted samples</source>
+        <translation>Últimas muestras del gráfico</translation>
+    </message>
+    <message>
         <source>Last 30 seconds</source>
         <translation>Últimos 30 segundos</translation>
     </message>
@@ -6553,6 +6597,22 @@ Elija Aceptar para continuar con la instalación de código cerrado o Rechazar p
     <message>
         <source>Compute Runtimes</source>
         <translation>Entornos de cómputo</translation>
+    </message>
+    <message>
+        <source>Verified ready: %1</source>
+        <translation>Disponibilidad verificada: %1</translation>
+    </message>
+    <message>
+        <source>No verified AI compute runtimes detected.</source>
+        <translation>No se detectaron entornos de ejecución de IA verificados.</translation>
+    </message>
+    <message>
+        <source>CPU fallback</source>
+        <translation>Alternativa por CPU</translation>
+    </message>
+    <message>
+        <source>Available (unverified): %1</source>
+        <translation>Disponible (sin verificar): %1</translation>
     </message>
     <message>
         <source>Local AI</source>

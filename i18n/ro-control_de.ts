@@ -24,6 +24,10 @@
         <translation>Bereit</translation>
     </message>
     <message>
+        <source>Check package updates</source>
+        <translation>Nach Paketaktualisierungen suchen</translation>
+    </message>
+    <message>
         <location line="-938"/>
         <source>Update</source>
         <translation>Aktualisierung</translation>
@@ -4749,6 +4753,42 @@ Wählen Sie Akzeptieren, um mit der Closed-Source-Installation fortzufahren, ode
         <translation>Physische Hardware</translation>
     </message>
     <message>
+        <source>Version</source>
+        <translation>Version</translation>
+    </message>
+    <message>
+        <source>Unsigned</source>
+        <translation>Nicht signiert</translation>
+    </message>
+    <message>
+        <source>Signed</source>
+        <translation>Signiert</translation>
+    </message>
+    <message>
+        <source>Operation</source>
+        <translation>Betrieb</translation>
+    </message>
+    <message>
+        <source>Not running</source>
+        <translation>Läuft nicht</translation>
+    </message>
+    <message>
+        <source>Mixed signatures</source>
+        <translation>Gemischter Signaturstatus</translation>
+    </message>
+    <message>
+        <source>Contract version</source>
+        <translation>Vertragsversion</translation>
+    </message>
+    <message>
+        <source>AC power</source>
+        <translation>Netzstrom</translation>
+    </message>
+    <message>
+        <source>AC / Desktop</source>
+        <translation>Netzstrom / Desktop</translation>
+    </message>
+    <message>
         <location line="-5"/>
         <location line="+7"/>
         <source>Secure Boot: On</source>
@@ -6492,6 +6532,10 @@ Wählen Sie Akzeptieren, um mit der Closed-Source-Installation fortzufahren, ode
         <translation>Zeitraum des Verlaufs</translation>
     </message>
     <message>
+        <source>Latest plotted samples</source>
+        <translation>Letzte dargestellte Messwerte</translation>
+    </message>
+    <message>
         <source>Last 30 seconds</source>
         <translation>Letzte 30 Sekunden</translation>
     </message>
@@ -6553,6 +6597,22 @@ Wählen Sie Akzeptieren, um mit der Closed-Source-Installation fortzufahren, ode
     <message>
         <source>Compute Runtimes</source>
         <translation>Rechenlaufzeiten</translation>
+    </message>
+    <message>
+        <source>Verified ready: %1</source>
+        <translation>Einsatzbereitschaft geprüft: %1</translation>
+    </message>
+    <message>
+        <source>No verified AI compute runtimes detected.</source>
+        <translation>Keine verifizierten KI-Laufzeiten erkannt.</translation>
+    </message>
+    <message>
+        <source>CPU fallback</source>
+        <translation>CPU-Ausweichbetrieb</translation>
+    </message>
+    <message>
+        <source>Available (unverified): %1</source>
+        <translation>Verfügbar (nicht verifiziert): %1</translation>
     </message>
     <message>
         <source>Local AI</source>

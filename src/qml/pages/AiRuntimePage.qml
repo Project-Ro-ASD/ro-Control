@@ -71,6 +71,23 @@ Flickable {
         }
     }
 
+    function runtimeName(runtime) {
+        return runtime.id === "cpu_fallback" ? qsTr("CPU fallback") : runtime.name || runtime.id;
+    }
+
+    function runtimeSummary() {
+        const runtimes = Array.from(aiRuntimeCenter?.runtimes ?? []);
+        if (!runtimes.length)
+            return "";
+        const ready = runtimes.filter(runtime => runtime.status === "verified_ready").map(runtimeName);
+        if (ready.length)
+            return qsTr("Verified ready: %1").arg(ready.join(", "));
+        const available = runtimes.filter(runtime => runtime.status === "available").map(runtimeName);
+        if (available.length)
+            return qsTr("Available (unverified): %1").arg(available.join(", "));
+        return qsTr("No verified AI compute runtimes detected.");
+    }
+
     function sentinelCompatLabel(compat) {
         switch (compat) {
         case "indirect_via_engine": return qsTr("Sentinel: via local engine");
@@ -127,7 +144,7 @@ Flickable {
             theme: page.theme
             uiScale: page.uiScale
             title: qsTr("Local AI")
-            subtitle: page.aiRuntimeCenter?.overallSummary || ""
+            subtitle: page.runtimeSummary()
         }
 
         ViewSelector {
@@ -359,7 +376,7 @@ Flickable {
                             spacing: 8
 
                             Label {
-                                text: rtCard.modelData.name || rtCard.modelData.id
+                                text: page.runtimeName(rtCard.modelData)
                                 font.pixelSize: Math.round(14 * page.uiScale)
                                 font.weight: Font.DemiBold
                                 color: page.theme.text
@@ -862,9 +879,7 @@ Flickable {
                 Layout.fillWidth: true
                 theme: page.theme
                 label: qsTr("Ro-Store Handoff Mode")
-                value: (page.aiRuntimeCenter && page.aiRuntimeCenter.roStoreBoundary)
-                       ? (page.aiRuntimeCenter.roStoreBoundary.status || "unknown")
-                       : qsTr("Unknown")
+                value: Status.integration(page.aiRuntimeCenter?.roStoreBoundary?.status ?? "unknown")
             }
 
             Label {

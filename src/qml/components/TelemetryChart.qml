@@ -311,6 +311,12 @@ ColumnLayout {
         visible: !chart.compactWhenEmpty || chart.hasSamples
         spacing: chart.theme.tokens.spaceMd
 
+        Label {
+            text: qsTr("Latest plotted samples")
+            color: chart.theme.textMuted
+            font.weight: Font.DemiBold
+        }
+
         Repeater {
             model: chart.series
 

@@ -45,8 +45,10 @@ Item {
         }
         if (previous && time < previous.time)
             rows.length = 0;
+        const staleGap = previous?.status === "ready" && current?.maxAge > 0
+            && time - previous.time >= current.maxAge;
         rows.push({time: time, value: status === "ready" ? value : null,
-                   status: status, gap: !!breaks[key]});
+                   status: status, gap: !!breaks[key] || staleGap});
         delete breaks[key];
         while (rows.length > maxSamples || rows[0].time < time - retentionMs)
             rows.shift();
@@ -148,6 +150,15 @@ Item {
         append("diskTemp", disk.meta, temperatures.length ? Math.max(...temperatures) : undefined, undefined, maxAge);
         append("disk", disk.meta, rates.length && rates.every(Number.isFinite)
                                   ? Math.max(...rates) : undefined, physical.length ? "loading" : "unsupported", maxAge);
+        const deviceKeys = new Set(physical.map(device => "disk:" + diskIdentity(device)));
+        for (const key of Object.keys(currentSamples)) {
+            if (key.startsWith("disk:") && !deviceKeys.has(key)) {
+                delete buffers[key];
+                delete breaks[key];
+                delete currentSamples[key];
+                dirty = true;
+            }
+        }
         for (const device of physical) {
             const id = diskIdentity(device);
             if (id)
@@ -171,8 +182,9 @@ Item {
         append("networkRx", meta, rx, absent, maxAge);
         append("networkTx", meta, tx, absent, maxAge);
         const activeIds = new Set(present.map(interfaceIdentity));
-        for (const key of Object.keys(buffers)) {
-            if ((key.startsWith("rx:") || key.startsWith("tx:")) && !activeIds.has(key.slice(3))) {
+        const knownIds = new Set(interfaces.map(interfaceIdentity));
+        for (const key of Object.keys(currentSamples)) {
+            if ((key.startsWith("rx:") || key.startsWith("tx:")) && !knownIds.has(key.slice(3))) {
                 delete buffers[key];
                 delete breaks[key];
                 delete currentSamples[key];
@@ -183,9 +195,10 @@ Item {
             const id = interfaceIdentity(row);
             if (!id)
                 continue;
-            const status = activeIds.has(id) ? "loading" : "disconnected";
-            append("rx:" + id, meta, row.rateValid ? row.rxBytesPerSec / 1048576 : undefined, status, maxAge);
-            append("tx:" + id, meta, row.rateValid ? row.txBytesPerSec / 1048576 : undefined, status, maxAge);
+            const connected = activeIds.has(id);
+            const status = connected ? "loading" : "disconnected";
+            append("rx:" + id, meta, connected && row.rateValid ? row.rxBytesPerSec / 1048576 : undefined, status, maxAge);
+            append("tx:" + id, meta, connected && row.rateValid ? row.txBytesPerSec / 1048576 : undefined, status, maxAge);
         }
     }
 
@@ -202,12 +215,13 @@ Item {
             now = Date.now();
             capture();
         } else {
-            for (const key of Object.keys(buffers)) {
+            for (const key of Object.keys(currentSamples)) {
                 if (key.startsWith("rx:") || key.startsWith("tx:")) {
                     delete buffers[key];
+                    delete breaks[key];
                     delete currentSamples[key];
                     dirty = true;
-                } else {
+                } else if (buffers[key]?.length) {
                     breaks[key] = true;
                 }
             }
@@ -266,7 +280,6 @@ Item {
                 if (!rows.length) {
                     delete history.buffers[key];
                     delete history.breaks[key];
-                    delete history.currentSamples[key];
                     history.dirty = true;
                 }
             }

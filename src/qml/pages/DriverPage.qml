@@ -944,10 +944,12 @@ Item {
                                                 spacing: 4
 
                                                 Label {
+                                                    readonly property string actionName: modelData.id === "drivers.check_updates"
+                                                        ? qsTr("Check package updates") : modelData.label
                                                     text: modelData.supported
-                                                          ? modelData.label
+                                                          ? actionName
                                                           : qsTr("%1 (Unsupported: %2)")
-                                                                .arg(modelData.label)
+                                                                .arg(actionName)
                                                                 .arg(modelData.unsupportedReason || qsTr("Not available"))
                                                     color: modelData.supported ? page.textColor : page.softTextColor
                                                     font.pixelSize: Math.round(10 * page.uiScale)
@@ -1095,7 +1097,7 @@ Item {
                                 .arg(ki.kernelProvider || qsTr("unknown"))
                                 .arg(ki.roKernelStatus || qsTr("unknown"))
                                 .arg(develText)
-                                .arg(ki.secureBootState || qsTr("unknown"))
+                                .arg(Status.secureBoot(ki.secureBootState))
                                 .arg(rebootNote);
                         }
                     }
@@ -1107,7 +1109,7 @@ Item {
                         color: page.softTextColor
                         font.pixelSize: Math.round(11 * page.uiScale)
                         text: qsTr("RO Store handoff (%1): %2")
-                            .arg(page.roStoreBoundary.status || qsTr("not_integrated"))
+                            .arg(Status.integration(page.roStoreBoundary.status ?? "unknown"))
                             .arg(page.roStoreBoundary.reason || "")
                     }
                     Repeater {

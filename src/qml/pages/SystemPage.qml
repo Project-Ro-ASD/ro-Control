@@ -94,18 +94,46 @@ Item {
                 return qsTr("Connected");
             return sentinelConnection.connectionState ? Status.label(sentinelConnection.connectionState) : qsTr("Not checked");
         }
+        if (component.id === "ro-kernel" && component.connectionState === "connected")
+            return qsTr("Local data only");
         switch (component.connectionState) {
         case "connected": return qsTr("Connected");
         case "fallback_only": return qsTr("App launch only");
         case "local_only": return qsTr("Local data only");
-        case "disconnected": return qsTr("Unavailable");
+        case "disconnected": return Status.label(component.installed ? "disconnected" : "unavailable");
+        case "not_applicable": return Status.label(component.connectionState);
         default: return qsTr("Unknown");
         }
     }
 
+    function ecosystemOperation(component) {
+        if (component.id === "ro-control")
+            return qsTr("GUI running");
+        if (component.id === "ro-repo")
+            return Status.label("not_applicable");
+        if (component.running === true || (component.id === "ro-store" && ecosystemRoStoreBoundary.contractVerified === true)
+                || (component.id === "sentinel" && sentinelConnection.reachable === true))
+            return qsTr("Running");
+        if (component.id === "ro-kernel" || !component.installed)
+            return qsTr("Not running");
+        return qsTr("Unverified");
+    }
+
+    function ecosystemCompatibility(component) {
+        if (component.id === "sentinel" && sentinelConnection.reachable === true)
+            return sentinelConnection.protocolCompatible === true ? qsTr("Supported") : qsTr("Incompatible protocol");
+        if (component.id === "ro-store") {
+            if (ecosystemRoStoreBoundary.contractVerified === true)
+                return qsTr("Supported");
+            if (ecosystemRoStoreBoundary.status === "incompatible_contract")
+                return qsTr("Incompatible protocol");
+        }
+        return qsTr("Unverified");
+    }
+
     function ecosystemVerification(component) {
         switch (component.id) {
-        case "ro-repo": return qsTr("Local repository configuration");
+        case "ro-repo": return component.installed ? qsTr("Local repository configuration") : qsTr("Unverified");
         case "ro-kernel": return roKernelStatusLabel(ecosystemKernel.roKernelStatus);
         case "ro-store": return ecosystemRoStoreBoundary.contractVerified === true
             ? qsTr("Contract verified") : qsTr("Unverified");
@@ -118,16 +146,6 @@ Item {
         case "ro-control": return qsTr("GUI running");
         default: return qsTr("Unverified");
         }
-    }
-
-    function ecosystemStateLabel(state) {
-        if (state === "fully_integrated") return qsTr("Fully Integrated");
-        if (state === "running") return qsTr("Running");
-        if (state === "reachable") return qsTr("Reachable");
-        if (state === "installed") return qsTr("Installed");
-        if (state === "not_installed") return qsTr("Not Installed");
-        if (state === "degraded") return qsTr("Degraded");
-        return qsTr("Unknown");
     }
 
     function roKernelStatusLabel(status) {
@@ -180,8 +198,26 @@ Item {
 
     function deviceAndPowerSummary() {
         const dev = page.systemInfo && page.systemInfo.deviceType ? page.systemInfo.deviceType : "";
-        const pwr = page.systemInfo && page.systemInfo.powerSource ? page.systemInfo.powerSource : "";
+        const pwr = page.systemInfo?.powerSource ? powerSourceLabel(page.systemInfo.powerSource) : "";
         return dev.length > 0 && pwr.length > 0 ? (dev + " • " + pwr) : (dev || pwr);
+    }
+
+    function powerSourceLabel(source) {
+        switch (source) {
+        case "Battery": return qsTr("Battery");
+        case "AC Power": return qsTr("AC power");
+        case "AC / Desktop": return qsTr("AC / Desktop");
+        default: return qsTr("Unknown");
+        }
+    }
+
+    function moduleSigningLabel(state) {
+        switch (state) {
+        case "signed": return qsTr("Signed");
+        case "unsigned": return qsTr("Unsigned");
+        case "mixed": return qsTr("Mixed signatures");
+        default: return qsTr("Unverified");
+        }
     }
 
     function nvidiaDriverSummary() {
@@ -694,7 +730,7 @@ Item {
                     Layout.fillWidth: true
                     theme: page.theme
                     label: qsTr("Power source")
-                    value: page.systemInfo?.powerSource || qsTr("Unknown")
+                    value: page.powerSourceLabel(page.systemInfo?.powerSource)
                 }
                 Components.InfoRow {
                     Layout.fillWidth: true
@@ -1279,7 +1315,8 @@ Item {
                             theme: page.theme
                             label: qsTr("Running kernel")
                             value: [page.ecosystemKernel.runningKernel, page.ecosystemKernel.architecture,
-                                    page.ecosystemKernel.kernelProvider].filter(Boolean).join(" · ") || qsTr("Unknown")
+                                    page.ecosystemKernel.kernelProvider === "unknown" ? qsTr("Unknown")
+                                        : page.ecosystemKernel.kernelProvider].filter(Boolean).join(" · ") || qsTr("Unknown")
                         }
                         Components.InfoRow {
                             Layout.fillWidth: true
@@ -1291,7 +1328,7 @@ Item {
                             Layout.fillWidth: true
                             theme: page.theme
                             label: qsTr("Kernel module signing")
-                            value: page.ecosystemKernel.moduleSigningSummary || qsTr("Unverified")
+                            value: page.moduleSigningLabel(page.ecosystemKernel.moduleSigningSummary)
                         }
                         Components.InfoRow {
                             Layout.fillWidth: true
@@ -1351,63 +1388,47 @@ Item {
                                 anchors.margins: Math.round(6 * page.uiScale)
                                 spacing: 2
 
-                                RowLayout {
+                                Label {
                                     Layout.fillWidth: true
-                                    Label {
-                                        Layout.fillWidth: true
-                                        wrapMode: Text.Wrap
-                                        textFormat: Text.PlainText
-                                        text: (modelData.name || modelData.id || "") + (modelData.version && modelData.version !== "unknown" ? " (" + modelData.version + ")" : "")
-                                        color: page.textColor
-                                        font.pixelSize: Math.round(12 * page.uiScale)
-                                        font.weight: Font.DemiBold
-                                    }
-                                    Label {
-                                        Layout.maximumWidth: compRow.width * 0.48
-                                        wrapMode: Text.Wrap
-                                        text: modelData.id === "ro-control" ? qsTr("GUI running")
-                                            : modelData.id === "sentinel" && page.sentinelConnection.reachable === true && page.sentinelConnection.protocolCompatible === true
-                                                ? qsTr("IPC verified") : page.ecosystemStateLabel(modelData.availabilityState || "unknown")
-                                        color: (modelData.availabilityState === "fully_integrated" || modelData.availabilityState === "running")
-                                               ? page.successColor
-                                               : (modelData.availabilityState === "degraded" || modelData.availabilityState === "reachable" || modelData.availabilityState === "installed")
-                                                 ? page.warningColor
-                                                 : page.softTextColor
-                                        font.pixelSize: Math.round(11 * page.uiScale)
-                                        font.weight: Font.DemiBold
-                                    }
+                                    wrapMode: Text.Wrap
+                                    textFormat: Text.PlainText
+                                    text: modelData.name || modelData.id || ""
+                                    color: page.textColor
+                                    font.pixelSize: Math.round(12 * page.uiScale)
+                                    font.weight: Font.DemiBold
                                 }
 
-                                Components.InfoRow {
+                                GridLayout {
                                     Layout.fillWidth: true
-                                    theme: page.theme
-                                    label: qsTr("Installation")
-                                    value: modelData.installed ? qsTr("Installed") : qsTr("Not installed")
-                                }
-                                Components.InfoRow {
-                                    Layout.fillWidth: true
-                                    theme: page.theme
-                                    label: modelData.id === "ro-control" ? qsTr("ro-Control system daemon") : qsTr("Connection")
-                                    value: page.ecosystemConnection(modelData)
-                                }
-                                Components.InfoRow {
-                                    Layout.fillWidth: true
-                                    theme: page.theme
-                                    label: qsTr("Verification")
-                                    value: page.ecosystemVerification(modelData)
-                                }
-                                Components.InfoRow {
-                                    Layout.fillWidth: true
-                                    visible: modelData.id === "sentinel" && page.sentinelConnection.reachable === true
-                                        || modelData.id === "ro-store" && page.ecosystemRoStoreBoundary.status === "incompatible_contract"
-                                    theme: page.theme
-                                    label: qsTr("Compatibility")
-                                    value: page.sentinelConnection.protocolCompatible === true && modelData.id === "sentinel"
-                                        ? qsTr("Supported") : qsTr("Incompatible protocol")
+                                    columns: width >= 620 * page.uiScale ? 2 : 1
+                                    uniformCellWidths: true
+                                    columnSpacing: Style.RoTokens.spaceMd
+                                    rowSpacing: 2
+
+                                    Repeater {
+                                        model: [
+                                            {label: qsTr("Installation"), value: modelData.installed ? qsTr("Installed") : qsTr("Not installed")},
+                                            {label: modelData.id === "ro-control" ? qsTr("ro-Control system daemon") : qsTr("Connection"),
+                                                value: page.ecosystemConnection(modelData)},
+                                            {label: qsTr("Operation"), value: page.ecosystemOperation(modelData)},
+                                            {label: qsTr("Verification"), value: page.ecosystemVerification(modelData)},
+                                            {label: qsTr("Version"), value: modelData.version && modelData.version !== "unknown"
+                                                ? modelData.version : qsTr("Unknown")},
+                                            {label: qsTr("Compatibility"), value: page.ecosystemCompatibility(modelData)}
+                                        ]
+
+                                        Components.InfoRow {
+                                            required property var modelData
+                                            Layout.fillWidth: true
+                                            theme: page.theme
+                                            label: modelData.label
+                                            value: modelData.value
+                                        }
+                                    }
                                 }
                                 Components.DisclosureButton {
                                     id: componentDetails
-                                    visible: !!modelData.userSummary || !!modelData.lastVerifiedUtcMs
+                                    visible: !!modelData.userSummary || !!modelData.lastVerifiedUtcMs || !!modelData.contractVersion
                                     theme: page.theme
                                     caption: qsTr("Technical details")
                                 }
@@ -1418,6 +1439,24 @@ Item {
                                     theme: page.theme
                                     label: qsTr("Last checked")
                                     value: visible ? new Date(modelData.lastVerifiedUtcMs).toLocaleString(Qt.locale(), Locale.ShortFormat) : ""
+                                }
+                                Components.InfoRow {
+                                    Layout.fillWidth: true
+                                    visible: componentDetails.checked && !!modelData.contractVersion && modelData.contractVersion !== "unknown"
+                                    theme: page.theme
+                                    label: qsTr("Contract version")
+                                    value: modelData.contractVersion || ""
+                                }
+                                Label {
+                                    Layout.fillWidth: true
+                                    visible: componentDetails.checked && modelData.id === "sentinel"
+                                    wrapMode: Text.Wrap
+                                    color: page.softTextColor
+                                    textFormat: Text.PlainText
+                                    text: page.sentinelConnection.reachable === true && page.sentinelConnection.protocolCompatible === true
+                                        ? qsTr("Local IPC v%1 · Capabilities: %2").arg(page.sentinelConnection.protocolVersion || qsTr("Unknown"))
+                                            .arg(Array.from(page.sentinelConnection.negotiatedCapabilities ?? []).join(", ") || qsTr("None negotiated"))
+                                        : qsTr("Open Local AI to check the Sentinel connection and negotiated capabilities.")
                                 }
                                 Label {
                                     Layout.fillWidth: true
@@ -1430,7 +1469,7 @@ Item {
 
                                 Components.InfoRow {
                                     Layout.fillWidth: true
-                                    visible: modelData.id === "ro-control"
+                                    visible: componentDetails.checked && modelData.id === "ro-control"
                                     theme: page.theme
                                     label: qsTr("systemd service connection")
                                     value: page.serviceManager?.providerState === "ready" || page.serviceManager?.providerState === "empty"

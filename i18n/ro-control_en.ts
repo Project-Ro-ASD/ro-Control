@@ -21,6 +21,10 @@
         <translation>General</translation>
     </message>
     <message>
+        <source>Check package updates</source>
+        <translation>Check package updates</translation>
+    </message>
+    <message>
         <location filename="../src/qml/pages/DriverPage.qml" line="365" />
         <source>NVIDIA proprietary kernel module prepared: %1. Restart required.</source>
         <translation>NVIDIA proprietary kernel module prepared: %1. Restart required.</translation>
@@ -4047,6 +4051,42 @@ Choose Accept to continue with the closed-source installation, or Reject to canc
         <translation>Bare Metal</translation>
     </message>
     <message>
+        <source>Version</source>
+        <translation>Version</translation>
+    </message>
+    <message>
+        <source>Unsigned</source>
+        <translation>Unsigned</translation>
+    </message>
+    <message>
+        <source>Signed</source>
+        <translation>Signed</translation>
+    </message>
+    <message>
+        <source>Operation</source>
+        <translation>Operation</translation>
+    </message>
+    <message>
+        <source>Not running</source>
+        <translation>Not running</translation>
+    </message>
+    <message>
+        <source>Mixed signatures</source>
+        <translation>Mixed signatures</translation>
+    </message>
+    <message>
+        <source>Contract version</source>
+        <translation>Contract version</translation>
+    </message>
+    <message>
+        <source>AC power</source>
+        <translation>AC power</translation>
+    </message>
+    <message>
+        <source>AC / Desktop</source>
+        <translation>AC / Desktop</translation>
+    </message>
+    <message>
         <location filename="../src/qml/pages/SystemPage.qml" line="66" />
         <location filename="../src/qml/pages/SystemPage.qml" line="73" />
         <source>Secure Boot: On</source>
@@ -6104,6 +6144,22 @@ Choose Accept to continue with the closed-source installation, or Reject to canc
         <translation>Verified Ready</translation>
     </message>
     <message>
+        <source>Verified ready: %1</source>
+        <translation>Verified ready: %1</translation>
+    </message>
+    <message>
+        <source>No verified AI compute runtimes detected.</source>
+        <translation>No verified AI compute runtimes detected.</translation>
+    </message>
+    <message>
+        <source>CPU fallback</source>
+        <translation>CPU fallback</translation>
+    </message>
+    <message>
+        <source>Available (unverified): %1</source>
+        <translation>Available (unverified): %1</translation>
+    </message>
+    <message>
         <source>Available (Unverified)</source>
         <translation>Available (Unverified)</translation>
     </message>
@@ -8150,6 +8206,10 @@ No packages will be installed automatically.</translation>
     <message>
         <source>%1%</source>
         <translation>%1%</translation>
+    </message>
+    <message>
+        <source>Latest plotted samples</source>
+        <translation>Latest plotted samples</translation>
     </message>
     <message>
         <source>%1 %2</source>

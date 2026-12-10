@@ -230,9 +230,32 @@ TestCase {
         network.interfaces = [Object.assign({}, baseline, {linkState: "down"})];
         network.metrics = {meta: {valid: true, capturedAtUtcMs: time}};
         history.captureNetwork();
-        compare(history.buffers["rx:5:eth0"].length, 1);
-        compare(history.buffers["rx:5:eth0"][0].status, "disconnected");
-        compare(history.buffers["rx:5:eth0"][0].value, null);
+        compare(history.buffers["rx:5:eth0"].length, 3);
+        compare(history.buffers["rx:5:eth0"][2].status, "disconnected");
+        compare(history.buffers["rx:5:eth0"][2].value, null);
+
+        network.interfaces = [{name: "eth1", ifIndex: 6, linkState: "up", rateValid: false}];
+        network.metrics = {meta: {valid: false, status: "missing"}};
+        history.captureNetwork();
+        compare(history.currentStatus("rx:5:eth0", time, history.revision), "missing");
+        compare(history.currentStatus("rx:6:eth1", time, history.revision), "missing");
+        compare(history.buffers["rx:5:eth0"], undefined);
+
+        network.interfaces = [];
+        history.captureNetwork();
+        compare(history.currentSamples["rx:6:eth1"], undefined);
+    }
+
+    function test_stalePeriodBreaksLineOnRecovery() {
+        const time = Date.now();
+        const history = createTemporaryObject(chartPanel, testCase, {now: time});
+        history.append("cpu", {valid: true, capturedAtUtcMs: time - 1000}, 10, "missing", 3000);
+        history.append("cpu", {valid: true, capturedAtUtcMs: time}, 15, "missing", 3000);
+        history.append("cpu", {valid: true, capturedAtUtcMs: time + 3000}, 20, "missing", 3000);
+        const rows = history.points("cpu", time + 3000, 30, history.revision);
+        compare(rows.length, 3);
+        compare(rows[1].gap, false);
+        compare(rows[2].gap, true);
     }
 
     function test_diskSelectionDoesNotFollowReusedName() {

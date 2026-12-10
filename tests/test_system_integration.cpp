@@ -200,6 +200,65 @@ printf '%s\n' '{"smart_status":{"passed":true},"temperature":{"current":32}}'
                   .contains(profile));
   }
 
+  void batterySnapshotRejectsInvalidReadingsAndPeripheralPacks() {
+    const auto fixture = createExecutableTempDir();
+    QVERIFY(fixture.isValid());
+    const CommandOverride batteryRoot("RO_CONTROL_POWER_SUPPLY_ROOT",
+                                      fixture.path());
+    const auto write = [&fixture](const QString &name, const QString &attribute,
+                                  const QByteArray &value) {
+      QDir root(fixture.path());
+      if (!root.mkpath(name))
+        return false;
+      QFile file(root.filePath(name + QLatin1Char('/') + attribute));
+      return file.open(QIODevice::WriteOnly) &&
+             file.write(value) == value.size();
+    };
+    for (const auto &name : {"BAT0", "BAT1", "BAT2", "BAT3", "BAT4", "mouse"})
+      QVERIFY(write(QString::fromLatin1(name), "type", "Battery"));
+    QVERIFY(write("mouse", "scope", "Device"));
+    QVERIFY(write("BAT0", "status", "Charging"));
+    QVERIFY(write("BAT0", "capacity", "50"));
+    QVERIFY(write("BAT0", "cycle_count", "12"));
+    QVERIFY(write("BAT0", "energy_full", "40000000"));
+    QVERIFY(write("BAT0", "energy_now", "20000000"));
+    QVERIFY(write("BAT0", "power_now", "10000000"));
+    QVERIFY(write("BAT1", "status", "Full"));
+    QVERIFY(write("BAT1", "capacity", "101"));
+    QVERIFY(write("BAT2", "status", "Charging"));
+    QVERIFY(write("BAT2", "energy_full", "0"));
+    QVERIFY(write("BAT2", "energy_now", "0"));
+    QVERIFY(write("BAT2", "power_now", "5000000"));
+    QVERIFY(write("BAT3", "status", "Discharging"));
+    QVERIFY(write("BAT3", "capacity", "0"));
+    QVERIFY(write("BAT3", "energy_full", "40000000"));
+    QVERIFY(write("BAT3", "energy_now", "0"));
+    QVERIFY(write("BAT3", "power_now", "5000000"));
+    QVERIFY(write("BAT4", "status", "Unknown"));
+
+    DeviceManagement manager;
+    manager.refreshPower();
+    QTRY_VERIFY_WITH_TIMEOUT(
+        !manager.power().value(QStringLiteral("busy")).toBool(), 12000);
+    const auto batteries =
+        manager.power().value(QStringLiteral("batteries")).toList();
+    QCOMPARE(batteries.size(), 5);
+    const auto charging = batteries.at(0).toMap();
+    QCOMPARE(charging.value("cycles").toInt(), 12);
+    QCOMPARE(charging.value("energyFullWh").toDouble(), 40.0);
+    QCOMPARE(charging.value("microwatts").toLongLong(), 10000000);
+    QCOMPARE(charging.value("remainingSeconds").toDouble(), 7200.0);
+    QVERIFY(!batteries.at(1).toMap().contains("percent"));
+    QVERIFY(!batteries.at(2).toMap().contains("energyFullWh"));
+    QVERIFY(!batteries.at(2).toMap().contains("remainingSeconds"));
+    const auto empty = batteries.at(3).toMap();
+    QVERIFY(empty.contains("percent"));
+    QCOMPARE(empty.value("percent").toInt(), 0);
+    QVERIFY(empty.contains("remainingSeconds"));
+    QCOMPARE(empty.value("remainingSeconds").toDouble(), 0.0);
+    QVERIFY(!batteries.at(4).toMap().contains("remainingSeconds"));
+  }
+
   void powerProfilesRejectUnsupportedSelection() {
     DeviceManagement manager;
     manager.setPowerProfile(QStringLiteral("invalid-profile"));

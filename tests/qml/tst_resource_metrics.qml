@@ -93,6 +93,34 @@ TestCase {
         compare(summary.value, "4 defined · 2 configured · 1 enabled");
     }
 
+    function test_ecosystemStatusUsesIndependentEvidence() {
+        const ai = Qt.createQmlObject('import QtQuick; QtObject { property var sentinelConnection; function refreshAsync(force, active) {} }', testCase);
+        ai.sentinelConnection = {reachable: false, connectionState: "disconnected"};
+        const page = createTemporaryObject(system, testCase.parent, {section: "ecosystem", aiRuntimeCenter: ai});
+        const sentinel = {id: "sentinel", installed: true, running: true};
+        compare(page.ecosystemOperation(sentinel), "Running");
+        compare(page.ecosystemVerification(sentinel), "Unverified");
+        compare(page.ecosystemConnection(sentinel), "Connection lost");
+        compare(page.ecosystemCompatibility(sentinel), "Unverified");
+
+        ai.sentinelConnection = {reachable: true, protocolCompatible: false};
+        compare(page.ecosystemConnection(sentinel), "Connected");
+        compare(page.ecosystemCompatibility(sentinel), "Incompatible protocol");
+        compare(page.ecosystemVerification(sentinel), "Unverified");
+
+        ai.sentinelConnection = {reachable: true, protocolCompatible: true};
+        compare(page.ecosystemVerification(sentinel), "IPC verified");
+
+        const repo = {id: "ro-repo", installed: true, connectionState: "local_only"};
+        compare(page.ecosystemOperation(repo), "Not applicable");
+        compare(page.ecosystemConnection(repo), "Local data only");
+        compare(page.ecosystemVerification(repo), "Local repository configuration");
+        compare(page.ecosystemVerification({id: "ro-repo", installed: false}), "Unverified");
+        compare(page.ecosystemConnection({id: "ro-store", installed: false, connectionState: "disconnected"}), "Unavailable");
+        compare(page.moduleSigningLabel("unverified"), "Unverified");
+        ai.destroy();
+    }
+
     function test_overviewDistinguishesZeroFromMissing() {
         const page = createTemporaryObject(overview, testCase);
         verify(page);

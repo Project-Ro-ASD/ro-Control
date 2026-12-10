@@ -22,6 +22,10 @@
         <translation>Genel</translation>
     </message>
     <message>
+        <source>Check package updates</source>
+        <translation>Paket güncellemelerini denetle</translation>
+    </message>
+    <message>
         <location line="+270"/>
         <source>Closed-source NVIDIA driver installation requires reviewing and accepting the NVIDIA license terms before ro-Control can start the closed-source install workflow.</source>
         <translation>Kapalı kaynak NVIDIA sürücü kurulumu başlamadan önce NVIDIA lisans koşullarını inceleyip kabul etmeniz gerekir.</translation>
@@ -4749,6 +4753,42 @@ Kapalı kaynak kuruluma devam etmek için Kabul Et&apos;i, iptal etmek için Red
         <translation>Fiziksel Donanım</translation>
     </message>
     <message>
+        <source>Version</source>
+        <translation>Sürüm</translation>
+    </message>
+    <message>
+        <source>Unsigned</source>
+        <translation>İmzasız</translation>
+    </message>
+    <message>
+        <source>Signed</source>
+        <translation>İmzalı</translation>
+    </message>
+    <message>
+        <source>Operation</source>
+        <translation>Çalışma durumu</translation>
+    </message>
+    <message>
+        <source>Not running</source>
+        <translation>Çalışmıyor</translation>
+    </message>
+    <message>
+        <source>Mixed signatures</source>
+        <translation>Karma imza durumu</translation>
+    </message>
+    <message>
+        <source>Contract version</source>
+        <translation>Sözleşme sürümü</translation>
+    </message>
+    <message>
+        <source>AC power</source>
+        <translation>Şebeke gücü</translation>
+    </message>
+    <message>
+        <source>AC / Desktop</source>
+        <translation>Şebeke / Masaüstü</translation>
+    </message>
+    <message>
         <location line="-5"/>
         <location line="+7"/>
         <source>Secure Boot: On</source>
@@ -6490,6 +6530,10 @@ Kapalı kaynak kuruluma devam etmek için Kabul Et&apos;i, iptal etmek için Red
         <translation>Geçmiş zaman aralığı</translation>
     </message>
     <message>
+        <source>Latest plotted samples</source>
+        <translation>Grafikteki son örnekler</translation>
+    </message>
+    <message>
         <source>Last 30 seconds</source>
         <translation>Son 30 saniye</translation>
     </message>
@@ -6551,6 +6595,22 @@ Kapalı kaynak kuruluma devam etmek için Kabul Et&apos;i, iptal etmek için Red
     <message>
         <source>Compute Runtimes</source>
         <translation>Hesaplama çalışma ortamları</translation>
+    </message>
+    <message>
+        <source>Verified ready: %1</source>
+        <translation>Hazır olduğu doğrulandı: %1</translation>
+    </message>
+    <message>
+        <source>No verified AI compute runtimes detected.</source>
+        <translation>Doğrulanmış yapay zekâ çalışma zamanı bulunamadı.</translation>
+    </message>
+    <message>
+        <source>CPU fallback</source>
+        <translation>CPU yedek yolu</translation>
+    </message>
+    <message>
+        <source>Available (unverified): %1</source>
+        <translation>Kullanılabilir (doğrulanmadı): %1</translation>
     </message>
     <message>
         <source>Local AI</source>
