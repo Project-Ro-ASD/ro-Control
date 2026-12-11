@@ -18,6 +18,7 @@
 #include <QSaveFile>
 #include <QSet>
 #include <QSettings>
+#include <QThreadPool>
 #include <QtConcurrent>
 #include <algorithm>
 
@@ -639,11 +640,34 @@ QVariantList parseInventory(const QString &csv, int columns) {
 
 } // namespace
 
+namespace {
+// QDeadlineTimer uses the same monotonic clock in every thread.
+qint64 monotonicNowMs() {
+  return QDeadlineTimer::current(Qt::PreciseTimer).deadline();
+}
+
+constexpr qsizetype kSamplingTimelineCapacity = 128;
+
+// Thermal queries must not queue behind CPU, disk, process or OEM work in Qt's
+// global pool, which can have a single worker in small VMs and containers. Two
+// workers let a new selection's query run while a superseded one finishes.
+QThreadPool &thermalSamplingPool() {
+  static QThreadPool pool;
+  static const bool configured = [] {
+    pool.setMaxThreadCount(2);
+    return true;
+  }();
+  Q_UNUSED(configured);
+  return pool;
+}
+} // namespace
+
 struct GpuMonitor::Sample {
   QDeadlineTimer deadline;
   qint64 capturedAt = 0;
   bool nvidiaQueryFailed = false;
   qint64 queryDurationMs = 0;
+  qint64 workerStartedMonotonicMs = 0;
   qint64 capturedMonotonicMs = 0;
   qint64 drmCapturedAt = 0;
   qint64 drmMonotonicMs = 0;
@@ -697,6 +721,8 @@ GpuMonitor::GpuMonitor(QObject *parent, bool processSamplingEnabled)
     const auto now = m_samplingClock.elapsed();
     m_eventLoopDelayMs = qMax<qint64>(0, now - m_nextTimerTickMs);
     m_nextTimerTickMs = now + m_timer.interval();
+    recordTiming(TimingEvent::Tick, monotonicNowMs(), m_generation,
+                 m_eventLoopDelayMs);
     refreshAsync();
   });
 
@@ -812,7 +838,7 @@ GpuMonitor::selectPresentGpu(int index, const QString &expectedUuid,
   m_invalidSelectionFile = false;
   const bool indexChanged = m_selectedGpuIndex != index;
   if (indexChanged || m_selectedGpuUuid != expectedUuid) {
-    ++m_generation;
+    advanceGeneration();
     m_selectedGpuIndex = index;
     m_selectedGpuUuid = expectedUuid;
     m_drmDevice.clear();
@@ -860,6 +886,7 @@ GpuMonitor::Sample GpuMonitor::fetchSample(int index, const QString &uuid,
   const auto format = QStringLiteral("--format=csv,noheader,nounits");
   QElapsedTimer queryTimer;
   queryTimer.start();
+  const qint64 workerStartedMs = monotonicNowMs();
   const auto thermalQuery =
       QStringLiteral("--query-gpu=index,name,uuid,pci.bus_id,temperature.gpu");
   CommandRunner::Result telemetry;
@@ -888,6 +915,7 @@ GpuMonitor::Sample GpuMonitor::fetchSample(int index, const QString &uuid,
     }
   }
   Sample sample;
+  sample.workerStartedMonotonicMs = workerStartedMs;
   sample.deadline = deadline;
   sample.capturedAt = QDateTime::currentMSecsSinceEpoch();
   if (telemetry.success()) {
@@ -1156,7 +1184,9 @@ QVariantMap GpuMonitor::samplingDiagnostics() const {
   QVariantMap data{{"capturedAtUtcMs", m_samplingCapturedAt},
                    {"generation", m_samplingGeneration},
                    {"staleSamples", m_staleSamples},
-                   {"providerErrors", m_providerErrors}};
+                   {"providerErrors", m_providerErrors},
+                   {"deferredTicks", m_deferredTicks},
+                   {"discardedSamples", m_discardedSamples}};
   if (m_queryDurationMs >= 0)
     data.insert("queryDurationMs", m_queryDurationMs);
   if (m_sampleIntervalMs >= 0)
@@ -1168,8 +1198,39 @@ QVariantMap GpuMonitor::samplingDiagnostics() const {
   return data;
 }
 
-void GpuMonitor::refresh() {
+QVariantList GpuMonitor::samplingTimeline() const {
+  static const char *const names[] = {"tick",         "deferred",   "submit",
+                                      "worker_start", "worker_end", "publish",
+                                      "discard"};
+  QVariantList timeline;
+  timeline.reserve(m_timeline.size());
+  for (const auto &record : m_timeline) {
+    QVariantMap entry{
+        {"event", QString::fromLatin1(names[static_cast<int>(record.kind)])},
+        {"monotonicMs", record.monotonicMs},
+        {"generation", record.generation}};
+    if (record.value >= 0)
+      entry.insert("value", record.value);
+    timeline.append(entry);
+  }
+  return timeline;
+}
+
+void GpuMonitor::recordTiming(TimingEvent kind, qint64 monotonicMs,
+                              quint64 generation, qint64 value) {
+  if (m_timeline.size() >= kSamplingTimelineCapacity)
+    m_timeline.removeFirst();
+  m_timeline.append({monotonicMs, generation, kind, value});
+}
+
+bool GpuMonitor::advanceGeneration() {
   ++m_generation;
+  m_refreshQueued = false;
+  return std::exchange(m_asyncRefreshInFlight, false);
+}
+
+void GpuMonitor::refresh() {
+  advanceGeneration();
   m_nvidiaFailureCount = 0;
   publishSample(
       fetchSample(m_selectedGpuIndex, m_selectedGpuUuid, m_drmDevice,
@@ -1188,10 +1249,17 @@ void GpuMonitor::requestRefresh() {
 
 void GpuMonitor::refreshAsync() {
   if (m_asyncRefreshInFlight) {
+    // Skipping this request outright would stretch the interval to two ticks
+    // plus the query time (ROC-STAB-001: 552 and 603 ms gaps).
+    ++m_deferredTicks;
+    m_refreshQueued = true;
+    recordTiming(TimingEvent::Deferred, monotonicNowMs(), m_generation);
     return;
   }
   m_asyncRefreshInFlight = true;
+  m_refreshQueued = false;
   const auto generation = m_generation;
+  recordTiming(TimingEvent::Submit, monotonicNowMs(), generation);
   const bool collectInventory =
       (m_processSamplingEnabled && m_monitoringActive) ||
       m_diagnosticsInventoryEnabled;
@@ -1200,17 +1268,30 @@ void GpuMonitor::refreshAsync() {
           [this, watcher, generation] {
             const auto sample = watcher->result();
             watcher->deleteLater();
-            m_asyncRefreshInFlight = false;
+            recordTiming(TimingEvent::WorkerStart,
+                         sample.workerStartedMonotonicMs, generation);
+            recordTiming(TimingEvent::WorkerEnd, sample.capturedMonotonicMs,
+                         generation, sample.queryDurationMs);
             if (generation != m_generation) {
-              refreshAsync();
+              // advanceGeneration() released the in-flight slot, so the new
+              // selection did not wait for this query. Its result describes
+              // the previous selection and is not published.
+              ++m_discardedSamples;
+              recordTiming(TimingEvent::Discard, monotonicNowMs(), generation);
               return;
             }
+            m_asyncRefreshInFlight = false;
             publishSample(sample);
+            recordTiming(TimingEvent::Publish, monotonicNowMs(), generation);
             queryGpuProcesses();
+            if (std::exchange(m_refreshQueued, false) && m_timer.isActive()) {
+              refreshAsync();
+            }
           });
   watcher->setFuture(QtConcurrent::run(
-      &GpuMonitor::fetchSample, m_selectedGpuIndex, m_selectedGpuUuid,
-      m_drmDevice, QDeadlineTimer(updateInterval() * 3LL / 2, Qt::PreciseTimer),
+      &thermalSamplingPool(), &GpuMonitor::fetchSample, m_selectedGpuIndex,
+      m_selectedGpuUuid, m_drmDevice,
+      QDeadlineTimer(updateInterval() * 3LL / 2, Qt::PreciseTimer),
       collectInventory,
       m_selectedGpuUuid.isEmpty() ? m_nvidiaRetry.hasExpired() : true));
 }
@@ -1237,7 +1318,7 @@ void GpuMonitor::publishSample(const Sample &sample) {
   m_lastWallClockMs = sample.capturedAt;
 
   if (resumeJump) {
-    ++m_generation;
+    advanceGeneration();
     RoControl::HardwareProbe::invalidateHardwareCaches();
   }
 
@@ -1629,7 +1710,7 @@ void GpuMonitor::setMonitoredGpuId(const QString &gpuId) {
 }
 
 void GpuMonitor::handleSystemResume() {
-  ++m_generation;
+  const bool queryWasRunning = advanceGeneration();
   ++m_inventoryGeneration;
   m_drmMonotonicMs = 0;
   m_lastSampleMonotonicMs = -1;
@@ -1647,6 +1728,10 @@ void GpuMonitor::handleSystemResume() {
   setStatusMessage(
       tr("System resumed from suspend; refreshing GPU telemetry."));
   emit metricsChanged();
+  // The pre-resume query is discarded when it finishes; request the
+  // replacement now, as the previous code did once that query returned.
+  if (queryWasRunning)
+    refreshAsync();
 }
 
 QVariantMap GpuMonitor::metrics() const {

@@ -335,6 +335,29 @@ class TestDBusService : public QObject {
     QCOMPARE(authority.readLine().trimmed(), QByteArray("ready"));
   }
 
+  // Sampling events relative to the test clock, for gap budget failures.
+  static QByteArray samplingTimelineReport(const GpuMonitor &gpu,
+                                           const QElapsedTimer &clock) {
+    const auto base = clock.msecsSinceReference();
+    QStringList lines;
+    for (const auto &entry : gpu.samplingTimeline()) {
+      const auto event = entry.toMap();
+      auto line = QStringLiteral("%1 ms %2 gen=%3")
+                      .arg(event.value("monotonicMs").toLongLong() - base)
+                      .arg(event.value("event").toString())
+                      .arg(event.value("generation").toULongLong());
+      if (event.contains("value"))
+        line +=
+            QStringLiteral(" value=%1").arg(event.value("value").toLongLong());
+      lines.append(line);
+    }
+    const auto diagnostics = gpu.samplingDiagnostics();
+    lines.append(QStringLiteral("deferredTicks=%1 discardedSamples=%2")
+                     .arg(diagnostics.value("deferredTicks").toULongLong())
+                     .arg(diagnostics.value("discardedSamples").toULongLong()));
+    return lines.join(u'\n').toUtf8();
+  }
+
   QDBusMessage selectCall(int index) {
     auto call = QDBusMessage::createMethodCall(
         RoControl::resolvedDBusServiceName(),
@@ -436,6 +459,19 @@ esac
     QSettings::setPath(QSettings::IniFormat, QSettings::SystemScope,
                        m_environment.path());
     QCoreApplication::setOrganizationName(QStringLiteral("ro-control-test"));
+  }
+
+  void init() {
+    // The 30 s production deadline scenario runs as its own CTest entry so its
+    // deliberate wait does not consume the other scenarios' 60 s budget.
+    static const auto group =
+        qEnvironmentVariable("RO_CONTROL_DBUS_TEST_GROUP");
+    const bool deadline =
+        qstrcmp(QTest::currentTestFunction(), "testGpuSelectionLifecycle") == 0;
+    if (group == QStringLiteral("deadline") && !deadline)
+      QSKIP("Runs in the main D-Bus service group.");
+    if (group == QStringLiteral("main") && deadline)
+      QSKIP("Runs in the deadline D-Bus service group.");
   }
 
   void cleanupTestCase() {
@@ -1182,9 +1218,114 @@ esac
             << baselineGap << authGap << probeGap;
     // 250 ms cadence, 5% coarse-timer allowance and ~100 ms for the provider
     // fixture and CI scheduling. A missed 250 ms tick exceeds this budget.
-    QVERIFY(baselineGap < 375);
-    QVERIFY(authGap < 375);
-    QVERIFY(probeGap < 375);
+    const auto timeline = samplingTimelineReport(gpu, clock);
+    if (qMax(baselineGap, qMax(authGap, probeGap)) >= 375)
+      qInfo().noquote() << "GPU sampling timeline:\n" << timeline;
+    QVERIFY2(baselineGap < 375, timeline.constData());
+    QVERIFY2(authGap < 375, timeline.constData());
+    QVERIFY2(probeGap < 375, timeline.constData());
+  }
+
+  // ROC-STAB-001: a query slower than the interval, or a GPU selection while a
+  // query runs, must not leave the thermal source idle until a later tick.
+  // Event order is asserted, not wall-clock gaps, so load cannot hide a
+  // regression and cannot cause a false failure.
+  void testGpuSamplingDoesNotWaitForSupersededQuery() {
+    const auto delay = m_environment.filePath("telemetry-delay");
+    const auto probes = m_environment.filePath("gpu-probes");
+    const auto saved =
+        QSettings().fileName() + QStringLiteral(".gpu-selection");
+    const auto cleanup = qScopeGuard([&] {
+      QFile::remove(delay);
+      QFile::remove(saved);
+    });
+    writeGpuInventory();
+    GpuMonitor gpu;
+    gpu.setUpdateInterval(250);
+    QCOMPARE(gpu.selectedGpuIndex(), 0);
+    QElapsedTimer clock;
+    clock.start();
+    QSignalSpy sampled(&gpu, &GpuMonitor::temperatureSampled);
+    QTRY_VERIFY_WITH_TIMEOUT(sampled.size() >= 2, 2000);
+
+    // Each query now outlasts the 250 ms interval.
+    writeFile(delay, QStringLiteral("0.8"));
+    QTRY_VERIFY_WITH_TIMEOUT(
+        gpu.samplingDiagnostics().value("deferredTicks").toULongLong() >= 2,
+        3000);
+    const auto inventory =
+        GpuMonitor::probeGpuDevices(std::make_shared<std::atomic_bool>(false));
+    const auto uuid = gpu.gpuUuidForIndex(1);
+    QVERIFY(!uuid.isEmpty());
+
+    // Select while a query of the previous selection is sleeping.
+    const auto capturedBefore =
+        readFile(probes).count(QStringLiteral("captured"));
+    QTRY_VERIFY_WITH_TIMEOUT(
+        readFile(probes).count(QStringLiteral("captured")) > capturedBefore,
+        3000);
+    quint64 previousGeneration = 0;
+    for (const auto &entry : gpu.samplingTimeline())
+      previousGeneration = qMax(
+          previousGeneration, entry.toMap().value("generation").toULongLong());
+    QCOMPARE(gpu.selectPresentGpu(1, uuid, inventory),
+             GpuMonitor::SelectionResult::Applied);
+    QTRY_VERIFY_WITH_TIMEOUT(
+        gpu.samplingDiagnostics().value("discardedSamples").toULongLong() >= 1,
+        2000);
+    QFile::remove(delay);
+    sampled.clear();
+    QTRY_VERIFY_WITH_TIMEOUT(sampled.size() >= 2, 3000);
+    QCOMPARE(gpu.selectedGpuIndex(), 1);
+
+    const auto timeline = gpu.samplingTimeline();
+    const auto report = samplingTimelineReport(gpu, clock);
+    qInfo().noquote() << "GPU sampling timeline:\n" << report;
+    auto event = [&](qsizetype i) {
+      return timeline.at(i).toMap().value("event").toString();
+    };
+    auto generation = [&](qsizetype i) {
+      return timeline.at(i).toMap().value("generation").toULongLong();
+    };
+
+    // 1. The new selection submitted its query before the superseded query
+    //    finished, and that query's sample was discarded, not published.
+    qsizetype selectionSubmit = -1;
+    qsizetype discard = -1;
+    for (qsizetype i = 0; i < timeline.size(); ++i) {
+      if (selectionSubmit < 0 && event(i) == QStringLiteral("submit") &&
+          generation(i) > previousGeneration)
+        selectionSubmit = i;
+      if (discard < 0 && event(i) == QStringLiteral("discard"))
+        discard = i;
+    }
+    QVERIFY2(selectionSubmit >= 0, report.constData());
+    QVERIFY2(discard > selectionSubmit, report.constData());
+    for (qsizetype i = 0; i < timeline.size(); ++i) {
+      if (event(i) == QStringLiteral("publish"))
+        QVERIFY2(generation(i) != previousGeneration || i < selectionSubmit,
+                 report.constData());
+    }
+
+    // 2. A tick deferred behind a running query starts the next query as soon
+    //    as that query is published instead of waiting for the next tick.
+    bool queued = false;
+    int catchUps = 0;
+    for (qsizetype i = 0; i < timeline.size(); ++i) {
+      if (event(i) == QStringLiteral("deferred")) {
+        queued = true;
+      } else if (event(i) == QStringLiteral("publish") && queued) {
+        QVERIFY2(i + 1 < timeline.size() &&
+                     event(i + 1) == QStringLiteral("submit"),
+                 report.constData());
+        queued = false;
+        ++catchUps;
+      } else if (event(i) == QStringLiteral("submit") &&
+                 generation(i) > previousGeneration) {
+        queued = false; // selection submitted a fresh query
+      }
+    }
+    QVERIFY2(catchUps >= 1, report.constData());
   }
 
   void testPowerProfileProviderDelayKeepsThermalSampling() {
@@ -1241,7 +1382,10 @@ esac
     for (auto i = first + 1; i < samples.size(); ++i)
       maxGap = qMax(maxGap, samples.at(i) - samples.at(i - 1));
     qInfo() << "Maximum GPU sampling gap during 900 ms profile Set:" << maxGap;
-    QVERIFY(maxGap < 375);
+    const auto timeline = samplingTimelineReport(gpu, clock);
+    if (maxGap >= 375)
+      qInfo().noquote() << "GPU sampling timeline:\n" << timeline;
+    QVERIFY2(maxGap < 375, timeline.constData());
     stopChild(provider);
     QTRY_VERIFY(!power.systemPowerProfileSupported());
     QVERIFY(power.activePreset().isEmpty());

@@ -279,6 +279,21 @@ ControlResult ControlClient::callStringMethod(const QString &method,
   call.setArguments(args);
 
   const QDBusMessage reply = m_bus.call(call, QDBus::Block, timeoutMs);
+  // A blocking call does not process NameOwnerChanged. A reply from an owner
+  // that has since been replaced must not be reported as the current
+  // service's result (ROC-STAB-001).
+  if (m_managedConnection && reply.type() == QDBusMessage::ReplyMessage &&
+      m_bus.interface()) {
+    const auto owner = m_bus.interface()->serviceOwner(m_serviceName);
+    if (!owner.isValid() || owner.value() != reply.service()) {
+      ControlResult result;
+      result.code = ControlResultCode::ServiceUnavailable;
+      result.message =
+          QStringLiteral("The Control1 owner changed during the request.");
+      emit requestCompleted(method, result);
+      return result;
+    }
+  }
   const auto result = parseMethodReply(reply);
   emit requestCompleted(method, result);
   return result;
@@ -503,12 +518,20 @@ void ControlClient::requestAuditSummary() {
   m_auditPending = true;
   auto *watcher = new QDBusPendingCallWatcher(
       m_bus.asyncCall(call, kClientInteractiveTimeoutMs), this);
-  connect(watcher, &QDBusPendingCallWatcher::finished, this, [this, watcher] {
-    m_auditPending = false;
-    const auto result = parseMethodReply(watcher->reply());
-    watcher->deleteLater();
-    emit auditSummaryReceived(result);
-  });
+  connect(watcher, &QDBusPendingCallWatcher::finished, this,
+          [this, watcher, generation = m_ownerGeneration] {
+            m_auditPending = false;
+            ControlResult result;
+            if (m_managedConnection && generation != m_ownerGeneration) {
+              result.code = ControlResultCode::ServiceUnavailable;
+              result.message = QStringLiteral(
+                  "The Control1 owner changed during the request.");
+            } else {
+              result = parseMethodReply(watcher->reply());
+            }
+            watcher->deleteLater();
+            emit auditSummaryReceived(result);
+          });
 }
 
 ControlResult ControlClient::getAuditLog(int limit) {

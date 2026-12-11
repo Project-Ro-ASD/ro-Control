@@ -284,9 +284,21 @@ target_link_libraries(test_dbus_service PRIVATE
 )
 
 ro_control_register_test(test_dbus_service)
-# Exercise the 30 s production deadline and measure timer cadence without
-# competing CTest processes.
-set_tests_properties(test_dbus_service PROPERTIES TIMEOUT 60 RUN_SERIAL TRUE)
+# Measure timer cadence without competing CTest processes. The scenario that
+# waits for the real 30 s production deadline runs as its own entry: the 60 s
+# limit still applies to each entry, but that deliberate idle wait no longer
+# consumes the budget of the 21 unrelated scenarios (ROC-STAB-001).
+add_test(NAME test_dbus_service_deadline COMMAND test_dbus_service)
+set_tests_properties(test_dbus_service PROPERTIES
+    ENVIRONMENT "${RO_CONTROL_TEST_ENV};RO_CONTROL_DBUS_TEST_GROUP=main"
+    TIMEOUT 60
+    RUN_SERIAL TRUE
+)
+set_tests_properties(test_dbus_service_deadline PROPERTIES
+    ENVIRONMENT "${RO_CONTROL_TEST_ENV};RO_CONTROL_DBUS_TEST_GROUP=deadline"
+    TIMEOUT 60
+    RUN_SERIAL TRUE
+)
 
 # Shared palette contrast and real keyboard interaction in Qt Quick controls.
 find_package(Qt6 REQUIRED COMPONENTS QuickTest)
