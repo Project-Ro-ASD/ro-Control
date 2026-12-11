@@ -23,6 +23,9 @@ public:
                                    int value);
   Q_INVOKABLE void refreshStorage();
   Q_INVOKABLE void refreshPower();
+  static QVariantMap readSystemPowerProfile();
+  static QVariantMap changeSystemPowerProfile(const QString &profile,
+                                              bool desktopRequest);
   Q_INVOKABLE void setPowerProfile(const QString &profile);
   Q_INVOKABLE void refreshNetwork(bool scanWifi);
   Q_INVOKABLE void storageAction(const QString &id, const QString &action);
@@ -42,4 +45,5 @@ private:
   QVariantMap m_storage;
   QVariantMap m_network;
   QVariantMap m_power;
+  quint64 m_powerGeneration = 0;
 };

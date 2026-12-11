@@ -2,7 +2,7 @@
 
 ## Doğrulanan durum
 
-GitHub `main` ucu ve yerel kaynak incelemesi aynı commit’i gösterdi (`12beb601c7cbb4552827225fa1ad2bb91a01c3ef`, `v1.2.2`). Masaüstü kimliği `org.projectro.RoStore.desktop` ve giriş noktası `Exec=ro-store`. Uygulama girişinde paket açma CLI seçeneği, dışarıya kayıtlı gezinme D-Bus nesnesi veya URI işleyicisi yok. DNF5 D-Bus kullanımı Ro-Store’un kendi paket arka ucuna ait. [İncelenen Ro-Store kaynağı](https://github.com/Project-Ro-ASD/Ro-Store/tree/12beb601c7cbb4552827225fa1ad2bb91a01c3ef)
+GitHub `main` üzerinden incelenen `aee3db841bc3d8e5ef50fbf227643fae48e6a297` kaynak sürümü `1.2.3`. Önceki `12beb601c7cbb4552827225fa1ad2bb91a01c3ef` checkout’u `1.2.2`. Masaüstü kimliği `org.projectro.RoStore.desktop`, RPM kimliği `ro-store` ve giriş noktası `Exec=ro-store`. Güncel kaynakta `openSearch` QML içi gezinme fonksiyonudur. Uygulama girişinde paket açma CLI seçeneği, Navigation1 nesnesi, oturum aktivasyon dosyası veya paket URI işleyicisi bulunamadı. DNF5 D-Bus kullanımı uygulamanın paket arka ucuna ait. Gerçek iki uygulamalı kabul **BLOCKED**. [Güncel kaynak](https://github.com/Project-Ro-ASD/Ro-Store/tree/aee3db841bc3d8e5ef50fbf227643fae48e6a297)
 
 `RoStoreClient` üretimde masaüstü kimliğiyle başlatmayı, ardından gerekirse argümansız `ro-store` çalıştırmayı kullanır. Başlatma sonucu işletim sisteminin süreci kabul ettiğini bildirir. Paket adı ro-Control ekranında manuel arama için gösterilir. Kullanıcı isteği, aktif öneri üyeliği ve paket adı doğrulaması gerekir. Paket kimliği süreç argümanlarına eklenmez. İstemci adaptörünün keşif ve gezinme geri çağrıları üretimde boş bırakılır.
 
@@ -29,6 +29,6 @@ Arayüz hatalarının ön eki `org.projectro.RoStore.Navigation1.Error.`. Son ek
 1. Yukarıdaki nesneyi kaydet ve bir oturum aktivasyon dosyası paketle. İlk açılış ve zaten çalışan pencere aynı gezinme işleyicisini kullansın.
 2. `GetCapabilities` ile yalnızca uygulanmış özellikleri duyur. Paket ayrıntısı ve paket araması için mevcut katalog gezinmesini kullan. Başarıyı görünüm açıldıktan sonra dön.
 3. Boş ve geçersiz kimlik, bilinmeyen paket, depo uyuşmazlığı ve katalog hazırlanırken gelen istek için yapılandırılmış hata dön. Kurulum veya güncelleme başlatan işlem ekleme.
-4. Soğuk ve sıcak başlangıcı, geçersiz girdiyi, yanlış depoyu, zaman aşımını ve paket işlemi başlatılmadığını özel test oturumunda doğrula. Ardından ro-Control adaptörünü asenkron oturum D-Bus çağrılarına bağlayıp yayımlanan sürümle test et.
+4. Başarı, sürüm uyuşmazlığı, yanlış depo ve kopuş için bağımsız fixture yayımla. Sessizce başka bir depoya geçmeyi testte hata kabul et. Soğuk ve sıcak başlangıcı, geçersiz girdiyi, yanlış depoyu, zaman aşımını ve paket işlemi başlatılmadığını özel test oturumunda doğrula. Ardından ro-Control adaptörünü asenkron oturum D-Bus çağrılarına bağlayıp yayımlanan sürümle test et.
 
 ro-Control testleri sahte sağlayıcıyla sürüm, yetenek, yük ve sonuç eşlemelerini sınar. Üretim D-Bus taşıyıcısının ve gerçek iki uygulamalı testin ön koşulu Ro-Store tarafının sözleşmeyi yayımlamasıdır.

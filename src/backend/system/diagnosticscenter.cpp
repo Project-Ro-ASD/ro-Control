@@ -667,6 +667,29 @@ void DiagnosticsCenter::cooling(bool connected, bool statusObserved,
   replace("cooling", {row});
 }
 
+void DiagnosticsCenter::powerProfile(const QVariantMap &snapshot) {
+  if (snapshot.value("busy").toBool())
+    return;
+  const auto operation = snapshot.value("operation").toMap();
+  const auto result = operation.value("result").toString();
+  const bool unconfirmed = result == "unconfirmed";
+  const bool available = snapshot.value("providerAvailable").toBool();
+  auto row =
+      evidence("power.profile", "power_profiles", "power",
+               {{"status", available || unconfirmed ? "ready" : "unavailable"},
+                {"capturedAtUtcMs", snapshot.value("sampledAtUtcMs")},
+                {"generation", snapshot.value("generation")}},
+               60000);
+  if (row.validity == "valid") {
+    row.measurements = {
+        {"providerAvailable", available},
+        {"selectableProfiles", snapshot.value("profiles").toList().size()},
+        {"readbackUnconfirmed", unconfirmed}};
+    row.severity = unconfirmed ? Severity::Warning : Severity::Normal;
+  }
+  replace("power.profile", {row});
+}
+
 void DiagnosticsCenter::storage(const QVariantMap &metrics,
                                 const QVariantList &mounts, int interval) {
   const auto meta = metrics.value("meta").toMap();
@@ -883,6 +906,34 @@ void DiagnosticsCenter::platform(const QVariantMap &environment) {
   replace("system", {row});
 }
 
+void DiagnosticsCenter::driverEvidence(const QVariantMap &firmware,
+                                       const QVariantMap &driver) {
+  QList<Check> rows;
+  if (firmware.value("capturedAtUtcMs").toLongLong() > 0) {
+    auto row =
+        evidence("firmware.provider", "fwupd", "drivers",
+                 {{"status", firmware.value("providerStatus")},
+                  {"capturedAtUtcMs", firmware.value("capturedAtUtcMs")}});
+    readNumbers(
+        row, firmware,
+        {"updatesAvailableCount", "blockedUpdatesCount", "anyRebootRequired"});
+    hasMeasurement(row);
+    rows.append(row);
+  }
+  auto inventory =
+      evidence("driver.inventory", "driver_center", "drivers",
+               observed(driver.value("deviceInventoryCount").toInt() > 0
+                            ? "ready"
+                            : "unavailable"));
+  readNumbers(inventory, driver,
+              {"deviceInventoryCount", "unboundDevices", "unverifiedVersions",
+               "updateDataStale", "postRebootVerificationPending",
+               "recentTransactionFailed"});
+  hasMeasurement(inventory);
+  rows.append(inventory);
+  replace("driver_evidence", rows);
+}
+
 void DiagnosticsCenter::compatibility(const QVariantMap &snapshot,
                                       const QVariantList &drivers) {
   auto kernel = evidence("kernel.compatibility", "driver_center", "drivers",
@@ -950,7 +1001,21 @@ void DiagnosticsCenter::ecosystem(const QVariantList &components,
                         0);
     row.severity = Severity::Informational;
     row.verification = "local_integration_evidence";
-    readNumbers(row, data, {"installed", "running", "reachable"});
+    if (id == "ro-repo") {
+      row.verification = "local_repo_configuration";
+      row.measurements.insert(
+          "channelConfiguration",
+          enumValue(data.value("availabilityState"),
+                    {"enabled", "disabled", "missing", "ambiguous"}));
+      row.measurements.insert("distributionVerification", "unverified");
+    } else {
+      readNumbers(row, data, {"installed", "running", "reachable"});
+    }
+    if (id == "ro-store")
+      row.measurements.insert(
+          "navigationConnection",
+          enumValue(data.value("connectionState"),
+                    {"connected", "fallback_only", "disconnected"}));
     row.measurements.insert(
         "providerStatus", enumValue(data.value("providerStatus"),
                                     {"ready", "degraded", "unavailable",

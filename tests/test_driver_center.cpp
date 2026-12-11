@@ -80,6 +80,149 @@ class TestDriverCenter : public QObject {
   Q_OBJECT
 
 private slots:
+  void testFirmwareKeepsUnknownAndBlockedRequirementsDistinct() {
+    FirmwareRawDaemonData raw;
+    raw.status = "ready";
+    raw.batteryThreshold = 30;
+    raw.devices = {{{"DeviceId", "fixture"},
+                    {"Flags", FirmwareProvider::kFlagUpdatable |
+                                  FirmwareProvider::kFlagRequireAc}}};
+    raw.upgradesByDeviceId.insert("fixture",
+                                  {{{"Version", "2.0"}, {"RemoteId", "lvfs"}}});
+    auto inspect = [&](const QVariantMap &power) {
+      return FirmwareProvider::buildSnapshot(raw, power, 1000, 4);
+    };
+    QCOMPARE(inspect({}).devices.first().updateEligibility, "unverified");
+    QCOMPARE(inspect({{"acOnline", false}}).devices.first().updateEligibility,
+             "blocked_ac_power");
+    raw.batteryLevel = 10;
+    QCOMPARE(inspect({{"acOnline", true}}).devices.first().updateEligibility,
+             "blocked_battery_threshold");
+    raw.batteryLevel = 80;
+    auto snapshot = inspect({{"acOnline", true}});
+    QCOMPARE(snapshot.devices.first().updateEligibility, "eligible");
+    QCOMPARE(snapshot.devices.first().updateSource, "lvfs");
+    QCOMPARE(snapshot.devices.first().rollbackCapability, "unverified");
+    raw.devices.first().insert("Problems", quint64(1) << 62);
+    QCOMPARE(inspect({{"acOnline", true}}).devices.first().updateEligibility,
+             "blocked_device_problem");
+    raw.devices.first().remove("Problems");
+    raw.upgradesByDeviceId.clear();
+    QCOMPARE(inspect({{"acOnline", true}}).devices.first().updateEligibility,
+             "unverified");
+    raw.pendingReboot = true;
+    QVERIFY(inspect({}).anyRebootRequired);
+  }
+
+  void testFirmwareRefreshIsIndependentOfInventory() {
+    auto hooks = makeBaseHooks();
+    hooks.queryGpus = [](bool) {
+      return QList<HardwareProbe::GpuHardwareIdentity>{};
+    };
+    hooks.queryRpm = [](const QStringList &, bool) {
+      return HardwareProbe::RpmPackageSnapshot{};
+    };
+    hooks.queryFirmware = [](bool) {
+      FirmwareProviderSnapshot result;
+      result.providerStatus = "not_installed";
+      result.capturedAtUtcMs = 1000;
+      return result;
+    };
+    DriverCenter center;
+    center.setProbeHooks(hooks);
+    center.refreshInventory();
+    QTRY_VERIFY(!center.busy());
+    QCOMPARE(center.firmware().value("capturedAtUtcMs").toLongLong(), 0);
+    QSignalSpy completed(&center, &DriverCenter::firmwareRefreshCompleted);
+    center.refreshFirmware();
+    center.refreshInventory();
+    QTRY_COMPARE(completed.size(), 1);
+    QTRY_VERIFY(!center.busy());
+    QCOMPARE(center.firmware().value("providerStatus").toString(),
+             "not_installed");
+  }
+
+  void testGpuIdentityAndBindingEvidence() {
+    auto hooks = makeBaseHooks();
+    HardwareProbe::GpuHardwareIdentity gpu;
+    gpu.hardwareId = "pci:0000:01:00.0";
+    gpu.pciSlot = "0000:01:00.0";
+    gpu.vendor = "NVIDIA";
+    gpu.vendorId = "0x10de";
+    gpu.deviceId = "0x2786";
+    gpu.model = "GeForce RTX 4070";
+    gpu.drmCard = "card0";
+    hooks.queryGpus = [&](bool) { return QList{gpu}; };
+    hooks.isModuleLoaded = [](const QString &) { return false; };
+    hooks.queryRpm = [](const QStringList &, bool) {
+      HardwareProbe::RpmPackageSnapshot rpm;
+      rpm.rpmAvailable = true;
+      rpm.installedPackages.insert("akmod-nvidia");
+      return rpm;
+    };
+    hooks.queryModuleEvidence = [](const QString &module, const QString &rel,
+                                   const QString &) {
+      HardwareProbe::KernelModuleEvidence evidence;
+      evidence.moduleName = module;
+      evidence.targetKernelRelease = rel;
+      evidence.moduleAvailable = true;
+      return evidence;
+    };
+    hooks.querySecureBoot = [] { return QStringLiteral("unknown"); };
+    DriverCenter center;
+    center.setProbeHooks(hooks);
+    const auto snapshot = center.evaluateSnapshot(false, false);
+    const auto &state = snapshot.gpus.first().stateAssessment;
+    QVERIFY(state.deviceDetected);
+    QVERIFY(state.driverPackageInstalled);
+    QVERIFY(state.kernelModuleAvailable);
+    QVERIFY(!state.kernelModuleLoaded);
+    QVERIFY(!state.driverBoundToDevice);
+    QVERIFY(!state.activeDriverIdentified);
+    QCOMPARE(state.secureBootAndSigningState, "signature_unreadable");
+
+    gpu.drmCard = "card1";
+    QCOMPARE(center.verifyHardwareTargetFreshness(gpu.hardwareId)
+                 .value("status")
+                 .toString(),
+             "drm_index_changed");
+    gpu.deviceId = "0x2684";
+    QCOMPARE(center.verifyHardwareTargetFreshness(gpu.hardwareId)
+                 .value("status")
+                 .toString(),
+             "identity_changed");
+  }
+
+  void testOemLoadedModuleDoesNotImplyBinding() {
+    auto hooks = makeBaseHooks();
+    hooks.queryGpus = [](bool) {
+      return QList<HardwareProbe::GpuHardwareIdentity>{};
+    };
+    hooks.queryRpm = [](const QStringList &, bool) {
+      return HardwareProbe::RpmPackageSnapshot{};
+    };
+    hooks.queryOemSummary = [] {
+      return QVariantMap{
+          {"identity", QVariantMap{{"canonicalVendorId", "asus"},
+                                   {"canonicalVendorName", "ASUS"},
+                                   {"productName", "Fixture notebook"}}},
+          {"activeProvider",
+           QVariantMap{{"expectedKernelDrivers", QStringList{"asus_wmi"}},
+                       {"loadedKernelDrivers", QStringList{"asus_wmi"}},
+                       {"activeKernelDriver", "asus_wmi"}}}};
+    };
+    DriverCenter center;
+    center.setProbeHooks(hooks);
+    const auto snapshot = center.evaluateSnapshot(false, false);
+    QCOMPARE(snapshot.deviceInventory.size(), 1);
+    const auto &oem = snapshot.deviceInventory.first();
+    QCOMPARE(oem.oemBrand, "ASUS");
+    QCOMPARE(oem.kernelModule, "asus_wmi");
+    QVERIFY(oem.stateAssessment.kernelModuleLoaded);
+    QVERIFY(!oem.stateAssessment.driverBoundToDevice);
+    QVERIFY(oem.activeDriver.isEmpty());
+  }
+
   void testRpmEvrComparisonSemantics() {
     // Numeric segment comparison (plain string compare would wrongly put
     // "24.3.4" > "24.3.10").
@@ -506,6 +649,14 @@ private slots:
              QStringLiteral("temporarily_unavailable"));
     operation = Result::Failed;
     QCOMPARE(status(client.open(rec, true)), QStringLiteral("failed"));
+    operation = Result::NotFound;
+    const auto wrongRepository = client.open(rec, true);
+    QCOMPARE(status(wrongRepository), QStringLiteral("not_found"));
+    QVERIFY(!wrongRepository.value(QStringLiteral("success")).toBool());
+    QCOMPARE(launches, 0);
+    operation = Result::InvalidArgument;
+    QCOMPARE(status(client.open(rec, true)),
+             QStringLiteral("invalid_argument"));
     request.clear();
     operation = Result::Unsupported;
     QCOMPARE(status(client.open(rec, true)), QStringLiteral("launched"));
@@ -531,7 +682,9 @@ private slots:
     QCOMPARE(client.boundary().status, QStringLiteral("failed"));
     discovery = Result::Unsupported;
     QCOMPARE(client.boundary().status, QStringLiteral("launch_app_only"));
+    QVERIFY(!client.boundary().navigationResponded);
     discovery = Result::Opened;
+    QVERIFY(client.boundary().navigationResponded);
 
     rec.architectureCompatibility = QStringLiteral("unsupported");
     QCOMPARE(status(client.open(rec, true)), QStringLiteral("launched"));
@@ -727,6 +880,14 @@ private slots:
         obj->findChild<QObject *>(QStringLiteral("universalDriverCenterCard"));
     QVERIFY(universalCard != nullptr);
     QCOMPARE(universalCard->property("visible").toBool(), true);
+    auto *firmwareButton = obj->findChild<QObject *>("refreshDriverFirmware");
+    QVERIFY(firmwareButton);
+    QCOMPARE(firmwareButton->property("text").toString(), "Check firmware");
+    QVERIFY(firmwareButton->property("activeFocusOnTab").toBool());
+    QSignalSpy firmwareCompleted(&center,
+                                 &DriverCenter::firmwareRefreshCompleted);
+    QVERIFY(QMetaObject::invokeMethod(firmwareButton, "clicked"));
+    QTRY_COMPARE(firmwareCompleted.size(), 1);
   }
 };
 

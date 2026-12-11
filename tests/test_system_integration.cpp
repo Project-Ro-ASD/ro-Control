@@ -290,6 +290,33 @@ printf '%s\n' '{"smart_status":{"passed":true},"temperature":{"current":32}}'
     QTRY_VERIFY_WITH_TIMEOUT(!busy(), 12000);
     QVERIFY(manager.power().value("batteryInventoryAvailable").toBool());
     QVERIFY(manager.power().value("batteries").toList().isEmpty());
+
+    QVERIFY(QDir().mkpath(root + "/AC"));
+    const auto setAdapter = [&](const QByteArray &online) {
+      QFile type(root + "/AC/type");
+      QFile state(root + "/AC/online");
+      return type.open(QIODevice::WriteOnly) && type.write("Mains") == 5 &&
+             state.open(QIODevice::WriteOnly) && state.write(online) == 1;
+    };
+    QVERIFY(setAdapter("1"));
+    manager.refreshPower();
+    QTRY_VERIFY_WITH_TIMEOUT(!busy(), 12000);
+    auto external = [&] {
+      return manager.power().value("externalPowerSources").toList();
+    };
+    QCOMPARE(external().size(), 1);
+    QVERIFY(external().first().toMap().value("online").toBool());
+    QVERIFY(setAdapter("0"));
+    manager.refreshPower();
+    QTRY_VERIFY_WITH_TIMEOUT(!busy(), 12000);
+    QCOMPARE(external().size(), 1);
+    QVERIFY(!external().first().toMap().value("online").toBool());
+    QVERIFY(QFile::remove(root + "/AC/online"));
+    QVERIFY(QFile::remove(root + "/AC/type"));
+    QVERIFY(QDir(root).rmdir("AC"));
+    manager.refreshPower();
+    QTRY_VERIFY_WITH_TIMEOUT(!busy(), 12000);
+    QVERIFY(external().isEmpty());
   }
 
   void powerProfilesVerifyWritesOnIsolatedBus() {
@@ -312,6 +339,31 @@ printf '%s\n' '{"smart_status":{"passed":true},"temperature":{"current":32}}'
     QVERIFY(manager.power().contains(QStringLiteral("message")));
     QCOMPARE(manager.power().value(QStringLiteral("activeProfile")).toString(),
              QStringLiteral("power-saver"));
+
+    auto operation = [&] { return manager.power().value("operation").toMap(); };
+    QCOMPARE(operation().value("requestedProfile").toString(), "power-saver");
+    QCOMPARE(operation().value("appliedProfile").toString(), "power-saver");
+    const auto generation = manager.power().value("generation").toULongLong();
+
+    manager.setPowerProfile("performance");
+    QTRY_VERIFY_WITH_TIMEOUT(!busy(), 12000);
+    QVERIFY(operation().value("providerAccepted").toBool());
+    QCOMPARE(operation().value("readback").toString(), "mismatch");
+    QCOMPARE(operation().value("result").toString(), "unconfirmed");
+    QCOMPARE(operation().value("rollback").toString(), "unverified");
+    QVERIFY(!operation().contains("appliedProfile"));
+
+    manager.setPowerProfile("quiet");
+    QTRY_VERIFY_WITH_TIMEOUT(!busy(), 12000);
+    QCOMPARE(operation().value("authorization").toString(), "denied");
+    QVERIFY(!operation().value("providerAccepted").toBool());
+
+    manager.setPowerProfile("balanced");
+    QTRY_VERIFY_WITH_TIMEOUT(!busy(), 12000);
+    QCOMPARE(operation().value("readback").toString(), "unavailable");
+    QCOMPARE(operation().value("result").toString(), "unconfirmed");
+    QVERIFY(manager.power().value("activeProfile").toString().isEmpty());
+    QVERIFY(manager.power().value("generation").toULongLong() > generation);
   }
 
   void desktopAudioWritesAreVerified() {

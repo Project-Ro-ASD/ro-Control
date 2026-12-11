@@ -62,6 +62,7 @@ public:
                bool fanControl, bool powerControl, const QString &target);
   void storage(const QVariantMap &metrics, const QVariantList &mounts,
                int interval);
+  void powerProfile(const QVariantMap &snapshot);
   void smart(const QVariantMap &snapshot);
   void network(const QVariantMap &metrics, const QVariantList &interfaces,
                int interval);
@@ -70,6 +71,7 @@ public:
   void serviceAction(const QString &id, const QString &action,
                      const QString &result);
   void platform(const QVariantMap &environment);
+  void driverEvidence(const QVariantMap &firmware, const QVariantMap &driver);
   void compatibility(const QVariantMap &snapshot, const QVariantList &drivers);
   void ecosystem(const QVariantList &components, const QVariantMap &sentinel,
                  const QString &oemState);

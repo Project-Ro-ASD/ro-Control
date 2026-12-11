@@ -1177,6 +1177,78 @@ Akmod-Module von Drittanbietern erfordern eine MOK-Signierung.</translation>
         <source>Driver transaction progress</source>
         <translation>Fortschritt der Treibertransaktion</translation>
     </message>
+    <message>
+        <source>Driver evidence</source>
+        <translation>Treibernachweise</translation>
+    </message>
+    <message>
+        <source>Linux device inventory (%1)</source>
+        <translation>Linux-Geräteinventar (%1)</translation>
+    </message>
+    <message>
+        <source>%1 (%2) · Driver: %3 · Module: %4 · Version: %5</source>
+        <translation>%1 (%2) · Treiber: %3 · Modul: %4 · Version: %5</translation>
+    </message>
+    <message>
+        <source>Package plans and history</source>
+        <translation>Paketpläne und Verlauf</translation>
+    </message>
+    <message>
+        <source>%1 · Target: %2 · Source: %3 · Preflight: %4</source>
+        <translation>%1 · Ziel: %2 · Quelle: %3 · Vorprüfung: %4</translation>
+    </message>
+    <message>
+        <source>Device firmware</source>
+        <translation>Gerätefirmware</translation>
+    </message>
+    <message>
+        <source>Firmware inventory has not been checked.</source>
+        <translation>Das Firmware-Inventar wurde noch nicht abgefragt.</translation>
+    </message>
+    <message>
+        <source>fwupd: %1 · Devices: %2 · Update candidates: %3</source>
+        <translation>fwupd: %1 · Geräte: %2 · Update-Kandidaten: %3</translation>
+    </message>
+    <message>
+        <source>Available</source>
+        <translation>Verfügbar</translation>
+    </message>
+    <message>
+        <source>Check firmware</source>
+        <translation>Firmware prüfen</translation>
+    </message>
+    <message>
+        <source>A staged firmware update requires a restart.</source>
+        <translation>Ein vorbereitetes Firmware-Update erfordert einen Neustart.</translation>
+    </message>
+    <message>
+        <source>Firmware details</source>
+        <translation>Firmware-Details</translation>
+    </message>
+    <message>
+        <source>%1 · Current: %2 · Candidate: %3 · Source: %4</source>
+        <translation>%1 · Aktuell: %2 · Kandidat: %3 · Quelle: %4</translation>
+    </message>
+    <message>
+        <source>Eligibility: %1 · AC power: %2 · Battery: %3 · Restart: %4</source>
+        <translation>Eignung: %1 · Netzstrom: %2 · Akku: %3 · Neustart: %4</translation>
+    </message>
+    <message>
+        <source>Shutdown required</source>
+        <translation>Herunterfahren erforderlich</translation>
+    </message>
+    <message>
+        <source>Restart required</source>
+        <translation>Neustart erforderlich</translation>
+    </message>
+    <message>
+        <source>fwupd: %1</source>
+        <translation>fwupd: %1</translation>
+    </message>
+    <message>
+        <source>Module signature: %1 · Next kernel preflight: %2 · Physical verification: %3</source>
+        <translation>Modulsignatur: %1 · Vorprüfung des nächsten Kernels: %2 · Physische Prüfung: %3</translation>
+    </message>
 </context>
 <context>
     <name>FanController</name>
@@ -4757,6 +4829,26 @@ Wählen Sie Akzeptieren, um mit der Closed-Source-Installation fortzufahren, ode
 <context>
     <name>SystemPage</name>
     <message>
+        <source>%1 configured · %2 enabled</source>
+        <translation>%1 konfiguriert · %2 aktiviert</translation>
+    </message>
+    <message>
+        <source>RPM installation</source>
+        <translation>RPM-Installation</translation>
+    </message>
+    <message>
+        <source>Ambiguous configuration</source>
+        <translation>Mehrdeutige Konfiguration</translation>
+    </message>
+    <message>
+        <source>Distribution verification</source>
+        <translation>Distributionsprüfung</translation>
+    </message>
+    <message>
+        <source>Capabilities: %1</source>
+        <translation>Funktionen: %1</translation>
+    </message>
+    <message>
         <location filename="../src/qml/pages/SystemPage.qml" line="+73"/>
         <source>Execution environment unknown</source>
         <translation>Ausführungsumgebung unbekannt</translation>
@@ -5837,6 +5929,22 @@ Wählen Sie Akzeptieren, um mit der Closed-Source-Installation fortzufahren, ode
         <source>Compatibility</source>
         <translation>Kompatibilität</translation>
     </message>
+    <message>
+        <source>Power profile provider</source>
+        <translation>Energieprofilanbieter</translation>
+    </message>
+    <message>
+        <source>Current battery energy</source>
+        <translation>Aktuelle Akkuenergie</translation>
+    </message>
+    <message>
+        <source>Design capacity</source>
+        <translation>Auslegungskapazität</translation>
+    </message>
+    <message>
+        <source>A return to the previous profile could not be verified.</source>
+        <translation>Die Rückkehr zum vorherigen Profil konnte nicht bestätigt werden.</translation>
+    </message>
 </context>
 <context>
     <name>T</name>
@@ -6551,6 +6659,10 @@ Wählen Sie Akzeptieren, um mit der Closed-Source-Installation fortzufahren, ode
     <message>
         <source>%1%</source>
         <translation>%1 %</translation>
+    </message>
+    <message>
+        <source>Quiet</source>
+        <translation>Leise</translation>
     </message>
 </context>
 <context>
@@ -8783,6 +8895,18 @@ No packages will be installed automatically.</source>
         <location filename="../src/qml/pages/DiagnosticsPage.qml" line="115"/>
         <source>Temperature is evaluated against the sensor limits and the HealthGuard policy.</source>
         <translation>Die Temperatur wird anhand der Sensorgrenzwerte und der HealthGuard-Richtlinie bewertet.</translation>
+    </message>
+    <message>
+        <source>Firmware provider</source>
+        <translation>Firmware-Anbieter</translation>
+    </message>
+    <message>
+        <source>Linux driver inventory</source>
+        <translation>Linux-Treiberinventar</translation>
+    </message>
+    <message>
+        <source>System power profile</source>
+        <translation>Systemenergieprofil</translation>
     </message>
 </context>
 <context>

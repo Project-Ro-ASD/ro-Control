@@ -8,6 +8,10 @@
 #include <QRegularExpression>
 #include <QStandardPaths>
 
+#ifdef Q_OS_UNIX
+#include <unistd.h>
+#endif
+
 namespace RoControl {
 namespace {
 const QString desktopId = QStringLiteral("org.projectro.RoStore.desktop");
@@ -33,6 +37,10 @@ bool installed() {
 }
 
 bool launch() {
+#ifdef Q_OS_UNIX
+  if (getuid() == 0 || geteuid() == 0)
+    return false;
+#endif
   const QString desktop = desktopPath();
   if (!desktop.isEmpty()) {
     const QString gtk =
@@ -88,6 +96,8 @@ QVariantMap RoStorePackageRecommendation::toVariantMap() const {
 QJsonObject RoStoreHandoffBoundary::toJson() const {
   return QJsonObject{
       {QStringLiteral("available"), available},
+      {QStringLiteral("launchAvailable"), launchAvailable},
+      {QStringLiteral("navigationResponded"), navigationResponded},
       {QStringLiteral("contractVerified"), contractVerified},
       {QStringLiteral("contractVersion"), contractVersion},
       {QStringLiteral("capabilities"),
@@ -140,7 +150,8 @@ RoStoreHandoffBoundary RoStoreClient::boundary() const {
     return boundary;
   }
 
-  boundary.available = bool(m_adapter.launch);
+  boundary.launchAvailable = bool(m_adapter.launch);
+  boundary.available = boundary.launchAvailable;
   boundary.status = QStringLiteral("launch_app_only");
   boundary.reason = QStringLiteral("Open Ro-Store and search by package name.");
   if (!m_adapter.discover)
@@ -155,12 +166,13 @@ RoStoreHandoffBoundary RoStoreClient::boundary() const {
         QStringLiteral("Ro-Store navigation is temporarily unavailable.");
     return boundary;
   }
-  if (contract.result == Result::Failed) {
+  if (contract.result != Result::Opened) {
     boundary.status = QStringLiteral("failed");
     boundary.reason = QStringLiteral("Ro-Store capability discovery failed.");
     return boundary;
   }
 
+  boundary.navigationResponded = true;
   boundary.contractVersion = contract.version;
   if (contract.version != 1) {
     boundary.status = QStringLiteral("incompatible_contract");
@@ -224,6 +236,12 @@ QVariantMap RoStoreClient::navigate(const RoStorePackageRecommendation &rec,
       return outcome(QStringLiteral("temporarily_unavailable"),
                      QStringLiteral("Ro-Store did not respond in time."), false,
                      rec.packageId);
+    if (result == Result::InvalidArgument || result == Result::NotFound)
+      return outcome(
+          result == Result::NotFound ? QStringLiteral("not_found")
+                                     : QStringLiteral("invalid_argument"),
+          QStringLiteral("Ro-Store could not open the requested view."), false,
+          rec.packageId);
     if (result == Result::Failed)
       return outcome(
           QStringLiteral("failed"),

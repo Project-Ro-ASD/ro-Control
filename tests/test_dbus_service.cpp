@@ -1,8 +1,10 @@
 #include <QDBusArgument>
 #include <QDBusConnectionInterface>
 #include <QDBusMessage>
+#include <QDBusMetaType>
 #include <QDBusPendingCallWatcher>
 #include <QDBusPendingReply>
+#include <QDBusVariant>
 #include <QDBusVirtualObject>
 #include <QDataStream>
 #include <QDir>
@@ -165,6 +167,37 @@ QJsonObject auditObject(const QSignalSpy &audit) {
   return QJsonDocument::fromJson(audit.last().first().toString().toUtf8())
       .object();
 }
+
+class TestPowerProfiles : public QDBusVirtualObject {
+public:
+  QString introspect(const QString &) const override { return {}; }
+
+  bool handleMessage(const QDBusMessage &message,
+                     const QDBusConnection &bus) override {
+    if (message.interface() != "org.freedesktop.DBus.Properties")
+      return false;
+    if (message.member() == "GetAll") {
+      using Profiles = QList<QVariantMap>;
+      qDBusRegisterMetaType<Profiles>();
+      const Profiles profiles{{{"Profile", "balanced"}},
+                              {{"Profile", "power-saver"}}};
+      const QVariantMap properties{{"ActiveProfile", m_active},
+                                   {"Profiles", QVariant::fromValue(profiles)}};
+      return bus.send(message.createReply(QVariant::fromValue(properties)));
+    }
+    if (message.member() != "Set" || message.arguments().size() != 3)
+      return false;
+    const auto value = message.arguments().at(2).value<QDBusVariant>();
+    QTimer::singleShot(900, this, [this, bus, message, value] {
+      m_active = value.variant().toString();
+      bus.send(message.createReply());
+    });
+    return true;
+  }
+
+private:
+  QString m_active = QStringLiteral("balanced");
+};
 
 class TestAuthority : public QDBusVirtualObject {
 public:
@@ -1154,6 +1187,66 @@ esac
     QVERIFY(probeGap < 375);
   }
 
+  void testPowerProfileProviderDelayKeepsThermalSampling() {
+    qunsetenv("RO_CONTROL_MOCK_POWER_CONTROL");
+    const auto restoreMock =
+        qScopeGuard([] { qputenv("RO_CONTROL_MOCK_POWER_CONTROL", "1"); });
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const auto oldPolicy = qgetenv("RO_CONTROL_POLICY_FILE");
+    QVERIFY(QDir().mkdir(dir.filePath("blocked-policy")));
+    qputenv("RO_CONTROL_POLICY_FILE", dir.filePath("blocked-policy").toUtf8());
+    const auto restorePolicy = qScopeGuard([&] {
+      if (oldPolicy.isNull())
+        qunsetenv("RO_CONTROL_POLICY_FILE");
+      else
+        qputenv("RO_CONTROL_POLICY_FILE", oldPolicy);
+    });
+    QProcess provider;
+    const auto stopProvider = qScopeGuard([&] { stopChild(provider); });
+    provider.start(QCoreApplication::applicationFilePath(),
+                   {"--power-profiles"});
+    QVERIFY(provider.waitForStarted());
+    QVERIFY(provider.waitForReadyRead());
+    QCOMPARE(provider.readLine().trimmed(), QByteArray("ready"));
+    QProcess authority;
+    const auto stopAuthority = qScopeGuard([&] { stopChild(authority); });
+    startAuthority(authority, QStringLiteral("allow"));
+    GpuMonitor gpu;
+    gpu.setUpdateInterval(250);
+    PowerController power;
+    RoControlDBusService service(nullptr, nullptr, &gpu, nullptr, nullptr,
+                                 nullptr, nullptr, &power, nullptr, true);
+    QVERIFY(service.isRegistered());
+
+    QElapsedTimer clock;
+    clock.start();
+    QList<qint64> samples;
+    connect(&gpu, &GpuMonitor::temperatureSampled, &gpu,
+            [&] { samples.append(clock.elapsed()); });
+    QTRY_VERIFY_WITH_TIMEOUT(samples.size() >= 2, 1500);
+    const auto first = samples.size() - 1;
+    const auto result = controlCall("SetPowerPreset", {QString(), "eco"});
+    QCOMPARE(result.code, RoControl::ControlResultCode::ProviderError);
+    QCOMPARE(result.appliedValue, "power-saver");
+    QCOMPARE(result.data.value("policyPersistence").toString(), "failed");
+    QCOMPARE(result.data.value("rollback").toString(), "unverified");
+    QCOMPARE(result.data.value("profileOperation")
+                 .toObject()
+                 .value("readback")
+                 .toString(),
+             "matched");
+    QVERIFY(samples.size() - first >= 4);
+    qint64 maxGap = 0;
+    for (auto i = first + 1; i < samples.size(); ++i)
+      maxGap = qMax(maxGap, samples.at(i) - samples.at(i - 1));
+    qInfo() << "Maximum GPU sampling gap during 900 ms profile Set:" << maxGap;
+    QVERIFY(maxGap < 375);
+    stopChild(provider);
+    QTRY_VERIFY(!power.systemPowerProfileSupported());
+    QVERIFY(power.activePreset().isEmpty());
+  }
+
   void testGpuThermalValidity() {
     const auto temp = m_environment.filePath("gpu-temp");
     const auto secondary = temp + QStringLiteral(".secondary");
@@ -2121,6 +2214,19 @@ int main(int argc, char **argv) {
       return 1;
     }
     puts(qPrintable(QDBusConnection::systemBus().baseService()));
+    fflush(stdout);
+    return app.exec();
+  }
+  if (app.arguments().value(1) == QStringLiteral("--power-profiles")) {
+    TestPowerProfiles provider;
+    auto bus = QDBusConnection::systemBus();
+    if (!bus.registerVirtualObject(
+            QStringLiteral("/org/freedesktop/UPower/PowerProfiles"),
+            &provider) ||
+        !bus.registerService(
+            QStringLiteral("org.freedesktop.UPower.PowerProfiles")))
+      return 1;
+    puts("ready");
     fflush(stdout);
     return app.exec();
   }

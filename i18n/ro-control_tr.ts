@@ -1177,6 +1177,78 @@ Third-party akmod modules require MOK signing.</source>
         <source>Driver transaction progress</source>
         <translation>Sürücü işleminin ilerlemesi</translation>
     </message>
+    <message>
+        <source>Driver evidence</source>
+        <translation>Sürücü kanıtları</translation>
+    </message>
+    <message>
+        <source>Linux device inventory (%1)</source>
+        <translation>Linux aygıt envanteri (%1)</translation>
+    </message>
+    <message>
+        <source>%1 (%2) · Driver: %3 · Module: %4 · Version: %5</source>
+        <translation>%1 (%2) · Sürücü: %3 · Modül: %4 · Sürüm: %5</translation>
+    </message>
+    <message>
+        <source>Package plans and history</source>
+        <translation>Paket planları ve geçmiş</translation>
+    </message>
+    <message>
+        <source>%1 · Target: %2 · Source: %3 · Preflight: %4</source>
+        <translation>%1 · Hedef: %2 · Kaynak: %3 · Ön inceleme: %4</translation>
+    </message>
+    <message>
+        <source>Device firmware</source>
+        <translation>Aygıt firmware’i</translation>
+    </message>
+    <message>
+        <source>Firmware inventory has not been checked.</source>
+        <translation>Firmware envanteri henüz sorgulanmadı.</translation>
+    </message>
+    <message>
+        <source>fwupd: %1 · Devices: %2 · Update candidates: %3</source>
+        <translation>fwupd: %1 · Aygıtlar: %2 · Güncelleme adayları: %3</translation>
+    </message>
+    <message>
+        <source>Available</source>
+        <translation>Kullanılabilir</translation>
+    </message>
+    <message>
+        <source>Check firmware</source>
+        <translation>Firmware’i sorgula</translation>
+    </message>
+    <message>
+        <source>A staged firmware update requires a restart.</source>
+        <translation>Hazırlanmış bir firmware güncellemesi yeniden başlatma gerektiriyor.</translation>
+    </message>
+    <message>
+        <source>Firmware details</source>
+        <translation>Firmware ayrıntıları</translation>
+    </message>
+    <message>
+        <source>%1 · Current: %2 · Candidate: %3 · Source: %4</source>
+        <translation>%1 · Mevcut: %2 · Aday: %3 · Kaynak: %4</translation>
+    </message>
+    <message>
+        <source>Eligibility: %1 · AC power: %2 · Battery: %3 · Restart: %4</source>
+        <translation>Uygunluk: %1 · Şebeke gücü: %2 · Batarya: %3 · Yeniden başlatma: %4</translation>
+    </message>
+    <message>
+        <source>Shutdown required</source>
+        <translation>Kapatma gerekli</translation>
+    </message>
+    <message>
+        <source>Restart required</source>
+        <translation>Yeniden başlatma gerekli</translation>
+    </message>
+    <message>
+        <source>fwupd: %1</source>
+        <translation>fwupd: %1</translation>
+    </message>
+    <message>
+        <source>Module signature: %1 · Next kernel preflight: %2 · Physical verification: %3</source>
+        <translation>Modül imzası: %1 · Sonraki kernel ön incelemesi: %2 · Fiziksel doğrulama: %3</translation>
+    </message>
 </context>
 <context>
     <name>FanController</name>
@@ -4757,6 +4829,26 @@ Kapalı kaynak kuruluma devam etmek için Kabul Et&apos;i, iptal etmek için Red
 <context>
     <name>SystemPage</name>
     <message>
+        <source>%1 configured · %2 enabled</source>
+        <translation>%1 yapılandırılmış · %2 etkin</translation>
+    </message>
+    <message>
+        <source>RPM installation</source>
+        <translation>RPM kurulumu</translation>
+    </message>
+    <message>
+        <source>Ambiguous configuration</source>
+        <translation>Belirsiz yapılandırma</translation>
+    </message>
+    <message>
+        <source>Distribution verification</source>
+        <translation>Dağıtım doğrulaması</translation>
+    </message>
+    <message>
+        <source>Capabilities: %1</source>
+        <translation>Yetenekler: %1</translation>
+    </message>
+    <message>
         <location filename="../src/qml/pages/SystemPage.qml" line="+73"/>
         <source>Execution environment unknown</source>
         <translation>Çalışma ortamı bilinmiyor</translation>
@@ -5837,6 +5929,22 @@ Kapalı kaynak kuruluma devam etmek için Kabul Et&apos;i, iptal etmek için Red
         <source>Compatibility</source>
         <translation>Uyumluluk</translation>
     </message>
+    <message>
+        <source>Power profile provider</source>
+        <translation>Güç profili sağlayıcısı</translation>
+    </message>
+    <message>
+        <source>Current battery energy</source>
+        <translation>Mevcut batarya enerjisi</translation>
+    </message>
+    <message>
+        <source>Design capacity</source>
+        <translation>Tasarım kapasitesi</translation>
+    </message>
+    <message>
+        <source>A return to the previous profile could not be verified.</source>
+        <translation>Önceki profile dönüş doğrulanamadı.</translation>
+    </message>
 </context>
 <context>
     <name>T</name>
@@ -6549,6 +6657,10 @@ Kapalı kaynak kuruluma devam etmek için Kabul Et&apos;i, iptal etmek için Red
     <message>
         <source>%1%</source>
         <translation>%%1</translation>
+    </message>
+    <message>
+        <source>Quiet</source>
+        <translation>Sessiz</translation>
     </message>
 </context>
 <context>
@@ -8781,6 +8893,18 @@ No packages will be installed automatically.</source>
         <location filename="../src/qml/pages/DiagnosticsPage.qml" line="115"/>
         <source>Temperature is evaluated against the sensor limits and the HealthGuard policy.</source>
         <translation>Sıcaklık, sensör sınırları ve HealthGuard politikasıyla karşılaştırılır.</translation>
+    </message>
+    <message>
+        <source>Firmware provider</source>
+        <translation>Firmware sağlayıcısı</translation>
+    </message>
+    <message>
+        <source>Linux driver inventory</source>
+        <translation>Linux sürücü envanteri</translation>
+    </message>
+    <message>
+        <source>System power profile</source>
+        <translation>Sistem güç profili</translation>
     </message>
 </context>
 <context>

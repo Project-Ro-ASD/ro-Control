@@ -84,6 +84,7 @@ Item {
         case "gpu.telemetry": return qsTr("Graphics telemetry");
         case "gpu.policy": return qsTr("GPU temperature policy");
         case "gpu.safety": return qsTr("Fan safety override");
+        case "power.profile": return qsTr("System power profile");
         case "storage.inventory": return qsTr("Storage inventory");
         case "storage.filesystem": return qsTr("Filesystem capacity and access");
         case "storage.smart": return qsTr("Drive SMART status");
@@ -94,6 +95,8 @@ Item {
         case "service.restart": return qsTr("Latest restart result");
         case "system.environment": return qsTr("Resource observation scope");
         case "kernel.compatibility": return qsTr("Kernel and Secure Boot");
+        case "firmware.provider": return qsTr("Firmware provider");
+        case "driver.inventory": return qsTr("Linux driver inventory");
         case "driver.module": return qsTr("Graphics kernel module");
         case "kernel.journal": return qsTr("Kernel journal and OOM kills");
         case "control.connection": return qsTr("Control service connection");

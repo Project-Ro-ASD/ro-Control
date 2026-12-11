@@ -5,6 +5,7 @@
 
 #include <QDateTime>
 #include <QDir>
+#include <QDirIterator>
 #include <QElapsedTimer>
 #include <QFile>
 #include <QFileInfo>
@@ -1447,10 +1448,13 @@ bool isKernelModuleLoaded(const QString &moduleName) {
     return false;
   }
 
+  const QString underscoreName =
+      QString(trimmed).replace(QLatin1Char('-'), QLatin1Char('_'));
   QTextStream in(&file);
   while (!in.atEnd()) {
     const QString line = in.readLine();
-    if (line.startsWith(trimmed + QLatin1Char(' '))) {
+    if (line.startsWith(trimmed + QLatin1Char(' ')) ||
+        line.startsWith(underscoreName + QLatin1Char(' '))) {
       return true;
     }
   }
@@ -1698,6 +1702,801 @@ ModuleSigningInfo queryModuleSigningInfo(const QString &moduleName) {
             .arg(info.moduleName);
   }
   return info;
+}
+
+QJsonObject KernelModuleEvidence::toJson() const {
+  return QJsonObject{
+      {QStringLiteral("moduleName"), moduleName},
+      {QStringLiteral("targetKernelRelease"), targetKernelRelease},
+      {QStringLiteral("moduleAvailable"), moduleAvailable},
+      {QStringLiteral("loadedInKernel"), loadedInKernel},
+      {QStringLiteral("builtIn"), builtIn},
+      {QStringLiteral("inTree"), inTree},
+      {QStringLiteral("outOfTree"), outOfTree},
+      {QStringLiteral("filename"), filename},
+      {QStringLiteral("moduleVersion"), moduleVersion},
+      {QStringLiteral("srcVersion"), srcVersion},
+      {QStringLiteral("vermagic"), vermagic},
+      {QStringLiteral("vermagicKernelRelease"), vermagicKernelRelease},
+      {QStringLiteral("vermagicMatchesTarget"), vermagicMatchesTarget},
+      {QStringLiteral("dependencies"),
+       QJsonArray::fromStringList(dependencies)},
+      {QStringLiteral("signatureState"), signatureState},
+      {QStringLiteral("signatureReadable"), signatureReadable},
+      {QStringLiteral("signedModule"), signedModule},
+      {QStringLiteral("signer"), signer},
+      {QStringLiteral("sigId"), sigId},
+      {QStringLiteral("trustChainState"), trustChainState},
+      {QStringLiteral("trustChainVerified"), trustChainVerified},
+      {QStringLiteral("reason"), reason},
+  };
+}
+
+QVariantMap KernelModuleEvidence::toVariantMap() const {
+  return toJson().toVariantMap();
+}
+
+QJsonObject SystemDeviceDriverRecord::toJson() const {
+  return QJsonObject{
+      {QStringLiteral("hardwareId"), hardwareId},
+      {QStringLiteral("busType"), busType},
+      {QStringLiteral("busAddress"), busAddress},
+      {QStringLiteral("hardwareClass"), hardwareClass},
+      {QStringLiteral("vendor"), vendor},
+      {QStringLiteral("vendorId"), vendorId},
+      {QStringLiteral("deviceId"), deviceId},
+      {QStringLiteral("model"), model},
+      {QStringLiteral("subsystemName"), subsystemName},
+      {QStringLiteral("activeDriver"), activeDriver},
+      {QStringLiteral("kernelModule"), kernelModule},
+      {QStringLiteral("driverBound"), driverBound},
+      {QStringLiteral("isVirtual"), isVirtual},
+      {QStringLiteral("compatibleModalias"), compatibleModalias},
+      {QStringLiteral("detectionSource"), detectionSource},
+  };
+}
+
+QVariantMap SystemDeviceDriverRecord::toVariantMap() const {
+  return toJson().toVariantMap();
+}
+
+KernelModuleEvidence inspectKernelModule(const QString &moduleName,
+                                         const QString &targetKernelRelease,
+                                         const QString &secureBootState) {
+  KernelModuleEvidence ev;
+  ev.moduleName = moduleName.trimmed();
+  const QString runningKernel = queryPlatformInfo(false).kernelRelease;
+  ev.targetKernelRelease = targetKernelRelease.trimmed().isEmpty()
+                               ? runningKernel
+                               : targetKernelRelease.trimmed();
+  const QString sb = secureBootState.trimmed().isEmpty()
+                         ? querySecureBootState()
+                         : secureBootState.trimmed();
+
+  if (ev.moduleName.isEmpty()) {
+    ev.reason = QStringLiteral("No kernel module specified.");
+    return ev;
+  }
+
+  const bool targetsRunning =
+      !runningKernel.isEmpty() && ev.targetKernelRelease == runningKernel;
+  const QString normMod =
+      QString(ev.moduleName).replace(QLatin1Char('-'), QLatin1Char('_'));
+
+  if (targetsRunning) {
+    ev.loadedInKernel = isKernelModuleLoaded(ev.moduleName);
+    if (ev.loadedInKernel) {
+      ev.moduleAvailable = true;
+    }
+  }
+
+  const QString modulesDirOverride =
+      qEnvironmentVariable("RO_CONTROL_MODULES_DIR").trimmed();
+  const QString modulesRoot = modulesDirOverride.isEmpty()
+                                  ? QStringLiteral("/lib/modules")
+                                  : modulesDirOverride;
+  const QString kernelModulesDir =
+      ev.targetKernelRelease.isEmpty()
+          ? QString()
+          : QDir(modulesRoot).filePath(ev.targetKernelRelease);
+
+  // Check modules.builtin for target kernel first.
+  if (!kernelModulesDir.isEmpty()) {
+    QFile builtinFile(
+        QDir(kernelModulesDir).filePath(QStringLiteral("modules.builtin")));
+    if (builtinFile.open(QIODevice::ReadOnly | QIODevice::Text)) {
+      QTextStream in(&builtinFile);
+      while (!in.atEnd()) {
+        const QString base = QFileInfo(in.readLine().trimmed()).baseName();
+        const QString normBase =
+            QString(base).replace(QLatin1Char('-'), QLatin1Char('_'));
+        if (normBase == normMod) {
+          ev.builtIn = true;
+          ev.inTree = true;
+          ev.moduleAvailable = true;
+          if (targetsRunning) {
+            ev.loadedInKernel = true;
+          }
+          ev.signatureState = QStringLiteral("builtin_not_applicable");
+          ev.signatureReadable = true;
+          break;
+        }
+      }
+    }
+
+    // When a custom modules fixture directory is supplied, search for .ko*
+    // files directly so fixture tests work without invoking host modinfo.
+    if (!ev.builtIn && !modulesDirOverride.isEmpty() &&
+        QDir(kernelModulesDir).exists()) {
+      QDirIterator it(kernelModulesDir, QDir::Files,
+                      QDirIterator::Subdirectories);
+      while (it.hasNext()) {
+        const QString filePath = it.next();
+        const QString fileName = QFileInfo(filePath).fileName();
+        const int koIdx = fileName.indexOf(QStringLiteral(".ko"));
+        if (koIdx <= 0) {
+          continue;
+        }
+        const QString stem =
+            fileName.left(koIdx).replace(QLatin1Char('-'), QLatin1Char('_'));
+        if (stem == normMod) {
+          ev.moduleAvailable = true;
+          ev.filename = filePath;
+          ev.outOfTree = filePath.contains(QStringLiteral("/extra/")) ||
+                         filePath.contains(QStringLiteral("/updates/")) ||
+                         filePath.contains(QStringLiteral("/weak-updates/"));
+          ev.inTree = !ev.outOfTree;
+          break;
+        }
+      }
+    }
+  }
+
+  // Query modinfo when available (skipping host modinfo when an isolated
+  // RO_CONTROL_MODULES_DIR fixture is active without -b basedir matching).
+  if (!ev.builtIn && isToolAvailable(QStringLiteral("modinfo"))) {
+    QStringList args;
+    if (!modulesDirOverride.isEmpty()) {
+      // modinfo -b <basedir> expects <basedir>/lib/modules/<kernel>; only call
+      // if standard layout exists, otherwise rely on fixture file scan above.
+    } else {
+      if (!ev.targetKernelRelease.isEmpty()) {
+        args << QStringLiteral("-k") << ev.targetKernelRelease;
+      }
+      args << ev.moduleName;
+      CommandRunner runner;
+      CommandRunner::RunOptions opts;
+      opts.timeoutMs = 2500;
+      const auto res = runner.run(QStringLiteral("modinfo"), args, opts);
+      if (res.success() && !res.stdout.trimmed().isEmpty()) {
+        ev.moduleAvailable = true;
+        ev.signatureReadable = true;
+        const QStringList lines =
+            res.stdout.split(QLatin1Char('\n'), Qt::SkipEmptyParts);
+        for (const QString &line : lines) {
+          const int colon = line.indexOf(QLatin1Char(':'));
+          if (colon <= 0) {
+            continue;
+          }
+          const QString key = line.left(colon).trimmed().toLower();
+          const QString val = line.mid(colon + 1).trimmed();
+          if (key == QStringLiteral("filename")) {
+            ev.filename = val;
+            if (val == QStringLiteral("(builtin)")) {
+              ev.builtIn = true;
+              ev.inTree = true;
+              if (targetsRunning) {
+                ev.loadedInKernel = true;
+              }
+            }
+          } else if (key == QStringLiteral("version")) {
+            ev.moduleVersion = val;
+          } else if (key == QStringLiteral("srcversion")) {
+            ev.srcVersion = val;
+          } else if (key == QStringLiteral("vermagic")) {
+            ev.vermagic = val;
+            ev.vermagicKernelRelease = val.section(QLatin1Char(' '), 0, 0);
+          } else if (key == QStringLiteral("depends")) {
+            if (!val.isEmpty()) {
+              ev.dependencies = val.split(QLatin1Char(','), Qt::SkipEmptyParts);
+            }
+          } else if (key == QStringLiteral("intree")) {
+            ev.inTree =
+                (val.compare(QStringLiteral("Y"), Qt::CaseInsensitive) == 0);
+          } else if (key == QStringLiteral("signer")) {
+            ev.signer = val;
+          } else if (key == QStringLiteral("sig_id")) {
+            ev.sigId = val;
+          }
+        }
+        if (!ev.builtIn) {
+          if (!ev.inTree && !ev.filename.isEmpty()) {
+            ev.outOfTree =
+                ev.filename.contains(QStringLiteral("/extra/")) ||
+                ev.filename.contains(QStringLiteral("/updates/")) ||
+                ev.filename.contains(QStringLiteral("/weak-updates/")) ||
+                !ev.inTree;
+          }
+          if (!ev.signer.isEmpty() || !ev.sigId.isEmpty()) {
+            ev.signedModule = true;
+            ev.signatureState = QStringLiteral("signed");
+          } else {
+            ev.signedModule = false;
+            ev.signatureState = QStringLiteral("unsigned");
+          }
+        } else {
+          ev.signatureState = QStringLiteral("builtin_not_applicable");
+        }
+      }
+    }
+  }
+
+  // Honour RO_CONTROL_MODULE_SIGNING_OVERRIDE for deterministic security tests.
+  const QString overrideState =
+      qEnvironmentVariable("RO_CONTROL_MODULE_SIGNING_OVERRIDE").trimmed();
+  if (!overrideState.isEmpty() && !ev.builtIn) {
+    const auto sig = queryModuleSigningInfo(ev.moduleName);
+    if (sig.status == QStringLiteral("signed")) {
+      ev.signatureReadable = true;
+      ev.signedModule = true;
+      ev.signatureState = QStringLiteral("signed");
+      ev.signer = sig.signer;
+      ev.sigId = sig.sigId;
+    } else if (sig.status == QStringLiteral("unsigned")) {
+      ev.signatureReadable = true;
+      ev.signedModule = false;
+      ev.signatureState = QStringLiteral("unsigned");
+      ev.reason = sig.reason;
+    } else {
+      ev.signatureReadable = false;
+      ev.signedModule = false;
+      ev.signatureState = QStringLiteral("unreadable");
+      ev.reason = sig.reason;
+    }
+  }
+
+  if (ev.moduleVersion.isEmpty() && targetsRunning &&
+      qEnvironmentVariableIsEmpty("RO_CONTROL_PROC_MODULES_PATH")) {
+    ev.moduleVersion =
+        readTrimmedFile(QStringLiteral("/sys/module/%1/version").arg(normMod));
+  }
+
+  if (!ev.vermagicKernelRelease.isEmpty() &&
+      !ev.targetKernelRelease.isEmpty()) {
+    ev.vermagicMatchesTarget =
+        (ev.vermagicKernelRelease == ev.targetKernelRelease);
+  }
+
+  // The on-disk file can differ from the binary loaded earlier in this boot.
+  ev.trustChainVerified = false;
+  if (ev.builtIn) {
+    ev.trustChainState = QStringLiteral("not_applicable");
+  } else if (sb == QStringLiteral("enabled") && ev.signedModule) {
+    ev.trustChainState = QStringLiteral("unverified_key_enrollment");
+  } else if (sb == QStringLiteral("disabled")) {
+    ev.trustChainState = QStringLiteral("not_enforced_secure_boot_disabled");
+  }
+
+  if (!ev.moduleAvailable && ev.reason.isEmpty()) {
+    ev.reason = QStringLiteral("Module '%1' was not found for kernel '%2'.")
+                    .arg(ev.moduleName, ev.targetKernelRelease);
+  }
+  return ev;
+}
+
+namespace {
+
+QString sysfsRootDir() {
+  const QString overridePath =
+      qEnvironmentVariable("RO_CONTROL_SYSFS_ROOT").trimmed();
+  return overridePath.isEmpty() ? QStringLiteral("/sys") : overridePath;
+}
+
+QString classifyPciHardwareClass(const QString &deviceClass,
+                                 const QString &pciClassHex,
+                                 const QString &vendorName,
+                                 const QString &deviceName,
+                                 const QString &driver, bool *isVirtualOut) {
+  const QString clsLower = deviceClass.toLower();
+  const QString hex = pciClassHex.trimmed().toLower();
+  const bool virt =
+      isVirtualVendorOrDriver(QString(), vendorName, deviceName, driver,
+                              driver) ||
+      driver.startsWith(QStringLiteral("virtio"), Qt::CaseInsensitive) ||
+      driver.startsWith(QStringLiteral("vmw"), Qt::CaseInsensitive) ||
+      driver.startsWith(QStringLiteral("hv_"), Qt::CaseInsensitive) ||
+      driver.startsWith(QStringLiteral("xen"), Qt::CaseInsensitive);
+  if (isVirtualOut) {
+    *isVirtualOut = virt;
+  }
+
+  if (hex.startsWith(QStringLiteral("0x0280")) ||
+      clsLower.contains(QStringLiteral("network controller")) ||
+      clsLower.contains(QStringLiteral("wireless")) ||
+      clsLower.contains(QStringLiteral("wi-fi")) ||
+      deviceName.contains(QStringLiteral("Wi-Fi"), Qt::CaseInsensitive) ||
+      deviceName.contains(QStringLiteral("Wireless"), Qt::CaseInsensitive) ||
+      deviceName.contains(QStringLiteral("WLAN"), Qt::CaseInsensitive)) {
+    return QStringLiteral("network_wifi");
+  }
+  if (hex.startsWith(QStringLiteral("0x0200")) ||
+      clsLower.contains(QStringLiteral("ethernet"))) {
+    return virt ? QStringLiteral("virtual_device")
+                : QStringLiteral("network_ethernet");
+  }
+  if (hex.startsWith(QStringLiteral("0x0403")) ||
+      hex.startsWith(QStringLiteral("0x0401")) ||
+      clsLower.contains(QStringLiteral("audio")) ||
+      clsLower.contains(QStringLiteral("multimedia audio"))) {
+    return QStringLiteral("audio");
+  }
+  if (hex.startsWith(QStringLiteral("0x0108")) ||
+      clsLower.contains(QStringLiteral("non-volatile memory")) ||
+      clsLower.contains(QStringLiteral("nvme"))) {
+    return QStringLiteral("storage_nvme");
+  }
+  if (hex.startsWith(QStringLiteral("0x0106")) ||
+      hex.startsWith(QStringLiteral("0x0101")) ||
+      hex.startsWith(QStringLiteral("0x0104")) ||
+      hex.startsWith(QStringLiteral("0x0100")) ||
+      clsLower.contains(QStringLiteral("sata")) ||
+      clsLower.contains(QStringLiteral("ahci")) ||
+      clsLower.contains(QStringLiteral("raid")) ||
+      clsLower.contains(QStringLiteral("scsi")) ||
+      clsLower.contains(QStringLiteral("mass storage"))) {
+    return virt ? QStringLiteral("virtual_device")
+                : QStringLiteral("storage_sata");
+  }
+  if (hex.startsWith(QStringLiteral("0x0c03")) ||
+      clsLower.contains(QStringLiteral("usb controller"))) {
+    return QStringLiteral("usb_controller");
+  }
+  if (isDisplayClass(deviceClass) || hex.startsWith(QStringLiteral("0x03"))) {
+    return virt ? QStringLiteral("virtual_device")
+                : QStringLiteral("drm_pci_generic");
+  }
+  if (virt) {
+    return QStringLiteral("virtual_device");
+  }
+  return QString();
+}
+
+bool isKnownOemPlatformDriverOrNode(const QString &name,
+                                    const QString &driver) {
+  static const QStringList kOemTokens = {
+      QStringLiteral("asus-wmi"),       QStringLiteral("asus-nb-wmi"),
+      QStringLiteral("asus_armoury"),   QStringLiteral("thinkpad_acpi"),
+      QStringLiteral("ideapad_acpi"),   QStringLiteral("ideapad_laptop"),
+      QStringLiteral("lenovo"),         QStringLiteral("hp-wmi"),
+      QStringLiteral("hp_wmi"),         QStringLiteral("dell-laptop"),
+      QStringLiteral("dell-wmi"),       QStringLiteral("dell_smm_hwmon"),
+      QStringLiteral("msi-wmi"),        QStringLiteral("msi-ec"),
+      QStringLiteral("msi_ec"),         QStringLiteral("acer-wmi"),
+      QStringLiteral("cros_ec"),        QStringLiteral("framework_laptop"),
+      QStringLiteral("samsung-laptop"), QStringLiteral("surface_aggregator"),
+  };
+  const QString combined = (name + QLatin1Char(' ') + driver).toLower();
+  for (const QString &tok : kOemTokens) {
+    if (combined.contains(tok)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+} // namespace
+
+QList<SystemDeviceDriverRecord> querySystemDeviceDrivers(bool forceRefresh) {
+  QList<SystemDeviceDriverRecord> records;
+  QSet<QString> seenIds;
+  const QString sysRoot = sysfsRootDir();
+  const bool customSysfs =
+      !qEnvironmentVariableIsEmpty("RO_CONTROL_SYSFS_ROOT");
+
+  // 1. PCI devices (from shared lspci cache when using host /sys, plus direct
+  // sysfs scan of <sysRoot>/bus/pci/devices so container/fixture hosts without
+  // lspci still discover PCI devices reliably).
+  QHash<QString, PciDeviceInfo> pciByFullSlot;
+  if (!customSysfs) {
+    for (const auto &pci : queryPciDevices(forceRefresh)) {
+      pciByFullSlot.insert(fullPciSlotAddress(pci.slot), pci);
+    }
+  }
+
+  const QDir pciBusDir(sysRoot + QStringLiteral("/bus/pci/devices"));
+  QStringList pciSlots =
+      pciBusDir.exists()
+          ? pciBusDir.entryList(QDir::Dirs | QDir::NoDotAndDotDot, QDir::Name)
+          : pciByFullSlot.keys();
+  for (const QString &lspciSlot : pciByFullSlot.keys()) {
+    if (!pciSlots.contains(lspciSlot)) {
+      pciSlots.append(lspciSlot);
+    }
+  }
+  pciSlots.sort();
+
+  for (const QString &slot : pciSlots) {
+    const QString fullSlot = fullPciSlotAddress(slot);
+    const QString devDir = pciBusDir.filePath(slot);
+    const PciDeviceInfo lspciInfo = pciByFullSlot.value(fullSlot);
+    const QString classHex = readTrimmedFile(devDir + QStringLiteral("/class"));
+    const QString vendorId =
+        !lspciInfo.vendorId.isEmpty()
+            ? lspciInfo.vendorId
+            : readTrimmedFile(devDir + QStringLiteral("/vendor"));
+    const QString deviceId =
+        !lspciInfo.deviceId.isEmpty()
+            ? lspciInfo.deviceId
+            : readTrimmedFile(devDir + QStringLiteral("/device"));
+    const QString driver =
+        QFileInfo(QFileInfo(devDir + QStringLiteral("/driver")).symLinkTarget())
+            .fileName();
+    const QString kernelMod =
+        QFileInfo(QFileInfo(devDir + QStringLiteral("/driver/module"))
+                      .symLinkTarget())
+            .fileName();
+
+    // Skip primary NVIDIA/AMD/Intel GPUs here only if caller classifies them
+    // separately? Keep non-NVIDIA/AMD/Intel display controllers as
+    // drm_pci_generic or virtual_device, and skip NVIDIA/AMD/Intel VGA devices
+    // that are already represented in UniversalGpuDriverInfo.
+    const bool isMajorVendorGpu =
+        (lspciInfo.isDisplayController ||
+         classHex.startsWith(QStringLiteral("0x03"))) &&
+        (vendorId.compare(QStringLiteral("0x10de"), Qt::CaseInsensitive) == 0 ||
+         vendorId.compare(QStringLiteral("0x1002"), Qt::CaseInsensitive) == 0 ||
+         vendorId.compare(QStringLiteral("0x8086"), Qt::CaseInsensitive) == 0);
+    if (isMajorVendorGpu) {
+      continue;
+    }
+
+    bool isVirt = false;
+    const QString hwClass = classifyPciHardwareClass(
+        lspciInfo.deviceClass, classHex, lspciInfo.vendorName,
+        lspciInfo.deviceName, driver, &isVirt);
+    if (hwClass.isEmpty()) {
+      continue;
+    }
+
+    SystemDeviceDriverRecord rec;
+    rec.hardwareId = QStringLiteral("pci:") + fullSlot;
+    rec.busType = QStringLiteral("pci");
+    rec.busAddress = fullSlot;
+    rec.hardwareClass = hwClass;
+    rec.vendor =
+        lspciInfo.vendorName.isEmpty() ? vendorId : lspciInfo.vendorName;
+    rec.vendorId = vendorId;
+    rec.deviceId = deviceId;
+    rec.model = lspciInfo.deviceName.isEmpty()
+                    ? (lspciInfo.deviceClass.isEmpty() ? fullSlot
+                                                       : lspciInfo.deviceClass)
+                    : lspciInfo.deviceName;
+    rec.activeDriver = driver;
+    rec.kernelModule = kernelMod.isEmpty() ? driver : kernelMod;
+    rec.driverBound = !driver.isEmpty();
+    rec.isVirtual = isVirt;
+    rec.compatibleModalias =
+        readTrimmedFile(devDir + QStringLiteral("/modalias"));
+    rec.detectionSource = lspciInfo.slot.isEmpty()
+                              ? QStringLiteral("sysfs_pci")
+                              : QStringLiteral("lspci_sysfs");
+
+    if (!seenIds.contains(rec.hardwareId)) {
+      seenIds.insert(rec.hardwareId);
+      records.append(rec);
+    }
+  }
+
+  // 2. Network interfaces (/sys/class/net/*) for non-PCI or wireless/ethernet
+  // enrichment.
+  const QDir netDir(sysRoot + QStringLiteral("/class/net"));
+  if (netDir.exists()) {
+    for (const QString &ifName :
+         netDir.entryList(QDir::Dirs | QDir::NoDotAndDotDot, QDir::Name)) {
+      if (ifName == QStringLiteral("lo")) {
+        continue;
+      }
+      const QString ifPath = netDir.filePath(ifName);
+      const QFileInfo devLink(ifPath + QStringLiteral("/device"));
+      if (!devLink.exists()) {
+        continue;
+      }
+      const QString canonicalDev = devLink.canonicalFilePath().isEmpty()
+                                       ? devLink.symLinkTarget()
+                                       : devLink.canonicalFilePath();
+      const QString devLeaf = QFileInfo(canonicalDev).fileName();
+      const QString pciSlot = normalizePciSlotFromName(devLeaf);
+      const bool isWireless =
+          QDir(ifPath + QStringLiteral("/wireless")).exists() ||
+          QDir(ifPath + QStringLiteral("/phy80211")).exists();
+
+      if (!pciSlot.isEmpty()) {
+        const QString pciId = QStringLiteral("pci:") + pciSlot;
+        for (auto &existing : records) {
+          if (existing.hardwareId == pciId) {
+            existing.subsystemName = ifName;
+            if (isWireless &&
+                existing.hardwareClass != QStringLiteral("virtual_device")) {
+              existing.hardwareClass = QStringLiteral("network_wifi");
+            }
+            break;
+          }
+        }
+        continue;
+      }
+
+      const QString driver =
+          QFileInfo(QFileInfo(canonicalDev + QStringLiteral("/driver"))
+                        .symLinkTarget())
+              .fileName();
+      const QString kernelMod =
+          QFileInfo(QFileInfo(canonicalDev + QStringLiteral("/driver/module"))
+                        .symLinkTarget())
+              .fileName();
+      const bool isVirt =
+          driver.startsWith(QStringLiteral("virtio"), Qt::CaseInsensitive) ||
+          canonicalDev.contains(QStringLiteral("virtio"));
+      SystemDeviceDriverRecord rec;
+      rec.hardwareId = QStringLiteral("net:") + ifName;
+      rec.busType =
+          isVirt ? QStringLiteral("virtual") : QStringLiteral("platform");
+      rec.busAddress = devLeaf;
+      rec.hardwareClass = isVirt       ? QStringLiteral("virtual_device")
+                          : isWireless ? QStringLiteral("network_wifi")
+                                       : QStringLiteral("network_ethernet");
+      rec.model = ifName;
+      rec.subsystemName = ifName;
+      rec.activeDriver = driver;
+      rec.kernelModule = kernelMod.isEmpty() ? driver : kernelMod;
+      rec.driverBound = !driver.isEmpty();
+      rec.isVirtual = isVirt;
+      rec.compatibleModalias =
+          readTrimmedFile(canonicalDev + QStringLiteral("/modalias"));
+      rec.detectionSource = QStringLiteral("sysfs_net");
+      if (!seenIds.contains(rec.hardwareId)) {
+        seenIds.insert(rec.hardwareId);
+        records.append(rec);
+      }
+    }
+  }
+
+  // 3. Bluetooth adapters (/sys/class/bluetooth/*).
+  const QDir btDir(sysRoot + QStringLiteral("/class/bluetooth"));
+  if (btDir.exists()) {
+    for (const QString &hciName :
+         btDir.entryList(QDir::Dirs | QDir::NoDotAndDotDot, QDir::Name)) {
+      const QFileInfo devLink(btDir.filePath(hciName) +
+                              QStringLiteral("/device"));
+      const QString devPath = devLink.canonicalFilePath().isEmpty()
+                                  ? devLink.symLinkTarget()
+                                  : devLink.canonicalFilePath();
+      const QString driver =
+          devPath.isEmpty()
+              ? QString()
+              : QFileInfo(QFileInfo(devPath + QStringLiteral("/driver"))
+                              .symLinkTarget())
+                    .fileName();
+      const QString kernelMod =
+          devPath.isEmpty()
+              ? QString()
+              : QFileInfo(QFileInfo(devPath + QStringLiteral("/driver/module"))
+                              .symLinkTarget())
+                    .fileName();
+      SystemDeviceDriverRecord rec;
+      rec.hardwareId = QStringLiteral("bluetooth:") + hciName;
+      rec.busType = devPath.contains(QStringLiteral("/usb"))
+                        ? QStringLiteral("usb")
+                        : QStringLiteral("platform");
+      rec.busAddress = hciName;
+      rec.hardwareClass = QStringLiteral("bluetooth");
+      rec.model = QStringLiteral("Bluetooth Controller (%1)").arg(hciName);
+      rec.subsystemName = hciName;
+      rec.activeDriver = driver;
+      rec.kernelModule = kernelMod.isEmpty() ? driver : kernelMod;
+      rec.driverBound = !driver.isEmpty();
+      rec.compatibleModalias =
+          devPath.isEmpty()
+              ? QString()
+              : readTrimmedFile(devPath + QStringLiteral("/modalias"));
+      rec.detectionSource = QStringLiteral("sysfs_bluetooth");
+      if (!seenIds.contains(rec.hardwareId)) {
+        seenIds.insert(rec.hardwareId);
+        records.append(rec);
+      }
+    }
+  }
+
+  // 4. Sound cards (/sys/class/sound/card*) for non-PCI / SoC audio.
+  const QDir sndDir(sysRoot + QStringLiteral("/class/sound"));
+  if (sndDir.exists()) {
+    for (const QString &cardName :
+         sndDir.entryList({QStringLiteral("card*")},
+                          QDir::Dirs | QDir::NoDotAndDotDot, QDir::Name)) {
+      const QString cardPath = sndDir.filePath(cardName);
+      const QFileInfo devLink(cardPath + QStringLiteral("/device"));
+      const QString devPath = devLink.canonicalFilePath().isEmpty()
+                                  ? devLink.symLinkTarget()
+                                  : devLink.canonicalFilePath();
+      const QString devLeaf = QFileInfo(devPath).fileName();
+      if (!normalizePciSlotFromName(devLeaf).isEmpty()) {
+        continue; // Already captured via PCI audio scan
+      }
+      const QString driver =
+          devPath.isEmpty()
+              ? QString()
+              : QFileInfo(QFileInfo(devPath + QStringLiteral("/driver"))
+                              .symLinkTarget())
+                    .fileName();
+      const QString kernelMod =
+          devPath.isEmpty()
+              ? QString()
+              : QFileInfo(QFileInfo(devPath + QStringLiteral("/driver/module"))
+                              .symLinkTarget())
+                    .fileName();
+      const QString soundId = readTrimmedFile(cardPath + QStringLiteral("/id"));
+      SystemDeviceDriverRecord rec;
+      rec.hardwareId = QStringLiteral("sound:") + cardName;
+      rec.busType = devPath.contains(QStringLiteral("/usb"))
+                        ? QStringLiteral("usb")
+                        : QStringLiteral("platform");
+      rec.busAddress = devLeaf.isEmpty() ? cardName : devLeaf;
+      rec.hardwareClass = QStringLiteral("audio");
+      rec.model = soundId.isEmpty() ? cardName : soundId;
+      rec.subsystemName = cardName;
+      rec.activeDriver = driver;
+      rec.kernelModule = kernelMod.isEmpty() ? driver : kernelMod;
+      rec.driverBound = !driver.isEmpty();
+      rec.detectionSource = QStringLiteral("sysfs_sound");
+      if (!seenIds.contains(rec.hardwareId)) {
+        seenIds.insert(rec.hardwareId);
+        records.append(rec);
+      }
+    }
+  }
+
+  // 5. NVMe controllers (/sys/class/nvme/*) when not already captured via PCI.
+  const QDir nvmeDir(sysRoot + QStringLiteral("/class/nvme"));
+  if (nvmeDir.exists()) {
+    for (const QString &ctrlName :
+         nvmeDir.entryList(QDir::Dirs | QDir::NoDotAndDotDot, QDir::Name)) {
+      const QString ctrlPath = nvmeDir.filePath(ctrlName);
+      const QFileInfo devLink(ctrlPath + QStringLiteral("/device"));
+      const QString devPath = devLink.canonicalFilePath().isEmpty()
+                                  ? devLink.symLinkTarget()
+                                  : devLink.canonicalFilePath();
+      const QString pciSlot =
+          normalizePciSlotFromName(QFileInfo(devPath).fileName());
+      const QString model =
+          readTrimmedFile(ctrlPath + QStringLiteral("/model"));
+      if (!pciSlot.isEmpty()) {
+        const QString pciId = QStringLiteral("pci:") + pciSlot;
+        for (auto &existing : records) {
+          if (existing.hardwareId == pciId) {
+            existing.subsystemName = ctrlName;
+            if (!model.isEmpty()) {
+              existing.model = model;
+            }
+            break;
+          }
+        }
+        continue;
+      }
+      const QString driver =
+          devPath.isEmpty()
+              ? QStringLiteral("nvme")
+              : QFileInfo(QFileInfo(devPath + QStringLiteral("/driver"))
+                              .symLinkTarget())
+                    .fileName();
+      SystemDeviceDriverRecord rec;
+      rec.hardwareId = QStringLiteral("nvme:") + ctrlName;
+      rec.busType = QStringLiteral("platform");
+      rec.busAddress = ctrlName;
+      rec.hardwareClass = QStringLiteral("storage_nvme");
+      rec.model = model.isEmpty() ? ctrlName : model;
+      rec.subsystemName = ctrlName;
+      rec.activeDriver = driver;
+      rec.kernelModule = driver;
+      rec.driverBound = !driver.isEmpty();
+      rec.detectionSource = QStringLiteral("sysfs_nvme");
+      if (!seenIds.contains(rec.hardwareId)) {
+        seenIds.insert(rec.hardwareId);
+        records.append(rec);
+      }
+    }
+  }
+
+  // 6. Platform bus (/sys/bus/platform/devices/*) for ARM64/DeviceTree SoC
+  // peripherals, USB platform controllers (dwc3/xhci-plat), and x86 OEM WMI/EC
+  // platform drivers (bounded to 48 relevant nodes to keep scan < 5 ms).
+  const QDir platDir(sysRoot + QStringLiteral("/bus/platform/devices"));
+  if (platDir.exists()) {
+    const QString arch = CapabilityProbe::normalizedCpuArchitecture();
+    const bool isArm64 =
+        (arch == QStringLiteral("aarch64") || arch == QStringLiteral("arm64"));
+    int platformAdded = 0;
+    for (const QString &nodeName :
+         platDir.entryList(QDir::Dirs | QDir::NoDotAndDotDot, QDir::Name)) {
+      if (platformAdded >= 48) {
+        break;
+      }
+      if (nodeName.startsWith(QStringLiteral("serial8250")) ||
+          nodeName.startsWith(QStringLiteral("reg-dummy")) ||
+          nodeName.startsWith(QStringLiteral("Fixed MDIO")) ||
+          nodeName.startsWith(QStringLiteral("pcspkr")) ||
+          nodeName.startsWith(QStringLiteral("regulatory"))) {
+        continue;
+      }
+      const QString nodePath = platDir.filePath(nodeName);
+      const QString driver =
+          QFileInfo(
+              QFileInfo(nodePath + QStringLiteral("/driver")).symLinkTarget())
+              .fileName();
+      const QString kernelMod =
+          QFileInfo(QFileInfo(nodePath + QStringLiteral("/driver/module"))
+                        .symLinkTarget())
+              .fileName();
+      QString compatible;
+      QFile compatFile(nodePath + QStringLiteral("/of_node/compatible"));
+      if (compatFile.open(QIODevice::ReadOnly)) {
+        const QByteArray raw = compatFile.read(256);
+        QList<QByteArray> parts = raw.split('\0');
+        QStringList compatList;
+        for (const QByteArray &p : parts) {
+          if (!p.trimmed().isEmpty()) {
+            compatList.append(QString::fromUtf8(p.trimmed()));
+          }
+        }
+        compatible = compatList.join(QStringLiteral(", "));
+      }
+
+      const bool isOem = isKnownOemPlatformDriverOrNode(nodeName, driver);
+      const bool isPlatUsb =
+          nodeName.contains(QStringLiteral("usb"), Qt::CaseInsensitive) ||
+          driver.contains(QStringLiteral("xhci"), Qt::CaseInsensitive) ||
+          driver.contains(QStringLiteral("dwc3"), Qt::CaseInsensitive) ||
+          driver.contains(QStringLiteral("ehci"), Qt::CaseInsensitive);
+      const bool isVirt =
+          nodeName.contains(QStringLiteral("virtio"), Qt::CaseInsensitive) ||
+          driver.contains(QStringLiteral("virtio"), Qt::CaseInsensitive) ||
+          compatible.contains(QStringLiteral("virtio"), Qt::CaseInsensitive);
+
+      if (!isOem && !isPlatUsb && !isVirt &&
+          !(isArm64 && (!compatible.isEmpty() || !driver.isEmpty())) &&
+          !(customSysfs && (!compatible.isEmpty() || !driver.isEmpty()))) {
+        continue;
+      }
+
+      SystemDeviceDriverRecord rec;
+      rec.hardwareId = QStringLiteral("platform:") + nodeName;
+      rec.busType = QStringLiteral("platform");
+      rec.busAddress = nodeName;
+      rec.hardwareClass = isOem       ? QStringLiteral("oem_platform")
+                          : isPlatUsb ? QStringLiteral("usb_controller")
+                          : isVirt    ? QStringLiteral("virtual_device")
+                                      : QStringLiteral("arm64_platform");
+      rec.model = compatible.isEmpty()
+                      ? nodeName
+                      : QStringLiteral("%1 (%2)").arg(nodeName, compatible);
+      rec.activeDriver = driver;
+      rec.kernelModule = kernelMod.isEmpty() ? driver : kernelMod;
+      rec.driverBound = !driver.isEmpty();
+      rec.isVirtual = isVirt;
+      rec.compatibleModalias =
+          compatible.isEmpty()
+              ? readTrimmedFile(nodePath + QStringLiteral("/modalias"))
+              : compatible;
+      rec.detectionSource = compatible.isEmpty()
+                                ? QStringLiteral("sysfs_platform")
+                                : QStringLiteral("sysfs_devicetree");
+      if (!seenIds.contains(rec.hardwareId)) {
+        seenIds.insert(rec.hardwareId);
+        records.append(rec);
+        ++platformAdded;
+      }
+    }
+  }
+
+  return records;
 }
 
 KernelCompatibilityProbe queryKernelCompatibilityProbe(bool forceRefresh) {

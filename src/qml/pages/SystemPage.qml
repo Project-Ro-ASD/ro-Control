@@ -133,7 +133,7 @@ Item {
 
     function ecosystemVerification(component) {
         switch (component.id) {
-        case "ro-repo": return component.installed ? qsTr("Local repository configuration") : qsTr("Unverified");
+        case "ro-repo": return configuredRepositories.length > 0 ? qsTr("Local repository configuration") : qsTr("Unverified");
         case "ro-kernel": return roKernelStatusLabel(ecosystemKernel.roKernelStatus);
         case "ro-store": return ecosystemRoStoreBoundary.contractVerified === true
             ? qsTr("Contract verified") : qsTr("Unverified");
@@ -733,7 +733,15 @@ Item {
                     Layout.fillWidth: true
                     theme: page.theme
                     label: qsTr("Power source")
-                    value: page.powerSourceLabel(page.systemInfo?.powerSource)
+                    value: powerPanel.snapshot.externalPowerSources?.some(source => source.online)
+                        ? page.powerSourceLabel("AC Power")
+                        : page.powerSourceLabel(page.systemInfo?.powerSource)
+                }
+                Components.InfoRow {
+                    Layout.fillWidth: true
+                    theme: page.theme
+                    label: qsTr("Power profile provider")
+                    value: powerPanel.snapshot.providerId || qsTr("Unavailable")
                 }
                 Components.InfoRow {
                     Layout.fillWidth: true
@@ -756,7 +764,9 @@ Item {
                             required property string modelData
                             theme: page.theme
                             compact: true
+                            objectName: "profileOption-" + modelData
                             text: Status.profile(modelData)
+                            Accessible.name: text
                             readonly property bool applied: modelData === page.verifiedPowerProfile
                             tone: applied ? "primary" : "neutral"
                             enabled: !!page.deviceManagement && !powerPanel.snapshot.busy && !applied
@@ -773,6 +783,13 @@ Item {
                           (powerPanel.snapshot.degraded
                            ? qsTr("Performance is limited: %1").arg(powerPanel.snapshot.degraded) : "")
                     textFormat: Text.PlainText
+                    wrapMode: Text.Wrap
+                }
+                Label {
+                    Layout.fillWidth: true
+                    objectName: "profileRollbackStatus"
+                    visible: powerPanel.snapshot.operation?.rollback === "unverified"
+                    text: qsTr("A return to the previous profile could not be verified.")
                     wrapMode: Text.Wrap
                 }
                 RowLayout {
@@ -882,6 +899,10 @@ Item {
                                 const data = battery.modelData;
                                 const unavailable = qsTr("Unavailable");
                                 return [
+                                    {label: qsTr("Current battery energy"), value: Number.isFinite(data.energyNowWh)
+                                        ? Status.measurement(data.energyNowWh, "Wh", 1) : unavailable},
+                                    {label: qsTr("Design capacity"), value: Number.isFinite(data.designMicrowattHours)
+                                        ? Status.measurement(data.designMicrowattHours / 1000000, "Wh", 1) : unavailable},
                                     {label: qsTr("Full charge capacity"), value: Number.isFinite(data.energyFullWh)
                                         ? Status.measurement(data.energyFullWh, "Wh", 1) : unavailable},
                                     {label: qsTr("Capacity health"), value: Number.isFinite(data.healthPercent)
@@ -1358,9 +1379,8 @@ Item {
                         objectName: "ecosystemStoreRepoSummary"
                         Layout.fillWidth: true
                         theme: page.theme
-                        label: qsTr("RO-Repo channels")
-                        value: qsTr("%1 defined · %2 configured · %3 enabled")
-                            .arg(Status.number(page.ecosystemRepositories.length, 0))
+                        label: qsTr("Package channels")
+                        value: qsTr("%1 configured · %2 enabled")
                             .arg(Status.number(page.configuredRepositories.length, 0))
                             .arg(Status.number(page.enabledRepositoryCount, 0))
                     }
@@ -1409,8 +1429,14 @@ Item {
                                     rowSpacing: 2
 
                                     Repeater {
-                                        model: [
-                                            {label: qsTr("Installation"), value: modelData.installed ? qsTr("Installed") : qsTr("Not installed")},
+                                        model: modelData.id === "ro-repo" ? [
+                                            {label: qsTr("Package channels"), value: modelData.availabilityState === "ambiguous"
+                                                ? qsTr("Ambiguous configuration") : Status.label(modelData.availabilityState === "missing" ? "not_found" : modelData.availabilityState)},
+                                            {label: qsTr("Verification"), value: page.ecosystemVerification(modelData)},
+                                            {label: qsTr("Distribution verification"), value: qsTr("Unverified")}
+                                        ] : [
+                                            {label: modelData.id === "ro-control" ? qsTr("RPM installation") : qsTr("Installation"),
+                                                value: modelData.installed ? qsTr("Installed") : qsTr("Not installed")},
                                             {label: modelData.id === "ro-control" ? qsTr("ro-Control system daemon") : qsTr("Connection"),
                                                 value: page.ecosystemConnection(modelData)},
                                             {label: qsTr("Operation"), value: page.ecosystemOperation(modelData)},
@@ -1449,6 +1475,14 @@ Item {
                                     theme: page.theme
                                     label: qsTr("Contract version")
                                     value: modelData.contractVersion || ""
+                                }
+                                Label {
+                                    Layout.fillWidth: true
+                                    visible: componentDetails.checked && modelData.id === "ro-store"
+                                    wrapMode: Text.Wrap
+                                    color: page.softTextColor
+                                    textFormat: Text.PlainText
+                                    text: qsTr("Capabilities: %1").arg(Array.from(modelData.capabilities ?? []).join(", ") || qsTr("None negotiated"))
                                 }
                                 Label {
                                     Layout.fillWidth: true
