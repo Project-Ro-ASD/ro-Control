@@ -168,6 +168,71 @@ struct ModuleSigningInfo {
   QJsonObject toJson() const;
 };
 
+// Detailed, read-only kernel module & signature evidence for running or pending
+// kernel releases (ROC-DRV-001). Keeps module file availability, kernel load
+// state, vermagic alignment, dependencies, signature presence, and trust-chain
+// verification strictly orthogonal.
+struct KernelModuleEvidence {
+  QString moduleName;
+  QString targetKernelRelease;
+  bool moduleAvailable = false;
+  bool loadedInKernel = false;
+  bool builtIn = false;
+  bool inTree = false;
+  bool outOfTree = false;
+  QString filename;
+  QString moduleVersion;
+  QString srcVersion;
+  QString vermagic;
+  QString vermagicKernelRelease;
+  bool vermagicMatchesTarget = false;
+  QStringList dependencies;
+
+  // Signature state: "signed", "unsigned", "unreadable",
+  // "builtin_not_applicable"
+  QString signatureState = QStringLiteral("unreadable");
+  bool signatureReadable = false;
+  bool signedModule = false;
+  QString signer;
+  QString sigId;
+
+  // Trust-chain state: "verified_by_kernel_load", "unverified_key_enrollment",
+  // "not_enforced_secure_boot_disabled", "unverified"
+  QString trustChainState = QStringLiteral("unverified");
+  bool trustChainVerified = false;
+  QString reason;
+
+  QJsonObject toJson() const;
+  QVariantMap toVariantMap() const;
+};
+
+// Read-only Linux device & driver inventory entry across PCI, DRM, platform
+// (ARM64 / ACPI / WMI), network, Bluetooth, audio, storage, USB, and virtual
+// buses (ROC-DRV-001).
+struct SystemDeviceDriverRecord {
+  QString hardwareId;    // e.g. "pci:0000:00:14.3", "platform:fe200000.usb"
+  QString busType;       // "pci", "drm", "platform", "usb", "virtual"
+  QString busAddress;    // PCI BDF, sysfs node name, or canonical path
+  QString hardwareClass; // "drm_pci_generic", "arm64_platform", "network_wifi",
+                         // "network_ethernet", "bluetooth", "audio",
+                         // "storage_nvme", "storage_sata", "usb_controller",
+                         // "oem_platform", "virtual_device"
+  QString vendor;
+  QString vendorId;
+  QString deviceId;
+  QString model;
+  QString subsystemName; // e.g. "wlan0", "hci0", "nvme0", "card0"
+  QString activeDriver;
+  QString kernelModule;
+  bool driverBound = false;
+  bool isVirtual = false;
+  QString compatibleModalias; // DeviceTree compatible or modalias hint
+  QString detectionSource;
+
+  QJsonObject toJson() const;
+  QVariantMap toVariantMap() const;
+};
+
 struct KernelCompatibilityProbe {
   QString runningKernel;
   QStringList installedKernelReleases;
@@ -307,6 +372,12 @@ bool isKernelModuleLoaded(const QString &moduleName);
 QString queryModuleVersion(const QString &moduleName,
                            bool forceRefresh = false);
 ModuleSigningInfo queryModuleSigningInfo(const QString &moduleName);
+KernelModuleEvidence
+inspectKernelModule(const QString &moduleName,
+                    const QString &targetKernelRelease = QString(),
+                    const QString &secureBootState = QString());
+QList<SystemDeviceDriverRecord>
+querySystemDeviceDrivers(bool forceRefresh = false);
 
 // Read-only kernel-devel, installed kernel versions, and firmware presence
 // probe for compatibility evaluation. Never installs or mutates packages.

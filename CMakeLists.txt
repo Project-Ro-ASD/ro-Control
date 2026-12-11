@@ -108,6 +108,7 @@ set(BACKEND_SOURCES
     src/backend/ai/modelcompatibility.cpp
     src/backend/ai/sentinelclient.cpp
     src/backend/drivers/drivercenter.cpp
+    src/backend/drivers/firmwareprovider.cpp
     src/backend/ecosystem/ecosystemcenter.cpp
     src/backend/store/rostoreclient.cpp
     src/backend/store/repometadata.cpp

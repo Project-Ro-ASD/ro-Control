@@ -836,7 +836,8 @@ Item {
                                     Layout.fillWidth: true
                                     theme: page.theme
                                     label: qsTr("Current driver version")
-                                    value: modelData.driverVersion || qsTr("Unverified")
+                                    value: modelData.driverVersionVerified && modelData.driverVersion
+                                        ? modelData.driverVersion : qsTr("Unverified")
                                 }
 
                                 Components.InfoRow {
@@ -890,6 +891,18 @@ Item {
                                         .arg(modelData.updateStatus === "update_available" ? qsTr("Package update available")
                                             : modelData.updateStatus === "up_to_date" ? qsTr("Up to date")
                                             : qsTr("Unverified"))
+                                }
+
+                                Label {
+                                    visible: driverEvidence.checked
+                                    Layout.fillWidth: true
+                                    color: page.softTextColor
+                                    wrapMode: Text.Wrap
+                                    textFormat: Text.PlainText
+                                    text: qsTr("Module signature: %1 · Next kernel preflight: %2 · Physical verification: %3")
+                                        .arg(modelData.runningModuleEvidence?.signatureState || qsTr("Unverified"))
+                                        .arg(modelData.pendingKernelPreflight || qsTr("Unverified"))
+                                        .arg(modelData.stateAssessment?.physicalVerificationState || qsTr("Unverified"))
                                 }
 
                                 Label {
@@ -1276,6 +1289,149 @@ Item {
                                     page.driverTransaction.dismissStatus();
                             }
                         }
+                    }
+                }
+            }
+
+            Components.SurfaceCard {
+                Layout.fillWidth: true
+                visible: !!page.driverCenter
+                theme: page.theme
+                uiScale: page.uiScale
+                title: qsTr("Driver evidence")
+                Components.DisclosureButton {
+                    id: driverEvidence
+                    Layout.fillWidth: true
+                    theme: page.theme
+                    caption: qsTr("Linux device inventory (%1)").arg(page.driverCenter?.deviceInventoryCount ?? 0)
+                }
+                Repeater {
+                    model: driverEvidence.checked ? (page.driverCenter?.deviceInventory ?? []) : []
+                    delegate: Label {
+                        required property var modelData
+                        Layout.fillWidth: true
+                        color: page.softTextColor
+                        wrapMode: Text.Wrap
+                        textFormat: Text.PlainText
+                        text: qsTr("%1 (%2) · Driver: %3 · Module: %4 · Version: %5")
+                            .arg(modelData.model || modelData.hardwareId)
+                            .arg(modelData.hardwareClass)
+                            .arg(modelData.activeDriver || qsTr("Unverified"))
+                            .arg(modelData.kernelModule || qsTr("Unverified"))
+                            .arg(modelData.driverVersion || qsTr("Unverified"))
+                    }
+                }
+                Components.DisclosureButton {
+                    id: driverPlans
+                    Layout.fillWidth: true
+                    theme: page.theme
+                    caption: qsTr("Package plans and history")
+                }
+                Repeater {
+                    model: driverPlans.checked ? (page.driverCenter?.actionPlans ?? []) : []
+                    delegate: Label {
+                        required property var modelData
+                        Layout.fillWidth: true
+                        color: page.softTextColor
+                        wrapMode: Text.Wrap
+                        textFormat: Text.PlainText
+                        text: qsTr("%1 · Target: %2 · Source: %3 · Preflight: %4")
+                            .arg(modelData.targetPackage)
+                            .arg(modelData.targetVersion || qsTr("Unverified"))
+                            .arg(modelData.repositoryId || qsTr("Unverified"))
+                            .arg(modelData.preflightStatus)
+                            + [modelData.kernelRequirement, modelData.secureBootRequirement,
+                               ...Array.from(modelData.preflightNotes || []),
+                               ...Array.from(modelData.postVerificationRequirements || []),
+                               modelData.rollbackLimitations].filter(Boolean)
+                               .map(note => "\n" + note).join("")
+                    }
+                }
+                Repeater {
+                    model: driverPlans.checked ? (page.driverCenter?.transactionHistory ?? []) : []
+                    delegate: Label {
+                        required property var modelData
+                        Layout.fillWidth: true
+                        color: page.softTextColor
+                        wrapMode: Text.Wrap
+                        textFormat: Text.PlainText
+                        text: qsTr("%1 · %2 · %3").arg(modelData.target).arg(modelData.status).arg(modelData.summary)
+                    }
+                }
+            }
+
+            Components.SurfaceCard {
+                id: firmwareCard
+                objectName: "driverFirmwareCard"
+                Layout.fillWidth: true
+                visible: !!page.driverCenter
+                theme: page.theme
+                uiScale: page.uiScale
+                title: qsTr("Device firmware")
+                readonly property var snapshot: page.driverCenter?.firmware ?? ({})
+                Label {
+                    Layout.fillWidth: true
+                    color: page.softTextColor
+                    wrapMode: Text.Wrap
+                    text: !firmwareCard.snapshot.capturedAtUtcMs ? qsTr("Firmware inventory has not been checked.")
+                        : firmwareCard.snapshot.providerStatus === "ready"
+                          ? qsTr("fwupd: %1 · Devices: %2 · Update candidates: %3")
+                              .arg(qsTr("Available"))
+                              .arg(firmwareCard.snapshot.devices.length)
+                              .arg(firmwareCard.snapshot.updatesAvailableCount)
+                          : qsTr("fwupd: %1").arg(Status.integration(
+                                firmwareCard.snapshot.providerStatus === "bus_unavailable"
+                                ? "unavailable" : firmwareCard.snapshot.providerStatus))
+                }
+                Components.ActionButton {
+                    objectName: "refreshDriverFirmware"
+                    theme: page.theme
+                    compact: true
+                    text: page.driverCenter?.firmwareBusy ? qsTr("Checking...") : qsTr("Check firmware")
+                    enabled: !!page.driverCenter && !page.driverCenter.firmwareBusy
+                    onClicked: page.driverCenter.refreshFirmware(true)
+                }
+                Label {
+                    Layout.fillWidth: true
+                    visible: firmwareDetails.checked && text.length > 0
+                    color: page.softTextColor
+                    wrapMode: Text.Wrap
+                    textFormat: Text.PlainText
+                    text: firmwareCard.snapshot.errorMessage ?? ""
+                }
+                Label {
+                    Layout.fillWidth: true
+                    visible: !!firmwareCard.snapshot.anyRebootRequired
+                    color: page.softTextColor
+                    wrapMode: Text.Wrap
+                    text: qsTr("A staged firmware update requires a restart.")
+                }
+                Components.DisclosureButton {
+                    id: firmwareDetails
+                    Layout.fillWidth: true
+                    visible: (firmwareCard.snapshot.devices?.length ?? 0) > 0 || !!firmwareCard.snapshot.errorMessage
+                    theme: page.theme
+                    caption: qsTr("Firmware details")
+                }
+                Repeater {
+                    model: firmwareDetails.checked ? (firmwareCard.snapshot.devices ?? []) : []
+                    delegate: Label {
+                        required property var modelData
+                        Layout.fillWidth: true
+                        color: page.softTextColor
+                        wrapMode: Text.Wrap
+                        textFormat: Text.PlainText
+                        text: qsTr("%1 · Current: %2 · Candidate: %3 · Source: %4")
+                            .arg(modelData.name || modelData.deviceId)
+                            .arg(modelData.currentVersion || qsTr("Unverified"))
+                            .arg(modelData.availableVersion || qsTr("Unverified"))
+                            .arg(modelData.updateSource || qsTr("Unverified"))
+                            + "\n" + qsTr("Eligibility: %1 · AC power: %2 · Battery: %3 · Restart: %4")
+                                .arg(modelData.updateEligibility)
+                                .arg(modelData.acPowerState)
+                                .arg(modelData.batteryRequirementState)
+                                .arg(modelData.shutdownRequired ? qsTr("Shutdown required")
+                                    : modelData.rebootRequired ? qsTr("Restart required") : qsTr("Unverified"))
                     }
                 }
             }

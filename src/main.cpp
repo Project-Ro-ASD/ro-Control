@@ -423,8 +423,31 @@ int main(int argc, char *argv[]) {
   const auto updateCompatibility = [&] {
     diagnostics.compatibility(driverCenter.compatibility(),
                               driverCenter.gpus());
+    int unbound = 0;
+    int unverified = 0;
+    for (const auto &device : driverCenter.deviceInventory()) {
+      const auto assessment = device.toMap().value("stateAssessment").toMap();
+      unbound += !assessment.value("driverBoundToDevice").toBool();
+      unverified += !assessment.value("driverVersionVerified").toBool();
+    }
+    const auto history = driverCenter.transactionHistory();
+    const auto lastStatus =
+        history.isEmpty() ? QString()
+                          : history.first().toMap().value("status").toString();
+    diagnostics.driverEvidence(
+        driverCenter.firmware(),
+        {{"deviceInventoryCount", driverCenter.deviceInventoryCount()},
+         {"unboundDevices", unbound},
+         {"unverifiedVersions", unverified},
+         {"updateDataStale", driverCenter.updateDataStale()},
+         {"postRebootVerificationPending",
+          driverCenter.postRebootVerificationPending()},
+         {"recentTransactionFailed",
+          lastStatus == "failed" || lastStatus == "partial_failure"}});
   };
   QObject::connect(&driverCenter, &RoControl::DriverCenter::snapshotChanged,
+                   &diagnostics, updateCompatibility);
+  QObject::connect(&driverCenter, &RoControl::DriverCenter::historyChanged,
                    &diagnostics, updateCompatibility);
   updateCompatibility();
   const auto updateEcosystem = [&] {

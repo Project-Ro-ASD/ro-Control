@@ -1176,6 +1176,78 @@ Third-party akmod modules require MOK signing.</translation>
         <source>Driver transaction progress</source>
         <translation>Driver transaction progress</translation>
     </message>
+    <message>
+        <source>Driver evidence</source>
+        <translation>Driver evidence</translation>
+    </message>
+    <message>
+        <source>Linux device inventory (%1)</source>
+        <translation>Linux device inventory (%1)</translation>
+    </message>
+    <message>
+        <source>%1 (%2) · Driver: %3 · Module: %4 · Version: %5</source>
+        <translation>%1 (%2) · Driver: %3 · Module: %4 · Version: %5</translation>
+    </message>
+    <message>
+        <source>Package plans and history</source>
+        <translation>Package plans and history</translation>
+    </message>
+    <message>
+        <source>%1 · Target: %2 · Source: %3 · Preflight: %4</source>
+        <translation>%1 · Target: %2 · Source: %3 · Preflight: %4</translation>
+    </message>
+    <message>
+        <source>Device firmware</source>
+        <translation>Device firmware</translation>
+    </message>
+    <message>
+        <source>Firmware inventory has not been checked.</source>
+        <translation>Firmware inventory has not been checked.</translation>
+    </message>
+    <message>
+        <source>fwupd: %1 · Devices: %2 · Update candidates: %3</source>
+        <translation>fwupd: %1 · Devices: %2 · Update candidates: %3</translation>
+    </message>
+    <message>
+        <source>Available</source>
+        <translation>Available</translation>
+    </message>
+    <message>
+        <source>Check firmware</source>
+        <translation>Check firmware</translation>
+    </message>
+    <message>
+        <source>A staged firmware update requires a restart.</source>
+        <translation>A staged firmware update requires a restart.</translation>
+    </message>
+    <message>
+        <source>Firmware details</source>
+        <translation>Firmware details</translation>
+    </message>
+    <message>
+        <source>%1 · Current: %2 · Candidate: %3 · Source: %4</source>
+        <translation>%1 · Current: %2 · Candidate: %3 · Source: %4</translation>
+    </message>
+    <message>
+        <source>Eligibility: %1 · AC power: %2 · Battery: %3 · Restart: %4</source>
+        <translation>Eligibility: %1 · AC power: %2 · Battery: %3 · Restart: %4</translation>
+    </message>
+    <message>
+        <source>Shutdown required</source>
+        <translation>Shutdown required</translation>
+    </message>
+    <message>
+        <source>Restart required</source>
+        <translation>Restart required</translation>
+    </message>
+    <message>
+        <source>fwupd: %1</source>
+        <translation>fwupd: %1</translation>
+    </message>
+    <message>
+        <source>Module signature: %1 · Next kernel preflight: %2 · Physical verification: %3</source>
+        <translation>Module signature: %1 · Next kernel preflight: %2 · Physical verification: %3</translation>
+    </message>
 </context>
 <context>
     <name>FanController</name>
@@ -9291,6 +9363,14 @@ No packages will be installed automatically.</translation>
         <location filename="../src/qml/pages/DiagnosticsPage.qml" line="115"/>
         <source>Temperature is evaluated against the sensor limits and the HealthGuard policy.</source>
         <translation>Temperature is evaluated against the sensor limits and the HealthGuard policy.</translation>
+    </message>
+    <message>
+        <source>Firmware provider</source>
+        <translation>Firmware provider</translation>
+    </message>
+    <message>
+        <source>Linux driver inventory</source>
+        <translation>Linux driver inventory</translation>
     </message>
 </context>
 <context>

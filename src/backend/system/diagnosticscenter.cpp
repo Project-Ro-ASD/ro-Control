@@ -883,6 +883,34 @@ void DiagnosticsCenter::platform(const QVariantMap &environment) {
   replace("system", {row});
 }
 
+void DiagnosticsCenter::driverEvidence(const QVariantMap &firmware,
+                                       const QVariantMap &driver) {
+  QList<Check> rows;
+  if (firmware.value("capturedAtUtcMs").toLongLong() > 0) {
+    auto row =
+        evidence("firmware.provider", "fwupd", "drivers",
+                 {{"status", firmware.value("providerStatus")},
+                  {"capturedAtUtcMs", firmware.value("capturedAtUtcMs")}});
+    readNumbers(
+        row, firmware,
+        {"updatesAvailableCount", "blockedUpdatesCount", "anyRebootRequired"});
+    hasMeasurement(row);
+    rows.append(row);
+  }
+  auto inventory =
+      evidence("driver.inventory", "driver_center", "drivers",
+               observed(driver.value("deviceInventoryCount").toInt() > 0
+                            ? "ready"
+                            : "unavailable"));
+  readNumbers(inventory, driver,
+              {"deviceInventoryCount", "unboundDevices", "unverifiedVersions",
+               "updateDataStale", "postRebootVerificationPending",
+               "recentTransactionFailed"});
+  hasMeasurement(inventory);
+  rows.append(inventory);
+  replace("driver_evidence", rows);
+}
+
 void DiagnosticsCenter::compatibility(const QVariantMap &snapshot,
                                       const QVariantList &drivers) {
   auto kernel = evidence("kernel.compatibility", "driver_center", "drivers",

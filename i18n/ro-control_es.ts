@@ -1177,6 +1177,78 @@ Los módulos akmod de terceros requieren firma MOK.</translation>
         <source>Driver transaction progress</source>
         <translation>Progreso de la transacción de controladores</translation>
     </message>
+    <message>
+        <source>Driver evidence</source>
+        <translation>Evidencia del controlador</translation>
+    </message>
+    <message>
+        <source>Linux device inventory (%1)</source>
+        <translation>Inventario de dispositivos Linux (%1)</translation>
+    </message>
+    <message>
+        <source>%1 (%2) · Driver: %3 · Module: %4 · Version: %5</source>
+        <translation>%1 (%2) · Controlador: %3 · Módulo: %4 · Versión: %5</translation>
+    </message>
+    <message>
+        <source>Package plans and history</source>
+        <translation>Planes de paquetes e historial</translation>
+    </message>
+    <message>
+        <source>%1 · Target: %2 · Source: %3 · Preflight: %4</source>
+        <translation>%1 · Destino: %2 · Origen: %3 · Comprobación previa: %4</translation>
+    </message>
+    <message>
+        <source>Device firmware</source>
+        <translation>Firmware del dispositivo</translation>
+    </message>
+    <message>
+        <source>Firmware inventory has not been checked.</source>
+        <translation>Aún no se ha consultado el inventario de firmware.</translation>
+    </message>
+    <message>
+        <source>fwupd: %1 · Devices: %2 · Update candidates: %3</source>
+        <translation>fwupd: %1 · Dispositivos: %2 · Actualizaciones candidatas: %3</translation>
+    </message>
+    <message>
+        <source>Available</source>
+        <translation>Disponible</translation>
+    </message>
+    <message>
+        <source>Check firmware</source>
+        <translation>Consultar firmware</translation>
+    </message>
+    <message>
+        <source>A staged firmware update requires a restart.</source>
+        <translation>Una actualización de firmware preparada requiere reiniciar.</translation>
+    </message>
+    <message>
+        <source>Firmware details</source>
+        <translation>Detalles del firmware</translation>
+    </message>
+    <message>
+        <source>%1 · Current: %2 · Candidate: %3 · Source: %4</source>
+        <translation>%1 · Actual: %2 · Candidata: %3 · Origen: %4</translation>
+    </message>
+    <message>
+        <source>Eligibility: %1 · AC power: %2 · Battery: %3 · Restart: %4</source>
+        <translation>Elegibilidad: %1 · Alimentación de CA: %2 · Batería: %3 · Reinicio: %4</translation>
+    </message>
+    <message>
+        <source>Shutdown required</source>
+        <translation>Se requiere apagar</translation>
+    </message>
+    <message>
+        <source>Restart required</source>
+        <translation>Se requiere reiniciar</translation>
+    </message>
+    <message>
+        <source>fwupd: %1</source>
+        <translation>fwupd: %1</translation>
+    </message>
+    <message>
+        <source>Module signature: %1 · Next kernel preflight: %2 · Physical verification: %3</source>
+        <translation>Firma del módulo: %1 · Comprobación previa del próximo kernel: %2 · Verificación física: %3</translation>
+    </message>
 </context>
 <context>
     <name>FanController</name>
@@ -8783,6 +8855,14 @@ No packages will be installed automatically.</source>
         <location filename="../src/qml/pages/DiagnosticsPage.qml" line="115"/>
         <source>Temperature is evaluated against the sensor limits and the HealthGuard policy.</source>
         <translation>La temperatura se evalúa según los límites del sensor y la política de HealthGuard.</translation>
+    </message>
+    <message>
+        <source>Firmware provider</source>
+        <translation>Proveedor de firmware</translation>
+    </message>
+    <message>
+        <source>Linux driver inventory</source>
+        <translation>Inventario de controladores Linux</translation>
     </message>
 </context>
 <context>

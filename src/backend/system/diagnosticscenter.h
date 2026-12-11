@@ -70,6 +70,7 @@ public:
   void serviceAction(const QString &id, const QString &action,
                      const QString &result);
   void platform(const QVariantMap &environment);
+  void driverEvidence(const QVariantMap &firmware, const QVariantMap &driver);
   void compatibility(const QVariantMap &snapshot, const QVariantList &drivers);
   void ecosystem(const QVariantList &components, const QVariantMap &sentinel,
                  const QString &oemState);
