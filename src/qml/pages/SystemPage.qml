@@ -25,13 +25,30 @@ Item {
     readonly property var sentinelConnection: aiRuntimeCenter?.sentinelConnection ?? ({})
     signal openAiRequested()
     signal openOemRequested()
+    property string scrollSection: "hardware"
+    property var sectionScrollOffsets: ({})
+    property bool restoringScroll: false
+
+    function restoreSectionScroll() {
+        const view = pageScroll.contentItem;
+        if (view) {
+            const maxOffset = Math.max(0, view.contentHeight - view.height);
+            view.contentY = view.originY + Math.min(sectionScrollOffsets[section] || 0, maxOffset);
+        }
+        restoringScroll = false;
+    }
+
     onSectionChanged: {
         if (section === "ecosystem") {
             ecosystemCenter?.refreshAsync(false);
             aiRuntimeCenter?.refreshAsync(false, false);
         }
-        if (pageScroll.contentItem)
-            pageScroll.contentItem.contentY = 0;
+        const view = pageScroll.contentItem;
+        if (view && !restoringScroll)
+            sectionScrollOffsets[scrollSection] = Math.max(0, view.contentY - view.originY);
+        scrollSection = section;
+        restoringScroll = true;
+        Qt.callLater(restoreSectionScroll);
     }
     property string section: "hardware"
     property bool windowVisible: true
@@ -88,7 +105,7 @@ Item {
 
     function ecosystemConnection(component) {
         if (component.id === "ro-control")
-            return page.controlClient?.serviceAvailable === true ? qsTr("Connected") : qsTr("Unavailable");
+            return Status.label(page.controlClient?.connectionState ?? "unknown");
         if (component.id === "sentinel") {
             if (sentinelConnection.reachable === true)
                 return qsTr("Connected");

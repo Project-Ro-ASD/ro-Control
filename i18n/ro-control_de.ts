@@ -1737,6 +1737,10 @@ Akmod-Module von Drittanbietern erfordern eine MOK-Signierung.</translation>
         <source>Unavailable</source>
         <translation>Nicht verfügbar</translation>
     </message>
+    <message>
+        <source>Fan policy controls require a Control1 connection. Temperature monitoring remains available where sensors are detected.</source>
+        <translation>Die Lüftersteuerung benötigt eine Control1-Verbindung. Die Temperaturüberwachung bleibt für erkannte Sensoren verfügbar.</translation>
+    </message>
 </context>
 <context>
     <name>FanRescanPopup</name>
@@ -2646,6 +2650,14 @@ Akmod-Module von Drittanbietern erfordern eine MOK-Signierung.</translation>
         <location filename="../src/qml/Main.qml" line="72"/>
         <source>System Health</source>
         <translation>Systemzustand</translation>
+    </message>
+    <message>
+        <source>Control service · %1</source>
+        <translation>Steuerungsdienst · %1</translation>
+    </message>
+    <message>
+        <source>Retry</source>
+        <translation>Erneut versuchen</translation>
     </message>
 </context>
 <context>
@@ -6664,6 +6676,18 @@ Wählen Sie Akzeptieren, um mit der Closed-Source-Installation fortzufahren, ode
         <source>Quiet</source>
         <translation>Leise</translation>
     </message>
+    <message>
+        <source>Connected</source>
+        <translation>Verbunden</translation>
+    </message>
+    <message>
+        <source>Connecting</source>
+        <translation>Verbindung wird aufgebaut</translation>
+    </message>
+    <message>
+        <source>Reconnecting</source>
+        <translation>Verbindung wird wiederhergestellt</translation>
+    </message>
 </context>
 <context>
     <name>TelemetryChart</name>
@@ -8951,6 +8975,10 @@ No packages will be installed automatically.</source>
     <message>
         <source>System power profile</source>
         <translation>Systemenergieprofil</translation>
+    </message>
+    <message>
+        <source>Control1 connection: %1. Fan and power policy controls depend on this connection.</source>
+        <translation>Control1-Verbindung: %1. Lüfter- und Leistungssteuerung benötigen diese Verbindung.</translation>
     </message>
 </context>
 <context>

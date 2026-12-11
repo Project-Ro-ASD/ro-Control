@@ -20,6 +20,9 @@ class ControlClient : public QObject {
   Q_PROPERTY(bool serviceAvailable READ isServiceAvailable NOTIFY
                  serviceAvailableChanged)
 
+  Q_PROPERTY(QString connectionState READ connectionState NOTIFY
+                 connectionStateChanged)
+
 public:
   explicit ControlClient(QObject *parent = nullptr, bool forceSystemBus = false,
                          bool forceSessionBus = false);
@@ -28,6 +31,8 @@ public:
   bool isServiceAvailable() const;
   QString serviceName() const;
   void refreshServiceAvailability();
+  QString connectionState() const { return m_connectionState; }
+  Q_INVOKABLE void probeConnection();
 
   // Fan operations
   ControlResult getFanCapabilities(const QString &deviceId = QString());
@@ -71,6 +76,7 @@ public:
   void requestAuditSummary();
 
 signals:
+  void connectionStateChanged();
   void serviceAvailableChanged(bool available);
   void requestCompleted(const QString &method, const ControlResult &result);
   void auditSummaryReceived(const ControlResult &result);
@@ -91,6 +97,13 @@ private:
                                  const QVariantList &args = {},
                                  int timeoutMs = kClientInteractiveTimeoutMs);
   void setServiceAvailable(bool available);
+  void setConnectionState(const QString &state);
+
+  QString m_connectionState = QStringLiteral("unknown");
+  bool m_probePending = false;
+  bool m_managedConnection = false;
+  bool m_wasConnected = false;
+  quint64 m_ownerGeneration = 0;
 
   QDBusConnection m_bus;
   QString m_serviceName;

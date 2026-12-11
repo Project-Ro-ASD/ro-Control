@@ -1737,6 +1737,10 @@ Third-party akmod modules require MOK signing.</source>
         <source>Unavailable</source>
         <translation>Kullanılamıyor</translation>
     </message>
+    <message>
+        <source>Fan policy controls require a Control1 connection. Temperature monitoring remains available where sensors are detected.</source>
+        <translation>Fan politikası kontrolleri Control1 bağlantısı gerektirir. Sensör algılanan yerlerde sıcaklık izleme devam eder.</translation>
+    </message>
 </context>
 <context>
     <name>FanRescanPopup</name>
@@ -2646,6 +2650,14 @@ Third-party akmod modules require MOK signing.</source>
         <location filename="../src/qml/Main.qml" line="72"/>
         <source>System Health</source>
         <translation>Sistem Sağlığı</translation>
+    </message>
+    <message>
+        <source>Control service · %1</source>
+        <translation>Kontrol servisi · %1</translation>
+    </message>
+    <message>
+        <source>Retry</source>
+        <translation>Yeniden dene</translation>
     </message>
 </context>
 <context>
@@ -6662,6 +6674,18 @@ Kapalı kaynak kuruluma devam etmek için Kabul Et&apos;i, iptal etmek için Red
         <source>Quiet</source>
         <translation>Sessiz</translation>
     </message>
+    <message>
+        <source>Connected</source>
+        <translation>Bağlı</translation>
+    </message>
+    <message>
+        <source>Connecting</source>
+        <translation>Bağlanıyor</translation>
+    </message>
+    <message>
+        <source>Reconnecting</source>
+        <translation>Yeniden bağlanıyor</translation>
+    </message>
 </context>
 <context>
     <name>TelemetryChart</name>
@@ -8949,6 +8973,10 @@ No packages will be installed automatically.</source>
     <message>
         <source>System power profile</source>
         <translation>Sistem güç profili</translation>
+    </message>
+    <message>
+        <source>Control1 connection: %1. Fan and power policy controls depend on this connection.</source>
+        <translation>Control1 bağlantısı: %1. Fan ve güç politikası kontrolleri bu bağlantıya bağlıdır.</translation>
     </message>
 </context>
 <context>

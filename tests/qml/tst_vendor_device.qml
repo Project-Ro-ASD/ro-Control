@@ -231,6 +231,48 @@ TestCase {
         }
     }
 
+    Component {
+        id: controlClientFixture
+        QtObject {
+            property string connectionState: "unavailable"
+            property int requests: 0
+            function probeConnection() {
+                ++requests;
+                connectionState = "connecting";
+            }
+        }
+    }
+
+    function test_controlStatusRetryAndRapidNavigation() {
+        const client = createTemporaryObject(controlClientFixture, testCase);
+        const window = createTemporaryObject(mainWindowComponent, null, {controlClient: client});
+        verify(window);
+        window.requestActivate();
+        tryCompare(window, "active", true);
+        const retry = findChild(window, "controlServiceRetry");
+        verify(retry.visible && retry.enabled);
+        retry.forceActiveFocus(Qt.TabFocusReason);
+        keyClick(Qt.Key_Space);
+        compare(client.requests, 1);
+        verify(!retry.enabled);
+        keyClick(Qt.Key_Space);
+        compare(client.requests, 1);
+        client.connectionState = "connected";
+        verify(!retry.visible);
+
+        const stack = findChild(window, "applicationPages");
+        window.navigate("power");
+        window.navigate("telemetry");
+        window.navigate("services");
+        window.navigate("diagnostics");
+        compare(window.activePageId, "diagnostics");
+        compare(window.systemSection, "power");
+        compare(stack.opacity, 1);
+        window.navigate("settings");
+        tryCompare(stack, "opacity", 1);
+        window.close();
+    }
+
     function test_mainNavigationOnNarrowWindowWithDynamicVendor() {
         mockOemCenter.vendorTabTitle = "ASUS Republic of Gamers – Advanced Device Center";
         const window = createTemporaryObject(mainWindowComponent, null);

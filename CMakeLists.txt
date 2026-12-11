@@ -474,6 +474,11 @@ install(FILES data/completions/ro-control.fish
     DESTINATION ${CMAKE_INSTALL_DATADIR}/fish/vendor_completions.d
 )
 
+configure_file(data/dbus/io.github.ProjectRoASD.rocontrol.service.in
+    ${CMAKE_CURRENT_BINARY_DIR}/io.github.ProjectRoASD.rocontrol.service @ONLY)
+install(FILES ${CMAKE_CURRENT_BINARY_DIR}/io.github.ProjectRoASD.rocontrol.service
+    DESTINATION ${CMAKE_INSTALL_DATADIR}/dbus-1/system-services)
+
 # ─── Systemd Service Units ───────────────────────────────────────────────────
 configure_file(
     data/systemd/ro-control.service.in

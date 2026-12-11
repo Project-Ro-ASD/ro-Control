@@ -6,6 +6,7 @@ QtObject {
     readonly property int pageTitle: 28
     readonly property int sectionTitle: 17
     readonly property int body: 13
+    readonly property int actionText: 15
     readonly property int caption: 12
     readonly property int metricValue: 30
     readonly property int spaceXXl: 32
@@ -13,6 +14,9 @@ QtObject {
     readonly property int iconSize: 16
     readonly property int sidebarWide: 224
     readonly property int sidebarCompact: 64
+    readonly property int sidebarBreakpoint: 1120
+    readonly property int overviewWideGrid: 960
+    readonly property real chartStroke: 1.5
     readonly property var light: ({
         window: "#F4F6F9", sidebar: "#E9EDF3", surface: "#FFFFFF", raised: "#EEF2F7",
         border: "#DCE1E8", accent: "#3059A5", selected: "#D8E3F7",

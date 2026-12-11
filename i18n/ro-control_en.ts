@@ -1760,6 +1760,10 @@ Third-party akmod modules require MOK signing.</translation>
         <source>Unavailable</source>
         <translation>Unavailable</translation>
     </message>
+    <message>
+        <source>Fan policy controls require a Control1 connection. Temperature monitoring remains available where sensors are detected.</source>
+        <translation>Fan policy controls require a Control1 connection. Temperature monitoring remains available where sensors are detected.</translation>
+    </message>
 </context>
 <context>
     <name>FanRescanPopup</name>
@@ -2680,6 +2684,14 @@ Third-party akmod modules require MOK signing.</translation>
         <location filename="../src/qml/Main.qml" line="72"/>
         <source>System Health</source>
         <translation>System Health</translation>
+    </message>
+    <message>
+        <source>Control service · %1</source>
+        <translation>Control service · %1</translation>
+    </message>
+    <message>
+        <source>Retry</source>
+        <translation>Retry</translation>
     </message>
 </context>
 <context>
@@ -8386,6 +8398,18 @@ No packages will be installed automatically.</translation>
         <source>Quiet</source>
         <translation>Quiet</translation>
     </message>
+    <message>
+        <source>Connected</source>
+        <translation>Connected</translation>
+    </message>
+    <message>
+        <source>Connecting</source>
+        <translation>Connecting</translation>
+    </message>
+    <message>
+        <source>Reconnecting</source>
+        <translation>Reconnecting</translation>
+    </message>
 </context>
 <context>
     <name>TelemetryChart</name>
@@ -9459,6 +9483,10 @@ No packages will be installed automatically.</translation>
     <message>
         <source>System power profile</source>
         <translation>System power profile</translation>
+    </message>
+    <message>
+        <source>Control1 connection: %1. Fan and power policy controls depend on this connection.</source>
+        <translation>Control1 connection: %1. Fan and power policy controls depend on this connection.</translation>
     </message>
 </context>
 <context>

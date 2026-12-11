@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import "../style/StatusText.js" as Status
 import QtQuick.Controls
 import QtQuick.Dialogs as Dialogs
 import QtQuick.Layouts
@@ -157,6 +158,8 @@ Item {
             return qsTr("Running and next kernel evidence from Driver Center.");
         case "ecosystem.ro-repo":
             return qsTr("Status of configured local RPM channels. Package signatures require separate verification.");
+        case "control.connection":
+            return qsTr("Control1 connection: %1. Fan and power policy controls depend on this connection.").arg(Status.label(m.connectionState ?? "unknown"));
         case "control.sampling":
             return m.daemon ? qsTr("Timing observed by the control service.") : qsTr("Timing observed by the desktop application.");
         default:

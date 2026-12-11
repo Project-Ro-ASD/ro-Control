@@ -1737,6 +1737,10 @@ Los módulos akmod de terceros requieren firma MOK.</translation>
         <source>Unavailable</source>
         <translation>No disponible</translation>
     </message>
+    <message>
+        <source>Fan policy controls require a Control1 connection. Temperature monitoring remains available where sensors are detected.</source>
+        <translation>Los controles de la política de ventilación requieren una conexión a Control1. La supervisión de temperatura sigue disponible donde se detecten sensores.</translation>
+    </message>
 </context>
 <context>
     <name>FanRescanPopup</name>
@@ -2646,6 +2650,14 @@ Los módulos akmod de terceros requieren firma MOK.</translation>
         <location filename="../src/qml/Main.qml" line="72"/>
         <source>System Health</source>
         <translation>Salud del sistema</translation>
+    </message>
+    <message>
+        <source>Control service · %1</source>
+        <translation>Servicio de control · %1</translation>
+    </message>
+    <message>
+        <source>Retry</source>
+        <translation>Reintentar</translation>
     </message>
 </context>
 <context>
@@ -6664,6 +6676,18 @@ Elija Aceptar para continuar con la instalación de código cerrado o Rechazar p
         <source>Quiet</source>
         <translation>Silencioso</translation>
     </message>
+    <message>
+        <source>Connected</source>
+        <translation>Conectado</translation>
+    </message>
+    <message>
+        <source>Connecting</source>
+        <translation>Conectando</translation>
+    </message>
+    <message>
+        <source>Reconnecting</source>
+        <translation>Reconectando</translation>
+    </message>
 </context>
 <context>
     <name>TelemetryChart</name>
@@ -8951,6 +8975,10 @@ No packages will be installed automatically.</source>
     <message>
         <source>System power profile</source>
         <translation>Perfil de energía del sistema</translation>
+    </message>
+    <message>
+        <source>Control1 connection: %1. Fan and power policy controls depend on this connection.</source>
+        <translation>Conexión a Control1: %1. Los controles de las políticas de ventilación y energía dependen de esta conexión.</translation>
     </message>
 </context>
 <context>

@@ -3,6 +3,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Window
 import "style" as Style
+import "style/StatusText.js" as Status
 import QtQuick.Controls
 import QtQuick.Controls.Material
 import QtQuick.Layouts
@@ -35,12 +36,16 @@ ApplicationWindow {
     required property var uiPreferences
     property var controlClient: null
     property var diagnostics: null
+    readonly property string controlConnection: controlClient?.connectionState ?? "unknown"
+    readonly property bool controlConnecting: ["connecting", "reconnecting"].includes(controlConnection)
     visible: true
     width: 1280
     height: 800
     minimumWidth: 960
     minimumHeight: 600
     title: qsTr("ro-Control")
+    LayoutMirroring.enabled: Qt.application.layoutDirection === Qt.RightToLeft
+    LayoutMirroring.childrenInherit: true
 
     readonly property bool hasUiPreferences: root.uiPreferences !== null
     readonly property bool hasVendorPage: root.oemCenter?.showVendorTab === true
@@ -49,12 +54,17 @@ ApplicationWindow {
     readonly property bool showAdvancedInfo: root.uiPreferences?.showAdvancedInfo ?? true
     readonly property real uiScale: Math.max(1.0, Qt.application.font.pixelSize / 13)
     property bool localCompactSidebar: false
-    readonly property bool narrowShell: width < 900 * uiScale
+    readonly property bool narrowShell: width < Style.ControlMetrics.sidebarBreakpoint * uiScale
     readonly property bool compactSidebar: narrowShell || (uiPreferences?.sidebarCompact ?? localCompactSidebar)
 
     // Route IDs are the UI and sampling contract. Stack positions remain private to QML.
     property string requestedPageId: "overview"
     readonly property string activePageId: isPageAvailable(requestedPageId) ? requestedPageId : "overview"
+    property string systemSection: "hardware"
+    onActivePageIdChanged: {
+        if (["hardware", "power", "ecosystem"].includes(activePageId))
+            systemSection = activePageId;
+    }
     readonly property string visiblePageId: visible && visibility !== Window.Minimized ? activePageId : ""
     readonly property string monitorView: resourcesPage.item?.currentView ?? "processes"
     readonly property string telemetryView: liveMonitor.item?.currentView ?? "cpu"
@@ -167,6 +177,55 @@ ApplicationWindow {
     Material.background: colors.window
     Material.foreground: colors.text
 
+    header: Pane {
+        padding: colors.tokens.spaceSm
+        background: Rectangle {
+            color: colors.sidebar
+            Rectangle {
+                anchors.bottom: parent.bottom
+                width: parent.width
+                height: colors.tokens.borderWidth
+                color: colors.border
+            }
+        }
+        contentItem: RowLayout {
+            spacing: colors.tokens.spaceSm
+            Item { Layout.fillWidth: true }
+            RowLayout {
+                Layout.minimumWidth: 0
+                spacing: colors.tokens.spaceSm
+                Components.StatusIndicator {
+                    Layout.minimumWidth: 0
+                    Layout.maximumWidth: 340 * root.uiScale
+                    theme: colors
+                    tone: root.controlConnection === "connected" ? "success"
+                        : root.controlConnecting || root.controlConnection === "unknown" ? "neutral" : "warning"
+                    text: qsTr("Control service · %1").arg(Status.label(root.controlConnection))
+                }
+                Components.ActionButton {
+                    objectName: "controlServiceRetry"
+                    visible: !!root.controlClient && root.controlConnection !== "connected"
+                    enabled: !root.controlConnecting
+                    compact: true
+                    theme: colors
+                    uiScale: root.uiScale
+                    text: qsTr("Retry")
+                    onClicked: root.controlClient.probeConnection()
+                }
+                Components.ActionButton {
+                    objectName: "controlServiceDiagnostics"
+                    visible: root.controlConnection !== "connected" && root.activePageId !== "diagnostics"
+                    compact: true
+                    tone: "tertiary"
+                    theme: colors
+                    uiScale: root.uiScale
+                    text: qsTr("System Health")
+                    onClicked: root.navigate("diagnostics")
+                }
+            }
+        }
+    }
+
     Components.TelemetryBuffer {
         id: sharedHistory
         objectName: "sharedTelemetryHistory"
@@ -228,13 +287,37 @@ ApplicationWindow {
             readonly property string pageKey: ["hardware", "power", "ecosystem"].includes(root.activePageId)
                 ? "system" : root.activePageId
             currentIndex: Math.max(0, children.findIndex(page => page.pageKey === pageKey))
+            Connections {
+                target: root
+                function onActivePageIdChanged() {
+                    pageArrival.stop();
+                    pageStack.opacity = 1;
+                    if (Style.Motion.standardMs > 0 && !["overview", "cooling", "diagnostics"].includes(root.activePageId))
+                        pageArrival.restart();
+                }
+            }
+            Connections {
+                target: Style.Motion
+                function onFactorChanged() {
+                    pageArrival.stop();
+                    pageStack.opacity = 1;
+                }
+            }
+            NumberAnimation {
+                id: pageArrival
+                target: pageStack
+                property: "opacity"
+                from: 0.88
+                to: 1
+                duration: Style.Motion.standardMs
+                easing.type: Style.Motion.exitEasing
+            }
 
             Pages.OverviewPage {
                 property string pageKey: "overview"
                 history: sharedHistory
                 windowVisible: root.visiblePageId === "overview"
                 preferences: root.uiPreferences
-                controlClient: root.controlClient
                 diagnostics: root.diagnostics
                 onOpenDiagnosticsRequested: root.navigate("diagnostics")
                 aiRuntimeCenter: root.aiRuntimeCenter
@@ -347,6 +430,7 @@ ApplicationWindow {
                 pageKey: "cooling"
                 sourceComponent: Pages.FanPage {
                     history: sharedHistory
+                    controlConnection: root.controlConnection
                     windowVisible: root.visiblePageId === "cooling"
                     theme: colors
                     darkMode: root.darkMode
@@ -362,7 +446,7 @@ ApplicationWindow {
             RetainedPage {
                 pageKey: "system"
                 sourceComponent: Pages.SystemPage {
-                    section: root.activePageId
+                    section: root.systemSection
                     verifiedPowerProfile: root.verifiedPowerProfile
                     controlClient: root.controlClient
                     serviceManager: root.serviceManager

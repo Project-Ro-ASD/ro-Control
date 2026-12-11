@@ -1057,7 +1057,7 @@ void DiagnosticsCenter::kernelJournal(const QString &state, int kernelErrors,
   replace("logs", {row});
 }
 
-void DiagnosticsCenter::connection(bool connected) {
+void DiagnosticsCenter::connection(bool connected, const QString &state) {
   if (connected && !m_connected && m_wasConnected)
     ++m_reconnections;
   if (!connected && m_connected)
@@ -1070,6 +1070,9 @@ void DiagnosticsCenter::connection(bool connected) {
                  : m_wasConnected ? Severity::Warning
                                   : Severity::Unknown;
   row.measurements = {{"connected", connected},
+                      {"connectionState", state.isEmpty() ? (connected ? QStringLiteral("connected")
+                                                                       : QStringLiteral("unavailable"))
+                                                         : state},
                       {"connectionsLost", m_connectionsLost},
                       {"reconnections", m_reconnections}};
   replace("observability.connection", {row});

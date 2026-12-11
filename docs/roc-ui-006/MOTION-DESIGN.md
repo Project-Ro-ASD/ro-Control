@@ -1,0 +1,16 @@
+# Hareket yönergeleri
+
+`Style.Motion`, Ro-Theme sürelerini uygulamanın mevcut Plasma çarpanı ve Reduced Motion ayarıyla uygular. Etkileşim süresi 120 ms, sayfa/gezinti süresi 185 ms ve eğri OutCubic. Çarpan sıfırken sayfa hareketi başlatılmaz ve bekleyen sayfa geçişi durdurulur.
+
+| Etkileşim | Davranış | Kabul |
+| --- | --- | --- |
+| Sayfa değişimi | Rota hemen seçilir. Uygun sayfalarda yeni içerik %88 opaklıktan tam opaklığa çıkar. Yeni seçim önceki animasyonu durdurur. Overview, Cooling ve Diagnostics derhal tam opak görünür. | PASS |
+| Sidebar | Tercih değişiminde genişlik ortak süreyle hedefe gider. Pencere daralma eşiği geçildiğinde kompakt ray doğrudan uygulanır. | PASS |
+| Sekme ve buton | Dolgu rengi hızlı token ile hareket eder. Klavye odağı ve seçim fixture ile kontrol edildi. Bütün varyantların hareketli görsel kabulü açık. | NOT TESTED |
+| Telemetri | Ham örnek ve boşluklar korunur. Görünmeyen Sparkline yeniden çizim istemez. | NOT TESTED |
+| Dialog, tooltip, bildirim | Mevcut Qt davranışları. Yeni hareket tasarımı kabulü açık. | NOT TESTED |
+| Kare hızı | Yazılım çizimi ölçümleri Performans Raporu'nda. GPU hızlandırmalı fiziksel kabul ayrı. | BLOCKED |
+
+İşlem sonucu, yetki durumu, geçerli telemetri ve kritik uyarı animasyon bitişine bağlı değildir.
+
+Reduced Motion koşusunun 36 rota ve 179 ardışık swap gözlemi [performans raporunda](PERFORMANCE.md#rota-ve-çizim). Sidebar ve sayfa geçişi için otomatik durum geçişi, fiziksel animasyon kabulünden ayrıdır.

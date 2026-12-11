@@ -28,7 +28,6 @@ ScrollView {
     property var systemInfo: null
     property var ecosystemCenter: null
     property var aiRuntimeCenter: null
-    property var controlClient: null
     property var preferences: null
     property var history: null
     property var gpuTelemetry: gpuMonitor?.metrics ?? ({})
@@ -65,7 +64,6 @@ ScrollView {
             : !healthGuard || (!Number.isFinite(cpuTemperature) && !Number.isFinite(gpuTemperature)) ? "unknown" : "clear";
     }
     readonly property string serviceState: serviceManager?.providerState ?? "unavailable"
-    readonly property bool controlConnected: controlClient?.serviceAvailable === true
     readonly property var ecosystemComponents: Array.from(ecosystemCenter?.components ?? [])
 
     signal openDiagnosticsRequested()
@@ -257,29 +255,13 @@ ScrollView {
         width: page.availableWidth
         spacing: Math.round(page.theme.tokens.spaceLg * page.uiScale)
 
-        GridLayout {
+        Components.PageHeader {
             Layout.fillWidth: true
-            columns: width >= 640 * page.uiScale ? 2 : 1
-            columnSpacing: page.theme.tokens.spaceLg
-            rowSpacing: page.theme.tokens.spaceSm
-
-            Components.PageHeader {
-                Layout.fillWidth: true
-                Layout.minimumWidth: 0
-                theme: page.theme
-                uiScale: page.uiScale
-                title: qsTr("System Overview")
-                subtitle: [page.systemInfo?.osName, page.showAdvancedInfo ? page.systemInfo?.kernelVersion : ""]
-                    .filter(Boolean).join(" · ") || qsTr("Live resources, system health and device status")
-            }
-
-            Components.StatusIndicator {
-                Layout.alignment: Qt.AlignRight | Qt.AlignTop
-                Layout.maximumWidth: Math.min(dashboard.width, 280 * page.uiScale)
-                theme: page.theme
-                tone: page.controlConnected ? "success" : "warning"
-                text: page.controlConnected ? qsTr("Control service connected") : qsTr("Control service unavailable")
-            }
+            theme: page.theme
+            uiScale: page.uiScale
+            title: qsTr("System Overview")
+            subtitle: [page.systemInfo?.osName, page.showAdvancedInfo ? page.systemInfo?.kernelVersion : ""]
+                .filter(Boolean).join(" · ") || qsTr("Live resources, system health and device status")
         }
 
         Components.StatusBanner {
@@ -295,7 +277,7 @@ ScrollView {
             id: metrics
             objectName: "overviewMetricGrid"
             Layout.fillWidth: true
-            columns: width >= 880 * page.uiScale ? 4 : width >= 420 * page.uiScale ? 2 : 1
+            columns: width >= page.theme.metrics.overviewWideGrid * page.uiScale ? 4 : width >= 420 * page.uiScale ? 2 : 1
             columnSpacing: page.theme.tokens.spaceMd
             rowSpacing: page.theme.tokens.spaceMd
             uniformCellWidths: true
@@ -393,7 +375,7 @@ ScrollView {
             id: overviewSections
             objectName: "overviewSectionGrid"
             Layout.fillWidth: true
-            columns: width >= 780 * page.uiScale ? 2 : 1
+            columns: width >= page.theme.metrics.overviewWideGrid * page.uiScale ? 2 : 1
             columnSpacing: page.theme.tokens.spaceLg
             rowSpacing: page.theme.tokens.spaceLg
 

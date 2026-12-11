@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import "../style" as Style
 import QtQuick.Controls
 import QtQuick.Layouts
 
@@ -18,6 +19,12 @@ Rectangle {
     signal pageRequested(string pageId)
     color: theme.sidebar
     implicitWidth: Math.round((compact ? theme.metrics.sidebarCompact : theme.metrics.sidebarWide) * uiScale)
+
+    clip: true
+    Behavior on implicitWidth {
+        enabled: sidebar.canToggle && Style.Motion.standardMs > 0
+        NumberAnimation { duration: Style.Motion.standardMs; easing.type: Style.Motion.exitEasing }
+    }
 
     function entryFor(pageId) {
         for (let i = 0; i < navigationGroups.count; ++i) {

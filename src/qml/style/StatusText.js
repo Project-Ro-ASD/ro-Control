@@ -2,6 +2,9 @@
 
 function label(code) {
     switch (code) {
+    case "connected": return qsTr("Connected");
+    case "connecting": return qsTr("Connecting");
+    case "reconnecting": return qsTr("Reconnecting");
     case "loading":
     case "idle": return qsTr("Waiting for data");
     case "missing": return qsTr("No sample");

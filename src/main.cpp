@@ -322,6 +322,7 @@ int main(int argc, char *argv[]) {
   RoControl::LogManager logManager;
   processMonitor.attachSystemdProvider(serviceManager.provider());
   RoControl::ControlClient controlClient(&app);
+  controlClient.probeConnection();
   FanController fanController(nullptr, &controlClient);
   PowerController powerController(nullptr, &controlClient);
   HealthGuard healthGuard;
@@ -484,13 +485,18 @@ int main(int argc, char *argv[]) {
   QObject::connect(&controlClient,
                    &RoControl::ControlClient::serviceAvailableChanged,
                    &diagnostics, [&](bool connected) {
-                     diagnostics.connection(connected);
                      if (!connected) {
                        fanStatusObserved = false;
                        updateCooling();
                      }
                    });
-  diagnostics.connection(controlClient.isServiceAvailable());
+  const auto updateConnection = [&] {
+    diagnostics.connection(controlClient.isServiceAvailable(),
+                           controlClient.connectionState());
+  };
+  QObject::connect(&controlClient, &RoControl::ControlClient::connectionStateChanged,
+                   &diagnostics, updateConnection);
+  updateConnection();
   updateCooling();
   QObject::connect(
       &controlClient, &RoControl::ControlClient::requestCompleted, &diagnostics,
