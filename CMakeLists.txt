@@ -71,6 +71,9 @@ find_package(Qt6 REQUIRED COMPONENTS
     DBus           # System D-Bus communication
 )
 
+# Desktop notifications (thermal alerts) through the Plasma notification server.
+find_package(KF6Notifications REQUIRED)
+
 find_package(Qt6 QUIET COMPONENTS LinguistTools)
 
 if(APPLE)
@@ -162,6 +165,8 @@ set(APP_SOURCES
     src/main.cpp
     src/cli/cli.cpp
     src/cli/clirunner.cpp
+    src/notifications/desktopnotifier.cpp
+    src/notifications/desktopnotifier.h
 )
 
 # ─── Install Paths ────────────────────────────────────────────────────────────
@@ -357,6 +362,7 @@ target_link_libraries(ro-control PRIVATE
     Qt6::Quick
     Qt6::QuickControls2
     Qt6::Widgets
+    KF6::Notifications
     ro-control-backend
 )
 
@@ -417,6 +423,10 @@ install(TARGETS ro-control
 install(PROGRAMS ${RO_CONTROL_HELPER_BUILD_PATH}
     DESTINATION ${CMAKE_INSTALL_LIBEXECDIR}
     RENAME ${RO_CONTROL_HELPER_NAME}
+)
+
+install(FILES data/notifications/io.github.projectroasd.rocontrol.notifyrc
+    DESTINATION ${CMAKE_INSTALL_DATADIR}/knotifications6
 )
 
 install(FILES data/icons/io.github.projectroasd.rocontrol.desktop
