@@ -721,6 +721,8 @@ QJsonObject AiRuntimeSnapshot::toJson() const {
       {QStringLiteral("capturedAtUtcMs"), capturedAtUtcMs},
       {QStringLiteral("measurementValid"), measurementValid},
       {QStringLiteral("deepProbePerformed"), deepProbePerformed},
+      {QStringLiteral("executionEnvironment"), executionEnvironment},
+      {QStringLiteral("physicalValidation"), QStringLiteral("unverified")},
       {QStringLiteral("platformDistro"), platformDistro},
       {QStringLiteral("platformVersion"), platformVersion},
       {QStringLiteral("architecture"), architecture},
@@ -763,6 +765,9 @@ QJsonObject AiRuntimeSnapshot::toSentinelContractJson() const {
         {QStringLiteral("dedicatedVramAvailableKnown"),
          gpu.dedicatedVramAvailableKnown},
         {QStringLiteral("dedicatedVramKnown"), gpu.dedicatedVramKnown},
+        {QStringLiteral("sharedMemoryLimitMiB"), gpu.sharedMemoryLimitMiB},
+        {QStringLiteral("measurementValid"), gpu.measurementValid},
+        {QStringLiteral("measuredAtUtcMs"), gpu.measuredAtUtcMs},
         {QStringLiteral("driver"), gpu.driver},
         {QStringLiteral("driverVersion"), gpu.driverVersion},
         {QStringLiteral("kernelModuleLoaded"), gpu.kernelModuleLoaded},
@@ -804,6 +809,8 @@ QJsonObject AiRuntimeSnapshot::toSentinelContractJson() const {
       {QStringLiteral("capturedAtUtcMs"), capturedAtUtcMs},
       {QStringLiteral("measurementValid"), measurementValid},
       {QStringLiteral("vramPooled"), false},
+      {QStringLiteral("executionEnvironment"), executionEnvironment},
+      {QStringLiteral("physicalValidation"), QStringLiteral("unverified")},
       {QStringLiteral("cpu"),
        QJsonObject{
            {QStringLiteral("architecture"), cpu.architecture},
@@ -812,6 +819,9 @@ QJsonObject AiRuntimeSnapshot::toSentinelContractJson() const {
            {QStringLiteral("instructionSets"),
             toJsonStringArray(cpu.instructionSets)},
            {QStringLiteral("isaVerified"), cpu.isaVerified},
+           {QStringLiteral("dataSource"), cpu.dataSource},
+           {QStringLiteral("measurementValid"), cpu.measurementValid},
+           {QStringLiteral("measuredAtUtcMs"), cpu.measuredAtUtcMs},
        }},
       {QStringLiteral("memory"), memory.toJson()},
       {QStringLiteral("gpus"), gpuArray},
@@ -967,13 +977,10 @@ AiCpuCapability AiRuntimeCenter::probeLocalCpu() {
     if (processorCount > 0 && cap.logicalThreads <= 0) {
       cap.logicalThreads = processorCount;
     }
-    cap.physicalCores = !corePairs.isEmpty()
-                            ? static_cast<int>(corePairs.size())
-                            : cap.logicalThreads;
+    cap.physicalCores = static_cast<int>(corePairs.size());
     cap.measurementValid = (cap.logicalThreads > 0);
   } else {
     cap.dataSource = QStringLiteral("qsysinfo_fallback");
-    cap.physicalCores = cap.logicalThreads;
     cap.measurementValid = (cap.logicalThreads > 0);
   }
 
@@ -996,7 +1003,7 @@ AiMemoryCapability AiRuntimeCenter::probeLocalMemory(const RamMonitor *ram) {
   QFile meminfo(QStringLiteral("/proc/meminfo"));
   if (meminfo.open(QIODevice::ReadOnly | QIODevice::Text)) {
     qint64 totalKiB = 0;
-    qint64 availKiB = 0;
+    qint64 availKiB = -1;
     const QStringList lines =
         QString::fromUtf8(meminfo.readAll()).split(QLatin1Char('\n'));
     for (const QString &line : lines) {
@@ -1010,11 +1017,14 @@ AiMemoryCapability AiRuntimeCenter::probeLocalMemory(const RamMonitor *ram) {
         const QStringList parts = line.split(
             QRegularExpression(QStringLiteral("\\s+")), Qt::SkipEmptyParts);
         if (parts.size() >= 2) {
-          availKiB = parts.at(1).toLongLong();
+          bool ok = false;
+          const auto value = parts.at(1).toLongLong(&ok);
+          if (ok)
+            availKiB = value;
         }
       }
     }
-    if (totalKiB > 0) {
+    if (totalKiB > 0 && availKiB >= 0 && availKiB <= totalKiB) {
       mem.totalRamMiB = totalKiB / 1024;
       mem.availableRamMiB = availKiB / 1024;
       mem.usedRamMiB =
@@ -1178,6 +1188,10 @@ QVariantMap AiRuntimeCenter::activeRuntimeStatus() const {
        m_snapshot.sentinelConnection.connectionState},
       {QStringLiteral("daemonVersion"),
        m_snapshot.sentinelConnection.daemonVersion},
+      {QStringLiteral("statusKnown"),
+       m_snapshot.sentinelConnection.boundary.supportsDaemonStatus},
+      {QStringLiteral("selectionKnown"),
+       m_snapshot.sentinelConnection.boundary.supportsModelCurrent},
       {QStringLiteral("activeProviderId"),
        m_snapshot.sentinelConnection.activeProviderId},
       {QStringLiteral("activeModelId"),
@@ -1236,6 +1250,7 @@ AiRuntimeSnapshot AiRuntimeCenter::evaluateUncached(bool forceRefresh,
   const auto platform = m_hooks.queryPlatform
                             ? m_hooks.queryPlatform(forceRefresh)
                             : HardwareProbe::queryPlatformInfo(forceRefresh);
+  snap.executionEnvironment = platform.executionEnvironment;
   snap.platformDistro = platform.distroId;
   snap.platformVersion = platform.distroVersion;
   snap.architecture = platform.architecture;
@@ -2098,10 +2113,13 @@ AiRuntimeSnapshot AiRuntimeCenter::evaluateUncached(bool forceRefresh,
           "CPU or system memory capability telemetry is incomplete."));
     } else {
       cpuRt.hardwareEligibility = QStringLiteral("supported");
-      cpuRt.detectedComponents.append(QStringLiteral("%1 (%2C/%3T)")
-                                          .arg(snap.cpu.architecture)
-                                          .arg(snap.cpu.physicalCores)
-                                          .arg(snap.cpu.logicalThreads));
+      cpuRt.detectedComponents.append(
+          QStringLiteral("%1 (%2C/%3T)")
+              .arg(snap.cpu.architecture)
+              .arg(snap.cpu.physicalCores > 0
+                       ? QString::number(snap.cpu.physicalCores)
+                       : QStringLiteral("?"))
+              .arg(snap.cpu.logicalThreads));
       if (!snap.cpu.instructionSets.isEmpty()) {
         cpuRt.detectedComponents.append(QStringLiteral("ISA: %1").arg(
             snap.cpu.instructionSets.join(QStringLiteral(", "))));

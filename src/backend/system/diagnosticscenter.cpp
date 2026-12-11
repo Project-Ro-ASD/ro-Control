@@ -1174,6 +1174,43 @@ QString DiagnosticsCenter::reportPreview() {
       QJsonDocument::fromVariant(m_preparedReport).toJson());
 }
 
+QString DiagnosticsCenter::aiAnalysisPreview() const {
+  const auto report = sanitizedReport();
+  QVariantList checks;
+  for (const auto &entry : report.value("checks").toList()) {
+    const auto row = entry.toMap();
+    const auto category = row.value("category").toString();
+    if (category == "observability" || category == "logs")
+      continue;
+    QVariantMap check;
+    for (const auto *key :
+         {"rule", "category", "source", "severity", "validity", "verification",
+          "capturedAtUtcMs", "subject"}) {
+      if (row.contains(key))
+        check.insert(key, row.value(key));
+    }
+    QVariantMap measurements;
+    const auto available = row.value("measurements").toMap();
+    for (const auto *key :
+         {"temperatureC", "usagePercent", "avg60Percent", "memoryUsagePercent",
+          "memoryTotalMiB", "memoryUsedMiB", "gpuCount", "batteryCount",
+          "failed", "listedUnits"}) {
+      const auto value = available.value(key);
+      const auto type = value.typeId();
+      if (type == QMetaType::Bool || type == QMetaType::Int ||
+          type == QMetaType::LongLong || type == QMetaType::Double)
+        measurements.insert(key, value);
+    }
+    if (!measurements.isEmpty())
+      check.insert("measurements", measurements);
+    checks.append(check);
+  }
+  const QVariantMap preview{{"schemaVersion", report.value("schemaVersion")},
+                            {"generatedAtUtc", report.value("generatedAtUtc")},
+                            {"checks", checks}};
+  return QString::fromUtf8(QJsonDocument::fromVariant(preview).toJson());
+}
+
 bool DiagnosticsCenter::saveReport(const QUrl &destination,
                                    const QString &format) {
   if (!destination.isLocalFile() || !destination.authority().isEmpty() ||

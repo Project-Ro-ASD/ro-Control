@@ -488,6 +488,68 @@ private slots:
     QCOMPARE(calls.load(), 5);
   }
 
+  void testInventoryEvidenceAndGeneration() {
+    QTemporaryDir tmp(QStringLiteral("/tmp/roc-i-XXXXXX"));
+    QVERIFY(tmp.isValid());
+    const QString path =
+        createPrivateSocketDir(tmp) + QStringLiteral("/d.sock");
+    std::atomic<int> scenario{0};
+    MockSentinelServerThread server(path, [&](const QJsonObject &req) {
+      const auto id = req.value("id").toString();
+      const auto name = req.value("name").toString();
+      QJsonObject payload;
+      if (name == "hello")
+        payload = {{"major", 1}, {"minor", 1}, {"server_generation", "first"}};
+      else if (name == "daemon.status")
+        payload = {{"server_generation", scenario == 4 ? "second" : "first"}};
+      else if (name == "model.list") {
+        if (scenario == 1)
+          return makeEnvelope("error", id, name,
+                              {{"code", "permission-denied"}});
+        if (scenario == 2)
+          payload = {{"models", "invalid"}};
+        else if (scenario == 3)
+          payload = {
+              {"models", QJsonArray{QJsonObject{{"model_id", "model"}}}}};
+        else
+          payload = {{"models", QJsonArray{}}};
+      } else if (name == "model.helper_state" && scenario == 5) {
+        return QByteArray{};
+      }
+      return makeEnvelope("response", id, name, payload);
+    });
+    server.start();
+    QVERIFY(server.waitReady());
+    SentinelClient client;
+    SentinelClientHooks hooks;
+    hooks.socketPath = [path] { return path; };
+    client.setHooks(hooks);
+    client.setTimeoutMs(150);
+
+    QCOMPARE(client.probeSnapshot().inventoryState, QStringLiteral("empty"));
+    scenario = 1;
+    const auto denied = client.probeSnapshot();
+    QVERIFY(denied.reachable);
+    QCOMPARE(denied.inventoryState, QStringLiteral("unavailable"));
+    QCOMPARE(denied.inventoryErrorCode, QStringLiteral("permission-denied"));
+    scenario = 2;
+    QCOMPARE(client.probeSnapshot().inventoryState, QStringLiteral("invalid"));
+    scenario = 3;
+    const auto malformed = client.probeSnapshot();
+    QCOMPARE(malformed.inventoryState, QStringLiteral("invalid"));
+    QVERIFY(malformed.models.isEmpty());
+    scenario = 4;
+    const auto restarted = client.probeSnapshot();
+    QCOMPARE(restarted.errorCode, QStringLiteral("generation-changed"));
+    QVERIFY(!restarted.reachable);
+    scenario = 5;
+    const auto disconnected = client.probeSnapshot();
+    QCOMPARE(disconnected.inventoryState, QStringLiteral("unavailable"));
+    QVERIFY(!disconnected.reachable);
+    scenario = 0;
+    QCOMPARE(client.probeSnapshot().inventoryState, QStringLiteral("empty"));
+  }
+
   void testMutationRejectsIncompatibleHelloAndDoesNotRetryUnknownOutcome() {
     QTemporaryDir tmp(QStringLiteral("/tmp/roc-m-XXXXXX"));
     QVERIFY(tmp.isValid());
@@ -680,6 +742,11 @@ private slots:
     mHuge.sizeBytes = std::numeric_limits<qint64>::max();
     QVERIFY(ModelCompatibilityEvaluator::evaluate(mHuge, hw).modelFileSizeMiB >
             0);
+
+    hw.executionEnvironment = QStringLiteral("container");
+    QCOMPARE(
+        ModelCompatibilityEvaluator::evaluate(mSmall, hw).compatibilityTier,
+        QStringLiteral("unknown"));
 
     // Case 4: Unknown model size -> unknown
     SentinelModelInfo mUnknown;

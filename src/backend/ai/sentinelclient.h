@@ -111,6 +111,8 @@ struct SentinelConnectionSnapshot {
   QStringList negotiatedCapabilities;
   QString activeProviderId;
   QString activeModelId;
+  QString inventoryState = QStringLiteral("unavailable");
+  QString inventoryErrorCode;
   QList<SentinelModelInfo> models;
   SentinelModelOperationStatus operationStatus;
   SentinelPermissionSummary permissions;

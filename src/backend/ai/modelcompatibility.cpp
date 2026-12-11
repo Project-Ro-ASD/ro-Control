@@ -45,10 +45,17 @@ QJsonObject ModelCompatibilityAssessment::toJson() const {
       {QStringLiteral("inferenceVerified"), inferenceVerified},
       {QStringLiteral("quantization"), quantization},
       {QStringLiteral("compatibilityTier"), compatibilityTier},
+      {QStringLiteral("assessmentState"),
+       compatibilityTier == QStringLiteral("unknown")
+           ? QStringLiteral("unknown")
+           : QStringLiteral("conditional")},
+      {QStringLiteral("estimateSource"), QStringLiteral("file_size_heuristic")},
       {QStringLiteral("recommendedExecution"), recommendedExecution},
       {QStringLiteral("targetGpuLabel"), targetGpuLabel},
       {QStringLiteral("largestSingleGpuVramMiB"), largestSingleGpuVramMiB},
       {QStringLiteral("availableRamMiB"), availableRamMiB},
+      {QStringLiteral("availableRamKnown"), availableRamKnown},
+      {QStringLiteral("singleGpuVramKnown"), singleGpuVramKnown},
       {QStringLiteral("vramPooled"), vramPooled},
       {QStringLiteral("multiGpuLimitationApplies"), multiGpuLimitationApplies},
       {QStringLiteral("reasons"), toJsonArray(reasons)},
@@ -73,12 +80,23 @@ ModelCompatibilityEvaluator::evaluate(const SentinelModelInfo &model,
   out.overheadEstimated = true;
   out.exactCompatibilityGuaranteed = false;
   out.inferenceVerified = false;
+  if (hw.executionEnvironment == QStringLiteral("container")) {
+    out.reasons.append(
+        QStringLiteral("Container-visible resources do not establish the model "
+                       "process allocation."));
+    return out;
+  }
   const qint64 now = QDateTime::currentMSecsSinceEpoch();
   const bool ramKnown = hw.memory.valid && hw.memory.totalRamMiB > 0 &&
                         hw.memory.availableRamMiB >= 0 &&
                         hw.memory.availableRamMiB <= hw.memory.totalRamMiB &&
                         freshMeasurement(hw.memory.measuredAtUtcMs, now);
+  out.availableRamKnown = ramKnown;
   out.availableRamMiB = ramKnown ? hw.memory.availableRamMiB : 0;
+  // Keep a policy reserve independently of the model working-set estimate.
+  constexpr qint64 systemReserveMiB = 1024;
+  const auto ramBudgetMiB =
+      std::max<qint64>(0, out.availableRamMiB - systemReserveMiB);
   out.multiGpuLimitationApplies = hw.multiGpu;
 
   out.caveats.append(QStringLiteral(
@@ -121,6 +139,7 @@ ModelCompatibilityEvaluator::evaluate(const SentinelModelInfo &model,
       gpuMemoryUnknown = true;
       continue;
     }
+    out.singleGpuVramKnown = true;
     if (gpu.dedicatedVramAvailableMiB > out.largestSingleGpuVramMiB) {
       out.largestSingleGpuVramMiB = gpu.dedicatedVramAvailableMiB;
       out.targetGpuLabel = gpu.model.isEmpty() ? gpu.vendor : gpu.model;
@@ -161,8 +180,7 @@ ModelCompatibilityEvaluator::evaluate(const SentinelModelInfo &model,
       return out;
     }
     if (out.modelFileSizeMiB <= out.largestSingleGpuVramMiB &&
-        cpuRuntimeReady &&
-        out.availableRamMiB >= out.estimatedWorkingMemoryMiB) {
+        cpuRuntimeReady && ramBudgetMiB >= out.estimatedWorkingMemoryMiB) {
       out.compatibilityTier = QStringLiteral("tight_gpu_or_partial_offload");
       out.recommendedExecution = QStringLiteral("partial_offload");
       out.reasons.append(
@@ -176,14 +194,14 @@ ModelCompatibilityEvaluator::evaluate(const SentinelModelInfo &model,
     }
   }
 
-  if (cpuRuntimeReady && out.availableRamMiB >= out.estimatedWorkingMemoryMiB) {
+  if (cpuRuntimeReady && ramBudgetMiB >= out.estimatedWorkingMemoryMiB) {
     out.compatibilityTier = QStringLiteral("cpu_fallback_only");
     out.recommendedExecution = QStringLiteral("cpu_fallback");
     out.reasons.append(
         QStringLiteral("Estimated working memory (%1 MiB) fits in available "
-                       "system RAM (%2 MiB) for CPU fallback execution.")
+                       "system RAM budget (%2 MiB) for CPU fallback execution.")
             .arg(out.estimatedWorkingMemoryMiB)
-            .arg(out.availableRamMiB));
+            .arg(ramBudgetMiB));
     return out;
   }
 
@@ -192,10 +210,10 @@ ModelCompatibilityEvaluator::evaluate(const SentinelModelInfo &model,
     out.recommendedExecution = QStringLiteral("insufficient");
     out.reasons.append(
         QStringLiteral("Estimated working memory (%1 MiB) exceeds single GPU "
-                       "VRAM (%2 MiB) and available RAM (%3 MiB).")
+                       "VRAM (%2 MiB) and the RAM budget (%3 MiB).")
             .arg(out.estimatedWorkingMemoryMiB)
             .arg(out.largestSingleGpuVramMiB)
-            .arg(out.availableRamMiB));
+            .arg(ramBudgetMiB));
     return out;
   }
 

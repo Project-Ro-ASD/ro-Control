@@ -183,6 +183,7 @@ struct AiRuntimeSnapshot {
   qint64 capturedAtUtcMs = 0;
   bool measurementValid = false;
   bool deepProbePerformed = false;
+  QString executionEnvironment = QStringLiteral("unknown");
   QString platformDistro;
   QString platformVersion;
   QString architecture;

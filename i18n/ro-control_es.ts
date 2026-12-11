@@ -7293,6 +7293,50 @@ No packages will be installed automatically.</source>
         <source>MiB</source>
         <translation>MiB</translation>
     </message>
+    <message>
+        <source>Sentinel returned an invalid model inventory.</source>
+        <translation>Sentinel devolvió un inventario de modelos no válido.</translation>
+    </message>
+    <message>
+        <source>Sentinel model inventory is unavailable.</source>
+        <translation>El inventario de modelos de Sentinel no está disponible.</translation>
+    </message>
+    <message>
+        <source>Selection unavailable</source>
+        <translation>Selección de modelo no disponible</translation>
+    </message>
+    <message>
+        <source>Daemon activity unavailable</source>
+        <translation>Actividad del servicio no disponible</translation>
+    </message>
+    <message>
+        <source>Download status unavailable</source>
+        <translation>Estado de descarga no disponible</translation>
+    </message>
+    <message>
+        <source>Diagnostic Data Preview</source>
+        <translation>Vista previa de datos de diagnóstico</translation>
+    </message>
+    <message>
+        <source>Preview Diagnostic Data</source>
+        <translation>Previsualizar datos de diagnóstico</translation>
+    </message>
+    <message>
+        <source>The preview stays in ro-Control. Diagnostic sharing and AI analysis are unavailable.</source>
+        <translation>La vista previa permanece en ro-Control. El intercambio de diagnósticos y el análisis de IA no están disponibles.</translation>
+    </message>
+    <message>
+        <source>Active Compute Backend</source>
+        <translation>Backend de cómputo activo</translation>
+    </message>
+    <message>
+        <source>Unavailable in Sentinel IPC 1.1</source>
+        <translation>No disponible en Sentinel IPC 1.1</translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation>Cerrar</translation>
+    </message>
 </context>
 <context>
     <name>DisclosureButton</name>

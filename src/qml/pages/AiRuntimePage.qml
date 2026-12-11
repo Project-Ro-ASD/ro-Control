@@ -31,6 +31,7 @@ Flickable {
     }
     property string currentView: "overview"
     property var aiRuntimeCenter: null
+    property var diagnostics: null
 
     property string handoffFeedback: ""
     property bool handoffFeedbackError: false
@@ -215,7 +216,7 @@ Flickable {
                         if (!page.aiRuntimeCenter || !page.aiRuntimeCenter.cpuCapability)
                             return qsTr("Unknown");
                         const c = page.aiRuntimeCenter.cpuCapability;
-                        return (c.architecture || "unknown") + " • " + (c.physicalCores || 0) + "C / " + (c.logicalThreads || 0) + "T";
+                        return (c.architecture || "unknown") + " • " + (c.physicalCores || "?") + "C / " + (c.logicalThreads || "?") + "T";
                     }
                 }
 
@@ -465,6 +466,7 @@ Flickable {
 
             Label {
                 visible: page.sentinelFeedback.length > 0
+                textFormat: Text.PlainText
                 Layout.fillWidth: true
                 wrapMode: Text.Wrap
                 color: page.sentinelFeedbackError ? page.theme.danger : page.theme.accentA
@@ -541,8 +543,8 @@ Flickable {
                     font.pixelSize: Math.round(11 * page.uiScale)
                     text: {
                         const sc = page.aiRuntimeCenter ? page.aiRuntimeCenter.sentinelConnection : null;
-                        if (sc && sc.errorMessage && sc.errorMessage.length > 0)
-                            return sc.errorMessage;
+                        if (sc?.errorCode)
+                            return sc.errorCode;
                         return qsTr("Model downloads, inference, and permission changes are owned by Sentinel.");
                     }
                 }
@@ -568,8 +570,10 @@ Flickable {
                         return qsTr("Connect the Sentinel daemon to view local models.");
                     if (!sc.protocolCompatible)
                         return qsTr("Local models require a compatible Sentinel connection.");
-                    if (sc.boundary?.supportsModelList !== true)
-                        return qsTr("This Sentinel connection does not expose the local model list.");
+                    if (sc.inventoryState === "invalid")
+                        return qsTr("Sentinel returned an invalid model inventory.");
+                    if (sc.inventoryState !== "empty")
+                        return qsTr("Sentinel model inventory is unavailable.");
                     return qsTr("No models reported by Sentinel yet. Manage downloads directly in Sentinel.");
                 }
             }
@@ -598,6 +602,9 @@ Flickable {
                             spacing: 4
 
                             Label {
+                                Layout.fillWidth: true
+                                wrapMode: Text.WrapAnywhere
+                                textFormat: Text.PlainText
                                 text: (modelCard.modelData.displayName || modelCard.modelData.modelId || "")
                                       + (modelCard.modelData.active ? qsTr(" (Active)") : "")
                                 font.weight: Font.DemiBold
@@ -606,9 +613,19 @@ Flickable {
 
                             Label {
                                 Layout.fillWidth: true
+                                wrapMode: Text.WrapAnywhere
+                                textFormat: Text.PlainText
+                                color: page.theme.textMuted
+                                visible: modelCard.modelData.displayName !== modelCard.modelData.modelId
+                                text: modelCard.modelData.modelId
+                            }
+
+                            Label {
+                                Layout.fillWidth: true
                                 wrapMode: Text.Wrap
                                 color: page.theme.textSoft
                                 font.pixelSize: Math.round(12 * page.uiScale)
+                                textFormat: Text.PlainText
                                 text: qsTr("Provider: %1 • State: %2 • Health: %3%4")
                                       .arg(modelCard.modelData.providerId || "unknown")
                                       .arg(modelCard.modelData.installed ? qsTr("Installed")
@@ -621,6 +638,7 @@ Flickable {
 
                         ActionButton {
                             theme: page.theme
+                            visible: page.aiRuntimeCenter?.sentinelBoundary?.supportsModelSelect === true
                             text: modelCard.modelData.active ? qsTr("Selected") : qsTr("Select Model")
                             enabled: !modelCard.modelData.active
                                      && modelCard.modelData.selectable === true
@@ -669,6 +687,9 @@ Flickable {
                         spacing: 4
 
                         Label {
+                            Layout.fillWidth: true
+                            wrapMode: Text.WrapAnywhere
+                            textFormat: Text.PlainText
                             text: (compatCard.modelData.displayName || compatCard.modelData.modelId || "")
                                   + " — " + page.modelCompatLabel(compatCard.modelData.compatibilityTier)
                             font.weight: Font.DemiBold
@@ -683,8 +704,8 @@ Flickable {
                             text: qsTr("File: %1 • Est. Working Memory: %2 • Single-GPU VRAM: %3 • Avail. RAM: %4")
                                   .arg(compatCard.modelData.modelFileSizeMiB > 0 ? page.formatMiB(compatCard.modelData.modelFileSizeMiB) : qsTr("Unknown"))
                                   .arg(compatCard.modelData.estimatedWorkingMemoryMiB > 0 ? page.formatMiB(compatCard.modelData.estimatedWorkingMemoryMiB) : qsTr("Unknown"))
-                                  .arg(page.formatMiB(compatCard.modelData.largestSingleGpuVramMiB))
-                                  .arg(page.formatMiB(compatCard.modelData.availableRamMiB))
+                                  .arg(compatCard.modelData.singleGpuVramKnown ? page.formatMiB(compatCard.modelData.largestSingleGpuVramMiB) : qsTr("Unknown"))
+                                  .arg(compatCard.modelData.availableRamKnown ? page.formatMiB(compatCard.modelData.availableRamMiB) : qsTr("Unknown"))
                         }
 
                         Label {
@@ -692,6 +713,7 @@ Flickable {
                             wrapMode: Text.Wrap
                             color: page.theme.textMuted
                             font.pixelSize: Math.round(11 * page.uiScale)
+                            textFormat: Text.PlainText
                             text: (compatCard.modelData.reasons || []).join(" ")
                         }
                     }
@@ -710,10 +732,19 @@ Flickable {
             DetailRow {
                 Layout.fillWidth: true
                 theme: page.theme
+                label: qsTr("Active Compute Backend")
+                value: qsTr("Unavailable in Sentinel IPC 1.1")
+            }
+
+            DetailRow {
+                Layout.fillWidth: true
+                theme: page.theme
                 label: qsTr("Active Model")
                 value: {
                     const ar = page.aiRuntimeCenter ? page.aiRuntimeCenter.activeRuntimeStatus : null;
-                    if (!ar || !ar.activeModelId)
+                    if (!ar?.selectionKnown)
+                        return qsTr("Selection unavailable");
+                    if (!ar.activeModelId)
                         return qsTr("None selected");
                     return (ar.activeProviderId ? (ar.activeProviderId + " / ") : "") + ar.activeModelId;
                 }
@@ -727,6 +758,8 @@ Flickable {
                     const ar = page.aiRuntimeCenter ? page.aiRuntimeCenter.activeRuntimeStatus : null;
                     if (!ar || !ar.reachable)
                         return qsTr("Daemon inactive or unreachable");
+                    if (!ar.statusKnown)
+                        return qsTr("Daemon activity unavailable");
                     return qsTr("Active runs: %1 • Sessions: %2").arg(ar.activeRuns || 0).arg(ar.sessions || 0);
                 }
             }
@@ -738,8 +771,10 @@ Flickable {
                 value: {
                     const ar = page.aiRuntimeCenter ? page.aiRuntimeCenter.activeRuntimeStatus : null;
                     const op = ar ? ar.operationStatus : null;
-                    if (!op || !op.pulling)
-                        return (op && op.errorText) ? qsTr("Error: %1").arg(op.errorText) : qsTr("Idle");
+                    if (!op?.component)
+                        return qsTr("Download status unavailable");
+                    if (!op.pulling)
+                        return op.errorText ? qsTr("Error: %1").arg(op.errorText) : qsTr("Idle");
                     return qsTr("Pulling %1 (%2%) %3")
                            .arg(op.activeModel || "")
                            .arg(op.progress || 0)
@@ -775,6 +810,24 @@ Flickable {
                 value: qsTr("Read-only telemetry • Explicit user consent for model ops • Polkit authoritative")
             }
 
+            ActionButton {
+                theme: page.theme
+                objectName: "aiDiagnosticPreviewButton"
+                text: qsTr("Preview Diagnostic Data")
+                enabled: page.diagnostics !== null
+                onClicked: {
+                    analysisText.text = page.diagnostics.aiAnalysisPreview();
+                    analysisPreview.open();
+                }
+            }
+
+            Label {
+                Layout.fillWidth: true
+                wrapMode: Text.Wrap
+                color: page.theme.textMuted
+                text: qsTr("The preview stays in ro-Control. Diagnostic sharing and AI analysis are unavailable.")
+            }
+
             Label {
                 Layout.fillWidth: true
                 wrapMode: Text.Wrap
@@ -783,6 +836,34 @@ Flickable {
                 text: (page.aiRuntimeCenter && page.aiRuntimeCenter.sentinelPermissions && page.aiRuntimeCenter.sentinelPermissions.summary)
                       ? page.aiRuntimeCenter.sentinelPermissions.summary
                       : qsTr("Sentinel permissions are managed in Sentinel. AI agents cannot modify fan, power, driver, or hardware settings.")
+            }
+        }
+
+        Dialog {
+            id: analysisPreview
+            objectName: "aiDiagnosticPreviewDialog"
+            title: qsTr("Diagnostic Data Preview")
+            modal: true
+            anchors.centerIn: Overlay.overlay
+            width: Math.min(page.width - 24, 680)
+            height: Math.min(page.height - 24, 500)
+            footer: RowLayout {
+                Item { Layout.fillWidth: true }
+                ActionButton {
+                    theme: page.theme
+                    text: qsTr("Close")
+                    onClicked: analysisPreview.close()
+                }
+            }
+            onClosed: analysisText.text = ""
+            contentItem: ScrollView {
+                TextArea {
+                    id: analysisText
+                    readOnly: true
+                    textFormat: TextEdit.PlainText
+                    wrapMode: TextEdit.WrapAnywhere
+                    Accessible.name: analysisPreview.title
+                }
             }
         }
 
