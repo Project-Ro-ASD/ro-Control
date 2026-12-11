@@ -86,6 +86,30 @@ TestCase {
         compare(batteryReadings(cards[1]).find(row => row.label === "Cycles").value, "Unavailable");
     }
 
+    function test_profileControlsUseObservedState() {
+        const original = powerFixture.power;
+        try {
+            powerFixture.power = {
+                activeProfile: "balanced",
+                profiles: ["balanced", "power-saver"],
+                operation: {requestedProfile: "power-saver", rollback: "unverified"}
+            };
+            const page = createTemporaryObject(system, testCase.parent, {section: "power"});
+            const saver = findChild(page, "profileOption-power-saver");
+            const balanced = findChild(page, "profileOption-balanced");
+            verify(saver && balanced);
+            compare(page.verifiedPowerProfile, "balanced");
+            compare(saver.Accessible.name, "Power saver");
+            verify(saver.activeFocusOnTab);
+            verify(saver.enabled);
+            verify(!balanced.enabled);
+            verify(!findChild(page, "profileOption-performance"));
+            verify(findChild(page, "profileRollbackStatus").visible);
+        } finally {
+            powerFixture.power = original;
+        }
+    }
+
     function test_platformRequiresEnvironmentEvidence() {
         const page = createTemporaryObject(system, testCase.parent, {section: "hardware"});
         compare(page.platformSecuritySummary(), "Execution environment unknown");

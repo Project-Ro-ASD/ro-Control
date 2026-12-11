@@ -4,11 +4,13 @@
 
 #include <QDBusArgument>
 #include <QDBusConnection>
+#include <QDBusConnectionInterface>
 #include <QDBusError>
 #include <QDBusMessage>
 #include <QDBusMetaType>
 #include <QDBusReply>
 #include <QDBusVariant>
+#include <QDateTime>
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
@@ -272,33 +274,47 @@ QVariantMap networkSnapshot(bool scanWifi, bool rescan = true) {
 struct PowerEndpoint {
   QString service;
   QString path;
+  QString owner;
 };
 
 const auto propertiesInterface =
     QStringLiteral("org.freedesktop.DBus.Properties");
 
+QString powerProfileOwner(const PowerEndpoint &endpoint) {
+  auto *bus = QDBusConnection::systemBus().interface();
+  return bus ? bus->serviceOwner(endpoint.service).value() : QString{};
+}
+
 QVariantMap readPowerProfiles(const PowerEndpoint &endpoint) {
-  auto request = QDBusMessage::createMethodCall(endpoint.service, endpoint.path,
+  if (endpoint.owner.isEmpty())
+    return {};
+  auto request = QDBusMessage::createMethodCall(endpoint.owner, endpoint.path,
                                                 propertiesInterface,
                                                 QStringLiteral("GetAll"));
   request << endpoint.service;
   const QDBusReply<QVariantMap> reply =
       QDBusConnection::systemBus().call(request, QDBus::Block, 4000);
-  return reply.isValid() ? reply.value() : QVariantMap{};
+  if (!reply.isValid() || powerProfileOwner(endpoint) != endpoint.owner)
+    return {};
+  return reply.value();
 }
 
 PowerEndpoint powerEndpoint(QVariantMap &properties) {
-  const PowerEndpoint modern{
+  // Prefer the modern API when owned. A failing owner must not cause a
+  // mutation to be redirected to a different policy service.
+  PowerEndpoint endpoint{
       QStringLiteral("org.freedesktop.UPower.PowerProfiles"),
-      QStringLiteral("/org/freedesktop/UPower/PowerProfiles")};
-  properties = readPowerProfiles(modern);
-  if (properties.contains(QStringLiteral("ActiveProfile")))
-    return modern;
-
-  const PowerEndpoint legacy{QStringLiteral("net.hadess.PowerProfiles"),
-                             QStringLiteral("/net/hadess/PowerProfiles")};
-  properties = readPowerProfiles(legacy);
-  return legacy;
+      QStringLiteral("/org/freedesktop/UPower/PowerProfiles"),
+      {}};
+  endpoint.owner = powerProfileOwner(endpoint);
+  if (endpoint.owner.isEmpty()) {
+    endpoint = {QStringLiteral("net.hadess.PowerProfiles"),
+                QStringLiteral("/net/hadess/PowerProfiles"),
+                {}};
+    endpoint.owner = powerProfileOwner(endpoint);
+  }
+  properties = readPowerProfiles(endpoint);
+  return endpoint;
 }
 
 QVariantMap batterySnapshot() {
@@ -307,6 +323,7 @@ QVariantMap batterySnapshot() {
                            QStringLiteral("/sys/class/power_supply")));
   bool available = root.exists() && root.isReadable();
   QVariantList result;
+  QVariantList externalSources;
   for (const auto &device :
        root.entryInfoList(QDir::Dirs | QDir::NoDotAndDotDot)) {
     const QDir directory(device.absoluteFilePath());
@@ -318,9 +335,16 @@ QVariantMap batterySnapshot() {
     const auto type = read(QStringLiteral("type"));
     if (type.isEmpty())
       available = false;
-    if (type != "Battery" || read(QStringLiteral("scope")) == "Device" ||
+    if (read(QStringLiteral("scope")) == "Device" ||
         read(QStringLiteral("present")) == "0")
       continue;
+    if (type != "Battery") {
+      const auto online = read(QStringLiteral("online"));
+      if (online == "0" || online == "1")
+        externalSources.append(QVariantMap{{"type", QString::fromUtf8(type)},
+                                           {"online", online == "1"}});
+      continue;
+    }
 
     QVariantMap battery{
         {QStringLiteral("name"), device.fileName()},
@@ -348,6 +372,10 @@ QVariantMap batterySnapshot() {
         read(QStringLiteral("energy_full")).toLongLong(&fullEnergyOk);
     if (fullEnergyOk && fullEnergy > 0)
       battery.insert(QStringLiteral("energyFullWh"), fullEnergy / 1e6);
+    if (nowOk && energyNow >= 0)
+      battery.insert(QStringLiteral("energyNowWh"), energyNow / 1e6);
+    number(QStringLiteral("energy_full_design"),
+           QStringLiteral("designMicrowattHours"));
     const auto state = battery.value(QStringLiteral("status")).toString();
     const auto draw = battery.value(QStringLiteral("microwatts")).toLongLong();
     // Both values are measured in micro-units. A positive instantaneous rate
@@ -376,7 +404,9 @@ QVariantMap batterySnapshot() {
     }
     result.append(battery);
   }
-  return {{"batteries", result}, {"batteryInventoryAvailable", available}};
+  return {{"batteries", result},
+          {"batteryInventoryAvailable", available},
+          {"externalPowerSources", externalSources}};
 }
 
 QString sysfsValue(const QString &path) {
@@ -414,7 +444,9 @@ QVariantList temperatureSensors() {
   return result;
 }
 
-QVariantMap powerSnapshot(const QVariantMap &properties) {
+QVariantMap powerSnapshot(const PowerEndpoint &endpoint,
+                          const QVariantMap &properties,
+                          bool includeTelemetry = true) {
   QVariantList profiles;
   const QVariant raw = properties.value(QStringLiteral("Profiles"));
   if (raw.metaType() == QMetaType::fromType<QDBusArgument>()) {
@@ -426,13 +458,21 @@ QVariantMap powerSnapshot(const QVariantMap &properties) {
         profiles.append(name);
     }
   }
-  auto snapshot = batterySnapshot();
+  auto snapshot = includeTelemetry ? batterySnapshot() : QVariantMap{};
+  snapshot.insert(QStringLiteral("providerId"),
+                  endpoint.owner.isEmpty() ? QString{} : endpoint.service);
+  snapshot.insert(
+      QStringLiteral("providerAvailable"),
+      !properties.value(QStringLiteral("ActiveProfile")).toString().isEmpty());
+  snapshot.insert(QStringLiteral("sampledAtUtcMs"),
+                  QDateTime::currentMSecsSinceEpoch());
   snapshot.insert(QStringLiteral("profiles"), profiles);
   snapshot.insert(QStringLiteral("activeProfile"),
                   properties.value(QStringLiteral("ActiveProfile")));
   snapshot.insert(QStringLiteral("degraded"),
                   properties.value(QStringLiteral("PerformanceDegraded")));
-  snapshot.insert(QStringLiteral("sensors"), temperatureSensors());
+  if (includeTelemetry)
+    snapshot.insert(QStringLiteral("sensors"), temperatureSensors());
   return snapshot;
 }
 
@@ -461,52 +501,93 @@ void DeviceManagement::run(QVariantMap &snapshot,
   auto *watcher = new QFutureWatcher<QVariantMap>(this);
   connect(watcher, &QFutureWatcher<QVariantMap>::finished, this,
           [this, watcher, &snapshot, changed] {
-            snapshot = watcher->result();
+            auto result = watcher->result();
+            if (changed == &DeviceManagement::powerChanged)
+              result.insert("generation", ++m_powerGeneration);
+            snapshot = std::move(result);
             emit(this->*changed)();
             watcher->deleteLater();
           });
   watcher->setFuture(QtConcurrent::run(std::move(operation)));
 }
 
+QVariantMap DeviceManagement::readSystemPowerProfile() {
+  QVariantMap properties;
+  const auto endpoint = powerEndpoint(properties);
+  return powerSnapshot(endpoint, properties, false);
+}
+
 void DeviceManagement::refreshPower() {
   run(m_power, &DeviceManagement::powerChanged, [] {
     QVariantMap properties;
-    powerEndpoint(properties);
-    return powerSnapshot(properties);
+    const auto endpoint = powerEndpoint(properties);
+    return powerSnapshot(endpoint, properties);
   });
 }
 
 void DeviceManagement::setPowerProfile(const QString &profile) {
-  run(m_power, &DeviceManagement::powerChanged, [profile] {
-    QVariantMap properties;
-    const auto endpoint = powerEndpoint(properties);
-    auto snapshot = powerSnapshot(properties);
-    if (!snapshot.value(QStringLiteral("profiles"))
-             .toList()
-             .contains(profile)) {
-      snapshot.insert(QStringLiteral("error"),
-                      tr("The selected power profile is unavailable."));
-      return snapshot;
-    }
-    auto request = QDBusMessage::createMethodCall(
-        endpoint.service, endpoint.path, propertiesInterface,
-        QStringLiteral("Set"));
-    request.setInteractiveAuthorizationAllowed(true);
-    request << endpoint.service << QStringLiteral("ActiveProfile")
-            << QVariant::fromValue(QDBusVariant(profile));
-    const auto reply =
-        QDBusConnection::systemBus().call(request, QDBus::Block, 45000);
-    snapshot = powerSnapshot(readPowerProfiles(endpoint));
-    if (reply.type() == QDBusMessage::ErrorMessage)
-      snapshot.insert(QStringLiteral("error"), reply.errorMessage());
-    else if (snapshot.value(QStringLiteral("activeProfile")).toString() !=
-             profile)
-      snapshot.insert(QStringLiteral("error"),
-                      tr("The new power profile could not be confirmed."));
-    else
-      snapshot.insert(QStringLiteral("message"), tr("Power profile applied."));
+  run(m_power, &DeviceManagement::powerChanged,
+      [profile] { return changeSystemPowerProfile(profile, true); });
+}
+
+QVariantMap DeviceManagement::changeSystemPowerProfile(const QString &profile,
+                                                       bool desktopRequest) {
+  QVariantMap properties;
+  const auto endpoint = powerEndpoint(properties);
+  auto snapshot = powerSnapshot(endpoint, properties, desktopRequest);
+  QVariantMap operation{
+      {"requestedProfile", profile},       {"authorization", "not_requested"},
+      {"providerAccepted", false},         {"readback", "not_attempted"},
+      {"persistence", "provider_managed"}, {"result", "unsupported"}};
+  if (!snapshot.value("providerAvailable").toBool() ||
+      !snapshot.value("profiles").toList().contains(profile) ||
+      powerProfileOwner(endpoint) != endpoint.owner) {
+    snapshot.insert("operation", operation);
+    snapshot.insert("error", tr("The selected power profile is unavailable."));
     return snapshot;
-  });
+  }
+  auto request = QDBusMessage::createMethodCall(endpoint.owner, endpoint.path,
+                                                propertiesInterface,
+                                                QStringLiteral("Set"));
+  request.setInteractiveAuthorizationAllowed(desktopRequest);
+  request << endpoint.service << QStringLiteral("ActiveProfile")
+          << QVariant::fromValue(QDBusVariant(profile));
+  const auto reply = QDBusConnection::systemBus().call(
+      request, QDBus::Block, desktopRequest ? 45000 : 4000);
+  const bool accepted = reply.type() == QDBusMessage::ReplyMessage;
+  const auto error = QDBusError(reply);
+  const bool denied =
+      error.type() == QDBusError::AccessDenied ||
+      error.name() == "org.freedesktop.DBus.Error.AuthFailed" ||
+      error.name() ==
+          "org.freedesktop.DBus.Error.InteractiveAuthorizationRequired";
+  operation.insert("authorization", accepted ? "provider_allowed"
+                                    : denied ? "denied"
+                                             : "unknown");
+  operation.insert("providerAccepted", accepted);
+  snapshot =
+      powerSnapshot(endpoint, readPowerProfiles(endpoint), desktopRequest);
+  const auto observed = snapshot.value("activeProfile").toString();
+  operation.insert("readback", observed.isEmpty()    ? "unavailable"
+                               : observed == profile ? "matched"
+                                                     : "mismatch");
+  if (!accepted) {
+    operation.insert("result", denied ? "denied" : "provider_error");
+    if (!denied && error.type() == QDBusError::NoReply)
+      operation.insert("rollback", "unverified");
+    snapshot.insert("error", reply.errorMessage());
+  } else if (observed != profile) {
+    operation.insert("result", "unconfirmed");
+    operation.insert("rollback", "unverified");
+    snapshot.insert("error",
+                    tr("The new power profile could not be confirmed."));
+  } else {
+    operation.insert("appliedProfile", observed);
+    operation.insert("result", "confirmed");
+    snapshot.insert("message", tr("Power profile applied."));
+  }
+  snapshot.insert("operation", operation);
+  return snapshot;
 }
 
 void DeviceManagement::refreshStorage() {

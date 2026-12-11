@@ -398,6 +398,9 @@ int main(int argc, char *argv[]) {
   updateMemoryHealth();
   updateDiskHealth();
   updateNetworkHealth();
+  QObject::connect(&deviceManagement, &DeviceManagement::powerChanged,
+                   &diagnostics,
+                   [&] { diagnostics.powerProfile(deviceManagement.power()); });
   QObject::connect(&deviceManagement, &DeviceManagement::storageChanged,
                    &diagnostics,
                    [&] { diagnostics.smart(deviceManagement.storage()); });
@@ -680,7 +683,13 @@ int main(int argc, char *argv[]) {
     balancedFanAction->setChecked(fanMode == QStringLiteral("balanced"));
     perfFanAction->setChecked(fanMode == QStringLiteral("performance"));
 
-    const QString powerPreset = powerController.powerPreset();
+    const QString powerPreset = powerController.activePreset();
+    const auto selectable = powerController.selectableSystemPresets();
+    ecoPowerAction->setEnabled(selectable.contains(QStringLiteral("eco")));
+    balancedPowerAction->setEnabled(
+        selectable.contains(QStringLiteral("balanced")));
+    perfPowerAction->setEnabled(
+        selectable.contains(QStringLiteral("performance")));
     ecoPowerAction->setChecked(powerPreset == QStringLiteral("eco"));
     balancedPowerAction->setChecked(powerPreset == QStringLiteral("balanced"));
     perfPowerAction->setChecked(powerPreset == QStringLiteral("performance"));
@@ -691,8 +700,11 @@ int main(int argc, char *argv[]) {
   };
   QObject::connect(&fanController, &FanController::fanModeChanged, &trayMenu,
                    syncTrayProfiles);
-  QObject::connect(&powerController, &PowerController::powerPresetChanged,
+  QObject::connect(&powerController, &PowerController::activePresetChanged,
                    &trayMenu, syncTrayProfiles);
+  QObject::connect(&powerController,
+                   &PowerController::selectableSystemPresetsChanged, &trayMenu,
+                   syncTrayProfiles);
   syncTrayProfiles();
 
   trayMenu.addSeparator();

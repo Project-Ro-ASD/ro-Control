@@ -1,16 +1,20 @@
 #include "powercontroller.h"
 
 #include <QDBusConnection>
-#include <QDBusInterface>
-#include <QDBusReply>
-#include <QDBusVariant>
+#include <QDBusServiceWatcher>
+#include <QFutureWatcher>
+#include <QJsonArray>
 #include <QRegularExpression>
+#include <QScopeGuard>
 #include <QSettings>
+#include <QThreadPool>
+#include <QtConcurrentRun>
 #include <algorithm>
 #include <cmath>
 #include <memory>
 #include <unistd.h>
 
+#include "monitor/devicemanagement.h"
 #include "nvidia/detector.h"
 #include "system/capabilityprobe.h"
 #include "system/commandrunner.h"
@@ -58,27 +62,20 @@ bool parseDoubleValue(const QString &field, double *value) {
   return false;
 }
 
-QString canonicalSystemProfile(const QString &profile) {
-  const QString lower = profile.trimmed().toLower();
-  if (lower.contains(QStringLiteral("performance")))
-    return QStringLiteral("performance");
-  if (lower.contains(QStringLiteral("power-saver")) ||
-      lower.contains(QStringLiteral("powersave")))
-    return QStringLiteral("power-saver");
-  if (lower.contains(QStringLiteral("balanced")))
-    return QStringLiteral("balanced");
-  return lower;
-}
-
 QString presetForSystemProfile(const QString &profile) {
-  const QString canonical = canonicalSystemProfile(profile);
-  if (canonical == QStringLiteral("power-saver"))
+  if (profile == QStringLiteral("power-saver"))
     return QStringLiteral("eco");
-  if (canonical == QStringLiteral("balanced") ||
-      canonical == QStringLiteral("performance")) {
-    return canonical;
+  if (profile == QStringLiteral("balanced") ||
+      profile == QStringLiteral("performance")) {
+    return profile;
   }
   return {};
+}
+
+// Keep slow profile service calls out of the telemetry worker pool.
+QThreadPool &profilePool() {
+  static QThreadPool pool;
+  return pool;
 }
 
 } // namespace
@@ -90,6 +87,14 @@ PowerController::PowerController(QObject *parent,
     attachControlClient(client);
     return;
   }
+  auto *profiles = new QDBusServiceWatcher(this);
+  profiles->setConnection(QDBusConnection::systemBus());
+  profiles->setWatchMode(QDBusServiceWatcher::WatchForOwnerChange);
+  profiles->setWatchedServices(
+      {QStringLiteral("org.freedesktop.UPower.PowerProfiles"),
+       QStringLiteral("net.hadess.PowerProfiles")});
+  connect(profiles, &QDBusServiceWatcher::serviceOwnerChanged, this,
+          [this] { invalidateSystemProfile(m_systemSleeping); });
   loadSettings();
   detectCapabilities();
 
@@ -97,7 +102,7 @@ PowerController::PowerController(QObject *parent,
     if (++m_refreshTickCount % 10 == 1) {
       querySystemPowerProfile();
     }
-    queryPowerMetrics();
+    queryPowerMetricsAsync();
   });
   m_timer.setInterval(3000);
   m_timer.start();
@@ -139,12 +144,9 @@ bool PowerController::systemPowerProfileSupported() const {
   return m_systemPowerProfileSupported;
 }
 QString PowerController::activePreset() const {
-  if (m_systemPowerProfileSupported) {
-    const QString systemPreset = presetForSystemProfile(m_systemPowerProfile);
-    if (!systemPreset.isEmpty())
-      return systemPreset;
-  }
-  return m_powerPreset;
+  return m_systemPowerProfileSupported
+             ? presetForSystemProfile(m_systemPowerProfile)
+             : QString();
 }
 QStringList PowerController::availablePresets() const {
   return {QStringLiteral("eco"), QStringLiteral("balanced"),
@@ -194,8 +196,10 @@ void PowerController::attachControlClient(RoControl::ControlClient *client) {
 
   connect(m_controlClient, &RoControl::ControlClient::serviceAvailableChanged,
           this, [this](bool available) {
-            if (!available)
+            if (!available) {
               setVerifiedControlTarget({});
+              updateSystemPowerProfile({});
+            }
             if (m_serviceAvailable != available) {
               m_serviceAvailable = available;
               emit serviceAvailableChanged();
@@ -235,6 +239,15 @@ QJsonObject PowerController::toStateJson() const {
   obj.insert(QStringLiteral("persistenceMode"), m_persistenceModeEnabled);
   obj.insert(QStringLiteral("powerPreset"), m_powerPreset);
   obj.insert(QStringLiteral("activePreset"), activePreset());
+  obj.insert(QStringLiteral("selectableSystemPresets"),
+             QJsonArray::fromStringList(m_selectableSystemPresets));
+  obj.insert(QStringLiteral("systemPowerProvider"), m_systemPowerBackend);
+  obj.insert(QStringLiteral("systemPowerProfileSampledAtUtcMs"),
+             m_profileSampledAtUtcMs);
+  obj.insert(QStringLiteral("systemPowerProfileGeneration"),
+             static_cast<qint64>(m_profileSampleGeneration));
+  obj.insert(QStringLiteral("profileOperation"),
+             QJsonObject::fromVariantMap(m_profileOperation));
   obj.insert(QStringLiteral("systemPowerProfile"), m_systemPowerProfile);
   obj.insert(QStringLiteral("systemPowerProfileSupported"),
              m_systemPowerProfileSupported);
@@ -335,6 +348,13 @@ void PowerController::applyRemoteState(const QJsonObject &state) {
     emit systemPowerProfileChanged();
   }
 
+  QStringList presets;
+  for (const auto &preset : state.value("selectableSystemPresets").toArray())
+    presets.append(preset.toString());
+  if (m_selectableSystemPresets != presets) {
+    m_selectableSystemPresets = presets;
+    emit selectableSystemPresetsChanged();
+  }
   if (oldActive != activePreset()) {
     emit activePresetChanged();
   }
@@ -451,11 +471,7 @@ void PowerController::detectCapabilities() {
   }
 }
 
-void PowerController::queryPowerMetrics() {
-  if (!m_supported) {
-    return;
-  }
-
+static QString readGpuPowerMetrics() {
   CommandRunner runner;
   CommandRunner::RunOptions options;
   options.timeoutMs = 2000;
@@ -468,11 +484,32 @@ void PowerController::queryPowerMetrics() {
        QStringLiteral("--format=csv,noheader,nounits")},
       options);
 
-  if (!result.success() || result.stdout.trimmed().isEmpty()) {
-    return;
-  }
+  return result.success() ? result.stdout.trimmed() : QString{};
+}
 
-  const QStringList parts = result.stdout.trimmed().split(QLatin1Char(','));
+void PowerController::queryPowerMetrics() {
+  if (m_supported)
+    updatePowerMetrics(readGpuPowerMetrics());
+}
+
+void PowerController::queryPowerMetricsAsync() {
+  if (!m_supported || m_gpuPowerQueryPending)
+    return;
+  m_gpuPowerQueryPending = true;
+  const auto revision = m_gpuPowerRevision;
+  auto *watcher = new QFutureWatcher<QString>(this);
+  connect(watcher, &QFutureWatcherBase::finished, this,
+          [this, watcher, revision] {
+            watcher->deleteLater();
+            m_gpuPowerQueryPending = false;
+            if (revision == m_gpuPowerRevision)
+              updatePowerMetrics(watcher->result());
+          });
+  watcher->setFuture(QtConcurrent::run(readGpuPowerMetrics));
+}
+
+void PowerController::updatePowerMetrics(const QString &output) {
+  const QStringList parts = output.split(QLatin1Char(','));
   if (parts.size() >= 5) {
     double draw = 0.0;
     double limit = 0.0;
@@ -553,143 +590,128 @@ void PowerController::refresh() {
     return;
   }
   detectCapabilities();
+}
+
+void PowerController::invalidateSystemProfile(bool sleeping) {
+  m_systemSleeping = sleeping;
+  ++m_profileRevision;
+  updateSystemPowerProfile({});
   querySystemPowerProfile();
-  queryPowerMetrics();
 }
 
 void PowerController::querySystemPowerProfile() {
-  CommandRunner runner;
-  CommandRunner::RunOptions options;
-  options.timeoutMs = 1000;
-  QString profile;
-  QString backend;
-  bool available = false;
+  if (m_systemSleeping || m_profileQueryPending || m_profileMutationPending)
+    return;
+  m_profileQueryPending = true;
+  const auto revision = m_profileRevision;
+  auto *watcher = new QFutureWatcher<QVariantMap>(this);
+  connect(watcher, &QFutureWatcherBase::finished, this,
+          [this, watcher, revision] {
+            const auto result = watcher->result();
+            watcher->deleteLater();
+            m_profileQueryPending = false;
+            if (revision == m_profileRevision)
+              updateSystemPowerProfile(result);
+            else
+              querySystemPowerProfile();
+          });
+  watcher->setFuture(QtConcurrent::run(
+      &profilePool(), DeviceManagement::readSystemPowerProfile));
+}
 
-  // The D-Bus API is the canonical interface used by GNOME/KDE. Some Fedora
-  // installations provide it through tuned-ppd without installing the CLI.
-  QDBusInterface properties(QStringLiteral("net.hadess.PowerProfiles"),
-                            QStringLiteral("/net/hadess/PowerProfiles"),
-                            QStringLiteral("org.freedesktop.DBus.Properties"),
-                            QDBusConnection::systemBus());
-  if (properties.isValid()) {
-    const QDBusReply<QDBusVariant> reply = properties.call(
-        QStringLiteral("Get"), QStringLiteral("net.hadess.PowerProfiles"),
-        QStringLiteral("ActiveProfile"));
-    if (reply.isValid()) {
-      profile = reply.value().variant().toString();
-      backend = QStringLiteral("powerprofiles-dbus");
-      available = !profile.isEmpty();
-    }
-  }
-
-  if (!available &&
-      !CommandRunner::resolveProgramPath(QStringLiteral("powerprofilesctl"))
-           .isEmpty()) {
-    const auto result = runner.run(QStringLiteral("powerprofilesctl"),
-                                   {QStringLiteral("get")}, options);
-    if (result.success() && !result.stdout.trimmed().isEmpty()) {
-      profile = result.stdout.trimmed();
-      backend = QStringLiteral("powerprofilesctl");
-      available = true;
-    }
-  }
-
-  // Fedora systems may use tuned instead of power-profiles-daemon.
-  if (!available &&
-      !CommandRunner::resolveProgramPath(QStringLiteral("tuned-adm"))
-           .isEmpty()) {
-    const auto result = runner.run(QStringLiteral("tuned-adm"),
-                                   {QStringLiteral("active")}, options);
-    if (result.success() &&
-        result.stdout.contains(QStringLiteral("Current active profile:"))) {
-      const QRegularExpressionMatch match =
-          QRegularExpression(QStringLiteral(R"(:\s*(.+)$)"),
-                             QRegularExpression::MultilineOption)
-              .match(result.stdout);
-      if (match.hasMatch()) {
-        profile = match.captured(1).trimmed();
-        backend = QStringLiteral("tuned-adm");
-        available = !profile.isEmpty();
-      }
-    }
-  }
-
+void PowerController::updateSystemPowerProfile(const QVariantMap &snapshot) {
+  const auto profile = snapshot.value("activeProfile").toString();
+  const bool available = !profile.isEmpty();
+  if (available || m_systemPowerProfileSupported)
+    ++m_profileSampleGeneration;
+  m_profileSampledAtUtcMs =
+      available ? snapshot.value("sampledAtUtcMs").toLongLong() : 0;
   const QString oldActivePreset = activePreset();
   if (m_systemPowerProfileSupported != available) {
     m_systemPowerProfileSupported = available;
     emit systemPowerProfileSupportedChanged();
   }
-  if (!available) {
-    if (oldActivePreset != activePreset()) {
-      emit activePresetChanged();
-    }
-    return;
-  }
-
-  m_systemPowerBackend = backend;
-  profile = canonicalSystemProfile(profile);
-  if (!profile.isEmpty() && m_systemPowerProfile != profile) {
+  m_systemPowerBackend = snapshot.value("providerId").toString();
+  if (m_systemPowerProfile != profile) {
     m_systemPowerProfile = profile;
     emit systemPowerProfileChanged();
+  }
+  QStringList presets;
+  for (const auto &profileName : snapshot.value("profiles").toList()) {
+    const auto preset = presetForSystemProfile(profileName.toString());
+    if (!preset.isEmpty())
+      presets.append(preset);
+  }
+  if (m_selectableSystemPresets != presets) {
+    m_selectableSystemPresets = presets;
+    emit selectableSystemPresetsChanged();
   }
   if (oldActivePreset != activePreset()) {
     emit activePresetChanged();
   }
 }
 
-bool PowerController::applySystemPowerProfile(const QString &preset) {
-  if (!m_systemPowerProfileSupported) {
-    return true; // GPU power control may still be available.
-  }
-  const QString target =
-      preset == QStringLiteral("eco")           ? QStringLiteral("power-saver")
-      : preset == QStringLiteral("performance") ? QStringLiteral("performance")
-                                                : QStringLiteral("balanced");
-  bool success = false;
-  QString error;
-  if (m_systemPowerBackend == QStringLiteral("powerprofiles-dbus")) {
-    QDBusInterface properties(QStringLiteral("net.hadess.PowerProfiles"),
-                              QStringLiteral("/net/hadess/PowerProfiles"),
-                              QStringLiteral("org.freedesktop.DBus.Properties"),
-                              QDBusConnection::systemBus());
-    const QDBusMessage reply = properties.call(
-        QStringLiteral("Set"), QStringLiteral("net.hadess.PowerProfiles"),
-        QStringLiteral("ActiveProfile"),
-        QVariant::fromValue(QDBusVariant(target)));
-    success = reply.type() != QDBusMessage::ErrorMessage;
-    error = reply.errorMessage();
-  } else if (m_systemPowerBackend == QStringLiteral("powerprofilesctl")) {
-    CommandRunner runner;
-    CommandRunner::RunOptions options;
-    options.timeoutMs = 2000;
-    const auto result = runner.run(QStringLiteral("powerprofilesctl"),
-                                   {QStringLiteral("set"), target}, options);
-    success = result.success();
-    error = result.stderr.trimmed();
-  } else if (m_systemPowerBackend == QStringLiteral("tuned-adm")) {
-    const QString tunedTarget = target == QStringLiteral("power-saver")
-                                    ? QStringLiteral("powersave")
-                                : target == QStringLiteral("performance")
-                                    ? QStringLiteral("throughput-performance")
-                                    : QStringLiteral("balanced");
-    PolkitHelper polkit;
-    const auto result = polkit.runPrivilegedAction(
-        QStringLiteral("power-set-tuned-profile"), {tunedTarget});
-    success = result.success();
-    error = result.stderr.trimmed();
-  }
-  if (!success) {
-    setStatusMessage(
-        QStringLiteral("Failed to apply system power profile: %1").arg(error));
+static QString providerProfileForPreset(const QString &preset) {
+  return preset == QStringLiteral("eco") ? QStringLiteral("power-saver")
+                                         : preset;
+}
+
+bool PowerController::finishSystemPowerProfile(const QString &preset,
+                                               const QVariantMap &result) {
+  ++m_profileRevision;
+  m_profileOperation = result.value("operation").toMap();
+  updateSystemPowerProfile(result);
+  if (m_profileOperation.value("result").toString() !=
+      QStringLiteral("confirmed")) {
+    setStatusMessage(result.value("error").toString());
     return false;
   }
-  querySystemPowerProfile();
-  if (m_systemPowerProfile != target) {
-    setStatusMessage(
-        QStringLiteral("System power service did not confirm %1.").arg(target));
-    return false;
+  m_powerPreset = preset;
+  emit powerPresetChanged();
+  setStatusMessage(result.value("message").toString());
+  return saveSettings();
+}
+
+void PowerController::applyPowerPresetAsync(
+    const QString &preset, std::function<void(bool)> finished) {
+  if (preset == QStringLiteral("custom") ||
+      qEnvironmentVariableIsSet("RO_CONTROL_MOCK_POWER_CONTROL") ||
+      qEnvironmentVariableIsSet("RO_CONTROL_MOCK_FAN_CAPABILITY")) {
+    setDeferredSettingsPersistence(true);
+    const bool ok = applyPowerPreset(preset);
+    setDeferredSettingsPersistence(false);
+    finished(ok);
+    return;
   }
-  return true;
+  m_profileMutationPending = true;
+  const auto revision = ++m_profileRevision;
+  auto *watcher = new QFutureWatcher<QVariantMap>(this);
+  connect(watcher, &QFutureWatcherBase::finished, this,
+          [this, watcher, preset, revision, finished = std::move(finished)] {
+            watcher->deleteLater();
+            m_profileMutationPending = false;
+            if (revision != m_profileRevision) {
+              m_profileOperation = watcher->result().value("operation").toMap();
+              m_profileOperation.remove("appliedProfile");
+              m_profileOperation.insert("result", "unconfirmed");
+              m_profileOperation.insert("readback", "invalidated");
+              m_profileOperation.insert("rollback", "unverified");
+              setStatusMessage(QStringLiteral(
+                  "Profile operation could not be confirmed after a provider "
+                  "or system lifecycle change."));
+              querySystemPowerProfile();
+              finished(false);
+              return;
+            }
+            const auto restoreDefer =
+                qScopeGuard([this] { setDeferredSettingsPersistence(false); });
+            setDeferredSettingsPersistence(true);
+            const bool ok = finishSystemPowerProfile(preset, watcher->result());
+            finished(ok);
+          });
+  watcher->setFuture(QtConcurrent::run(
+      &profilePool(), DeviceManagement::changeSystemPowerProfile,
+      providerProfileForPreset(preset), false));
 }
 
 bool PowerController::setPowerLimit(double watts) {
@@ -715,6 +737,7 @@ bool PowerController::setPowerLimit(double watts) {
     watts = m_maxPowerLimitW;
   }
 
+  ++m_gpuPowerRevision;
   const QString wattsStr = QString::number(static_cast<int>(watts));
   bool success = false;
   QString errorMessage;
@@ -762,6 +785,7 @@ bool PowerController::setPersistenceMode(bool enabled) {
     applyRemoteResult(res);
     return res.isOk();
   }
+  ++m_gpuPowerRevision;
   const QString flag = enabled ? QStringLiteral("1") : QStringLiteral("0");
   bool success = false;
   QString errorMessage;
@@ -810,16 +834,6 @@ bool PowerController::applyPowerPreset(const QString &preset) {
     return res.isOk();
   }
   const QString lower = preset.trimmed().toLower();
-  double targetWatts = 0.0;
-
-  const double baseDefault = (m_defaultPowerLimitW > 0.0) ? m_defaultPowerLimitW
-                             : (m_powerLimitW > 0.0)      ? m_powerLimitW
-                                                          : 150.0;
-  const double minW =
-      (m_minPowerLimitW > 0.0) ? m_minPowerLimitW : (baseDefault * 0.70);
-  const double maxW =
-      (m_maxPowerLimitW > 0.0) ? m_maxPowerLimitW : (baseDefault * 1.15);
-
   if (lower != QStringLiteral("eco") && lower != QStringLiteral("balanced") &&
       lower != QStringLiteral("performance") &&
       lower != QStringLiteral("custom")) {
@@ -827,56 +841,29 @@ bool PowerController::applyPowerPreset(const QString &preset) {
     return false;
   }
 
+  m_profileOperation = {};
   if (lower == QStringLiteral("custom")) {
     const QString oldActivePreset = activePreset();
     m_powerPreset = lower;
     emit powerPresetChanged();
     if (oldActivePreset != activePreset())
       emit activePresetChanged();
-    saveSettings();
-    return true;
+    return saveSettings();
   }
 
   const bool isMock =
       qEnvironmentVariableIsSet("RO_CONTROL_MOCK_POWER_CONTROL") ||
       qEnvironmentVariableIsSet("RO_CONTROL_MOCK_FAN_CAPABILITY");
 
-  if (!m_systemPowerProfileSupported && !m_controlSupported && !isMock) {
-    setStatusMessage(
-        QStringLiteral("No active system power-profile service is available."));
-    return false;
-  }
+  if (!isMock)
+    return finishSystemPowerProfile(
+        lower, DeviceManagement::changeSystemPowerProfile(
+                   providerProfileForPreset(lower), false));
 
-  // This is the machine-wide policy. It works without NVIDIA hardware when
-  // power-profiles-daemon is installed; GPU power limits are an optional extra.
-  if (!isMock && !applySystemPowerProfile(lower)) {
-    return false;
-  }
-
-  if (lower == QStringLiteral("eco")) {
-    targetWatts = minW;
-  } else if (lower == QStringLiteral("balanced")) {
-    targetWatts = baseDefault;
-  } else if (lower == QStringLiteral("performance")) {
-    targetWatts = maxW;
-  }
-
-  if (isMock || !m_controlSupported || setPowerLimit(targetWatts)) {
-    const QString oldActivePreset = activePreset();
-    m_powerPreset = lower;
-    emit powerPresetChanged();
-    if (oldActivePreset != activePreset())
-      emit activePresetChanged();
-    setStatusMessage(m_systemPowerProfileSupported
-                         ? QStringLiteral("Applied %1 system power profile.")
-                               .arg(m_systemPowerProfile)
-                         : QStringLiteral("Selected %1 preset; system power "
-                                          "profiles are unavailable.")
-                               .arg(lower));
-    saveSettings();
-    return true;
-  }
-  return false;
+  m_powerPreset = lower;
+  emit powerPresetChanged();
+  setStatusMessage(QStringLiteral("Selected fixture power preset."));
+  return saveSettings();
 }
 
 bool PowerController::resetToDefault() {

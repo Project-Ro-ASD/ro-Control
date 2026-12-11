@@ -5909,6 +5909,22 @@ Elija Aceptar para continuar con la instalación de código cerrado o Rechazar p
         <source>Compatibility</source>
         <translation>Compatibilidad</translation>
     </message>
+    <message>
+        <source>Power profile provider</source>
+        <translation>Proveedor de perfiles de energía</translation>
+    </message>
+    <message>
+        <source>Current battery energy</source>
+        <translation>Energía actual de la batería</translation>
+    </message>
+    <message>
+        <source>Design capacity</source>
+        <translation>Capacidad de diseño</translation>
+    </message>
+    <message>
+        <source>A return to the previous profile could not be verified.</source>
+        <translation>No se pudo verificar la vuelta al perfil anterior.</translation>
+    </message>
 </context>
 <context>
     <name>T</name>
@@ -6623,6 +6639,10 @@ Elija Aceptar para continuar con la instalación de código cerrado o Rechazar p
     <message>
         <source>%1%</source>
         <translation>%1 %</translation>
+    </message>
+    <message>
+        <source>Quiet</source>
+        <translation>Silencioso</translation>
     </message>
 </context>
 <context>
@@ -8863,6 +8883,10 @@ No packages will be installed automatically.</source>
     <message>
         <source>Linux driver inventory</source>
         <translation>Inventario de controladores Linux</translation>
+    </message>
+    <message>
+        <source>System power profile</source>
+        <translation>Perfil de energía del sistema</translation>
     </message>
 </context>
 <context>

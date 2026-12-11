@@ -1,5 +1,7 @@
 #pragma once
 
+#include <functional>
+
 #include <QJsonObject>
 #include <QObject>
 #include <QString>
@@ -37,6 +39,8 @@ class PowerController : public QObject {
   Q_PROPERTY(bool systemPowerProfileSupported READ systemPowerProfileSupported
                  NOTIFY systemPowerProfileSupportedChanged)
   Q_PROPERTY(QString activePreset READ activePreset NOTIFY activePresetChanged)
+  Q_PROPERTY(QStringList selectableSystemPresets READ selectableSystemPresets
+                 NOTIFY selectableSystemPresetsChanged)
   Q_PROPERTY(QStringList availablePresets READ availablePresets CONSTANT)
   Q_PROPERTY(
       int coreClockOffsetMHz READ coreClockOffsetMHz NOTIFY clockOffsetsChanged)
@@ -75,6 +79,9 @@ public:
   QString systemPowerProfile() const;
   bool systemPowerProfileSupported() const;
   QString activePreset() const;
+  QStringList selectableSystemPresets() const {
+    return m_selectableSystemPresets;
+  }
   QStringList availablePresets() const;
   int coreClockOffsetMHz() const;
   int memoryClockOffsetMHz() const;
@@ -92,6 +99,9 @@ public:
   bool isValidDeviceTarget(const QString &deviceId) const;
   void attachControlClient(RoControl::ControlClient *client);
   QJsonObject toStateJson() const;
+  void applyPowerPresetAsync(const QString &preset,
+                             std::function<void(bool)> finished);
+  void invalidateSystemProfile(bool sleeping);
   void setDeferredSettingsPersistence(bool defer);
   bool lastPersistenceSucceeded() const { return m_lastPersistenceOk; }
   QMap<QString, QVariantMap> capturePolicySnapshot() const;
@@ -115,6 +125,7 @@ signals:
   void persistenceModeChanged();
   void powerPresetChanged();
   void systemPowerProfileChanged();
+  void selectableSystemPresetsChanged();
   void systemPowerProfileSupportedChanged();
   void activePresetChanged();
   void clockOffsetsChanged();
@@ -130,8 +141,12 @@ signals:
 private:
   void detectCapabilities();
   void queryPowerMetrics();
+  void queryPowerMetricsAsync();
+  void updatePowerMetrics(const QString &output);
   void querySystemPowerProfile();
-  bool applySystemPowerProfile(const QString &preset);
+  void updateSystemPowerProfile(const QVariantMap &snapshot);
+  bool finishSystemPowerProfile(const QString &preset,
+                                const QVariantMap &result);
   void loadSettings();
   bool saveSettings();
   void setStatusMessage(const QString &msg);
@@ -162,9 +177,19 @@ private:
   QString m_systemPowerProfile;
   bool m_systemPowerProfileSupported = false;
   QString m_systemPowerBackend;
+  QStringList m_selectableSystemPresets;
   int m_coreClockOffsetMHz = 0;
   int m_memoryClockOffsetMHz = 0;
   bool m_clockOffsetSupported = false;
   QString m_statusMessage;
   quint64 m_refreshTickCount = 0;
+  quint64 m_profileRevision = 0;
+  quint64 m_profileSampleGeneration = 0;
+  qint64 m_profileSampledAtUtcMs = 0;
+  bool m_gpuPowerQueryPending = false;
+  quint64 m_gpuPowerRevision = 0;
+  bool m_profileQueryPending = false;
+  bool m_systemSleeping = false;
+  bool m_profileMutationPending = false;
+  QVariantMap m_profileOperation;
 };

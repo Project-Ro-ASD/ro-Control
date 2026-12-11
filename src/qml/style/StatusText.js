@@ -45,6 +45,7 @@ function label(code) {
 function profile(code) {
     switch (code) {
     case "power-saver": return qsTr("Power saver");
+    case "quiet": return qsTr("Quiet");
     case "balanced": return qsTr("Balanced");
     case "performance": return qsTr("Performance");
     default: return label("unavailable");

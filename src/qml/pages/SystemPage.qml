@@ -733,7 +733,15 @@ Item {
                     Layout.fillWidth: true
                     theme: page.theme
                     label: qsTr("Power source")
-                    value: page.powerSourceLabel(page.systemInfo?.powerSource)
+                    value: powerPanel.snapshot.externalPowerSources?.some(source => source.online)
+                        ? page.powerSourceLabel("AC Power")
+                        : page.powerSourceLabel(page.systemInfo?.powerSource)
+                }
+                Components.InfoRow {
+                    Layout.fillWidth: true
+                    theme: page.theme
+                    label: qsTr("Power profile provider")
+                    value: powerPanel.snapshot.providerId || qsTr("Unavailable")
                 }
                 Components.InfoRow {
                     Layout.fillWidth: true
@@ -756,7 +764,9 @@ Item {
                             required property string modelData
                             theme: page.theme
                             compact: true
+                            objectName: "profileOption-" + modelData
                             text: Status.profile(modelData)
+                            Accessible.name: text
                             readonly property bool applied: modelData === page.verifiedPowerProfile
                             tone: applied ? "primary" : "neutral"
                             enabled: !!page.deviceManagement && !powerPanel.snapshot.busy && !applied
@@ -773,6 +783,13 @@ Item {
                           (powerPanel.snapshot.degraded
                            ? qsTr("Performance is limited: %1").arg(powerPanel.snapshot.degraded) : "")
                     textFormat: Text.PlainText
+                    wrapMode: Text.Wrap
+                }
+                Label {
+                    Layout.fillWidth: true
+                    objectName: "profileRollbackStatus"
+                    visible: powerPanel.snapshot.operation?.rollback === "unverified"
+                    text: qsTr("A return to the previous profile could not be verified.")
                     wrapMode: Text.Wrap
                 }
                 RowLayout {
@@ -882,6 +899,10 @@ Item {
                                 const data = battery.modelData;
                                 const unavailable = qsTr("Unavailable");
                                 return [
+                                    {label: qsTr("Current battery energy"), value: Number.isFinite(data.energyNowWh)
+                                        ? Status.measurement(data.energyNowWh, "Wh", 1) : unavailable},
+                                    {label: qsTr("Design capacity"), value: Number.isFinite(data.designMicrowattHours)
+                                        ? Status.measurement(data.designMicrowattHours / 1000000, "Wh", 1) : unavailable},
                                     {label: qsTr("Full charge capacity"), value: Number.isFinite(data.energyFullWh)
                                         ? Status.measurement(data.energyFullWh, "Wh", 1) : unavailable},
                                     {label: qsTr("Capacity health"), value: Number.isFinite(data.healthPercent)

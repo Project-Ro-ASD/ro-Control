@@ -39,6 +39,35 @@ class TestDiagnostics : public QObject {
   Q_OBJECT
 
 private slots:
+  void powerProfileEvidenceUsesFreshnessAndAggregateResults() {
+    DiagnosticsCenter center;
+    const qint64 now = QDateTime::currentMSecsSinceEpoch();
+    center.powerProfile({{"providerAvailable", false},
+                         {"sampledAtUtcMs", now},
+                         {"generation", 3}});
+    QCOMPARE(row(center, "power.profile").value("severity").toString(),
+             "unknown");
+
+    center.powerProfile(
+        {{"providerAvailable", false},
+         {"sampledAtUtcMs", now},
+         {"generation", 4},
+         {"operation", QVariantMap{{"result", "unconfirmed"},
+                                   {"requestedProfile", "private-token"}}}});
+    const auto observation = row(center, "power.profile");
+    QCOMPARE(observation.value("severity").toString(), "warning");
+    QCOMPARE(observation.value("generation").toULongLong(), 4);
+    QVERIFY(!QJsonDocument::fromVariant(observation)
+                 .toJson()
+                 .contains("private-token"));
+
+    center.powerProfile({{"providerAvailable", true},
+                         {"sampledAtUtcMs", now - 61000},
+                         {"generation", 5}});
+    QCOMPARE(row(center, "power.profile").value("validity").toString(),
+             "stale");
+  }
+
   void validity_data() {
     QTest::addColumn<QVariantMap>("input");
     QTest::addColumn<QString>("validity");

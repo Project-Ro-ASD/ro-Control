@@ -84,6 +84,7 @@ Item {
         case "gpu.telemetry": return qsTr("Graphics telemetry");
         case "gpu.policy": return qsTr("GPU temperature policy");
         case "gpu.safety": return qsTr("Fan safety override");
+        case "power.profile": return qsTr("System power profile");
         case "storage.inventory": return qsTr("Storage inventory");
         case "storage.filesystem": return qsTr("Filesystem capacity and access");
         case "storage.smart": return qsTr("Drive SMART status");

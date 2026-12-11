@@ -777,7 +777,7 @@ Item {
             Components.SectionPanel {
                 Layout.fillWidth: true
                 visible: page.currentView === "gpu" && (!!page.powerControlTarget
-                    || (page.powerController?.serviceAvailable === true && page.powerController.systemPowerProfileSupported))
+                    || (page.powerController?.serviceAvailable === true && page.powerController.selectableSystemPresets?.length > 0))
                 theme: page.theme
                 title: qsTr("Power & Performance Management")
 
@@ -806,8 +806,7 @@ Item {
                             tone: page.powerController?.activePreset === modelData.preset ? "primary" : "neutral"
                             text: modelData.label
                             enabled: page.powerController?.serviceAvailable === true && !page.powerController.requestInFlight
-                                && (page.powerController.controlSupported ? !!page.powerControlTarget
-                                    : page.powerController.systemPowerProfileSupported)
+                                && page.powerController.selectableSystemPresets?.includes(modelData.preset) === true
                             onClicked: {
                                 if (!page.powerController.applyPowerPreset(modelData.preset))
                                     page.powerController.refresh();

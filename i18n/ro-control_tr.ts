@@ -5909,6 +5909,22 @@ Kapalı kaynak kuruluma devam etmek için Kabul Et&apos;i, iptal etmek için Red
         <source>Compatibility</source>
         <translation>Uyumluluk</translation>
     </message>
+    <message>
+        <source>Power profile provider</source>
+        <translation>Güç profili sağlayıcısı</translation>
+    </message>
+    <message>
+        <source>Current battery energy</source>
+        <translation>Mevcut batarya enerjisi</translation>
+    </message>
+    <message>
+        <source>Design capacity</source>
+        <translation>Tasarım kapasitesi</translation>
+    </message>
+    <message>
+        <source>A return to the previous profile could not be verified.</source>
+        <translation>Önceki profile dönüş doğrulanamadı.</translation>
+    </message>
 </context>
 <context>
     <name>T</name>
@@ -6621,6 +6637,10 @@ Kapalı kaynak kuruluma devam etmek için Kabul Et&apos;i, iptal etmek için Red
     <message>
         <source>%1%</source>
         <translation>%%1</translation>
+    </message>
+    <message>
+        <source>Quiet</source>
+        <translation>Sessiz</translation>
     </message>
 </context>
 <context>
@@ -8861,6 +8881,10 @@ No packages will be installed automatically.</source>
     <message>
         <source>Linux driver inventory</source>
         <translation>Linux sürücü envanteri</translation>
+    </message>
+    <message>
+        <source>System power profile</source>
+        <translation>Sistem güç profili</translation>
     </message>
 </context>
 <context>

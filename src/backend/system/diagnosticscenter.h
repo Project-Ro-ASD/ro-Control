@@ -62,6 +62,7 @@ public:
                bool fanControl, bool powerControl, const QString &target);
   void storage(const QVariantMap &metrics, const QVariantList &mounts,
                int interval);
+  void powerProfile(const QVariantMap &snapshot);
   void smart(const QVariantMap &snapshot);
   void network(const QVariantMap &metrics, const QVariantList &interfaces,
                int interval);

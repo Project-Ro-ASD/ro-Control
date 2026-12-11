@@ -309,13 +309,28 @@ QString RoControlControl1Adaptor::SetPowerPreset(const QString &deviceId,
   const QString target = m_service->m_power
                              ? m_service->m_power->primaryDeviceId()
                              : deviceId.trimmed();
-  return m_service->dispatchControl1Operation(
-      QString::fromLatin1(RoControl::kPolkitActionManagePower),
-      QStringLiteral("power.set_preset"), target, true,
-      [this, deviceId, preset](const RoControl::DBusCaller &caller) {
-        return m_service->handleSetPowerPreset(caller, deviceId, preset);
+  RoControl::ControlResult immediateError;
+  const auto action = QStringLiteral("power.set_preset");
+  const bool dispatched = m_service->dispatchAsyncOperation(
+      QString::fromLatin1(RoControl::kPolkitActionManagePower), action, target,
+      true,
+      [service = m_service, deviceId, preset, target,
+       action](const RoControl::DBusCaller &caller, const QDBusMessage &call) {
+        service->handleSetPowerPreset(caller, call, deviceId, preset, target,
+                                      action);
       },
-      RoControlDBusService::PolicyDomain::Power);
+      [service = m_service, target,
+       preset](const RoControl::DBusCaller &, const QDBusMessage &call,
+               RoControl::ControlResultCode code, const QString &reason) {
+        RoControl::ControlResult result;
+        result.code = code;
+        result.message = reason;
+        result.deviceId = target;
+        result.requestedValue = preset;
+        service->m_bus.send(call.createReply(result.toJsonString()));
+      },
+      &immediateError);
+  return dispatched ? QString{} : immediateError.toJsonString();
 }
 
 QString RoControlControl1Adaptor::SetPersistenceMode(const QString &deviceId,
@@ -685,6 +700,12 @@ RoControlDBusService::RoControlDBusService(
     updateThermalState();
   }
   if (m_power) {
+    connect(m_power, &PowerController::systemPowerProfileSupportedChanged, this,
+            [this] { emitPowerState(); });
+    connect(m_power, &PowerController::selectableSystemPresetsChanged, this,
+            [this] { emitPowerState(); });
+    connect(m_power, &PowerController::systemPowerProfileChanged, this,
+            [this] { emitPowerState(); });
     connect(m_power, &PowerController::powerPresetChanged, this,
             [this]() { emitPowerState(); });
     connect(m_power, &PowerController::powerLimitWChanged, this,
@@ -732,6 +753,8 @@ RoControlDBusService::RoControlDBusService(
 void RoControlDBusService::onSystemPrepareForSleep(bool goingToSleep) {
   m_systemSleeping = goingToSleep;
   ++m_controlTargetRevision;
+  if (m_power)
+    m_power->invalidateSystemProfile(goingToSleep);
   if (goingToSleep || !m_gpu) {
     return;
   }
@@ -1003,7 +1026,12 @@ void RoControlDBusService::persistAndFinishMutation(
            res = std::move(res), sendReply = std::move(sendReply)]() mutable {
             const auto [ok, err] = watcher->result();
             watcher->deleteLater();
+            res.data.insert(QStringLiteral("policyPersistence"),
+                            ok ? QStringLiteral("persisted")
+                               : QStringLiteral("failed"));
             if (!ok) {
+              res.data.insert(QStringLiteral("rollback"),
+                              QStringLiteral("unverified"));
               res.code = RoControl::ControlResultCode::ProviderError;
               res.message =
                   QStringLiteral(
@@ -2061,59 +2089,63 @@ RoControlDBusService::handleSetPowerLimit(const RoControl::DBusCaller &caller,
   return result;
 }
 
-RoControl::ControlResult
-RoControlDBusService::handleSetPowerPreset(const RoControl::DBusCaller &caller,
-                                           const QString &deviceId,
-                                           const QString &preset) {
+void RoControlDBusService::handleSetPowerPreset(
+    const RoControl::DBusCaller &caller, const QDBusMessage &call,
+    const QString &deviceId, const QString &preset, const QString &target,
+    const QString &action) {
   RoControl::ControlResult result;
   const QString normalized = preset.trimmed().toLower();
-  const QString target =
-      m_power ? m_power->primaryDeviceId() : deviceId.trimmed();
   result.deviceId = target;
   result.requestedValue = normalized;
-
+  const auto reject = [&](RoControl::ControlResultCode code,
+                          const QString &message) {
+    result.code = code;
+    result.message = message;
+    recordAudit(caller, action, target, code, message);
+    m_bus.send(call.createReply(result.toJsonString()));
+  };
   if (!m_power) {
-    result.code = RoControl::ControlResultCode::ServiceUnavailable;
-    result.message = QStringLiteral("Power controller is not initialized.");
-    recordAudit(caller, QStringLiteral("power.set_preset"),
-                QStringLiteral("power_uninitialized"), result.code,
-                result.message);
-    return result;
+    reject(RoControl::ControlResultCode::ServiceUnavailable,
+           QStringLiteral("Power controller is not initialized."));
+    return;
   }
   if (!m_power->isValidDeviceTarget(deviceId)) {
-    result.code = RoControl::ControlResultCode::InvalidTarget;
-    result.message =
-        QStringLiteral("Unknown power device target '%1'.").arg(deviceId);
-    recordAudit(caller, QStringLiteral("power.set_preset"),
-                QStringLiteral("invalid_target"), result.code,
-                QStringLiteral("Unknown power device target."));
-    return result;
+    reject(RoControl::ControlResultCode::InvalidTarget,
+           QStringLiteral("Unknown power device target."));
+    return;
   }
   if (!isValidPowerPresetName(normalized)) {
-    result.code = RoControl::ControlResultCode::InvalidArgument;
-    result.message = QStringLiteral("Invalid power preset '%1'.").arg(preset);
-    recordAudit(caller, QStringLiteral("power.set_preset"), target, result.code,
-                QStringLiteral("Invalid power preset."));
-    return result;
+    reject(RoControl::ControlResultCode::InvalidArgument,
+           QStringLiteral("Invalid power preset."));
+    return;
+  }
+  if (m_powerPresetInFlight) {
+    reject(RoControl::ControlResultCode::Busy,
+           QStringLiteral("Another profile operation is in progress."));
+    return;
   }
 
-  if (!m_power->applyPowerPreset(normalized)) {
-    const bool unsupported =
-        !m_power->systemPowerProfileSupported() && !m_power->controlSupported();
-    result.code = unsupported ? RoControl::ControlResultCode::Unsupported
-                              : RoControl::ControlResultCode::ProviderError;
-    result.message = m_power->statusMessage();
-    result.data = m_power->toStateJson();
-    recordAudit(caller, QStringLiteral("power.set_preset"), target, result.code,
-                result.message);
-    return result;
-  }
-
-  result.code = RoControl::ControlResultCode::Ok;
-  result.appliedValue = m_power->powerPreset();
-  result.data = m_power->toStateJson();
-  result.message = m_power->statusMessage();
-  return result;
+  m_powerPresetInFlight = true;
+  m_power->applyPowerPresetAsync(
+      normalized, [this, caller, call, action, target,
+                   result = std::move(result)](bool ok) mutable {
+        result.data = m_power->toStateJson();
+        result.message = m_power->statusMessage();
+        const auto operation = result.data.value("profileOperation").toObject();
+        result.code = ok ? RoControl::ControlResultCode::Ok
+                      : operation.value("result").toString() == "unsupported"
+                          ? RoControl::ControlResultCode::Unsupported
+                          : RoControl::ControlResultCode::ProviderError;
+        result.appliedValue = operation.value("appliedProfile").toString();
+        if (!ok)
+          recordAudit(caller, action, target, result.code, result.message);
+        persistAndFinishMutation(
+            caller, call, action, target, PolicyDomain::Power, result,
+            [this, call](const RoControl::ControlResult &finalResult) {
+              m_powerPresetInFlight = false;
+              m_bus.send(call.createReply(finalResult.toJsonString()));
+            });
+      });
 }
 
 RoControl::ControlResult RoControlDBusService::handleSetPersistenceMode(

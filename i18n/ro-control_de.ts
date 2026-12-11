@@ -5909,6 +5909,22 @@ Wählen Sie Akzeptieren, um mit der Closed-Source-Installation fortzufahren, ode
         <source>Compatibility</source>
         <translation>Kompatibilität</translation>
     </message>
+    <message>
+        <source>Power profile provider</source>
+        <translation>Energieprofilanbieter</translation>
+    </message>
+    <message>
+        <source>Current battery energy</source>
+        <translation>Aktuelle Akkuenergie</translation>
+    </message>
+    <message>
+        <source>Design capacity</source>
+        <translation>Auslegungskapazität</translation>
+    </message>
+    <message>
+        <source>A return to the previous profile could not be verified.</source>
+        <translation>Die Rückkehr zum vorherigen Profil konnte nicht bestätigt werden.</translation>
+    </message>
 </context>
 <context>
     <name>T</name>
@@ -6623,6 +6639,10 @@ Wählen Sie Akzeptieren, um mit der Closed-Source-Installation fortzufahren, ode
     <message>
         <source>%1%</source>
         <translation>%1 %</translation>
+    </message>
+    <message>
+        <source>Quiet</source>
+        <translation>Leise</translation>
     </message>
 </context>
 <context>
@@ -8863,6 +8883,10 @@ No packages will be installed automatically.</source>
     <message>
         <source>Linux driver inventory</source>
         <translation>Linux-Treiberinventar</translation>
+    </message>
+    <message>
+        <source>System power profile</source>
+        <translation>Systemenergieprofil</translation>
     </message>
 </context>
 <context>

@@ -667,6 +667,29 @@ void DiagnosticsCenter::cooling(bool connected, bool statusObserved,
   replace("cooling", {row});
 }
 
+void DiagnosticsCenter::powerProfile(const QVariantMap &snapshot) {
+  if (snapshot.value("busy").toBool())
+    return;
+  const auto operation = snapshot.value("operation").toMap();
+  const auto result = operation.value("result").toString();
+  const bool unconfirmed = result == "unconfirmed";
+  const bool available = snapshot.value("providerAvailable").toBool();
+  auto row =
+      evidence("power.profile", "power_profiles", "power",
+               {{"status", available || unconfirmed ? "ready" : "unavailable"},
+                {"capturedAtUtcMs", snapshot.value("sampledAtUtcMs")},
+                {"generation", snapshot.value("generation")}},
+               60000);
+  if (row.validity == "valid") {
+    row.measurements = {
+        {"providerAvailable", available},
+        {"selectableProfiles", snapshot.value("profiles").toList().size()},
+        {"readbackUnconfirmed", unconfirmed}};
+    row.severity = unconfirmed ? Severity::Warning : Severity::Normal;
+  }
+  replace("power.profile", {row});
+}
+
 void DiagnosticsCenter::storage(const QVariantMap &metrics,
                                 const QVariantList &mounts, int interval) {
   const auto meta = metrics.value("meta").toMap();

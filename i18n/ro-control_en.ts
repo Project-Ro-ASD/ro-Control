@@ -5209,6 +5209,22 @@ Choose Accept to continue with the closed-source installation, or Reject to canc
         <source>Compatibility</source>
         <translation>Compatibility</translation>
     </message>
+    <message>
+        <source>Power profile provider</source>
+        <translation>Power profile provider</translation>
+    </message>
+    <message>
+        <source>Current battery energy</source>
+        <translation>Current battery energy</translation>
+    </message>
+    <message>
+        <source>Design capacity</source>
+        <translation>Design capacity</translation>
+    </message>
+    <message>
+        <source>A return to the previous profile could not be verified.</source>
+        <translation>A return to the previous profile could not be verified.</translation>
+    </message>
 </context>
 <context>
     <name>T</name>
@@ -8302,6 +8318,10 @@ No packages will be installed automatically.</translation>
         <source>%1%</source>
         <translation>%1%</translation>
     </message>
+    <message>
+        <source>Quiet</source>
+        <translation>Quiet</translation>
+    </message>
 </context>
 <context>
     <name>TelemetryChart</name>
@@ -9371,6 +9391,10 @@ No packages will be installed automatically.</translation>
     <message>
         <source>Linux driver inventory</source>
         <translation>Linux driver inventory</translation>
+    </message>
+    <message>
+        <source>System power profile</source>
+        <translation>System power profile</translation>
     </message>
 </context>
 <context>

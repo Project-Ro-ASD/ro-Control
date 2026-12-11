@@ -185,9 +185,10 @@ private:
   RoControl::ControlResult
   handleSetPowerLimit(const RoControl::DBusCaller &caller,
                       const QString &deviceId, double watts);
-  RoControl::ControlResult
-  handleSetPowerPreset(const RoControl::DBusCaller &caller,
-                       const QString &deviceId, const QString &preset);
+  void handleSetPowerPreset(const RoControl::DBusCaller &caller,
+                            const QDBusMessage &call, const QString &deviceId,
+                            const QString &preset, const QString &target,
+                            const QString &action);
   RoControl::ControlResult
   handleSetPersistenceMode(const RoControl::DBusCaller &caller,
                            const QString &deviceId, bool enabled);
@@ -284,6 +285,7 @@ private:
   bool m_systemSleeping = false;
   quint64 m_controlTargetRevision = 0;
   QSet<QString> m_busyDevices;
+  bool m_powerPresetInFlight = false;
   QList<RoControl::AuditRecord> m_auditLog;
 };
 
