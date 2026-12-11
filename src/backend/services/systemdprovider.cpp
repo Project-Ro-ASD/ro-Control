@@ -88,12 +88,6 @@ void SystemdProvider::setupWatchers() {
 void SystemdProvider::setupWatcherForScope(ServiceScope scope) {
   QDBusConnection bus = busForScope(scope);
   const bool connected = bus.isConnected();
-  if (scope == ServiceScope::System) {
-    m_systemConnected = connected;
-  } else {
-    m_userConnected = connected;
-  }
-
   if (!connected) {
     if (!m_reconnectTimer.isActive()) {
       m_reconnectTimer.start();
@@ -103,9 +97,7 @@ void SystemdProvider::setupWatcherForScope(ServiceScope scope) {
 
   auto *watcher =
       new QDBusServiceWatcher(QString::fromLatin1(kSystemdService), bus,
-                              QDBusServiceWatcher::WatchForRegistration |
-                                  QDBusServiceWatcher::WatchForUnregistration,
-                              this);
+                              QDBusServiceWatcher::WatchForOwnerChange, this);
 
   if (scope == ServiceScope::System) {
     m_systemWatcher = watcher;
@@ -113,18 +105,18 @@ void SystemdProvider::setupWatcherForScope(ServiceScope scope) {
     m_userWatcher = watcher;
   }
 
-  connect(watcher, &QDBusServiceWatcher::serviceRegistered, this,
-          [this, scope](const QString &) {
-            bool &flag = (scope == ServiceScope::System) ? m_systemConnected
+  connect(watcher, &QDBusServiceWatcher::serviceOwnerChanged, this,
+          [this, scope](const QString &, const QString &oldOwner,
+                        const QString &newOwner) {
+            if (!oldOwner.isEmpty())
+              markDisconnected(scope);
+            if (!newOwner.isEmpty()) {
+              bool &flag = scope == ServiceScope::System ? m_systemConnected
                                                          : m_userConnected;
-            if (!flag) {
               flag = true;
               emit connectionStateChanged(scope, true);
             }
           });
-
-  connect(watcher, &QDBusServiceWatcher::serviceUnregistered, this,
-          [this, scope](const QString &) { markDisconnected(scope); });
 }
 
 QDBusConnection SystemdProvider::busForScope(ServiceScope scope) const {
@@ -476,6 +468,7 @@ void SystemdProvider::fetchServices(ServiceScope scope, quint64 requestId) {
     bool unitsDone = false;
     bool filesDone = false;
     bool unitsOk = false;
+    bool providerMissing = false;
     bool filesOk = false;
     ProviderErrorKind unitsErrorKind = ProviderErrorKind::None;
     QString unitsErrorMessage;
@@ -499,6 +492,7 @@ void SystemdProvider::fetchServices(ServiceScope scope, quint64 requestId) {
     if (!state->unitsOk) {
       res.ok = false;
       res.errorKind = state->unitsErrorKind;
+      res.providerMissing = state->providerMissing;
       res.errorMessage = state->unitsErrorMessage;
       if (res.errorKind == ProviderErrorKind::Disconnected) {
         guard->markDisconnected(scope);
@@ -521,6 +515,9 @@ void SystemdProvider::fetchServices(ServiceScope scope, quint64 requestId) {
     }
 
     res.ok = true;
+    auto &connected = scope == ServiceScope::System ? guard->m_systemConnected
+                                                    : guard->m_userConnected;
+    connected = true;
     res.errorKind = ProviderErrorKind::None;
     res.services =
         mergeUnitsAndUnitFiles(scope, state->loadedUnits, state->unitFiles);
@@ -533,24 +530,28 @@ void SystemdProvider::fetchServices(ServiceScope scope, quint64 requestId) {
       QString::fromLatin1(kManagerInterface), QStringLiteral("ListUnits"));
   auto *unitsWatcher =
       new QDBusPendingCallWatcher(bus.asyncCall(listUnitsMsg, 10000), this);
-  connect(unitsWatcher, &QDBusPendingCallWatcher::finished, this,
-          [state, unitsWatcher, finalizeIfReady]() {
-            QDBusPendingReply<QVector<SystemdUnitRecord>> reply = *unitsWatcher;
-            unitsWatcher->deleteLater();
-            state->unitsDone = true;
-            if (reply.isError()) {
-              state->unitsOk = false;
-              const QDBusError err = reply.error();
-              state->unitsErrorKind =
-                  classifyDBusError(err.name(), err.message());
-              state->unitsErrorMessage =
-                  err.message().isEmpty() ? err.name() : err.message();
-            } else {
-              state->unitsOk = true;
-              state->loadedUnits = reply.value();
-            }
-            finalizeIfReady();
-          });
+  connect(
+      unitsWatcher, &QDBusPendingCallWatcher::finished, this,
+      [state, unitsWatcher, finalizeIfReady]() {
+        QDBusPendingReply<QVector<SystemdUnitRecord>> reply = *unitsWatcher;
+        unitsWatcher->deleteLater();
+        state->unitsDone = true;
+        if (reply.isError()) {
+          state->unitsOk = false;
+          const QDBusError err = reply.error();
+          state->providerMissing =
+              err.type() == QDBusError::ServiceUnknown ||
+              err.name() ==
+                  QStringLiteral("org.freedesktop.DBus.Error.NameHasNoOwner");
+          state->unitsErrorKind = classifyDBusError(err.name(), err.message());
+          state->unitsErrorMessage =
+              err.message().isEmpty() ? err.name() : err.message();
+        } else {
+          state->unitsOk = true;
+          state->loadedUnits = reply.value();
+        }
+        finalizeIfReady();
+      });
 
   // Async call 2: ListUnitFiles
   QDBusMessage listFilesMsg = QDBusMessage::createMethodCall(

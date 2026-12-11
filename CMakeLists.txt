@@ -312,6 +312,7 @@ qt_add_qml_module(ro-control
         src/qml/components/InfoBadge.qml
         src/qml/components/RefreshToolButton.qml
         src/qml/components/ActionButton.qml
+        src/qml/components/ThemedDialog.qml
         src/qml/components/DetailRow.qml
         src/qml/components/SectionPanel.qml
         src/qml/components/StatusBanner.qml

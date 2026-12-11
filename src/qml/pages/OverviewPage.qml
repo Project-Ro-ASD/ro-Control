@@ -78,6 +78,7 @@ ScrollView {
 
     clip: true
     contentWidth: availableWidth
+    ScrollBar.vertical: Components.ThemedScrollBar { theme: page.theme }
 
     function sampleState(meta, maxAge) {
         if (!meta)
@@ -211,7 +212,7 @@ ScrollView {
     }
 
     Component.onCompleted: {
-        if (serviceState === "idle")
+        if (serviceManager && serviceState === "idle")
             serviceManager.refresh();
     }
 
@@ -252,7 +253,8 @@ ScrollView {
 
     ColumnLayout {
         id: dashboard
-        width: page.availableWidth
+        x: Math.max(0, (page.availableWidth - width) / 2)
+        width: Math.min(page.availableWidth, page.theme.metrics.overviewContentMax * page.uiScale)
         spacing: Math.round(page.theme.tokens.spaceLg * page.uiScale)
 
         Components.PageHeader {
@@ -277,7 +279,8 @@ ScrollView {
             id: metrics
             objectName: "overviewMetricGrid"
             Layout.fillWidth: true
-            columns: width >= page.theme.metrics.overviewWideGrid * page.uiScale ? 4 : width >= 420 * page.uiScale ? 2 : 1
+            columns: width >= page.theme.metrics.overviewWideGrid * page.uiScale ? 4
+                : width >= page.theme.metrics.overviewMetricTwoColumns * page.uiScale ? 2 : 1
             columnSpacing: page.theme.tokens.spaceMd
             rowSpacing: page.theme.tokens.spaceMd
             uniformCellWidths: true
@@ -383,7 +386,7 @@ ScrollView {
                 Layout.fillWidth: true
                 Layout.preferredWidth: overviewSections.columns === 2 ? overviewSections.width * 0.60 : overviewSections.width
                 Layout.minimumWidth: 0
-                Layout.alignment: Qt.AlignTop
+                Layout.fillHeight: true
                 theme: page.theme
                 uiScale: page.uiScale
                 title: qsTr("Resource Activity")
@@ -396,7 +399,10 @@ ScrollView {
                 }
 
                 Components.TelemetryChart {
-                    plotHeight: 100
+                    plotHeight: overviewSections.columns === 2
+                        ? Math.min(page.theme.metrics.overviewResourcePlotMax,
+                                   Math.max(page.theme.metrics.overviewResourcePlotMin, width / (4 * page.uiScale)))
+                        : page.theme.metrics.overviewResourcePlotMin
                     compactWhenEmpty: true
                     accessibleTitle: qsTr("Resource Activity")
                     visible: resourceHistory.checked
@@ -418,7 +424,7 @@ ScrollView {
                 Layout.fillWidth: true
                 Layout.preferredWidth: overviewSections.columns === 2 ? overviewSections.width * 0.40 : overviewSections.width
                 Layout.minimumWidth: 0
-                Layout.alignment: Qt.AlignTop
+                Layout.fillHeight: true
                 theme: page.theme
                 uiScale: page.uiScale
                 title: qsTr("System Health")

@@ -7,6 +7,7 @@ function label(code) {
     case "reconnecting": return qsTr("Reconnecting");
     case "loading":
     case "idle": return qsTr("Waiting for data");
+    case "empty": return qsTr("No services reported");
     case "missing": return qsTr("No sample");
     case "stale": return qsTr("Data is stale");
     case "suspended": return qsTr("Device asleep");

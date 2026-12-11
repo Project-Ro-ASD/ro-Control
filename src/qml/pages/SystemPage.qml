@@ -455,7 +455,9 @@ Item {
         onTriggered: page.actionFeedback = ""
     }
 
-    Dialog {
+    Components.ThemedDialog {
+        theme: page.theme
+        uiScale: page.uiScale
         id: desktopDialog
         title: qsTr("Desktop Controls")
         anchors.centerIn: parent
@@ -603,7 +605,9 @@ Item {
         }
     }
 
-    Dialog {
+    Components.ThemedDialog {
+        theme: page.theme
+        uiScale: page.uiScale
         id: upgradePreviewDialog
         title: qsTr("Update Transaction Preview")
         anchors.centerIn: parent
@@ -637,7 +641,9 @@ Item {
         }
     }
 
-    Dialog {
+    Components.ThemedDialog {
+        theme: page.theme
+        uiScale: page.uiScale
         id: updatesDialog
         title: qsTr("System Updates")
         anchors.centerIn: parent
@@ -1879,7 +1885,9 @@ Item {
         }
     }
 
-    Dialog {
+    Components.ThemedDialog {
+        theme: page.theme
+        uiScale: page.uiScale
         id: diagnosticReportDialog
         modal: true
         anchors.centerIn: parent
@@ -1889,14 +1897,6 @@ Item {
         header: null
         footer: null
 
-        enter: Transition {
-            NumberAnimation { property: "opacity"; from: 0.0; to: 1.0; duration: Style.Motion.fastMs; easing.type: Easing.OutQuad }
-            NumberAnimation { property: "scale"; from: 0.96; to: 1.0; duration: Style.Motion.fastMs; easing.type: Easing.OutQuad }
-        }
-        exit: Transition {
-            NumberAnimation { property: "opacity"; from: 1.0; to: 0.0; duration: Style.Motion.fastMs; easing.type: Easing.InQuad }
-            NumberAnimation { property: "scale"; from: 1.0; to: 0.96; duration: Style.Motion.fastMs; easing.type: Easing.InQuad }
-        }
 
         background: Rectangle {
             radius: Style.RoTokens.radiusLg
@@ -2740,7 +2740,9 @@ Item {
         }
     }
 
-    Dialog {
+    Components.ThemedDialog {
+        theme: page.theme
+        uiScale: page.uiScale
         id: rebootConfirmDialog
         modal: true
         focus: true

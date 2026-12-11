@@ -8168,6 +8168,34 @@ No packages will be installed automatically.</translation>
         <source>Model ID</source>
         <translation>Model ID</translation>
     </message>
+    <message>
+        <source>%1: connecting to systemd…</source>
+        <translation>%1: connecting to systemd…</translation>
+    </message>
+    <message>
+        <source>%1: reconnecting to systemd…</source>
+        <translation>%1: reconnecting to systemd…</translation>
+    </message>
+    <message>
+        <source>%1: could not connect to systemd. Check the D-Bus connection and retry.</source>
+        <translation>%1: could not connect to systemd. Check the D-Bus connection and retry.</translation>
+    </message>
+    <message>
+        <source>%1: no systemd manager was found on this bus.</source>
+        <translation>%1: no systemd manager was found on this bus.</translation>
+    </message>
+    <message>
+        <source>%1: system policy denied permission to list units.</source>
+        <translation>%1: system policy denied permission to list units.</translation>
+    </message>
+    <message>
+        <source>User services</source>
+        <translation>User services</translation>
+    </message>
+    <message>
+        <source>System services</source>
+        <translation>System services</translation>
+    </message>
 </context>
 <context>
     <name>SettingsPage</name>
@@ -8409,6 +8437,10 @@ No packages will be installed automatically.</translation>
     <message>
         <source>Reconnecting</source>
         <translation>Reconnecting</translation>
+    </message>
+    <message>
+        <source>No services reported</source>
+        <translation>No services reported</translation>
     </message>
 </context>
 <context>

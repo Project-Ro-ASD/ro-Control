@@ -9,3 +9,7 @@
 | StatusBanner, EmptyState, ThemedProgressBar | Uyarı, eksik örnek ve gerçek ilerleme. Fan örnek yokluğu için bağlantı ve donanım kanıtı ayrı. | NOT TESTED |
 | TelemetryChart ve TelemetrySparkline | Grafik, birim, erişilebilir örnek açıklaması ve klavye örnek seçimi. Eksik örnek sıfır çizilmez. | NOT TESTED |
 | Dialog, icon-only, toggle ve bildirim | Mevcut bileşenler ve yerel kontroller. Ürün genelinde tam etkileşim matrisi açık. | NOT TESTED |
+
+## ROC-UI-006-R2
+
+R2, ThemedDialog, Services ve OEM eylemleri ile tam saran StatusBanner için kaynak değişiklikleri içerir. Rota bazındaki kontrol kaynağı envanteri bağımsız raporda yer alır. [R2 sonuç raporu](../ROC-UI-006-R2-RESULTS.md)

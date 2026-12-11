@@ -31,3 +31,7 @@ Uygulama sırası Control1 aktivasyonu ve doğrulaması, ortak durum gösterimi,
 | Services başlangıç semantiği | Sistem bus'ı olmadan önceki bağlantısı kanıtlanmamış sağlayıcı "connection was lost" metni gösteriyor. | FAIL |
 | Sağlayıcıya bağlı gerçek uçlar | OEM görünümü, fiziksel sensörler, canlı servis/journal, GPU çizimi ve ekran okuyucu bu ortamda kapalı. | BLOCKED |
 | Kapsamlı eylem denetimi | Ortak gezinme/Retry ve seçili fixture'lar ayrı doğrulandı. Her sayfanın bütün dialog, bildirim ve eylem durumları açık. | NOT TESTED |
+
+## ROC-UI-006-R2
+
+R2 için 4K, Services ve ürün genelindeki açık kabul durumu bağımsız matrise taşındı. [R2 sonuç raporu](../ROC-UI-006-R2-RESULTS.md)

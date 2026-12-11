@@ -27,3 +27,31 @@ Fedora 45 aarch64, Qt 6.11.2, offscreen yazılım çizimi. Kaynak GUI normal kul
 [Tüm ana görünümler, açık](screens/main-light.webp) · [Tüm ana görünümler, koyu](screens/main-dark.webp) · [Alt görünümler, açık](screens/details-light.webp) · [Alt görünümler, koyu](screens/details-dark.webp) · [Uyarlama ve RTL](screens/adaptive.webp)
 
 74 başlangıç ve 80 sonuç PNG karesi alındı. Tam çözünürlükte yerel kareler `build/roc-ui-006/before/` ve `build/roc-ui-006/after/` altında. Canlı ölçüm değerleri, tazelik ve günlük satırları yakalama anına göre değişir.
+
+## ROC-UI-006-R2
+
+Karşılaştırma referansı `b90e350` ilk tur Release GUI ikilisi. Fedora 45, Qt 6.11.2, offscreen software render. 90 başlangıç ve 96 aday tam çözünürlüklü PNG dosyası `build/roc-ui-006-r2/before/` ve `build/roc-ui-006-r2/after-final/` altında. Ölçek belirtilmeyen çözünürlüklerde pencere boyutu ve görüntü boyutu aynı. %125, %150 ve %200 dosyaları 1280 × 800 mantıksal pencerenin sırasıyla 1600 × 1000, 1920 × 1200 ve 2560 × 1600 fiziksel piksellerini içerir.
+
+| Koşul | İncelenen görünüm | Karar |
+| --- | --- | --- |
+| 1024 × 768, 1280 × 800, 1366 × 768 | Overview sütun kırılımı, Services ve navigasyon. Türkçe dar pencere, açık ve koyu tema örnekleri. | PASS |
+| 1920 × 1080, 2560 × 1440, 2560 × 1080 | Overview dört metrik sütunu, okunabilir veri kartları, geniş grafik ve ultrawide örneği. Almanca uzun etiketler 1920 × 1080. | PASS |
+| 3840 × 2160 mantıksal | Overview üst içerik sınırı ve dört dengeli kart. Çalışma alanı, kartların ve ölçüm satırlarının 4K boyunca uzamasını sınırlar. | PASS |
+| %100, %125, %150 ve %200 | Overview ve Services görsel örnekleri. Tam sayfa ve kontrol çapraz matrisi açık. | NOT TESTED |
+| Sentetik RTL | Overview, Cooling, Drivers, Local AI ve Settings. Doğal dil ve ekran okuyucu kabulü açık. | NOT TESTED |
+| Durum, dialog ve OEM | Services fixture durumları, Local AI önizlemesi ve OEM fixture'ları. Her dialog, bildirim ve hover/pressed/disabled görsel kombinasyonu açık. | NOT TESTED |
+| Fiziksel GPU, OEM, Wayland ve doğal yenileme hızı | Yazılım çizimi çalışma alanı. Fiziksel ekran, Orca ve 60 FPS kanıtı eksik. | BLOCKED |
+
+### Önce ve sonra
+
+- [4K](r2-screens/overview-4k.webp), [ultrawide](r2-screens/overview-ultrawide.webp), [2560 × 1440](r2-screens/overview-2560.webp) ve [1920 × 1080 Almanca](r2-screens/overview-de-large.webp)
+- [1366 × 768](r2-screens/overview-1366.webp), [1280 × 800](r2-screens/overview-dark.webp) ve [1024 × 768 Türkçe](r2-screens/overview-tr-small.webp)
+- [%125](r2-screens/overview-scale-1.25.webp), [%150](r2-screens/overview-scale-1.5.webp) ve [%200](r2-screens/overview-scale-2.webp)
+- [Açık tema başlangıç 1](r2-screens/before-light-1.webp), [başlangıç 2](r2-screens/before-light-2.webp), [aday 1](r2-screens/after-light-1.webp) ve [aday 2](r2-screens/after-light-2.webp)
+- [Koyu tema başlangıç 1](r2-screens/before-dark-1.webp), [başlangıç 2](r2-screens/before-dark-2.webp), [aday 1](r2-screens/after-dark-1.webp) ve [aday 2](r2-screens/after-dark-2.webp)
+- [4K başlangıç 1](r2-screens/before-4k-1.webp), [başlangıç 2](r2-screens/before-4k-2.webp), [aday 1](r2-screens/after-4k-1.webp) ve [aday 2](r2-screens/after-4k-2.webp)
+- [Firmware, Diagnostics dialog ve Overview alt bölümü](r2-screens/details-after.webp)
+- [RTL ve durumlar başlangıç](r2-screens/states-before.webp) ve [aday](r2-screens/states-after.webp)
+- [Services](r2-screens/services-fixtures.webp) ve [OEM](r2-screens/oem-fixtures.webp) test verisi
+
+[Güncel kabul matrisi](../ROC-UI-006-R2-RESULTS.md)

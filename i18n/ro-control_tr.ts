@@ -6686,6 +6686,10 @@ Kapalı kaynak kuruluma devam etmek için Kabul Et&apos;i, iptal etmek için Red
         <source>Reconnecting</source>
         <translation>Yeniden bağlanıyor</translation>
     </message>
+    <message>
+        <source>No services reported</source>
+        <translation>Servis bildirilmedi</translation>
+    </message>
 </context>
 <context>
     <name>TelemetryChart</name>
@@ -7915,6 +7919,34 @@ No packages will be installed automatically.</source>
     <message>
         <source>—</source>
         <translation>—</translation>
+    </message>
+    <message>
+        <source>%1: connecting to systemd…</source>
+        <translation>%1: systemd bağlantısı kuruluyor…</translation>
+    </message>
+    <message>
+        <source>%1: reconnecting to systemd…</source>
+        <translation>%1: systemd bağlantısı yeniden kuruluyor…</translation>
+    </message>
+    <message>
+        <source>%1: could not connect to systemd. Check the D-Bus connection and retry.</source>
+        <translation>%1: systemd bağlantısı kurulamadı. D-Bus bağlantısını denetleyin ve tekrar deneyin.</translation>
+    </message>
+    <message>
+        <source>%1: no systemd manager was found on this bus.</source>
+        <translation>%1: bu D-Bus üzerinde systemd yöneticisi bulunamadı.</translation>
+    </message>
+    <message>
+        <source>%1: system policy denied permission to list units.</source>
+        <translation>%1: sistem ilkesi birimlerin listelenmesine izin vermedi.</translation>
+    </message>
+    <message>
+        <source>User services</source>
+        <translation>Kullanıcı servisleri</translation>
+    </message>
+    <message>
+        <source>System services</source>
+        <translation>Sistem servisleri</translation>
     </message>
 </context>
 <context>

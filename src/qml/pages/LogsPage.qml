@@ -71,7 +71,9 @@ Item {
         return page.theme.textSoft;
     }
 
-    Dialog {
+    Components.ThemedDialog {
+        theme: page.theme
+        uiScale: page.uiScale
         id: supportDialog
         title: qsTr("Support Report")
         modal: true

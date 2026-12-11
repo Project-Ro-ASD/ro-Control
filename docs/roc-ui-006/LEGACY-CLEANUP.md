@@ -8,3 +8,7 @@
 | Uygulama sayfaları ve dinamik yükleme | Route ID'leri ve `RetainedPage` bağları korunuyor. Hardware, Power ve Ecosystem tek yükleyici kullanmaya devam ediyor. | PASS |
 | IPC ve yerel depo tanımları | Legacy D-Bus bridge, Control1, mevcut RPM kimliği, tema ve ayar kalıcılığı korunuyor. | PASS |
 | Kapsamlı C++, SVG, JS, çeviri ve polling temizliği | Silme için bütün dinamik ve paket bağımlılıklarının kanıtı açık. | NOT TESTED |
+
+## ROC-UI-006-R2
+
+R2, Services durum çiplerinin ve Open Logs kontrolünün özel stillerini ve StatusBanner içindeki kullanılmayan fallback temayı kaldırdı. Qt QML kaydı ve test yükleyicileri ortak dialog tipini kullanır. Geniş kapsamlı kaynak ve polling silme incelemesi açık. [R2 sonuç raporu](../ROC-UI-006-R2-RESULTS.md)

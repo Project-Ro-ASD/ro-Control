@@ -14,3 +14,7 @@ Tasarım, mevcut Ro-Theme token'larını ve Qt Quick Controls stillerini temel a
 | Elevation | Yüzey ve kenar çizgisi. Yeni blur, shader veya katman efekti eklenmedi. | PASS |
 
 [Bileşen referansı](COMPONENT-REFERENCE.md) · [Hareket](MOTION-DESIGN.md) · [Görsel kabul](VISUAL-ACCEPTANCE.md)
+
+## ROC-UI-006-R2
+
+R2, ortak çalışma alanı ve Overview içerik genişliği sınırlarını ControlMetrics üzerinden uygular. Services ve OEM eylemleri ortak ActionButton kullanır. ThemedDialog mevcut tema rollerine bağlıdır. [R2 sonuç raporu](../ROC-UI-006-R2-RESULTS.md)

@@ -416,7 +416,9 @@ Item {
         }
     }
 
-    Dialog {
+    Components.ThemedDialog {
+        theme: page.theme
+        uiScale: page.uiScale
         id: report
         objectName: "diagnosticsReportDialog"
         title: qsTr("Diagnostic report preview")

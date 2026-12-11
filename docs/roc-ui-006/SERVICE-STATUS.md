@@ -17,3 +17,7 @@ ControlClient GUI'de Control1 nesnesini asenkron introspection ile doğrular. Si
 | Unknown | UI henüz bağlantı kanıtı almamış. | NOT TESTED |
 
 Geçici CMake kurulumu dosya yerleşimi, kontrollü Control1 sahibi ve GUI kopuşu **PASS**. Üretim RPM aktivasyonu ve Polkit zinciri **BLOCKED**. Kaynak hedefinin varlığı üretim ana makinesindeki birim ve paket durumu için kanıt sayılmaz.
+
+## ROC-UI-006-R2
+
+R2, her systemd kapsamı için doğrulanmış envanter geçmişi ekler. Bus bağlantısı, sahiplik ve erişilebilir liste ayrı kanıtlardır. Control1 okuma imzaları bağlantı sırasında doğrulanır. [R2 sonuç raporu](../ROC-UI-006-R2-RESULTS.md)

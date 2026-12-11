@@ -48,6 +48,16 @@ public slots:
   QString GetPowerStatus(const QString &) { return {}; }
 };
 
+class FixtureIncompatibleControl1 : public QObject {
+  Q_OBJECT
+  Q_CLASSINFO("D-Bus Interface", "io.github.ProjectRoASD.rocontrol.Control1")
+
+public slots:
+  QString GetFanCapabilities(const QString &) { return {}; }
+  QString GetFanStatus(const QString &) { return {}; }
+  int GetPowerStatus(const QString &) { return 0; }
+};
+
 class TestArchitecture : public QObject {
   Q_OBJECT
 
@@ -289,7 +299,8 @@ private slots:
       else
         qputenv("RO_CONTROL_DBUS_SERVICE", previous);
     });
-    const auto name = QStringLiteral("io.github.ProjectRoASD.ControlConnectionFixture");
+    const auto name =
+        QStringLiteral("io.github.ProjectRoASD.ControlConnectionFixture");
     const auto path = QString::fromLatin1(RoControl::kDBusObjectPath);
     qputenv("RO_CONTROL_DBUS_SERVICE", name.toUtf8());
     const auto unregister = qScopeGuard([&] {
@@ -303,17 +314,20 @@ private slots:
     QTRY_COMPARE(client.connectionState(), QStringLiteral("unavailable"));
     QVERIFY(!client.isServiceAvailable());
 
-    QObject incompatible;
-    QVERIFY(bus.registerObject(path, &incompatible));
+    FixtureIncompatibleControl1 incompatible;
+    QVERIFY(bus.registerObject(path, &incompatible,
+                               QDBusConnection::ExportAllSlots));
     QVERIFY(bus.registerService(name));
-    QTRY_COMPARE(client.connectionState(), QStringLiteral("protocol_incompatible"));
+    QTRY_COMPARE(client.connectionState(),
+                 QStringLiteral("protocol_incompatible"));
     QVERIFY(!client.isServiceAvailable());
 
     QVERIFY(bus.unregisterService(name));
-    QTRY_COMPARE(client.connectionState(), QStringLiteral("disconnected"));
+    QTRY_COMPARE(client.connectionState(), QStringLiteral("unavailable"));
     bus.unregisterObject(path);
     FixtureControl1 compatible;
-    QVERIFY(bus.registerObject(path, &compatible, QDBusConnection::ExportAllSlots));
+    QVERIFY(
+        bus.registerObject(path, &compatible, QDBusConnection::ExportAllSlots));
     QVERIFY(bus.registerService(name));
     QTRY_COMPARE(client.connectionState(), QStringLiteral("connected"));
     QVERIFY(client.isServiceAvailable());
@@ -323,14 +337,19 @@ private slots:
 
     client.probeConnection();
     QCOMPARE(client.connectionState(), QStringLiteral("reconnecting"));
+    for (int i = 0; i < 5; ++i)
+      client.probeConnection();
+    QCOMPARE(client.connectionState(), QStringLiteral("reconnecting"));
     QVERIFY(bus.registerService(name));
     QTRY_COMPARE(client.connectionState(), QStringLiteral("connected"));
 
     RoControl::ControlClient clientWithExistingOwner(nullptr, false, true);
     clientWithExistingOwner.probeConnection();
-    QCOMPARE(clientWithExistingOwner.connectionState(), QStringLiteral("connecting"));
+    QCOMPARE(clientWithExistingOwner.connectionState(),
+             QStringLiteral("connecting"));
     QVERIFY(!clientWithExistingOwner.isServiceAvailable());
-    QTRY_COMPARE(clientWithExistingOwner.connectionState(), QStringLiteral("connected"));
+    QTRY_COMPARE(clientWithExistingOwner.connectionState(),
+                 QStringLiteral("connected"));
   }
 
   void testControlClientAsyncReadsNonBlockingAndContextSafe() {

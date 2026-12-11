@@ -15,7 +15,12 @@ QtObject {
     readonly property int sidebarWide: 224
     readonly property int sidebarCompact: 64
     readonly property int sidebarBreakpoint: 1120
+    readonly property int workspaceContentMax: 1920
+    readonly property int overviewContentMax: 1440
     readonly property int overviewWideGrid: 960
+    readonly property int overviewMetricTwoColumns: 420
+    readonly property int overviewResourcePlotMin: 100
+    readonly property int overviewResourcePlotMax: 220
     readonly property real chartStroke: 1.5
     readonly property var light: ({
         window: "#F4F6F9", sidebar: "#E9EDF3", surface: "#FFFFFF", raised: "#EEF2F7",

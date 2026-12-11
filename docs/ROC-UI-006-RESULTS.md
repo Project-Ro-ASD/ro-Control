@@ -90,3 +90,7 @@ Doğrulama sonundaki dal `feat/roc-ui-006-consistency-service-cleanup`, taban `d
 ## ROC-PERF-001 önerileri
 
 Aynı etkileşim dizisini fiziksel Plasma Wayland oturumunda yazılım ve hızlandırılmış çizimle ölç. D-Bus aktivasyonu, ilk kullanılabilir kare, page-ready, GUI/render thread süreleri ve termal örnekleme zaman damgalarını ayrı kaydet. Uzun karelerin kaynağını QML Profiler ve sahne grafiği zamanlayıcısıyla ilişkilendir. Yerel telemetri, daemon ve gerçek inference yükünü bağımsız ve birleşik düzenlerde ölç. GPU sağlayıcıları, ekran ölçeği, yenileme hızı ve örneklem sayısını her kayda ekle.
+
+## ROC-UI-006-R2
+
+İkinci turdaki düzeltmeler, yeni ölçümler ve açık ürün kabulü bağımsız raporda yer alır. [ROC-UI-006-R2 sonuçları](ROC-UI-006-R2-RESULTS.md)

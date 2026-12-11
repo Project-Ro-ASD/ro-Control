@@ -5,8 +5,6 @@ import QtQuick.Layouts
 
 Rectangle {
     id: banner
-    Style.Theme { id: fallbackTheme; darkMode: false }
-
     required property var theme
     property string tone: "info"
     property string text: ""
@@ -27,7 +25,7 @@ Rectangle {
     border.color: borderTone
     visible: text.length > 0
 
-    implicitHeight: bannerLayout.implicitHeight + 16
+    implicitHeight: bannerLayout.implicitHeight + 2 * Style.RoTokens.spaceSm
 
     RowLayout {
         id: bannerLayout
@@ -47,10 +45,10 @@ Rectangle {
         Label {
             Layout.fillWidth: true
             text: banner.text
+            textFormat: Text.PlainText
             wrapMode: Text.Wrap
             color: banner.textTone
-            font.pixelSize: 12
-            maximumLineCount: 2
+            font.pixelSize: banner.theme.metrics.caption
         }
     }
 }

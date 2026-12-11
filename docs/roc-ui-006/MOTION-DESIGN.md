@@ -14,3 +14,7 @@
 İşlem sonucu, yetki durumu, geçerli telemetri ve kritik uyarı animasyon bitişine bağlı değildir.
 
 Reduced Motion koşusunun 36 rota ve 179 ardışık swap gözlemi [performans raporunda](PERFORMANCE.md#rota-ve-çizim). Sidebar ve sayfa geçişi için otomatik durum geçişi, fiziksel animasyon kabulünden ayrıdır.
+
+## ROC-UI-006-R2
+
+R2 ThemedDialog, açılış ve kapanışı Motion hızlı süresi ve ortak easing ile uygular. Reduced Motion fixture’ı Escape, rota değişimi, yeniden açılma ve onay davranışını denetler. Inline kritik uyarı metni anlık görünür. [R2 sonuç raporu](../ROC-UI-006-R2-RESULTS.md)

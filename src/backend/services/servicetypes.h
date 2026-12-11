@@ -90,6 +90,7 @@ struct ServiceListResult {
   ProviderErrorKind errorKind = ProviderErrorKind::None;
   QString errorMessage;
   QVector<ServiceSummary> services;
+  bool providerMissing = false;
 };
 
 struct ServiceDetailResult {

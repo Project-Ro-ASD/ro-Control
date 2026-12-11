@@ -6688,6 +6688,10 @@ Wählen Sie Akzeptieren, um mit der Closed-Source-Installation fortzufahren, ode
         <source>Reconnecting</source>
         <translation>Verbindung wird wiederhergestellt</translation>
     </message>
+    <message>
+        <source>No services reported</source>
+        <translation>Keine Dienste gemeldet</translation>
+    </message>
 </context>
 <context>
     <name>TelemetryChart</name>
@@ -7917,6 +7921,34 @@ No packages will be installed automatically.</source>
     <message>
         <source>System</source>
         <translation>System</translation>
+    </message>
+    <message>
+        <source>%1: connecting to systemd…</source>
+        <translation>%1: Verbindung zu systemd wird aufgebaut…</translation>
+    </message>
+    <message>
+        <source>%1: reconnecting to systemd…</source>
+        <translation>%1: Verbindung zu systemd wird wiederhergestellt…</translation>
+    </message>
+    <message>
+        <source>%1: could not connect to systemd. Check the D-Bus connection and retry.</source>
+        <translation>%1: Verbindung zu systemd fehlgeschlagen. Prüfen Sie die D-Bus-Verbindung und versuchen Sie es erneut.</translation>
+    </message>
+    <message>
+        <source>%1: no systemd manager was found on this bus.</source>
+        <translation>%1: Auf diesem Bus wurde kein systemd-Manager gefunden.</translation>
+    </message>
+    <message>
+        <source>%1: system policy denied permission to list units.</source>
+        <translation>%1: Die Systemrichtlinie verweigert das Auflisten der Units.</translation>
+    </message>
+    <message>
+        <source>User services</source>
+        <translation>Benutzerdienste</translation>
+    </message>
+    <message>
+        <source>System services</source>
+        <translation>Systemdienste</translation>
     </message>
 </context>
 <context>

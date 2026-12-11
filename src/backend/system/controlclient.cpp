@@ -28,8 +28,12 @@ ControlClient::ControlClient(QObject *parent, bool forceSystemBus,
               return;
             }
             m_probePending = false;
-            setConnectionState(owner.isEmpty() ? QStringLiteral("disconnected")
-                                               : QStringLiteral("connecting"));
+            setConnectionState(
+                owner.isEmpty()
+                    ? (m_wasConnected ? QStringLiteral("disconnected")
+                                      : QStringLiteral("unavailable"))
+                    : (m_wasConnected ? QStringLiteral("reconnecting")
+                                      : QStringLiteral("connecting")));
             if (!owner.isEmpty())
               probeConnection();
           });
@@ -118,9 +122,26 @@ void ControlClient::probeConnection() {
                                    QLatin1String(kDBusControlInterface);
               if (xml.isEndElement() && xml.name() == u"interface")
                 controlInterface = false;
-              if (controlInterface && xml.isStartElement() &&
-                  xml.name() == u"method")
-                reads.insert(xml.attributes().value(u"name").toString());
+              if (!controlInterface || !xml.isStartElement() ||
+                  xml.name() != u"method")
+                continue;
+
+              const QString method = xml.attributes().value(u"name").toString();
+              QString inputSignature;
+              QString outputSignature;
+              while (xml.readNextStartElement()) {
+                if (xml.name() == u"arg") {
+                  const auto attributes = xml.attributes();
+                  auto &signature = attributes.value(u"direction") == u"out"
+                                        ? outputSignature
+                                        : inputSignature;
+                  signature += attributes.value(u"type");
+                }
+                xml.skipCurrentElement();
+              }
+              if (inputSignature == QStringLiteral("s") &&
+                  outputSignature == QStringLiteral("s"))
+                reads.insert(method);
             }
             const bool compatible =
                 !xml.hasError() &&

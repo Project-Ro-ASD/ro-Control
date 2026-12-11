@@ -283,6 +283,8 @@ ApplicationWindow {
             objectName: "applicationPages"
             Layout.fillWidth: true
             Layout.fillHeight: true
+            Layout.maximumWidth: Math.round(colors.metrics.workspaceContentMax * root.uiScale)
+            Layout.alignment: Qt.AlignHCenter
             Layout.margins: Math.round(Style.RoTokens.spaceXl * root.uiScale)
             readonly property string pageKey: ["hardware", "power", "ecosystem"].includes(root.activePageId)
                 ? "system" : root.activePageId
