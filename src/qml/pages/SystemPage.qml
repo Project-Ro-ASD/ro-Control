@@ -133,7 +133,7 @@ Item {
 
     function ecosystemVerification(component) {
         switch (component.id) {
-        case "ro-repo": return component.installed ? qsTr("Local repository configuration") : qsTr("Unverified");
+        case "ro-repo": return configuredRepositories.length > 0 ? qsTr("Local repository configuration") : qsTr("Unverified");
         case "ro-kernel": return roKernelStatusLabel(ecosystemKernel.roKernelStatus);
         case "ro-store": return ecosystemRoStoreBoundary.contractVerified === true
             ? qsTr("Contract verified") : qsTr("Unverified");
@@ -1379,9 +1379,8 @@ Item {
                         objectName: "ecosystemStoreRepoSummary"
                         Layout.fillWidth: true
                         theme: page.theme
-                        label: qsTr("RO-Repo channels")
-                        value: qsTr("%1 defined · %2 configured · %3 enabled")
-                            .arg(Status.number(page.ecosystemRepositories.length, 0))
+                        label: qsTr("Package channels")
+                        value: qsTr("%1 configured · %2 enabled")
                             .arg(Status.number(page.configuredRepositories.length, 0))
                             .arg(Status.number(page.enabledRepositoryCount, 0))
                     }
@@ -1430,8 +1429,14 @@ Item {
                                     rowSpacing: 2
 
                                     Repeater {
-                                        model: [
-                                            {label: qsTr("Installation"), value: modelData.installed ? qsTr("Installed") : qsTr("Not installed")},
+                                        model: modelData.id === "ro-repo" ? [
+                                            {label: qsTr("Package channels"), value: modelData.availabilityState === "ambiguous"
+                                                ? qsTr("Ambiguous configuration") : Status.label(modelData.availabilityState === "missing" ? "not_found" : modelData.availabilityState)},
+                                            {label: qsTr("Verification"), value: page.ecosystemVerification(modelData)},
+                                            {label: qsTr("Distribution verification"), value: qsTr("Unverified")}
+                                        ] : [
+                                            {label: modelData.id === "ro-control" ? qsTr("RPM installation") : qsTr("Installation"),
+                                                value: modelData.installed ? qsTr("Installed") : qsTr("Not installed")},
                                             {label: modelData.id === "ro-control" ? qsTr("ro-Control system daemon") : qsTr("Connection"),
                                                 value: page.ecosystemConnection(modelData)},
                                             {label: qsTr("Operation"), value: page.ecosystemOperation(modelData)},
@@ -1470,6 +1475,14 @@ Item {
                                     theme: page.theme
                                     label: qsTr("Contract version")
                                     value: modelData.contractVersion || ""
+                                }
+                                Label {
+                                    Layout.fillWidth: true
+                                    visible: componentDetails.checked && modelData.id === "ro-store"
+                                    wrapMode: Text.Wrap
+                                    color: page.softTextColor
+                                    textFormat: Text.PlainText
+                                    text: qsTr("Capabilities: %1").arg(Array.from(modelData.capabilities ?? []).join(", ") || qsTr("None negotiated"))
                                 }
                                 Label {
                                     Layout.fillWidth: true

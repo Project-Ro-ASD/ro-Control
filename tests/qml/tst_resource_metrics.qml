@@ -125,7 +125,7 @@ TestCase {
         const page = createTemporaryObject(system, testCase.parent, {section: "ecosystem"});
         const summary = findChild(page, "ecosystemStoreRepoSummary");
         verify(summary);
-        compare(summary.value, "4 defined · 2 configured · 1 enabled");
+        compare(summary.value, "2 configured · 1 enabled");
     }
 
     function test_ecosystemStatusUsesIndependentEvidence() {
@@ -150,7 +150,7 @@ TestCase {
         compare(page.ecosystemOperation(repo), "Not applicable");
         compare(page.ecosystemConnection(repo), "Local data only");
         compare(page.ecosystemVerification(repo), "Local repository configuration");
-        compare(page.ecosystemVerification({id: "ro-repo", installed: false}), "Unverified");
+        compare(page.ecosystemVerification({id: "ro-repo", installed: false}), "Local repository configuration");
         compare(page.ecosystemConnection({id: "ro-store", installed: false, connectionState: "disconnected"}), "Unavailable");
         compare(page.moduleSigningLabel("unverified"), "Unverified");
         ai.destroy();

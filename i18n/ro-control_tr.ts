@@ -4829,6 +4829,26 @@ Kapalı kaynak kuruluma devam etmek için Kabul Et&apos;i, iptal etmek için Red
 <context>
     <name>SystemPage</name>
     <message>
+        <source>%1 configured · %2 enabled</source>
+        <translation>%1 yapılandırılmış · %2 etkin</translation>
+    </message>
+    <message>
+        <source>RPM installation</source>
+        <translation>RPM kurulumu</translation>
+    </message>
+    <message>
+        <source>Ambiguous configuration</source>
+        <translation>Belirsiz yapılandırma</translation>
+    </message>
+    <message>
+        <source>Distribution verification</source>
+        <translation>Dağıtım doğrulaması</translation>
+    </message>
+    <message>
+        <source>Capabilities: %1</source>
+        <translation>Yetenekler: %1</translation>
+    </message>
+    <message>
         <location filename="../src/qml/pages/SystemPage.qml" line="+73"/>
         <source>Execution environment unknown</source>
         <translation>Çalışma ortamı bilinmiyor</translation>

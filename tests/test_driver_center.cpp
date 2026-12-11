@@ -649,6 +649,14 @@ private slots:
              QStringLiteral("temporarily_unavailable"));
     operation = Result::Failed;
     QCOMPARE(status(client.open(rec, true)), QStringLiteral("failed"));
+    operation = Result::NotFound;
+    const auto wrongRepository = client.open(rec, true);
+    QCOMPARE(status(wrongRepository), QStringLiteral("not_found"));
+    QVERIFY(!wrongRepository.value(QStringLiteral("success")).toBool());
+    QCOMPARE(launches, 0);
+    operation = Result::InvalidArgument;
+    QCOMPARE(status(client.open(rec, true)),
+             QStringLiteral("invalid_argument"));
     request.clear();
     operation = Result::Unsupported;
     QCOMPARE(status(client.open(rec, true)), QStringLiteral("launched"));
@@ -674,7 +682,9 @@ private slots:
     QCOMPARE(client.boundary().status, QStringLiteral("failed"));
     discovery = Result::Unsupported;
     QCOMPARE(client.boundary().status, QStringLiteral("launch_app_only"));
+    QVERIFY(!client.boundary().navigationResponded);
     discovery = Result::Opened;
+    QVERIFY(client.boundary().navigationResponded);
 
     rec.architectureCompatibility = QStringLiteral("unsupported");
     QCOMPARE(status(client.open(rec, true)), QStringLiteral("launched"));

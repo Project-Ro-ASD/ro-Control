@@ -4829,6 +4829,26 @@ Wählen Sie Akzeptieren, um mit der Closed-Source-Installation fortzufahren, ode
 <context>
     <name>SystemPage</name>
     <message>
+        <source>%1 configured · %2 enabled</source>
+        <translation>%1 konfiguriert · %2 aktiviert</translation>
+    </message>
+    <message>
+        <source>RPM installation</source>
+        <translation>RPM-Installation</translation>
+    </message>
+    <message>
+        <source>Ambiguous configuration</source>
+        <translation>Mehrdeutige Konfiguration</translation>
+    </message>
+    <message>
+        <source>Distribution verification</source>
+        <translation>Distributionsprüfung</translation>
+    </message>
+    <message>
+        <source>Capabilities: %1</source>
+        <translation>Funktionen: %1</translation>
+    </message>
+    <message>
         <location filename="../src/qml/pages/SystemPage.qml" line="+73"/>
         <source>Execution environment unknown</source>
         <translation>Ausführungsumgebung unbekannt</translation>

@@ -4829,6 +4829,26 @@ Elija Aceptar para continuar con la instalación de código cerrado o Rechazar p
 <context>
     <name>SystemPage</name>
     <message>
+        <source>%1 configured · %2 enabled</source>
+        <translation>%1 configurados · %2 habilitados</translation>
+    </message>
+    <message>
+        <source>RPM installation</source>
+        <translation>Instalación mediante RPM</translation>
+    </message>
+    <message>
+        <source>Ambiguous configuration</source>
+        <translation>Configuración ambigua</translation>
+    </message>
+    <message>
+        <source>Distribution verification</source>
+        <translation>Verificación de la distribución</translation>
+    </message>
+    <message>
+        <source>Capabilities: %1</source>
+        <translation>Capacidades: %1</translation>
+    </message>
+    <message>
         <location filename="../src/qml/pages/SystemPage.qml" line="+73"/>
         <source>Execution environment unknown</source>
         <translation>Entorno de ejecución desconocido</translation>

@@ -219,15 +219,20 @@ private slots:
       byId.insert(c.id, c);
 
     QCOMPARE(byId.value(QStringLiteral("ro-control")).availabilityState,
-             QStringLiteral("fully_integrated"));
+             QStringLiteral("running"));
+    QVERIFY(!byId.value(QStringLiteral("ro-control")).installed);
     QCOMPARE(byId.value(QStringLiteral("ro-store")).availabilityState,
-             QStringLiteral("reachable"));
+             QStringLiteral("installed"));
+    QVERIFY(!byId.value(QStringLiteral("ro-store")).reachable);
     QCOMPARE(byId.value(QStringLiteral("ro-store")).connectionState,
              QStringLiteral("fallback_only"));
     QCOMPARE(byId.value(QStringLiteral("ro-store")).version,
              QStringLiteral("1.2.2-1.fc44"));
-    QCOMPARE(byId.value(QStringLiteral("ro-repo")).availabilityState,
-             QStringLiteral("reachable"));
+    const auto distribution = byId.value(QStringLiteral("ro-repo"));
+    QCOMPARE(distribution.availabilityState, QStringLiteral("enabled"));
+    QVERIFY(!distribution.installed);
+    QVERIFY(!distribution.running);
+    QVERIFY(!distribution.reachable);
     QCOMPARE(byId.value(QStringLiteral("ro-kernel")).availabilityState,
              QStringLiteral("running"));
     QCOMPARE(byId.value(QStringLiteral("sentinel")).availabilityState,

@@ -4128,6 +4128,26 @@ Choose Accept to continue with the closed-source installation, or Reject to canc
 <context>
     <name>SystemPage</name>
     <message>
+        <source>%1 configured · %2 enabled</source>
+        <translation>%1 configured · %2 enabled</translation>
+    </message>
+    <message>
+        <source>RPM installation</source>
+        <translation>RPM installation</translation>
+    </message>
+    <message>
+        <source>Ambiguous configuration</source>
+        <translation>Ambiguous configuration</translation>
+    </message>
+    <message>
+        <source>Distribution verification</source>
+        <translation>Distribution verification</translation>
+    </message>
+    <message>
+        <source>Capabilities: %1</source>
+        <translation>Capabilities: %1</translation>
+    </message>
+    <message>
         <location filename="../src/qml/pages/SystemPage.qml" line="254" />
         <source>Execution environment unknown</source>
         <translation>Execution environment unknown</translation>

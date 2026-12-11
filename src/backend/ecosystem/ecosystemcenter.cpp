@@ -21,7 +21,8 @@ constexpr auto kRoKernelStableRepoUrl =
 constexpr auto kRoControlRepoUrl =
     "https://github.com/Project-Ro-ASD/ro-Control";
 constexpr auto kRoStoreRepoUrl = "https://github.com/Project-Ro-ASD/Ro-Store";
-constexpr auto kRoRepoUrl = "https://github.com/Project-Ro-ASD/Ro-Repo";
+constexpr auto kRoRepoUrl =
+    "https://github.com/Project-Ro-ASD/Ro-Infrastructure";
 constexpr auto kSentinelRepoUrl =
     "https://github.com/sentinel-projects/sentinel";
 
@@ -201,24 +202,32 @@ QString EcosystemCenter::lastVerifiedDisplay() const {
 
 SentinelDetectionResult EcosystemCenter::detectLocalSentinel() {
   SentinelDetectionResult res;
-  const QString binPath =
-      QStandardPaths::findExecutable(QStringLiteral("sentinel"));
-  const QString desktopPath = QStandardPaths::locate(
-      QStandardPaths::ApplicationsLocation, QStringLiteral("sentinel.desktop"));
-  const QString desktopAltPath = QStandardPaths::locate(
-      QStandardPaths::ApplicationsLocation,
-      QStringLiteral("org.sentinelprojects.Sentinel.desktop"));
-
+  const QString desktopPackage = QStringLiteral("sentinel-desktop");
+  const QString legacyPackage = QStringLiteral("sentinel");
   const auto rpmSnap =
-      HardwareProbe::queryRpmPackages({QStringLiteral("sentinel")}, false);
-  const bool rpmInstalled =
-      rpmSnap.installedPackages.contains(QStringLiteral("sentinel"));
-
-  res.installed = !binPath.isEmpty() || !desktopPath.isEmpty() ||
-                  !desktopAltPath.isEmpty() || rpmInstalled;
+      HardwareProbe::queryRpmPackages({desktopPackage, legacyPackage}, false);
+  const QString rpmPackage = rpmSnap.installedPackages.contains(desktopPackage)
+                                 ? desktopPackage
+                                 : legacyPackage;
+  const bool rpmInstalled = rpmSnap.installedPackages.contains(rpmPackage);
+  const QString desktopPath =
+      QStandardPaths::locate(QStandardPaths::ApplicationsLocation,
+                             QStringLiteral("dev.sentinel.Sentinel.desktop"));
+  res.installed =
+      rpmInstalled || !desktopPath.isEmpty() ||
+      !QStandardPaths::findExecutable(desktopPackage).isEmpty() ||
+      !QStandardPaths::findExecutable(QStringLiteral("sentinel-daemon"))
+           .isEmpty() ||
+      !QStandardPaths::findExecutable(legacyPackage).isEmpty() ||
+      !QStandardPaths::locate(QStandardPaths::ApplicationsLocation,
+                              QStringLiteral("sentinel.desktop"))
+           .isEmpty() ||
+      !QStandardPaths::locate(
+           QStandardPaths::ApplicationsLocation,
+           QStringLiteral("org.sentinelprojects.Sentinel.desktop"))
+           .isEmpty();
   if (rpmInstalled) {
-    res.version = stripEpochPrefix(
-        rpmSnap.installedVersions.value(QStringLiteral("sentinel")));
+    res.version = stripEpochPrefix(rpmSnap.installedVersions.value(rpmPackage));
     res.verificationSource = QStringLiteral("rpm+local_paths");
   } else if (res.installed) {
     res.verificationSource = QStringLiteral("local_paths");
@@ -228,8 +237,7 @@ SentinelDetectionResult EcosystemCenter::detectLocalSentinel() {
 
   if (res.installed) {
     res.capabilities.append(QStringLiteral("installation_detected"));
-    // Non-blocking check for running user service only when installed and
-    // systemctl is available. Never starts or mutates Sentinel services.
+    // The background inventory observes user units without starting them.
     if (HardwareProbe::isToolAvailable(QStringLiteral("systemctl"))) {
       CommandRunner runner;
       CommandRunner::RunOptions opts;
@@ -237,11 +245,12 @@ SentinelDetectionResult EcosystemCenter::detectLocalSentinel() {
       const auto st =
           runner.run(QStringLiteral("systemctl"),
                      {QStringLiteral("--user"), QStringLiteral("is-active"),
+                      QStringLiteral("--quiet"),
+                      QStringLiteral("sentinel-desktop.service"),
                       QStringLiteral("sentinel.service")},
                      opts);
-      if (st.success() && st.stdout.trimmed() == QStringLiteral("active")) {
+      if (st.success()) {
         res.running = true;
-        res.reachable = true;
         res.capabilities.append(QStringLiteral("user_service_active"));
       }
     }
@@ -309,11 +318,10 @@ EcosystemCenter::evaluateSnapshot(bool forceRefresh,
     EcosystemComponentStatus c;
     c.id = QStringLiteral("ro-control");
     c.name = QStringLiteral("ro-Control");
-    c.installed = true;
+    c.installed =
+        rpmSnap.installedPackages.contains(QStringLiteral("ro-control"));
     c.running = true;
-    c.reachable = true;
-    c.fullyIntegrated = true;
-    c.availabilityState = QStringLiteral("fully_integrated");
+    c.availabilityState = QStringLiteral("running");
     const QString appVer = QCoreApplication::applicationVersion();
     c.version =
         !appVer.isEmpty()
@@ -328,7 +336,7 @@ EcosystemCenter::evaluateSnapshot(bool forceRefresh,
         QStringLiteral("hardware_probe"), QStringLiteral("driver_center"),
         QStringLiteral("oem_center"), QStringLiteral("kernel_compatibility"),
         QStringLiteral("diagnostics_json")};
-    c.connectionState = QStringLiteral("connected");
+    c.connectionState = QStringLiteral("local_only");
     c.lastVerifiedUtcMs = snap.capturedAtUtcMs;
     c.verificationSource = QStringLiteral("local_process");
     c.userSummary = QStringLiteral(
@@ -347,10 +355,7 @@ EcosystemCenter::evaluateSnapshot(bool forceRefresh,
         snap.roStoreBoundary.status != QStringLiteral("not_installed");
     c.installed = storeInstalled;
     c.running = false; // Not assumed running without active D-Bus contract
-    c.reachable = snap.roStoreBoundary.available;
-    c.fullyIntegrated = snap.roStoreBoundary.contractVerified &&
-                        snap.roStoreBoundary.capabilities.contains(
-                            QStringLiteral("open_package"));
+    c.reachable = snap.roStoreBoundary.navigationResponded;
     if (!c.installed) {
       c.availabilityState = QStringLiteral("not_installed");
       c.providerStatus = QStringLiteral("unavailable");
@@ -359,12 +364,12 @@ EcosystemCenter::evaluateSnapshot(bool forceRefresh,
       c.userSummary = QStringLiteral(
           "Ro-Store is not installed. Package recommendations remain "
           "read-only until Ro-Store is available.");
-    } else if (c.fullyIntegrated) {
-      c.availabilityState = QStringLiteral("fully_integrated");
+    } else if (snap.roStoreBoundary.contractVerified) {
+      c.availabilityState = QStringLiteral("reachable");
       c.providerStatus = QStringLiteral("ready");
       c.connectionState = QStringLiteral("connected");
       c.userSummary = QStringLiteral(
-          "Ro-Store is installed and supports direct package handoff.");
+          "Ro-Store responded with a compatible navigation contract.");
     } else if (snap.roStoreBoundary.status ==
                    QStringLiteral("temporarily_unavailable") ||
                snap.roStoreBoundary.status == QStringLiteral("failed") ||
@@ -372,7 +377,8 @@ EcosystemCenter::evaluateSnapshot(bool forceRefresh,
                    QStringLiteral("incompatible_contract")) {
       c.availabilityState = QStringLiteral("degraded");
       c.providerStatus = QStringLiteral("degraded");
-      c.connectionState = QStringLiteral("fallback_only");
+      c.connectionState = c.reachable ? QStringLiteral("connected")
+                                      : QStringLiteral("fallback_only");
       c.userSummary = snap.roStoreBoundary.reason;
     } else {
       c.availabilityState = c.reachable ? QStringLiteral("reachable")
@@ -388,12 +394,12 @@ EcosystemCenter::evaluateSnapshot(bool forceRefresh,
           rpmSnap.installedVersions.value(QStringLiteral("ro-store")));
     }
     c.contractVersion =
-        snap.roStoreBoundary.contractVerified
+        snap.roStoreBoundary.navigationResponded
             ? QStringLiteral("RoStore.Navigation1 v%1")
                   .arg(snap.roStoreBoundary.contractVersion)
             : QStringLiteral("launch_app_only (Navigation1 pending)");
     c.capabilities = snap.roStoreBoundary.capabilities;
-    if (c.reachable && !c.capabilities.contains(QStringLiteral("launch_app")))
+    if (snap.roStoreBoundary.launchAvailable)
       c.capabilities.append(QStringLiteral("launch_app"));
     c.lastVerifiedUtcMs = snap.capturedAtUtcMs;
     c.verificationSource = QStringLiteral("ro_store_client+rpm");
@@ -413,14 +419,17 @@ EcosystemCenter::evaluateSnapshot(bool forceRefresh,
         map.value(QStringLiteral("configurationStatus")).toString();
     const QString enabled = map.value(QStringLiteral("enabled")).toString();
     const QString gpg = map.value(QStringLiteral("packageGpgCheck")).toString();
+    const QString metadata =
+        map.value(QStringLiteral("repositoryGpgCheck")).toString();
     const QString tls = map.value(QStringLiteral("tlsVerification")).toString();
     if (cfgStatus == QStringLiteral("configured")) {
       ++configuredRepos;
       if (enabled == QStringLiteral("enabled")) {
         ++enabledRepos;
         enabledRepoIds.append(map.value(QStringLiteral("id")).toString());
-        if (gpg != QStringLiteral("disabled") &&
-            tls != QStringLiteral("disabled")) {
+        if (gpg == QStringLiteral("enabled") &&
+            metadata == QStringLiteral("enabled") &&
+            tls == QStringLiteral("enabled")) {
           ++secureEnabledRepos;
         }
       }
@@ -431,58 +440,25 @@ EcosystemCenter::evaluateSnapshot(bool forceRefresh,
   {
     EcosystemComponentStatus c;
     c.id = QStringLiteral("ro-repo");
-    c.name = QStringLiteral("RO-Repo");
-    c.installed =
-        configuredRepos > 0 || ambiguousRepos > 0 ||
-        rpmSnap.installedPackages.contains(QStringLiteral("ro-asd-repos"));
-    c.running = false;
-    c.reachable = enabledRepos > 0;
-    c.fullyIntegrated = false; // Catalog API is not yet exposed locally
-    if (!c.installed) {
-      c.availabilityState = QStringLiteral("not_installed");
-      c.providerStatus = QStringLiteral("unavailable");
-      c.connectionState = QStringLiteral("disconnected");
-      c.missingDependencies.append(QStringLiteral("ro-asd-repos"));
-      c.userSummary = QStringLiteral(
-          "No RO-Repo repository definitions were found in /etc/yum.repos.d.");
-    } else if (ambiguousRepos > 0 && enabledRepos == 0) {
-      c.availabilityState = QStringLiteral("degraded");
+    c.name = QStringLiteral("Ro-Infrastructure");
+    c.connectionState = QStringLiteral("not_applicable");
+    if (ambiguousRepos > 0) {
+      c.availabilityState = QStringLiteral("ambiguous");
       c.providerStatus = QStringLiteral("degraded");
-      c.connectionState = QStringLiteral("local_only");
-      c.userSummary = QStringLiteral(
-          "RO-Repo definitions contain duplicate or ambiguous sections.");
     } else if (enabledRepos > 0) {
-      c.availabilityState = QStringLiteral("reachable");
-      c.providerStatus =
-          (secureEnabledRepos == enabledRepos && ambiguousRepos == 0)
-              ? QStringLiteral("ready")
-              : QStringLiteral("degraded");
-      c.connectionState = QStringLiteral("local_only");
-      c.userSummary =
-          QStringLiteral(
-              "RO-Repo configured (%1 enabled channel(s): %2). "
-              "Canonical R2 package origin is packages.ro-asd.org (Fedora 44 "
-              "x86_64/aarch64); live metadata freshness is verified on-demand "
-              "via DNF.")
-              .arg(enabledRepos)
-              .arg(enabledRepoIds.join(QStringLiteral(", ")));
-      c.capabilities.append(QStringLiteral("local_repo_config"));
-      c.capabilities.append(QStringLiteral("r2_origin_packages_ro_asd_org"));
-      c.capabilities.append(
-          QStringLiteral("kernel_experimental_channel_separated"));
-    } else {
-      c.availabilityState = QStringLiteral("installed");
+      c.availabilityState = QStringLiteral("enabled");
+      c.providerStatus = secureEnabledRepos == enabledRepos
+                             ? QStringLiteral("ready")
+                             : QStringLiteral("degraded");
+    } else if (configuredRepos > 0) {
+      c.availabilityState = QStringLiteral("disabled");
       c.providerStatus = QStringLiteral("degraded");
-      c.connectionState = QStringLiteral("local_only");
-      c.userSummary = QStringLiteral("RO-Repo files are present, but no RO-ASD "
-                                     "binary channel is enabled.");
+    } else {
+      c.availabilityState = QStringLiteral("missing");
+      c.providerStatus = QStringLiteral("unavailable");
     }
-    if (rpmSnap.installedVersions.contains(QStringLiteral("ro-asd-repos"))) {
-      c.version = stripEpochPrefix(
-          rpmSnap.installedVersions.value(QStringLiteral("ro-asd-repos")));
-    }
-    c.contractVersion =
-        QStringLiteral("RO-Repo V2 / Ro-Infrastructure release.json v1");
+    if (configuredRepos > 0)
+      c.capabilities.append(QStringLiteral("local_repo_config"));
     c.lastVerifiedUtcMs = snap.capturedAtUtcMs;
     c.verificationSource = QStringLiteral("local_repo_configuration");
     c.helpUrl = QString::fromLatin1(kRoRepoUrl);
@@ -579,7 +555,7 @@ EcosystemCenter::evaluateSnapshot(bool forceRefresh,
     c.name = QStringLiteral("Sentinel");
     c.installed = sentinel.installed;
     c.running = sentinel.running;
-    c.reachable = sentinel.reachable;
+    c.reachable = false; // IPC is observed by AiRuntimeCenter.
     c.fullyIntegrated =
         false; // IPC is negotiated separately by AiRuntimeCenter.
     c.version = sentinel.version.isEmpty() ? QStringLiteral("unknown")
@@ -965,7 +941,7 @@ EcosystemCenter::evaluateSnapshot(bool forceRefresh,
     req.title = QStringLiteral("RO-Repo Software Channels");
     req.helpUrl = QString::fromLatin1(kRoRepoUrl);
     if (configuredRepos == 0 && ambiguousRepos == 0) {
-      req.severity = QStringLiteral("warning");
+      req.severity = QStringLiteral("info");
       req.status = QStringLiteral("missing");
       req.summary = QStringLiteral("No RO-Repo channel definitions found.");
       req.reasons.append(QStringLiteral(
@@ -996,13 +972,15 @@ EcosystemCenter::evaluateSnapshot(bool forceRefresh,
     } else if (secureEnabledRepos < enabledRepos) {
       req.severity = QStringLiteral("warning");
       req.status = QStringLiteral("degraded");
-      req.summary = QStringLiteral(
-          "An enabled RO-Repo channel has GPG or TLS verification disabled.");
+      req.summary =
+          QStringLiteral("An enabled RO-Repo channel lacks explicit package "
+                         "GPG, metadata GPG or TLS verification.");
       req.reasons.append(QStringLiteral(
           "Package signature and TLS verification should remain enabled for "
           "repository security."));
-      req.guidance = QStringLiteral(
-          "Restore gpgcheck=1 and sslverify=1 in the RO-Repo configuration.");
+      req.guidance =
+          QStringLiteral("Check gpgcheck, repo_gpgcheck and sslverify against "
+                         "the published channel configuration.");
     } else {
       req.severity = QStringLiteral("ok");
       req.status = QStringLiteral("satisfied");

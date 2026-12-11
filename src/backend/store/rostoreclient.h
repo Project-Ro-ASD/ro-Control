@@ -40,6 +40,8 @@ struct RoStorePackageRecommendation {
 
 struct RoStoreHandoffBoundary {
   bool available = false;
+  bool launchAvailable = false;
+  bool navigationResponded = false;
   bool contractVerified = false;
   int contractVersion = 0;
   QStringList capabilities;
@@ -53,7 +55,14 @@ struct RoStoreHandoffBoundary {
 
 class RoStoreClient {
 public:
-  enum class Result { Opened, Unsupported, TemporarilyUnavailable, Failed };
+  enum class Result {
+    Opened,
+    Unsupported,
+    TemporarilyUnavailable,
+    InvalidArgument,
+    NotFound,
+    Failed
+  };
   struct Capabilities {
     Result result = Result::Unsupported;
     int version = 0;

@@ -1001,7 +1001,21 @@ void DiagnosticsCenter::ecosystem(const QVariantList &components,
                         0);
     row.severity = Severity::Informational;
     row.verification = "local_integration_evidence";
-    readNumbers(row, data, {"installed", "running", "reachable"});
+    if (id == "ro-repo") {
+      row.verification = "local_repo_configuration";
+      row.measurements.insert(
+          "channelConfiguration",
+          enumValue(data.value("availabilityState"),
+                    {"enabled", "disabled", "missing", "ambiguous"}));
+      row.measurements.insert("distributionVerification", "unverified");
+    } else {
+      readNumbers(row, data, {"installed", "running", "reachable"});
+    }
+    if (id == "ro-store")
+      row.measurements.insert(
+          "navigationConnection",
+          enumValue(data.value("connectionState"),
+                    {"connected", "fallback_only", "disconnected"}));
     row.measurements.insert(
         "providerStatus", enumValue(data.value("providerStatus"),
                                     {"ready", "degraded", "unavailable",

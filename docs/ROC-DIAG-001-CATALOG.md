@@ -38,7 +38,7 @@
 | `service.restart` | Uygulamanın zaten yürüttüğü systemd yeniden başlatma işinin sağlayıcı sonucu. Teşhis merkezi yeni iş başlatmaz. |
 | `kernel.compatibility`, `driver.module` | Driver Center güncel snapshot’ı. Çalışan/sonraki çekirdek, Secure Boot, modül mevcudiyeti ve imza sayaçları. Pasif Secure Boot veya eksik doğrulama tek başına arıza değildir. Sonraki çekirdek için yalnız ön inceleme kanıtı. |
 | `kernel.journal` | JournalProvider yerel sistem journal’ı, mevcut boot, 24 saat ve öncelik 0–4 içinde en fazla 200 kayıt. Öncelik 0–3 sayısı ve çekirdeğin OOM sonlandırma satırı sayılır. Erişim, örneklemin tamamlığı ve tarihsel OOM ayrı değerlendirilir. 5 dk örnek geçerliliği. Çıktı ham mesaj içermez. |
-| `ecosystem.sentinel`, `ecosystem.ro-store`, `ecosystem.ro-kernel`, `ecosystem.ro-repo`, `ecosystem.oem` | EcosystemCenter, AiRuntimeCenter ve OEM snapshot’ları. Kurulum, çalışma, erişilebilirlik ve sağlayıcı durumu ayrı ve bilgi amaçlıdır. RO-Repo kaynak deposunun arşivlenme planı yerel RPM depo kimliklerinden bağımsızdır. Ro-Infrastructure yayın altyapısıdır. Yerel ayar veya IPC, imza/yayın güveni kanıtı vermez. |
+| `ecosystem.sentinel`, `ecosystem.ro-store`, `ecosystem.ro-kernel`, `ecosystem.ro-repo`, `ecosystem.oem` | EcosystemCenter, AiRuntimeCenter ve OEM snapshot’ları. Kurulum, çalışma, erişilebilirlik ve sağlayıcı durumu ayrı ve bilgi amaçlıdır. RO-Repo kaynak deposunun arşivlenme planı yerel RPM depo kimliklerinden bağımsızdır. Ro-Infrastructure yayın altyapısıdır. Ro-Infrastructure gözlemi kanal yapılandırması ve doğrulanmamış dağıtım durumunu, Ro-Store ise gezinme bağlantısını ayrı ölçüm alanlarında taşır. Yerel ayar veya IPC, imza/yayın güveni kanıtı vermez. |
 
 ## İç zamanlama ve denetim
 
