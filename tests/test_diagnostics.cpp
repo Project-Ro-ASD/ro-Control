@@ -322,6 +322,14 @@ private slots:
                                         {"capturedAtUtcMs",
                                          QDateTime::currentMSecsSinceEpoch()},
                                         {"detail", "secret-password"}}}});
+    const auto aiPreview = center.aiAnalysisPreview();
+    const auto aiSnapshot = QJsonDocument::fromJson(aiPreview.toUtf8()).object();
+    QCOMPARE(aiSnapshot.value("schemaVersion").toInt(), 1);
+    QVERIFY(!aiSnapshot.value("checks").toArray().isEmpty());
+    QVERIFY(!aiSnapshot.contains("events"));
+    QVERIFY(!aiPreview.contains("kernelErrorsInSample"));
+    QVERIFY(!aiPreview.contains("private-serial"));
+    QVERIFY(!aiPreview.contains("secret-password"));
     const auto preview = center.reportPreview();
     for (const auto secret :
          {"private", "192.168", "78:fe", "secret-password", "/home/"})

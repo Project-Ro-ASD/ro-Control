@@ -9,6 +9,7 @@
 #include <QLocalSocket>
 #include <QProcess>
 #include <QRegularExpression>
+#include <QSet>
 #include <QScopeGuard>
 #include <QStandardPaths>
 #include <QUuid>
@@ -422,6 +423,8 @@ QJsonObject SentinelConnectionSnapshot::toJson() const {
        toJsonArray(negotiatedCapabilities)},
       {QStringLiteral("activeProviderId"), activeProviderId},
       {QStringLiteral("activeModelId"), activeModelId},
+      {QStringLiteral("inventoryState"), inventoryState},
+      {QStringLiteral("inventoryErrorCode"), inventoryErrorCode},
       {QStringLiteral("models"), modelArr},
       {QStringLiteral("operationStatus"), operationStatus.toJson()},
       {QStringLiteral("permissions"), permissions.toJson()},
@@ -744,12 +747,39 @@ SentinelConnectionSnapshot SentinelClient::probeSnapshot() const {
       }
     }
 
-    // 2. daemon.status (read-only; strips endpoint from public snapshot)
+    const auto invalidateSnapshot = [&snap](const QString &code) {
+      snap.connectionState = QStringLiteral("temporarily_unavailable");
+      snap.reachable = false;
+      snap.daemonRunning = false;
+      snap.errorCode = code;
+      snap.errorMessage = QStringLiteral("Sentinel snapshot could not be completed.");
+      snap.inventoryState = QStringLiteral("unavailable");
+      snap.inventoryErrorCode = code;
+      snap.models.clear();
+      snap.activeProviderId.clear();
+      snap.activeModelId.clear();
+      snap.negotiatedCapabilities.clear();
+      snap.boundary.supportsDaemonStatus = false;
+      snap.boundary.supportsModelCurrent = false;
+      snap.boundary.supportsModelList = false;
+      snap.boundary.supportsModelSelect = false;
+      snap.uptimeMs = 0;
+      snap.activeRuns = 0;
+      snap.sessions = 0;
+    };
+
+    // Only hello and daemon.status carry a generation in IPC 1.1.
     const auto statusRes = session.call(QStringLiteral("daemon.status"), {});
     if (!statusRes.ok && !statusRes.remoteError) {
-      snap.connectionState = QStringLiteral("temporarily_unavailable");
-      snap.errorCode = statusRes.errorCode;
-      snap.errorMessage = statusRes.errorMessage;
+      invalidateSnapshot(statusRes.errorCode);
+      return snap;
+    }
+    const auto helloGeneration =
+        helloRes.payload.value(QStringLiteral("server_generation")).toString();
+    const auto statusGeneration =
+        statusRes.payload.value(QStringLiteral("server_generation")).toString();
+    if (statusRes.ok && helloGeneration != statusGeneration) {
+      invalidateSnapshot(QStringLiteral("generation-changed"));
       return snap;
     }
     if (statusRes.ok) {
@@ -770,6 +800,10 @@ SentinelConnectionSnapshot SentinelClient::probeSnapshot() const {
 
     // 3. model.current (read-only)
     const auto currentRes = session.call(QStringLiteral("model.current"), {});
+    if (!currentRes.ok && !currentRes.remoteError) {
+      invalidateSnapshot(currentRes.errorCode);
+      return snap;
+    }
     if (currentRes.ok) {
       snap.boundary.supportsModelCurrent = true;
       snap.activeProviderId =
@@ -780,21 +814,39 @@ SentinelConnectionSnapshot SentinelClient::probeSnapshot() const {
 
     // 4. model.list (read-only)
     const auto listRes = session.call(QStringLiteral("model.list"), {});
-    if (listRes.ok) {
+    if (!listRes.ok && !listRes.remoteError) {
+      invalidateSnapshot(listRes.errorCode);
+      return snap;
+    }
+    const auto modelsValue = listRes.payload.value(QStringLiteral("models"));
+    if (!listRes.ok) {
+      snap.inventoryErrorCode = listRes.errorCode;
+    } else if (!modelsValue.isArray()) {
+      snap.inventoryState = QStringLiteral("invalid");
+      snap.inventoryErrorCode = QStringLiteral("invalid-model-list");
+    } else {
       snap.boundary.supportsModelList = true;
       snap.boundary.supportsModelSelect = snap.negotiatedCapabilities.contains(
           QStringLiteral("model-selection"));
-      const QJsonArray modelsArr =
-          listRes.payload.value(QStringLiteral("models")).toArray();
+      const auto modelsArr = modelsValue.toArray();
+      snap.inventoryState = modelsArr.isEmpty() ? QStringLiteral("empty")
+                                                : QStringLiteral("available");
+      QSet<QPair<QString, QString>> seen;
       for (const auto &val : modelsArr) {
-        if (!val.isObject())
-          continue;
         const QJsonObject obj = val.toObject();
         SentinelModelInfo m;
         m.providerId = obj.value(QStringLiteral("provider_id")).toString();
         m.modelId = obj.value(QStringLiteral("model_id")).toString();
-        if (m.modelId.isEmpty())
-          continue;
+        const auto identity = qMakePair(m.providerId, m.modelId);
+        if (!isValidIdentifier(m.providerId) || !isValidIdentifier(m.modelId) ||
+            seen.contains(identity)) {
+          snap.inventoryState = QStringLiteral("invalid");
+          snap.inventoryErrorCode = QStringLiteral("invalid-model-identity");
+          snap.models.clear();
+          snap.boundary.supportsModelSelect = false;
+          break;
+        }
+        seen.insert(identity);
         m.displayName = obj.value(QStringLiteral("display_name")).toString();
         if (m.displayName.isEmpty())
           m.displayName = m.modelId;
@@ -824,7 +876,7 @@ SentinelConnectionSnapshot SentinelClient::probeSnapshot() const {
             (!snap.activeModelId.isEmpty() && m.modelId == snap.activeModelId &&
              (snap.activeProviderId.isEmpty() ||
               m.providerId == snap.activeProviderId));
-        m.runtimeBackend = m.providerId;
+        // IPC model.list identifies a provider, not its compute backend.
         snap.models.append(m);
       }
     }
@@ -834,9 +886,11 @@ SentinelConnectionSnapshot SentinelClient::probeSnapshot() const {
         session.call(QStringLiteral("model.helper_state"),
                      QJsonObject{{QStringLiteral("component"),
                                   QStringLiteral("ollamaPuller")}});
+    if (!pullerRes.ok && !pullerRes.remoteError) {
+      invalidateSnapshot(pullerRes.errorCode);
+      return snap;
+    }
     if (pullerRes.ok) {
-      snap.boundary.supportsOllamaPull = true;
-      snap.boundary.supportsOllamaRemove = true;
       const QJsonObject props =
           pullerRes.payload.value(QStringLiteral("properties")).toObject();
       snap.operationStatus.component = QStringLiteral("ollamaPuller");

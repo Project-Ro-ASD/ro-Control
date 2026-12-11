@@ -455,6 +455,7 @@ ApplicationWindow {
                     uiScale: root.uiScale
                     active: root.visiblePageId === "local-ai"
                     aiRuntimeCenter: root.aiRuntimeCenter
+                    diagnostics: root.diagnostics
                 }
             }
 

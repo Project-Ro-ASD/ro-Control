@@ -84,6 +84,7 @@ public:
   Q_INVOKABLE void markSeen(const QString &eventId);
   Q_INVOKABLE void setHidden(const QString &eventId, bool hidden);
   Q_INVOKABLE QString reportPreview();
+  Q_INVOKABLE QString aiAnalysisPreview() const;
   Q_INVOKABLE bool saveReport(const QUrl &destination, const QString &format);
 
 public slots:

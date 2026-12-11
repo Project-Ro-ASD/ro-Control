@@ -36,6 +36,8 @@ struct ModelCompatibilityAssessment {
   QString targetGpuLabel;
   qint64 largestSingleGpuVramMiB = 0; // Never pooled across GPUs
   qint64 availableRamMiB = 0;
+  bool availableRamKnown = false;
+  bool singleGpuVramKnown = false;
   bool vramPooled = false; // Always false
   bool multiGpuLimitationApplies = false;
 

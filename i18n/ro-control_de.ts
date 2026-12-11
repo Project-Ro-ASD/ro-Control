@@ -7293,6 +7293,50 @@ No packages will be installed automatically.</source>
         <source>MiB</source>
         <translation>MiB</translation>
     </message>
+    <message>
+        <source>Sentinel returned an invalid model inventory.</source>
+        <translation>Sentinel hat ein ungültiges Modellinventar geliefert.</translation>
+    </message>
+    <message>
+        <source>Sentinel model inventory is unavailable.</source>
+        <translation>Das Sentinel-Modellinventar ist nicht verfügbar.</translation>
+    </message>
+    <message>
+        <source>Selection unavailable</source>
+        <translation>Modellauswahl unbekannt</translation>
+    </message>
+    <message>
+        <source>Daemon activity unavailable</source>
+        <translation>Dienstaktivität nicht verfügbar</translation>
+    </message>
+    <message>
+        <source>Download status unavailable</source>
+        <translation>Downloadstatus nicht verfügbar</translation>
+    </message>
+    <message>
+        <source>Diagnostic Data Preview</source>
+        <translation>Vorschau der Diagnosedaten</translation>
+    </message>
+    <message>
+        <source>Preview Diagnostic Data</source>
+        <translation>Diagnosedaten ansehen</translation>
+    </message>
+    <message>
+        <source>The preview stays in ro-Control. Diagnostic sharing and AI analysis are unavailable.</source>
+        <translation>Die Vorschau bleibt in ro-Control. Die Diagnosefreigabe und KI-Analyse sind nicht verfügbar.</translation>
+    </message>
+    <message>
+        <source>Active Compute Backend</source>
+        <translation>Aktives Compute-Backend</translation>
+    </message>
+    <message>
+        <source>Unavailable in Sentinel IPC 1.1</source>
+        <translation>In Sentinel IPC 1.1 nicht verfügbar</translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation>Schließen</translation>
+    </message>
 </context>
 <context>
     <name>DisclosureButton</name>

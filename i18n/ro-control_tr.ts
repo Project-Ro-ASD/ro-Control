@@ -7291,6 +7291,50 @@ No packages will be installed automatically.</source>
         <source>MiB</source>
         <translation>MiB</translation>
     </message>
+    <message>
+        <source>Sentinel returned an invalid model inventory.</source>
+        <translation>Sentinel geçersiz bir model envanteri döndürdü.</translation>
+    </message>
+    <message>
+        <source>Sentinel model inventory is unavailable.</source>
+        <translation>Sentinel model envanteri alınamadı.</translation>
+    </message>
+    <message>
+        <source>Selection unavailable</source>
+        <translation>Model seçimi bilgisi alınamadı</translation>
+    </message>
+    <message>
+        <source>Daemon activity unavailable</source>
+        <translation>Servis etkinliği bilgisi alınamadı</translation>
+    </message>
+    <message>
+        <source>Download status unavailable</source>
+        <translation>İndirme durumu alınamadı</translation>
+    </message>
+    <message>
+        <source>Diagnostic Data Preview</source>
+        <translation>Teşhis Verileri Önizlemesi</translation>
+    </message>
+    <message>
+        <source>Preview Diagnostic Data</source>
+        <translation>Teşhis Verilerini Önizle</translation>
+    </message>
+    <message>
+        <source>The preview stays in ro-Control. Diagnostic sharing and AI analysis are unavailable.</source>
+        <translation>Önizleme ro-Control içinde kalır. Teşhis paylaşımı ve yapay zekâ analizi kullanılamıyor.</translation>
+    </message>
+    <message>
+        <source>Active Compute Backend</source>
+        <translation>Etkin Hesaplama Arka Ucu</translation>
+    </message>
+    <message>
+        <source>Unavailable in Sentinel IPC 1.1</source>
+        <translation>Sentinel IPC 1.1 bu bilgiyi sunmuyor</translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation>Kapat</translation>
+    </message>
 </context>
 <context>
     <name>DisclosureButton</name>

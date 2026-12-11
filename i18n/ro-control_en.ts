@@ -6839,6 +6839,50 @@ No packages will be installed automatically.</translation>
         <source>MiB</source>
         <translation>MiB</translation>
     </message>
+    <message>
+        <source>Sentinel returned an invalid model inventory.</source>
+        <translation>Sentinel returned an invalid model inventory.</translation>
+    </message>
+    <message>
+        <source>Sentinel model inventory is unavailable.</source>
+        <translation>Sentinel model inventory is unavailable.</translation>
+    </message>
+    <message>
+        <source>Selection unavailable</source>
+        <translation>Selection unavailable</translation>
+    </message>
+    <message>
+        <source>Daemon activity unavailable</source>
+        <translation>Daemon activity unavailable</translation>
+    </message>
+    <message>
+        <source>Download status unavailable</source>
+        <translation>Download status unavailable</translation>
+    </message>
+    <message>
+        <source>Diagnostic Data Preview</source>
+        <translation>Diagnostic Data Preview</translation>
+    </message>
+    <message>
+        <source>Preview Diagnostic Data</source>
+        <translation>Preview Diagnostic Data</translation>
+    </message>
+    <message>
+        <source>The preview stays in ro-Control. Diagnostic sharing and AI analysis are unavailable.</source>
+        <translation>The preview stays in ro-Control. Diagnostic sharing and AI analysis are unavailable.</translation>
+    </message>
+    <message>
+        <source>Active Compute Backend</source>
+        <translation>Active Compute Backend</translation>
+    </message>
+    <message>
+        <source>Unavailable in Sentinel IPC 1.1</source>
+        <translation>Unavailable in Sentinel IPC 1.1</translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation>Close</translation>
+    </message>
 </context>
 <context>
     <name>DeviceManagement</name>
