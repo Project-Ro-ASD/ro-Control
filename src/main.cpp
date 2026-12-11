@@ -494,7 +494,8 @@ int main(int argc, char *argv[]) {
     diagnostics.connection(controlClient.isServiceAvailable(),
                            controlClient.connectionState());
   };
-  QObject::connect(&controlClient, &RoControl::ControlClient::connectionStateChanged,
+  QObject::connect(&controlClient,
+                   &RoControl::ControlClient::connectionStateChanged,
                    &diagnostics, updateConnection);
   updateConnection();
   updateCooling();

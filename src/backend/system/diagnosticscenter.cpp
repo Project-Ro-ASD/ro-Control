@@ -1069,12 +1069,14 @@ void DiagnosticsCenter::connection(bool connected, const QString &state) {
   row.severity = connected        ? Severity::Normal
                  : m_wasConnected ? Severity::Warning
                                   : Severity::Unknown;
-  row.measurements = {{"connected", connected},
-                      {"connectionState", state.isEmpty() ? (connected ? QStringLiteral("connected")
-                                                                       : QStringLiteral("unavailable"))
-                                                         : state},
-                      {"connectionsLost", m_connectionsLost},
-                      {"reconnections", m_reconnections}};
+  row.measurements = {
+      {"connected", connected},
+      {"connectionState", state.isEmpty()
+                              ? (connected ? QStringLiteral("connected")
+                                           : QStringLiteral("unavailable"))
+                              : state},
+      {"connectionsLost", m_connectionsLost},
+      {"reconnections", m_reconnections}};
   replace("observability.connection", {row});
 }
 
