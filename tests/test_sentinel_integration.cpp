@@ -491,7 +491,8 @@ private slots:
   void testInventoryEvidenceAndGeneration() {
     QTemporaryDir tmp(QStringLiteral("/tmp/roc-i-XXXXXX"));
     QVERIFY(tmp.isValid());
-    const QString path = createPrivateSocketDir(tmp) + QStringLiteral("/d.sock");
+    const QString path =
+        createPrivateSocketDir(tmp) + QStringLiteral("/d.sock");
     std::atomic<int> scenario{0};
     MockSentinelServerThread server(path, [&](const QJsonObject &req) {
       const auto id = req.value("id").toString();
@@ -503,11 +504,13 @@ private slots:
         payload = {{"server_generation", scenario == 4 ? "second" : "first"}};
       else if (name == "model.list") {
         if (scenario == 1)
-          return makeEnvelope("error", id, name, {{"code", "permission-denied"}});
+          return makeEnvelope("error", id, name,
+                              {{"code", "permission-denied"}});
         if (scenario == 2)
           payload = {{"models", "invalid"}};
         else if (scenario == 3)
-          payload = {{"models", QJsonArray{QJsonObject{{"model_id", "model"}}}}};
+          payload = {
+              {"models", QJsonArray{QJsonObject{{"model_id", "model"}}}}};
         else
           payload = {{"models", QJsonArray{}}};
       } else if (name == "model.helper_state" && scenario == 5) {
@@ -741,8 +744,9 @@ private slots:
             0);
 
     hw.executionEnvironment = QStringLiteral("container");
-    QCOMPARE(ModelCompatibilityEvaluator::evaluate(mSmall, hw).compatibilityTier,
-             QStringLiteral("unknown"));
+    QCOMPARE(
+        ModelCompatibilityEvaluator::evaluate(mSmall, hw).compatibilityTier,
+        QStringLiteral("unknown"));
 
     // Case 4: Unknown model size -> unknown
     SentinelModelInfo mUnknown;

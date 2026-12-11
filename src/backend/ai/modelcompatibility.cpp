@@ -81,8 +81,9 @@ ModelCompatibilityEvaluator::evaluate(const SentinelModelInfo &model,
   out.exactCompatibilityGuaranteed = false;
   out.inferenceVerified = false;
   if (hw.executionEnvironment == QStringLiteral("container")) {
-    out.reasons.append(QStringLiteral(
-        "Container-visible resources do not establish the model process allocation."));
+    out.reasons.append(
+        QStringLiteral("Container-visible resources do not establish the model "
+                       "process allocation."));
     return out;
   }
   const qint64 now = QDateTime::currentMSecsSinceEpoch();
@@ -94,7 +95,8 @@ ModelCompatibilityEvaluator::evaluate(const SentinelModelInfo &model,
   out.availableRamMiB = ramKnown ? hw.memory.availableRamMiB : 0;
   // Keep a policy reserve independently of the model working-set estimate.
   constexpr qint64 systemReserveMiB = 1024;
-  const auto ramBudgetMiB = std::max<qint64>(0, out.availableRamMiB - systemReserveMiB);
+  const auto ramBudgetMiB =
+      std::max<qint64>(0, out.availableRamMiB - systemReserveMiB);
   out.multiGpuLimitationApplies = hw.multiGpu;
 
   out.caveats.append(QStringLiteral(
@@ -178,8 +180,7 @@ ModelCompatibilityEvaluator::evaluate(const SentinelModelInfo &model,
       return out;
     }
     if (out.modelFileSizeMiB <= out.largestSingleGpuVramMiB &&
-        cpuRuntimeReady &&
-        ramBudgetMiB >= out.estimatedWorkingMemoryMiB) {
+        cpuRuntimeReady && ramBudgetMiB >= out.estimatedWorkingMemoryMiB) {
       out.compatibilityTier = QStringLiteral("tight_gpu_or_partial_offload");
       out.recommendedExecution = QStringLiteral("partial_offload");
       out.reasons.append(

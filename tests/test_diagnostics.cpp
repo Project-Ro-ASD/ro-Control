@@ -323,7 +323,8 @@ private slots:
                                          QDateTime::currentMSecsSinceEpoch()},
                                         {"detail", "secret-password"}}}});
     const auto aiPreview = center.aiAnalysisPreview();
-    const auto aiSnapshot = QJsonDocument::fromJson(aiPreview.toUtf8()).object();
+    const auto aiSnapshot =
+        QJsonDocument::fromJson(aiPreview.toUtf8()).object();
     QCOMPARE(aiSnapshot.value("schemaVersion").toInt(), 1);
     QVERIFY(!aiSnapshot.value("checks").toArray().isEmpty());
     QVERIFY(!aiSnapshot.contains("events"));

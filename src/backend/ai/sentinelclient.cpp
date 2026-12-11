@@ -9,8 +9,8 @@
 #include <QLocalSocket>
 #include <QProcess>
 #include <QRegularExpression>
-#include <QSet>
 #include <QScopeGuard>
+#include <QSet>
 #include <QStandardPaths>
 #include <QUuid>
 
@@ -752,7 +752,8 @@ SentinelConnectionSnapshot SentinelClient::probeSnapshot() const {
       snap.reachable = false;
       snap.daemonRunning = false;
       snap.errorCode = code;
-      snap.errorMessage = QStringLiteral("Sentinel snapshot could not be completed.");
+      snap.errorMessage =
+          QStringLiteral("Sentinel snapshot could not be completed.");
       snap.inventoryState = QStringLiteral("unavailable");
       snap.inventoryErrorCode = code;
       snap.models.clear();

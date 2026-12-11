@@ -2113,12 +2113,13 @@ AiRuntimeSnapshot AiRuntimeCenter::evaluateUncached(bool forceRefresh,
           "CPU or system memory capability telemetry is incomplete."));
     } else {
       cpuRt.hardwareEligibility = QStringLiteral("supported");
-      cpuRt.detectedComponents.append(QStringLiteral("%1 (%2C/%3T)")
-                                          .arg(snap.cpu.architecture)
-                                          .arg(snap.cpu.physicalCores > 0
-                                                   ? QString::number(snap.cpu.physicalCores)
-                                                   : QStringLiteral("?"))
-                                          .arg(snap.cpu.logicalThreads));
+      cpuRt.detectedComponents.append(
+          QStringLiteral("%1 (%2C/%3T)")
+              .arg(snap.cpu.architecture)
+              .arg(snap.cpu.physicalCores > 0
+                       ? QString::number(snap.cpu.physicalCores)
+                       : QStringLiteral("?"))
+              .arg(snap.cpu.logicalThreads));
       if (!snap.cpu.instructionSets.isEmpty()) {
         cpuRt.detectedComponents.append(QStringLiteral("ISA: %1").arg(
             snap.cpu.instructionSets.join(QStringLiteral(", "))));
