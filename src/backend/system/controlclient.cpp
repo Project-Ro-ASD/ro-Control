@@ -1,10 +1,13 @@
 #include "controlclient.h"
 
 #include <QDBusConnectionInterface>
+#include <QDBusError>
 #include <QDBusMessage>
 #include <QDBusPendingCallWatcher>
 #include <QJsonDocument>
 #include <QMetaObject>
+#include <QSet>
+#include <QXmlStreamReader>
 
 namespace RoControl {
 
@@ -15,13 +18,25 @@ ControlClient::ControlClient(QObject *parent, bool forceSystemBus,
       m_serviceName(resolvedDBusServiceName()), m_watcher(this) {
   m_watcher.setConnection(m_bus);
   m_watcher.addWatchedService(m_serviceName);
-  m_watcher.setWatchMode(QDBusServiceWatcher::WatchForRegistration |
-                         QDBusServiceWatcher::WatchForUnregistration);
-
-  connect(&m_watcher, &QDBusServiceWatcher::serviceRegistered, this,
-          [this](const QString &) { setServiceAvailable(true); });
-  connect(&m_watcher, &QDBusServiceWatcher::serviceUnregistered, this,
-          [this](const QString &) { setServiceAvailable(false); });
+  m_watcher.setWatchMode(QDBusServiceWatcher::WatchForOwnerChange);
+  connect(&m_watcher, &QDBusServiceWatcher::serviceOwnerChanged, this,
+          [this](const QString &, const QString &, const QString &owner) {
+            ++m_ownerGeneration;
+            invalidateReadCache();
+            if (!m_managedConnection) {
+              setServiceAvailable(!owner.isEmpty());
+              return;
+            }
+            m_probePending = false;
+            setConnectionState(
+                owner.isEmpty()
+                    ? (m_wasConnected ? QStringLiteral("disconnected")
+                                      : QStringLiteral("unavailable"))
+                    : (m_wasConnected ? QStringLiteral("reconnecting")
+                                      : QStringLiteral("connecting")));
+            if (!owner.isEmpty())
+              probeConnection();
+          });
 
   if (m_bus.isConnected()) {
     m_bus.connect(m_serviceName, QString::fromLatin1(kDBusObjectPath),
@@ -50,7 +65,100 @@ bool ControlClient::isServiceAvailable() const { return m_serviceAvailable; }
 
 QString ControlClient::serviceName() const { return m_serviceName; }
 
+void ControlClient::setConnectionState(const QString &state) {
+  if (m_connectionState == state)
+    return;
+  m_connectionState = state;
+  m_wasConnected |= state == QStringLiteral("connected");
+  setServiceAvailable(state == QStringLiteral("connected"));
+  emit connectionStateChanged();
+}
+
+void ControlClient::probeConnection() {
+  if (m_probePending)
+    return;
+  const bool initialProbe = !m_managedConnection;
+  m_managedConnection = true;
+  if (!m_bus.isConnected()) {
+    setConnectionState(QStringLiteral("unavailable"));
+    return;
+  }
+
+  if (initialProbe || !m_serviceAvailable)
+    setConnectionState(m_wasConnected ? QStringLiteral("reconnecting")
+                                      : QStringLiteral("connecting"));
+  m_probePending = true;
+  const auto generation = m_ownerGeneration;
+  auto call = QDBusMessage::createMethodCall(
+      m_serviceName, QString::fromLatin1(kDBusObjectPath),
+      QStringLiteral("org.freedesktop.DBus.Introspectable"),
+      QStringLiteral("Introspect"));
+  auto *watcher =
+      new QDBusPendingCallWatcher(m_bus.asyncCall(call, 10000), this);
+  connect(watcher, &QDBusPendingCallWatcher::finished, this,
+          [this, watcher, generation] {
+            const auto reply = watcher->reply();
+            watcher->deleteLater();
+            if (generation != m_ownerGeneration)
+              return;
+            m_probePending = false;
+            if (reply.type() == QDBusMessage::ErrorMessage) {
+              const auto error = QDBusError(reply).type();
+              setConnectionState(error == QDBusError::AccessDenied
+                                     ? QStringLiteral("access_denied")
+                                 : error == QDBusError::UnknownObject ||
+                                         error == QDBusError::UnknownMethod
+                                     ? QStringLiteral("protocol_incompatible")
+                                     : QStringLiteral("unavailable"));
+              return;
+            }
+            QXmlStreamReader xml(reply.arguments().value(0).toString());
+            bool controlInterface = false;
+            QSet<QString> reads;
+            while (!xml.atEnd()) {
+              xml.readNext();
+              if (xml.isStartElement() && xml.name() == u"interface")
+                controlInterface = xml.attributes().value(u"name") ==
+                                   QLatin1String(kDBusControlInterface);
+              if (xml.isEndElement() && xml.name() == u"interface")
+                controlInterface = false;
+              if (!controlInterface || !xml.isStartElement() ||
+                  xml.name() != u"method")
+                continue;
+
+              const QString method = xml.attributes().value(u"name").toString();
+              QString inputSignature;
+              QString outputSignature;
+              while (xml.readNextStartElement()) {
+                if (xml.name() == u"arg") {
+                  const auto attributes = xml.attributes();
+                  auto &signature = attributes.value(u"direction") == u"out"
+                                        ? outputSignature
+                                        : inputSignature;
+                  signature += attributes.value(u"type");
+                }
+                xml.skipCurrentElement();
+              }
+              if (inputSignature == QStringLiteral("s") &&
+                  outputSignature == QStringLiteral("s"))
+                reads.insert(method);
+            }
+            const bool compatible =
+                !xml.hasError() &&
+                reads.contains(QStringLiteral("GetFanCapabilities")) &&
+                reads.contains(QStringLiteral("GetFanStatus")) &&
+                reads.contains(QStringLiteral("GetPowerStatus"));
+            setConnectionState(compatible
+                                   ? QStringLiteral("connected")
+                                   : QStringLiteral("protocol_incompatible"));
+          });
+}
+
 void ControlClient::refreshServiceAvailability() {
+  if (m_managedConnection) {
+    probeConnection();
+    return;
+  }
   bool available = false;
   if (m_bus.isConnected() && m_bus.interface()) {
     available = m_bus.interface()->isServiceRegistered(m_serviceName);
@@ -121,7 +229,10 @@ ControlResult ControlClient::parseMethodReply(const QDBusMessage &reply) {
         errName ==
             QStringLiteral("org.freedesktop.DBus.Error.NameHasNoOwner") ||
         errName == QStringLiteral("org.freedesktop.DBus.Error.Disconnected")) {
-      setServiceAvailable(false);
+      if (m_managedConnection)
+        setConnectionState(QStringLiteral("disconnected"));
+      else
+        setServiceAvailable(false);
       ControlResult result;
       result.code = ControlResultCode::ServiceUnavailable;
       result.message =
@@ -136,7 +247,8 @@ ControlResult ControlClient::parseMethodReply(const QDBusMessage &reply) {
     return result;
   }
 
-  setServiceAvailable(true);
+  if (!m_managedConnection)
+    setServiceAvailable(true);
   if (reply.arguments().isEmpty()) {
     ControlResult result;
     result.code = ControlResultCode::ProviderError;
@@ -151,7 +263,10 @@ ControlResult ControlClient::callStringMethod(const QString &method,
                                               const QVariantList &args,
                                               int timeoutMs) {
   if (!m_bus.isConnected()) {
-    setServiceAvailable(false);
+    if (m_managedConnection)
+      setConnectionState(QStringLiteral("unavailable"));
+    else
+      setServiceAvailable(false);
     ControlResult result;
     result.code = ControlResultCode::ServiceUnavailable;
     result.message = QStringLiteral("D-Bus connection is not available.");
@@ -201,7 +316,10 @@ void ControlClient::callCachedReadAsync(const QString &method,
   }
 
   if (!m_bus.isConnected()) {
-    setServiceAvailable(false);
+    if (m_managedConnection)
+      setConnectionState(QStringLiteral("unavailable"));
+    else
+      setServiceAvailable(false);
     ControlResult result;
     result.code = ControlResultCode::ServiceUnavailable;
     result.message = QStringLiteral("D-Bus connection is not available.");
@@ -231,8 +349,16 @@ void ControlClient::callCachedReadAsync(const QString &method,
   auto *watcher =
       new QDBusPendingCallWatcher(m_bus.asyncCall(call, timeoutMs), this);
   connect(watcher, &QDBusPendingCallWatcher::finished, this,
-          [this, watcher, key, method]() {
-            const ControlResult result = parseMethodReply(watcher->reply());
+          [this, watcher, key, method, generation = m_ownerGeneration]() {
+            const auto waiters = m_inFlightReads.take(key);
+            ControlResult result;
+            if (m_managedConnection && generation != m_ownerGeneration) {
+              result.code = ControlResultCode::ServiceUnavailable;
+              result.message = QStringLiteral(
+                  "The Control1 owner changed during the request.");
+            } else {
+              result = parseMethodReply(watcher->reply());
+            }
             watcher->deleteLater();
             if (result.isOk()) {
               m_readCache.insert(key, {result, m_cacheClock.elapsed()});
@@ -240,7 +366,6 @@ void ControlClient::callCachedReadAsync(const QString &method,
               m_readCache.remove(key);
             }
             emit requestCompleted(method, result);
-            const auto waiters = m_inFlightReads.take(key);
             for (const auto &waiter : waiters) {
               if (waiter.hasContext && waiter.context.isNull()) {
                 continue;

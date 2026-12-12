@@ -312,6 +312,7 @@ qt_add_qml_module(ro-control
         src/qml/components/InfoBadge.qml
         src/qml/components/RefreshToolButton.qml
         src/qml/components/ActionButton.qml
+        src/qml/components/ThemedDialog.qml
         src/qml/components/DetailRow.qml
         src/qml/components/SectionPanel.qml
         src/qml/components/StatusBanner.qml
@@ -473,6 +474,11 @@ install(FILES data/completions/_ro-control
 install(FILES data/completions/ro-control.fish
     DESTINATION ${CMAKE_INSTALL_DATADIR}/fish/vendor_completions.d
 )
+
+configure_file(data/dbus/io.github.ProjectRoASD.rocontrol.service.in
+    ${CMAKE_CURRENT_BINARY_DIR}/io.github.ProjectRoASD.rocontrol.service @ONLY)
+install(FILES ${CMAKE_CURRENT_BINARY_DIR}/io.github.ProjectRoASD.rocontrol.service
+    DESTINATION ${CMAKE_INSTALL_DATADIR}/dbus-1/system-services)
 
 # ─── Systemd Service Units ───────────────────────────────────────────────────
 configure_file(

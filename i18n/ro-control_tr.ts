@@ -1737,6 +1737,10 @@ Third-party akmod modules require MOK signing.</source>
         <source>Unavailable</source>
         <translation>Kullanılamıyor</translation>
     </message>
+    <message>
+        <source>Fan policy controls require a Control1 connection. Temperature monitoring remains available where sensors are detected.</source>
+        <translation>Fan politikası kontrolleri Control1 bağlantısı gerektirir. Sensör algılanan yerlerde sıcaklık izleme devam eder.</translation>
+    </message>
 </context>
 <context>
     <name>FanRescanPopup</name>
@@ -2646,6 +2650,14 @@ Third-party akmod modules require MOK signing.</source>
         <location filename="../src/qml/Main.qml" line="72"/>
         <source>System Health</source>
         <translation>Sistem Sağlığı</translation>
+    </message>
+    <message>
+        <source>Control service · %1</source>
+        <translation>Kontrol servisi · %1</translation>
+    </message>
+    <message>
+        <source>Retry</source>
+        <translation>Yeniden dene</translation>
     </message>
 </context>
 <context>
@@ -6662,6 +6674,22 @@ Kapalı kaynak kuruluma devam etmek için Kabul Et&apos;i, iptal etmek için Red
         <source>Quiet</source>
         <translation>Sessiz</translation>
     </message>
+    <message>
+        <source>Connected</source>
+        <translation>Bağlı</translation>
+    </message>
+    <message>
+        <source>Connecting</source>
+        <translation>Bağlanıyor</translation>
+    </message>
+    <message>
+        <source>Reconnecting</source>
+        <translation>Yeniden bağlanıyor</translation>
+    </message>
+    <message>
+        <source>No services reported</source>
+        <translation>Servis bildirilmedi</translation>
+    </message>
 </context>
 <context>
     <name>TelemetryChart</name>
@@ -7892,6 +7920,34 @@ No packages will be installed automatically.</source>
         <source>—</source>
         <translation>—</translation>
     </message>
+    <message>
+        <source>%1: connecting to systemd…</source>
+        <translation>%1: systemd bağlantısı kuruluyor…</translation>
+    </message>
+    <message>
+        <source>%1: reconnecting to systemd…</source>
+        <translation>%1: systemd bağlantısı yeniden kuruluyor…</translation>
+    </message>
+    <message>
+        <source>%1: could not connect to systemd. Check the D-Bus connection and retry.</source>
+        <translation>%1: systemd bağlantısı kurulamadı. D-Bus bağlantısını denetleyin ve tekrar deneyin.</translation>
+    </message>
+    <message>
+        <source>%1: no systemd manager was found on this bus.</source>
+        <translation>%1: bu D-Bus üzerinde systemd yöneticisi bulunamadı.</translation>
+    </message>
+    <message>
+        <source>%1: system policy denied permission to list units.</source>
+        <translation>%1: sistem ilkesi birimlerin listelenmesine izin vermedi.</translation>
+    </message>
+    <message>
+        <source>User services</source>
+        <translation>Kullanıcı servisleri</translation>
+    </message>
+    <message>
+        <source>System services</source>
+        <translation>Sistem servisleri</translation>
+    </message>
 </context>
 <context>
     <name>VendorDevicePage</name>
@@ -8949,6 +9005,10 @@ No packages will be installed automatically.</source>
     <message>
         <source>System power profile</source>
         <translation>Sistem güç profili</translation>
+    </message>
+    <message>
+        <source>Control1 connection: %1. Fan and power policy controls depend on this connection.</source>
+        <translation>Control1 bağlantısı: %1. Fan ve güç politikası kontrolleri bu bağlantıya bağlıdır.</translation>
     </message>
 </context>
 <context>

@@ -25,13 +25,30 @@ Item {
     readonly property var sentinelConnection: aiRuntimeCenter?.sentinelConnection ?? ({})
     signal openAiRequested()
     signal openOemRequested()
+    property string scrollSection: "hardware"
+    property var sectionScrollOffsets: ({})
+    property bool restoringScroll: false
+
+    function restoreSectionScroll() {
+        const view = pageScroll.contentItem;
+        if (view) {
+            const maxOffset = Math.max(0, view.contentHeight - view.height);
+            view.contentY = view.originY + Math.min(sectionScrollOffsets[section] || 0, maxOffset);
+        }
+        restoringScroll = false;
+    }
+
     onSectionChanged: {
         if (section === "ecosystem") {
             ecosystemCenter?.refreshAsync(false);
             aiRuntimeCenter?.refreshAsync(false, false);
         }
-        if (pageScroll.contentItem)
-            pageScroll.contentItem.contentY = 0;
+        const view = pageScroll.contentItem;
+        if (view && !restoringScroll)
+            sectionScrollOffsets[scrollSection] = Math.max(0, view.contentY - view.originY);
+        scrollSection = section;
+        restoringScroll = true;
+        Qt.callLater(restoreSectionScroll);
     }
     property string section: "hardware"
     property bool windowVisible: true
@@ -88,7 +105,7 @@ Item {
 
     function ecosystemConnection(component) {
         if (component.id === "ro-control")
-            return page.controlClient?.serviceAvailable === true ? qsTr("Connected") : qsTr("Unavailable");
+            return Status.label(page.controlClient?.connectionState ?? "unknown");
         if (component.id === "sentinel") {
             if (sentinelConnection.reachable === true)
                 return qsTr("Connected");
@@ -438,7 +455,9 @@ Item {
         onTriggered: page.actionFeedback = ""
     }
 
-    Dialog {
+    Components.ThemedDialog {
+        theme: page.theme
+        uiScale: page.uiScale
         id: desktopDialog
         title: qsTr("Desktop Controls")
         anchors.centerIn: parent
@@ -586,7 +605,9 @@ Item {
         }
     }
 
-    Dialog {
+    Components.ThemedDialog {
+        theme: page.theme
+        uiScale: page.uiScale
         id: upgradePreviewDialog
         title: qsTr("Update Transaction Preview")
         anchors.centerIn: parent
@@ -620,7 +641,9 @@ Item {
         }
     }
 
-    Dialog {
+    Components.ThemedDialog {
+        theme: page.theme
+        uiScale: page.uiScale
         id: updatesDialog
         title: qsTr("System Updates")
         anchors.centerIn: parent
@@ -1862,7 +1885,9 @@ Item {
         }
     }
 
-    Dialog {
+    Components.ThemedDialog {
+        theme: page.theme
+        uiScale: page.uiScale
         id: diagnosticReportDialog
         modal: true
         anchors.centerIn: parent
@@ -1872,14 +1897,6 @@ Item {
         header: null
         footer: null
 
-        enter: Transition {
-            NumberAnimation { property: "opacity"; from: 0.0; to: 1.0; duration: Style.Motion.fastMs; easing.type: Easing.OutQuad }
-            NumberAnimation { property: "scale"; from: 0.96; to: 1.0; duration: Style.Motion.fastMs; easing.type: Easing.OutQuad }
-        }
-        exit: Transition {
-            NumberAnimation { property: "opacity"; from: 1.0; to: 0.0; duration: Style.Motion.fastMs; easing.type: Easing.InQuad }
-            NumberAnimation { property: "scale"; from: 1.0; to: 0.96; duration: Style.Motion.fastMs; easing.type: Easing.InQuad }
-        }
 
         background: Rectangle {
             radius: Style.RoTokens.radiusLg
@@ -2723,7 +2740,9 @@ Item {
         }
     }
 
-    Dialog {
+    Components.ThemedDialog {
+        theme: page.theme
+        uiScale: page.uiScale
         id: rebootConfirmDialog
         modal: true
         focus: true

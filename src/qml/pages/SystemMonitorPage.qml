@@ -22,7 +22,9 @@ Item {
     property bool showAdvancedInfo: true
     property real uiScale: 1.0
 
-    component DevicePanel: Dialog {
+    component DevicePanel: Components.ThemedDialog {
+        theme: page.theme
+        uiScale: page.uiScale
         id: panel
         required property bool storageView
         modal: true
@@ -49,7 +51,9 @@ Item {
 
         onAboutToShow: refresh()
 
-        Dialog {
+        Components.ThemedDialog {
+            theme: page.theme
+            uiScale: page.uiScale
             id: confirmation
             anchors.centerIn: parent
             modal: true

@@ -118,6 +118,7 @@ fi
 %attr(0755,root,root) %{_libexecdir}/ro-control-helper
 %attr(0644,root,root) %{_datadir}/polkit-1/actions/io.github.ProjectRoASD.rocontrol.policy
 %{_datadir}/dbus-1/system.d/io.github.ProjectRoASD.rocontrol.conf
+%{_datadir}/dbus-1/system-services/io.github.ProjectRoASD.rocontrol.service
 %{_prefix}/lib/systemd/system/ro-control.service
 %{_prefix}/lib/systemd/user/ro-control.service
 
