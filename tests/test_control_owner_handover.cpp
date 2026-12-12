@@ -39,7 +39,8 @@ QString replyJson(const QString &tag) {
   object.insert(QStringLiteral("code"), QStringLiteral("ok"));
   object.insert(QStringLiteral("message"), tag);
   object.insert(QStringLiteral("data"), data);
-  return QString::fromUtf8(QJsonDocument(object).toJson(QJsonDocument::Compact));
+  return QString::fromUtf8(
+      QJsonDocument(object).toJson(QJsonDocument::Compact));
 }
 
 } // namespace
@@ -162,17 +163,18 @@ private slots:
     const auto config = m_environment.filePath(QStringLiteral("bus.conf"));
     QFile file(config);
     QVERIFY(file.open(QIODevice::WriteOnly | QIODevice::Truncate));
-    file.write(QStringLiteral(
-                   "<busconfig><type>session</type>"
-                   "<listen>unix:tmpdir=%1</listen>"
-                   "<policy context='default'><allow send_destination='*'/>"
-                   "<allow receive_sender='*'/><allow own='*'/>"
-                   "</policy></busconfig>")
-                   .arg(m_environment.path())
-                   .toUtf8());
+    file.write(
+        QStringLiteral("<busconfig><type>session</type>"
+                       "<listen>unix:tmpdir=%1</listen>"
+                       "<policy context='default'><allow send_destination='*'/>"
+                       "<allow receive_sender='*'/><allow own='*'/>"
+                       "</policy></busconfig>")
+            .arg(m_environment.path())
+            .toUtf8());
     file.close();
     m_bus.start(QStringLiteral("dbus-daemon"),
-                {QStringLiteral("--nofork"), QStringLiteral("--print-address=1"),
+                {QStringLiteral("--nofork"),
+                 QStringLiteral("--print-address=1"),
                  QStringLiteral("--config-file=") + config});
     if (!m_bus.waitForStarted())
       QSKIP("dbus-daemon is not available");
@@ -194,9 +196,9 @@ private slots:
     }
     m_owners.clear();
     auto *interface = QDBusConnection::sessionBus().interface();
-    QTRY_VERIFY(!interface->isServiceRegistered(
-                    QString::fromLatin1(kFixtureService))
-                     .value());
+    QTRY_VERIFY(
+        !interface->isServiceRegistered(QString::fromLatin1(kFixtureService))
+             .value());
   }
 
   void cleanupTestCase() {
@@ -222,10 +224,10 @@ private slots:
                                  stale.message)));
     QVERIFY(stale.message.contains(QStringLiteral("owner changed")));
 
-    QTRY_VERIFY_WITH_TIMEOUT(
-        states.contains(QStringLiteral("reconnecting")) &&
-            client.connectionState() == QStringLiteral("connected"),
-        10000);
+    QTRY_VERIFY_WITH_TIMEOUT(states.contains(QStringLiteral("reconnecting")) &&
+                                 client.connectionState() ==
+                                     QStringLiteral("connected"),
+                             10000);
     const auto current = client.getAuditLog(5);
     QVERIFY2(current.isOk(),
              qPrintable(QStringLiteral("code=%1 message=%2")
