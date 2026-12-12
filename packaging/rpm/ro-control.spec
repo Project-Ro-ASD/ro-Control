@@ -23,6 +23,7 @@ BuildRequires:  qt6-qtdeclarative-devel
 BuildRequires:  qt6-qttools-devel
 BuildRequires:  qt6-qtwayland-devel
 BuildRequires:  kf6-qqc2-desktop-style
+BuildRequires:  kf6-knotifications-devel
 BuildRequires:  polkit-devel
 BuildRequires:  dbus-daemon
 BuildRequires:  pkgconfig(libsystemd)
@@ -34,6 +35,7 @@ Requires:       qt6-qtdeclarative
 Requires:       qt6-qtwayland
 
 Requires:       kf6-qqc2-desktop-style
+Requires:       kf6-knotifications
 Requires:       polkit
 Requires:       /usr/bin/dnf
 Requires:       /usr/bin/pkexec
@@ -79,6 +81,7 @@ export QT_QPA_PLATFORM=offscreen
 export QT_QUICK_CONTROLS_STYLE=Basic
 python3 packaging/scripts/run-ctest.py %{_vpath_builddir} --output-on-failure --force-new-ctest-process
 desktop-file-validate %{buildroot}%{_datadir}/applications/io.github.projectroasd.rocontrol.desktop
+%{_datadir}/knotifications6/io.github.projectroasd.rocontrol.notifyrc
 
 %post
 /bin/touch --no-create %{_datadir}/icons/hicolor &>/dev/null || :

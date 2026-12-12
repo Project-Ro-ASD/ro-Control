@@ -34,6 +34,7 @@
 #include <QSystemTrayIcon>
 
 #include "backend/ai/airuntimecenter.h"
+#include "notifications/desktopnotifier.h"
 #include "backend/drivers/drivercenter.h"
 #include "backend/ecosystem/ecosystemcenter.h"
 #include "backend/fan/fancontroller.h"
@@ -281,6 +282,9 @@ int main(int argc, char *argv[]) {
   app.setApplicationVersion(QString::fromLatin1(kApplicationVersion));
   app.setOrganizationName("Project-Ro-ASD");
   app.setOrganizationDomain("github.com/Project-Ro-ASD");
+  // Links notifications and the Wayland window to the .desktop entry.
+  QGuiApplication::setDesktopFileName(
+      QStringLiteral("io.github.projectroasd.rocontrol"));
   app.setWindowIcon(QIcon::fromTheme(
       "ro-control", QIcon(":/qt/qml/rocontrol/assets/ro-control-logo.svg")));
 
@@ -736,25 +740,27 @@ int main(int argc, char *argv[]) {
                      }
                    });
 
+  // Thermal alerts go through the desktop notification server (KNotification),
+  // not QSystemTrayIcon::showMessage: they keep the app identity, can be
+  // configured per event and critical alerts stay until dismissed.
+  DesktopNotifier desktopNotifier;
+  QObject::connect(&desktopNotifier, &DesktopNotifier::activateRequested,
+                   [&guiInstance]() { guiInstance.activateWindow(); });
+
   QObject::connect(
       &controlClient, &RoControl::ControlClient::thermalAlertReceived,
-      &trayIcon, [&](const QString &source, int temperatureC, int thresholdC) {
-        trayIcon.showMessage(source,
-                             QStringLiteral("%1°C (threshold: %2°C)")
-                                 .arg(temperatureC)
-                                 .arg(thresholdC),
-                             QSystemTrayIcon::Warning, 5000);
+      &desktopNotifier,
+      [&](const QString &source, int temperatureC, int thresholdC) {
+        desktopNotifier.thermalAlert(
+            source,
+            QCoreApplication::translate("Main", "%1°C (threshold: %2°C)")
+                .arg(temperatureC)
+                .arg(thresholdC),
+            QStringLiteral("warning"));
       });
 
-  QObject::connect(&healthGuard, &HealthGuard::thermalAlertTriggered, &trayIcon,
-                   [&](const QString &title, const QString &message,
-                       const QString &severity) {
-                     const auto iconType =
-                         (severity == QStringLiteral("critical"))
-                             ? QSystemTrayIcon::Critical
-                             : QSystemTrayIcon::Warning;
-                     trayIcon.showMessage(title, message, iconType, 5000);
-                   });
+  QObject::connect(&healthGuard, &HealthGuard::thermalAlertTriggered,
+                   &desktopNotifier, &DesktopNotifier::thermalAlert);
 
   if (QSystemTrayIcon::isSystemTrayAvailable()) {
     trayIcon.show();
