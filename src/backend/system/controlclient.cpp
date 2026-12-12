@@ -278,14 +278,21 @@ ControlResult ControlClient::callStringMethod(const QString &method,
       QString::fromLatin1(kDBusControlInterface), method);
   call.setArguments(args);
 
-  const QDBusMessage reply = m_bus.call(call, QDBus::Block, timeoutMs);
-  // A blocking call does not process NameOwnerChanged. A reply from an owner
-  // that has since been replaced must not be reported as the current
-  // service's result (ROC-STAB-001).
-  if (m_managedConnection && reply.type() == QDBusMessage::ReplyMessage &&
-      m_bus.interface()) {
+  // A blocking call does not process NameOwnerChanged, and Qt does not report
+  // the sender of a blocking reply. Compare the owner before and after the
+  // call instead: a reply that may come from an owner that has since been
+  // replaced must not be reported as the current service's result
+  // (ROC-STAB-001).
+  QString ownerBefore;
+  if (m_managedConnection && m_bus.interface()) {
     const auto owner = m_bus.interface()->serviceOwner(m_serviceName);
-    if (!owner.isValid() || owner.value() != reply.service()) {
+    if (owner.isValid())
+      ownerBefore = owner.value();
+  }
+  const QDBusMessage reply = m_bus.call(call, QDBus::Block, timeoutMs);
+  if (!ownerBefore.isEmpty() && reply.type() == QDBusMessage::ReplyMessage) {
+    const auto owner = m_bus.interface()->serviceOwner(m_serviceName);
+    if (!owner.isValid() || owner.value() != ownerBefore) {
       ControlResult result;
       result.code = ControlResultCode::ServiceUnavailable;
       result.message =

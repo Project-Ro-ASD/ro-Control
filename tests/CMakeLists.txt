@@ -270,6 +270,18 @@ target_link_libraries(test_main_window PRIVATE
 
 ro_control_register_test(test_main_window)
 
+# ─── Control1 Owner Handover Tests (ROC-STAB-001) ───────────────────────────
+qt_add_executable(test_control_owner_handover
+    test_control_owner_handover.cpp
+)
+ro_control_configure_test(test_control_owner_handover)
+target_link_libraries(test_control_owner_handover PRIVATE
+    Qt6::DBus
+    Qt6::Test
+    ro-control-backend
+)
+ro_control_register_test(test_control_owner_handover)
+
 # ─── D-Bus Service Tests ─────────────────────────────────────────────────────
 qt_add_executable(test_dbus_service
     test_dbus_service.cpp
