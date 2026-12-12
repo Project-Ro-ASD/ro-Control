@@ -1051,7 +1051,10 @@ esac
     writeFile(temp, QStringLiteral("62"));
     QVERIFY(QFile::remove(delay));
     QCOMPARE(select(1), QVariant(true));
-    QCOMPARE(gpu.temperatureC(), 0);
+    // The new selection's query no longer waits for the superseded one
+    // (ROC-STAB-001), so its 62 C sample may already be published. The
+    // previous GPU's in-flight 97 C sample must never appear.
+    QVERIFY(gpu.temperatureC() == 0 || gpu.temperatureC() == 62);
     QTRY_COMPARE_WITH_TIMEOUT(gpu.temperatureC(), 62, 1500);
     QCOMPARE(samples.size(), 1);
     QCOMPARE(samples.first().first().toInt(), 62);
