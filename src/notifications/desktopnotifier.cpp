@@ -11,19 +11,18 @@ constexpr auto kComponent = "io.github.projectroasd.rocontrol";
 
 DesktopNotifier::DesktopNotifier(QObject *parent) : QObject(parent) {}
 
-void DesktopNotifier::thermalAlert(const QString &title,
-                                   const QString &message,
+void DesktopNotifier::thermalAlert(const QString &title, const QString &message,
                                    const QString &severity) {
   const bool critical = severity == QStringLiteral("critical");
 
   QPointer<KNotification> &slot = m_open[title];
   if (!slot) {
     // Critical alerts stay until dismissed; warnings expire.
-    slot = new KNotification(
-        critical ? QStringLiteral("temperatureCritical")
-                 : QStringLiteral("temperatureWarning"),
-        critical ? KNotification::Persistent : KNotification::CloseOnTimeout,
-        this);
+    slot = new KNotification(critical ? QStringLiteral("temperatureCritical")
+                                      : QStringLiteral("temperatureWarning"),
+                             critical ? KNotification::Persistent
+                                      : KNotification::CloseOnTimeout,
+                             this);
     slot->setComponentName(QString::fromLatin1(kComponent));
     slot->setIconName(QStringLiteral("ro-control"));
     slot->setUrgency(critical ? KNotification::CriticalUrgency

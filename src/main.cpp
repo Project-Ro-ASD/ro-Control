@@ -34,7 +34,6 @@
 #include <QSystemTrayIcon>
 
 #include "backend/ai/airuntimecenter.h"
-#include "notifications/desktopnotifier.h"
 #include "backend/drivers/drivercenter.h"
 #include "backend/ecosystem/ecosystemcenter.h"
 #include "backend/fan/fancontroller.h"
@@ -67,6 +66,7 @@
 #include "backend/system/uipreferencesmanager.h"
 #include "cli/cli.h"
 #include "cli/clirunner.h"
+#include "notifications/desktopnotifier.h"
 
 namespace {
 

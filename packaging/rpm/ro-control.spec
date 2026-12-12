@@ -81,7 +81,6 @@ export QT_QPA_PLATFORM=offscreen
 export QT_QUICK_CONTROLS_STYLE=Basic
 python3 packaging/scripts/run-ctest.py %{_vpath_builddir} --output-on-failure --force-new-ctest-process
 desktop-file-validate %{buildroot}%{_datadir}/applications/io.github.projectroasd.rocontrol.desktop
-%{_datadir}/knotifications6/io.github.projectroasd.rocontrol.notifyrc
 
 %post
 /bin/touch --no-create %{_datadir}/icons/hicolor &>/dev/null || :
@@ -109,6 +108,7 @@ fi
 %license LICENSE
 %{_bindir}/ro-control
 %{_datadir}/applications/io.github.projectroasd.rocontrol.desktop
+%{_datadir}/knotifications6/io.github.projectroasd.rocontrol.notifyrc
 %{_datadir}/man/man1/ro-control.1*
 %{_datadir}/metainfo/io.github.projectroasd.rocontrol.metainfo.xml
 %{_datadir}/icons/hicolor/256x256/apps/ro-control.png
