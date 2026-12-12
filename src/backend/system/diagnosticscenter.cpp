@@ -1089,7 +1089,7 @@ void DiagnosticsCenter::gpuTiming(const QVariantMap &timing) {
   readNumbers(row, timing,
               {"queryDurationMs", "sampleIntervalMs", "eventLoopDelayMs",
                "lastValidSampleUtcMs", "staleSamples", "providerErrors",
-               "daemon"});
+               "deferredTicks", "discardedSamples", "daemon"});
   hasMeasurement(row);
   replace(timing.value("daemon").toBool() ? "observability.daemon"
                                           : "observability.gui",
