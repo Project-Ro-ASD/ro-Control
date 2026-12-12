@@ -11,14 +11,33 @@ koşularından gelir.
 | --- | --- |
 | Başlangıç | `origin/feat/roc-ui-006-consistency-service-cleanup` ucu `c47deef`. R2 değişiklikleri `08dc154` olarak commit edilmiş. Görevdeki `b90e350` bu dalın atasıdır. |
 | Referans | `b90e350` (R1), ayrı worktree ve ayrı derleme dizinleri. |
-| Aday | `fix/roc-stab-001`, yerel commit'ler. Push, merge, tag, release yok. Geliştiricinin dalına yazılmadı. |
+| Aday | `fix/roc-stab-001`: `b6b75de`, `1148446` (uzak dala gönderildi, PR yok), `644f99c` ve rapor güncellemesi (yerel). Merge, tag, release yok. Geliştiricinin dalına yazılmadı. |
 
 ## 2. 603 ms sapmasının kök nedeni
 
 **Durum: yeniden üretilemedi. Kök neden ölçümle kanıtlanamadı.**
 
 Termal aralıklar 34 koşunun hiçbirinde 309 ms'yi aşmadı (bölüm 10 ve 11):
-referans ve aday, Release ve ASan, seri ve paralel, kontrollü CPU yükü.
+referans ve aday, Release ve ASan, seri ve paralel, kontrollü CPU yükü. Bellek
+baskısı ve takas altında da (bölüm 10) en büyük aralık 302 ms kaldı.
+
+**Yeni kanıt (bölüm 10):** CPU kapasitesinin üstünde yük (ASan, 6 CPU'ya 6 meşgul
+döngü ve takas) altında aday bir koşuda **500 ms** ölçtü ve 375 ms bütçesini aştı.
+Zaman çizelgesi:
+
+```
+2991 ms publish
+3143 ms tick → submit → worker_start   (zamanlayıcı ve havuz beklemesi yok)
+3392 ms tick → deferred                (sorgu sürüyor)
+3471 ms worker_end                     (sorgu 327 ms sürdü; normalde 60–100 ms)
+3491 ms publish                        → aralık 500 ms
+```
+
+Gecikme zamanlamadan ya da kuyruktan değil, sorgu komutunun kendisinin yük
+altında yavaşlamasından gelir. Aralık yaklaşık `250 + sorgu süresi` olur.
+603 ms, yaklaşık 350 ms süren bir sorguyla aritmetik olarak uyumludur. Bu,
+geliştiricinin koşusunda sorgunun bu kadar yavaşladığını **kanıtlamaz**, ama
+bütçenin hangi koşulda aşıldığını bu ortamda ilk kez gösterir.
 
 Koddan belirlenen ve düzeltilen üç zamanlama zayıflığı:
 
@@ -84,6 +103,15 @@ değişikliği bakımcı onayı ister.
 **Durum: yeniden üretilemedi.** `test_theme` tüm koşularda 1,9–4,9 s
 (ASan `-j4` dahil). Kök neden açık.
 
+Ek koşular (ASan):
+
+| Koşul | `test_theme` | `test_driver_page` | `test_gui_instance` | Sonuç |
+| --- | --- | --- | --- | --- |
+| QML testleri, 6 meşgul döngü + takas baskısı, ×3 | 9,2–11,2 s | 6,2–6,3 s | 1,6–2,4 s | 3/3 geçti |
+| Tüm paket `-j6` + takas baskısı, ×3 | 4,1–4,4 s | 2,0–2,1 s | 1,0–1,1 s | 32/32 ×3 |
+
+En kötü koşulda bile 30 s sınırının üçte birinin altında.
+
 ## 7. Referans ve aday karşılaştırması
 
 | Koşu | Referans | Aday |
@@ -103,10 +131,21 @@ Aday sayısı 31: yeni `test_dbus_service_deadline` girdisi.
 | --- | --- |
 | `src/backend/monitor/gpumonitor.{h,cpp}` | Sorgu sürerken gelen tur bekletilir, sorgu yayımlanınca sonraki hemen başlar. Seçim, resume ve senkron yenileme eski sorgunun yuvasını bırakır. Eski sonuç yayımlanmaz, sayılır. Termal sorgular iki işçili ayrı havuzda. 128 kayıtlık monotonic zaman çizelgesi. `deferredTicks` ve `discardedSamples` sayaçları. |
 | `src/backend/system/diagnosticscenter.cpp` | Yeni sayaçlar tanılama kanıtına okunur. |
-| `src/backend/system/controlclient.cpp` | Engelleyici çağrıda yanıtı gönderen, o anki servis sahibi değilse sonuç `ServiceUnavailable`. Denetim özeti isteğine sahip nesli denetimi. |
+| `src/backend/system/controlclient.cpp` | Engelleyici çağrıda servis sahibi çağrıdan önce ve sonra karşılaştırılır; değiştiyse sonuç `ServiceUnavailable`. Denetim özeti isteğine sahip nesli denetimi. |
+| `tests/test_control_owner_handover.cpp` | Yeni. Özel bir D-Bus üzerinde gerçek sahip süreçleriyle devir testi (bölüm 9). |
 | `tests/test_dbus_service.cpp` | `testGpuSamplingDoesNotWaitForSupersededQuery` (olay sırası, yükten bağımsız). Bütçe aşımında zaman çizelgesi. `main`/`deadline` grupları. `testGpuTelemetryIdentity` seçimden hemen sonra 0 yerine "0 ya da yeni GPU'nun 62'si, asla eski GPU'nun 97'si" doğrular. |
 | `tests/CMakeLists.txt` | İki D-Bus girdisi, ikisi de 60 s ve `RUN_SERIAL`. |
-| `tools/roc-stab-matrix.sh` | Bellek/CPU sınırlı konteynerde derleme, CTest ve CPU yükü; her koşu için tam günlük ve 1 s kaynak izi. |
+| `tools/roc-stab-matrix.sh` | Bellek/CPU sınırlı konteynerde derleme, CTest, CPU yükü ve bellek baskısı (`memstress`); her koşu için tam günlük, 1 s kaynak izi ve konteynerin bellek PSI izi. |
+
+**`644f99c` ile düzeltilen gerileme:** `b6b75de`'deki ilk sürüm, sahibi
+`reply.service()` ile karşılaştırıyordu. Qt engelleyici yanıtta göndereni
+bildirmez (alan boş gelir; ayrı bir deneyle doğrulandı). Bu yüzden bağlantıyı
+yöneten istemcide **her** engelleyici çağrı reddediliyordu. Uygulama açılışta
+`probeConnection()` çağırdığı için (`src/main.cpp:325`) fan, güç ve denetim
+kaydı işlemlerinin tümü "Control1 owner changed" hatası verirdi. Mevcut testler
+bunu yakalamadı, çünkü D-Bus testleri istemci bağlantısını yönetmiyor. Yeni devir
+testi hatayı yakaladı ve düzeltme sonrası geçti. `b6b75de` ve `1148446` uzak dala
+gönderilmişti; `644f99c` henüz gönderilmedi.
 
 `testGpuTelemetryIdentity` değişikliğinin gerekçesi: eski kodda yeni seçimin
 sorgusu eski 0,9 s'lik sorguyu beklediği için değer hep 0'dı. Yeni kodda doğru
@@ -119,14 +158,53 @@ satırlarda (`samples.size() == 1`, değer 62) doğrulanır.
 | Senaryo | Durum |
 | --- | --- |
 | Eski sahibin gecikmiş yanıtı, asenkron okuma | Mevcut nesil denetimi. Regresyon testleri geçti. |
-| Eski sahibin gecikmiş yanıtı, engelleyici çağrı ve denetim özeti | Düzeltildi. İki süreçli devir testi yazılmadı: **NOT TESTED**. |
+| Eski sahibin gecikmiş yanıtı, engelleyici çağrı ve denetim özeti | **PASS.** `test_control_owner_handover` (aşağıda). |
+| Eski sahibin gecikmiş yanıtı, önbellekli asenkron okuma | **PASS.** Aynı test. |
 | Eşzamanlı istemciler, Retry, introspection reddi, uyumsuz imza, geç başlangıç, kopuş ve yeniden bağlantı, systemd kapsamları | Mevcut testler 24/24 koşuda geçti. Yeni senaryo eklenmedi. |
+
+`test_control_owner_handover`: özel bir `dbus-daemon` üzerinde sahip A adı
+tutar, sahip B ad kuyruğunda bekler. A ilk isteği alınca adı bırakır, B'nin adı
+aldığını görünce yanıt verir. Böylece istemci yanıtı her zaman sahip değiştikten
+sonra alır. Üç senaryo: engelleyici çağrı, önbellekli asenkron okuma, denetim
+özeti. Her birinde A'nın geç yanıtı reddedilmeli, sonraki istek B'ye ulaşmalı.
+
+| Yapı | Sonuç |
+| --- | --- |
+| Aday, Release ×20 | 20/20 |
+| Aday, ASan/UBSan ×10 | 10/10 |
+| Referans `b90e350`, Release ×5 | 5/5 **FAIL**: engelleyici çağrı ve denetim özeti A'nın bayat yanıtını `ok` döndürür. Önbellekli okuma zaten korumalıydı. |
+| `b6b75de` ilk koruma | **FAIL**: bayat yanıtı reddeder ama B'ye giden normal çağrıyı da reddeder (yukarıdaki gerileme). |
 
 ## 10. Termal stres ölçümleri
 
 Sadece termal iki senaryo, 6 CPU'ya 12 meşgul döngü, 10'ar tekrar:
-referans 10/10 (en büyük 309 ms), aday 10/10 (en büyük 301 ms). Bellek baskısı
-ve takas altında stres **NOT TESTED**.
+referans 10/10 (en büyük 309 ms), aday 10/10 (en büyük 301 ms).
+
+Bellek baskısı: konteynerin içinde sıkıştırılamaz veri tutan ve sayfalarını
+sürekli dokunan bir süreç, konteynerin RAM sınırının üstünde çalışır; fazlası
+takasa (zram) düşer. Takassız sınırda baskı oluşmadı: programların kod sayfaları
+konteynere yazılmıyor. Bu yüzden takaslı yapılandırma kullanıldı. Ana makinede
+boş bellek hiçbir koşuda 7,2 GB'ın altına inmedi.
+
+| Koşul | Yapı | Referans | Aday |
+| --- | --- | --- | --- |
+| 1 GB RAM + 2 GB takas, 2000 MiB tutucu, ×5 (konteyner PSI %31–55) | Release | 5/5, en büyük 264 ms | 5/5, en büyük 265 ms |
+| Aynısı + 6 meşgul döngü, ×3 | Release | 3/3, en büyük 302 ms | 3/3, en büyük 283 ms |
+| 2 GB RAM + 2 GB takas, 2500 MiB tutucu + 6 meşgul döngü, 6 CPU, ×3 | ASan | — | **0/3**: ana D-Bus grubu 3/3 60 s **Timeout**; bir koşuda **500 ms** termal ihlal |
+| Yalnız 6 meşgul döngü, ×2 | ASan | — | 1/2 (aşağıdaki fan ret hatası), en büyük 305 ms |
+| Yalnız takas baskısı, ×2 | ASan | — | 0/2 (aynı fan ret hatası), en büyük 291 ms |
+
+Ağır yük altındaki ikinci hata: `testDefensiveInputValidationAuditCoverageAndResumeLifecycle`,
+`SetFanMode` için `ProviderError` yerine `ServiceUnavailable` alır. Mesaj:
+"GPU temperature unavailable for the fan control target." Her örnek gönderildiği
+andan itibaren 375 ms (1,5 × 250 ms) geçerlidir. Yayın aralığı bunu aşınca fan
+denetimi sıcaklığı yok sayar ve güvenlik gereği isteği reddeder. Yani bu ayrı bir
+kusur değil, aynı 375 ms aşımının belirtisidir. Adaya özgü değildir:
+
+| Yalnız bu test, ASan | Referans | Aday |
+| --- | --- | --- |
+| 6 CPU, 6 meşgul döngü, ×12 | 12/12 | 12/12 |
+| 4 CPU, 6 meşgul döngü (CPU kapasitesinin üstünde), ×10 | 0/10 | 0/10 |
 
 ## 11. Tam regresyon koşuları
 
@@ -147,6 +225,16 @@ servisler ve mimari testleri vardır. Dört ekran ölçeğinde ayrı QML koşusu
 paketleme testleri (`run-packaging-tests.py`) ve yerelleştirme kapsamı ayrıca
 koşulmadı: **NOT TESTED**. Bu görev QML ve i18n dosyalarını değiştirmedi.
 
+Sahip denetimi düzeltmesinden (`644f99c`) sonra yeniden koşulan matris, 32 CTest
+girdisi (yeni `test_control_owner_handover` dahil), 12/12 başarılı:
+
+| Koşu | Sonuç | Termal en büyük |
+| --- | --- | --- |
+| Release seri ×3 | 32/32 ×3 | 257 ms |
+| Release `-j6` ×3 | 32/32 ×3 | 265 ms |
+| ASan/UBSan seri ×3 | 32/32 ×3 | 281 ms |
+| ASan/UBSan `-j6` + takas baskısı ×3 | 32/32 ×3 | 276 ms |
+
 Üç başarılı tekrar, tüm zamanlama hatalarının ortadan kalktığını göstermez.
 
 ## 12. Arayüz kazanımları
@@ -157,37 +245,40 @@ koşularda geçti.
 
 ## 13. Değiştirilen dosyalar
 
-Bölüm 8. Yeni: `tools/roc-stab-matrix.sh`, bu rapor.
+Bölüm 8. Yeni: `tests/test_control_owner_handover.cpp`, `tools/roc-stab-matrix.sh`, bu rapor.
 
 ## 14. Açık riskler
 
 | Öncelik | Risk |
 | --- | --- |
 | P0 | Yok. Yeni donanım yazma yolu eklenmedi. |
-| P1 | 603/552 ms yeniden üretilemedi; kök nedeni kanıtlanmadı. |
+| P1 | 603/552 ms aynen yeniden üretilemedi. CPU kapasitesinin üstünde yük altında 500 ms ölçüldü; neden sorgu komutunun yavaşlaması (bölüm 2). Geliştiricinin koşusundaki nedenin aynı olduğu kanıtlanmadı. |
+| P1 | Gerçek `nvidia-smi` sorgusu, sahte betikten çok daha yavaş olabilir (sürücüye ve GPU'nun güç durumuna bağlı). Sorgu ~125 ms'den uzun sürerse aralık 375 ms'yi aşar ve fan denetimi sıcaklığı geçici olarak "yok" sayar. Fiziksel donanımda ölçülmedi: **BLOCKED**. |
+| P2 | CPU kapasitesinin üstünde ASan yükünde ana D-Bus grubu 60 s'yi aşar ve fan reddi testi başarısız olur. Referansta da aynı (bölüm 10). Test ortamının sınırıdır; sınırlar artırılmadı. |
 | P1 | Fiziksel termal koruma, daemon stall/kill, sensör ve GPU kaybı, bayat ölçüm, fan otomatik moda dönüş, fiziksel geri okuma: **BLOCKED** (fiziksel ortam yok). |
 | P1 | Seçim değişiminde yeni GPU'nun ilk örneği en kötü `250 + F` ms sonra gelir. `F` 125 ms'yi aşarsa bütçe yine aşılabilir; zaman çizelgesi bunu gösterir. |
-| P2 | QML 30 s zaman aşımı yeniden üretilmedi. |
+| P2 | QML 30 s zaman aşımı, ağır yük ve takas altında da yeniden üretilmedi (en kötü 11,2 s). |
 | P2 | D-Bus testinin bölünmesi bakımcı onayı ister. |
-| P2 | Engelleyici çağrıda sahip devri için iki süreçli test yok. |
-| P3 | Engelleyici `ControlClient` çağrıları GUI iş parçacığında; sahip denetimi bir `GetNameOwner` gidiş-dönüşü ekler. |
+| P3 | Engelleyici `ControlClient` çağrıları GUI iş parçacığında; sahip denetimi iki `GetNameOwner` gidiş-dönüşü ekler (yalnız değiştirme işlemlerinde). |
 
 ## 15. ROC-STAB-001 kabul kararı
 
 | Alan | Karar |
 | --- | --- |
 | Debug D-Bus zaman aşımı | **PASS** (referansta 6/6 Timeout, adayda 6/6 geçti) |
-| Release ve ASan/UBSan regresyonu (aday) | **PASS** (12/12) |
-| Termal kabul (603 ms) | **FAIL değil, PASS değil: BLOCKED**. Sapma yeniden üretilemedi, nedeni kanıtlanmadı. |
-| QML 30 s | **NOT TESTED** (yeniden üretilemedi) |
-| IPC sahip devri, engelleyici yol | **NOT TESTED** |
+| Release ve ASan/UBSan regresyonu (aday) | **PASS** (12/12, `644f99c` sonrası yeniden) |
+| Termal kabul (603 ms) | **BLOCKED**. 603 ms aynen üretilemedi. Bütçe yalnızca CPU kapasitesinin üstünde yük altında aşıldı (500 ms, referansla aynı davranış). Gerçek `nvidia-smi` süresi ölçülmeden kabul verilmez. |
+| QML 30 s | **PASS bu ortamda** (ağır yük ve takas dahil; en kötü 11,2 s). Geliştiricideki hata yeniden üretilemedi. |
+| IPC sahip devri | **PASS** (iki süreçli test; referans FAIL). |
+| Bellek baskısı altında termal | **PASS** (Release; ASan'da CPU aşırı yükü ile birlikte FAIL, referansla aynı) |
 | Fiziksel güvenlik ve üretim kabulü | **BLOCKED** |
 | Genel | **BLOCKED** |
 
 ## 16. ROC-UI-006-R3'e geçiş
 
-**Koşullu.** Yazılım tabanı bu ortamda kararlı: aday 12/12 koşuyu geçti ve
-D-Bus zaman aşımı kalktı. Termal 603 ms nedeni açık olduğu için termal kabul
+**Koşullu.** Yazılım tabanı bu ortamda kararlı: aday 12/12 koşuyu geçti,
+D-Bus zaman aşımı kalktı ve sahip devri iki süreçli testle doğrulandı. `644f99c`
+gönderilmeden dal uygulamada kullanılmamalı (bölüm 8'deki gerileme). Termal 603 ms nedeni açık olduğu için termal kabul
 verilmez. R3 arayüz işi, termal kod yoluna dokunmadan ilerleyebilir. Geliştirici
 makinesinde aynı matrisin koşulması önerilir: ihlal tekrar olursa zaman
 çizelgesi kök nedeni gösterecektir.
@@ -201,8 +292,13 @@ tools/roc-stab-matrix.sh ctest release 3 1
 tools/roc-stab-matrix.sh ctest release 3 6
 tools/roc-stab-matrix.sh ctest asan 3 1
 tools/roc-stab-matrix.sh ctest asan 3 4
+ROC_MEMORY=1g ROC_MEMORY_SWAP=3g tools/roc-stab-matrix.sh memstress release 5 2000 '^test_dbus_service$'
+ROC_BUSY=6 ROC_MEMORY=2g ROC_MEMORY_SWAP=4g tools/roc-stab-matrix.sh memstress asan 3 2500 '^test_dbus_service'
+ROC_JOBS=6 ROC_MEMORY=4g ROC_MEMORY_SWAP=6g tools/roc-stab-matrix.sh memstress asan 3 1500
 tools/roc-stab-matrix.sh summary
 ```
 
-`ROC_MEMORY` (varsayılan 4 GiB) ve `ROC_CPUS` konteyneri sınırlar. Betik, boş
+`ROC_MEMORY` (varsayılan 4 GiB), `ROC_MEMORY_SWAP` (varsayılan takassız) ve
+`ROC_CPUS` konteyneri sınırlar. `memstress` için `ROC_BUSY` meşgul döngü,
+`ROC_JOBS` CTest paralelliği ekler. Betik, boş
 bellek sınır + 1 GiB'den azsa başlamaz.

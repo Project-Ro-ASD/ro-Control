@@ -10,6 +10,7 @@
 #   tools/roc-stab-matrix.sh build  <release|asan> [jobs]
 #   tools/roc-stab-matrix.sh ctest  <release|asan> <runs> <ctest-jobs> [regex]
 #   tools/roc-stab-matrix.sh stress <release|asan> <runs> <busy-loops> [regex]
+#   tools/roc-stab-matrix.sh memstress <release|asan> <runs> <hog-MiB> [regex]
 #   tools/roc-stab-matrix.sh summary
 #
 # Environment: ROC_IMAGE (default localhost/ro-control-build:f44),
@@ -19,13 +20,16 @@ set -euo pipefail
 
 image=${ROC_IMAGE:-localhost/ro-control-build:f44}
 memory=${ROC_MEMORY:-4g}
+# Memory plus swap; defaults to no swap. memstress may set it higher so the
+# hog and the tests page through swap under the same cap.
+memory_swap=${ROC_MEMORY_SWAP:-$memory}
 cpus=${ROC_CPUS:-6}
 root=$(git rev-parse --show-toplevel)
 out=${ROC_OUT:-build/roc-stab-001}
 mkdir -p "$root/$out/logs"
 
 container() {
-  podman run --rm --memory="$memory" --memory-swap="$memory" --cpus="$cpus" \
+  podman run --rm --memory="$memory" --memory-swap="$memory_swap" --cpus="$cpus" \
     --pids-limit=4096 -v "$root":/src:Z -w /src \
     -e QT_QPA_PLATFORM=offscreen -e QT_QUICK_CONTROLS_STYLE=Basic \
     -e ASAN_OPTIONS=detect_leaks=1:abort_on_error=1 \
@@ -90,7 +94,7 @@ build)
   container "cmake -B $dir -GNinja $flags -DBUILD_TESTS=ON -DREQUIRE_TRANSLATIONS=ON >/dev/null && cmake --build $dir --parallel $jobs" \
     2>&1 | tee "$root/$out/logs/build-$flavor.log" | tail -20
   ;;
-ctest | stress)
+ctest | stress | memstress)
   flavor=$2
   runs=$3
   arg=$4
@@ -103,6 +107,21 @@ ctest | stress)
       name="$flavor-j$arg-run$run-$stamp"
       jobs=$arg
       load=""
+    elif [[ $cmd == memstress ]]; then
+      name="$flavor-mem$arg-j${ROC_JOBS:-1}-run$run-$stamp"
+      jobs=${ROC_JOBS:-1}
+      # Keeps hog-MiB of anonymous memory resident inside the container's
+      # memory limit (no swap), so the tests run under cgroup reclaim. The
+      # container's own memory PSI is sampled every 200 ms. ROC_BUSY adds that many
+      # busy loops in the same cgroup.
+      load="python3 -c 'import sys,time
+n=int(sys.argv[1])<<20
+b=bytearray(n)
+import os
+for o in range(0,n,1<<20): b[o:o+(1<<20)]=os.urandom(1<<20)
+while True:
+    for i in range(0,n,4096): b[i]=(b[i]+1)&255
+    time.sleep(0.2)' $arg & for i in \$(seq 1 ${ROC_BUSY:-0}); do (while :; do :; done) & done; (while :; do echo \$(date +%s%3N) \$(tr '\\n' ' ' </sys/fs/cgroup/memory.pressure) \$(cat /sys/fs/cgroup/memory.current); sleep 0.2; done) >/src/$out/logs/$name.cgroup-psi.log & sleep 3;"
     else
       name="$flavor-stress$arg-run$run-$stamp"
       jobs=1
