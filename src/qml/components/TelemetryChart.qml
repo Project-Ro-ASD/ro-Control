@@ -288,6 +288,9 @@ ColumnLayout {
         Item {}
         RowLayout {
             Layout.fillWidth: true
+            // The canvas and inspection coordinates advance left to right.
+            LayoutMirroring.enabled: false
+            LayoutMirroring.childrenInherit: true
             Repeater {
                 model: [0, 0.5, 1]
                 Label {

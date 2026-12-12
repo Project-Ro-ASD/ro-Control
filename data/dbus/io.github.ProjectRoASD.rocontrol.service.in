@@ -1,0 +1,5 @@
+[D-BUS Service]
+Name=io.github.ProjectRoASD.rocontrol
+Exec=/bin/false
+User=root
+SystemdService=ro-control.service

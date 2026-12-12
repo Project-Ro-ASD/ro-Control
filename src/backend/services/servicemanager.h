@@ -1,5 +1,7 @@
 #pragma once
 
+#include <QSet>
+
 #include <QAbstractListModel>
 #include <QObject>
 #include <QSortFilterProxyModel>
@@ -228,6 +230,8 @@ private:
   ServiceDetailModel m_detailModel;
 
   ServiceScope m_activeScope = ServiceScope::System;
+  QSet<ServiceScope> m_verifiedScopes;
+  QSet<ServiceScope> m_recoveringScopes;
   QString m_providerState = QStringLiteral("idle");
   QString m_errorMessage;
   bool m_loading = false;

@@ -59,8 +59,10 @@ TestCase {
     function test_reducedMotion() {
         Style.Motion.factor = 0;
         compare(Style.Motion.fastMs, 0);
+        compare(Style.Motion.standardMs, 0);
         Style.Motion.factor = 1;
         compare(Style.Motion.fastMs, Style.RoTokens.motionFastMs);
+        compare(Style.Motion.standardMs, Style.RoTokens.motionWindowOpenMs);
     }
     function test_keyboardAction() {
         action.forceActiveFocus(Qt.TabFocusReason);

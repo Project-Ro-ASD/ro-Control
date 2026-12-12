@@ -11,7 +11,7 @@ QString errorKindToListState(ProviderErrorKind kind) {
   case ProviderErrorKind::Disconnected:
     return QStringLiteral("disconnected");
   case ProviderErrorKind::NotFound:
-    return QStringLiteral("empty");
+    return QStringLiteral("error");
   case ProviderErrorKind::Other:
     return QStringLiteral("error");
   case ProviderErrorKind::None:
@@ -372,7 +372,10 @@ void ServiceManager::refresh() {
   const QString nextState =
       (m_providerState == QStringLiteral("ready") && m_totalCount > 0)
           ? m_providerState
-          : QStringLiteral("loading");
+      : m_recoveringScopes.contains(m_activeScope)
+          ? QStringLiteral("reconnecting")
+      : m_verifiedScopes.contains(m_activeScope) ? QStringLiteral("loading")
+                                                 : QStringLiteral("connecting");
   setProviderState(nextState, QString(), true);
   m_provider->fetchServices(m_activeScope, m_listRequestId);
 }
@@ -477,6 +480,7 @@ void ServiceManager::setActiveScope(const QString &scope) {
   clearSelection();
   m_listModel.clear();
   recomputeCounts();
+  setProviderState(QStringLiteral("idle"), QString(), false);
   refresh();
 }
 
@@ -492,8 +496,13 @@ void ServiceManager::onServicesFetched(quint64 requestId,
                                        const ServiceListResult &result) {
   if (m_diagnosticRequests.contains(requestId)) {
     const auto scope = m_diagnosticRequests.take(requestId);
-    if (scope == result.scope)
+    if (scope == result.scope) {
+      if (result.ok) {
+        m_verifiedScopes.insert(scope);
+        m_recoveringScopes.remove(scope);
+      }
       emit diagnosticSnapshot(result);
+    }
     return;
   }
   if (requestId != m_listRequestId) {
@@ -504,11 +513,21 @@ void ServiceManager::onServicesFetched(quint64 requestId,
   if (!result.ok) {
     m_listModel.clear();
     recomputeCounts();
-    setProviderState(errorKindToListState(result.errorKind),
-                     result.errorMessage, false);
+    QString state = errorKindToListState(result.errorKind);
+    if (result.errorKind == ProviderErrorKind::Disconnected) {
+      if (m_verifiedScopes.contains(result.scope)) {
+        m_recoveringScopes.insert(result.scope);
+      } else {
+        state = result.providerMissing ? QStringLiteral("not_found")
+                                       : QStringLiteral("unavailable");
+      }
+    }
+    setProviderState(state, result.errorMessage, false);
     return;
   }
 
+  m_verifiedScopes.insert(result.scope);
+  m_recoveringScopes.remove(result.scope);
   m_listModel.setServices(result.services);
   recomputeCounts();
 
@@ -543,18 +562,24 @@ void ServiceManager::onConnectionStateChanged(ServiceScope scope,
           return entry.value() == scope;
         });
   }
-  if (scope != m_activeScope) {
+  if (!connected && m_verifiedScopes.contains(scope))
+    m_recoveringScopes.insert(scope);
+
+  if (scope != m_activeScope)
     return;
-  }
 
   if (!connected) {
+    if (!m_verifiedScopes.contains(scope))
+      return;
     ++m_listRequestId;
+    m_listModel.clear();
+    recomputeCounts();
     setProviderState(QStringLiteral("disconnected"),
                      QStringLiteral("Connection to systemd (%1) was lost.")
                          .arg(serviceScopeToString(scope)),
                      false);
-    if (!m_selectedServiceId.isEmpty() &&
-        m_detailModel.state() == QStringLiteral("loading")) {
+    if (!m_selectedServiceId.isEmpty()) {
+      ++m_detailRequestId;
       m_detailModel.setError(
           ServiceId::fromKey(m_selectedServiceId),
           QStringLiteral("disconnected"),
@@ -564,7 +589,7 @@ void ServiceManager::onConnectionStateChanged(ServiceScope scope,
     return;
   }
 
-  // Reconnected: automatically reload the service list (and selected detail).
+  // Verify the list again when a manager acquires the bus name.
   refresh();
   if (!m_selectedServiceId.isEmpty()) {
     selectService(m_selectedServiceId);

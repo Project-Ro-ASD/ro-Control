@@ -21,6 +21,7 @@ Item {
     property bool windowVisible: true
     property var history: null
     readonly property bool presenting: visible && windowVisible
+    property string controlConnection: "unknown"
     readonly property bool policyVerified: fanController?.serviceAvailable === true
         && fanController.sampleAvailable === true && !!fanController.appliedMode
     readonly property bool canChangePolicy: policyVerified && fanController.controlSupported
@@ -231,9 +232,8 @@ Item {
                 Components.EmptyState {
                     Layout.fillWidth: true
                     theme: page.theme
-                    visible: !page.fanController?.serviceAvailable || !page.fanController.sampleAvailable || !page.hasDetectedFans
-                    text: !page.fanController?.serviceAvailable ? qsTr("The ro-Control system service is unavailable.")
-                        : !page.fanController.sampleAvailable ? qsTr("Waiting for a valid fan controller sample.")
+                    visible: page.policyVerified && (!page.fanController.sampleAvailable || !page.hasDetectedFans)
+                    text: !page.fanController?.sampleAvailable ? qsTr("Waiting for a valid fan controller sample.")
                         : qsTr("No supported fan channels were detected.")
                 }
                 Components.DisclosureButton {
@@ -748,12 +748,12 @@ Item {
                                 id: statusBadgeText
                                 anchors.centerIn: parent
                                 text: {
-                                    if (page.fanController && !page.fanController.serviceAvailable)
-                                        return qsTr("SERVICE UNAVAILABLE");
-                                    if (page.fanController && page.fanController.requestInFlight)
-                                        return qsTr("APPLYING...");
-                                    if (page.fanController && page.fanController.safetyOverrideActive)
+                                    if (page.fanController?.safetyOverrideActive)
                                         return qsTr("THERMAL OVERRIDE (100%)");
+                                    if (!page.policyVerified)
+                                        return Status.label(page.controlConnection);
+                                    if (page.fanController?.requestInFlight)
+                                        return qsTr("APPLYING...");
                                     if (page.policyVerified && page.fanController.controlSupported)
                                         return qsTr("Active profile: %1").arg(page.modeTitle(page.fanController.appliedMode));
                                     return qsTr("Profile not verified");
@@ -788,12 +788,12 @@ Item {
                             text: {
                                 if (!page.fanController)
                                     return "";
-                                if (!page.fanController.serviceAvailable)
-                                    return qsTr("ro-Control system service is unavailable. Start ro-control.service to read or change fan policies.");
                                 if (page.fanController.safetyOverrideActive)
                                     return qsTr("Thermal safety override is active (%1 °C >= %2 °C). Fan speed is locked at 100% until temperature recovers.")
                                            .arg(page.fanController.gpuTemperatureC)
                                            .arg(page.fanController.thermalThresholdC);
+                                if (!page.fanController.serviceAvailable)
+                                    return qsTr("Fan policy controls require a Control1 connection. Temperature monitoring remains available where sensors are detected.");
                                 if (page.fanController.lastOperationCode === "unauthorized")
                                     return qsTr("Authorization denied: %1").arg(page.fanController.statusMessage);
                                 return page.fanController.statusMessage;

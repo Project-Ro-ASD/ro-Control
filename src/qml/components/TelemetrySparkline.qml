@@ -136,7 +136,7 @@ Canvas {
             segments.push(segment);
 
         ctx.strokeStyle = lineColor;
-        ctx.lineWidth = 1.5;
+        ctx.lineWidth = theme.metrics.chartStroke;
         for (const run of segments) {
             const first = run[0];
             if (run.length > 1) {

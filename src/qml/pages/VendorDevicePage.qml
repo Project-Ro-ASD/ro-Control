@@ -170,7 +170,15 @@ Item {
         return text.length > 0 ? text : fallbackText;
     }
 
-    Dialog {
+    component VendorAction: Components.ActionButton {
+        theme: page.theme
+        uiScale: page.uiScale
+        compact: true
+    }
+
+    Components.ThemedDialog {
+        theme: page.theme
+        uiScale: page.uiScale
         id: vendorActionConfirmDialog
         objectName: "vendorActionConfirmDialog"
         modal: true
@@ -289,7 +297,7 @@ Item {
                             }
                         }
 
-                        Button {
+                        VendorAction {
                             objectName: "vendorRefreshButton"
                             text: (page.oemCenter && page.oemCenter.busy) ? qsTr("Refreshing…") : qsTr("Refresh")
                             enabled: page.oemCenter !== null && !page.oemCenter.busy && !page.actionBusy
@@ -404,12 +412,12 @@ Item {
 
             // 2. Performance Profile & Battery Management Row
             RowLayout {
+                visible: !page.active || page.currentView === "device"
                 Layout.fillWidth: true
                 spacing: Math.round(Style.RoTokens.spaceMd * page.uiScale)
 
                 Rectangle {
                     objectName: "vendorPerformanceCard"
-                    visible: !page.active || page.currentView === "device"
                     Layout.fillWidth: true
                     radius: Math.round(Style.RoTokens.radiusMd * page.uiScale)
                     color: page.theme.cardStrong
@@ -448,10 +456,10 @@ Item {
 
                             Repeater {
                                 model: page.performanceProfile.availableProfiles ? page.performanceProfile.availableProfiles : []
-                                delegate: Button {
+                                delegate: VendorAction {
                                     required property string modelData
                                     text: modelData
-                                    highlighted: modelData === page.performanceProfile.currentProfile
+                                    selected: modelData === page.performanceProfile.currentProfile
                                     enabled: page.canControlPerformanceProfile()
                                     Accessible.name: qsTr("Set performance profile %1").arg(modelData)
                                     onClicked: {
@@ -481,7 +489,6 @@ Item {
 
                 Rectangle {
                     objectName: "vendorBatteryCard"
-                    visible: !page.active || page.currentView === "device"
                     Layout.fillWidth: true
                     radius: Math.round(Style.RoTokens.radiusMd * page.uiScale)
                     color: page.theme.cardStrong
@@ -520,11 +527,11 @@ Item {
 
                             Repeater {
                                 model: [60, 80, 100]
-                                delegate: Button {
+                                delegate: VendorAction {
                                     required property int modelData
                                     objectName: "batteryLimitButton_" + modelData
                                     text: modelData + "%"
-                                    highlighted: page.batteryManagement.chargeEndThreshold === modelData
+                                    selected: page.batteryManagement.chargeEndThreshold === modelData
                                     enabled: page.canControlBatteryLimit()
                                     Accessible.name: qsTr("Set battery charge limit to %1 percent").arg(modelData)
                                     onClicked: {
@@ -566,12 +573,12 @@ Item {
 
             // 3. Keyboard Backlight & Cooling/Graphics Row
             RowLayout {
+                visible: !page.active || page.currentView === "device"
                 Layout.fillWidth: true
                 spacing: Math.round(Style.RoTokens.spaceMd * page.uiScale)
 
                 Rectangle {
                     objectName: "vendorKeyboardCard"
-                    visible: !page.active || page.currentView === "device"
                     Layout.fillWidth: true
                     radius: Math.round(Style.RoTokens.radiusMd * page.uiScale)
                     color: page.theme.cardStrong
@@ -613,11 +620,11 @@ Item {
 
                             Repeater {
                                 model: page.keyboardLevels()
-                                delegate: Button {
+                                delegate: VendorAction {
                                     required property int modelData
                                     objectName: "kbdLevelButton_" + modelData
                                     text: modelData === 0 ? qsTr("Off") : String(modelData)
-                                    highlighted: page.keyboardBacklight.currentLevel === modelData
+                                    selected: page.keyboardBacklight.currentLevel === modelData
                                     enabled: page.canControlKeyboardBacklight()
                                     Accessible.name: qsTr("Set keyboard backlight level %1").arg(modelData)
                                     onClicked: {
@@ -649,7 +656,6 @@ Item {
 
                 Rectangle {
                     objectName: "vendorCoolingCard"
-                    visible: !page.active || page.currentView === "device"
                     Layout.fillWidth: true
                     radius: Math.round(Style.RoTokens.radiusMd * page.uiScale)
                     color: page.theme.cardStrong
@@ -688,7 +694,7 @@ Item {
                             Layout.fillWidth: true
                         }
 
-                        Button {
+                        VendorAction {
                             objectName: "coolingToolHandoffButton"
                             visible: page.cooling.recommendedToolId && String(page.cooling.recommendedToolId).length > 0
                             enabled: page.canLaunchToolId(page.cooling.recommendedToolId)
@@ -718,7 +724,7 @@ Item {
             // 4. Graphics Configuration Card
             Rectangle {
                 objectName: "vendorGraphicsCard"
-                    visible: !page.active || page.currentView === "device"
+                visible: !page.active || page.currentView === "device"
                 Layout.fillWidth: true
                 radius: Math.round(Style.RoTokens.radiusMd * page.uiScale)
                 color: page.theme.cardStrong
@@ -741,7 +747,7 @@ Item {
                             font.weight: Font.DemiBold
                             Layout.fillWidth: true
                         }
-                        Button {
+                        VendorAction {
                             objectName: "graphicsToolHandoffButton"
                             visible: page.graphics.recommendedToolId && String(page.graphics.recommendedToolId).length > 0
                             enabled: page.canLaunchToolId(page.graphics.recommendedToolId)
@@ -782,7 +788,7 @@ Item {
             // 5. Hardware Capabilities Card
             Rectangle {
                 objectName: "vendorCapabilitiesCard"
-                    visible: !page.active || page.currentView === "capabilities"
+                visible: !page.active || page.currentView === "capabilities"
                 Layout.fillWidth: true
                 radius: Math.round(Style.RoTokens.radiusMd * page.uiScale)
                 color: page.theme.cardStrong
@@ -943,7 +949,7 @@ Item {
                                         font.weight: Font.DemiBold
                                     }
 
-                                    Button {
+                                    VendorAction {
                                         objectName: "launchToolButton_" + modelData.id
                                         visible: modelData.canLaunch === true
                                         enabled: !page.actionBusy && modelData.canLaunch === true
@@ -1048,7 +1054,7 @@ Item {
                                         Layout.fillWidth: true
                                     }
 
-                                    Button {
+                                    VendorAction {
                                         objectName: "roStoreHandoffButton_" + modelData.toolId
                                         text: page.roStoreBoundary.status === "package_handoff_supported" && modelData.canOpenPackage === true
                                               ? qsTr("View in Ro-Store") : qsTr("Open Ro-Store")

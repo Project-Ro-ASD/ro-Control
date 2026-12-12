@@ -1,4 +1,5 @@
 import QtQuick
+import "../style" as Style
 import QtQuick.Controls
 import QtQuick.Layouts
 
@@ -13,6 +14,7 @@ Button {
 
     text: title
     flat: true
+    hoverEnabled: true
     readonly property int symbolSize: Math.round(theme.metrics.iconSize * uiScale)
     implicitWidth: compact ? symbolSize + 2 * theme.tokens.spaceSm : contentItem.implicitWidth + 2 * leftPadding
     implicitHeight: Math.max(Math.round(theme.metrics.controlHeight * uiScale),
@@ -52,10 +54,14 @@ Button {
 
     background: Rectangle {
         radius: entry.theme.tokens.radiusSm
-        color: entry.selected ? entry.theme.selected
-                              : entry.down ? entry.theme.pressed
+        color: entry.down ? entry.theme.pressed
+                              : entry.selected ? entry.theme.selected
                               : entry.hovered ? entry.theme.hover : "transparent"
-        border.width: entry.visualFocus ? 2 : 0
+        Behavior on color {
+            enabled: entry.enabled && Style.Motion.fastMs > 0
+            ColorAnimation { duration: Style.Motion.fastMs; easing.type: Style.Motion.exitEasing }
+        }
+        border.width: entry.visualFocus ? 2 * entry.theme.tokens.borderWidth : 0
         border.color: entry.theme.accentA
 
         Rectangle {

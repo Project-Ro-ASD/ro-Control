@@ -35,6 +35,11 @@ assert action.find("annotate[@key='org.freedesktop.policykit.exec.path']").text 
 assert action.find("annotate[@key='org.freedesktop.policykit.exec.allow_gui']") is None
 bus_policy = ET.parse(root / 'usr/share/dbus-1/system.d/io.github.ProjectRoASD.rocontrol.conf')
 assert bus_policy.find("policy[@user='root']/allow[@own='io.github.ProjectRoASD.rocontrol']") is not None
+activation = (root / 'usr/share/dbus-1/system-services/io.github.ProjectRoASD.rocontrol.service').read_text()
+assert 'Name=io.github.ProjectRoASD.rocontrol' in activation
+assert 'Exec=/bin/false' in activation
+assert 'User=root' in activation
+assert 'SystemdService=ro-control.service' in activation
 for scope, arguments in (('system', '--daemon --system'), ('user', '--session-bridge')):
     unit = (root / f'usr/lib/systemd/{scope}/ro-control.service').read_text()
     assert f'ExecStart=/usr/bin/ro-control {arguments}' in unit

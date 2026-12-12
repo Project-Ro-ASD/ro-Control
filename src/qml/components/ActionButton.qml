@@ -7,6 +7,8 @@ Button {
     required property var theme
     property string tone: "neutral"
     property bool compact: false
+    property bool selected: false
+    Accessible.selected: selected || checked
     property real uiScale: 1
 
     readonly property color fillColor: tone === "primary" ? theme.accentA : tone === "tertiary" ? "transparent"
@@ -21,9 +23,11 @@ Button {
                                        : tone === "warning" ? theme.warning
                                        : tone === "success" ? theme.success : theme.text
     activeFocusOnTab: true
+    hoverEnabled: true
 
     implicitHeight: compact ? Math.max(Math.round(theme.metrics.controlHeight * uiScale),
-                                       contentItem.implicitHeight + topPadding + bottomPadding) : 46
+                                       contentItem.implicitHeight + topPadding + bottomPadding) : Math.max(Math.round((theme.metrics.controlHeight + Style.RoTokens.spaceSm) * uiScale),
+                                                          contentItem.implicitHeight + topPadding + bottomPadding)
     implicitWidth: Math.max(compact ? 0 : 160, contentItem.implicitWidth + leftPadding + rightPadding)
     leftPadding: Style.RoTokens.spaceLg
     rightPadding: Style.RoTokens.spaceLg
@@ -33,7 +37,7 @@ Button {
     contentItem: Text {
         text: control.text
         color: control.textColor
-        font.pixelSize: control.compact ? Math.round(control.theme.metrics.body * control.uiScale) : 15
+        font.pixelSize: control.compact ? Math.round(control.theme.metrics.body * control.uiScale) : Math.round(control.theme.metrics.actionText * control.uiScale)
         font.weight: Font.DemiBold
         horizontalAlignment: Text.AlignHCenter
         verticalAlignment: Text.AlignVCenter
@@ -43,12 +47,16 @@ Button {
 
     background: Rectangle {
         radius: control.compact ? Style.RoTokens.radiusSm : Style.RoTokens.radiusMd
-        color: !control.enabled ? control.theme.cardStrong
+        color: !control.enabled ? (control.selected ? control.theme.infoBg : control.theme.cardStrong)
             : control.down ? control.theme.mix(control.fillColor.a ? control.fillColor : control.theme.card, control.textColor, 0.18)
-            : control.hovered ? control.theme.mix(control.fillColor.a ? control.fillColor : control.theme.card, control.textColor, 0.10)
+            : control.selected || control.checked || control.hovered ? control.theme.mix(control.fillColor.a ? control.fillColor : control.theme.card, control.textColor, 0.10)
             : control.fillColor
+        Behavior on color {
+            enabled: control.visible && control.enabled && Style.Motion.fastMs > 0
+            ColorAnimation { duration: Style.Motion.fastMs; easing.type: Style.Motion.exitEasing }
+        }
         border.width: control.visualFocus ? 2 * Style.RoTokens.borderWidth : Style.RoTokens.borderWidth
-        border.color: control.visualFocus ? control.theme.accentA : !control.enabled ? control.theme.border
+        border.color: control.visualFocus || control.selected ? control.theme.accentA : !control.enabled ? control.theme.border
             : control.tone === "tertiary" ? "transparent" : control.borderColor
         Rectangle {
             objectName: "keyboardFocusRing"

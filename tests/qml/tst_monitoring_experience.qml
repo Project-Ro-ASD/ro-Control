@@ -193,6 +193,22 @@ TestCase {
         compare(chart.traces[0].points.length, 3);
     }
 
+    function test_timeAxisFollowsPlotInRightToLeftLayout() {
+        const time = Date.now();
+        const history = createTemporaryObject(chartPanel, testCase, {now: time});
+        history.append("cpu", {capturedAtUtcMs: time - 1000, valid: true}, 21);
+        ++history.revision;
+        const chart = createTemporaryObject(telemetryChart, testCase, {buffer: history});
+        chart.LayoutMirroring.enabled = true;
+        chart.LayoutMirroring.childrenInherit = true;
+        const first = findChild(chart, "chartTimeTick0");
+        const last = findChild(chart, "chartTimeTick1");
+        verify(first && last);
+        tryVerify(() => first.x < last.x);
+        compare(first.text, "60 s ago");
+        compare(last.text, "Now");
+    }
+
     function test_currentStatusDoesNotRewriteHistory() {
         const time = Date.now();
         const history = createTemporaryObject(chartPanel, testCase, {now: time});

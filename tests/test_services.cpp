@@ -122,6 +122,7 @@ private slots:
   void serviceDetailPopulatesResultAndMainPid();
   void providerAndDetailErrorStatesAreDistinct();
   void disconnectAndReconnectReloadsWithoutFreezing();
+  void initialFailureAndReconnectStateAreScopeSpecific();
   void staleAsyncResponsesAreIgnored();
   void resolveProcessServiceOutcomeRules();
   void openServiceAndOpenWithFilter();
@@ -397,6 +398,41 @@ void ServicesTest::providerAndDetailErrorStatesAreDistinct() {
   QTRY_COMPARE(manager.detail()->state(), QStringLiteral("access_denied"));
 }
 
+void ServicesTest::initialFailureAndReconnectStateAreScopeSpecific() {
+  MockSystemdProvider provider;
+  ServiceManager manager(&provider);
+  provider.nextListResult.errorKind = ProviderErrorKind::Disconnected;
+
+  QCOMPARE(manager.providerState(), QStringLiteral("idle"));
+  manager.refresh();
+  QCOMPARE(manager.providerState(), QStringLiteral("connecting"));
+  provider.emitConnectionChanged(ServiceScope::System, false);
+  QTRY_COMPARE(manager.providerState(), QStringLiteral("unavailable"));
+
+  provider.nextListResult.providerMissing = true;
+  manager.refresh();
+  QTRY_COMPARE(manager.providerState(), QStringLiteral("not_found"));
+
+  provider.nextListResult = {};
+  provider.nextListResult.ok = true;
+  provider.emitConnectionChanged(ServiceScope::System, true);
+  QCOMPARE(manager.providerState(), QStringLiteral("connecting"));
+  QTRY_COMPARE(manager.providerState(), QStringLiteral("empty"));
+
+  provider.emitConnectionChanged(ServiceScope::System, false);
+  QCOMPARE(manager.providerState(), QStringLiteral("disconnected"));
+  provider.emitConnectionChanged(ServiceScope::System, true);
+  QCOMPARE(manager.providerState(), QStringLiteral("reconnecting"));
+  QTRY_COMPARE(manager.providerState(), QStringLiteral("empty"));
+
+  provider.nextListResult = {};
+  provider.nextListResult.errorKind = ProviderErrorKind::Disconnected;
+  provider.nextListResult.providerMissing = true;
+  manager.setActiveScope(QStringLiteral("user"));
+  QCOMPARE(manager.providerState(), QStringLiteral("connecting"));
+  QTRY_COMPARE(manager.providerState(), QStringLiteral("not_found"));
+}
+
 void ServicesTest::disconnectAndReconnectReloadsWithoutFreezing() {
   auto *provider = new MockSystemdProvider();
   provider->nextListResult.ok = true;
@@ -507,10 +543,11 @@ void ServicesTest::liveSystemdDBusSmokeTest() {
   ServiceManager manager(&liveProvider);
 
   manager.refresh();
-  QTRY_VERIFY_WITH_TIMEOUT(manager.providerState() != QStringLiteral("loading"),
-                           5000);
+  QTRY_VERIFY_WITH_TIMEOUT(!manager.loading(), 5000);
 
   if (manager.providerState() == QStringLiteral("disconnected") ||
+      manager.providerState() == QStringLiteral("unavailable") ||
+      manager.providerState() == QStringLiteral("not_found") ||
       manager.providerState() == QStringLiteral("access_denied")) {
     QSKIP("systemd D-Bus service is unavailable or restricted in this "
           "environment.");
@@ -826,8 +863,7 @@ void ServicesTest::liveProcessToServiceToLogsChain() {
   // --- 2. Live User Service chain (find any active user service with MainPID)
   // ---
   serviceManager.setActiveScope(QStringLiteral("user"));
-  QTRY_VERIFY_WITH_TIMEOUT(
-      serviceManager.providerState() != QStringLiteral("loading"), 5000);
+  QTRY_VERIFY_WITH_TIMEOUT(!serviceManager.loading(), 5000);
   if (serviceManager.providerState() != QStringLiteral("ready")) {
     QSKIP("User systemd manager unavailable in this environment.");
   }

@@ -231,6 +231,48 @@ TestCase {
         }
     }
 
+    Component {
+        id: controlClientFixture
+        QtObject {
+            property string connectionState: "unavailable"
+            property int requests: 0
+            function probeConnection() {
+                ++requests;
+                connectionState = "connecting";
+            }
+        }
+    }
+
+    function test_controlStatusRetryAndRapidNavigation() {
+        const client = createTemporaryObject(controlClientFixture, testCase);
+        const window = createTemporaryObject(mainWindowComponent, null, {controlClient: client});
+        verify(window);
+        window.requestActivate();
+        tryCompare(window, "active", true);
+        const retry = findChild(window, "controlServiceRetry");
+        verify(retry.visible && retry.enabled);
+        retry.forceActiveFocus(Qt.TabFocusReason);
+        keyClick(Qt.Key_Space);
+        compare(client.requests, 1);
+        verify(!retry.enabled);
+        keyClick(Qt.Key_Space);
+        compare(client.requests, 1);
+        client.connectionState = "connected";
+        verify(!retry.visible);
+
+        const stack = findChild(window, "applicationPages");
+        window.navigate("power");
+        window.navigate("telemetry");
+        window.navigate("services");
+        window.navigate("diagnostics");
+        compare(window.activePageId, "diagnostics");
+        compare(window.systemSection, "power");
+        compare(stack.opacity, 1);
+        window.navigate("settings");
+        tryCompare(stack, "opacity", 1);
+        window.close();
+    }
+
     function test_mainNavigationOnNarrowWindowWithDynamicVendor() {
         mockOemCenter.vendorTabTitle = "ASUS Republic of Gamers – Advanced Device Center";
         const window = createTemporaryObject(mainWindowComponent, null);
@@ -259,6 +301,13 @@ TestCase {
             compare(history.active, ["overview", "telemetry", "cooling"].includes(pageId));
         }
         window.navigate("oem");
+        const vendorPage = findChild(window, "vendorDevicePage");
+        const vendorHeader = findChild(vendorPage, "vendorHeaderCard");
+        const capabilities = findChild(vendorPage, "vendorCapabilitiesCard");
+        verify(vendorHeader && capabilities);
+        vendorPage.currentView = "capabilities";
+        tryVerify(() => capabilities.visible && capabilities.y >= vendorHeader.y + vendorHeader.height
+                      && capabilities.y - vendorHeader.y - vendorHeader.height <= testTheme.tokens.spaceMd);
         mockOemCenter.showVendorTab = false;
         compare(window.activePageId, "overview");
         tryVerify(() => !vendor.visible);
@@ -311,12 +360,55 @@ TestCase {
         const sections = findChild(window, "overviewSectionGrid");
         tryCompare(grid, "columns", 4);
         tryCompare(sections, "columns", 2);
+        window.width = 3840;
+        window.height = 2160;
+        const cap = 1440 * overview.uiScale;
+        const workspace = findChild(window, "applicationPages");
+        tryVerify(() => Math.abs(workspace.width - 1920 * overview.uiScale) < 1);
+        tryVerify(() => Math.abs(grid.width - cap) < 1);
+        tryVerify(() => Math.abs(sections.width - cap) < 1);
+        verify(findChild(window, "overviewCpuCard").width < cap / 4);
         window.width = 1024;
         tryCompare(grid, "columns", 2);
         tryCompare(sections, "columns", 1);
         window.hide();
         compare(window.visiblePageId, "");
         verify(!history.active);
+        window.close();
+    }
+
+    function test_dialogEscapeAndNavigationWithReducedMotion() {
+        const preferences = createTemporaryQmlObject(
+            'import QtQuick; QtObject { property bool reducedMotion: true; property real animationDurationFactor: 1 }',
+            testCase);
+        const window = createTemporaryObject(mainWindowComponent, null, {uiPreferences: preferences});
+        window.requestActivate();
+        tryCompare(window, "active", true);
+        tryCompare(Style.Motion, "fastMs", 0);
+        window.navigate("oem");
+        const page = findChild(window, "vendorDevicePage");
+        verify(page);
+        const dialog = findChild(page, "vendorActionConfirmDialog");
+        verify(dialog);
+        mockOemCenter.lastBatteryLimitSet = -1;
+
+        page.requestConfirmation("battery_limit", "Confirmation", "Fixture action", 60);
+        tryVerify(() => dialog.opened && dialog.activeFocus);
+        keyClick(Qt.Key_Escape);
+        tryVerify(() => !dialog.visible);
+        compare(mockOemCenter.lastBatteryLimitSet, -1);
+
+        page.requestConfirmation("battery_limit", "Confirmation", "Fixture action", 60);
+        tryVerify(() => dialog.opened);
+        window.navigate("settings");
+        tryVerify(() => !dialog.visible);
+        compare(mockOemCenter.lastBatteryLimitSet, -1);
+
+        window.navigate("oem");
+        page.requestConfirmation("battery_limit", "Confirmation", "Fixture action", 60);
+        tryVerify(() => dialog.opened && dialog.opacity === 1);
+        dialog.accept();
+        compare(mockOemCenter.lastBatteryLimitSet, 60);
         window.close();
     }
 
@@ -409,6 +501,7 @@ TestCase {
         compare(page.statusLabel("unavailable"), "Unavailable");
         compare(page.statusLabel("unknown"), "Unknown");
         compare(page.statusLabel("read_only"), "Read-Only");
+
     }
 
     function test_controlsToolLaunchAndRoStoreRequireExplicitConfirmation() {
@@ -491,7 +584,7 @@ TestCase {
         compare(mockOemCenter.lastBatteryLimitSet, -1);
         const dialog = findChild(page, "vendorActionConfirmDialog");
         verify(dialog);
-        verify(dialog.opened);
+        tryVerify(() => dialog.opened);
         dialog.accept();
         compare(mockOemCenter.lastBatteryLimitSet, 60);
 

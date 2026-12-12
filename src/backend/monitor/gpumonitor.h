@@ -137,6 +137,9 @@ public:
     m_diagnosticsInventoryEnabled = enabled;
   }
   QVariantMap samplingDiagnostics() const;
+  // Monotonic (CLOCK_MONOTONIC, ms) record of the last sampling events: timer
+  // ticks, deferred ticks, worker start/end, publication and discarded samples.
+  QVariantList samplingTimeline() const;
   bool inventoryObserved() const {
     return m_drmCapturedAt > 0 && !m_drmDeadline.hasExpired();
   }
@@ -174,6 +177,26 @@ signals:
 
 private:
   struct Sample;
+  enum class TimingEvent : quint8 {
+    Tick,
+    Deferred,
+    Submit,
+    WorkerStart,
+    WorkerEnd,
+    Publish,
+    Discard,
+  };
+  struct TimingRecord {
+    qint64 monotonicMs = 0;
+    quint64 generation = 0;
+    TimingEvent kind = TimingEvent::Tick;
+    qint64 value = -1;
+  };
+  void recordTiming(TimingEvent kind, qint64 monotonicMs, quint64 generation,
+                    qint64 value = -1);
+  // Invalidates samples of the previous selection or resume epoch. Returns true
+  // when a query of that epoch was still running.
+  bool advanceGeneration();
   static Sample fetchSample(int index, const QString &uuid,
                             const QString &drmDevice, QDeadlineTimer deadline,
                             bool collectInventory, bool probeNvidia);
@@ -238,7 +261,15 @@ private:
   quint64 m_processSamplingGeneration = 0;
   bool m_processQueryInFlight = false;
   quint64 m_refreshTickCount = 0;
+  // A query of the current generation is running. Queries of older
+  // generations may still finish, but their results are discarded.
   bool m_asyncRefreshInFlight = false;
+  // A tick arrived while the current query was running; start the next query as
+  // soon as it finishes instead of waiting for the following tick.
+  bool m_refreshQueued = false;
+  quint64 m_deferredTicks = 0;
+  quint64 m_discardedSamples = 0;
+  QList<TimingRecord> m_timeline;
   bool m_diagnosticsInventoryEnabled = false;
   QElapsedTimer m_samplingClock;
   qint64 m_queryDurationMs = -1;

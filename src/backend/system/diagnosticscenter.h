@@ -77,7 +77,7 @@ public:
                  const QString &oemState);
   void kernelJournal(const QString &state, int kernelErrors, int oomKills,
                      qint64 observedAt);
-  void connection(bool connected);
+  void connection(bool connected, const QString &state = {});
   void gpuTiming(const QVariantMap &timing);
   void controlResult(const ControlResult &result, bool audit = false);
 

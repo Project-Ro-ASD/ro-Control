@@ -839,7 +839,9 @@ Flickable {
             }
         }
 
-        Dialog {
+        ThemedDialog {
+            theme: page.theme
+            uiScale: page.uiScale
             id: analysisPreview
             objectName: "aiDiagnosticPreviewDialog"
             title: qsTr("Diagnostic Data Preview")
@@ -988,7 +990,9 @@ Flickable {
         }
     }
 
-    Dialog {
+    ThemedDialog {
+        theme: page.theme
+        uiScale: page.uiScale
         id: confirmSentinelDialog
         modal: true
         title: qsTr("Confirm Sentinel Action")
@@ -1026,7 +1030,9 @@ Flickable {
         }
     }
 
-    Dialog {
+    ThemedDialog {
+        theme: page.theme
+        uiScale: page.uiScale
         id: confirmHandoffDialog
         modal: true
         title: qsTr("Confirm Ro-Store Handoff")
