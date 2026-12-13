@@ -7,6 +7,7 @@
 #include <QString>
 #include <QStringList>
 #include <QtGlobal>
+#include <QVariantMap>
 
 #include "hardwareprobe.h"
 #include "monitor/telemetrycontract.h"
@@ -169,6 +170,9 @@ namespace ProviderRegistry {
 QString drmGpuProviderId(const HardwareProbe::GpuHardwareIdentity &identity);
 ProviderDescriptor describeGpuSample(const QVariantMap &metrics);
 ProviderDescriptor describeGpuProvider(const GpuMonitor *gpu = nullptr);
+// Capture GUI-owned samples before evaluating the read-only hardware report.
+QList<ProviderDescriptor> captureGpuProviders(const GpuMonitor *gpu);
+QVariantMap collectHardwareOverview(QList<ProviderDescriptor> observed);
 QList<ProviderDescriptor>
 describeAllGpuProviders(const GpuMonitor *gpu = nullptr);
 

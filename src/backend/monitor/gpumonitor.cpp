@@ -714,6 +714,8 @@ GpuMonitor::GpuMonitor(QObject *parent, bool processSamplingEnabled)
     }
   }
 
+  connect(this, &GpuMonitor::metricsChanged, this,
+          &GpuMonitor::hardwareOverviewChanged);
   m_timer.setInterval(1000);
   m_timer.setTimerType(Qt::CoarseTimer);
   m_samplingClock.start();
@@ -1225,6 +1227,8 @@ void GpuMonitor::recordTiming(TimingEvent kind, qint64 monotonicMs,
 
 bool GpuMonitor::advanceGeneration() {
   ++m_generation;
+  ++m_overviewRevision;
+  m_overviewDeadline = QDeadlineTimer();
   m_refreshQueued = false;
   return std::exchange(m_asyncRefreshInFlight, false);
 }
@@ -1244,6 +1248,8 @@ void GpuMonitor::refresh() {
 
 void GpuMonitor::requestRefresh() {
   m_compatibilityDeadline = QDeadlineTimer();
+  m_overviewDeadline = QDeadlineTimer();
+  ++m_overviewRevision;
   refreshAsync();
 }
 
@@ -1689,6 +1695,48 @@ QVariantMap GpuMonitor::hardwareCompatibility() const {
     m_compatibilityDeadline = QDeadlineTimer(15000);
   }
   return m_compatibilityReport;
+}
+
+QVariantMap GpuMonitor::hardwareOverviewForView() {
+  using namespace RoControl;
+  const auto driverGeneration = HardwareProbe::driverCacheGeneration();
+  const auto hardwareGeneration = HardwareProbe::hardwareCacheGeneration();
+  const bool sameInventory = m_overviewDevices == m_monitoringDevices &&
+                             m_overviewDriverGeneration == driverGeneration &&
+                             m_overviewHardwareGeneration == hardwareGeneration;
+  if (!m_overviewPending && (!sameInventory || m_overviewDeadline.hasExpired())) {
+    m_overviewPending = true;
+    const auto revision = m_overviewRevision;
+    const auto devices = m_monitoringDevices;
+    auto *watcher = new QFutureWatcher<QVariantMap>(this);
+    connect(watcher, &QFutureWatcherBase::finished, this,
+            [this, watcher, revision, devices, driverGeneration, hardwareGeneration] {
+              auto result = watcher->result();
+              watcher->deleteLater();
+              m_overviewPending = false;
+              if (revision == m_overviewRevision && devices == m_monitoringDevices &&
+                  driverGeneration == HardwareProbe::driverCacheGeneration() &&
+                  hardwareGeneration == HardwareProbe::hardwareCacheGeneration()) {
+                m_hardwareOverview = std::move(result);
+                m_overviewDevices = devices;
+                m_overviewDriverGeneration = driverGeneration;
+                m_overviewHardwareGeneration = hardwareGeneration;
+                m_overviewDeadline = QDeadlineTimer(15000);
+              }
+              emit hardwareOverviewChanged();
+            });
+    watcher->setFuture(QtConcurrent::run(&ProviderRegistry::collectHardwareOverview,
+                                         ProviderRegistry::captureGpuProviders(this)));
+  }
+  return sameInventory ? m_hardwareOverview : QVariantMap{};
+}
+
+QVariantMap GpuMonitor::hybridGraphicsForView() {
+  return hardwareOverviewForView().value(QStringLiteral("hybrid")).toMap();
+}
+
+QVariantMap GpuMonitor::hardwareCompatibilityForView() {
+  return hardwareOverviewForView().value(QStringLiteral("compatibility")).toMap();
 }
 
 void GpuMonitor::setMonitoringActive(bool active) {

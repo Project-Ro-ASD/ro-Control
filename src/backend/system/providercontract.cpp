@@ -497,24 +497,29 @@ ProviderDescriptor describeGpuProvider(const GpuMonitor *gpu) {
   return desc;
 }
 
-QList<ProviderDescriptor> describeAllGpuProviders(const GpuMonitor *gpu) {
-  QList<ProviderDescriptor> out;
-  QSet<QString> seenHardwareIds;
-  QSet<QString> seenPciSlots;
-
+QList<ProviderDescriptor> captureGpuProviders(const GpuMonitor *gpu) {
+  QList<ProviderDescriptor> providers;
+  QSet<QString> seen;
   if (gpu) {
     for (const auto &entry : gpu->monitoringDevices()) {
       const auto id = entry.toMap().value(QStringLiteral("uuid")).toString();
-      if (id.isEmpty() || seenHardwareIds.contains(id)) {
+      if (id.isEmpty() || seen.contains(id))
         continue;
-      }
-      const auto desc = describeGpuSample(gpu->monitoringMetrics(id));
-      out.append(desc);
-      seenHardwareIds.insert(id);
-      if (!desc.pciAddress.isEmpty()) {
-        seenPciSlots.insert(desc.pciAddress);
-      }
+      providers.append(describeGpuSample(gpu->monitoringMetrics(id)));
+      seen.insert(id);
     }
+  }
+  return providers;
+}
+
+static QList<ProviderDescriptor>
+completeGpuProviders(QList<ProviderDescriptor> out) {
+  QSet<QString> seenHardwareIds;
+  QSet<QString> seenPciSlots;
+  for (const auto &desc : out) {
+    seenHardwareIds.insert(desc.hardwareId);
+    if (!desc.pciAddress.isEmpty())
+      seenPciSlots.insert(desc.pciAddress);
   }
 
   for (const auto &hw : HardwareProbe::queryAllGpuIdentities()) {
@@ -571,9 +576,13 @@ QList<ProviderDescriptor> describeAllGpuProviders(const GpuMonitor *gpu) {
   return out;
 }
 
-HybridGraphicsInfo analyzeHybridGraphics(const GpuMonitor *gpu) {
+QList<ProviderDescriptor> describeAllGpuProviders(const GpuMonitor *gpu) {
+  return completeGpuProviders(captureGpuProviders(gpu));
+}
+
+static HybridGraphicsInfo
+analyzeHybridGraphics(const QList<ProviderDescriptor> &gpus) {
   HybridGraphicsInfo info;
-  const auto gpus = describeAllGpuProviders(gpu);
   info.gpuCount = static_cast<int>(gpus.size());
 
   const QString envSession =
@@ -830,14 +839,15 @@ HybridGraphicsInfo analyzeHybridGraphics(const GpuMonitor *gpu) {
   return info;
 }
 
-HardwareCompatibilityReport
-evaluateHardwareCompatibility(const GpuMonitor *gpu, const CpuMonitor *cpu,
-                              const FanController *fan,
-                              const PowerController *power) {
+HybridGraphicsInfo analyzeHybridGraphics(const GpuMonitor *gpu) {
+  return analyzeHybridGraphics(describeAllGpuProviders(gpu));
+}
+
+static HardwareCompatibilityReport evaluateHardwareCompatibility(
+    const QList<ProviderDescriptor> &gpus, const HybridGraphicsInfo &hybrid,
+    bool cpuUnavailable, const FanController *fan, const PowerController *power) {
   HardwareCompatibilityReport report;
   const auto platform = HardwareProbe::queryPlatformInfo();
-  const auto gpus = describeAllGpuProviders(gpu);
-  const auto hybrid = analyzeHybridGraphics(gpu);
   const auto kernelProbe = HardwareProbe::queryKernelCompatibilityProbe();
   const auto kernelInfo = HardwareProbe::queryKernelInfo();
   const auto vendorIdentity = HardwareProbe::queryVendorHardwareIdentity();
@@ -1147,7 +1157,7 @@ evaluateHardwareCompatibility(const GpuMonitor *gpu, const CpuMonitor *cpu,
       item.status = QStringLiteral("unavailable");
       item.summary = QStringLiteral("GPU telemetry providers are unavailable.");
     }
-    if (cpu && !cpu->available()) {
+    if (cpuUnavailable) {
       report.missingProviders.append(QStringLiteral("linux.procfs (cpu:host)"));
       item.reasons.append(QStringLiteral("CPU telemetry monitor is inactive."));
     }
@@ -1687,6 +1697,23 @@ evaluateHardwareCompatibility(const GpuMonitor *gpu, const CpuMonitor *cpu,
   }
 
   return report;
+}
+
+HardwareCompatibilityReport evaluateHardwareCompatibility(
+    const GpuMonitor *gpu, const CpuMonitor *cpu, const FanController *fan,
+    const PowerController *power) {
+  const auto providers = describeAllGpuProviders(gpu);
+  return evaluateHardwareCompatibility(providers, analyzeHybridGraphics(providers),
+                                       cpu && !cpu->available(), fan, power);
+}
+
+QVariantMap collectHardwareOverview(QList<ProviderDescriptor> observed) {
+  const auto providers = completeGpuProviders(std::move(observed));
+  const auto hybrid = analyzeHybridGraphics(providers);
+  const auto compatibility =
+      evaluateHardwareCompatibility(providers, hybrid, false, nullptr, nullptr);
+  return {{QStringLiteral("hybrid"), hybrid.toJson().toVariantMap()},
+          {QStringLiteral("compatibility"), compatibility.toJson().toVariantMap()}};
 }
 
 ProviderDescriptor describeCpuProvider(const CpuMonitor *cpu) {

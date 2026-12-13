@@ -140,7 +140,8 @@ private:
   QString detectIntegratedGpuName() const;
   QString detectIntegratedGpuMemory() const;
   bool detectOnBattery(QString *sourceLabel = nullptr) const;
-  void initializeStaticInfo();
+  void initializeStaticInfo(bool includeGraphics = true);
+  void collectGraphicsInfo();
   void loadDiagnosticReportPreferences();
   void saveDiagnosticReportPreferences() const;
 

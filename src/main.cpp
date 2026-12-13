@@ -327,8 +327,8 @@ int main(int argc, char *argv[]) {
   RoControl::ServiceManager serviceManager;
   RoControl::LogManager logManager;
   processMonitor.attachSystemdProvider(serviceManager.provider());
-  RoControl::ControlClient controlClient(&app);
-  controlClient.probeConnection();
+  RoControl::ControlClient controlClient(
+      &app, false, false, RoControl::ControlClient::ConnectionMode::Managed);
   FanController fanController(nullptr, &controlClient);
   PowerController powerController(nullptr, &controlClient);
   HealthGuard healthGuard;
@@ -453,7 +453,12 @@ int main(int argc, char *argv[]) {
                    &diagnostics,
                    [&] { diagnostics.smart(deviceManagement.storage()); });
 
-  diagnostics.platform(systemInfo.executionEnvironment());
+  const auto updatePlatformDiagnostics = [&] {
+    diagnostics.platform(systemInfo.executionEnvironment());
+  };
+  QObject::connect(&systemInfo, &SystemInfoProvider::infoChanged, &diagnostics,
+                   updatePlatformDiagnostics);
+  updatePlatformDiagnostics();
   QObject::connect(&serviceManager,
                    &RoControl::ServiceManager::diagnosticSnapshot, &diagnostics,
                    &RoControl::DiagnosticsCenter::services);

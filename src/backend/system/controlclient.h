@@ -25,8 +25,11 @@ class ControlClient : public QObject {
                  connectionStateChanged)
 
 public:
+  enum class ConnectionMode { Legacy, Managed };
+
   explicit ControlClient(QObject *parent = nullptr, bool forceSystemBus = false,
-                         bool forceSessionBus = false);
+                         bool forceSessionBus = false,
+                         ConnectionMode mode = ConnectionMode::Legacy);
   ~ControlClient() override = default;
 
   bool isServiceAvailable() const;

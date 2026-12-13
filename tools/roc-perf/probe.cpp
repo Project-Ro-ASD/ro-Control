@@ -1,14 +1,22 @@
 #include <QCoreApplication>
+#include <QDBusConnection>
+#include <QDBusConnectionInterface>
+#include <QDBusMessage>
+#include <QDBusReply>
 #include <QElapsedTimer>
 #include <QFile>
+#include <QFileInfo>
 #include <QGuiApplication>
 #include <QJSValue>
+#include <QProcess>
 #include <QQuickItem>
 #include <QQuickWindow>
+#include <QThread>
 #include <QTimer>
 #include <atomic>
 #include <cstdio>
 #include <ctime>
+#include <dlfcn.h>
 #include <memory>
 #include <unistd.h>
 
@@ -54,6 +62,8 @@ static bool pageReady(QQuickWindow *window) {
 }
 
 static void configure() {
+  if (!qobject_cast<QGuiApplication *>(QCoreApplication::instance()))
+    return;
   auto *window = qobject_cast<QQuickWindow *>(QGuiApplication::focusWindow());
   if (!window) {
     for (auto *entry : QGuiApplication::topLevelWindows())
@@ -73,6 +83,28 @@ static void configure() {
   window->resize(1280, 800);
   if (qEnvironmentVariableIsSet("CAP_REDUCED"))
     prefs->setProperty("reducedMotion", true);
+  if (qEnvironmentVariableIsSet("ROC_SYNC_IPC")) {
+    auto *timer = new QTimer(window);
+    timer->setTimerType(Qt::PreciseTimer);
+    timer->setInterval(20);
+    auto *client = window->property("controlClient").value<QObject *>();
+    QObject::connect(timer, &QTimer::timeout, window,
+                     [client, last = processUs(), state = QString()]() mutable {
+      const auto now = processUs();
+      if (now - last > 40000)
+        std::fprintf(stderr, "gui-heartbeat-gap-us=%lld\n", now - last);
+      last = now;
+      if (client) {
+        const auto next = client->property("connectionState").toString();
+        if (next != state) {
+          state = next;
+          std::fprintf(stderr, "control-state=%s process-us=%lld\n",
+                       qPrintable(state), now);
+        }
+      }
+    });
+    timer->start();
+  }
   if (qEnvironmentVariableIsSet("ROC_PERF_PAIRED")) {
     window->resize(1280, 800);
     const QStringList routes{
@@ -221,6 +253,36 @@ static void configure() {
     }
     panel->setProperty("currentView", QStringLiteral("cpu"));
     prefs->setProperty("chartWindowSeconds", 300);
+    if (qEnvironmentVariableIsSet("ROC_SOAK_ROUTES")) {
+      auto *routeTimer = new QTimer(window);
+      routeTimer->setInterval(30000);
+      QObject::connect(routeTimer, &QTimer::timeout, window, [window] {
+        if (!window->isVisible())
+          return;
+        window->setProperty("requestedPageId", QStringLiteral("drivers"));
+        QTimer::singleShot(1200, window, [window] {
+          std::fprintf(stderr, "soak-drivers-active=%d\n",
+                       window->property("activePageId") == QStringLiteral("drivers"));
+          window->setProperty("requestedPageId", QStringLiteral("hardware"));
+        });
+        QTimer::singleShot(2500, window, [window] {
+          auto *page = window->findChild<QObject *>("systemPage");
+          if (page)
+            QMetaObject::invokeMethod(page, "openDiagnosticReport");
+        });
+        QTimer::singleShot(5500, window, [window] {
+          auto *page = window->findChild<QObject *>("systemPage");
+          auto *dialog = window->findChild<QObject *>("diagnosticReportDialog");
+          const bool ready = page && dialog && dialog->property("opened").toBool() &&
+                             !page->property("generatedReport").toString().isEmpty();
+          std::fprintf(stderr, "soak-report-ready=%d\n", ready);
+          if (dialog)
+            QMetaObject::invokeMethod(dialog, "close");
+          window->setProperty("requestedPageId", QStringLiteral("telemetry"));
+        });
+      });
+      routeTimer->start();
+    }
     auto *timer = new QTimer(window);
     auto frameCount = std::make_shared<std::atomic<int>>(0);
     QObject::connect(
@@ -294,6 +356,8 @@ static void configure() {
 static void schedule() {
   startup.start();
   QTimer::singleShot(0, qApp, [] {
+    if (!qobject_cast<QGuiApplication *>(QCoreApplication::instance()))
+      return;
     for (auto *entry : QGuiApplication::topLevelWindows()) {
       auto *window = qobject_cast<QQuickWindow *>(entry);
       if (!window)
@@ -351,3 +415,74 @@ static void schedule() {
 } // namespace
 
 Q_COREAPP_STARTUP_FUNCTION(schedule)
+
+QDBusMessage QDBusConnection::call(const QDBusMessage &message,
+                                  QDBus::CallMode mode, int timeout) const {
+  using Call = QDBusMessage (*)(const QDBusConnection *, const QDBusMessage &,
+                               QDBus::CallMode, int);
+  static const auto original = reinterpret_cast<Call>(
+      dlsym(RTLD_NEXT, "_ZNK15QDBusConnection4callERK12QDBusMessageN5QDBus8CallModeEi"));
+  if (!qEnvironmentVariableIsSet("ROC_SYNC_IPC") || !qApp ||
+      QThread::currentThread() != qApp->thread() || mode == QDBus::NoBlock ||
+      QCoreApplication::arguments().contains(QStringLiteral("--owner")))
+    return original(this, message, mode, timeout);
+  QElapsedTimer clock;
+  clock.start();
+  auto reply = original(this, message, mode, timeout);
+  std::fprintf(stderr, "gui-sync-dbus interface=%s member=%s work-us=%lld type=%d\n",
+               qPrintable(message.interface()), qPrintable(message.member()),
+               clock.nsecsElapsed() / 1000, int(reply.type()));
+  return reply;
+}
+
+bool QProcess::waitForFinished(int timeout) {
+  using Wait = bool (*)(QProcess *, int);
+  static const auto original =
+      reinterpret_cast<Wait>(dlsym(RTLD_NEXT, "_ZN8QProcess15waitForFinishedEi"));
+  if (!qEnvironmentVariableIsSet("ROC_PROBE_COMMANDS") || !qApp)
+    return original(this, timeout);
+  QElapsedTimer clock;
+  clock.start();
+  const auto finished = original(this, timeout);
+  const bool gui = QThread::currentThread() == qApp->thread();
+  std::fprintf(stderr, "command-wait program=%s gui=%d work-us=%lld process-us=%lld\n",
+               qPrintable(QFileInfo(program()).fileName()), gui,
+               clock.nsecsElapsed() / 1000, processUs());
+  return finished;
+}
+
+namespace {
+template <typename Reply>
+Reply timedBusLookup(const char *member, const QDBusConnectionInterface *bus,
+                     const QString &name,
+                     Reply (*lookup)(const QDBusConnectionInterface *, const QString &)) {
+  if (!qEnvironmentVariableIsSet("ROC_SYNC_IPC") || !qApp ||
+      QThread::currentThread() != qApp->thread() ||
+      QCoreApplication::arguments().contains(QStringLiteral("--owner")))
+    return lookup(bus, name);
+  QElapsedTimer clock;
+  clock.start();
+  auto reply = lookup(bus, name);
+  std::fprintf(stderr,
+               "gui-sync-dbus interface=org.freedesktop.DBus member=%s work-us=%lld type=%d\n",
+               member, clock.nsecsElapsed() / 1000,
+               int(reply.isValid() ? QDBusMessage::ReplyMessage
+                                   : QDBusMessage::ErrorMessage));
+  return reply;
+}
+} // namespace
+
+QDBusReply<bool>
+QDBusConnectionInterface::isServiceRegistered(const QString &name) const {
+  using Lookup = QDBusReply<bool> (*)(const QDBusConnectionInterface *, const QString &);
+  static const auto original = reinterpret_cast<Lookup>(dlsym(
+      RTLD_NEXT, "_ZNK24QDBusConnectionInterface19isServiceRegisteredERK7QString"));
+  return timedBusLookup("NameHasOwner", this, name, original);
+}
+
+QDBusReply<QString> QDBusConnectionInterface::serviceOwner(const QString &name) const {
+  using Lookup = QDBusReply<QString> (*)(const QDBusConnectionInterface *, const QString &);
+  static const auto original = reinterpret_cast<Lookup>(dlsym(
+      RTLD_NEXT, "_ZNK24QDBusConnectionInterface12serviceOwnerERK7QString"));
+  return timedBusLookup("GetNameOwner", this, name, original);
+}

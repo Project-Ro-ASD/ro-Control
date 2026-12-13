@@ -1,8 +1,13 @@
 #include "systeminfoprovider.h"
 #include "dnfmanager.h"
 
+#include <QElapsedTimer>
 #include <QFutureWatcher>
+#include <QLoggingCategory>
+#include <QThreadPool>
 #include <QtConcurrentRun>
+#include <array>
+#include <chrono>
 #include <utility>
 
 #include "commandrunner.h"
@@ -29,6 +34,27 @@
 #endif
 
 namespace {
+
+Q_LOGGING_CATEGORY(inventoryTiming, "rocontrol.inventory.timing", QtWarningMsg)
+
+QThreadPool &inventoryPool() {
+  static QThreadPool pool;
+  static const bool configured = [] {
+    pool.setMaxThreadCount(2);
+    return true;
+  }();
+  Q_UNUSED(configured);
+  return pool;
+}
+
+template <typename Operation>
+auto timedInventoryQuery(const char *name, Operation operation) {
+  QElapsedTimer timer;
+  timer.start();
+  auto result = operation();
+  qCDebug(inventoryTiming, "%s work-us=%lld", name, timer.nsecsElapsed() / 1000);
+  return result;
+}
 
 #if defined(Q_OS_LINUX)
 QString virtualizationLabel(const QString &virtualization) {
@@ -216,12 +242,11 @@ SystemInfoProvider::SystemInfoProvider(QObject *parent, bool deferHardware)
 
 SystemInfoProvider::SystemInfoProvider(ProbeOnly) : QObject(nullptr) {}
 
-void SystemInfoProvider::initializeStaticInfo() {
-  if (m_staticHardwareLoaded) {
+void SystemInfoProvider::initializeStaticInfo(bool includeGraphics) {
+  if (m_staticHardwareLoaded)
     return;
-  }
 
-  m_hardware.osName = detectOsName();
+  m_hardware.osName = timedInventoryQuery("os", [this] { return detectOsName(); });
   m_hardware.desktopEnvironment = detectDesktopEnvironment();
   m_hardware.kernelVersion = detectKernelVersion();
   const auto platform = RoControl::HardwareProbe::queryPlatformInfo();
@@ -229,16 +254,30 @@ void SystemInfoProvider::initializeStaticInfo() {
       {QStringLiteral("kind"), platform.executionEnvironment},
       {QStringLiteral("containerType"), platform.containerType},
       {QStringLiteral("virtualMachineType"), platform.virtualMachineType}};
-  m_hardware.cpuModel = detectCpuModel();
-  m_hardware.motherboardModel = detectMotherboardModel();
-  m_hardware.biosVersion = detectBiosVersion();
-  m_hardware.cudaVersion = detectCudaVersion();
-  m_hardware.graphicsApiSummary = detectGraphicsApiSummary();
   m_hardware.virtualizationType = detectVirtualizationType();
-  m_hardware.deviceType = detectDeviceType();
-  m_hardware.integratedGpuName = detectIntegratedGpuName();
-  m_hardware.integratedGpuMemory = detectIntegratedGpuMemory();
-  m_staticHardwareLoaded = true;
+  m_hardware.cpuModel =
+      timedInventoryQuery("cpu", [this] { return detectCpuModel(); });
+  m_hardware.motherboardModel =
+      timedInventoryQuery("dmi-board", [this] { return detectMotherboardModel(); });
+  m_hardware.biosVersion =
+      timedInventoryQuery("dmi-bios", [this] { return detectBiosVersion(); });
+  m_hardware.deviceType =
+      timedInventoryQuery("chassis", [this] { return detectDeviceType(); });
+  m_hardware.integratedGpuName =
+      timedInventoryQuery("pci-display", [this] { return detectIntegratedGpuName(); });
+  m_hardware.integratedGpuMemory =
+      timedInventoryQuery("drm-memory", [this] { return detectIntegratedGpuMemory(); });
+  if (includeGraphics) {
+    collectGraphicsInfo();
+    m_staticHardwareLoaded = true;
+  }
+}
+
+void SystemInfoProvider::collectGraphicsInfo() {
+  m_hardware.cudaVersion =
+      timedInventoryQuery("cuda", [this] { return detectCudaVersion(); });
+  m_hardware.graphicsApiSummary =
+      timedInventoryQuery("graphics-api", [this] { return detectGraphicsApiSummary(); });
 }
 
 void SystemInfoProvider::checkUpdates(bool refreshMetadata) {
@@ -318,13 +357,58 @@ void SystemInfoProvider::requestHardwareInfo(bool rescan) {
 
   m_hardwareProbePending = true;
   const auto revision = m_hardwareRevision;
-  auto *watcher = new QFutureWatcher<HardwareInfo>(this);
-  connect(watcher, &QFutureWatcher<HardwareInfo>::finished, this,
-          [this, watcher, rescan, revision] {
+  using Clock = std::chrono::steady_clock;
+  const auto submitted = Clock::now();
+  const auto elapsedUs = [](auto start) {
+    return static_cast<long long>(
+        std::chrono::duration_cast<std::chrono::microseconds>(Clock::now() - start)
+            .count());
+  };
+
+  auto collectInventory = [rescan, submitted, elapsedUs] {
+    qCDebug(inventoryTiming, "inventory queue-us=%lld", elapsedUs(submitted));
+    if (rescan)
+      RoControl::HardwareProbe::invalidateHardwareCaches();
+    SystemInfoProvider probe(ProbeOnly{});
+    probe.initializeStaticInfo(rescan);
+    // Kernel and vendor compatibility are collected by the Drivers and
+    // Hardware providers. SystemInfo has no fields backed by those caches.
+    return probe.m_hardware;
+  };
+
+  QFuture<HardwareInfo> inventory;
+  if (rescan) {
+    // Invalidation must happen before any query in the rescan.
+    inventory = QtConcurrent::run(&inventoryPool(), collectInventory);
+  } else {
+    auto platform = QtConcurrent::run(&inventoryPool(), collectInventory);
+    auto graphics = QtConcurrent::run(&inventoryPool(), [submitted, elapsedUs] {
+      qCDebug(inventoryTiming, "graphics queue-us=%lld", elapsedUs(submitted));
+      SystemInfoProvider probe(ProbeOnly{});
+      probe.collectGraphicsInfo();
+      return probe.m_hardware;
+    });
+    std::array branches{platform, graphics};
+    inventory = QtFuture::whenAll(branches.begin(), branches.end())
+                    .then([](const QList<QFuture<HardwareInfo>> &completed) {
+                      auto result = completed[0].result();
+                      const auto capabilities = completed[1].result();
+                      result.cudaVersion = capabilities.cudaVersion;
+                      result.graphicsApiSummary = capabilities.graphicsApiSummary;
+                      return result;
+                    });
+  }
+
+  auto *watcher = new QFutureWatcher<std::pair<HardwareInfo, Clock::time_point>>(this);
+  connect(watcher, &QFutureWatcherBase::finished, this,
+          [this, watcher, rescan, revision, elapsedUs] {
+            auto [hardware, completed] = watcher->result();
+            qCDebug(inventoryTiming, "inventory delivery-us=%lld",
+                    elapsedUs(completed));
             m_hardwareProbePending = false;
             watcher->deleteLater();
             if (revision == m_hardwareRevision) {
-              m_hardware = watcher->result();
+              m_hardware = std::move(hardware);
               m_staticHardwareLoaded = true;
               m_onBattery = detectOnBattery(&m_powerSource);
               m_selinuxMode = readSelinuxMode();
@@ -335,17 +419,8 @@ void SystemInfoProvider::requestHardwareInfo(bool rescan) {
             if (std::exchange(m_rescanQueued, false))
               requestHardwareInfo(true);
           });
-  watcher->setFuture(QtConcurrent::run([rescan] {
-    if (rescan)
-      RoControl::HardwareProbe::invalidateHardwareCaches();
-    SystemInfoProvider probe(ProbeOnly{});
-    probe.initializeStaticInfo();
-    // Pre-warm kernel and vendor compatibility caches off the GUI thread so
-    // Hardware route creation and diagnostic report refreshes do not block.
-    RoControl::HardwareProbe::queryVendorHardwareIdentity();
-    RoControl::HardwareProbe::queryKernelCompatibilityProbe();
-    RoControl::HardwareProbe::queryKernelInfo();
-    return probe.m_hardware;
+  watcher->setFuture(inventory.then([](HardwareInfo result) {
+    return std::pair(std::move(result), Clock::now());
   }));
 }
 

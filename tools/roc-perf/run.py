@@ -48,6 +48,8 @@ def main():
     parser.add_argument("candidate", type=Path)
     parser.add_argument("probe", type=Path)
     parser.add_argument("out", type=Path)
+    parser.add_argument("--third", type=Path, help="interleave a third binary")
+    parser.add_argument("--inventory-timing", action="store_true")
     parser.add_argument("--cpus", default="2-3")
     parser.add_argument("--pairs", type=int, default=10)
     parser.add_argument("--soak-seconds", type=int)
@@ -57,6 +59,8 @@ def main():
 
     binaries = (("reference", args.reference.resolve()),
                 ("candidate", args.candidate.resolve()))
+    if args.third:
+        binaries += (("third", args.third.resolve()),)
     args.out.mkdir(parents=True, exist_ok=True)
     with (args.out / "binaries.sha256").open("w") as manifest:
         for variant, binary in binaries:
@@ -66,7 +70,8 @@ def main():
     if args.soak_seconds:
         if args.soak_seconds < 20:
             parser.error("--soak-seconds must be at least 20")
-        settings = {"ROC_TELEMETRY_SECONDS": str(args.soak_seconds)}
+        settings = {"ROC_TELEMETRY_SECONDS": str(args.soak_seconds),
+                    "ROC_SOAK_ROUTES": "1"}
         if args.hidden_cycle:
             settings["ROC_HIDDEN_CYCLE"] = "1"
         observe(binaries[1][1], args.out / "candidate-soak.log", args.probe.resolve(),
@@ -83,8 +88,16 @@ def main():
     if args.startup_only:
         cases = (("phases", args.pairs, {"ROC_STARTUP_ONLY": "1"}),)
     for case, pairs, options in cases:
+        if args.inventory_timing:
+            options["QT_LOGGING_RULES"] = "rocontrol.inventory.timing.debug=true"
         for index in range(pairs):
-            order = binaries if index % 2 == 0 else reversed(binaries)
+            if len(binaries) == 2:
+                order = binaries if index % 2 == 0 else reversed(binaries)
+            else:
+                offset = index % len(binaries)
+                order = binaries[offset:] + binaries[:offset]
+                if index // len(binaries) % 2:
+                    order = reversed(order)
             for variant, binary in order:
                 observe(binary, args.out / f"{variant}-{case}-{index}.log",
                         args.probe.resolve(), args.cpus, options, 45)

@@ -12,7 +12,7 @@
 namespace RoControl {
 
 ControlClient::ControlClient(QObject *parent, bool forceSystemBus,
-                             bool forceSessionBus)
+                             bool forceSessionBus, ConnectionMode mode)
     : QObject(parent),
       m_bus(resolvedDBusConnection(forceSystemBus, forceSessionBus)),
       m_serviceName(resolvedDBusServiceName()), m_watcher(this) {
@@ -63,7 +63,10 @@ ControlClient::ControlClient(QObject *parent, bool forceSystemBus,
   }
 
   m_cacheClock.start();
-  refreshServiceAvailability();
+  if (mode == ConnectionMode::Managed)
+    probeConnection();
+  else
+    refreshServiceAvailability();
 }
 
 bool ControlClient::isServiceAvailable() const { return m_serviceAvailable; }

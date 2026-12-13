@@ -16,9 +16,9 @@ class GpuMonitor : public QObject {
                  metricsChanged)
   Q_PROPERTY(QVariantMap metrics READ metrics NOTIFY metricsChanged)
   Q_PROPERTY(
-      QVariantMap hybridGraphics READ hybridGraphics NOTIFY metricsChanged)
-  Q_PROPERTY(QVariantMap hardwareCompatibility READ hardwareCompatibility NOTIFY
-                 metricsChanged)
+      QVariantMap hybridGraphics READ hybridGraphicsForView NOTIFY hardwareOverviewChanged)
+  Q_PROPERTY(QVariantMap hardwareCompatibility READ hardwareCompatibilityForView NOTIFY
+                 hardwareOverviewChanged)
   Q_PROPERTY(bool monitoringActive READ monitoringActive WRITE
                  setMonitoringActive NOTIFY monitoringActiveChanged)
   Q_PROPERTY(QString monitoredGpuId READ monitoredGpuId WRITE setMonitoredGpuId
@@ -122,6 +122,8 @@ public:
   Q_INVOKABLE QVariantMap monitoringMetrics(const QString &gpuId) const;
   QVariantMap hybridGraphics() const;
   QVariantMap hardwareCompatibility() const;
+  QVariantMap hybridGraphicsForView();
+  QVariantMap hardwareCompatibilityForView();
   bool monitoringActive() const { return m_monitoringActive; }
   Q_INVOKABLE void setMonitoringActive(bool active);
   QString monitoredGpuId() const { return m_monitoredGpuId; }
@@ -148,6 +150,7 @@ public:
 
 signals:
   void metricsChanged();
+  void hardwareOverviewChanged();
   void availableChanged();
   void runningChanged();
   void gpuNameChanged();
@@ -242,6 +245,14 @@ private:
   quint64 m_generation = 0;
   QVariantList m_monitoringDevices;
   QHash<QString, QVariantMap> m_monitoringSamples;
+  QVariantMap hardwareOverviewForView();
+  QVariantMap m_hardwareOverview;
+  QVariantList m_overviewDevices;
+  QDeadlineTimer m_overviewDeadline;
+  quint64 m_overviewDriverGeneration = 0;
+  quint64 m_overviewHardwareGeneration = 0;
+  quint64 m_overviewRevision = 0;
+  bool m_overviewPending = false;
   mutable QVariantMap m_compatibilityReport;
   mutable QVariantList m_compatibilityDevices;
   mutable QDeadlineTimer m_compatibilityDeadline;
