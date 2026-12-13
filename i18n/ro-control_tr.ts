@@ -1249,6 +1249,10 @@ Third-party akmod modules require MOK signing.</source>
         <source>Module signature: %1 · Next kernel preflight: %2 · Physical verification: %3</source>
         <translation>Modül imzası: %1 · Sonraki kernel ön incelemesi: %2 · Fiziksel doğrulama: %3</translation>
     </message>
+    <message>
+        <source>Firmware technical details</source>
+        <translation>Teknik firmware ayrıntıları</translation>
+    </message>
 </context>
 <context>
     <name>FanController</name>
@@ -1960,6 +1964,34 @@ Third-party akmod modules require MOK signing.</source>
         <source>Done</source>
         <translation>Tamam</translation>
     </message>
+    <message>
+        <source>Stop Airflow Test (%1s)</source>
+        <translation>Hava akışı testini durdur (%1 sn)</translation>
+    </message>
+    <message>
+        <source>The cooling hardware scan could not be completed.</source>
+        <translation>Soğutma donanımı taraması tamamlanamadı.</translation>
+    </message>
+    <message>
+        <source>Cooling Scan Results</source>
+        <translation>Soğutma taraması sonuçları</translation>
+    </message>
+    <message>
+        <source>Current fan telemetry could not be verified.</source>
+        <translation>Güncel fan ölçümleri doğrulanamadı.</translation>
+    </message>
+    <message>
+        <source>%1 cooling channel(s) were detected.</source>
+        <translation>%1 soğutma kanalı algılandı.</translation>
+    </message>
+    <message>
+        <source>Airflow testing could not start on every fan.</source>
+        <translation>Hava akışı testi tüm fanlarda başlatılamadı.</translation>
+    </message>
+    <message>
+        <source>Back</source>
+        <translation>Geri</translation>
+    </message>
 </context>
 <context>
     <name>FanSettingsPopup</name>
@@ -2251,6 +2283,46 @@ Third-party akmod modules require MOK signing.</source>
     <message>
         <source>No sample</source>
         <translation>Örnek yok</translation>
+    </message>
+    <message>
+        <source>Some fan settings could not be applied or verified.</source>
+        <translation>Bazı fan ayarları uygulanamadı veya doğrulanamadı.</translation>
+    </message>
+    <message>
+        <source>Thermal protection is active.</source>
+        <translation>Termal koruma etkin.</translation>
+    </message>
+    <message>
+        <source>Fan control is unavailable until the controller provides a current sample.</source>
+        <translation>Denetleyici güncel bir ölçüm sağlayana kadar fan kontrolü kullanılamıyor.</translation>
+    </message>
+    <message>
+        <source>Manual fan speed (%)</source>
+        <translation>Elle ayarlanan fan hızı (%)</translation>
+    </message>
+    <message>
+        <source>Fan speed by temperature</source>
+        <translation>Sıcaklığa göre fan hızı</translation>
+    </message>
+    <message>
+        <source>Fan speed for point %1 (%)</source>
+        <translation>%1. nokta için fan hızı (%)</translation>
+    </message>
+    <message>
+        <source>Thermal limit (°C)</source>
+        <translation>Sıcaklık sınırı (°C)</translation>
+    </message>
+    <message>
+        <source>Fan name</source>
+        <translation>Fan adı</translation>
+    </message>
+    <message>
+        <source>Save fan name</source>
+        <translation>Fan adını kaydet</translation>
+    </message>
+    <message>
+        <source>The fan controller accepted the requested settings.</source>
+        <translation>Fan denetleyicisi istenen ayarları kabul etti.</translation>
     </message>
 </context>
 <context>
@@ -5957,6 +6029,10 @@ Kapalı kaynak kuruluma devam etmek için Kabul Et&apos;i, iptal etmek için Red
         <source>A return to the previous profile could not be verified.</source>
         <translation>Önceki profile dönüş doğrulanamadı.</translation>
     </message>
+    <message>
+        <source>System information refresh requested.</source>
+        <translation>Sistem bilgilerinin yenilenmesi istendi.</translation>
+    </message>
 </context>
 <context>
     <name>T</name>
@@ -6689,6 +6765,90 @@ Kapalı kaynak kuruluma devam etmek için Kabul Et&apos;i, iptal etmek için Red
     <message>
         <source>No services reported</source>
         <translation>Servis bildirilmedi</translation>
+    </message>
+    <message>
+        <source>The firmware update service is not installed.</source>
+        <translation>Firmware güncelleme hizmeti kurulu değil.</translation>
+    </message>
+    <message>
+        <source>The firmware update service is unavailable.</source>
+        <translation>Firmware güncelleme hizmetine erişilemiyor.</translation>
+    </message>
+    <message>
+        <source>Permission to read firmware information was denied.</source>
+        <translation>Firmware bilgilerini okuma izni reddedildi.</translation>
+    </message>
+    <message>
+        <source>Could not read the firmware inventory.</source>
+        <translation>Firmware envanteri okunamadı.</translation>
+    </message>
+    <message>
+        <source>The firmware update service status could not be verified.</source>
+        <translation>Firmware güncelleme hizmetinin durumu doğrulanamadı.</translation>
+    </message>
+    <message>
+        <source>The update candidate meets the reported requirements.</source>
+        <translation>Güncelleme adayı bildirilen gereksinimleri karşılıyor.</translation>
+    </message>
+    <message>
+        <source>Connect AC power before updating.</source>
+        <translation>Güncellemeden önce güç adaptörünü bağlayın.</translation>
+    </message>
+    <message>
+        <source>Charge the battery before updating.</source>
+        <translation>Güncellemeden önce bataryayı şarj edin.</translation>
+    </message>
+    <message>
+        <source>The device firmware is locked.</source>
+        <translation>Aygıtın firmware’i kilitli.</translation>
+    </message>
+    <message>
+        <source>The device reported a condition that prevents updating.</source>
+        <translation>Aygıt, güncellemeyi engelleyen bir durum bildirdi.</translation>
+    </message>
+    <message>
+        <source>Firmware updates are not supported for this device through this service.</source>
+        <translation>Bu hizmet, bu aygıt için firmware güncellemesini desteklemiyor.</translation>
+    </message>
+    <message>
+        <source>No update candidate was found.</source>
+        <translation>Güncelleme adayı bulunamadı.</translation>
+    </message>
+    <message>
+        <source>Update eligibility could not be verified.</source>
+        <translation>Güncellemeye uygunluk doğrulanamadı.</translation>
+    </message>
+    <message>
+        <source>Not required</source>
+        <translation>Gerekli değil</translation>
+    </message>
+    <message>
+        <source>Requirement not met</source>
+        <translation>Gereksinim karşılanmadı</translation>
+    </message>
+    <message>
+        <source>A firmware update is pending.</source>
+        <translation>Bir firmware güncellemesi bekliyor.</translation>
+    </message>
+    <message>
+        <source>The device reports a successful firmware update.</source>
+        <translation>Aygıt, firmware güncellemesinin başarılı olduğunu bildiriyor.</translation>
+    </message>
+    <message>
+        <source>The device reports a failed firmware update.</source>
+        <translation>Aygıt, firmware güncellemesinin başarısız olduğunu bildiriyor.</translation>
+    </message>
+    <message>
+        <source>The device reports a temporary firmware update failure.</source>
+        <translation>Aygıt, geçici bir firmware güncelleme hatası bildiriyor.</translation>
+    </message>
+    <message>
+        <source>Restart to complete the firmware update.</source>
+        <translation>Firmware güncellemesini tamamlamak için yeniden başlatın.</translation>
+    </message>
+    <message>
+        <source>The firmware update status could not be verified.</source>
+        <translation>Firmware güncellemesinin durumu doğrulanamadı.</translation>
     </message>
 </context>
 <context>

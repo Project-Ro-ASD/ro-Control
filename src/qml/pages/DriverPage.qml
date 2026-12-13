@@ -1308,11 +1308,9 @@ Item {
                         : firmwareCard.snapshot.providerStatus === "ready"
                           ? qsTr("fwupd: %1 · Devices: %2 · Update candidates: %3")
                               .arg(qsTr("Available"))
-                              .arg(firmwareCard.snapshot.devices.length)
+                              .arg(firmwareCard.snapshot.devices?.length ?? 0)
                               .arg(firmwareCard.snapshot.updatesAvailableCount)
-                          : qsTr("fwupd: %1").arg(Status.integration(
-                                firmwareCard.snapshot.providerStatus === "bus_unavailable"
-                                ? "unavailable" : firmwareCard.snapshot.providerStatus))
+                          : Status.firmwareProvider(firmwareCard.snapshot.providerStatus)
                 }
                 Components.ActionButton {
                     objectName: "refreshDriverFirmware"
@@ -1324,11 +1322,12 @@ Item {
                 }
                 Label {
                     Layout.fillWidth: true
-                    visible: firmwareDetails.checked && text.length > 0
+                    visible: firmwareTechnicalDetails.checked && text.length > 0
                     color: page.softTextColor
                     wrapMode: Text.Wrap
                     textFormat: Text.PlainText
-                    text: firmwareCard.snapshot.errorMessage ?? ""
+                    text: [firmwareCard.snapshot.providerStatus, firmwareCard.snapshot.errorMessage]
+                        .filter(value => !!value).join(" · ")
                 }
                 Label {
                     Layout.fillWidth: true
@@ -1340,7 +1339,7 @@ Item {
                 Components.DisclosureButton {
                     id: firmwareDetails
                     Layout.fillWidth: true
-                    visible: (firmwareCard.snapshot.devices?.length ?? 0) > 0 || !!firmwareCard.snapshot.errorMessage
+                    visible: (firmwareCard.snapshot.devices?.length ?? 0) > 0
                     theme: page.theme
                     caption: qsTr("Firmware details")
                 }
@@ -1358,11 +1357,33 @@ Item {
                             .arg(modelData.availableVersion || qsTr("Unverified"))
                             .arg(modelData.updateSource || qsTr("Unverified"))
                             + "\n" + qsTr("Eligibility: %1 · AC power: %2 · Battery: %3 · Restart: %4")
-                                .arg(modelData.updateEligibility)
-                                .arg(modelData.acPowerState)
-                                .arg(modelData.batteryRequirementState)
+                                .arg(Status.firmwareEligibility(modelData.updateEligibility))
+                                .arg(Status.firmwarePower(modelData.acPowerState))
+                                .arg(Status.firmwarePower(modelData.batteryRequirementState))
                                 .arg(modelData.shutdownRequired ? qsTr("Shutdown required")
                                     : modelData.rebootRequired ? qsTr("Restart required") : qsTr("Unverified"))
+                            + "\n" + Status.firmwareUpdateState(modelData.updateState)
+                    }
+                }
+                Components.DisclosureButton {
+                    id: firmwareTechnicalDetails
+                    Layout.fillWidth: true
+                    visible: !!firmwareCard.snapshot.capturedAtUtcMs
+                    theme: page.theme
+                    caption: qsTr("Firmware technical details")
+                }
+                Repeater {
+                    model: firmwareTechnicalDetails.checked ? (firmwareCard.snapshot.devices ?? []) : []
+                    delegate: Label {
+                        required property var modelData
+                        Layout.fillWidth: true
+                        color: page.softTextColor
+                        wrapMode: Text.Wrap
+                        textFormat: Text.PlainText
+                        text: [modelData.name || modelData.deviceId, modelData.updateEligibility,
+                               modelData.acPowerState, modelData.batteryRequirementState,
+                               modelData.updateState, (modelData.problems ?? []).join(", "),
+                               modelData.updateError].filter(value => !!value).join(" · ")
                     }
                 }
             }

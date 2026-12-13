@@ -21,11 +21,15 @@ Popup {
     property bool fanTestFailed: false
     property bool editingFanName: false
     property string pendingFanName: ""
-    property real fanAngle: 0
+    readonly property bool scrollActions: height < Math.round(460 * uiScale)
     property string operationError: ""
-    readonly property bool hasHardwareControl: currentFan?.controllable === true
-        && fanController?.serviceAvailable === true && fanController.sampleAvailable === true
+    readonly property bool hasCurrentSample: fanController?.serviceAvailable === true && fanController.sampleAvailable === true
+        && currentFan !== null
+    readonly property bool hasHardwareControl: hasCurrentSample && currentFan.controllable === true
         && !fanController.safetyOverrideActive
+    readonly property real liveSpeed: hasCurrentSample && Number.isFinite(currentFan.speedPercent) ? currentFan.speedPercent : NaN
+    readonly property real liveRpm: hasCurrentSample && Number.isFinite(currentFan.rpm) ? currentFan.rpm : NaN
+    readonly property real liveTemperature: hasCurrentSample && currentFan.temperatureC > 0 ? currentFan.temperatureC : NaN
     readonly property bool compactLayout: width < Math.round(520 * popup.uiScale)
 
     readonly property color bgColor: theme.card
@@ -65,12 +69,14 @@ Popup {
         }
     }
 
+    onOpened: closeBtn.forceActiveFocus(Qt.TabFocusReason)
+
     function openForFan(fanData) {
         if (!fanData)
             return;
         currentFan = fanData;
         activeMode = fanData.mode || "auto";
-        activeManualSpeed = fanData.manualSpeedPercent !== undefined ? fanData.manualSpeedPercent : (fanData.speedPercent || 50);
+        activeManualSpeed = fanData.manualSpeedPercent !== undefined ? fanData.manualSpeedPercent : (fanData.speedPercent ?? 50);
         activeThermalThreshold = fanData.thermalThresholdC || 85;
         testingFanActive = false;
         fanTestFailed = false;
@@ -83,7 +89,7 @@ Popup {
             for (var i = 0; i < fanData.customCurvePoints.length; ++i) {
                 pts.push({
                     temp: fanData.customCurvePoints[i].temp || (40 + i * 15),
-                    speed: fanData.customCurvePoints[i].speed || (30 + i * 20)
+                    speed: fanData.customCurvePoints[i].speed ?? (30 + i * 20)
                 });
             }
         } else {
@@ -96,6 +102,7 @@ Popup {
         }
         activeCurvePoints = pts;
         saveFeedbackVisible = false;
+        popupScroll.contentItem.contentY = 0;
         popup.open();
     }
 
@@ -103,11 +110,12 @@ Popup {
         if (!popup.opened || !currentFan || !popup.fanController)
             return;
         var list = popup.fanController.systemFans;
-        for (var i = 0; i < list.length; ++i) {
-            if (list[i].id === currentFan.id) {
-                currentFan = list[i];
-                break;
-            }
+        const liveFan = list.find(fan => fan.id === currentFan.id);
+        if (liveFan) {
+            currentFan = liveFan;
+        } else {
+            // Keep the target identity for cleanup if the active channel disappears.
+            currentFan = {id: currentFan.id, name: currentFan.name, channel: currentFan.channel, controllable: false};
         }
     }
 
@@ -115,12 +123,6 @@ Popup {
         target: popup.fanController
         enabled: popup.opened
         function onSystemFansChanged() {
-            if (popup.opened) popup.syncLiveFanData();
-        }
-        function onCurrentFanSpeedPercentChanged() {
-            if (popup.opened) popup.syncLiveFanData();
-        }
-        function onCurrentRpmChanged() {
             if (popup.opened) popup.syncLiveFanData();
         }
     }
@@ -146,31 +148,43 @@ Popup {
     function applyAllSettings() {
         if (!currentFan || !popup.fanController || !hasHardwareControl)
             return;
+        saveFeedbackVisible = false;
         var fanId = currentFan.id;
-        var success = popup.fanController.setFanModeForFan(fanId, activeMode);
-        success = popup.fanController.setManualSpeedForFan(fanId, activeManualSpeed) && success;
-        success = popup.fanController.setThermalThresholdForFan(fanId, activeThermalThreshold) && success;
-        
-        for (var i = 0; i < activeCurvePoints.length; ++i) {
-            success = popup.fanController.setCustomCurvePointForFan(fanId, i, activeCurvePoints[i].temp, activeCurvePoints[i].speed) && success;
+        let errors = [];
+        function recordResult(ok) {
+            if (!ok) {
+                const detail = popup.fanController.statusMessage;
+                if (detail && !errors.includes(detail))
+                    errors.push(detail);
+            }
+            return ok;
+        }
+        let success = recordResult(popup.fanController.setFanModeForFan(fanId, activeMode));
+        success = recordResult(popup.fanController.setManualSpeedForFan(fanId, activeManualSpeed)) && success;
+        success = recordResult(popup.fanController.setThermalThresholdForFan(fanId, activeThermalThreshold)) && success;
+        for (let i = 0; i < activeCurvePoints.length; ++i) {
+            const point = activeCurvePoints[i];
+            success = recordResult(popup.fanController.setCustomCurvePointForFan(fanId, i, point.temp, point.speed)) && success;
         }
 
-        success = popup.fanController.applyFanConfiguration(fanId) && success;
+        success = recordResult(popup.fanController.applyFanConfiguration(fanId)) && success;
         if (success) {
             operationError = "";
             saveFeedbackVisible = true;
             feedbackTimer.restart();
         } else {
             saveFeedbackVisible = false;
-            operationError = popup.fanController.statusMessage || qsTr("The fan controller rejected this change.");
+            operationError = qsTr("Some fan settings could not be applied or verified.")
+                + (errors.length ? "\n" + errors.join("\n") : "");
         }
     }
 
     function resetToAutoMode() {
         if (!currentFan || !popup.fanController || !hasHardwareControl)
             return;
-        activeMode = "auto";
+        saveFeedbackVisible = false;
         if (popup.fanController.resetFanToAuto(currentFan.id)) {
+            activeMode = "auto";
             operationError = "";
             saveFeedbackVisible = true;
             feedbackTimer.restart();
@@ -234,6 +248,7 @@ Popup {
     }
 
     contentItem: ColumnLayout {
+        id: popupLayout
         width: popup.availableWidth
         spacing: Math.round(Style.RoTokens.spaceMd * popup.uiScale)
 
@@ -284,6 +299,7 @@ Popup {
 
                     TextField {
                         id: fanNameField
+                        Accessible.name: qsTr("Fan name")
                         visible: popup.editingFanName
                         Layout.fillWidth: true
                         text: popup.pendingFanName
@@ -304,6 +320,7 @@ Popup {
 
                     ToolButton {
                         id: renameFanButton
+                        Accessible.name: popup.editingFanName ? qsTr("Save fan name") : qsTr("Rename fan")
                         visible: popup.currentFan
                         text: popup.editingFanName ? "✓" : "✎"
                         implicitWidth: Math.round(30 * popup.uiScale)
@@ -314,7 +331,7 @@ Popup {
                             color: renameFanButton.hovered
                                    ? (popup.darkMode ? theme.hover : theme.accentC)
                                    : "transparent"
-                            border.width: renameFanButton.hovered ? 1 : 0
+                            border.width: renameFanButton.visualFocus ? 2 : renameFanButton.hovered ? 1 : 0
                             border.color: popup.accentColor
                         }
                         contentItem: Text {
@@ -370,6 +387,8 @@ Popup {
 
             ToolButton {
                 id: closeBtn
+                objectName: "fanStudioClose"
+                Accessible.name: qsTr("Close")
                 Layout.alignment: Qt.AlignTop | Qt.AlignRight
                 Layout.preferredWidth: Math.round(32 * popup.uiScale)
                 Layout.fillWidth: false
@@ -379,7 +398,9 @@ Popup {
 
                 background: Rectangle {
                     radius: Math.round(Style.RoTokens.radiusLg * popup.uiScale)
-                    color: closeBtn.hovered ? (popup.darkMode ? theme.hover : theme.cardStrong) : "transparent"
+                    color: closeBtn.hovered ? theme.hover : "transparent"
+                    border.width: closeBtn.visualFocus ? 2 : 0
+                    border.color: popup.accentColor
                 }
 
                 contentItem: Text {
@@ -424,9 +445,13 @@ Popup {
 
                     Label {
                         id: readOnlyNotice
+                        objectName: "fanStudioReadOnlyNotice"
                         anchors.fill: parent
                         anchors.margins: Math.round(Style.RoTokens.spaceSm * popup.uiScale)
-                        text: qsTr("This channel provides telemetry only. Its BIOS, firmware, or driver owns fan control, so ro-Control will not present simulated settings.")
+                        text: popup.fanController?.safetyOverrideActive ? qsTr("Thermal protection is active.")
+                            : !popup.fanController?.serviceAvailable || !popup.fanController?.sampleAvailable
+                              ? qsTr("Fan control is unavailable until the controller provides a current sample.")
+                              : qsTr("This channel provides telemetry only. Its BIOS, firmware, or driver owns fan control, so ro-Control will not present simulated settings.")
                         color: popup.infoText
                         font.pixelSize: Math.round(11 * popup.uiScale)
                         wrapMode: Text.WordWrap
@@ -465,7 +490,7 @@ Popup {
                                 }
                                 Item { Layout.fillWidth: true }
                                 Label {
-                                    text: (popup.currentFan && popup.currentFan.speedPercent !== undefined ? popup.currentFan.speedPercent : 0) + "%"
+                                    text: Number.isFinite(popup.liveSpeed) ? popup.liveSpeed + "%" : qsTr("No sample")
                                     color: popup.textColor
                                     font.pixelSize: Math.round(18 * popup.uiScale)
                                     font.weight: Font.Bold
@@ -475,6 +500,7 @@ Popup {
                             // Dynamic Capsule Progress Bar
                             Rectangle {
                                 Layout.fillWidth: true
+                                visible: Number.isFinite(popup.liveSpeed)
                                 implicitHeight: Math.round(8 * popup.uiScale)
                                 radius: Style.RoTokens.radiusXs
                                 color: theme.cardStrong
@@ -485,12 +511,12 @@ Popup {
                                     anchors.top: parent.top
                                     anchors.bottom: parent.bottom
                                     width: {
-                                        var spd = popup.currentFan ? (popup.currentFan.speedPercent || 0) : 0;
+                                        const spd = Number.isFinite(popup.liveSpeed) ? popup.liveSpeed : 0;
                                         return parent.width * Math.min(1.0, Math.max(0.0, spd / 100.0));
                                     }
                                     radius: Style.RoTokens.radiusXs
                                     color: {
-                                        var s = popup.currentFan ? (popup.currentFan.speedPercent || 0) : 0;
+                                        const s = popup.liveSpeed;
                                         if (s > 80) return popup.warningText;
                                         if (s > 50) return popup.accentColor;
                                         return theme.success;
@@ -523,10 +549,7 @@ Popup {
                                 }
                                 Item { Layout.fillWidth: true }
                                 Label {
-                                    text: {
-                                        return popup.fanController?.sampleAvailable === true && Number.isFinite(popup.currentFan?.rpm)
-                                            ? popup.currentFan.rpm + " RPM" : qsTr("No sample");
-                                    }
+                                    text: Number.isFinite(popup.liveRpm) ? popup.liveRpm + " RPM" : qsTr("No sample")
                                     color: popup.textColor
                                     font.pixelSize: Math.round(18 * popup.uiScale)
                                     font.weight: Font.Bold
@@ -534,8 +557,8 @@ Popup {
                             }
 
                             Label {
-                                visible: popup.fanController?.sampleAvailable === true && Number.isFinite(popup.currentFan?.rpm)
-                                text: popup.currentFan?.rpm === 0 ? qsTr("Fan stopped") : qsTr("Active Airflow Cooling")
+                                visible: Number.isFinite(popup.liveRpm)
+                                text: popup.liveRpm === 0 ? qsTr("Fan stopped") : qsTr("Active Airflow Cooling")
                                 color: popup.softTextColor
                                 font.pixelSize: Math.round(11 * popup.uiScale)
                                 font.weight: Font.Medium
@@ -564,22 +587,17 @@ Popup {
                                 }
                                 Item { Layout.fillWidth: true }
                                 Label {
-                                    text: (popup.currentFan && popup.currentFan.temperatureC > 0)
-                                          ? (popup.currentFan.temperatureC + " °C")
-                                          : qsTr("--")
-                                    color: {
-                                        var t = popup.currentFan ? popup.currentFan.temperatureC : 0;
-                                        if (t >= 80) return popup.warningText;
-                                        return popup.textColor;
-                                    }
+                                    text: Number.isFinite(popup.liveTemperature) ? popup.liveTemperature + " °C" : qsTr("No sample")
+                                    color: popup.liveTemperature >= 80 ? popup.warningText : popup.textColor
                                     font.pixelSize: Math.round(18 * popup.uiScale)
                                     font.weight: Font.Bold
                                 }
                             }
 
                             Label {
+                                visible: Number.isFinite(popup.liveTemperature)
                                 text: {
-                                    var t = popup.currentFan ? popup.currentFan.temperatureC : 0;
+                                    const t = popup.liveTemperature;
                                     if (t >= 80) return qsTr("Thermal Load Elevated");
                                     if (t >= 60) return qsTr("Moderate Thermals");
                                     return qsTr("Optimal Thermal State");
@@ -703,6 +721,7 @@ Popup {
 
                             Slider {
                                 id: manualPopupSlider
+                                Accessible.name: qsTr("Manual fan speed (%)")
                                 Layout.fillWidth: true
                                 from: 0
                                 to: 100
@@ -735,7 +754,7 @@ Popup {
                                     radius: Style.RoTokens.radiusSm
                                     color: theme.card
                                     border.color: popup.accentColor
-                                    border.width: 2.5
+                                    border.width: manualPopupSlider.visualFocus ? 4 : 2.5
                                 }
                             }
 
@@ -957,12 +976,16 @@ Popup {
 
                                 Canvas {
                                     id: curveCanvas
+                                    objectName: "fanStudioCanvas"
                                     anchors.fill: parent
                                     anchors.margins: Style.RoTokens.spaceSm
 
                                     property var pts: popup.activeCurvePoints
-                                    property int liveTemp: (popup.currentFan && popup.currentFan.temperatureC > 0)
-                                                           ? popup.currentFan.temperatureC : 0
+                                    readonly property color axisColor: popup.softTextColor
+                                    onAxisColorChanged: if (visible) requestPaint()
+                                    Accessible.role: Accessible.Graphic
+                                    Accessible.name: qsTr("Fan speed by temperature")
+                                    property real liveTemp: Number.isFinite(popup.liveTemperature) ? popup.liveTemperature : 0
 
                                     renderTarget: Canvas.Image
                                     renderStrategy: Canvas.Immediate
@@ -970,6 +993,9 @@ Popup {
 
                                     onPtsChanged: if (visible) requestPaint()
                                     onLiveTempChanged: if (visible) requestPaint()
+                                    onVisibleChanged: if (visible) requestPaint()
+                                    onWidthChanged: if (visible) requestPaint()
+                                    onHeightChanged: if (visible) requestPaint()
 
                                     onPaint: {
                                         var ctx = getContext("2d");
@@ -995,7 +1021,7 @@ Popup {
                                         }
 
                                         // Axis labels
-                                        ctx.fillStyle = popup.softTextColor;
+                                        ctx.fillStyle = axisColor;
                                         ctx.font = "10px sans-serif";
                                         ctx.fillText("100%", 2, padT + 8);
                                         ctx.fillText("50%", 6, padT + (graphH / 2) + 3);
@@ -1130,6 +1156,7 @@ Popup {
 
                                             Slider {
                                                 id: ptSlider
+                                                Accessible.name: qsTr("Fan speed for point %1 (%)").arg(curvePtBox.index + 1)
                                                 Layout.fillWidth: true
                                                 from: 0
                                                 to: 100
@@ -1167,7 +1194,7 @@ Popup {
                                                     radius: Style.RoTokens.radiusSm
                                                     color: theme.card
                                                     border.color: popup.accentColor
-                                                    border.width: 2
+                                                    border.width: ptSlider.visualFocus ? 4 : 2
                                                 }
                                             }
                                         }
@@ -1233,6 +1260,7 @@ Popup {
 
                             Slider {
                                 id: guardSlider
+                                Accessible.name: qsTr("Thermal limit (°C)")
                                 Layout.fillWidth: true
                                 from: 65
                                 to: 100
@@ -1265,37 +1293,9 @@ Popup {
                                     radius: Style.RoTokens.radiusSm
                                     color: theme.card
                                     border.color: popup.warningText
-                                    border.width: 2
+                                    border.width: guardSlider.visualFocus ? 4 : 2
                                 }
                             }
-                        }
-                    }
-                }
-
-                // Success / Feedback Banner
-                Rectangle {
-                    visible: popup.saveFeedbackVisible
-                    Layout.fillWidth: true
-                    radius: Style.RoTokens.radiusSm
-                    color: popup.successBg
-                    border.width: 1
-                    border.color: popup.successText
-                    implicitHeight: 34
-
-                    RowLayout {
-                        anchors.centerIn: parent
-                        spacing: Style.RoTokens.spaceSm
-                        Label {
-                            text: "✓"
-                            color: popup.successText
-                            font.pixelSize: Math.round(14 * popup.uiScale)
-                            font.weight: Font.Bold
-                        }
-                        Label {
-                            text: qsTr("Fan configuration applied and saved successfully!")
-                            color: popup.successText
-                            font.pixelSize: Math.round(12 * popup.uiScale)
-                            font.weight: Font.DemiBold
                         }
                     }
                 }
@@ -1303,8 +1303,8 @@ Popup {
             }
         }
 
-        // Pinned Action Buttons Footer (Always visible at bottom)
         GridLayout {
+            parent: popup.scrollActions ? popupScrollLayout : popupLayout
             Layout.fillWidth: true
             columnSpacing: 8
             rowSpacing: 8
@@ -1344,6 +1344,7 @@ Popup {
                 visible: testBtn.visible && !testBtn.enabled
                 Layout.fillWidth: popup.compactLayout
                 text: qsTr("Direct fan control unavailable")
+                wrapMode: Text.Wrap
                 color: popup.softTextColor
                 font.pixelSize: Math.round(11 * popup.uiScale)
             }
@@ -1358,14 +1359,13 @@ Popup {
                 wrapMode: Text.WordWrap
             }
 
-            Label {
-                visible: popup.operationError.length > 0
+            StatusBanner {
                 Layout.fillWidth: true
                 Layout.columnSpan: popup.compactLayout ? 1 : 4
-                text: popup.operationError
-                color: popup.warningText
-                font.pixelSize: Math.round(11 * popup.uiScale)
-                wrapMode: Text.WordWrap
+                theme: popup.theme
+                tone: popup.operationError.length ? "error" : "success"
+                text: popup.operationError || (popup.saveFeedbackVisible
+                    ? qsTr("The fan controller accepted the requested settings.") : "")
             }
 
             Button {
@@ -1382,7 +1382,7 @@ Popup {
                                                : (resetToAutoBtn.hovered ? (theme.cardStrong)
                                                                         : popup.cardColor)
                     border.width: 1
-                    border.color: resetToAutoBtn.hovered ? popup.accentColor : popup.borderColor
+                    border.color: resetToAutoBtn.hovered || resetToAutoBtn.visualFocus ? popup.accentColor : popup.borderColor
                 }
 
                 contentItem: Text {
@@ -1399,6 +1399,7 @@ Popup {
 
             Button {
                 id: applyBtn
+                objectName: "fanStudioApply"
                 text: qsTr("Apply & Save Settings")
                 implicitHeight: Math.round(36 * popup.uiScale)
                 Layout.fillWidth: popup.compactLayout

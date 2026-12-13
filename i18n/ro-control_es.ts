@@ -1249,6 +1249,10 @@ Los módulos akmod de terceros requieren firma MOK.</translation>
         <source>Module signature: %1 · Next kernel preflight: %2 · Physical verification: %3</source>
         <translation>Firma del módulo: %1 · Comprobación previa del próximo kernel: %2 · Verificación física: %3</translation>
     </message>
+    <message>
+        <source>Firmware technical details</source>
+        <translation>Detalles técnicos del firmware</translation>
+    </message>
 </context>
 <context>
     <name>FanController</name>
@@ -1960,6 +1964,34 @@ Los módulos akmod de terceros requieren firma MOK.</translation>
         <source>Done</source>
         <translation>Listo</translation>
     </message>
+    <message>
+        <source>Stop Airflow Test (%1s)</source>
+        <translation>Detener la prueba de flujo de aire (%1 s)</translation>
+    </message>
+    <message>
+        <source>The cooling hardware scan could not be completed.</source>
+        <translation>No se pudo completar la detección del hardware de refrigeración.</translation>
+    </message>
+    <message>
+        <source>Cooling Scan Results</source>
+        <translation>Resultados de la detección de refrigeración</translation>
+    </message>
+    <message>
+        <source>Current fan telemetry could not be verified.</source>
+        <translation>No se pudieron verificar las mediciones actuales del ventilador.</translation>
+    </message>
+    <message>
+        <source>%1 cooling channel(s) were detected.</source>
+        <translation>Canales de refrigeración detectados: %1.</translation>
+    </message>
+    <message>
+        <source>Airflow testing could not start on every fan.</source>
+        <translation>No se pudo iniciar la prueba de flujo de aire en todos los ventiladores.</translation>
+    </message>
+    <message>
+        <source>Back</source>
+        <translation>Atrás</translation>
+    </message>
 </context>
 <context>
     <name>FanSettingsPopup</name>
@@ -2251,6 +2283,46 @@ Los módulos akmod de terceros requieren firma MOK.</translation>
     <message>
         <source>No sample</source>
         <translation>Sin muestra</translation>
+    </message>
+    <message>
+        <source>Some fan settings could not be applied or verified.</source>
+        <translation>No se pudieron aplicar o verificar algunos ajustes del ventilador.</translation>
+    </message>
+    <message>
+        <source>Thermal protection is active.</source>
+        <translation>La protección térmica está activa.</translation>
+    </message>
+    <message>
+        <source>Fan control is unavailable until the controller provides a current sample.</source>
+        <translation>El control del ventilador estará disponible cuando el controlador proporcione una medición actual.</translation>
+    </message>
+    <message>
+        <source>Manual fan speed (%)</source>
+        <translation>Velocidad manual del ventilador (%)</translation>
+    </message>
+    <message>
+        <source>Fan speed by temperature</source>
+        <translation>Velocidad del ventilador según la temperatura</translation>
+    </message>
+    <message>
+        <source>Fan speed for point %1 (%)</source>
+        <translation>Velocidad del ventilador en el punto %1 (%)</translation>
+    </message>
+    <message>
+        <source>Thermal limit (°C)</source>
+        <translation>Límite de temperatura (°C)</translation>
+    </message>
+    <message>
+        <source>Fan name</source>
+        <translation>Nombre del ventilador</translation>
+    </message>
+    <message>
+        <source>Save fan name</source>
+        <translation>Guardar el nombre del ventilador</translation>
+    </message>
+    <message>
+        <source>The fan controller accepted the requested settings.</source>
+        <translation>El controlador del ventilador aceptó los ajustes solicitados.</translation>
     </message>
 </context>
 <context>
@@ -5957,6 +6029,10 @@ Elija Aceptar para continuar con la instalación de código cerrado o Rechazar p
         <source>A return to the previous profile could not be verified.</source>
         <translation>No se pudo verificar la vuelta al perfil anterior.</translation>
     </message>
+    <message>
+        <source>System information refresh requested.</source>
+        <translation>Se solicitó actualizar la información del sistema.</translation>
+    </message>
 </context>
 <context>
     <name>T</name>
@@ -6691,6 +6767,90 @@ Elija Aceptar para continuar con la instalación de código cerrado o Rechazar p
     <message>
         <source>No services reported</source>
         <translation>No se notificaron servicios</translation>
+    </message>
+    <message>
+        <source>The firmware update service is not installed.</source>
+        <translation>El servicio de actualización de firmware no está instalado.</translation>
+    </message>
+    <message>
+        <source>The firmware update service is unavailable.</source>
+        <translation>El servicio de actualización de firmware no está disponible.</translation>
+    </message>
+    <message>
+        <source>Permission to read firmware information was denied.</source>
+        <translation>Se denegó el permiso para leer la información del firmware.</translation>
+    </message>
+    <message>
+        <source>Could not read the firmware inventory.</source>
+        <translation>No se pudo leer el inventario de firmware.</translation>
+    </message>
+    <message>
+        <source>The firmware update service status could not be verified.</source>
+        <translation>No se pudo verificar el estado del servicio de actualización de firmware.</translation>
+    </message>
+    <message>
+        <source>The update candidate meets the reported requirements.</source>
+        <translation>La actualización candidata cumple los requisitos indicados.</translation>
+    </message>
+    <message>
+        <source>Connect AC power before updating.</source>
+        <translation>Conecte el adaptador de corriente antes de actualizar.</translation>
+    </message>
+    <message>
+        <source>Charge the battery before updating.</source>
+        <translation>Cargue la batería antes de actualizar.</translation>
+    </message>
+    <message>
+        <source>The device firmware is locked.</source>
+        <translation>El firmware del dispositivo está bloqueado.</translation>
+    </message>
+    <message>
+        <source>The device reported a condition that prevents updating.</source>
+        <translation>El dispositivo informó de una condición que impide la actualización.</translation>
+    </message>
+    <message>
+        <source>Firmware updates are not supported for this device through this service.</source>
+        <translation>Este servicio no admite actualizaciones de firmware para este dispositivo.</translation>
+    </message>
+    <message>
+        <source>No update candidate was found.</source>
+        <translation>No se encontró ninguna actualización candidata.</translation>
+    </message>
+    <message>
+        <source>Update eligibility could not be verified.</source>
+        <translation>No se pudo verificar si se cumplen los requisitos para actualizar.</translation>
+    </message>
+    <message>
+        <source>Not required</source>
+        <translation>No se requiere</translation>
+    </message>
+    <message>
+        <source>Requirement not met</source>
+        <translation>Requisito sin cumplir</translation>
+    </message>
+    <message>
+        <source>A firmware update is pending.</source>
+        <translation>Hay una actualización de firmware pendiente.</translation>
+    </message>
+    <message>
+        <source>The device reports a successful firmware update.</source>
+        <translation>El dispositivo informa de que la actualización de firmware se completó correctamente.</translation>
+    </message>
+    <message>
+        <source>The device reports a failed firmware update.</source>
+        <translation>El dispositivo informa de que la actualización de firmware falló.</translation>
+    </message>
+    <message>
+        <source>The device reports a temporary firmware update failure.</source>
+        <translation>El dispositivo informa de un fallo temporal al actualizar el firmware.</translation>
+    </message>
+    <message>
+        <source>Restart to complete the firmware update.</source>
+        <translation>Reinicie el sistema para completar la actualización de firmware.</translation>
+    </message>
+    <message>
+        <source>The firmware update status could not be verified.</source>
+        <translation>No se pudo verificar el estado de la actualización de firmware.</translation>
     </message>
 </context>
 <context>

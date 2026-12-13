@@ -84,3 +84,47 @@ function measurement(value, unit, decimals) {
     const formatted = number(value, decimals);
     return unit ? qsTr("%1 %2").arg(formatted).arg(unit) : formatted;
 }
+
+function firmwareProvider(code) {
+    switch (code) {
+    case "not_installed": return qsTr("The firmware update service is not installed.");
+    case "bus_unavailable":
+    case "unavailable": return qsTr("The firmware update service is unavailable.");
+    case "access_denied": return qsTr("Permission to read firmware information was denied.");
+    case "error": return qsTr("Could not read the firmware inventory.");
+    default: return qsTr("The firmware update service status could not be verified.");
+    }
+}
+
+function firmwareEligibility(code) {
+    switch (code) {
+    case "eligible": return qsTr("The update candidate meets the reported requirements.");
+    case "blocked_ac_power": return qsTr("Connect AC power before updating.");
+    case "blocked_battery_threshold": return qsTr("Charge the battery before updating.");
+    case "blocked_device_locked": return qsTr("The device firmware is locked.");
+    case "blocked_device_problem": return qsTr("The device reported a condition that prevents updating.");
+    case "read_only_device": return qsTr("Firmware updates are not supported for this device through this service.");
+    case "no_update_available": return qsTr("No update candidate was found.");
+    default: return qsTr("Update eligibility could not be verified.");
+    }
+}
+
+function firmwarePower(code) {
+    switch (code) {
+    case "not_required": return qsTr("Not required");
+    case "satisfied": return label("satisfied");
+    case "unsatisfied": return qsTr("Requirement not met");
+    default: return label("unknown");
+    }
+}
+
+function firmwareUpdateState(code) {
+    switch (code) {
+    case "pending": return qsTr("A firmware update is pending.");
+    case "success": return qsTr("The device reports a successful firmware update.");
+    case "failed": return qsTr("The device reports a failed firmware update.");
+    case "failed-transient": return qsTr("The device reports a temporary firmware update failure.");
+    case "needs-reboot": return qsTr("Restart to complete the firmware update.");
+    default: return qsTr("The firmware update status could not be verified.");
+    }
+}

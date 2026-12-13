@@ -437,7 +437,7 @@ Item {
         if (page.ramMonitor) page.ramMonitor.refresh();
         if (page.ecosystemCenter) page.ecosystemCenter.refreshAsync(true);
         page.actionFailed = false;
-        page.actionFeedback = qsTr("System information refreshed.");
+        page.actionFeedback = qsTr("System information refresh requested.");
         refreshFeedbackTimer.restart();
         page.refreshBusy = false;
     }
