@@ -50,7 +50,12 @@ ControlClient::ControlClient(QObject *parent, bool forceSystemBus,
     m_bus.connect(m_serviceName, QString::fromLatin1(kDBusObjectPath),
                   QString::fromLatin1(kDBusControlInterface),
                   QStringLiteral("ThermalAlert"), this,
-                  SLOT(onThermalAlert(QString, int, int)));
+                  SLOT(onThermalAlert(QString, int, int, QDBusMessage)));
+    m_bus.connect(
+        m_serviceName, QString::fromLatin1(kDBusObjectPath),
+        QString::fromLatin1(kDBusControlInterface),
+        QStringLiteral("ThermalAlertDetailed"), this,
+        SLOT(onThermalAlertDetailed(QString, int, int, QString, QDBusMessage)));
     m_bus.connect(m_serviceName, QString::fromLatin1(kDBusObjectPath),
                   QString::fromLatin1(kDBusControlInterface),
                   QStringLiteral("AuditEvent"), this,
@@ -565,8 +570,20 @@ void ControlClient::onPowerStateChanged(const QString &deviceId,
 }
 
 void ControlClient::onThermalAlert(const QString &source, int temperatureC,
-                                   int thresholdC) {
+                                   int thresholdC,
+                                   const QDBusMessage &message) {
   emit thermalAlertReceived(source, temperatureC, thresholdC);
+  // The daemon sends the detailed signal before the compatibility signal.
+  if (message.service() != m_detailedThermalSender)
+    emit desktopThermalAlertReceived(source, temperatureC, thresholdC, {});
+}
+
+void ControlClient::onThermalAlertDetailed(const QString &source,
+                                           int temperatureC, int thresholdC,
+                                           const QString &severity,
+                                           const QDBusMessage &message) {
+  m_detailedThermalSender = message.service();
+  emit desktopThermalAlertReceived(source, temperatureC, thresholdC, severity);
 }
 
 void ControlClient::onAuditEvent(const QString &eventJson) {

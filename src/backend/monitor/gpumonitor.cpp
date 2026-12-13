@@ -1284,6 +1284,7 @@ void GpuMonitor::refreshAsync() {
             publishSample(sample);
             recordTiming(TimingEvent::Publish, monotonicNowMs(), generation);
             queryGpuProcesses();
+            emit refreshCompleted();
             if (std::exchange(m_refreshQueued, false) && m_timer.isActive()) {
               refreshAsync();
             }

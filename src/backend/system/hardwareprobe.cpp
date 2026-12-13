@@ -26,9 +26,9 @@ namespace HardwareProbe {
 namespace {
 
 constexpr qint64 kLspciCacheTtlMs = 15000;
-constexpr qint64 kRpmCacheTtlMs = 5000;
-constexpr qint64 kModinfoCacheTtlMs = 10000;
-constexpr qint64 kKernelInfoCacheTtlMs = 10000;
+constexpr qint64 kRpmCacheTtlMs = 15000;
+constexpr qint64 kModinfoCacheTtlMs = 15000;
+constexpr qint64 kKernelInfoCacheTtlMs = 30000;
 
 std::atomic<quint64> g_driverCacheGen{0};
 std::atomic<quint64> g_hardwareCacheGen{0};
@@ -76,6 +76,13 @@ QElapsedTimer g_kernelInfoTimer;
 bool g_kernelInfoValid = false;
 QString g_kernelInfoRpmPath;
 KernelInfo g_kernelInfo;
+
+QMutex g_kernelCompatMutex;
+QElapsedTimer g_kernelCompatTimer;
+bool g_kernelCompatValid = false;
+quint64 g_kernelCompatRevision = 0;
+QString g_kernelCompatKey;
+KernelCompatibilityProbe g_kernelCompatProbe;
 
 QString readTrimmedFile(const QString &path) {
   QFile file(path);
@@ -2500,12 +2507,29 @@ QList<SystemDeviceDriverRecord> querySystemDeviceDrivers(bool forceRefresh) {
 }
 
 KernelCompatibilityProbe queryKernelCompatibilityProbe(bool forceRefresh) {
+  const QString rpmPath =
+      CommandRunner::resolveProgramPath(QStringLiteral("rpm"));
+  const QString modulesDirOverride =
+      qEnvironmentVariable("RO_CONTROL_MODULES_DIR").trimmed();
+  const QString firmwareDirOverride =
+      qEnvironmentVariable("RO_CONTROL_FIRMWARE_DIR").trimmed();
+  const QString cacheKey = rpmPath + QLatin1Char('|') + modulesDirOverride +
+                           QLatin1Char('|') + firmwareDirOverride;
+  quint64 cacheRevision;
+  {
+    QMutexLocker locker(&g_kernelCompatMutex);
+    cacheRevision = g_kernelCompatRevision;
+    if (!forceRefresh && g_kernelCompatValid && g_kernelCompatKey == cacheKey &&
+        g_kernelCompatTimer.isValid() &&
+        g_kernelCompatTimer.elapsed() < kKernelInfoCacheTtlMs) {
+      return g_kernelCompatProbe;
+    }
+  }
+
   KernelCompatibilityProbe probe;
   const auto platform = queryPlatformInfo(forceRefresh);
   probe.runningKernel = platform.kernelRelease;
 
-  const QString modulesDirOverride =
-      qEnvironmentVariable("RO_CONTROL_MODULES_DIR").trimmed();
   const QString modulesRoot = modulesDirOverride.isEmpty()
                                   ? QStringLiteral("/lib/modules")
                                   : modulesDirOverride;
@@ -2518,8 +2542,6 @@ KernelCompatibilityProbe queryKernelCompatibilityProbe(bool forceRefresh) {
     probe.kernelDevelPresent = QFileInfo::exists(buildPath);
   }
 
-  const QString firmwareDirOverride =
-      qEnvironmentVariable("RO_CONTROL_FIRMWARE_DIR").trimmed();
   const QString firmwareRoot = firmwareDirOverride.isEmpty()
                                    ? QStringLiteral("/lib/firmware")
                                    : firmwareDirOverride;
@@ -2637,6 +2659,15 @@ KernelCompatibilityProbe queryKernelCompatibilityProbe(bool forceRefresh) {
     }
   }
 
+  {
+    QMutexLocker locker(&g_kernelCompatMutex);
+    if (cacheRevision == g_kernelCompatRevision) {
+      g_kernelCompatProbe = probe;
+      g_kernelCompatKey = cacheKey;
+      g_kernelCompatTimer.restart();
+      g_kernelCompatValid = true;
+    }
+  }
   return probe;
 }
 
@@ -3327,6 +3358,11 @@ void invalidateDriverCaches() {
     QMutexLocker locker(&g_kernelInfoMutex);
     g_kernelInfoValid = false;
   }
+  {
+    QMutexLocker locker(&g_kernelCompatMutex);
+    g_kernelCompatValid = false;
+    ++g_kernelCompatRevision;
+  }
   g_driverCacheGen.fetch_add(1, std::memory_order_relaxed);
 }
 
@@ -3353,6 +3389,11 @@ void invalidateHardwareCaches() {
   {
     QMutexLocker locker(&g_kernelInfoMutex);
     g_kernelInfoValid = false;
+  }
+  {
+    QMutexLocker locker(&g_kernelCompatMutex);
+    g_kernelCompatValid = false;
+    ++g_kernelCompatRevision;
   }
   g_hardwareCacheGen.fetch_add(1, std::memory_order_relaxed);
 }

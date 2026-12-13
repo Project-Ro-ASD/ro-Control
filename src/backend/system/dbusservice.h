@@ -64,6 +64,8 @@ signals:
   void FanStateChanged(const QString &deviceId, const QString &stateJson);
   void PowerStateChanged(const QString &deviceId, const QString &stateJson);
   void ThermalAlert(const QString &source, int temperatureC, int thresholdC);
+  void ThermalAlertDetailed(const QString &source, int temperatureC,
+                            int thresholdC, const QString &severity);
   void AuditEvent(const QString &eventJson);
 
 private:

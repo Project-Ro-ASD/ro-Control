@@ -18,3 +18,14 @@ Comment=CPU or GPU temperature passed the critical limit
 Comment[tr]=İşlemci ya da ekran kartı sıcaklığı kritik sınırı geçti
 Action=Popup|Sound
 Sound=dialog-warning
+
+[Event/temperatureAlert]
+Name=Temperature alert
+Name[tr]=Sıcaklık bildirimi
+Name[de]=Temperaturmeldung
+Name[es]=Aviso de temperatura
+Comment=The thermal event did not include a severity
+Comment[tr]=Termal olay şiddet bilgisi içermiyor
+Comment[de]=Das Temperaturereignis enthält keinen Schweregrad
+Comment[es]=El evento térmico no incluye un nivel de gravedad
+Action=Popup

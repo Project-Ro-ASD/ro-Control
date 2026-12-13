@@ -43,10 +43,11 @@ Item {
     property string pendingDriverStateText: ""
     property string pendingDriverStateTone: "info"
     property bool postOperationRefreshPending: false
+    property bool driverPageInitialized: false
     readonly property var driverTransaction: page.nvidiaInstaller && page.nvidiaInstaller.transaction ? page.nvidiaInstaller.transaction : null
     readonly property bool transactionVisible: !!(driverTransaction && driverTransaction.hasVisibleStatus)
     readonly property bool transactionRebootRequired: !!(driverTransaction && driverTransaction.rebootRequired)
-    readonly property bool backendBusy: page.nvidiaInstaller.busy || page.nvidiaUpdater.busy || !!(driverTransaction && driverTransaction.active)
+    readonly property bool backendBusy: page.nvidiaInstaller.busy || page.nvidiaUpdater.busy || !!(driverTransaction && (driverTransaction.active || driverTransaction.reconciliationPending))
     readonly property bool operationRunning: page.operationActive || page.backendBusy
     readonly property bool remoteDriverCatalogAvailable: page.nvidiaUpdater.latestVersion.length > 0 || page.nvidiaUpdater.availableVersions.length > 0
     readonly property bool canInstallLatestRemoteDriver: page.nvidiaDetector.gpuFound && remoteDriverCatalogAvailable
@@ -326,8 +327,8 @@ Item {
         postOperationRefreshPending = true;
         page.appendLog(qsTr("System"), qsTr("Refreshing driver status shown on this page..."));
         page.nvidiaDetector.refresh();
-        if (page.driverTransaction && page.driverTransaction.reconcileWithSystem)
-            page.driverTransaction.reconcileWithSystem();
+        if (page.driverTransaction && page.driverTransaction.reconcileWithSystemAsync)
+            page.driverTransaction.reconcileWithSystemAsync();
         page.suppressPassiveStatus = true;
         page.nvidiaUpdater.checkForUpdate();
         page.nvidiaInstaller.refreshProprietaryAgreement();
@@ -2038,15 +2039,20 @@ Item {
         }
     }
 
-    Component.onCompleted: {
-        page.nvidiaDetector.refresh();
-        page.nvidiaInstaller.refreshProprietaryAgreement();
-        if (page.driverTransaction && page.driverTransaction.reconcileWithSystem) {
-            page.driverTransaction.reconcileWithSystem();
-        }
-        if (!page.catalogAvailable && page.nvidiaDetector.gpuFound) {
+    function checkInitialDriverUpdates() {
+        if (page.driverPageInitialized && !page.catalogAvailable && page.nvidiaHardwareAvailable)
             page.nvidiaUpdater.checkForUpdate();
+    }
+
+    onNvidiaHardwareAvailableChanged: page.checkInitialDriverUpdates()
+
+    Component.onCompleted: {
+        page.driverPageInitialized = true;
+        page.nvidiaInstaller.refreshProprietaryAgreement();
+        if (page.driverTransaction && page.driverTransaction.reconcileWithSystemAsync) {
+            page.driverTransaction.reconcileWithSystemAsync();
         }
+        page.checkInitialDriverUpdates();
     }
 
     Components.ThemedDialog {

@@ -86,6 +86,8 @@ Item {
         case "gpu.policy": return qsTr("GPU temperature policy");
         case "gpu.safety": return qsTr("Fan safety override");
         case "power.profile": return qsTr("System power profile");
+        case "power.application_profiles": return qsTr("Application profile holds");
+        case "power.gamemode": return qsTr("GameMode session service");
         case "storage.inventory": return qsTr("Storage inventory");
         case "storage.filesystem": return qsTr("Filesystem capacity and access");
         case "storage.smart": return qsTr("Drive SMART status");
@@ -162,6 +164,20 @@ Item {
             return qsTr("Control1 connection: %1. Fan and power policy controls depend on this connection.").arg(Status.label(m.connectionState ?? "unknown"));
         case "control.sampling":
             return m.daemon ? qsTr("Timing observed by the control service.") : qsTr("Timing observed by the desktop application.");
+        case "power.application_profiles":
+            if (m.thermalSafetyOverride)
+                return qsTr("Thermal safety protection prevented or released a performance profile hold.");
+            if (m.readbackMismatch)
+                return qsTr("The active provider profile differs from the requested temporary hold priority.");
+            if (m.unexpectedRelease)
+                return qsTr("The power profile provider disconnected while a temporary hold was active.");
+            if (m.conflictActive)
+                return qsTr("Multiple temporary profile holds are active simultaneously.");
+            return qsTr("Temporary application profile hold ownership and provider read-back.");
+        case "power.gamemode":
+            return m.accessIssue
+                ? qsTr("GameMode reported an access or interface error on the session bus.")
+                : qsTr("Read-only observation of the Feral GameMode user session service.");
         default:
             return "";
         }

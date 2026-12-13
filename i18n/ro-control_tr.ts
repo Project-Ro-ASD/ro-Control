@@ -4909,6 +4909,90 @@ Kapalı kaynak kuruluma devam etmek için Kabul Et&apos;i, iptal etmek için Red
         <source>MTU: %1</source>
         <translation>MTU: %1</translation>
     </message>
+    <message>
+        <source>Checking GameMode…</source>
+        <translation>GameMode denetleniyor…</translation>
+    </message>
+    <message>
+        <source>Process registered</source>
+        <translation>Süreç kayıtlı</translation>
+    </message>
+    <message>
+        <source>Process not registered</source>
+        <translation>Süreç kayıtlı değil</translation>
+    </message>
+    <message>
+        <source>GameMode unavailable</source>
+        <translation>GameMode kullanılamıyor</translation>
+    </message>
+    <message>
+        <source>GameMode access denied</source>
+        <translation>GameMode erişimi reddedildi</translation>
+    </message>
+    <message>
+        <source>Process status unsupported</source>
+        <translation>Süreç durumu desteklenmiyor</translation>
+    </message>
+    <message>
+        <source>GameMode query failed</source>
+        <translation>GameMode sorgusu başarısız</translation>
+    </message>
+    <message>
+        <source>Check GameMode</source>
+        <translation>GameMode’u denetle</translation>
+    </message>
+    <message>
+        <source>Application identity</source>
+        <translation>Uygulama kimliği</translation>
+    </message>
+    <message>
+        <source>Unverified process identity (read-only)</source>
+        <translation>Doğrulanmamış süreç kimliği (salt okunur)</translation>
+    </message>
+    <message>
+        <source>System Default</source>
+        <translation>Sistem Varsayılanı</translation>
+    </message>
+    <message>
+        <source>Balanced</source>
+        <translation>Dengeli</translation>
+    </message>
+    <message>
+        <source>Gaming</source>
+        <translation>Oyun</translation>
+    </message>
+    <message>
+        <source>Performance</source>
+        <translation>Performans</translation>
+    </message>
+    <message>
+        <source>Development</source>
+        <translation>Geliştirme</translation>
+    </message>
+    <message>
+        <source>Power Saver</source>
+        <translation>Güç Tasarrufu</translation>
+    </message>
+    <message>
+        <source>AI Workload</source>
+        <translation>Yapay Zekâ İş Yükü</translation>
+    </message>
+    <message>
+        <source>Application profile intent</source>
+        <translation>Uygulama profili amacı</translation>
+    </message>
+    <message>
+        <source>Save profile</source>
+        <translation>Profili kaydet</translation>
+    </message>
+    <message>
+        <source>Release hold</source>
+        <translation>Talebi bırak</translation>
+    </message>
+    <message>
+        <source>Hold profile</source>
+        <translation>Profil talep et</translation>
+    </message>
 </context>
 <context>
     <name>SystemPage</name>
@@ -6032,6 +6116,278 @@ Kapalı kaynak kuruluma devam etmek için Kabul Et&apos;i, iptal etmek için Red
     <message>
         <source>System information refresh requested.</source>
         <translation>Sistem bilgilerinin yenilenmesi istendi.</translation>
+    </message>
+    <message>
+        <source>Checking…</source>
+        <translation>Denetleniyor…</translation>
+    </message>
+    <message>
+        <source>GameMode installation not detected</source>
+        <translation>GameMode kurulumu algılanmadı</translation>
+    </message>
+    <message>
+        <source>GameMode service unavailable</source>
+        <translation>GameMode hizmetine erişilemiyor</translation>
+    </message>
+    <message>
+        <source>Available · Inactive</source>
+        <translation>Kullanılabilir · Etkin değil</translation>
+    </message>
+    <message>
+        <source>Active for another client</source>
+        <translation>Başka bir istemci için etkin</translation>
+    </message>
+    <message>
+        <source>ro-Control process registered</source>
+        <translation>ro-Control süreci kayıtlı</translation>
+    </message>
+    <message>
+        <source>Access denied</source>
+        <translation>Erişim reddedildi</translation>
+    </message>
+    <message>
+        <source>Incompatible provider</source>
+        <translation>Uyumsuz sağlayıcı</translation>
+    </message>
+    <message>
+        <source>Provider error</source>
+        <translation>Sağlayıcı hatası</translation>
+    </message>
+    <message>
+        <source>System Default</source>
+        <translation>Sistem Varsayılanı</translation>
+    </message>
+    <message>
+        <source>Balanced</source>
+        <translation>Dengeli</translation>
+    </message>
+    <message>
+        <source>Gaming</source>
+        <translation>Oyun</translation>
+    </message>
+    <message>
+        <source>Performance</source>
+        <translation>Performans</translation>
+    </message>
+    <message>
+        <source>Development</source>
+        <translation>Geliştirme</translation>
+    </message>
+    <message>
+        <source>Power Saver</source>
+        <translation>Güç Tasarrufu</translation>
+    </message>
+    <message>
+        <source>AI Workload</source>
+        <translation>Yapay Zekâ İş Yükü</translation>
+    </message>
+    <message>
+        <source>Custom</source>
+        <translation>Özel</translation>
+    </message>
+    <message>
+        <source>Steam App ID</source>
+        <translation>Steam Uygulama Kimliği</translation>
+    </message>
+    <message>
+        <source>Steam · Proton</source>
+        <translation>Steam · Proton</translation>
+    </message>
+    <message>
+        <source>Flatpak ID</source>
+        <translation>Flatpak Kimliği</translation>
+    </message>
+    <message>
+        <source>Desktop application</source>
+        <translation>Masaüstü uygulaması</translation>
+    </message>
+    <message>
+        <source>Unverified process</source>
+        <translation>Doğrulanmamış süreç</translation>
+    </message>
+    <message>
+        <source>Application profile preference saved.</source>
+        <translation>Uygulama profili tercihi kaydedildi.</translation>
+    </message>
+    <message>
+        <source>Application profile preference removed.</source>
+        <translation>Uygulama profili tercihi kaldırıldı.</translation>
+    </message>
+    <message>
+        <source>Requesting temporary provider profile hold…</source>
+        <translation>Geçici sağlayıcı profili talebi gönderiliyor…</translation>
+    </message>
+    <message>
+        <source>Temporary provider profile hold is active.</source>
+        <translation>Geçici sağlayıcı profili talebi etkin.</translation>
+    </message>
+    <message>
+        <source>Temporary profile hold is already active for this application.</source>
+        <translation>Bu uygulama için geçici profil talebi zaten etkin.</translation>
+    </message>
+    <message>
+        <source>Temporary profile hold released.</source>
+        <translation>Geçici profil talebi serbest bırakıldı.</translation>
+    </message>
+    <message>
+        <source>Application exited; temporary profile hold released.</source>
+        <translation>Uygulama kapandı; geçici profil talebi serbest bırakıldı.</translation>
+    </message>
+    <message>
+        <source>Hold released after manual or external profile change.</source>
+        <translation>Manuel veya harici profil değişikliği sonrasında talep serbest bırakıldı.</translation>
+    </message>
+    <message>
+        <source>Performance hold released due to thermal safety protection.</source>
+        <translation>Termal güvenlik koruması nedeniyle performans talebi serbest bırakıldı.</translation>
+    </message>
+    <message>
+        <source>Thermal safety protection is active; performance holds are blocked.</source>
+        <translation>Termal güvenlik koruması devrede; performans talepleri engellendi.</translation>
+    </message>
+    <message>
+        <source>Performance hold released on battery power.</source>
+        <translation>Batarya gücüne geçildiğinde performans talebi serbest bırakıldı.</translation>
+    </message>
+    <message>
+        <source>Performance hold skipped on battery power (AC-only preference).</source>
+        <translation>Batarya gücünde performans talebi atlandı (yalnız AC tercihi).</translation>
+    </message>
+    <message>
+        <source>Temporary profile holds released before system suspend.</source>
+        <translation>Sistem uykuya geçmeden önce geçici profil talepleri serbest bırakıldı.</translation>
+    </message>
+    <message>
+        <source>Power profile provider disconnected; active hold invalidated.</source>
+        <translation>Güç profili sağlayıcısının bağlantısı kesildi; etkin talep geçersiz kılındı.</translation>
+    </message>
+    <message>
+        <source>Power profile provider is unavailable.</source>
+        <translation>Güç profili sağlayıcısı kullanılamıyor.</translation>
+    </message>
+    <message>
+        <source>Current provider does not advertise temporary profile holds.</source>
+        <translation>Mevcut sağlayıcı geçici profil taleplerini desteklemiyor.</translation>
+    </message>
+    <message>
+        <source>Target profile is not supported by the current provider.</source>
+        <translation>Hedef profil mevcut sağlayıcı tarafından desteklenmiyor.</translation>
+    </message>
+    <message>
+        <source>Active system profile differs from requested hold priority.</source>
+        <translation>Etkin sistem profili, talep edilen öncelikten farklı.</translation>
+    </message>
+    <message>
+        <source>Provider rejected the temporary profile hold (access denied).</source>
+        <translation>Sağlayıcı geçici profil talebini reddetti (erişim engellendi).</translation>
+    </message>
+    <message>
+        <source>Target process identity changed; request cancelled.</source>
+        <translation>Hedef süreç kimliği değişti; istek iptal edildi.</translation>
+    </message>
+    <message>
+        <source>Discarded stale response from a previous service owner.</source>
+        <translation>Önceki servis sahibinden gelen eski yanıt yok sayıldı.</translation>
+    </message>
+    <message>
+        <source>System Default observes the system profile without placing a hold.</source>
+        <translation>Sistem Varsayılanı, geçici talep oluşturmadan sistem profilini izler.</translation>
+    </message>
+    <message>
+        <source>Provider reported an error while updating the profile hold.</source>
+        <translation>Profil talebi güncellenirken sağlayıcı bir hata bildirdi.</translation>
+    </message>
+    <message>
+        <source>Gaming &amp; application profile holds</source>
+        <translation>Oyun ve uygulama profili talepleri</translation>
+    </message>
+    <message>
+        <source>Temporary hold contract</source>
+        <translation>Geçici talep sözleşmesi</translation>
+    </message>
+    <message>
+        <source>Provider unavailable</source>
+        <translation>Sağlayıcı kullanılamıyor</translation>
+    </message>
+    <message>
+        <source>Supported (PPD HoldProfile)</source>
+        <translation>Destekleniyor (PPD HoldProfile)</translation>
+    </message>
+    <message>
+        <source>Unsupported by current provider</source>
+        <translation>Mevcut sağlayıcı tarafından desteklenmiyor</translation>
+    </message>
+    <message>
+        <source>Thermal safety priority</source>
+        <translation>Termal güvenlik önceliği</translation>
+    </message>
+    <message>
+        <source>Thermal guard active · performance holds blocked</source>
+        <translation>Termal koruma devrede · performans talepleri engellendi</translation>
+    </message>
+    <message>
+        <source>Normal · HealthGuard priority enforced</source>
+        <translation>Normal · HealthGuard önceliği etkin</translation>
+    </message>
+    <message>
+        <source>Active profile holds</source>
+        <translation>Etkin profil talepleri</translation>
+    </message>
+    <message>
+        <source>%1 owned · %2 external</source>
+        <translation>%1 ro-Control · %2 harici</translation>
+    </message>
+    <message>
+        <source>Automatically apply approved application profile holds</source>
+        <translation>Onaylı uygulama profili taleplerini otomatik uygula</translation>
+    </message>
+    <message>
+        <source>Restrict automatic performance holds to AC power</source>
+        <translation>Otomatik performans taleplerini AC gücüyle sınırla</translation>
+    </message>
+    <message>
+        <source>Multiple profile holds request different power targets. Provider priority determines the effective system profile.</source>
+        <translation>Birden fazla profil talebi farklı güç hedefleri istiyor. Etkin sistem profilini sağlayıcı önceliği belirler.</translation>
+    </message>
+    <message>
+        <source>%1 → %2</source>
+        <translation>%1 → %2</translation>
+    </message>
+    <message>
+        <source>External hold · %1</source>
+        <translation>Harici talep · %1</translation>
+    </message>
+    <message>
+        <source>Release</source>
+        <translation>Bırak</translation>
+    </message>
+    <message>
+        <source>No verified Steam, Proton, Flatpak, or desktop-scoped applications observed yet. Select a user process in System Monitor to inspect its application identity.</source>
+        <translation>Henüz doğrulanmış bir Steam, Proton, Flatpak veya masaüstü kapsamlı uygulama gözlenmedi. Uygulama kimliğini incelemek için Sistem İzleyici’de kullanıcıya ait bir süreç seçin.</translation>
+    </message>
+    <message>
+        <source>%1 · Running (PID %2)</source>
+        <translation>%1 · Çalışıyor (PID %2)</translation>
+    </message>
+    <message>
+        <source>Application profile intent</source>
+        <translation>Uygulama profili amacı</translation>
+    </message>
+    <message>
+        <source>Release hold</source>
+        <translation>Talebi bırak</translation>
+    </message>
+    <message>
+        <source>Hold now</source>
+        <translation>Şimdi talep et</translation>
+    </message>
+    <message>
+        <source>Remove rule</source>
+        <translation>Kuralı kaldır</translation>
+    </message>
+    <message>
+        <source>Temporary profile changes require hardware validation.</source>
+        <translation>Geçici profil değişiklikleri için donanım doğrulaması gerekiyor.</translation>
     </message>
 </context>
 <context>
@@ -9169,6 +9525,42 @@ No packages will be installed automatically.</source>
     <message>
         <source>Control1 connection: %1. Fan and power policy controls depend on this connection.</source>
         <translation>Control1 bağlantısı: %1. Fan ve güç politikası kontrolleri bu bağlantıya bağlıdır.</translation>
+    </message>
+    <message>
+        <source>Application profile holds</source>
+        <translation>Uygulama profili geçici talepleri</translation>
+    </message>
+    <message>
+        <source>GameMode session service</source>
+        <translation>GameMode oturum hizmeti</translation>
+    </message>
+    <message>
+        <source>Thermal safety protection prevented or released a performance profile hold.</source>
+        <translation>Termal güvenlik koruması bir performans profili talebini engelledi veya serbest bıraktı.</translation>
+    </message>
+    <message>
+        <source>The active provider profile differs from the requested temporary hold priority.</source>
+        <translation>Etkin sağlayıcı profili, talep edilen geçici profil önceliğinden farklı.</translation>
+    </message>
+    <message>
+        <source>The power profile provider disconnected while a temporary hold was active.</source>
+        <translation>Geçici bir talep etkinken güç profili sağlayıcısının bağlantısı kesildi.</translation>
+    </message>
+    <message>
+        <source>Multiple temporary profile holds are active simultaneously.</source>
+        <translation>Birden fazla geçici profil talebi aynı anda etkin.</translation>
+    </message>
+    <message>
+        <source>Temporary application profile hold ownership and provider read-back.</source>
+        <translation>Geçici uygulama profili talep sahipliği ve sağlayıcı geri okuması.</translation>
+    </message>
+    <message>
+        <source>GameMode reported an access or interface error on the session bus.</source>
+        <translation>GameMode oturum veri yolunda bir erişim veya arayüz hatası bildirdi.</translation>
+    </message>
+    <message>
+        <source>Read-only observation of the Feral GameMode user session service.</source>
+        <translation>Feral GameMode kullanıcı oturumu hizmetinin salt okunur gözlemi.</translation>
     </message>
 </context>
 <context>

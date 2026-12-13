@@ -167,6 +167,7 @@ signals:
   void graphicsClockMHzChanged();
   void memoryClockMHzChanged();
   void pcieLinkStatusChanged();
+  void refreshCompleted();
   void gpuProcessesChanged();
   void gpuDevicesChanged();
   void selectedGpuIndexChanged();
