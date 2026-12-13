@@ -45,6 +45,7 @@ jobs:
             qt6-qttools-devel \
             qt6-qtwayland-devel \
             kf6-qqc2-desktop-style \
+            kf6-knotifications-devel \
             polkit-devel \
             dbus-daemon \
             systemd-devel \
@@ -125,6 +126,7 @@ jobs:
             qt6-qttools-devel \
             qt6-qtwayland-devel \
             kf6-qqc2-desktop-style \
+            kf6-knotifications-devel \
             polkit-devel \
             dbus-daemon \
             systemd-devel \

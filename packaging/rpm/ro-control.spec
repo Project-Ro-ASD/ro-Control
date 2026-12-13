@@ -23,6 +23,7 @@ BuildRequires:  qt6-qtdeclarative-devel
 BuildRequires:  qt6-qttools-devel
 BuildRequires:  qt6-qtwayland-devel
 BuildRequires:  kf6-qqc2-desktop-style
+BuildRequires:  kf6-knotifications-devel
 BuildRequires:  polkit-devel
 BuildRequires:  dbus-daemon
 BuildRequires:  pkgconfig(libsystemd)
@@ -34,6 +35,7 @@ Requires:       qt6-qtdeclarative
 Requires:       qt6-qtwayland
 
 Requires:       kf6-qqc2-desktop-style
+Requires:       kf6-knotifications
 Requires:       polkit
 Requires:       /usr/bin/dnf
 Requires:       /usr/bin/pkexec
@@ -106,6 +108,7 @@ fi
 %license LICENSE
 %{_bindir}/ro-control
 %{_datadir}/applications/io.github.projectroasd.rocontrol.desktop
+%{_datadir}/knotifications6/io.github.projectroasd.rocontrol.notifyrc
 %{_datadir}/man/man1/ro-control.1*
 %{_datadir}/metainfo/io.github.projectroasd.rocontrol.metainfo.xml
 %{_datadir}/icons/hicolor/256x256/apps/ro-control.png

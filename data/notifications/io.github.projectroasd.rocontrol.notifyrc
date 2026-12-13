@@ -1,0 +1,20 @@
+[Global]
+IconName=ro-control
+Comment=ro-Control
+Comment[tr]=ro-Control
+DesktopEntry=io.github.projectroasd.rocontrol
+
+[Event/temperatureWarning]
+Name=High temperature
+Name[tr]=Yüksek sıcaklık
+Comment=CPU or GPU temperature passed the warning limit
+Comment[tr]=İşlemci ya da ekran kartı sıcaklığı uyarı sınırını geçti
+Action=Popup
+
+[Event/temperatureCritical]
+Name=Critical temperature
+Name[tr]=Kritik sıcaklık
+Comment=CPU or GPU temperature passed the critical limit
+Comment[tr]=İşlemci ya da ekran kartı sıcaklığı kritik sınırı geçti
+Action=Popup|Sound
+Sound=dialog-warning
