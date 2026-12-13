@@ -18,3 +18,7 @@ Reduced Motion koşusunun 36 rota ve 179 ardışık swap gözlemi [performans ra
 ## ROC-UI-006-R2
 
 R2 ThemedDialog, açılış ve kapanışı Motion hızlı süresi ve ortak easing ile uygular. Reduced Motion fixture’ı Escape, rota değişimi, yeniden açılma ve onay davranışını denetler. Inline kritik uyarı metni anlık görünür. [R2 sonuç raporu](../ROC-UI-006-R2-RESULTS.md)
+
+## ROC-UI-006-R3
+
+DriverPage mini ve modal eylemlerindeki yerel ölçek animasyonları ActionButton’ın kısa dolgu hareketine taşındı. Sekiz modal mevcut ThemedDialog geçişine bağlandı. Qt ComboBox yerel açılma ve klavye davranışını kullanıyor. Sayfa gizlenmesi dialogu kapatır. Reduced Motion süresi, Escape ve hızlı dialog kesintisi fixture’ı **PASS**. Tooltip, progress, tüm kart ve bildirim geçişlerinin ayrı görsel kapsamı **NOT TESTED**. Fiziksel GPU ve 60 FPS **BLOCKED**.

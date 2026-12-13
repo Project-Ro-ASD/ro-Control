@@ -55,3 +55,23 @@ Karşılaştırma referansı `b90e350` ilk tur Release GUI ikilisi. Fedora 45, Q
 - [Services](r2-screens/services-fixtures.webp) ve [OEM](r2-screens/oem-fixtures.webp) test verisi
 
 [Güncel kabul matrisi](../ROC-UI-006-R2-RESULTS.md)
+
+## ROC-UI-006-R3
+
+Fedora aarch64 sanal makine, Qt Quick offscreen ve software backend. Ana galeri 1280 × 800 açık ve koyu, küçük 1024 × 768 TR, DE 1600 × 900, sentetik RTL, 3840 × 2160 ve 2560 × 1080. 1, 1.25, 1.5 ve 2 ölçekleri yakalandı. Ana rota kareleri ilk R3 derlemesinden, açılır menü palet ve RTL kareleri son adaydandır. Bir ekranın yakalanması tek başına bileşenin kabulü sayılmadı.
+
+| İncelenen görünüm | Karar | Kanıt |
+| --- | --- | --- |
+| Overview içerik genişliği, dar kabuk, 4K, ultrawide ve dört ölçek | PASS | [Yerleşim kareleri](r3-screens/adaptive.webp) |
+| Temel rota ve alt görünümlerde açık/koyu yerleşim | PASS (gösterilen temel ekranlar). Gizli, bekleyen ve dinamik eylemler **NOT TESTED**. | [Açık](r3-screens/routes-light.webp) · [Koyu](r3-screens/routes-dark.webp) |
+| Hardware raporu Cards ve Code/Export, TR/DE, %200 ve açılır menü | PASS (gösterilen varyantlar). Koyu tema seçili satırı ve sentetik RTL’de kapalı/açık metin hizası son adayda incelendi. | [Rapor kontrolleri](r3-screens/report-controls.webp) |
+| Sürücü modal yerleşimleri | PASS (restart, current driver, source switch, license ve MOK koyu örnekleri). İçi doldurulmuş driver action transaction, tüm dil ve tema varyantları **NOT TESTED**. | [Driver dialogları](r3-screens/driver-dialogs.webp) |
+| Firmware ayrıntı alt görünümü | PASS (sahte fwupd aygıtı, LVFS adayı ve batarya engeli). Sağlayıcının teknik durum kodlarının yerelleştirilmiş kullanıcı metnine dönüşümü **FAIL**. | [Firmware fixture](r3-screens/firmware-fixture.webp) |
+| GPU süreç iptal/odak ve hata, CPU öncelik onayı | PASS (açık tema fixture). Tüm boyut/tema kombinasyonları **NOT TESTED**. | [Süreç dialogları](r3-screens/process-dialogs.webp) |
+| Services ilk bağlantı, kopuş, yeniden bağlanma, erişim reddi, boşluk ve klavye; OEM salt okunur, kontrol yokluğu, araç eksikliği, hatalı sağlayıcı ve onay | PASS (gösterilen fixture durumları) | [Services ve OEM](r3-screens/services-oem.webp) |
+| Logs seçili filtre, klavye focus, sayfalama beklerken disabled, yükleniyor, boş, yetki reddi ve hata | PASS (gösterilen fixture durumları). Native kaydet dialogu ve bütün çip etkileşimleri **NOT TESTED**. | [Log durumları](r3-screens/logs-states.webp) |
+| OEM dialog açılışı, kapanışı ve sidebar | PASS (gözlenen durum geçişleri). Örnek kare dizileri, gerçek zamanlı video ve fiziksel kare hızı ölçümünden farklıdır. | [Açılış](r3-screens/dialog-open.webm) · [Kapanış](r3-screens/dialog-close.webm) · [Sidebar](r3-screens/sidebar.webm) |
+| Cooling donanım sihirbazı ve Curve Studio, tüm bildirim varyantları, hover/pressed matrisi, her alt rota × dil × ölçek × tema | NOT TESTED | [Bileşen denetimi](BUTTON-POPUP-AUDIT.md) |
+| Orca, gerçek GPU / 60 FPS ve fiziksel DPI | BLOCKED | [Performans](PERFORMANCE.md#roc-ui-006-r3) |
+
+Ham kareler `build/roc-ui-006-r3/screens/`, fixture kareleri `service-fixtures/`, `oem/`, `process-fixtures/` ve `log-fixtures/` dizinlerinde.

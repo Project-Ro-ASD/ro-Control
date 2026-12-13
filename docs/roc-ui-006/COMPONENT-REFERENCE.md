@@ -13,3 +13,15 @@
 ## ROC-UI-006-R2
 
 R2, ThemedDialog, Services ve OEM eylemleri ile tam saran StatusBanner için kaynak değişiklikleri içerir. Rota bazındaki kontrol kaynağı envanteri bağımsız raporda yer alır. [R2 sonuç raporu](../ROC-UI-006-R2-RESULTS.md)
+
+## ROC-UI-006-R3
+
+| Bileşen | R3 kullanımı | Kanıt |
+| --- | --- | --- |
+| ActionButton | Ortak erişilebilir metin, ölçeğe bağlı iç boşluk ve mevcut klavye halkası. Sürücü mini ve dialog varyantları aynı bileşeni kullanır. | **PASS** (Space, focus, disabled, ortak palet fixture) |
+| NavigationItem / ViewSelector | Hardware raporunda Overview Cards ve Code / Export. | **PASS** (seçim ve klavye fixture) |
+| RefreshToolButton / VendorAction | İkonlu yenileme ve OEM doğrulanmış yetenek sunumu. | **PASS** (OEM/Services fixture kapsamı). Route-wide tooltip **NOT TESTED**. |
+| ThemedComboBox | Format/hedef ve mevcut Settings/Telemetry seçicileri. RTL indicator ve iç boşluk. | **PASS** (RTL, Escape, klavye ile seçim ve rapor formatı fixture) |
+| ThemedDialog | Sekiz modal yüzey mevcut Motion ve tema sözleşmesine geçti. İçerik ve yetki yolu sayfaya ait. | **PASS** (altı DriverPage dialogu ve CPU süreç onayı davranış fixture). GPU süreç hata durumu açık tema fixture’da **PASS**. |
+
+[Button ve Popup denetimi](BUTTON-POPUP-AUDIT.md)

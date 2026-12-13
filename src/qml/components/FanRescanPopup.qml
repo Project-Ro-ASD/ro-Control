@@ -19,7 +19,10 @@ Popup {
     property bool phase2Done: false
     property bool phase3Done: false
     property int scannedChannelCount: 0
-    property string scannedCapability: ""
+    property bool scanCompleted: false
+    property string scanError: ""
+    property bool acousticTestFailed: false
+    readonly property bool channelsFound: scanCompleted && scannedChannelCount > 0
     property bool testRunning: false
     property int testRemainingSeconds: 4
     readonly property int controllableFanCount: {
@@ -49,8 +52,8 @@ Popup {
     modal: true
     focus: true
     closePolicy: (step === "scanning" || testRunning) ? Popup.NoAutoClose : (Popup.CloseOnEscape | Popup.CloseOnPressOutside)
-    width: Math.min(parent ? parent.width - 32 : 540, Math.round(540 * popup.uiScale))
-    height: Math.min(parent ? parent.height - 40 : 620, contentColumn.implicitHeight + topPadding + bottomPadding)
+    width: Math.max(0, Math.min(parent ? parent.width - 32 : 540, Math.round(540 * popup.uiScale)))
+    height: Math.max(0, Math.min(parent ? parent.height - 40 : 620, contentColumn.implicitHeight + topPadding + bottomPadding))
     x: Math.round(((parent ? parent.width : 600) - width) / 2)
     y: Math.max(16, Math.round(((parent ? parent.height : 600) - height) / 2))
     padding: Math.round(Style.RoTokens.spaceLg * popup.uiScale)
@@ -76,6 +79,17 @@ Popup {
         }
     }
 
+    onOpened: cancelBtn.forceActiveFocus(Qt.TabFocusReason)
+    onStepChanged: {
+        if (!visible)
+            return;
+        contentScroll.contentItem.contentY = 0;
+        if (step === "done")
+            closeBtn.forceActiveFocus(Qt.TabFocusReason);
+        else if (step === "confirm")
+            cancelBtn.forceActiveFocus(Qt.TabFocusReason);
+    }
+
     function openWizard() {
         step = "confirm";
         scanProgress = 0;
@@ -83,11 +97,14 @@ Popup {
         phase2Done = false;
         phase3Done = false;
         scannedChannelCount = 0;
-        scannedCapability = "";
+        scanCompleted = false;
+        scanError = "";
+        acousticTestFailed = false;
         testRunning = false;
         testRemainingSeconds = 4;
         testCountdownTimer.stop();
         currentPhaseText = qsTr("Initializing Hardware Probe...");
+        contentScroll.contentItem.contentY = 0;
         popup.open();
     }
 
@@ -105,13 +122,14 @@ Popup {
             popup.scannedChannelCount = result && result.channelCount !== undefined
                     ? Number(result.channelCount)
                     : (popup.fanController ? popup.fanController.systemFanCount : 0);
-            popup.scannedCapability = result && result.capability !== undefined
-                    ? String(result.capability) : "";
+            popup.scanCompleted = result?.completed === true;
+            popup.scanError = popup.scanCompleted ? "" : (result?.statusMessage ?? "");
             popup.phase1Done = true;
             popup.phase2Done = true;
             popup.phase3Done = true;
             popup.scanProgress = 100;
-            popup.currentPhaseText = popup.scannedChannelCount > 0
+            popup.currentPhaseText = !popup.scanCompleted ? qsTr("The cooling hardware scan could not be completed.")
+                    : popup.channelsFound
                     ? qsTr("Scan complete: %1 readable fan channel(s) found.").arg(popup.scannedChannelCount)
                     : qsTr("Scan complete: no readable fan channels were exposed.");
             popup.step = "done";
@@ -121,13 +139,15 @@ Popup {
     function triggerAcousticValidation() {
         if (testRunning || !popup.fanController || popup.controllableFanCount === 0)
             return;
+        acousticTestFailed = false;
         testRunning = true;
         testRemainingSeconds = 4;
         
         var fans = popup.fanController.systemFans || [];
         for (var i = 0; i < fans.length; ++i) {
             if (fans[i].controllable) {
-                popup.fanController.testFanSpeedForFan(fans[i].id, 100);
+                if (!popup.fanController.testFanSpeedForFan(fans[i].id, 100))
+                    acousticTestFailed = true;
             }
         }
         testCountdownTimer.start();
@@ -187,12 +207,12 @@ Popup {
                 radius: Math.round(Style.RoTokens.radiusSm * popup.uiScale)
                 color: popup.step === "done" ? popup.successBg : (popup.darkMode ? theme.cardStrong : theme.accentC)
                 border.width: 1
-                border.color: popup.step === "done" ? popup.successText : popup.accentColor
+                border.color: popup.step === "done" ? (popup.channelsFound ? popup.successText : popup.warningText) : popup.accentColor
 
                 Label {
                     anchors.centerIn: parent
-                    text: popup.step === "done" ? "✓" : (popup.step === "scanning" ? "⚡" : "⚙")
-                    color: popup.step === "done" ? popup.successText : popup.accentColor
+                    text: popup.step === "done" ? (popup.channelsFound ? "✓" : "!") : (popup.step === "scanning" ? "⚡" : "⚙")
+                    color: popup.step === "done" ? (popup.channelsFound ? popup.successText : popup.warningText) : popup.accentColor
                     font.pixelSize: Math.round(16 * popup.uiScale)
                     font.weight: Font.Bold
                 }
@@ -207,29 +227,29 @@ Popup {
                           ? qsTr("Fan Setup & Discovery Wizard")
                           : (popup.step === "scanning"
                              ? qsTr("Scanning Thermal & Fan Controllers...")
-                             : qsTr("Hardware Discovery Complete"))
+                             : qsTr("Cooling Scan Results"))
+                    Layout.fillWidth: true
+                    wrapMode: Text.Wrap
                     color: popup.textColor
                     font.pixelSize: Math.round(15 * popup.uiScale)
                     font.weight: Font.DemiBold
                 }
 
                 Label {
+                    visible: popup.step !== "done"
                     text: popup.step === "confirm"
                           ? qsTr("Enumerate cooling fans and refresh exposed sensor telemetry")
-                          : (popup.step === "scanning"
-                             ? qsTr("Please wait while hardware sensors are probed...")
-                             : (popup.scannedChannelCount > 0
-                                ? qsTr("Detected cooling telemetry is ready to review")
-                                : qsTr("No readable fan telemetry was exposed by this system")))
+                          : qsTr("Please wait while hardware sensors are probed...")
                     color: popup.softTextColor
                     font.pixelSize: Math.round(11 * popup.uiScale)
-                    elide: Text.ElideRight
+                    wrapMode: Text.Wrap
                     Layout.fillWidth: true
                 }
             }
 
             ToolButton {
                 id: closeBtn
+                Accessible.name: qsTr("Close")
                 visible: popup.step !== "scanning" && !popup.testRunning
                 Layout.alignment: Qt.AlignTop | Qt.AlignRight
                 implicitWidth: Math.round(28 * popup.uiScale)
@@ -238,7 +258,9 @@ Popup {
 
                 background: Rectangle {
                     radius: Math.round(Style.RoTokens.radiusMd * popup.uiScale)
-                    color: closeBtn.hovered ? (popup.darkMode ? theme.hover : theme.cardStrong) : "transparent"
+                    color: closeBtn.hovered ? theme.hover : "transparent"
+                    border.width: closeBtn.visualFocus ? 2 : 0
+                    border.color: popup.accentColor
                 }
 
                 contentItem: Text {
@@ -323,6 +345,8 @@ Popup {
                                 font.weight: Font.DemiBold
                             }
                             Label {
+                                Layout.fillWidth: true
+                                wrapMode: Text.Wrap
                                 text: qsTr("Scans /sys/class/thermal and motherboard hardware monitoring chips")
                                 color: popup.softTextColor
                                 font.pixelSize: Math.round(11 * popup.uiScale)
@@ -349,12 +373,16 @@ Popup {
                             Layout.fillWidth: true
                             spacing: 1
                             Label {
+                                Layout.fillWidth: true
+                                wrapMode: Text.Wrap
                                 text: qsTr("NVIDIA NV-CONTROL & Fan Tachometers")
                                 color: popup.textColor
                                 font.pixelSize: Math.round(11 * popup.uiScale)
                                 font.weight: Font.DemiBold
                             }
                             Label {
+                                Layout.fillWidth: true
+                                wrapMode: Text.Wrap
                                 text: qsTr("Probes dedicated GPU cooling channels and PWM control registers")
                                 color: popup.softTextColor
                                 font.pixelSize: Math.round(11 * popup.uiScale)
@@ -362,37 +390,6 @@ Popup {
                         }
                     }
 
-                    // Feature row 3
-                    RowLayout {
-                        Layout.fillWidth: true
-                        spacing: Style.RoTokens.spaceMd
-                        Rectangle {
-                            implicitWidth: Math.round(24 * popup.uiScale)
-                            implicitHeight: Math.round(24 * popup.uiScale)
-                            radius: Style.RoTokens.radiusSm
-                            color: theme.successBg
-                            Label {
-                                anchors.centerIn: parent
-                                text: "❄️"
-                                font.pixelSize: Math.round(11 * popup.uiScale)
-                            }
-                        }
-                        ColumnLayout {
-                            Layout.fillWidth: true
-                            spacing: 1
-                            Label {
-                                text: qsTr("Profile & Zero-dB Calibration")
-                                color: popup.textColor
-                                font.pixelSize: Math.round(11 * popup.uiScale)
-                                font.weight: Font.DemiBold
-                            }
-                            Label {
-                                text: qsTr("Recalibrates zero-RPM stops, baseline curves, and safety overrides")
-                                color: popup.softTextColor
-                                font.pixelSize: Math.round(11 * popup.uiScale)
-                            }
-                        }
-                    }
                 }
             }
 
@@ -424,70 +421,34 @@ Popup {
             }
 
             // Actions
-            RowLayout {
+            GridLayout {
                 Layout.fillWidth: true
-                spacing: Math.round(Style.RoTokens.spaceSm * popup.uiScale)
+                columns: popup.availableWidth < Math.round(400 * popup.uiScale) ? 1 : 2
+                columnSpacing: Math.round(Style.RoTokens.spaceSm * popup.uiScale)
+                rowSpacing: columnSpacing
 
-                Item { Layout.fillWidth: true }
-
-                Button {
+                ActionButton {
                     id: cancelBtn
+                    objectName: "fanWizardCancel"
+                    theme: popup.theme
+                    uiScale: popup.uiScale
+                    compact: true
+                    tone: "neutral"
+                    Layout.fillWidth: true
                     text: qsTr("Cancel")
-                    implicitHeight: Math.round(34 * popup.uiScale)
-                    implicitWidth: Math.round(85 * popup.uiScale)
-                    hoverEnabled: true
-
-                    background: Rectangle {
-                        radius: Style.RoTokens.radiusSm
-                        color: cancelBtn.down ? (popup.darkMode ? theme.hover : theme.cardStrong)
-                                              : (cancelBtn.hovered ? (theme.cardStrong)
-                                                                   : popup.cardColor)
-                        border.width: 1
-                        border.color: cancelBtn.hovered ? popup.accentColor : popup.borderColor
-                    }
-
-                    contentItem: Text {
-                        text: cancelBtn.text
-                        color: cancelBtn.hovered ? popup.accentColor : popup.textColor
-                        font.pixelSize: Math.round(11 * popup.uiScale)
-                        font.weight: Font.DemiBold
-                        horizontalAlignment: Text.AlignHCenter
-                        verticalAlignment: Text.AlignVCenter
-                    }
 
                     onClicked: popup.close()
                 }
 
-                Button {
+                ActionButton {
                     id: startScanBtn
+                    objectName: "fanWizardStart"
+                    theme: popup.theme
+                    uiScale: popup.uiScale
+                    compact: true
+                    tone: "primary"
+                    Layout.fillWidth: true
                     text: qsTr("Run Setup Wizard")
-                    implicitHeight: Math.round(34 * popup.uiScale)
-                    hoverEnabled: true
-
-                    scale: down ? 0.98 : (hovered ? 1.01 : 1.0)
-                    Behavior on scale { NumberAnimation { duration: Style.Motion.fastMs } }
-
-                    background: Rectangle {
-                        radius: Style.RoTokens.radiusSm
-                        color: startScanBtn.down ? (theme.accentA)
-                                                 : (startScanBtn.hovered ? (theme.accentA)
-                                                                         : popup.accentColor)
-                    }
-
-                    contentItem: RowLayout {
-                        spacing: Style.RoTokens.spaceSm
-                        anchors.centerIn: parent
-                        Label {
-                            text: "🔍"
-                            font.pixelSize: Math.round(11 * popup.uiScale)
-                        }
-                        Text {
-                            text: startScanBtn.text
-                            color: popup.accentButtonText
-                            font.pixelSize: Math.round(11 * popup.uiScale)
-                            font.weight: Font.Bold
-                        }
-                    }
 
                     onClicked: popup.startScanProcess()
                 }
@@ -578,6 +539,8 @@ Popup {
                                 }
                             }
                             Label {
+                                Layout.fillWidth: true
+                                wrapMode: Text.Wrap
                                 text: qsTr("Linux HWMON & ACPI Controllers")
                                 color: popup.phase1Done ? popup.textColor : popup.softTextColor
                                 font.pixelSize: Math.round(11 * popup.uiScale)
@@ -645,9 +608,9 @@ Popup {
             Rectangle {
                 Layout.fillWidth: true
                 radius: Style.RoTokens.radiusSm
-                color: popup.scannedChannelCount > 0 ? popup.successBg : popup.warningBg
+                color: popup.channelsFound ? popup.successBg : popup.warningBg
                 border.width: 1
-                border.color: popup.scannedChannelCount > 0 ? popup.successText : popup.warningText
+                border.color: popup.channelsFound ? popup.successText : popup.warningText
                 implicitHeight: doneLayout.implicitHeight + Math.round(16 * popup.uiScale)
 
                 ColumnLayout {
@@ -659,27 +622,32 @@ Popup {
                     RowLayout {
                         spacing: Style.RoTokens.spaceSm
                         Label {
-                            text: popup.scannedChannelCount > 0 ? "✓" : "!"
-                            color: popup.scannedChannelCount > 0 ? popup.successText : popup.warningText
+                            text: popup.channelsFound ? "✓" : "!"
+                            color: popup.channelsFound ? popup.successText : popup.warningText
                             font.pixelSize: Math.round(14 * popup.uiScale)
                             font.weight: Font.Bold
                         }
                         Label {
-                            text: popup.scannedChannelCount > 0
-                                  ? qsTr("Hardware Scan Completed")
+                            Layout.fillWidth: true
+                            wrapMode: Text.Wrap
+                            text: !popup.scanCompleted ? qsTr("The cooling hardware scan could not be completed.")
+                                  : popup.channelsFound ? qsTr("Hardware Scan Completed")
                                   : qsTr("Scan Completed Without Readable Fan Channels")
-                            color: popup.scannedChannelCount > 0 ? popup.successText : popup.warningText
+                            color: popup.channelsFound ? popup.successText : popup.warningText
                             font.pixelSize: Math.round(12 * popup.uiScale)
                             font.weight: Font.Bold
                         }
                     }
 
                     Label {
-                        text: popup.scannedChannelCount > 0
-                              ? qsTr("%1 cooling channel(s) reported live telemetry. %2")
-                                    .arg(popup.scannedChannelCount)
-                                    .arg(popup.scannedCapability)
-                              : qsTr("The scan is complete, but firmware or the driver did not expose readable fan telemetry.")
+                        Layout.fillWidth: true
+                        wrapMode: Text.Wrap
+                        textFormat: Text.PlainText
+                        visible: text.length > 0
+                        text: !popup.scanCompleted ? popup.scanError
+                              : popup.channelsFound
+                                ? qsTr("%1 cooling channel(s) were detected.").arg(popup.scannedChannelCount)
+                                : qsTr("The scan is complete, but firmware or the driver did not expose readable fan telemetry.")
                         color: popup.textColor
                         font.pixelSize: Math.round(11 * popup.uiScale)
                     }
@@ -688,16 +656,18 @@ Popup {
 
             // Discovered Channels Section
             RowLayout {
+                visible: popup.channelsFound
                 Layout.fillWidth: true
                 Label {
                     text: qsTr("Discovered Cooling Channels")
+                    Layout.fillWidth: true
+                    wrapMode: Text.Wrap
                     color: popup.textColor
                     font.pixelSize: Math.round(12 * popup.uiScale)
                     font.weight: Font.DemiBold
                 }
-                Item { Layout.fillWidth: true }
                 Label {
-                    text: (popup.fanController ? popup.fanController.systemFanCount : 0) + " " + qsTr("found")
+                    text: popup.scannedChannelCount + " " + qsTr("found")
                     color: popup.softTextColor
                     font.pixelSize: Math.round(11 * popup.uiScale)
                 }
@@ -713,7 +683,7 @@ Popup {
                 boundsBehavior: Flickable.StopAtBounds
                 spacing: Math.round(Style.RoTokens.spaceSm * popup.uiScale)
                 model: popup.fanController ? popup.fanController.systemFans : []
-                visible: popup.fanController && popup.fanController.systemFanCount > 0
+                visible: popup.channelsFound
 
                 delegate: Rectangle {
                     required property var modelData
@@ -793,78 +763,48 @@ Popup {
                 }
             }
 
-            // Fallback state if 0 fans
-            Rectangle {
+            Label {
                 Layout.fillWidth: true
-                visible: !popup.fanController || popup.fanController.systemFanCount === 0
-                radius: Style.RoTokens.radiusSm
-                color: popup.cardColor
-                border.width: 1
-                border.color: popup.borderColor
-                implicitHeight: emptyStateCol.implicitHeight + Math.round(20 * popup.uiScale)
-
-                ColumnLayout {
-                    id: emptyStateCol
-                    anchors.fill: parent
-                    anchors.margins: Math.round(Style.RoTokens.spaceMd * popup.uiScale)
-                    spacing: 3
-
-                    Label {
-                        text: qsTr("ACPI Standard Thermal Mode")
-                        color: popup.textColor
-                        font.pixelSize: Math.round(11 * popup.uiScale)
-                        font.weight: Font.DemiBold
-                    }
-
-                    Label {
-                        text: qsTr("Direct PWM fan tachometers are not exposed by the hardware. Thermal management is handled automatically via motherboard ACPI profiles.")
-                        color: popup.softTextColor
-                        font.pixelSize: Math.round(11 * popup.uiScale)
-                        wrapMode: Text.WordWrap
-                        Layout.fillWidth: true
-                    }
-                }
+                visible: popup.acousticTestFailed || (popup.channelsFound && popup.controllableFanCount === 0)
+                text: popup.acousticTestFailed
+                      ? qsTr("Airflow testing could not start on every fan.")
+                      : qsTr("A readable fan channel was found, but this hardware does not expose manual fan control.")
+                color: popup.warningText
+                wrapMode: Text.Wrap
             }
 
             // Bottom Action Bar
-            RowLayout {
+            GridLayout {
                 Layout.fillWidth: true
-                spacing: Math.round(Style.RoTokens.spaceSm * popup.uiScale)
+                columns: popup.availableWidth < Math.round(240 * popup.uiScale) ? 1 : 2
+                columnSpacing: Math.round(Style.RoTokens.spaceSm * popup.uiScale)
+                rowSpacing: columnSpacing
 
-                Button {
+                ActionButton {
+                    objectName: "fanWizardBack"
+                    theme: popup.theme
+                    uiScale: popup.uiScale
+                    compact: true
+                    Layout.fillWidth: true
+                    enabled: !popup.testRunning
+                    text: qsTr("Back")
+                    onClicked: popup.step = "confirm"
+                }
+
+                ActionButton {
                     id: testPulseBtn
-                    text: popup.testRunning ? qsTr("Testing Airflow... (%1s)").arg(popup.testRemainingSeconds) : qsTr("Quick Acoustic Test (4s)")
+                    objectName: "fanWizardTest"
+                    visible: popup.channelsFound
+                    Layout.row: parent.columns === 1 ? 2 : 1
+                    Layout.column: 0
+                    Layout.columnSpan: parent.columns
+                    theme: popup.theme
+                    uiScale: popup.uiScale
+                    compact: true
+                    tone: "warning"
+                    Layout.fillWidth: true
+                    text: popup.testRunning ? qsTr("Stop Airflow Test (%1s)").arg(popup.testRemainingSeconds) : qsTr("Quick Acoustic Test (4s)")
                     enabled: popup.testRunning || popup.controllableFanCount > 0
-                    implicitHeight: Math.round(34 * popup.uiScale)
-                    hoverEnabled: true
-                    opacity: enabled ? 1.0 : 0.55
-
-                    scale: down ? 0.98 : (hovered ? 1.01 : 1.0)
-                    Behavior on scale { NumberAnimation { duration: Style.Motion.fastMs } }
-
-                    background: Rectangle {
-                        radius: Style.RoTokens.radiusSm
-                        color: popup.testRunning
-                               ? (theme.warningBg)
-                               : (testPulseBtn.hovered ? (theme.cardStrong) : popup.cardColor)
-                        border.width: 1
-                        border.color: popup.testRunning ? popup.warningText : (testPulseBtn.hovered ? popup.accentColor : popup.borderColor)
-                    }
-
-                    contentItem: RowLayout {
-                        spacing: Style.RoTokens.spaceSm
-                        anchors.centerIn: parent
-                        Label {
-                            text: popup.testRunning ? "⚡" : "🔊"
-                            font.pixelSize: Math.round(11 * popup.uiScale)
-                        }
-                        Text {
-                            text: testPulseBtn.text
-                            color: popup.testRunning ? popup.warningText : (testPulseBtn.hovered ? popup.accentColor : popup.textColor)
-                            font.pixelSize: Math.round(11 * popup.uiScale)
-                            font.weight: Font.DemiBold
-                        }
-                    }
 
                     onClicked: {
                         if (popup.testRunning)
@@ -873,40 +813,19 @@ Popup {
                             popup.triggerAcousticValidation();
                     }
 
-                    ToolTip {
-                        visible: testPulseBtn.hovered && !testPulseBtn.enabled
-                        text: qsTr("A readable fan channel was found, but this hardware does not expose manual fan control.")
-                        delay: 400
-                    }
                 }
 
-                Item { Layout.fillWidth: true }
-
-                Button {
+                ActionButton {
                     id: finishBtn
+                    objectName: "fanWizardDone"
+                    Layout.row: parent.columns === 1 ? 1 : 0
+                    Layout.column: parent.columns - 1
+                    theme: popup.theme
+                    uiScale: popup.uiScale
+                    compact: true
+                    tone: "primary"
+                    Layout.fillWidth: true
                     text: qsTr("Done")
-                    implicitHeight: Math.round(34 * popup.uiScale)
-                    implicitWidth: Math.round(85 * popup.uiScale)
-                    hoverEnabled: true
-
-                    scale: down ? 0.98 : (hovered ? 1.01 : 1.0)
-                    Behavior on scale { NumberAnimation { duration: Style.Motion.fastMs } }
-
-                    background: Rectangle {
-                        radius: Style.RoTokens.radiusSm
-                        color: finishBtn.down ? (theme.accentA)
-                                              : (finishBtn.hovered ? (theme.accentA)
-                                                                   : popup.accentColor)
-                    }
-
-                    contentItem: Text {
-                        text: finishBtn.text
-                        color: popup.accentButtonText
-                        font.pixelSize: Math.round(11 * popup.uiScale)
-                        font.weight: Font.Bold
-                        horizontalAlignment: Text.AlignHCenter
-                        verticalAlignment: Text.AlignVCenter
-                    }
 
                     onClicked: {
                         if (popup.testRunning)

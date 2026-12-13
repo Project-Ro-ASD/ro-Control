@@ -27,5 +27,6 @@ signals:
   void activateRequested();
 
 private:
-  QHash<QString, QPointer<KNotification>> m_open;
+  QHash<QString, QPointer<KNotification>> m_warnings;
+  QHash<QString, QPointer<KNotification>> m_criticalAlerts;
 };

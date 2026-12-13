@@ -31,10 +31,6 @@ Item {
     property var fanRpmHistory: []
     property var perFanHistories: ({})
     property var orderedFans: []
-    // Kept false while the fixed thermal-priority ordering is intentionally
-    // not user-configurable.
-    readonly property bool reorderMode: false
-    property int draggingFanIndex: -1
     readonly property bool hasDetectedFans: orderedFans.length > 0 || (fanController?.systemFans?.length ?? 0) > 0
     readonly property bool hasControllableFan: {
         for (var i = 0; i < orderedFans.length; ++i) {
@@ -52,7 +48,6 @@ Item {
     readonly property color textColor: theme.text
     readonly property color softTextColor: theme && theme.textSoft ? theme.textSoft : (theme.textMuted)
     readonly property color accentColor: theme.accentA
-    readonly property color accentButtonText: theme.onAccent
     readonly property color infoBg: theme.infoBg
     readonly property color warningBg: theme.warningBg
     readonly property color warningText: theme.warning
@@ -77,11 +72,6 @@ Item {
             return priority(a) - priority(b);
         });
         page.orderedFans = result;
-    }
-
-    function moveFan(fromIndex, toIndex) {
-        // Ordering represents thermal priority and is deliberately not mutable.
-        page.syncOrderedFans();
     }
 
     onPresentingChanged: {
@@ -285,59 +275,15 @@ Item {
                             font.weight: Font.DemiBold
                         }
 
-                        Button {
-                            id: reorderDoneBtn
-                            visible: false
-                            text: qsTr("Done ✓")
-                            implicitHeight: Math.round(34 * page.uiScale)
-                            hoverEnabled: true
-
-                            background: Rectangle {
-                                radius: Style.RoTokens.radiusSm
-                                color: page.accentColor
-                            }
-
-                            contentItem: Label {
-                                text: reorderDoneBtn.text
-                                color: page.accentButtonText
-                                font.pixelSize: Math.round(12 * page.uiScale)
-                                font.weight: Font.Bold
-                                horizontalAlignment: Text.AlignHCenter
-                                verticalAlignment: Text.AlignVCenter
-                            }
-
-                            onClicked: {
-                                page.reorderMode = false;
-                                page.draggingFanIndex = -1;
-                            }
-                        }
-
-                        Button {
+                        Components.ActionButton {
+                            theme: page.theme
+                            uiScale: page.uiScale
+                            compact: true
+                            tone: "primary"
                             id: rescanBtn
                             visible: true
                             text: qsTr("Fan Setup Wizard")
-                            implicitHeight: Math.round(34 * page.uiScale)
-                            leftPadding: Math.round(Style.RoTokens.spaceMd * page.uiScale)
-                            rightPadding: Math.round(Style.RoTokens.spaceMd * page.uiScale)
-                            hoverEnabled: true
 
-                            background: Rectangle {
-                                radius: Style.RoTokens.radiusSm
-                                color: rescanBtn.down ? (page.darkMode ? theme.hover : theme.cardStrong)
-                                                      : (rescanBtn.hovered ? (theme.cardStrong)
-                                                                           : (theme.card))
-                                border.width: 1
-                                border.color: rescanBtn.hovered ? page.accentColor : page.borderColor
-                            }
-
-                            contentItem: Label {
-                                text: rescanBtn.text
-                                color: rescanBtn.hovered ? page.accentColor : page.textColor
-                                font.pixelSize: Math.round(13 * page.uiScale)
-                                font.weight: Font.DemiBold
-                                horizontalAlignment: Text.AlignHCenter
-                                verticalAlignment: Text.AlignVCenter
-                            }
 
                             onClicked: {
                                 fanRescanPopup.openWizard();
@@ -374,35 +320,23 @@ Item {
                                 Layout.fillWidth: true
                                 implicitHeight: Math.round(152 * page.uiScale)
                                 radius: Style.RoTokens.radiusMd
-                                scale: (page.reorderMode && page.draggingFanIndex === fanCard.index) ? 1.03 : 1.0
-                                z: (page.reorderMode && page.draggingFanIndex === fanCard.index) ? 10 : 1
-                                color: (page.reorderMode && page.draggingFanIndex === fanCard.index)
-                                       ? (page.darkMode ? theme.hover : theme.accentC)
-                                       : ((page.fanController && page.fanController.selectedFanIndex === fanCard.index)
-                                          ? (page.darkMode ? theme.hover : theme.accentC)
-                                          : page.bgColor)
-                                border.width: (page.reorderMode && page.draggingFanIndex === fanCard.index) ? 2 : ((page.fanController && page.fanController.selectedFanIndex === fanCard.index) ? 2 : 1)
-                                border.color: (page.reorderMode && page.draggingFanIndex === fanCard.index)
-                                              ? page.accentColor
-                                              : ((page.fanController && page.fanController.selectedFanIndex === fanCard.index) ? page.accentColor : page.borderColor)
+                                readonly property bool selected: page.fanController?.selectedFanIndex === index
+                                color: selected || fanCardAction.hovered
+                                    ? (page.darkMode ? theme.hover : theme.accentC) : page.bgColor
+                                border.width: selected || fanCardAction.visualFocus ? 2 : 1
+                                border.color: selected || fanCardAction.visualFocus ? page.accentColor : page.borderColor
 
-                                Behavior on scale { NumberAnimation { duration: Style.Motion.fastMs; easing.type: Easing.OutQuad } }
-
-                                MouseArea {
-                                    id: fanCardMouseArea
+                                AbstractButton {
+                                    id: fanCardAction
                                     anchors.fill: parent
                                     hoverEnabled: true
-                                    cursorShape: page.reorderMode ? Qt.SizeAllCursor : Qt.PointingHandCursor
-                                    pressAndHoldInterval: 350
-                                    onPressAndHold: { }
+                                    activeFocusOnTab: true
+                                    Accessible.name: (fanCard.modelData.name || qsTr("Fan Device")) + " — " + qsTr("Open fan settings")
+                                    Accessible.selected: fanCard.selected
                                     onClicked: {
-                                        if (page.reorderMode) {
-                                            page.draggingFanIndex = fanCard.index;
-                                        } else {
-                                            if (page.fanController)
-                                                page.fanController.selectFan(fanCard.index);
-                                            fanSettingsPopup.openForFan(fanCard.modelData);
-                                        }
+                                        if (page.fanController)
+                                            page.fanController.selectFan(fanCard.index);
+                                        fanSettingsPopup.openForFan(fanCard.modelData);
                                     }
                                 }
 
@@ -454,14 +388,16 @@ Item {
 
                                         ToolButton {
                                             id: fanSettingsButton
-                                            visible: !page.reorderMode
                                             text: "⚙"
                                             implicitWidth: Math.round(28 * page.uiScale)
                                             implicitHeight: Math.round(28 * page.uiScale)
                                             hoverEnabled: true
                                             background: Rectangle {
                                                 radius: width / 2
-                                                color: fanSettingsButton.hovered ? (page.darkMode ? theme.hover : theme.cardStrong) : "transparent"
+                                                color: fanSettingsButton.down ? theme.pressed
+                                                    : fanSettingsButton.hovered ? theme.hover : "transparent"
+                                                border.width: fanSettingsButton.visualFocus ? 2 : 0
+                                                border.color: page.accentColor
                                             }
                                             contentItem: Label {
                                                 text: fanSettingsButton.text
@@ -470,13 +406,10 @@ Item {
                                                 horizontalAlignment: Text.AlignHCenter
                                                 verticalAlignment: Text.AlignVCenter
                                             }
+                                            Accessible.name: qsTr("Open fan settings")
                                             ToolTip.visible: hovered
-                                            ToolTip.text: qsTr("Open fan settings")
-                                            onClicked: {
-                                                if (page.fanController)
-                                                    page.fanController.selectFan(fanCard.index);
-                                                fanSettingsPopup.openForFan(fanCard.modelData);
-                                            }
+                                            ToolTip.text: Accessible.name
+                                            onClicked: fanCardAction.clicked()
                                         }
                                     }
 
@@ -585,97 +518,6 @@ Item {
                                                    : (theme.accentA)
                                     }
 
-                                    // Reordering Controls Bar (visible in reorder mode)
-                                    RowLayout {
-                                        visible: page.reorderMode
-                                        Layout.fillWidth: true
-                                        spacing: Style.RoTokens.spaceSm
-
-                                        Button {
-                                            id: moveLeftBtn
-                                            enabled: fanCard.index > 0
-                                            implicitHeight: Math.round(28 * page.uiScale)
-                                            implicitWidth: Math.round(40 * page.uiScale)
-                                            hoverEnabled: true
-
-                                            background: Rectangle {
-                                                radius: Style.RoTokens.radiusSm
-                                                color: moveLeftBtn.down ? (page.darkMode ? theme.hover : theme.textMuted)
-                                                                        : (moveLeftBtn.hovered ? (page.darkMode ? theme.hover : theme.cardStrong)
-                                                                                               : page.bgColor)
-                                                border.width: 1
-                                                border.color: moveLeftBtn.hovered ? page.accentColor : page.borderColor
-                                                opacity: moveLeftBtn.enabled ? 1.0 : 0.4
-                                            }
-
-                                            contentItem: Text {
-                                                text: "←"
-                                                color: moveLeftBtn.hovered ? page.accentColor : page.textColor
-                                                font.pixelSize: Math.round(14 * page.uiScale)
-                                                font.weight: Font.Bold
-                                                horizontalAlignment: Text.AlignHCenter
-                                                verticalAlignment: Text.AlignVCenter
-                                            }
-
-                                            onClicked: page.moveFan(fanCard.index, fanCard.index - 1)
-                                        }
-
-                                        Rectangle {
-                                            Layout.fillWidth: true
-                                            implicitHeight: Math.round(28 * page.uiScale)
-                                            radius: Style.RoTokens.radiusSm
-                                            color: theme.accentC
-                                            border.width: 1
-                                            border.color: theme.border
-
-                                            RowLayout {
-                                                anchors.centerIn: parent
-                                                spacing: Style.RoTokens.spaceXs
-
-                                                Label {
-                                                    text: "⠿"
-                                                    color: page.accentColor
-                                                    font.pixelSize: Math.round(12 * page.uiScale)
-                                                }
-
-                                                Label {
-                                                    text: qsTr("Slot %1").arg(fanCard.index + 1)
-                                                    color: page.accentColor
-                                                    font.pixelSize: Math.round(11 * page.uiScale)
-                                                    font.weight: Font.Bold
-                                                }
-                                            }
-                                        }
-
-                                        Button {
-                                            id: moveRightBtn
-                                            enabled: fanCard.index < (page.orderedFans.length - 1)
-                                            implicitHeight: Math.round(28 * page.uiScale)
-                                            implicitWidth: Math.round(40 * page.uiScale)
-                                            hoverEnabled: true
-
-                                            background: Rectangle {
-                                                radius: Style.RoTokens.radiusSm
-                                                color: moveRightBtn.down ? (page.darkMode ? theme.hover : theme.textMuted)
-                                                                         : (moveRightBtn.hovered ? (page.darkMode ? theme.hover : theme.cardStrong)
-                                                                                                : page.bgColor)
-                                                border.width: 1
-                                                border.color: moveRightBtn.hovered ? page.accentColor : page.borderColor
-                                                opacity: moveRightBtn.enabled ? 1.0 : 0.4
-                                            }
-
-                                            contentItem: Text {
-                                                text: "→"
-                                                color: moveRightBtn.hovered ? page.accentColor : page.textColor
-                                                font.pixelSize: Math.round(14 * page.uiScale)
-                                                font.weight: Font.Bold
-                                                horizontalAlignment: Text.AlignHCenter
-                                                verticalAlignment: Text.AlignVCenter
-                                            }
-
-                                            onClicked: page.moveFan(fanCard.index, fanCard.index + 1)
-                                        }
-                                    }
                                 }
                             }
                         }
@@ -923,28 +765,15 @@ Item {
                                     }
                                 }
 
-                                Button {
+                                Components.ActionButton {
+                                    theme: page.theme
+                                    uiScale: page.uiScale
+                                    compact: true
+                                    tone: "primary"
                                     id: configureStudioBtn
                                     enabled: page.canChangePolicy
                                     text: qsTr("Open Curve Studio & Live Tuner ↗")
-                                    implicitHeight: Math.round(34 * page.uiScale)
-                                    hoverEnabled: true
 
-                                    background: Rectangle {
-                                        radius: Style.RoTokens.radiusSm
-                                        color: configureStudioBtn.hovered ? (page.darkMode ? theme.hover : theme.accentC) : (theme.accentC)
-                                        border.width: 1
-                                        border.color: page.accentColor
-                                    }
-
-                                    contentItem: Text {
-                                        text: configureStudioBtn.text
-                                        color: page.accentColor
-                                        font.pixelSize: Math.round(11 * page.uiScale)
-                                        font.weight: Font.DemiBold
-                                        horizontalAlignment: Text.AlignHCenter
-                                        verticalAlignment: Text.AlignVCenter
-                                    }
 
                                     onClicked: {
                                         var fans = page.fanController ? page.fanController.systemFans : [];
@@ -1068,31 +897,17 @@ Item {
                                         { id: "stepped", name: qsTr("Stepped") }
                                     ]
 
-                                    delegate: Button {
+                                    delegate: Components.ActionButton {
+                                        theme: page.theme
+                                        uiScale: page.uiScale
+                                        compact: true
                                         id: presetBtn
                                         enabled: page.canChangePolicy
                                         required property var modelData
                                         text: presetBtn.modelData.name
-                                        implicitHeight: Math.round(28 * page.uiScale)
                                         leftPadding: Math.round(Style.RoTokens.spaceMd * page.uiScale)
                                         rightPadding: Math.round(Style.RoTokens.spaceMd * page.uiScale)
-                                        hoverEnabled: true
 
-                                        background: Rectangle {
-                                            radius: Style.RoTokens.radiusSm
-                                            color: presetBtn.hovered ? (page.darkMode ? theme.hover : theme.cardStrong) : page.cardColor
-                                            border.width: 1
-                                            border.color: presetBtn.hovered ? page.accentColor : page.borderColor
-                                        }
-
-                                        contentItem: Text {
-                                            text: presetBtn.text
-                                            color: presetBtn.hovered ? page.accentColor : page.textColor
-                                            font.pixelSize: Math.round(11 * page.uiScale)
-                                            font.weight: Font.DemiBold
-                                            horizontalAlignment: Text.AlignHCenter
-                                            verticalAlignment: Text.AlignVCenter
-                                        }
 
                                         onClicked: {
                                             if (page.fanController)

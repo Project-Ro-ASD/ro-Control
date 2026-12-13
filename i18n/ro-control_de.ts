@@ -1249,6 +1249,10 @@ Akmod-Module von Drittanbietern erfordern eine MOK-Signierung.</translation>
         <source>Module signature: %1 · Next kernel preflight: %2 · Physical verification: %3</source>
         <translation>Modulsignatur: %1 · Vorprüfung des nächsten Kernels: %2 · Physische Prüfung: %3</translation>
     </message>
+    <message>
+        <source>Firmware technical details</source>
+        <translation>Technische Firmware-Details</translation>
+    </message>
 </context>
 <context>
     <name>FanController</name>
@@ -1960,6 +1964,34 @@ Akmod-Module von Drittanbietern erfordern eine MOK-Signierung.</translation>
         <source>Done</source>
         <translation>Fertig</translation>
     </message>
+    <message>
+        <source>Stop Airflow Test (%1s)</source>
+        <translation>Luftstromtest stoppen (%1 s)</translation>
+    </message>
+    <message>
+        <source>The cooling hardware scan could not be completed.</source>
+        <translation>Die Suche nach Kühlhardware konnte nicht abgeschlossen werden.</translation>
+    </message>
+    <message>
+        <source>Cooling Scan Results</source>
+        <translation>Ergebnisse der Kühlhardwaresuche</translation>
+    </message>
+    <message>
+        <source>Current fan telemetry could not be verified.</source>
+        <translation>Die aktuellen Lüftermesswerte konnten nicht überprüft werden.</translation>
+    </message>
+    <message>
+        <source>%1 cooling channel(s) were detected.</source>
+        <translation>Erkannte Kühlkanäle: %1.</translation>
+    </message>
+    <message>
+        <source>Airflow testing could not start on every fan.</source>
+        <translation>Der Luftstromtest konnte nicht bei allen Lüftern gestartet werden.</translation>
+    </message>
+    <message>
+        <source>Back</source>
+        <translation>Zurück</translation>
+    </message>
 </context>
 <context>
     <name>FanSettingsPopup</name>
@@ -2251,6 +2283,46 @@ Akmod-Module von Drittanbietern erfordern eine MOK-Signierung.</translation>
     <message>
         <source>No sample</source>
         <translation>Kein Messwert</translation>
+    </message>
+    <message>
+        <source>Some fan settings could not be applied or verified.</source>
+        <translation>Einige Lüftereinstellungen konnten nicht angewendet oder überprüft werden.</translation>
+    </message>
+    <message>
+        <source>Thermal protection is active.</source>
+        <translation>Der Temperaturschutz ist aktiv.</translation>
+    </message>
+    <message>
+        <source>Fan control is unavailable until the controller provides a current sample.</source>
+        <translation>Die Lüftersteuerung ist erst verfügbar, wenn der Controller einen aktuellen Messwert liefert.</translation>
+    </message>
+    <message>
+        <source>Manual fan speed (%)</source>
+        <translation>Manuelle Lüfterdrehzahl (%)</translation>
+    </message>
+    <message>
+        <source>Fan speed by temperature</source>
+        <translation>Lüfterdrehzahl nach Temperatur</translation>
+    </message>
+    <message>
+        <source>Fan speed for point %1 (%)</source>
+        <translation>Lüfterdrehzahl für Punkt %1 (%)</translation>
+    </message>
+    <message>
+        <source>Thermal limit (°C)</source>
+        <translation>Temperaturgrenze (°C)</translation>
+    </message>
+    <message>
+        <source>Fan name</source>
+        <translation>Lüftername</translation>
+    </message>
+    <message>
+        <source>Save fan name</source>
+        <translation>Lüfternamen speichern</translation>
+    </message>
+    <message>
+        <source>The fan controller accepted the requested settings.</source>
+        <translation>Die Lüftersteuerung hat die angeforderten Einstellungen angenommen.</translation>
     </message>
 </context>
 <context>
@@ -5957,6 +6029,10 @@ Wählen Sie Akzeptieren, um mit der Closed-Source-Installation fortzufahren, ode
         <source>A return to the previous profile could not be verified.</source>
         <translation>Die Rückkehr zum vorherigen Profil konnte nicht bestätigt werden.</translation>
     </message>
+    <message>
+        <source>System information refresh requested.</source>
+        <translation>Die Aktualisierung der Systeminformationen wurde angefordert.</translation>
+    </message>
 </context>
 <context>
     <name>T</name>
@@ -6691,6 +6767,90 @@ Wählen Sie Akzeptieren, um mit der Closed-Source-Installation fortzufahren, ode
     <message>
         <source>No services reported</source>
         <translation>Keine Dienste gemeldet</translation>
+    </message>
+    <message>
+        <source>The firmware update service is not installed.</source>
+        <translation>Der Firmware-Update-Dienst ist nicht installiert.</translation>
+    </message>
+    <message>
+        <source>The firmware update service is unavailable.</source>
+        <translation>Der Firmware-Update-Dienst ist nicht verfügbar.</translation>
+    </message>
+    <message>
+        <source>Permission to read firmware information was denied.</source>
+        <translation>Die Berechtigung zum Lesen der Firmware-Informationen wurde verweigert.</translation>
+    </message>
+    <message>
+        <source>Could not read the firmware inventory.</source>
+        <translation>Das Firmware-Inventar konnte nicht gelesen werden.</translation>
+    </message>
+    <message>
+        <source>The firmware update service status could not be verified.</source>
+        <translation>Der Status des Firmware-Update-Dienstes konnte nicht überprüft werden.</translation>
+    </message>
+    <message>
+        <source>The update candidate meets the reported requirements.</source>
+        <translation>Der Update-Kandidat erfüllt die gemeldeten Anforderungen.</translation>
+    </message>
+    <message>
+        <source>Connect AC power before updating.</source>
+        <translation>Schließen Sie vor dem Update das Netzteil an.</translation>
+    </message>
+    <message>
+        <source>Charge the battery before updating.</source>
+        <translation>Laden Sie den Akku vor dem Update auf.</translation>
+    </message>
+    <message>
+        <source>The device firmware is locked.</source>
+        <translation>Die Geräte-Firmware ist gesperrt.</translation>
+    </message>
+    <message>
+        <source>The device reported a condition that prevents updating.</source>
+        <translation>Das Gerät hat einen Zustand gemeldet, der das Update verhindert.</translation>
+    </message>
+    <message>
+        <source>Firmware updates are not supported for this device through this service.</source>
+        <translation>Dieser Dienst unterstützt keine Firmware-Updates für dieses Gerät.</translation>
+    </message>
+    <message>
+        <source>No update candidate was found.</source>
+        <translation>Es wurde kein Update-Kandidat gefunden.</translation>
+    </message>
+    <message>
+        <source>Update eligibility could not be verified.</source>
+        <translation>Die Eignung für das Update konnte nicht überprüft werden.</translation>
+    </message>
+    <message>
+        <source>Not required</source>
+        <translation>Nicht erforderlich</translation>
+    </message>
+    <message>
+        <source>Requirement not met</source>
+        <translation>Anforderung nicht erfüllt</translation>
+    </message>
+    <message>
+        <source>A firmware update is pending.</source>
+        <translation>Ein Firmware-Update steht aus.</translation>
+    </message>
+    <message>
+        <source>The device reports a successful firmware update.</source>
+        <translation>Das Gerät meldet ein erfolgreiches Firmware-Update.</translation>
+    </message>
+    <message>
+        <source>The device reports a failed firmware update.</source>
+        <translation>Das Gerät meldet ein fehlgeschlagenes Firmware-Update.</translation>
+    </message>
+    <message>
+        <source>The device reports a temporary firmware update failure.</source>
+        <translation>Das Gerät meldet einen vorübergehenden Fehler beim Firmware-Update.</translation>
+    </message>
+    <message>
+        <source>Restart to complete the firmware update.</source>
+        <translation>Starten Sie das System neu, um das Firmware-Update abzuschließen.</translation>
+    </message>
+    <message>
+        <source>The firmware update status could not be verified.</source>
+        <translation>Der Status des Firmware-Updates konnte nicht überprüft werden.</translation>
     </message>
 </context>
 <context>

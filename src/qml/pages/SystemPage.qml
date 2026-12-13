@@ -7,6 +7,7 @@ import "../components" as Components
 
 Item {
     id: page
+    objectName: "systemPage"
     Style.Theme { id: fallbackTheme; darkMode: page.darkMode }
     required property var systemInfo
     property var cpuMonitor: null
@@ -436,7 +437,7 @@ Item {
         if (page.ramMonitor) page.ramMonitor.refresh();
         if (page.ecosystemCenter) page.ecosystemCenter.refreshAsync(true);
         page.actionFailed = false;
-        page.actionFeedback = qsTr("System information refreshed.");
+        page.actionFeedback = qsTr("System information refresh requested.");
         refreshFeedbackTimer.restart();
         page.refreshBusy = false;
     }
@@ -528,13 +529,20 @@ Item {
                         enabled: desktopDialog.defaultOutput.volume !== undefined
                     }
                     Label { text: qsTr("%1%").arg(Math.round(desktopVolume.value)) }
-                    Button {
+                    Components.ActionButton {
+                        theme: page.theme
+                        uiScale: page.uiScale
+                        compact: true
                         text: qsTr("Apply")
                         enabled: desktopVolume.enabled && Math.round(desktopVolume.value) !== desktopDialog.defaultOutput.volume
                         onClicked: page.deviceManagement.setDesktopAudio(desktopDialog.defaultOutput.id, "volume", Math.round(desktopVolume.value))
                     }
-                    Button {
+                    Components.ActionButton {
+                        theme: page.theme
+                        uiScale: page.uiScale
+                        compact: true
                         text: desktopDialog.defaultOutput.muted ? qsTr("Unmute") : qsTr("Mute")
+                        enabled: !desktopDialog.snapshot.busy
                         onClicked: page.deviceManagement.setDesktopAudio(desktopDialog.defaultOutput.id, "mute",
                                                                           desktopDialog.defaultOutput.muted ? 0 : 1)
                     }
@@ -573,9 +581,12 @@ Item {
                             Accessible.name: qsTr("Brightness for %1").arg(displayRow.modelData.id)
                         }
                         Label { text: qsTr("%1%").arg(Math.round(displayBrightness.value)) }
-                        Button {
+                        Components.ActionButton {
+                            theme: page.theme
+                            uiScale: page.uiScale
+                            compact: true
                             text: qsTr("Apply")
-                            enabled: Math.round(displayBrightness.value) !== displayRow.modelData.percent
+                        enabled: displayBrightness.enabled && Math.round(displayBrightness.value) !== displayRow.modelData.percent
                             onClicked: page.deviceManagement.setDesktopBrightness(displayRow.modelData.id,
                                                                                   Math.round(displayBrightness.value))
                         }
@@ -591,7 +602,10 @@ Item {
                 }
 
                 RowLayout {
-                    Button {
+                    Components.ActionButton {
+                        theme: page.theme
+                        uiScale: page.uiScale
+                        compact: true
                         text: qsTr("Refresh")
                         enabled: !desktopDialog.snapshot.busy
                         onClicked: page.deviceManagement.refreshDesktop()
@@ -698,15 +712,24 @@ Item {
             }
             RowLayout {
                 enabled: page.systemInfo !== null && updatesDialog.snapshot.state !== "loading"
-                Button {
+                Components.ActionButton {
+                    theme: page.theme
+                    uiScale: page.uiScale
+                    compact: true
                     text: qsTr("Read Cache")
                     onClicked: page.systemInfo.checkUpdates(false)
                 }
-                Button {
+                Components.ActionButton {
+                    theme: page.theme
+                    uiScale: page.uiScale
+                    compact: true
                     text: qsTr("Refresh Repositories")
                     onClicked: page.systemInfo.checkUpdates(true)
                 }
-                Button {
+                Components.ActionButton {
+                    theme: page.theme
+                    uiScale: page.uiScale
+                    compact: true
                     text: qsTr("Preview Transaction")
                     enabled: page.systemInfo && page.systemInfo.upgradePreview.state !== "loading"
                     onClicked: {
@@ -1001,17 +1024,26 @@ Item {
                 Flow {
                     Layout.fillWidth: true
                     spacing: Style.RoTokens.spaceSm
-                    Button {
+                    Components.ActionButton {
+                        theme: page.theme
+                        uiScale: page.uiScale
+                        compact: true
                         visible: page.deviceManagement !== null
                         text: qsTr("Desktop Controls")
                         onClicked: desktopDialog.open()
                     }
-                    Button {
+                    Components.ActionButton {
+                        theme: page.theme
+                        uiScale: page.uiScale
+                        compact: true
                         visible: page.deviceManagement !== null
                         text: qsTr("Hardware and Power")
                         onClicked: page.openPowerRequested()
                     }
-                    Button {
+                    Components.ActionButton {
+                        theme: page.theme
+                        uiScale: page.uiScale
+                        compact: true
                         text: qsTr("Updates")
                         enabled: page.systemInfo !== null
                         onClicked: {
@@ -1019,7 +1051,10 @@ Item {
                             updatesDialog.open();
                         }
                     }
-                    Button {
+                    Components.ActionButton {
+                        theme: page.theme
+                        uiScale: page.uiScale
+                        compact: true
                         text: page.refreshBusy ? qsTr("Refreshing…") : qsTr("Refresh")
                         enabled: !page.refreshBusy
                         onClicked: page.refreshSystemData()
@@ -1346,7 +1381,10 @@ Item {
                             font.weight: Font.DemiBold
                         }
 
-                        Button {
+                        Components.ActionButton {
+                            theme: page.theme
+                            uiScale: page.uiScale
+                            compact: true
                             objectName: "refreshEcosystemButton"
                             text: page.ecosystemCenter && page.ecosystemCenter.busy ? qsTr("Checking...") : qsTr("Refresh")
                             enabled: !!(page.ecosystemCenter && !page.ecosystemCenter.busy)
@@ -1597,7 +1635,10 @@ Item {
                                 }
                             }
 
-                            Button {
+                            Components.ActionButton {
+                                theme: page.theme
+                                uiScale: page.uiScale
+                                compact: true
                                 visible: !!(modelData.handoffAvailable && modelData.packageId && modelData.packageId.length > 0)
                                 text: qsTr("Open in Ro-Store")
                                 onClicked: {
@@ -1703,6 +1744,7 @@ Item {
 
                         Button {
                             id: diagnosticActionBtn
+                            Accessible.name: qsTr("Diagnostic Report")
                             Layout.fillWidth: true
                             implicitHeight: Math.round(88 * page.uiScale)
                             hoverEnabled: true
@@ -1717,7 +1759,7 @@ Item {
                                                         : Qt.tint(page.bgColor, Qt.rgba(page.accentColor.r, page.accentColor.g, page.accentColor.b, 0.06)))
                                        : page.bgColor
                                 border.width: diagnosticActionBtn.hovered ? 1.5 : 1
-                                border.color: diagnosticActionBtn.hovered ? page.accentColor : page.borderColor
+                                border.color: diagnosticActionBtn.visualFocus || diagnosticActionBtn.hovered ? page.accentColor : page.borderColor
                             }
 
                             contentItem: RowLayout {
@@ -1793,6 +1835,7 @@ Item {
 
                         Button {
                             id: rebootFirmwareBtn
+                            Accessible.name: qsTr("UEFI / BIOS Firmware")
                             Layout.fillWidth: true
                             implicitHeight: Math.round(88 * page.uiScale)
                             hoverEnabled: true
@@ -1807,7 +1850,8 @@ Item {
                                                         : Qt.tint(page.bgColor, Qt.rgba(page.warningColor.r, page.warningColor.g, page.warningColor.b, 0.06)))
                                        : page.bgColor
                                 border.width: rebootFirmwareBtn.hovered ? 1.5 : 1
-                                border.color: rebootFirmwareBtn.hovered ? page.warningColor : page.borderColor
+                                border.color: rebootFirmwareBtn.visualFocus ? page.accentColor
+                                    : rebootFirmwareBtn.hovered ? page.warningColor : page.borderColor
                             }
 
                             contentItem: RowLayout {
@@ -1889,6 +1933,7 @@ Item {
         theme: page.theme
         uiScale: page.uiScale
         id: diagnosticReportDialog
+        objectName: "diagnosticReportDialog"
         modal: true
         anchors.centerIn: parent
         width: Math.min(page.width * 0.94, Math.round(880 * page.uiScale))
@@ -1968,6 +2013,7 @@ Item {
 
                     ToolButton {
                         id: closeDiagnosticReportButton
+                        Accessible.name: qsTr("Close")
                         text: "✕"
                         implicitWidth: Math.round(32 * page.uiScale)
                         implicitHeight: Math.round(32 * page.uiScale)
@@ -1989,408 +2035,89 @@ Item {
                 }
             }
 
-            // Controls Toolbar (Segmented View Switcher & Context Controls)
-            Rectangle {
+            ColumnLayout {
                 Layout.fillWidth: true
-                implicitHeight: controlsRow.implicitHeight + Math.round(20 * page.uiScale)
-                color: "transparent"
+                Layout.margins: Math.round(Style.RoTokens.spaceLg * page.uiScale)
+                spacing: Style.RoTokens.spaceSm
 
-                RowLayout {
-                    id: controlsRow
-                    anchors.fill: parent
-                    anchors.margins: Math.round(Style.RoTokens.spaceLg * page.uiScale)
-                    spacing: Math.round(Style.RoTokens.spaceMd * page.uiScale)
+                Components.ViewSelector {
+                    objectName: "diagnosticReportViews"
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: implicitHeight
+                    theme: page.theme
+                    uiScale: page.uiScale
+                    views: [
+                        { id: "cards", label: qsTr("Overview Cards") },
+                        { id: "export", label: qsTr("Code / Export") }
+                    ]
+                    currentView: page.reportViewMode === 0 ? "cards" : "export"
+                    onActivated: id => page.reportViewMode = id === "cards" ? 0 : 1
+                }
 
-                    // View Mode Segmented Switcher
-                    Rectangle {
-                        implicitHeight: Math.round(34 * page.uiScale)
-                        implicitWidth: Math.min(Math.round(260 * page.uiScale), Math.max(Math.round(170 * page.uiScale), controlsRow.width))
-                        radius: Style.RoTokens.radiusSm
-                        color: theme.cardStrong
-                        border.width: 1
-                        border.color: page.borderColor
+                Components.ThemedTextField {
+                    Layout.fillWidth: true
+                    visible: page.reportViewMode === 0
+                    theme: page.theme
+                    uiScale: page.uiScale
+                    text: page.reportFilterText
+                    placeholderText: qsTr("Filter properties...")
+                    onTextEdited: page.reportFilterText = text
+                }
 
-                        RowLayout {
-                            anchors.fill: parent
-                            anchors.margins: 2
-                            spacing: 2
+                GridLayout {
+                    Layout.fillWidth: true
+                    visible: page.reportViewMode === 1
+                    columns: width >= Math.round(520 * page.uiScale) ? 4 : 2
+                    columnSpacing: Style.RoTokens.spaceSm
 
-                            Rectangle {
-                                Layout.fillWidth: true
-                                Layout.fillHeight: true
-                                radius: Style.RoTokens.radiusSm
-                                color: page.reportViewMode === 0 ? (page.darkMode ? theme.hover : theme.card) : "transparent"
-                                border.width: page.reportViewMode === 0 ? 1 : 0
-                                border.color: page.reportViewMode === 0 ? (page.darkMode ? theme.border : theme.textMuted) : "transparent"
-
-                                MouseArea {
-                                    anchors.fill: parent
-                                    cursorShape: Qt.PointingHandCursor
-                                    activeFocusOnTab: true
-                                    onClicked: page.reportViewMode = 0
-                                    Keys.onReturnPressed: page.reportViewMode = 0
-                                    Keys.onSpacePressed: page.reportViewMode = 0
-                                }
-                                Label {
-                                    anchors.centerIn: parent
-                                    text: qsTr("Overview Cards")
-                                    color: page.reportViewMode === 0 ? page.textColor : page.softTextColor
-                                    font.pixelSize: Math.round(12 * page.uiScale)
-                                    font.weight: page.reportViewMode === 0 ? Font.DemiBold : Font.Normal
-                                }
-                            }
-
-                            Rectangle {
-                                Layout.fillWidth: true
-                                Layout.fillHeight: true
-                                radius: Style.RoTokens.radiusSm
-                                color: page.reportViewMode === 1 ? (page.darkMode ? theme.hover : theme.card) : "transparent"
-                                border.width: page.reportViewMode === 1 ? 1 : 0
-                                border.color: page.reportViewMode === 1 ? (page.darkMode ? theme.border : theme.textMuted) : "transparent"
-
-                                MouseArea {
-                                    anchors.fill: parent
-                                    cursorShape: Qt.PointingHandCursor
-                                    activeFocusOnTab: true
-                                    onClicked: page.reportViewMode = 1
-                                    Keys.onReturnPressed: page.reportViewMode = 1
-                                    Keys.onSpacePressed: page.reportViewMode = 1
-                                }
-                                Label {
-                                    anchors.centerIn: parent
-                                    text: qsTr("Code / Export")
-                                    color: page.reportViewMode === 1 ? page.textColor : page.softTextColor
-                                    font.pixelSize: Math.round(12 * page.uiScale)
-                                    font.weight: page.reportViewMode === 1 ? Font.DemiBold : Font.Normal
-                                }
-                            }
+                    Label {
+                        id: formatLabel
+                        color: page.theme.text
+                        text: qsTr("Format:")
+                    }
+                    Components.ThemedComboBox {
+                        objectName: "diagnosticReportFormat"
+                        Layout.fillWidth: true
+                        Layout.minimumWidth: 0
+                        theme: page.theme
+                        uiScale: page.uiScale
+                        Accessible.name: formatLabel.text
+                        enabled: page.systemInfo !== null
+                        textRole: "label"
+                        valueRole: "code"
+                        model: [
+                            { code: "markdown", label: "Markdown" },
+                            { code: "plain", label: qsTr("Plain Text") },
+                            { code: "json", label: "JSON" }
+                        ]
+                        currentIndex: model.findIndex(entry => entry.code === (page.systemInfo?.diagnosticReportFormat ?? "markdown"))
+                        onActivated: {
+                            page.systemInfo.setDiagnosticReportFormat(currentValue);
+                            page.openDiagnosticReport();
                         }
                     }
 
-                    Item { Layout.fillWidth: true }
-
-                    // Overview Cards View Toolbar: Live Search Filter
-                    Rectangle {
-                        visible: page.reportViewMode === 0 && controlsRow.width >= Math.round(430 * page.uiScale)
-                        implicitHeight: Math.round(34 * page.uiScale)
-                        implicitWidth: Math.min(controlsRow.width * 0.45, Math.round(240 * page.uiScale))
-                        radius: Style.RoTokens.radiusSm
-                        color: page.bgColor
-                        border.width: 1
-                        border.color: filterInput.activeFocus ? page.accentColor : page.borderColor
-
-                        RowLayout {
-                            anchors.fill: parent
-                            anchors.leftMargin: Math.round(Style.RoTokens.spaceMd * page.uiScale)
-                            anchors.rightMargin: Math.round(Style.RoTokens.spaceSm * page.uiScale)
-                            spacing: Style.RoTokens.spaceSm
-
-                            Label {
-                                text: "🔍"
-                                font.pixelSize: Math.round(12 * page.uiScale)
-                                color: page.softTextColor
-                            }
-
-                            TextInput {
-                                id: filterInput
-                                Layout.fillWidth: true
-                                text: page.reportFilterText
-                                color: page.textColor
-                                font.pixelSize: Math.round(12 * page.uiScale)
-                                verticalAlignment: TextInput.AlignVCenter
-                                onTextChanged: page.reportFilterText = text
-
-                                Text {
-                                    text: qsTr("Filter properties...")
-                                    color: page.softTextColor
-                                    font.pixelSize: Math.round(12 * page.uiScale)
-                                    visible: !filterInput.text && !filterInput.activeFocus
-                                    anchors.verticalCenter: parent.verticalCenter
-                                }
-                            }
-
-                            ToolButton {
-                                visible: page.reportFilterText.length > 0
-                                text: "✕"
-                                implicitWidth: Math.round(20 * page.uiScale)
-                                implicitHeight: Math.round(20 * page.uiScale)
-                                background: null
-                                contentItem: Text {
-                                    text: "✕"
-                                    color: page.softTextColor
-                                    font.pixelSize: Math.round(11 * page.uiScale)
-                                    horizontalAlignment: Text.AlignHCenter
-                                    verticalAlignment: Text.AlignVCenter
-                                }
-                                onClicked: {
-                                    page.reportFilterText = "";
-                                    filterInput.text = "";
-                                }
-                            }
-                        }
+                    Label {
+                        id: actionLabel
+                        color: page.theme.text
+                        text: qsTr("Action:")
                     }
-
-                    // Code / Export View Toolbar: Format & Action Dropdowns
-                    RowLayout {
-                        visible: page.reportViewMode === 1
-                        Layout.maximumWidth: Math.max(0, controlsRow.width - Math.round(180 * page.uiScale))
-                        spacing: Math.round(Style.RoTokens.spaceMd * page.uiScale)
-
-                        // Format Dropdown Selector
-                        RowLayout {
-                            spacing: Math.round(Style.RoTokens.spaceSm * page.uiScale)
-                            Label {
-                                text: qsTr("Format:")
-                                color: page.softTextColor
-                                font.pixelSize: Math.round(12 * page.uiScale)
-                                font.weight: Font.DemiBold
-                            }
-
-                            Rectangle {
-                                id: formatSelectorButton
-                                implicitHeight: Math.round(32 * page.uiScale)
-                                implicitWidth: formatBtnRow.implicitWidth + Math.round(20 * page.uiScale)
-                                radius: Style.RoTokens.radiusSm
-                                color: formatMouse.containsMouse ? (theme.cardStrong) : page.bgColor
-                                border.width: 1
-                                border.color: (formatMouse.containsMouse || formatPopup.visible) ? page.accentColor : page.borderColor
-
-                                MouseArea {
-                                    id: formatMouse
-                                    anchors.fill: parent
-                                    hoverEnabled: true
-                                    cursorShape: Qt.PointingHandCursor
-                                    activeFocusOnTab: true
-                                    onClicked: formatPopup.open()
-                                    Keys.onReturnPressed: formatPopup.open()
-                                    Keys.onSpacePressed: formatPopup.open()
-                                }
-
-                                RowLayout {
-                                    id: formatBtnRow
-                                    anchors.centerIn: parent
-                                    spacing: Style.RoTokens.spaceSm
-
-                                    Label {
-                                        text: {
-                                            const fmt = page.systemInfo ? page.systemInfo.diagnosticReportFormat : "markdown";
-                                            if (fmt === "json") return "JSON";
-                                            if (fmt === "plain") return qsTr("Plain Text");
-                                            return "Markdown";
-                                        }
-                                        color: page.textColor
-                                        font.pixelSize: Math.round(12 * page.uiScale)
-                                        font.weight: Font.DemiBold
-                                    }
-
-                                    Label {
-                                        text: "▾"
-                                        color: page.accentColor
-                                        font.pixelSize: Math.round(11 * page.uiScale)
-                                        font.weight: Font.Bold
-                                    }
-                                }
-
-                                Popup {
-                                    id: formatPopup
-                                    y: formatSelectorButton.height + 4
-                                    width: Math.round(150 * page.uiScale)
-                                    padding: Style.RoTokens.spaceXs
-                                    closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
-
-                                    background: Rectangle {
-                                        radius: Style.RoTokens.radiusSm
-                                        color: page.bgColor
-                                        border.width: 1
-                                        border.color: page.borderColor
-                                    }
-
-                                    contentItem: ColumnLayout {
-                                        spacing: 2
-                                        Repeater {
-                                            model: [
-                                                { id: "markdown", label: "Markdown" },
-                                                { id: "plain", label: qsTr("Plain Text") },
-                                                { id: "json", label: "JSON" }
-                                            ]
-
-                                            delegate: AbstractButton {
-                                                id: fmtItemBtn
-                                                required property var modelData
-                                                Layout.fillWidth: true
-                                                implicitHeight: Math.round(32 * page.uiScale)
-                                                hoverEnabled: true
-                                                readonly property bool isSelected: page.systemInfo && page.systemInfo.diagnosticReportFormat === fmtItemBtn.modelData.id
-
-                                                background: Rectangle {
-                                                    radius: Style.RoTokens.radiusSm
-                                                    color: fmtItemBtn.hovered
-                                                           ? (page.darkMode ? theme.border : theme.cardStrong)
-                                                           : (fmtItemBtn.isSelected ? (theme.cardStrong) : "transparent")
-                                                }
-
-                                                contentItem: RowLayout {
-                                                    anchors.fill: parent
-                                                    anchors.leftMargin: Math.round(Style.RoTokens.spaceMd * page.uiScale)
-                                                    anchors.rightMargin: Math.round(Style.RoTokens.spaceMd * page.uiScale)
-                                                    spacing: Style.RoTokens.spaceSm
-
-                                                    Label {
-                                                        Layout.fillWidth: true
-                                                        text: fmtItemBtn.modelData.label
-                                                        color: fmtItemBtn.isSelected ? page.accentColor : (fmtItemBtn.hovered ? page.textColor : page.softTextColor)
-                                                        font.pixelSize: Math.round(12 * page.uiScale)
-                                                        font.weight: fmtItemBtn.isSelected ? Font.Bold : Font.Normal
-                                                    }
-
-                                                    Label {
-                                                        visible: fmtItemBtn.isSelected
-                                                        text: "✓"
-                                                        color: page.accentColor
-                                                        font.pixelSize: Math.round(12 * page.uiScale)
-                                                        font.weight: Font.Bold
-                                                    }
-                                                }
-
-                                                onClicked: {
-                                                    if (page.systemInfo) {
-                                                        page.systemInfo.setDiagnosticReportFormat(fmtItemBtn.modelData.id);
-                                                        page.openDiagnosticReport();
-                                                    }
-                                                    formatPopup.close();
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        }
-
-                        // Destination / Auto-Action Dropdown Selector
-                        RowLayout {
-                            spacing: Math.round(Style.RoTokens.spaceSm * page.uiScale)
-                            Label {
-                                text: qsTr("Action:")
-                                color: page.softTextColor
-                                font.pixelSize: Math.round(12 * page.uiScale)
-                                font.weight: Font.DemiBold
-                            }
-
-                            Rectangle {
-                                id: actionSelectorButton
-                                implicitHeight: Math.round(32 * page.uiScale)
-                                implicitWidth: actionBtnRow.implicitWidth + Math.round(20 * page.uiScale)
-                                radius: Style.RoTokens.radiusSm
-                                color: actionMouse.containsMouse ? (theme.cardStrong) : page.bgColor
-                                border.width: 1
-                                border.color: (actionMouse.containsMouse || actionPopup.visible) ? page.accentColor : page.borderColor
-
-                                MouseArea {
-                                    id: actionMouse
-                                    anchors.fill: parent
-                                    hoverEnabled: true
-                                    cursorShape: Qt.PointingHandCursor
-                                    activeFocusOnTab: true
-                                    onClicked: actionPopup.open()
-                                    Keys.onReturnPressed: actionPopup.open()
-                                    Keys.onSpacePressed: actionPopup.open()
-                                }
-
-                                RowLayout {
-                                    id: actionBtnRow
-                                    anchors.centerIn: parent
-                                    spacing: Style.RoTokens.spaceSm
-
-                                    Label {
-                                        text: {
-                                            const dest = page.systemInfo ? page.systemInfo.diagnosticReportDestination : "preview";
-                                            if (dest === "clipboard") return qsTr("Copy on Open");
-                                            return qsTr("Preview");
-                                        }
-                                        color: page.textColor
-                                        font.pixelSize: Math.round(12 * page.uiScale)
-                                        font.weight: Font.DemiBold
-                                    }
-
-                                    Label {
-                                        text: "▾"
-                                        color: page.accentColor
-                                        font.pixelSize: Math.round(11 * page.uiScale)
-                                        font.weight: Font.Bold
-                                    }
-                                }
-
-                                Popup {
-                                    id: actionPopup
-                                    y: actionSelectorButton.height + 4
-                                    width: Math.round(160 * page.uiScale)
-                                    padding: Style.RoTokens.spaceXs
-                                    closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
-
-                                    background: Rectangle {
-                                        radius: Style.RoTokens.radiusSm
-                                        color: page.bgColor
-                                        border.width: 1
-                                        border.color: page.borderColor
-                                    }
-
-                                    contentItem: ColumnLayout {
-                                        spacing: 2
-                                        Repeater {
-                                            model: [
-                                                { id: "preview", label: qsTr("Preview") },
-                                                { id: "clipboard", label: qsTr("Copy on Open") }
-                                            ]
-
-                                            delegate: AbstractButton {
-                                                id: actItemBtn
-                                                required property var modelData
-                                                Layout.fillWidth: true
-                                                implicitHeight: Math.round(32 * page.uiScale)
-                                                hoverEnabled: true
-                                                readonly property bool isSelected: page.systemInfo && page.systemInfo.diagnosticReportDestination === actItemBtn.modelData.id
-
-                                                background: Rectangle {
-                                                    radius: Style.RoTokens.radiusSm
-                                                    color: actItemBtn.hovered
-                                                           ? (page.darkMode ? theme.border : theme.cardStrong)
-                                                           : (actItemBtn.isSelected ? (theme.cardStrong) : "transparent")
-                                                }
-
-                                                contentItem: RowLayout {
-                                                    anchors.fill: parent
-                                                    anchors.leftMargin: Math.round(Style.RoTokens.spaceMd * page.uiScale)
-                                                    anchors.rightMargin: Math.round(Style.RoTokens.spaceMd * page.uiScale)
-                                                    spacing: Style.RoTokens.spaceSm
-
-                                                    Label {
-                                                        Layout.fillWidth: true
-                                                        text: actItemBtn.modelData.label
-                                                        color: actItemBtn.isSelected ? page.accentColor : (actItemBtn.hovered ? page.textColor : page.softTextColor)
-                                                        font.pixelSize: Math.round(12 * page.uiScale)
-                                                        font.weight: actItemBtn.isSelected ? Font.Bold : Font.Normal
-                                                    }
-
-                                                    Label {
-                                                        visible: actItemBtn.isSelected
-                                                        text: "✓"
-                                                        color: page.accentColor
-                                                        font.pixelSize: Math.round(12 * page.uiScale)
-                                                        font.weight: Font.Bold
-                                                    }
-                                                }
-
-                                                onClicked: {
-                                                    if (page.systemInfo)
-                                                        page.systemInfo.setDiagnosticReportDestination(actItemBtn.modelData.id);
-                                                    actionPopup.close();
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        }
+                    Components.ThemedComboBox {
+                        objectName: "diagnosticReportDestination"
+                        Layout.fillWidth: true
+                        Layout.minimumWidth: 0
+                        theme: page.theme
+                        uiScale: page.uiScale
+                        Accessible.name: actionLabel.text
+                        enabled: page.systemInfo !== null
+                        textRole: "label"
+                        valueRole: "code"
+                        model: [
+                            { code: "preview", label: qsTr("Preview") },
+                            { code: "clipboard", label: qsTr("Copy on Open") }
+                        ]
+                        currentIndex: model.findIndex(entry => entry.code === (page.systemInfo?.diagnosticReportDestination ?? "preview"))
+                        onActivated: page.systemInfo.setDiagnosticReportDestination(currentValue)
                     }
                 }
             }
@@ -2571,13 +2298,13 @@ Item {
                                     font.pixelSize: Math.round(12 * page.uiScale)
                                 }
 
-                                Button {
+                                Components.ActionButton {
+                                    theme: page.theme
+                                    uiScale: page.uiScale
+                                    compact: true
                                     Layout.alignment: Qt.AlignHCenter
                                     text: qsTr("Clear Filter")
-                                    onClicked: {
-                                        page.reportFilterText = "";
-                                        filterInput.text = "";
-                                    }
+                                    onClicked: page.reportFilterText = ""
                                 }
                             }
                         }
@@ -2669,59 +2396,26 @@ Item {
                     Item { Layout.fillWidth: true }
 
                     // Close Button
-                    Button {
+                    Components.ActionButton {
+                        theme: page.theme
+                        uiScale: page.uiScale
+                        compact: true
                         id: closeReportBtn
                         text: qsTr("Close")
-                        implicitHeight: Math.round(38 * page.uiScale)
-                        implicitWidth: Math.round(90 * page.uiScale)
-                        hoverEnabled: true
 
-                        background: Rectangle {
-                            radius: Style.RoTokens.radiusSm
-                            color: closeReportBtn.hovered
-                                   ? (page.darkMode ? theme.hover : theme.cardStrong)
-                                   : page.bgColor
-                            border.width: 1
-                            border.color: closeReportBtn.hovered ? page.accentColor : page.borderColor
-                        }
-
-                        contentItem: Label {
-                            text: closeReportBtn.text
-                            color: closeReportBtn.hovered ? page.textColor : page.softTextColor
-                            font.pixelSize: Math.round(13 * page.uiScale)
-                            font.weight: Font.DemiBold
-                            horizontalAlignment: Text.AlignHCenter
-                            verticalAlignment: Text.AlignVCenter
-                        }
 
                         onClicked: diagnosticReportDialog.close()
                     }
 
                     // Copy to Clipboard Primary Button
-                    Button {
+                    Components.ActionButton {
+                        theme: page.theme
+                        uiScale: page.uiScale
+                        compact: true
+                        tone: "primary"
                         id: copyReportBtn
                         text: qsTr("Copy Full Report")
-                        implicitHeight: Math.round(38 * page.uiScale)
-                        implicitWidth: copyLabel.implicitWidth + Math.round(28 * page.uiScale)
-                        hoverEnabled: true
 
-                        background: Rectangle {
-                            radius: Style.RoTokens.radiusSm
-                            color: copyReportBtn.down ? Qt.darker(page.accentColor, 1.15)
-                                                      : (copyReportBtn.hovered ? Qt.lighter(page.accentColor, 1.1) : page.accentColor)
-                            border.width: 1
-                            border.color: page.accentColor
-                        }
-
-                        contentItem: Label {
-                            id: copyLabel
-                            text: copyReportBtn.text
-                            color: theme.card
-                            font.pixelSize: Math.round(13 * page.uiScale)
-                            font.weight: Font.Bold
-                            horizontalAlignment: Text.AlignHCenter
-                            verticalAlignment: Text.AlignVCenter
-                        }
 
                         onClicked: {
                             page.reportCopied = page.systemInfo && page.systemInfo.copyToClipboard(page.generatedReport);
@@ -2851,60 +2545,27 @@ Item {
                         Layout.fillHeight: true
                     }
 
-                    Button {
+                    Components.ActionButton {
+                        theme: page.theme
+                        uiScale: page.uiScale
+                        compact: true
                         id: cancelRebootBtn
                         text: qsTr("Cancel")
-                        implicitHeight: Math.round(36 * page.uiScale)
-                        implicitWidth: cancelRebootLabel.implicitWidth + Math.round(32 * page.uiScale)
                         Layout.fillWidth: firmwareButtons.columns === 1
-                        hoverEnabled: true
 
-                        background: Rectangle {
-                            radius: Style.RoTokens.radiusSm
-                            color: cancelRebootBtn.down
-                                   ? (theme.hoverMuted)
-                                   : (cancelRebootBtn.hovered ? (page.darkMode ? theme.hover : theme.cardStrong) : page.bgColor)
-                            border.width: 1
-                            border.color: cancelRebootBtn.hovered ? page.accentColor : page.borderColor
-                        }
-
-                        contentItem: Label {
-                            id: cancelRebootLabel
-                            text: cancelRebootBtn.text
-                            color: cancelRebootBtn.hovered ? page.textColor : page.softTextColor
-                            font.pixelSize: Math.round(13 * page.uiScale)
-                            font.weight: Font.DemiBold
-                            horizontalAlignment: Text.AlignHCenter
-                            verticalAlignment: Text.AlignVCenter
-                        }
 
                         onClicked: rebootConfirmDialog.close()
                     }
 
-                    Button {
+                    Components.ActionButton {
+                        theme: page.theme
+                        uiScale: page.uiScale
+                        compact: true
+                        tone: "danger"
                         id: confirmRebootBtn
                         text: qsTr("Restart Now ↻")
-                        implicitHeight: Math.round(36 * page.uiScale)
-                        implicitWidth: confirmRebootLabel.implicitWidth + Math.round(32 * page.uiScale)
                         Layout.fillWidth: firmwareButtons.columns === 1
-                        hoverEnabled: true
 
-                        background: Rectangle {
-                            radius: Style.RoTokens.radiusSm
-                            color: confirmRebootBtn.down
-                                   ? Qt.darker(page.warningColor, 1.15)
-                                   : (confirmRebootBtn.hovered ? Qt.lighter(page.warningColor, 1.1) : page.warningColor)
-                        }
-
-                        contentItem: Label {
-                            id: confirmRebootLabel
-                            text: confirmRebootBtn.text
-                            color: theme.card
-                            font.pixelSize: Math.round(13 * page.uiScale)
-                            font.weight: Font.Bold
-                            horizontalAlignment: Text.AlignHCenter
-                            verticalAlignment: Text.AlignVCenter
-                        }
 
                         onClicked: {
                             rebootConfirmDialog.close();

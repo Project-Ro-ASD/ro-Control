@@ -233,85 +233,16 @@ Item {
         }
     }
 
-    component ModernMiniButton: Button {
-        id: miniBtn
-        property string tone: "neutral"
-        property real uiScale: page.uiScale
-
-        implicitHeight: Math.round(32 * uiScale)
-        leftPadding: Math.round(Style.RoTokens.spaceMd * uiScale)
-        rightPadding: Math.round(Style.RoTokens.spaceMd * uiScale)
-
-        scale: !enabled ? 1.0 : (down ? 0.96 : (hovered ? 1.02 : 1.0))
-        Behavior on scale { NumberAnimation { duration: Style.Motion.fastMs } }
-
-        contentItem: Label {
-            text: miniBtn.text
-            font.pixelSize: Math.round(11 * miniBtn.uiScale)
-            font.weight: Font.DemiBold
-            color: !miniBtn.enabled ? page.softTextColor
-                   : tone === "danger" ? theme.danger
-                   : tone === "primary" ? theme.onAccent
-                   : tone === "success" ? theme.success
-                   : page.textColor
-            horizontalAlignment: Text.AlignHCenter
-            verticalAlignment: Text.AlignVCenter
-        }
-
-        background: Rectangle {
-            radius: Style.RoTokens.radiusSm
-            color: !miniBtn.enabled ? Qt.rgba(0,0,0,0)
-                   : tone === "primary" ? (miniBtn.down ? Qt.darker(page.accentColor, 1.1) : (miniBtn.hovered ? Qt.lighter(page.accentColor, 1.1) : page.accentColor))
-                   : tone === "danger" ? theme.dangerBg
-                   : tone === "success" ? theme.successBg
-                   : (miniBtn.down ? Qt.darker(page.bgColor, 1.1) : (miniBtn.hovered ? page.cardColor : page.bgColor))
-            border.width: 1
-            border.color: !miniBtn.enabled ? page.borderColor
-                         : tone === "danger" ? theme.danger
-                         : tone === "primary" ? page.accentColor
-                         : tone === "success" ? theme.success
-                         : page.borderColor
-            opacity: miniBtn.enabled ? 1.0 : 0.5
-        }
+    component ModernMiniButton: Components.ActionButton {
+        theme: page.theme
+        uiScale: page.uiScale
+        compact: true
     }
 
-    component ModernDialogButton: Button {
-        id: dlgBtn
-        property string tone: "neutral"
-        property real uiScale: page.uiScale
-
+    component ModernDialogButton: Components.ActionButton {
+        theme: page.theme
+        uiScale: page.uiScale
         Layout.fillWidth: true
-        implicitHeight: Math.round(38 * uiScale)
-
-        scale: !enabled ? 1.0 : (down ? 0.97 : (hovered ? 1.015 : 1.0))
-        Behavior on scale { NumberAnimation { duration: Style.Motion.fastMs } }
-
-        contentItem: Label {
-            text: dlgBtn.text
-            font.pixelSize: Math.round(13 * dlgBtn.uiScale)
-            font.weight: Font.DemiBold
-            color: !dlgBtn.enabled ? page.softTextColor
-                   : tone === "primary" ? theme.onAccent
-                   : tone === "danger" || tone === "success" ? theme.window
-                   : page.textColor
-            horizontalAlignment: Text.AlignHCenter
-            verticalAlignment: Text.AlignVCenter
-        }
-
-        background: Rectangle {
-            radius: Style.RoTokens.radiusSm
-            color: !dlgBtn.enabled ? page.cardColor
-                   : tone === "primary" ? (dlgBtn.down ? Qt.darker(page.accentColor, 1.1) : (dlgBtn.hovered ? Qt.lighter(page.accentColor, 1.08) : page.accentColor))
-                   : tone === "danger" ? (dlgBtn.down ? theme.danger : (dlgBtn.hovered ? theme.danger : theme.danger))
-                   : tone === "success" ? (dlgBtn.down ? theme.success : (dlgBtn.hovered ? theme.success : theme.success))
-                   : (dlgBtn.down ? Qt.darker(page.bgColor, 1.08) : (dlgBtn.hovered ? page.cardColor : page.bgColor))
-            border.width: 1
-            border.color: !dlgBtn.enabled ? page.borderColor
-                         : tone === "primary" ? Qt.tint(page.accentColor, Qt.rgba(theme.text.r, theme.text.g, theme.text.b, 0.2000))
-                         : tone === "danger" ? Qt.tint(theme.danger, Qt.rgba(theme.text.r, theme.text.g, theme.text.b, 0.2000))
-                         : tone === "success" ? Qt.tint(theme.success, Qt.rgba(theme.text.r, theme.text.g, theme.text.b, 0.2000))
-                         : page.borderColor
-        }
     }
 
     function classifyOperationPhase(message) {
@@ -1377,11 +1308,9 @@ Item {
                         : firmwareCard.snapshot.providerStatus === "ready"
                           ? qsTr("fwupd: %1 · Devices: %2 · Update candidates: %3")
                               .arg(qsTr("Available"))
-                              .arg(firmwareCard.snapshot.devices.length)
+                              .arg(firmwareCard.snapshot.devices?.length ?? 0)
                               .arg(firmwareCard.snapshot.updatesAvailableCount)
-                          : qsTr("fwupd: %1").arg(Status.integration(
-                                firmwareCard.snapshot.providerStatus === "bus_unavailable"
-                                ? "unavailable" : firmwareCard.snapshot.providerStatus))
+                          : Status.firmwareProvider(firmwareCard.snapshot.providerStatus)
                 }
                 Components.ActionButton {
                     objectName: "refreshDriverFirmware"
@@ -1393,11 +1322,12 @@ Item {
                 }
                 Label {
                     Layout.fillWidth: true
-                    visible: firmwareDetails.checked && text.length > 0
+                    visible: firmwareTechnicalDetails.checked && text.length > 0
                     color: page.softTextColor
                     wrapMode: Text.Wrap
                     textFormat: Text.PlainText
-                    text: firmwareCard.snapshot.errorMessage ?? ""
+                    text: [firmwareCard.snapshot.providerStatus, firmwareCard.snapshot.errorMessage]
+                        .filter(value => !!value).join(" · ")
                 }
                 Label {
                     Layout.fillWidth: true
@@ -1409,7 +1339,7 @@ Item {
                 Components.DisclosureButton {
                     id: firmwareDetails
                     Layout.fillWidth: true
-                    visible: (firmwareCard.snapshot.devices?.length ?? 0) > 0 || !!firmwareCard.snapshot.errorMessage
+                    visible: (firmwareCard.snapshot.devices?.length ?? 0) > 0
                     theme: page.theme
                     caption: qsTr("Firmware details")
                 }
@@ -1427,11 +1357,33 @@ Item {
                             .arg(modelData.availableVersion || qsTr("Unverified"))
                             .arg(modelData.updateSource || qsTr("Unverified"))
                             + "\n" + qsTr("Eligibility: %1 · AC power: %2 · Battery: %3 · Restart: %4")
-                                .arg(modelData.updateEligibility)
-                                .arg(modelData.acPowerState)
-                                .arg(modelData.batteryRequirementState)
+                                .arg(Status.firmwareEligibility(modelData.updateEligibility))
+                                .arg(Status.firmwarePower(modelData.acPowerState))
+                                .arg(Status.firmwarePower(modelData.batteryRequirementState))
                                 .arg(modelData.shutdownRequired ? qsTr("Shutdown required")
                                     : modelData.rebootRequired ? qsTr("Restart required") : qsTr("Unverified"))
+                            + "\n" + Status.firmwareUpdateState(modelData.updateState)
+                    }
+                }
+                Components.DisclosureButton {
+                    id: firmwareTechnicalDetails
+                    Layout.fillWidth: true
+                    visible: !!firmwareCard.snapshot.capturedAtUtcMs
+                    theme: page.theme
+                    caption: qsTr("Firmware technical details")
+                }
+                Repeater {
+                    model: firmwareTechnicalDetails.checked ? (firmwareCard.snapshot.devices ?? []) : []
+                    delegate: Label {
+                        required property var modelData
+                        Layout.fillWidth: true
+                        color: page.softTextColor
+                        wrapMode: Text.Wrap
+                        textFormat: Text.PlainText
+                        text: [modelData.name || modelData.deviceId, modelData.updateEligibility,
+                               modelData.acPowerState, modelData.batteryRequirementState,
+                               modelData.updateState, (modelData.problems ?? []).join(", "),
+                               modelData.updateError].filter(value => !!value).join(" · ")
                     }
                 }
             }
@@ -2097,23 +2049,19 @@ Item {
         }
     }
 
-    Popup {
+    Components.ThemedDialog {
+        theme: page.theme
+        uiScale: page.uiScale
+        anchors.centerIn: parent
         id: restartPopup
+        objectName: "restartPopup"
         modal: true
-        focus: true
-        width: Math.min(page.width - 40, Math.round(520 * page.uiScale))
-        height: Math.min(page.height - 40, restartContent.implicitHeight + topPadding + bottomPadding)
-        x: Math.round((page.width - width) / 2)
-        y: Math.round((page.height - height) / 2)
+        header: null
+        footer: null
+        width: Math.min(Math.max(0, page.width - 40), Math.round(520 * page.uiScale))
+        height: Math.min(Math.max(0, page.height - 40), restartContent.implicitHeight + topPadding + bottomPadding)
         padding: Style.RoTokens.spaceMd
         closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
-
-        background: Rectangle {
-            radius: Style.RoTokens.radiusMd
-            color: page.bgColor
-            border.width: 1
-            border.color: page.borderColor
-        }
 
         contentItem: ScrollView {
             id: restartScroll
@@ -2204,23 +2152,19 @@ Item {
         }
     }
 
-    Popup {
+    Components.ThemedDialog {
+        theme: page.theme
+        uiScale: page.uiScale
+        anchors.centerIn: parent
         id: currentDriverPopup
+        objectName: "currentDriverPopup"
         modal: true
-        focus: true
-        width: Math.min(page.width - 40, Math.round(520 * page.uiScale))
-        height: Math.min(page.height - 40, currentDriverContent.implicitHeight + topPadding + bottomPadding)
-        x: Math.round((page.width - width) / 2)
-        y: Math.round((page.height - height) / 2)
+        header: null
+        footer: null
+        width: Math.min(Math.max(0, page.width - 40), Math.round(520 * page.uiScale))
+        height: Math.min(Math.max(0, page.height - 40), currentDriverContent.implicitHeight + topPadding + bottomPadding)
         padding: Style.RoTokens.spaceMd
         closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
-
-        background: Rectangle {
-            radius: Style.RoTokens.radiusMd
-            color: page.bgColor
-            border.width: 1
-            border.color: page.borderColor
-        }
 
         contentItem: ScrollView {
             id: currentDriverScroll
@@ -2270,24 +2214,20 @@ Item {
         }
     }
 
-    Popup {
+    Components.ThemedDialog {
+        theme: page.theme
+        uiScale: page.uiScale
+        anchors.centerIn: parent
         id: sourceSwitchBlockedPopup
+        objectName: "sourceSwitchBlockedPopup"
         property string requestedTarget: "closed"
         modal: true
-        focus: true
-        width: Math.min(page.width - 40, Math.round(540 * page.uiScale))
-        height: Math.min(page.height - 40, sourceSwitchContent.implicitHeight + topPadding + bottomPadding)
-        x: Math.round((page.width - width) / 2)
-        y: Math.round((page.height - height) / 2)
+        header: null
+        footer: null
+        width: Math.min(Math.max(0, page.width - 40), Math.round(540 * page.uiScale))
+        height: Math.min(Math.max(0, page.height - 40), sourceSwitchContent.implicitHeight + topPadding + bottomPadding)
         padding: Style.RoTokens.spaceMd
         closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
-
-        background: Rectangle {
-            radius: Style.RoTokens.radiusMd
-            color: page.bgColor
-            border.width: 1
-            border.color: page.borderColor
-        }
 
         contentItem: ScrollView {
             id: sourceSwitchScroll
@@ -2342,23 +2282,19 @@ Item {
         }
     }
 
-    Popup {
+    Components.ThemedDialog {
+        theme: page.theme
+        uiScale: page.uiScale
+        anchors.centerIn: parent
         id: licensePopup
+        objectName: "licensePopup"
         modal: true
-        focus: true
-        width: Math.min(page.width - 40, Math.round(640 * page.uiScale))
-        height: Math.min(page.height - 80, Math.round(500 * page.uiScale))
-        x: Math.round((page.width - width) / 2)
-        y: Math.round((page.height - height) / 2)
+        header: null
+        footer: null
+        width: Math.min(Math.max(0, page.width - 40), Math.round(640 * page.uiScale))
+        height: Math.min(Math.max(0, page.height - 80), Math.round(500 * page.uiScale))
         padding: Style.RoTokens.spaceMd
         closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
-
-        background: Rectangle {
-            radius: Style.RoTokens.radiusMd
-            color: page.bgColor
-            border.width: 1
-            border.color: page.borderColor
-        }
 
         contentItem: ColumnLayout {
             spacing: Style.RoTokens.spaceMd
@@ -2471,8 +2407,12 @@ Item {
         }
     }
 
-    Popup {
+    Components.ThemedDialog {
+        theme: page.theme
+        uiScale: page.uiScale
+        anchors.centerIn: parent
         id: driverActionModalPopup
+        objectName: "driverActionModalPopup"
         property string actionKey: ""
         property string actionTitle: ""
         property string actionSubtitle: ""
@@ -2487,22 +2427,14 @@ Item {
                                                             && (actionKey === "closed" || actionKey === "open" || actionKey === "update")
 
         modal: true
-        focus: true
-        width: Math.min(page.width - 40, Math.round(580 * page.uiScale))
-        height: Math.min(page.height - 40, driverActionContent.implicitHeight + topPadding + bottomPadding)
-        x: Math.round((page.width - width) / 2)
-        y: Math.round((page.height - height) / 2)
+        header: null
+        footer: null
+        width: Math.min(Math.max(0, page.width - 40), Math.round(580 * page.uiScale))
+        height: Math.min(Math.max(0, page.height - 40), driverActionContent.implicitHeight + topPadding + bottomPadding)
         padding: Math.round(Style.RoTokens.spaceLg * page.uiScale)
         closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
 
         onOpened: secureBootAcknowledged = false
-
-        background: Rectangle {
-            radius: Math.round(Style.RoTokens.radiusMd * page.uiScale)
-            color: page.bgColor
-            border.width: 1
-            border.color: page.borderColor
-        }
 
         contentItem: ScrollView {
             id: driverActionScroll
@@ -2659,14 +2591,17 @@ Item {
         }
     }
 
-    Popup {
+    Components.ThemedDialog {
+        theme: page.theme
+        uiScale: page.uiScale
+        anchors.centerIn: parent
         id: mokGuidePopup
+        objectName: "mokGuidePopup"
         modal: true
-        focus: true
-        width: Math.min(page.width - 40, Math.round(560 * page.uiScale))
-        height: Math.min(page.height - 40, mokGuideContent.implicitHeight + topPadding + bottomPadding)
-        x: Math.round((page.width - width) / 2)
-        y: Math.round((page.height - height) / 2)
+        header: null
+        footer: null
+        width: Math.min(Math.max(0, page.width - 40), Math.round(560 * page.uiScale))
+        height: Math.min(Math.max(0, page.height - 40), mokGuideContent.implicitHeight + topPadding + bottomPadding)
         padding: Math.round(Style.RoTokens.spaceXl * page.uiScale)
         closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
 
@@ -2681,13 +2616,6 @@ Item {
                 NumberAnimation { property: "opacity"; from: 1.0; to: 0.0; duration: Style.Motion.fastMs; easing.type: Easing.InCubic }
                 NumberAnimation { property: "scale"; from: 1.0; to: 0.96; duration: Style.Motion.fastMs }
             }
-        }
-
-        background: Rectangle {
-            radius: Math.round(Style.RoTokens.radiusLg * page.uiScale)
-            color: page.bgColor
-            border.width: 1
-            border.color: page.borderColor
         }
 
         contentItem: ScrollView {
@@ -2742,25 +2670,17 @@ Item {
                     }
                 }
 
-                Button {
+                Components.ActionButton {
+                    theme: page.theme
+                    uiScale: page.uiScale
+                    compact: true
+                    tone: "tertiary"
                     id: closeMokBtn
                     Accessible.name: qsTr("Close")
                     ToolTip.visible: hovered
                     ToolTip.text: Accessible.name
-                    implicitWidth: Math.round(30 * page.uiScale)
-                    implicitHeight: Math.round(30 * page.uiScale)
-                    background: Rectangle {
-                        radius: Style.RoTokens.radiusMd
-                        color: closeMokBtn.hovered ? (page.darkMode ? theme.hover : theme.cardStrong) : "transparent"
-                    }
-                    contentItem: Text {
-                        text: "✕"
-                        color: page.softTextColor
-                        font.pixelSize: Math.round(13 * page.uiScale)
-                        horizontalAlignment: Text.AlignHCenter
-                        verticalAlignment: Text.AlignVCenter
-                    }
                     onClicked: mokGuidePopup.close()
+                    text: "✕"
                 }
             }
 

@@ -1248,6 +1248,10 @@ Third-party akmod modules require MOK signing.</translation>
         <source>Module signature: %1 · Next kernel preflight: %2 · Physical verification: %3</source>
         <translation>Module signature: %1 · Next kernel preflight: %2 · Physical verification: %3</translation>
     </message>
+    <message>
+        <source>Firmware technical details</source>
+        <translation>Firmware technical details</translation>
+    </message>
 </context>
 <context>
     <name>FanController</name>
@@ -1983,6 +1987,34 @@ Third-party akmod modules require MOK signing.</translation>
         <source>Done</source>
         <translation>Done</translation>
     </message>
+    <message>
+        <source>Stop Airflow Test (%1s)</source>
+        <translation>Stop Airflow Test (%1s)</translation>
+    </message>
+    <message>
+        <source>The cooling hardware scan could not be completed.</source>
+        <translation>The cooling hardware scan could not be completed.</translation>
+    </message>
+    <message>
+        <source>Cooling Scan Results</source>
+        <translation>Cooling Scan Results</translation>
+    </message>
+    <message>
+        <source>Current fan telemetry could not be verified.</source>
+        <translation>Current fan telemetry could not be verified.</translation>
+    </message>
+    <message>
+        <source>%1 cooling channel(s) were detected.</source>
+        <translation>%1 cooling channel(s) were detected.</translation>
+    </message>
+    <message>
+        <source>Airflow testing could not start on every fan.</source>
+        <translation>Airflow testing could not start on every fan.</translation>
+    </message>
+    <message>
+        <source>Back</source>
+        <translation>Back</translation>
+    </message>
 </context>
 <context>
     <name>FanSettingsPopup</name>
@@ -2274,6 +2306,46 @@ Third-party akmod modules require MOK signing.</translation>
     <message>
         <source>Acoustic priority requests lower fan duty. The achievable speed depends on hardware and thermal limits.</source>
         <translation>Acoustic priority requests lower fan duty. The achievable speed depends on hardware and thermal limits.</translation>
+    </message>
+    <message>
+        <source>Some fan settings could not be applied or verified.</source>
+        <translation>Some fan settings could not be applied or verified.</translation>
+    </message>
+    <message>
+        <source>Thermal protection is active.</source>
+        <translation>Thermal protection is active.</translation>
+    </message>
+    <message>
+        <source>Fan control is unavailable until the controller provides a current sample.</source>
+        <translation>Fan control is unavailable until the controller provides a current sample.</translation>
+    </message>
+    <message>
+        <source>Manual fan speed (%)</source>
+        <translation>Manual fan speed (%)</translation>
+    </message>
+    <message>
+        <source>Fan speed by temperature</source>
+        <translation>Fan speed by temperature</translation>
+    </message>
+    <message>
+        <source>Fan speed for point %1 (%)</source>
+        <translation>Fan speed for point %1 (%)</translation>
+    </message>
+    <message>
+        <source>Thermal limit (°C)</source>
+        <translation>Thermal limit (°C)</translation>
+    </message>
+    <message>
+        <source>Fan name</source>
+        <translation>Fan name</translation>
+    </message>
+    <message>
+        <source>Save fan name</source>
+        <translation>Save fan name</translation>
+    </message>
+    <message>
+        <source>The fan controller accepted the requested settings.</source>
+        <translation>The fan controller accepted the requested settings.</translation>
     </message>
 </context>
 <context>
@@ -5256,6 +5328,10 @@ Choose Accept to continue with the closed-source installation, or Reject to canc
     <message>
         <source>A return to the previous profile could not be verified.</source>
         <translation>A return to the previous profile could not be verified.</translation>
+    </message>
+    <message>
+        <source>System information refresh requested.</source>
+        <translation>System information refresh requested.</translation>
     </message>
 </context>
 <context>
@@ -8441,6 +8517,90 @@ No packages will be installed automatically.</translation>
     <message>
         <source>No services reported</source>
         <translation>No services reported</translation>
+    </message>
+    <message>
+        <source>The firmware update service is not installed.</source>
+        <translation>The firmware update service is not installed.</translation>
+    </message>
+    <message>
+        <source>The firmware update service is unavailable.</source>
+        <translation>The firmware update service is unavailable.</translation>
+    </message>
+    <message>
+        <source>Permission to read firmware information was denied.</source>
+        <translation>Permission to read firmware information was denied.</translation>
+    </message>
+    <message>
+        <source>Could not read the firmware inventory.</source>
+        <translation>Could not read the firmware inventory.</translation>
+    </message>
+    <message>
+        <source>The firmware update service status could not be verified.</source>
+        <translation>The firmware update service status could not be verified.</translation>
+    </message>
+    <message>
+        <source>The update candidate meets the reported requirements.</source>
+        <translation>The update candidate meets the reported requirements.</translation>
+    </message>
+    <message>
+        <source>Connect AC power before updating.</source>
+        <translation>Connect AC power before updating.</translation>
+    </message>
+    <message>
+        <source>Charge the battery before updating.</source>
+        <translation>Charge the battery before updating.</translation>
+    </message>
+    <message>
+        <source>The device firmware is locked.</source>
+        <translation>The device firmware is locked.</translation>
+    </message>
+    <message>
+        <source>The device reported a condition that prevents updating.</source>
+        <translation>The device reported a condition that prevents updating.</translation>
+    </message>
+    <message>
+        <source>Firmware updates are not supported for this device through this service.</source>
+        <translation>Firmware updates are not supported for this device through this service.</translation>
+    </message>
+    <message>
+        <source>No update candidate was found.</source>
+        <translation>No update candidate was found.</translation>
+    </message>
+    <message>
+        <source>Update eligibility could not be verified.</source>
+        <translation>Update eligibility could not be verified.</translation>
+    </message>
+    <message>
+        <source>Not required</source>
+        <translation>Not required</translation>
+    </message>
+    <message>
+        <source>Requirement not met</source>
+        <translation>Requirement not met</translation>
+    </message>
+    <message>
+        <source>A firmware update is pending.</source>
+        <translation>A firmware update is pending.</translation>
+    </message>
+    <message>
+        <source>The device reports a successful firmware update.</source>
+        <translation>The device reports a successful firmware update.</translation>
+    </message>
+    <message>
+        <source>The device reports a failed firmware update.</source>
+        <translation>The device reports a failed firmware update.</translation>
+    </message>
+    <message>
+        <source>The device reports a temporary firmware update failure.</source>
+        <translation>The device reports a temporary firmware update failure.</translation>
+    </message>
+    <message>
+        <source>Restart to complete the firmware update.</source>
+        <translation>Restart to complete the firmware update.</translation>
+    </message>
+    <message>
+        <source>The firmware update status could not be verified.</source>
+        <translation>The firmware update status could not be verified.</translation>
     </message>
 </context>
 <context>

@@ -8,6 +8,7 @@ Button {
     property string tone: "neutral"
     property bool compact: false
     property bool selected: false
+    Accessible.name: text
     Accessible.selected: selected || checked
     property real uiScale: 1
 
@@ -29,9 +30,9 @@ Button {
                                        contentItem.implicitHeight + topPadding + bottomPadding) : Math.max(Math.round((theme.metrics.controlHeight + Style.RoTokens.spaceSm) * uiScale),
                                                           contentItem.implicitHeight + topPadding + bottomPadding)
     implicitWidth: Math.max(compact ? 0 : 160, contentItem.implicitWidth + leftPadding + rightPadding)
-    leftPadding: Style.RoTokens.spaceLg
-    rightPadding: Style.RoTokens.spaceLg
-    topPadding: compact ? Style.RoTokens.spaceXs : Style.RoTokens.spaceMd
+    leftPadding: Math.round((compact ? Style.RoTokens.spaceMd : Style.RoTokens.spaceLg) * uiScale)
+    rightPadding: leftPadding
+    topPadding: Math.round((compact ? Style.RoTokens.spaceXs : Style.RoTokens.spaceMd) * uiScale)
     bottomPadding: topPadding
 
     contentItem: Text {

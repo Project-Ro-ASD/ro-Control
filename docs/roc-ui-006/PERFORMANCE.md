@@ -89,3 +89,29 @@ Reduced Motion'da ilk rota ve resize swap medyanları hareket açık koşuluna y
 Sidebar genişliği ve dialog opaklığı dokuz örnekle kaydedildi. Bunlar yaklaşık 42 ms aralıklı offscreen örneklemeler. [Sidebar](r2-screens/motion-sidebar.webp), [dialog açılışı](r2-screens/motion-dialog-open.webp) ve [dialog kapanışı](r2-screens/motion-dialog-close.webp)
 
 Ham çıktı `build/roc-ui-006-r2/perf-final`, `performance-summary.log` ve `motion-fixture.log` altında. [R2 kabul raporu](../ROC-UI-006-R2-RESULTS.md)
+
+## ROC-UI-006-R3
+
+Referans, ROC-STAB-001’i içeren doğrulanmış `origin/main` ağacından (`2765d7e`) yerel Release olarak yeniden derlendi. Tarihsel STAB ikilisi bu çalışma ağacında mevcut değildi. Referans SHA-256 `aec1ac6e6aac1f772df42e61d6102d4d8597781e6109c5270a3f9700c65b7fd4`, R3 SHA-256 `5121b5aadebc44b1096be5a362f22248fe7d0fa43b4c0c0d27adca0191410875`. Qt 6.12.1, yazılım çizimi, CPU 2–3, ayrı XDG dizinleri. Başlangıç üçer örnek, boşta yedi saniye örnek penceresi. Referans ve son aday farklı zaman dilimlerinde ölçüldü. Zamanlayıcı ve ana makine yükü için eşlenmiş tekrar yok, dolayısıyla farkın kaynağı ayrıştırılamadı.
+
+| Ölçüm | Referans | R3 | Karar |
+| --- | ---: | ---: | --- |
+| İlk kare ve ilk kullanılabilir kare, medyan | 375 / 375 ms | 428 / 428 ms | PASS (ölçüm) |
+| Boşta CPU / RSS, medyan | %1,29 / 120,41 MiB | %2,00 / 120,98 MiB | PASS (ölçüm) |
+| 60 rota geçişi, komut / ilk swap medyan | 1,36 / 9,32 ms | 5,34 / 16,66 ms | PASS (ölçüm) |
+| 60 Reduced Motion rota geçişi, komut / ilk swap | 1,29 / 8,76 ms | 6,82 / 18,97 ms | PASS (ölçüm) |
+| 60 pencere boyutlandırması, ilk swap | 4,74 ms | 14,10 ms | PASS (ölçüm) |
+| 60 Reduced Motion boyutlandırması, ilk swap | 4,91 ms | 15,95 ms | PASS (ölçüm) |
+| Canlı CPU telemetrisi, yaklaşık 20 s | 19 geçerli örnek, %0,61 CPU | 20 geçerli örnek, %1,95 CPU | PASS (örnek akışı ve ölçüm) |
+| Belirli dialog/popup kare süreleri ve GUI thread atfı | OEM örnek kareleri ve QML durum zamanları | OEM açılma/kapanma klipleri | NOT TESTED (eşlenmiş izleme) |
+| Fiziksel 60 FPS | Yazılımsal swap örnekleri | Yazılımsal swap örnekleri | BLOCKED |
+
+Rota komutu ölçümü `requestedPageId` ayarının senkron bölümüdür. İlk kullanılabilir rota görünümü, yüklenmiş ve pozitif boyutlu aktif öğeyi doğrular. Telemetri örneklemesi ve fiziksel akıcılığın ayrı ölçütleri vardır.
+
+| Rota | Referans ilk komut / ilk swap | R3 ilk komut / ilk swap | Sıcak ilk swap medyanı, referans → R3 |
+| --- | ---: | ---: | ---: |
+| Hardware | 132,78 / 138,43 ms | 157,80 / 163,56 ms | 14,46 → 24,48 ms |
+| Drivers | 249,37 / ölçüm penceresini aştı | 258,25 / ölçüm penceresini aştı | 9,18 → 13,22 ms |
+| Live Telemetry | 26,66 / 32,58 ms | 22,79 / 28,23 ms | 9,63 → 16,83 ms |
+
+Hardware ilk swap süresinin büyük bölümü rota ayarının senkron kısmına denk geliyor. Drivers ilk komut her iki ikilide 240 ms swap örnek penceresini aşıyor. ROC-PERF-001 girdisi olarak `src/backend/system/controlclient.cpp` içindeki `m_bus.call(..., QDBus::Block, timeoutMs)` ve ilk rota yükleme zincirindeki senkron QML/sağlayıcı çalışması izlenebilir. Bu ölçüm çağrı başına GUI thread blok süresini ayırmadı. Farkın R3 kaynaklarına nedensel atfı **NOT TESTED**. Ham ölçümler `build/roc-ui-006-r3/perf/` altında.
