@@ -21,3 +21,7 @@ Geçici CMake kurulumu dosya yerleşimi, kontrollü Control1 sahibi ve GUI kopu�
 ## ROC-UI-006-R2
 
 R2, her systemd kapsamı için doğrulanmış envanter geçmişi ekler. Bus bağlantısı, sahiplik ve erişilebilir liste ayrı kanıtlardır. Control1 okuma imzaları bağlantı sırasında doğrulanır. [R2 sonuç raporu](../ROC-UI-006-R2-RESULTS.md)
+
+## ROC-UI-006-R3
+
+Services fixture’ı System ve User kapsamı için başlangıç, destek/erişim kanıtı, kopuş, yeniden bağlanma, boş liste, hata ve klavye durumlarını kapsar. Control1 sahip devri ayrı iki süreç testinde çalışır. Firmware ve OEM desteği, journal yetkisi ve isteğe bağlı Sentinel/RO Store sözleşmeleri ayrı veri kaynaklarına bağlı. Tüm sağlayıcılarda her state’in görsel çapraz kapsamı **NOT TESTED**. Gerçek üretim aktivasyonu **BLOCKED**.

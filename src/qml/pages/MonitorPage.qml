@@ -846,49 +846,16 @@ Item {
                             font.pixelSize: Math.round(18 * page.uiScale)
                             font.weight: Font.DemiBold
                         }
-                        Button {
+                        Components.ActionButton {
                             id: processExpansionButton
+                            theme: page.theme
+                            uiScale: page.uiScale
+                            compact: true
+                            tone: "primary"
                             visible: page.gpuMonitor && page.gpuMonitor.gpuProcessCount > 4
-                            implicitWidth: processExpansionContent.implicitWidth + Math.round(28 * page.uiScale)
-                            implicitHeight: Math.round(36 * page.uiScale)
-                            hoverEnabled: true
-                            scale: down ? 0.98 : 1.0
-                            Behavior on scale { NumberAnimation { duration: Style.Motion.fastMs; easing.type: Easing.OutQuad } }
-                            background: Rectangle {
-                                radius: Math.round(Style.RoTokens.radiusSm * page.uiScale)
-                                color: processExpansionButton.down
-                                       ? Qt.darker(page.accentColor, 1.16)
-                                       : (processExpansionButton.hovered ? theme.accentA : page.accentColor)
-                                border.width: 1
-                                border.color: processExpansionButton.hovered ? theme.accentA : page.accentColor
-
-                            }
-                            contentItem: RowLayout {
-                                id: processExpansionContent
-                                spacing: Math.round(Style.RoTokens.spaceSm * page.uiScale)
-                                Text {
-                                    text: page.showAllGpuProcesses ? qsTr("Show less") : qsTr("All processes")
-                                    color: theme.card
-                                    font.pixelSize: Math.round(12 * page.uiScale)
-                                    font.weight: Font.DemiBold
-                                }
-                                Rectangle {
-                                    implicitWidth: 1
-                                    implicitHeight: Math.round(16 * page.uiScale)
-                                    color: Qt.rgba(theme.text.r, theme.text.g, theme.text.b, 0.3333)
-                                }
-                                Text {
-                                    text: page.showAllGpuProcesses ? "−" : (page.gpuMonitor ? page.gpuMonitor.gpuProcessCount : 0)
-                                    color: theme.card
-                                    font.pixelSize: Math.round(11 * page.uiScale)
-                                    font.weight: Font.Bold
-                                }
-                                Text {
-                                    text: page.showAllGpuProcesses ? "⌃" : "⌄"
-                                    color: Qt.rgba(theme.text.r, theme.text.g, theme.text.b, 0.8667)
-                                    font.pixelSize: Math.round(13 * page.uiScale)
-                                }
-                            }
+                            selected: page.showAllGpuProcesses
+                            text: page.showAllGpuProcesses ? qsTr("Show less")
+                                : qsTr("All processes") + " (" + (page.gpuMonitor?.gpuProcessCount ?? 0) + ")"
                             onClicked: page.showAllGpuProcesses = !page.showAllGpuProcesses
                         }
                     }
@@ -1120,32 +1087,15 @@ Item {
                                                 }
                                             }
 
-                                            Button {
+                                            Components.ActionButton {
+                                                theme: page.theme
+                                                uiScale: page.uiScale
+                                                compact: true
+                                                tone: "danger"
                                                 id: endProcessBtn
                                                 text: qsTr("End Task")
                                                 enabled: modelData.startTimeTicks > 0
-                                                implicitWidth: Math.round(82 * page.uiScale)
-                                                implicitHeight: Math.round(28 * page.uiScale)
 
-                                                background: Rectangle {
-                                                    radius: Style.RoTokens.radiusSm
-                                                    color: endProcessBtn.down ? (theme.dangerBg)
-                                                                              : (endProcessBtn.hovered ? (theme.dangerBg)
-                                                                                                       : (page.darkMode ? theme.card : theme.text))
-                                                    border.width: 1
-                                                    border.color: endProcessBtn.hovered ? (theme.danger)
-                                                                                        : page.borderColor
-                                                }
-
-                                                contentItem: Text {
-                                                    text: endProcessBtn.text
-                                                    color: endProcessBtn.hovered ? (theme.danger)
-                                                                                 : page.textColor
-                                                    font.pixelSize: Math.round(11 * page.uiScale)
-                                                    font.weight: Font.DemiBold
-                                                    horizontalAlignment: Text.AlignHCenter
-                                                    verticalAlignment: Text.AlignVCenter
-                                                }
 
                                                 onClicked: {
                                                     const gpuId = page.controlGpuMetrics.hardwareId || "";
@@ -1171,21 +1121,19 @@ Item {
         }
     }
 
-    Popup {
+    Components.ThemedDialog {
+        theme: page.theme
+        uiScale: page.uiScale
         id: terminateProcessPopup
+        objectName: "terminateGpuProcessDialog"
+        onOpened: cancelGpuProcessAction.forceActiveFocus(Qt.TabFocusReason)
         modal: true
-        focus: true
+        header: null
+        footer: null
         anchors.centerIn: parent
-        width: Math.min(parent ? parent.width - 40 : 420, Math.round(420 * page.uiScale))
+        width: Math.min(parent ? Math.max(0, parent.width - 40) : 420, Math.round(420 * page.uiScale))
         padding: Math.round(Style.RoTokens.spaceLg * page.uiScale)
         closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
-
-        background: Rectangle {
-            radius: Style.RoTokens.radiusMd
-            color: page.cardColor
-            border.width: 1
-            border.color: page.borderColor
-        }
 
         contentItem: ColumnLayout {
             spacing: Style.RoTokens.spaceMd
@@ -1215,13 +1163,22 @@ Item {
             RowLayout {
                 Layout.fillWidth: true
                 Item { Layout.fillWidth: true }
-                Button {
+                Components.ActionButton {
+                    id: cancelGpuProcessAction
+                    theme: page.theme
+                    uiScale: page.uiScale
+                    compact: true
                     text: qsTr("Cancel")
                     onClicked: terminateProcessPopup.close()
                 }
-                Button {
+                Components.ActionButton {
+                    theme: page.theme
+                    uiScale: page.uiScale
+                    compact: true
+                    tone: "danger"
                     text: qsTr("End process")
-                    enabled: page.pendingTerminationPid > 0
+                    enabled: !!page.gpuMonitor && page.pendingTerminationPid > 0
+                             && page.pendingTerminationStart > 0 && page.pendingTerminationGpu.length > 0
                     onClicked: {
                         page.terminationError = "";
                         if (page.gpuMonitor)

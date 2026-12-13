@@ -18,3 +18,7 @@ Tasarım, mevcut Ro-Theme token'larını ve Qt Quick Controls stillerini temel a
 ## ROC-UI-006-R2
 
 R2, ortak çalışma alanı ve Overview içerik genişliği sınırlarını ControlMetrics üzerinden uygular. Services ve OEM eylemleri ortak ActionButton kullanır. ThemedDialog mevcut tema rollerine bağlıdır. [R2 sonuç raporu](../ROC-UI-006-R2-RESULTS.md)
+
+## ROC-UI-006-R3
+
+Metin eylemleri ActionButton’ın mevcut semantic tone, hover, pressed ve focus davranışını paylaşıyor. İç boşluk kompakt ve varsayılan varyantlarda UI ölçeğiyle büyüyor. Seçili log filtreleri aynı paletle backend filtresini gösteriyor. Dinamik bekleme ve yetki, ilgili işlem durumuna bağlı. Zengin Hardware kartları içerik düzenini koruyor ve klavye odağını belirginleştiriyor. ThemedComboBox ok ve metin boşluğunu Qt `mirrored` durumuyla birlikte taşıyor. Palet ve focus fixture **PASS**, kontrol durumlarının tüm kombinasyonları **NOT TESTED**.

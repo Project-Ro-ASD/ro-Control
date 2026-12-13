@@ -71,6 +71,52 @@ TestCase {
         }
     }
 
+    QtObject {
+        id: reportFixture
+        property string diagnosticReportFormat: "markdown"
+        property string diagnosticReportDestination: "preview"
+        property var updates: ({})
+        property var upgradePreview: ({})
+        function refresh() {}
+        function rescanHardware() {}
+        function setDiagnosticReportFormat(format) { diagnosticReportFormat = format; }
+        function setDiagnosticReportDestination(destination) { diagnosticReportDestination = destination; }
+        function generateSystemReport(gpu, driver, vram, ram, pci, security, format) {
+            return "fixture:" + format;
+        }
+    }
+
+    function test_diagnosticReportExportKeyboardSelection() {
+        reportFixture.diagnosticReportFormat = "markdown";
+        reportFixture.diagnosticReportDestination = "preview";
+        const page = createTemporaryObject(system, testCase.parent, {
+            section: "hardware", systemInfo: reportFixture
+        });
+        verify(page);
+        page.openDiagnosticReport();
+        const dialog = findChild(page, "diagnosticReportDialog");
+        tryCompare(dialog, "opened", true);
+        const views = findChild(dialog.contentItem, "diagnosticReportViews");
+        verify(views);
+        const exportTab = Array.from(views.children).find(item => item.objectName === "view-export");
+        verify(exportTab);
+        exportTab.forceActiveFocus(Qt.TabFocusReason);
+        keyClick(Qt.Key_Space);
+        compare(page.reportViewMode, 1);
+        const format = findChild(dialog.contentItem, "diagnosticReportFormat");
+        const destination = findChild(dialog.contentItem, "diagnosticReportDestination");
+        compare(format.currentValue, "markdown");
+        format.forceActiveFocus(Qt.TabFocusReason);
+        keyClick(Qt.Key_Down);
+        compare(reportFixture.diagnosticReportFormat, "plain");
+        compare(page.generatedReport, "fixture:plain");
+        destination.forceActiveFocus(Qt.TabFocusReason);
+        keyClick(Qt.Key_Down);
+        compare(reportFixture.diagnosticReportDestination, "clipboard");
+        keyClick(Qt.Key_Escape);
+        tryCompare(dialog, "visible", false);
+    }
+
     function test_powerKeepsBatteryValiditySeparate() {
         const page = createTemporaryObject(system, testCase.parent, {section: "power"});
         const batteryPanel = findChild(page, "batteryMonitoring");

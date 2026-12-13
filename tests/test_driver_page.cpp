@@ -3,6 +3,8 @@
 #include <QGuiApplication>
 #include <QQmlComponent>
 #include <QQmlEngine>
+#include <QQuickItem>
+#include <QQuickWindow>
 #include <QScopedPointer>
 #include <QStringList>
 #include <QTemporaryDir>
@@ -364,6 +366,7 @@ private slots:
   void testUpdateActionInvokesUpdater();
   void testWaylandRequirementIsExposedToPage();
   void testTransactionRecoveryAndRebootExposedToPage();
+  void testDialogsCloseWithEscapeAndOnPageHide();
 
 private:
   QObject *createPage(DetectorMock *detector, InstallerMock *installer,
@@ -663,6 +666,45 @@ void TestDriverPage::testTransactionRecoveryAndRebootExposedToPage() {
       page->findChild<QObject *>(QStringLiteral("driverTransactionCard"));
   QVERIFY(card != nullptr);
   QVERIFY(card->property("visible").toBool());
+}
+
+void TestDriverPage::testDialogsCloseWithEscapeAndOnPageHide() {
+  QQmlEngine engine;
+  DetectorMock detector;
+  InstallerMock installer;
+  UpdaterMock updater;
+  QQuickWindow window;
+  window.resize(640, 460);
+  QScopedPointer<QObject> page(
+      createPage(&detector, &installer, &updater, &engine));
+  auto *pageItem = qobject_cast<QQuickItem *>(page.get());
+  QVERIFY(pageItem);
+  pageItem->setSize(QSizeF(window.size()));
+  pageItem->setParentItem(window.contentItem());
+  window.show();
+
+  const QStringList dialogNames{QStringLiteral("restartPopup"),
+                                QStringLiteral("currentDriverPopup"),
+                                QStringLiteral("sourceSwitchBlockedPopup"),
+                                QStringLiteral("licensePopup"),
+                                QStringLiteral("driverActionModalPopup"),
+                                QStringLiteral("mokGuidePopup")};
+  for (const QString &name : dialogNames) {
+    auto *dialog = page->findChild<QObject *>(name);
+    QVERIFY2(dialog, qPrintable(name));
+    QVERIFY(QMetaObject::invokeMethod(dialog, "open"));
+    QTRY_VERIFY(dialog->property("opened").toBool());
+    QTRY_VERIFY(dialog->property("activeFocus").toBool());
+    QVERIFY(dialog->property("width").toReal() <= window.width());
+    QVERIFY(dialog->property("height").toReal() <= window.height());
+    QTest::keyClick(&window, Qt::Key_Escape);
+    QTRY_VERIFY(!dialog->property("visible").toBool());
+    QVERIFY(QMetaObject::invokeMethod(dialog, "open"));
+    QTRY_VERIFY(dialog->property("opened").toBool());
+    pageItem->setVisible(false);
+    QTRY_VERIFY(!dialog->property("visible").toBool());
+    pageItem->setVisible(true);
+  }
 }
 
 int main(int argc, char **argv) {

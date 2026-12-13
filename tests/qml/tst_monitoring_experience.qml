@@ -43,6 +43,13 @@ TestCase {
             };
         }
         function setSelectedGpuIndex() { fail("Control target change during monitoring"); }
+        function killGpuProcessVerified(pid, ticks, id) {
+            compare(pid, 123);
+            compare(ticks, 900);
+            compare(id, "one");
+            statusMessage = "Fixture: process identity could no longer be verified.";
+            return false;
+        }
     }
 
     QtObject {
@@ -364,6 +371,45 @@ TestCase {
         mouseClick(accept);
         compare(processes.actions, 1);
         tryCompare(popup, "visible", false);
+    }
+
+    function test_processConfirmationEscapeAndFocus() {
+        processRows.clear();
+        processRows.append({processData: {pid: 123, startTimeTicks: 900,
+                                          name: "fixture", state: "S", nice: 2}});
+        processes.actions = 0;
+        const page = createTemporaryObject(resources, testCase);
+        verify(page);
+        const list = findChild(page, "processList");
+        const dialog = findChild(page, "killConfirmDialog");
+        list.forceActiveFocus(Qt.TabFocusReason);
+        page.requestProcessConfirmation(123, 900, "fixture", null);
+        tryCompare(dialog, "opened", true);
+        verify(findChild(page, "cancelProcessAction").activeFocus);
+        keyClick(Qt.Key_Escape);
+        tryCompare(dialog, "visible", false);
+        tryCompare(list, "activeFocus", true);
+        compare(processes.actions, 0);
+    }
+
+    function test_gpuProcessConfirmationPreservesError() {
+        const page = createTemporaryObject(monitor, testCase, {currentView: "gpu"});
+        verify(page);
+        page.pendingTerminationPid = 123;
+        page.pendingTerminationStart = 900;
+        page.pendingTerminationGpu = "one";
+        page.pendingTerminationName = "Fixture renderer";
+        const dialog = findChild(page, "terminateGpuProcessDialog");
+        dialog.open();
+        tryCompare(dialog, "opened", true);
+        compare(page.Window.window.activeFocusItem.text, "Cancel");
+        keyClick(Qt.Key_Tab);
+        compare(page.Window.window.activeFocusItem.text, "End process");
+        keyClick(Qt.Key_Space);
+        compare(page.terminationError, gpu.statusMessage);
+        verify(dialog.opened);
+        keyClick(Qt.Key_Escape);
+        tryCompare(dialog, "visible", false);
     }
 
     function test_sparklineUsesTheme() {

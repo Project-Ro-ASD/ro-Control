@@ -155,7 +155,10 @@ Item {
             }
 
             RowLayout {
-                Button {
+                Components.ActionButton {
+                    theme: page.theme
+                    uiScale: page.uiScale
+                    compact: true
                     text: qsTr("Copy Report")
                     enabled: page.systemInfo !== null && supportDialog.report.length > 0
                     onClicked: {
@@ -164,7 +167,10 @@ Item {
                     }
                 }
 
-                Button {
+                Components.ActionButton {
+                    theme: page.theme
+                    uiScale: page.uiScale
+                    compact: true
                     text: qsTr("Save Report")
                     enabled: supportDialog.report.length > 0
                     onClicked: {
@@ -233,7 +239,10 @@ Item {
 
                 Item { Layout.fillWidth: true }
 
-                Button {
+                Components.ActionButton {
+                    theme: page.theme
+                    uiScale: page.uiScale
+                    compact: true
                     objectName: "openSupportReportButton"
                     text: qsTr("Support Report")
                     enabled: page.hasService
@@ -276,34 +285,20 @@ Item {
                     Repeater {
                         model: page.bootFilters
 
-                        delegate: Button {
+                        delegate: Components.ActionButton {
+                            theme: page.theme
+                            uiScale: page.uiScale
+                            compact: true
+                            tone: selected ? "primary" : "neutral"
                             id: bootChip
                             required property var modelData
-                            readonly property bool selected: page.logManager && page.logManager.bootFilter === modelData.code
+                            selected: page.logManager && page.logManager.bootFilter === modelData.code
                             text: modelData.label
-                            implicitHeight: Math.round(28 * page.uiScale)
-                            implicitWidth: Math.max(Math.round(68 * page.uiScale), bootChipText.implicitWidth + Math.round(16 * page.uiScale))
                             onClicked: {
                                 if (page.logManager)
                                     page.logManager.setBootFilter(modelData.code);
                             }
 
-                            contentItem: Text {
-                                id: bootChipText
-                                text: bootChip.text
-                                horizontalAlignment: Text.AlignHCenter
-                                verticalAlignment: Text.AlignVCenter
-                                color: bootChip.selected ? page.theme.onAccent : page.theme.textMuted
-                                font.pixelSize: Math.round(11 * page.uiScale)
-                                font.weight: bootChip.selected ? Font.DemiBold : Font.Medium
-                            }
-
-                            background: Rectangle {
-                                radius: Math.round(Style.RoTokens.radiusSm * page.uiScale)
-                                color: bootChip.selected ? page.theme.accentA : (bootChip.hovered ? page.theme.cardStrong : page.theme.card)
-                                border.width: 1
-                                border.color: bootChip.selected ? page.theme.accentA : page.theme.border
-                            }
                         }
                     }
                 }
@@ -322,34 +317,20 @@ Item {
                     Repeater {
                         model: page.timeRanges
 
-                        delegate: Button {
+                        delegate: Components.ActionButton {
+                            theme: page.theme
+                            uiScale: page.uiScale
+                            compact: true
+                            tone: selected ? "primary" : "neutral"
                             id: rangeChip
                             required property var modelData
-                            readonly property bool selected: page.logManager && page.logManager.timeRange === modelData.code
+                            selected: page.logManager && page.logManager.timeRange === modelData.code
                             text: modelData.label
-                            implicitHeight: Math.round(28 * page.uiScale)
-                            implicitWidth: Math.max(Math.round(52 * page.uiScale), rangeChipText.implicitWidth + Math.round(16 * page.uiScale))
                             onClicked: {
                                 if (page.logManager)
                                     page.logManager.setTimeRange(modelData.code);
                             }
 
-                            contentItem: Text {
-                                id: rangeChipText
-                                text: rangeChip.text
-                                horizontalAlignment: Text.AlignHCenter
-                                verticalAlignment: Text.AlignVCenter
-                                color: rangeChip.selected ? page.theme.onAccent : page.theme.textMuted
-                                font.pixelSize: Math.round(11 * page.uiScale)
-                                font.weight: rangeChip.selected ? Font.DemiBold : Font.Medium
-                            }
-
-                            background: Rectangle {
-                                radius: Math.round(Style.RoTokens.radiusSm * page.uiScale)
-                                color: rangeChip.selected ? page.theme.accentA : (rangeChip.hovered ? page.theme.cardStrong : page.theme.card)
-                                border.width: 1
-                                border.color: rangeChip.selected ? page.theme.accentA : page.theme.border
-                            }
                         }
                     }
                 }
@@ -368,34 +349,20 @@ Item {
                     Repeater {
                         model: page.priorityFilters
 
-                        delegate: Button {
+                        delegate: Components.ActionButton {
+                            theme: page.theme
+                            uiScale: page.uiScale
+                            compact: true
+                            tone: selected ? "primary" : "neutral"
                             id: prioChip
                             required property var modelData
-                            readonly property bool selected: page.logManager && page.logManager.maxPriority === modelData.level
+                            selected: page.logManager && page.logManager.maxPriority === modelData.level
                             text: modelData.label
-                            implicitHeight: Math.round(28 * page.uiScale)
-                            implicitWidth: Math.max(Math.round(52 * page.uiScale), prioChipText.implicitWidth + Math.round(16 * page.uiScale))
                             onClicked: {
                                 if (page.logManager)
                                     page.logManager.setMaxPriority(modelData.level);
                             }
 
-                            contentItem: Text {
-                                id: prioChipText
-                                text: prioChip.text
-                                horizontalAlignment: Text.AlignHCenter
-                                verticalAlignment: Text.AlignVCenter
-                                color: prioChip.selected ? page.theme.onAccent : page.theme.textMuted
-                                font.pixelSize: Math.round(11 * page.uiScale)
-                                font.weight: prioChip.selected ? Font.DemiBold : Font.Medium
-                            }
-
-                            background: Rectangle {
-                                radius: Math.round(Style.RoTokens.radiusSm * page.uiScale)
-                                color: prioChip.selected ? page.theme.accentA : (prioChip.hovered ? page.theme.cardStrong : page.theme.card)
-                                border.width: 1
-                                border.color: prioChip.selected ? page.theme.accentA : page.theme.border
-                            }
                         }
                     }
                 }
@@ -415,11 +382,13 @@ Item {
                     text: page.logManager ? page.logManager.cursorErrorMessage : ""
                 }
 
-                Button {
+                Components.ActionButton {
+                    theme: page.theme
+                    uiScale: page.uiScale
+                    compact: true
                     objectName: "logsCursorRefreshButton"
                     visible: page.logManager && page.logManager.cursorInvalidated
                     text: qsTr("Refresh")
-                    implicitHeight: Math.round(34 * page.uiScale)
                     onClicked: {
                         if (page.logManager)
                             page.logManager.refresh();
@@ -530,7 +499,11 @@ Item {
                             anchors.centerIn: parent
                             spacing: Math.round(Style.RoTokens.spaceSm * page.uiScale)
 
-                            Button {
+                            Components.ActionButton {
+                                theme: page.theme
+                                uiScale: page.uiScale
+                                compact: true
+                                tone: "primary"
                                 id: loadOlderBtn
                                 objectName: "logsLoadOlderButton"
                                 visible: page.logManager && (page.logManager.hasMore || page.logManager.loadingOlder)
@@ -538,29 +511,11 @@ Item {
                                 text: page.logManager && page.logManager.loadingOlder
                                       ? qsTr("Loading older entries...")
                                       : qsTr("Load older entries")
-                                implicitHeight: Math.round(34 * page.uiScale)
-                                implicitWidth: Math.max(Math.round(160 * page.uiScale), loadOlderText.implicitWidth + Math.round(24 * page.uiScale))
                                 onClicked: {
                                     if (page.logManager)
                                         page.logManager.loadOlder();
                                 }
 
-                                contentItem: Text {
-                                    id: loadOlderText
-                                    text: loadOlderBtn.text
-                                    horizontalAlignment: Text.AlignHCenter
-                                    verticalAlignment: Text.AlignVCenter
-                                    color: loadOlderBtn.enabled ? page.theme.onAccent : page.theme.textMuted
-                                    font.pixelSize: Math.round(12 * page.uiScale)
-                                    font.weight: Font.DemiBold
-                                }
-
-                                background: Rectangle {
-                                    radius: Math.round(Style.RoTokens.radiusSm * page.uiScale)
-                                    color: loadOlderBtn.enabled ? page.theme.accentA : page.theme.card
-                                    border.width: 1
-                                    border.color: loadOlderBtn.enabled ? page.theme.accentA : page.theme.border
-                                }
                             }
 
                             Label {
@@ -626,14 +581,20 @@ Item {
                         }
                     }
 
-                    Button {
+                    Components.ActionButton {
+                        theme: page.theme
+                        uiScale: page.uiScale
+                        compact: true
                         Layout.alignment: Qt.AlignHCenter
                         visible: page.logState === "idle"
                         text: qsTr("Go to Services")
                         onClicked: page.backToServicesRequested()
                     }
 
-                    Button {
+                    Components.ActionButton {
+                        theme: page.theme
+                        uiScale: page.uiScale
+                        compact: true
                         Layout.alignment: Qt.AlignHCenter
                         visible: page.logState === "access_denied" || page.logState === "error" || page.logState === "empty"
                         text: qsTr("Retry")

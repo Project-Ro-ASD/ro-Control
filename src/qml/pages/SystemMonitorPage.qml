@@ -82,12 +82,18 @@ Item {
             anchors.fill: parent
 
             RowLayout {
-                Button {
+                Components.ActionButton {
+                    theme: page.theme
+                    uiScale: page.uiScale
+                    compact: true
                     text: qsTr("Refresh")
                     enabled: !panel.snapshot.busy
                     onClicked: panel.refresh()
                 }
-                Button {
+                Components.ActionButton {
+                    theme: page.theme
+                    uiScale: page.uiScale
+                    compact: true
                     visible: !panel.storageView
                     text: qsTr("Scan Wi-Fi")
                     enabled: !panel.snapshot.busy
@@ -147,13 +153,19 @@ Item {
                                : deviceRow.modelData.type + "  •  " + (deviceRow.active ? deviceRow.modelData.device : qsTr("Disconnected"))
                         }
                     }
-                    Button {
+                    Components.ActionButton {
+                        theme: page.theme
+                        uiScale: page.uiScale
+                        compact: true
                         visible: panel.storageView && !!deviceRow.modelData.smartDevice
                         enabled: !panel.snapshot.busy
                         text: qsTr("SMART")
                         onClicked: page.deviceManagement.storageAction(deviceRow.modelData.id, "smart")
                     }
-                    Button {
+                    Components.ActionButton {
+                        theme: page.theme
+                        uiScale: page.uiScale
+                        compact: true
                         visible: panel.storageView && !!deviceRow.modelData.canPowerOff
                         enabled: !panel.snapshot.busy
                         text: qsTr("Safely Remove")
@@ -165,7 +177,10 @@ Item {
                             confirmation.open();
                         }
                     }
-                    Button {
+                    Components.ActionButton {
+                        theme: page.theme
+                        uiScale: page.uiScale
+                        compact: true
                         visible: !panel.storageView || !!deviceRow.modelData.mountable
                         enabled: !panel.snapshot.busy
                         text: panel.storageView
@@ -207,7 +222,10 @@ Item {
                         textFormat: Text.PlainText
                         elide: Text.ElideRight
                     }
-                    Button {
+                    Components.ActionButton {
+                        theme: page.theme
+                        uiScale: page.uiScale
+                        compact: true
                         visible: wifiRow.modelData.open && !wifiRow.modelData.active
                         enabled: !panel.snapshot.busy
                         text: qsTr("Connect")
@@ -885,7 +903,10 @@ Item {
                                 }
                             }
 
-                            Button {
+                            Components.ActionButton {
+                                theme: page.theme
+                                uiScale: page.uiScale
+                                compact: true
                                 objectName: "retryServiceLookupButton"
                                 visible: page.selectedServiceState === "disconnected" ||
                                          page.selectedServiceState === "error"
@@ -893,15 +914,21 @@ Item {
                                 onClicked: if (page.processMonitor) page.processMonitor.refreshSelectedService()
                             }
 
-                            Button {
+                            Components.ActionButton {
+                                theme: page.theme
+                                uiScale: page.uiScale
+                                compact: true
+                                tone: "primary"
                                 objectName: "openRelatedServiceButton"
                                 visible: page.selectedServiceState === "found" && page.selectedServiceId.length > 0
                                 text: qsTr("Open related service")
-                                highlighted: true
                                 onClicked: page.openServiceRequested(page.selectedServiceId)
                             }
 
-                            Button {
+                            Components.ActionButton {
+                                theme: page.theme
+                                uiScale: page.uiScale
+                                compact: true
                                 visible: page.selectedServiceState === "found" && page.selectedServiceId.length > 0
                                 text: qsTr("Open service logs")
                                 onClicked: page.openLogsRequested(page.selectedServiceId)
@@ -914,7 +941,11 @@ Item {
                         Layout.fillWidth: true
                         spacing: Style.RoTokens.spaceSm
 
-                        Button {
+                        Components.ActionButton {
+                            theme: page.theme
+                            uiScale: page.uiScale
+                            compact: true
+                            tone: "danger"
                             objectName: "selectedTerminateButton"
                             text: qsTr("Terminate (SIGTERM)")
                             enabled: page.canActOnSelection && page.selectedProc.ownedByCurrentUser !== false
@@ -925,7 +956,10 @@ Item {
                             )
                         }
 
-                        Button {
+                        Components.ActionButton {
+                            theme: page.theme
+                            uiScale: page.uiScale
+                            compact: true
                             objectName: "selectedLowerPriorityButton"
                             text: qsTr("Lower priority (+1 nice)")
                             enabled: page.canActOnSelection && page.selectedProc.ownedByCurrentUser !== false && page.selectedProc.nice < 19
@@ -937,7 +971,10 @@ Item {
                             )
                         }
 
-                        Button {
+                        Components.ActionButton {
+                            theme: page.theme
+                            uiScale: page.uiScale
+                            compact: true
                             objectName: "selectedRaisePriorityButton"
                             text: qsTr("Raise priority (-1 nice)")
                             enabled: page.canActOnSelection && page.selectedProc.canRaisePriority === true && page.selectedProc.nice > -20
@@ -949,7 +986,10 @@ Item {
                             )
                         }
 
-                        Button {
+                        Components.ActionButton {
+                            theme: page.theme
+                            uiScale: page.uiScale
+                            compact: true
                             text: qsTr("Clear selection")
                             onClicked: if (page.processMonitor) page.processMonitor.clearSelection()
                         }
@@ -966,7 +1006,10 @@ Item {
                 title: qsTr("Storage")
                 subtitle: qsTr("Block device I/O counters and filesystem usage")
 
-                Button {
+                Components.ActionButton {
+                    theme: page.theme
+                    uiScale: page.uiScale
+                    compact: true
                     visible: page.deviceManagement !== null
                     text: qsTr("Manage Storage")
                     onClicked: storageDevices.open()
@@ -1139,7 +1182,10 @@ Item {
                     caption: qsTr("Show network addresses")
                 }
 
-                Button {
+                Components.ActionButton {
+                    theme: page.theme
+                    uiScale: page.uiScale
+                    compact: true
                     visible: page.deviceManagement !== null
                     text: qsTr("Manage Network")
                     onClicked: networkProfiles.open()
@@ -1233,7 +1279,9 @@ Item {
     }
 
     // ─── Kill Confirmation Popup ──────────────────────────────────
-    Popup {
+    Components.ThemedDialog {
+        theme: page.theme
+        uiScale: page.uiScale
         id: killConfirmDialog
         property Item previousFocus
         onOpened: cancelProcessAction.forceActiveFocus()
@@ -1250,18 +1298,12 @@ Item {
         }
         objectName: "killConfirmDialog"
         modal: true
-        focus: true
+        header: null
+        footer: null
         anchors.centerIn: parent
         width: Math.min(parent ? parent.width - 40 : 420, Math.round(420 * page.uiScale))
         padding: Math.round(Style.RoTokens.spaceLg * page.uiScale)
         closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
-
-        background: Rectangle {
-            radius: Style.RoTokens.radiusMd
-            color: page.cardColor
-            border.width: 1
-            border.color: page.borderColor
-        }
 
         contentItem: ColumnLayout {
             spacing: Style.RoTokens.spaceMd
@@ -1289,6 +1331,7 @@ Item {
                 Item { Layout.fillWidth: true }
                 Components.ActionButton {
                     id: cancelProcessAction
+                    objectName: "cancelProcessAction"
                     theme: page.theme
                     compact: true
                     text: qsTr("Cancel")
