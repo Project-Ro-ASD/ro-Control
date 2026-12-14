@@ -263,14 +263,17 @@ int probeExternalCpuTemperature() {
 
 } // namespace
 
-CpuMonitor::CpuMonitor(QObject *parent) : QObject(parent) {
+CpuMonitor::CpuMonitor(QObject *parent, bool deferAuxiliaryProbes)
+    : QObject(parent) {
   m_timer.setInterval(1000);
-  m_timer.setTimerType(Qt::VeryCoarseTimer);
+  m_timer.setTimerType(Qt::CoarseTimer);
   connect(&m_timer, &QTimer::timeout, this, &CpuMonitor::refresh);
 
   m_sampleTimer.start();
   start();
+  m_suppressAuxiliaryProbes = deferAuxiliaryProbes;
   refresh();
+  m_suppressAuxiliaryProbes = false;
 }
 
 double CpuMonitor::usagePercent() const { return m_usagePercent; }
@@ -380,7 +383,7 @@ void CpuMonitor::refresh() {
     setUsagePercent(aggregate.value("usagePercent").toDouble());
   }
   setAvailable(m_cpuMetrics.value("statAvailable").toBool());
-  if (m_advancedSamplingEnabled)
+  if (m_advancedSamplingEnabled && !m_suppressAuxiliaryProbes)
     scheduleHardwareProbe();
 
   auto temperatureC = readCpuTemperatureFromSysfs();
@@ -410,7 +413,8 @@ void CpuMonitor::refresh() {
         m_externalProbeCooldown.elapsed() < kSensorsCacheWindowMs) {
       temperatureC = m_lastExternalTempC;
     }
-    scheduleExternalTemperatureProbe();
+    if (!m_suppressAuxiliaryProbes)
+      scheduleExternalTemperatureProbe();
   }
   m_temperatureValid = temperatureC.has_value();
   setTemperatureC(temperatureC.value_or(0));
@@ -548,9 +552,20 @@ QVariantMap CpuMonitor::batteryMetrics() const {
 }
 
 void CpuMonitor::setAdvancedSamplingEnabled(bool enabled) {
+  const bool changed = (m_advancedSamplingEnabled != enabled);
   m_advancedSamplingEnabled = enabled;
-  if (enabled)
+  if (changed && enabled && !m_suppressAuxiliaryProbes)
     scheduleHardwareProbe();
+}
+
+int CpuMonitor::remainingInitialSampleMs() const {
+  if (m_cpuMetrics.contains(QStringLiteral("usagePercent")) ||
+      !m_sampleTimer.isValid()) {
+    return 0;
+  }
+  // Match the minimum applied by refresh(), including at faster UI cadences.
+  return static_cast<int>(
+      std::max<qint64>(0, kMinimumUsageSampleMs - m_sampleTimer.elapsed()));
 }
 
 void CpuMonitor::scheduleHardwareProbe() {

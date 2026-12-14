@@ -312,12 +312,10 @@ int main(int argc, char *argv[]) {
   RoControl::DriverCenter driverCenter;
   driverCenter.attachNvidiaBackends(&detector, &installer, &updater);
   RoControl::OemCenter oemCenter;
-  oemCenter.refreshAsync(false);
   RoControl::EcosystemCenter ecosystemCenter;
   ecosystemCenter.attachCenters(&driverCenter, &oemCenter);
-  ecosystemCenter.refreshAsync(false);
   RoControl::AiRuntimeCenter aiRuntimeCenter;
-  CpuMonitor cpuMonitor;
+  CpuMonitor cpuMonitor(nullptr, true);
   GpuMonitor gpuMonitor(nullptr, false);
   RamMonitor ramMonitor;
   ProcessMonitor processMonitor(nullptr, false);
@@ -601,18 +599,26 @@ int main(int argc, char *argv[]) {
                            &RoControl::JournalProvider::kernelHealthSummary));
                    });
 
-  auto *detectionWatcher = new QFutureWatcher<NvidiaDetector::GpuInfo>(&app);
-  detectionWatcher->setFuture(QtConcurrent::run([] {
-    NvidiaDetector startupDetector;
-    return startupDetector.detect();
-  }));
-  QObject::connect(
-      detectionWatcher, &QFutureWatcher<NvidiaDetector::GpuInfo>::finished,
-      detectionWatcher, [&detector, &driverCenter, detectionWatcher]() {
-        detector.setDetectionResult(detectionWatcher->result());
-        driverCenter.refreshInventory(false);
-        detectionWatcher->deleteLater();
-      });
+  bool deferredDiscoveryStarted = false;
+  const auto startDeferredBackgroundDiscovery = [&]() {
+    if (deferredDiscoveryStarted)
+      return;
+    deferredDiscoveryStarted = true;
+    oemCenter.refreshAsync(false);
+    ecosystemCenter.refreshAsync(false);
+    auto *detectionWatcher = new QFutureWatcher<NvidiaDetector::GpuInfo>(&app);
+    QObject::connect(
+        detectionWatcher, &QFutureWatcher<NvidiaDetector::GpuInfo>::finished,
+        detectionWatcher, [&detector, &driverCenter, detectionWatcher]() {
+          detector.setDetectionResult(detectionWatcher->result());
+          driverCenter.refreshInventory(false);
+          detectionWatcher->deleteLater();
+        });
+    detectionWatcher->setFuture(QtConcurrent::run([] {
+      NvidiaDetector startupDetector;
+      return startupDetector.detect();
+    }));
+  };
 
   UiPreferencesManager uiPreferencesManager;
   QQmlApplicationEngine engine;
@@ -893,6 +899,13 @@ int main(int argc, char *argv[]) {
   if (!rootObjects.isEmpty()) {
     if (auto *window = qobject_cast<QQuickWindow *>(rootObjects.first())) {
       guiInstance.setWindow(window);
+      QObject::connect(
+          window, &QQuickWindow::frameSwapped, &app,
+          [&startDeferredBackgroundDiscovery]() {
+            QTimer::singleShot(0, qApp, startDeferredBackgroundDiscovery);
+          },
+          Qt::SingleShotConnection);
+      QTimer::singleShot(250, &app, startDeferredBackgroundDiscovery);
 
       // Optional sources only run on visible pages that consume them. Core
       // sources also serve HealthGuard and the tray. Daemon sampling is
@@ -958,7 +971,13 @@ int main(int argc, char *argv[]) {
           diskMonitor.stop();
           networkMonitor.stop();
           QTimer::singleShot(0, &gpuMonitor, &GpuMonitor::start);
-          QTimer::singleShot(333, &cpuMonitor, &CpuMonitor::start);
+          const int initialCpuDelayMs =
+              std::max(1, cpuMonitor.remainingInitialSampleMs());
+          QTimer::singleShot(initialCpuDelayMs, Qt::PreciseTimer, &cpuMonitor,
+                             [&cpuMonitor] {
+                               cpuMonitor.refresh();
+                               cpuMonitor.start();
+                             });
           QTimer::singleShot(111, window, [&, visiblePage, usesProcesses] {
             if (usesProcesses(visiblePage()) && !processMonitor.running()) {
               processMonitor.start();
@@ -982,8 +1001,8 @@ int main(int argc, char *argv[]) {
 
         if (needRam) {
           if (!ramMonitor.running()) {
-            ramMonitor.refresh();
             ramMonitor.start();
+            QTimer::singleShot(0, &ramMonitor, &RamMonitor::refresh);
           }
         } else {
           ramMonitor.stop();
@@ -991,16 +1010,16 @@ int main(int argc, char *argv[]) {
 
         if (usesDisk(page)) {
           if (!diskMonitor.running()) {
-            diskMonitor.requestRefresh();
             diskMonitor.start();
+            QTimer::singleShot(0, &diskMonitor, &DiskMonitor::requestRefresh);
           }
         } else {
           diskMonitor.stop();
         }
         if (usesNetwork(page)) {
           if (!networkMonitor.running()) {
-            networkMonitor.refresh();
             networkMonitor.start();
+            QTimer::singleShot(0, &networkMonitor, &NetworkMonitor::refresh);
           }
         } else {
           networkMonitor.stop();
@@ -1008,8 +1027,9 @@ int main(int argc, char *argv[]) {
 
         if (needProcess) {
           if (!processMonitor.running()) {
-            processMonitor.refreshAsync();
             processMonitor.start();
+            QTimer::singleShot(0, &processMonitor,
+                               &ProcessMonitor::refreshAsync);
           }
         } else {
           processMonitor.stop();

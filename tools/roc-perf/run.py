@@ -31,6 +31,8 @@ def observe(binary, log_path, probe, cpus, options, timeout):
             env[f"XDG_{name}"] = str(path)
         with log_path.open("w") as log:
             env["ROC_PROCESS_START_NS"] = str(time.monotonic_ns())
+            print(f"process-origin-monotonic-ns={env['ROC_PROCESS_START_NS']}",
+                  file=log, flush=True)
             subprocess.run(
                 ["taskset", "-c", cpus, str(binary)],
                 env=env,
@@ -49,6 +51,7 @@ def main():
     parser.add_argument("probe", type=Path)
     parser.add_argument("out", type=Path)
     parser.add_argument("--third", type=Path, help="interleave a third binary")
+    parser.add_argument("--fourth", type=Path, help="interleave a fourth binary")
     parser.add_argument("--inventory-timing", action="store_true")
     parser.add_argument("--cpus", default="2-3")
     parser.add_argument("--pairs", type=int, default=10)
@@ -61,6 +64,8 @@ def main():
                 ("candidate", args.candidate.resolve()))
     if args.third:
         binaries += (("third", args.third.resolve()),)
+    if args.fourth:
+        binaries += (("fourth", args.fourth.resolve()),)
     args.out.mkdir(parents=True, exist_ok=True)
     with (args.out / "binaries.sha256").open("w") as manifest:
         for variant, binary in binaries:
@@ -90,6 +95,8 @@ def main():
     for case, pairs, options in cases:
         if args.inventory_timing:
             options["QT_LOGGING_RULES"] = "rocontrol.inventory.timing.debug=true"
+            options["QT_FORCE_STDERR_LOGGING"] = "1"
+            options["QT_MESSAGE_PATTERN"] = "%{time process} %{category}: %{message}"
         for index in range(pairs):
             if len(binaries) == 2:
                 order = binaries if index % 2 == 0 else reversed(binaries)

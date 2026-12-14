@@ -23,11 +23,13 @@ class CpuMonitor : public QObject {
                  NOTIFY updateIntervalChanged)
 
 public:
-  explicit CpuMonitor(QObject *parent = nullptr);
+  explicit CpuMonitor(QObject *parent = nullptr,
+                      bool deferAuxiliaryProbes = false);
 
   QVariantMap metrics() const;
   QVariantMap batteryMetrics() const;
   void setAdvancedSamplingEnabled(bool enabled);
+  int remainingInitialSampleMs() const;
   double usagePercent() const;
   int temperatureC() const;
   QString statusMessage() const;
@@ -84,4 +86,5 @@ private:
   qint64 m_temperatureCapturedAt = 0;
   bool m_hardwareInFlight = false;
   bool m_advancedSamplingEnabled = true;
+  bool m_suppressAuxiliaryProbes = false;
 };

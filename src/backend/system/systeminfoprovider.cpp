@@ -30,6 +30,7 @@
 #include <QTextStream>
 
 #if defined(Q_OS_UNIX)
+#include <sys/resource.h>
 #include <sys/utsname.h>
 #endif
 
@@ -41,10 +42,23 @@ QThreadPool &inventoryPool() {
   static QThreadPool pool;
   static const bool configured = [] {
     pool.setMaxThreadCount(2);
+    pool.setThreadPriority(QThread::LowPriority);
     return true;
   }();
   Q_UNUSED(configured);
   return pool;
+}
+
+void lowerInventoryWorkerPriority() {
+#if defined(Q_OS_LINUX)
+  // On Linux SCHED_OTHER, per-thread nice lowers CFS weight for this pool
+  // worker and its spawned discovery subprocesses without affecting the GUI.
+  thread_local const bool lowered = [] {
+    ::setpriority(PRIO_PROCESS, 0, 10);
+    return true;
+  }();
+  Q_UNUSED(lowered);
+#endif
 }
 
 template <typename Operation>
@@ -366,6 +380,7 @@ void SystemInfoProvider::requestHardwareInfo(bool rescan) {
   };
 
   auto collectInventory = [rescan, submitted, elapsedUs] {
+    lowerInventoryWorkerPriority();
     qCDebug(inventoryTiming, "inventory queue-us=%lld", elapsedUs(submitted));
     if (rescan)
       RoControl::HardwareProbe::invalidateHardwareCaches();
@@ -383,6 +398,7 @@ void SystemInfoProvider::requestHardwareInfo(bool rescan) {
   } else {
     auto platform = QtConcurrent::run(&inventoryPool(), collectInventory);
     auto graphics = QtConcurrent::run(&inventoryPool(), [submitted, elapsedUs] {
+      lowerInventoryWorkerPriority();
       qCDebug(inventoryTiming, "graphics queue-us=%lld", elapsedUs(submitted));
       SystemInfoProvider probe(ProbeOnly{});
       probe.collectGraphicsInfo();

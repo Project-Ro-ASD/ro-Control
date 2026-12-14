@@ -142,8 +142,8 @@ Canvas {
             if (run.length > 1) {
                 ctx.beginPath();
                 ctx.moveTo(first.x, first.y);
-                for (const point of run.slice(1))
-                    ctx.lineTo(point.x, point.y);
+                for (let j = 1; j < run.length; ++j)
+                    ctx.lineTo(run[j].x, run[j].y);
                 ctx.lineTo(run[run.length - 1].x, floor);
                 ctx.lineTo(first.x, floor);
                 ctx.closePath();
@@ -152,8 +152,8 @@ Canvas {
 
                 ctx.beginPath();
                 ctx.moveTo(first.x, first.y);
-                for (const point of run.slice(1))
-                    ctx.lineTo(point.x, point.y);
+                for (let j = 1; j < run.length; ++j)
+                    ctx.lineTo(run[j].x, run[j].y);
                 ctx.stroke();
             }
             ctx.fillStyle = lineColor;

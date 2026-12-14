@@ -4,6 +4,7 @@
 #include <QDBusMessage>
 #include <QDBusReply>
 #include <QElapsedTimer>
+#include <QEvent>
 #include <QFile>
 #include <QFileInfo>
 #include <QGuiApplication>
@@ -29,13 +30,39 @@ static qint64 processUs() {
       qEnvironmentVariable("ROC_PROCESS_START_NS").toLongLong();
   return (now.tv_sec * 1000000000LL + now.tv_nsec - startNs) / 1000;
 }
-static long long ticks() {
+static qint64 threadCpuUs() {
+  timespec now{};
+  clock_gettime(CLOCK_THREAD_CPUTIME_ID, &now);
+  return now.tv_sec * 1000000LL + now.tv_nsec / 1000;
+}
+struct ProcCounters {
+  long long cpuTicks = 0;
+  long long minFlt = 0;
+  long long majFlt = 0;
+};
+static ProcCounters procCounters() {
   QFile stat("/proc/self/stat");
   if (!stat.open(QIODevice::ReadOnly))
-    return 0;
+    return {};
   const QByteArray line = stat.readAll();
   const auto fields = line.mid(line.lastIndexOf(')') + 2).split(' ');
-  return fields.at(11).toLongLong() + fields.at(12).toLongLong();
+  if (fields.size() <= 12)
+    return {};
+  return {fields.at(11).toLongLong() + fields.at(12).toLongLong(),
+          fields.at(7).toLongLong(), fields.at(9).toLongLong()};
+}
+static long long ticks() { return procCounters().cpuTicks; }
+
+static qint64 runQueueWaitUs() {
+  QFile schedstat("/proc/thread-self/schedstat");
+  if (!schedstat.open(QIODevice::ReadOnly))
+    return -1;
+  const auto fields = schedstat.readAll().simplified().split(' ');
+  if (fields.size() < 2)
+    return -1;
+  bool valid = false;
+  const auto waitNs = fields.at(1).toLongLong(&valid);
+  return valid ? waitNs / 1000 : -1;
 }
 
 static long long rss() {
@@ -89,11 +116,34 @@ static void configure() {
     timer->setInterval(20);
     auto *client = window->property("controlClient").value<QObject *>();
     QObject::connect(timer, &QTimer::timeout, window,
-                     [client, last = processUs(), state = QString()]() mutable {
+                     [window, client, last = processUs(),
+                      lastThreadCpu = threadCpuUs(), lastProc = procCounters(),
+                      lastRunQueue = runQueueWaitUs(),
+                      state = QString()]() mutable {
       const auto now = processUs();
-      if (now - last > 40000)
-        std::fprintf(stderr, "gui-heartbeat-gap-us=%lld\n", now - last);
+      const auto nowThreadCpu = threadCpuUs();
+      const auto nowProc = procCounters();
+      const auto nowRunQueue = runQueueWaitUs();
+      if (now - last > 40000) {
+        const auto gapUs = now - last;
+        const auto route = window->property("activePageId").toString();
+        std::fprintf(stderr, "gui-heartbeat-gap-us=%lld\n", gapUs);
+        std::fprintf(stderr,
+                     "gui-heartbeat-detail gap-us=%lld gui-cpu-us=%lld "
+                     "proc-ticks=%lld majflt=%lld minflt=%lld rq-wait-us=%lld "
+                     "process-us=%lld route=%s\n",
+                     gapUs, nowThreadCpu - lastThreadCpu,
+                     nowProc.cpuTicks - lastProc.cpuTicks,
+                     nowProc.majFlt - lastProc.majFlt,
+                     nowProc.minFlt - lastProc.minFlt,
+                     nowRunQueue >= 0 && lastRunQueue >= 0
+                         ? nowRunQueue - lastRunQueue : -1,
+                     now, qPrintable(route));
+      }
       last = now;
+      lastThreadCpu = nowThreadCpu;
+      lastProc = nowProc;
+      lastRunQueue = nowRunQueue;
       if (client) {
         const auto next = client->property("connectionState").toString();
         if (next != state) {
@@ -413,6 +463,34 @@ static void schedule() {
   QTimer::singleShot(0, qApp, configure);
 }
 } // namespace
+
+extern "C" bool qtApplicationNotify(void *, QObject *,
+                                    QEvent *) asm("_ZN12QApplication6notifyEP7QObjectP6QEvent");
+bool qtApplicationNotify(void *application, QObject *receiver, QEvent *event) {
+  using Notify = bool (*)(void *, QObject *, QEvent *);
+  static const auto original =
+      reinterpret_cast<Notify>(dlsym(RTLD_NEXT, "_ZN12QApplication6notifyEP7QObjectP6QEvent"));
+  static const bool enabled = qEnvironmentVariableIsSet("ROC_GUI_EVENT_TIMING");
+  if (!enabled || !qApp || qApp->thread() != QThread::currentThread() ||
+      !receiver || !event) {
+    return original(application, receiver, event);
+  }
+
+  const QByteArray receiverClass(receiver->metaObject()->className());
+  const int type = event->type();
+  const auto start = processUs();
+  const auto cpuStart = threadCpuUs();
+  const bool handled = original(application, receiver, event);
+  const auto end = processUs();
+  if (end - start > 20000) {
+    std::fprintf(stderr,
+                 "gui-event type=%d receiver=%s wall-us=%lld gui-cpu-us=%lld "
+                 "process-us=%lld\n",
+                 type, receiverClass.constData(), end - start,
+                 threadCpuUs() - cpuStart, end);
+  }
+  return handled;
+}
 
 Q_COREAPP_STARTUP_FUNCTION(schedule)
 

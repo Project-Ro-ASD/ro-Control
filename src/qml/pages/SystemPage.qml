@@ -532,10 +532,12 @@ Item {
     }
 
     function finishDiagnosticReport() {
-        page.reportCollectionStage = 0;
-        if (page.reportAbandoned || !page.visible)
+        if (page.reportAbandoned || !page.visible) {
+            page.reportCollectionStage = 0;
             return;
-        if (page.ramMonitor) page.ramMonitor.refresh();
+        }
+        if (page.ramMonitor && !page.ramMonitor.running)
+            page.ramMonitor.refresh();
 
         const gpu = page.diagnosticGpuName();
         const drv = page.nvidiaDriverSummary();
@@ -554,6 +556,7 @@ Item {
         page.reportFormats = formats;
         page.reportSections = page.captureReportSections();
         page.generatedReport = formats[page.systemInfo.diagnosticReportFormat];
+        page.reportCollectionStage = 0;
         if (page.copyReportOnOpen) {
             page.reportCopied = page.systemInfo.copyToClipboard(page.generatedReport);
             if (page.reportCopied) {
@@ -2531,6 +2534,8 @@ Item {
                 ScrollView {
                     id: cardsScrollView
                     visible: page.reportCollectionStage === 0 && page.reportViewMode === 0
+                    readonly property var filteredSections: visible && diagnosticReportDialog.opened
+                        ? page.diagnosticReportSections() : []
                     anchors.fill: parent
                     clip: true
 
@@ -2539,7 +2544,7 @@ Item {
                         spacing: Math.round(Style.RoTokens.spaceLg * page.uiScale)
 
                         Repeater {
-                            model: page.diagnosticReportSections()
+                            model: cardsScrollView.filteredSections
 
                             delegate: Rectangle {
                                 id: sectionCard
@@ -2663,7 +2668,7 @@ Item {
 
                         // Empty Filter State
                         Rectangle {
-                            visible: page.diagnosticReportSections().length === 0
+                            visible: cardsScrollView.filteredSections.length === 0
                             Layout.fillWidth: true
                             implicitHeight: Math.round(160 * page.uiScale)
                             radius: Style.RoTokens.radiusMd
