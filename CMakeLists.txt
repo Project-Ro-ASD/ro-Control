@@ -54,6 +54,12 @@ if(ENABLE_ASAN OR ENABLE_UBSAN)
     set(CMAKE_EXE_LINKER_FLAGS_DEBUG "${CMAKE_EXE_LINKER_FLAGS_DEBUG} ${SANITIZER_FLAGS}")
 endif()
 
+option(BUILD_READ_ONLY_PREVIEW "Build only the unprivileged read-only preview" OFF)
+if(BUILD_READ_ONLY_PREVIEW)
+    add_subdirectory(src/preview)
+    return()
+endif()
+
 # ─── Qt6 Setup ───────────────────────────────────────────────────────────────
 # Qt's MOC, UIC, RCC run automatically
 set(CMAKE_AUTOMOC ON)
@@ -302,6 +308,7 @@ qt_add_qml_module(ro-control
         src/qml/components/InfoRow.qml
         src/qml/components/ViewSelector.qml
         src/qml/components/SurfaceCard.qml
+        src/qml/components/ControlServiceStatus.qml
         src/qml/components/MetricCard.qml
         src/qml/components/StatusIndicator.qml
         src/qml/components/ThemedTextField.qml

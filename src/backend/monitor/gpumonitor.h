@@ -10,6 +10,8 @@
 #include "system/commandrunner.h"
 
 // Gercek zamanli GPU istatistikleri
+class QTextStream;
+
 class GpuMonitor : public QObject {
   Q_OBJECT
   Q_PROPERTY(QVariantList monitoringDevices READ monitoringDevices NOTIFY
@@ -65,7 +67,8 @@ class GpuMonitor : public QObject {
 
 public:
   explicit GpuMonitor(QObject *parent = nullptr,
-                      bool processSamplingEnabled = true);
+                      bool processSamplingEnabled = true,
+                      bool captureSamplingReceipt = false);
 
   QVariantMap metrics() const;
   bool available() const;
@@ -142,6 +145,8 @@ public:
   // Monotonic (CLOCK_MONOTONIC, ms) record of the last sampling events: timer
   // ticks, deferred ticks, worker start/end, publication and discarded samples.
   QVariantList samplingTimeline() const;
+  void writeSamplingReceipt(QTextStream &out) const;
+  void recordThermalHandling();
   bool inventoryObserved() const {
     return m_drmCapturedAt > 0 && !m_drmDeadline.hasExpired();
   }
@@ -204,7 +209,7 @@ private:
   static Sample fetchSample(int index, const QString &uuid,
                             const QString &drmDevice, QDeadlineTimer deadline,
                             bool collectInventory, bool probeNvidia);
-  void publishSample(const Sample &sample);
+  void publishSample(const Sample &sample, qint64 submittedMs);
   void processRefreshResult(const Sample &sample);
   void clearMetrics();
   void setAvailable(bool value);
@@ -282,6 +287,25 @@ private:
   quint64 m_deferredTicks = 0;
   quint64 m_discardedSamples = 0;
   QList<TimingRecord> m_timeline;
+  struct SampleReceipt {
+    quint64 generation;
+    qint64 submittedMs;
+    qint64 workerStartedMs;
+    qint64 capturedMs;
+    qint64 deliveryMs;
+    qint64 publishedMs;
+    qint64 thermalHandledMs;
+    qint64 timerDelayMs;
+    qint64 queryMs;
+    quint64 deferredTicks;
+    quint64 discardedSamples;
+    bool valid;
+    bool stale;
+  };
+  QList<SampleReceipt> m_samplingReceipt;
+  qsizetype m_receiptLimit = 0;
+  qint64 m_thermalHandledMs = -1;
+  quint64 m_receiptOverflow = 0;
   bool m_diagnosticsInventoryEnabled = false;
   QElapsedTimer m_samplingClock;
   qint64 m_queryDurationMs = -1;

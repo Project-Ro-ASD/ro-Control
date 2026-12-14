@@ -16,6 +16,30 @@
 <context>
     <name>DriverPage</name>
     <message>
+        <source>Open Ro-Store and search by package name.</source>
+        <translation>Open Ro-Store and search by package name.</translation>
+    </message>
+    <message>
+        <source>Ro-Store capability discovery failed.</source>
+        <translation>Ro-Store capability discovery failed.</translation>
+    </message>
+    <message>
+        <source>Ro-Store is not installed.</source>
+        <translation>Ro-Store is not installed.</translation>
+    </message>
+    <message>
+        <source>Ro-Store navigation contract version is unsupported.</source>
+        <translation>Ro-Store navigation contract version is unsupported.</translation>
+    </message>
+    <message>
+        <source>Ro-Store navigation is temporarily unavailable.</source>
+        <translation>Ro-Store navigation is temporarily unavailable.</translation>
+    </message>
+    <message>
+        <source>Ro-Store supports opening verified package recommendations.</source>
+        <translation>Ro-Store supports opening verified package recommendations.</translation>
+    </message>
+    <message>
         <location filename="../src/qml/pages/DriverPage.qml" line="308" />
         <source>General</source>
         <translation>General</translation>
@@ -2757,14 +2781,6 @@ Third-party akmod modules require MOK signing.</translation>
         <source>System Health</source>
         <translation>System Health</translation>
     </message>
-    <message>
-        <source>Control service · %1</source>
-        <translation>Control service · %1</translation>
-    </message>
-    <message>
-        <source>Retry</source>
-        <translation>Retry</translation>
-    </message>
 </context>
 <context>
     <name>MonitorPage</name>
@@ -4211,6 +4227,18 @@ Choose Accept to continue with the closed-source installation, or Reject to canc
 </context>
 <context>
     <name>SystemPage</name>
+    <message>
+        <source>Power Profiles service</source>
+        <translation>Power Profiles service</translation>
+    </message>
+    <message>
+        <source>Refresh GameMode</source>
+        <translation>Refresh GameMode</translation>
+    </message>
+    <message>
+        <source>Refresh power information</source>
+        <translation>Refresh power information</translation>
+    </message>
     <message>
         <source>%1 configured · %2 enabled</source>
         <translation>%1 configured · %2 enabled</translation>
@@ -6721,6 +6749,22 @@ Choose Accept to continue with the closed-source installation, or Reject to canc
 </context>
 <context>
     <name>AiRuntimePage</name>
+    <message>
+        <source>CPU Architecture</source>
+        <translation>CPU Architecture</translation>
+    </message>
+    <message>
+        <source>Logical Processors</source>
+        <translation>Logical Processors</translation>
+    </message>
+    <message>
+        <source>Physical Cores</source>
+        <translation>Physical Cores</translation>
+    </message>
+    <message>
+        <source>Run additional hardware and runtime queries.</source>
+        <translation>Run additional hardware and runtime queries.</translation>
+    </message>
     <message>
         <source>Verified Ready</source>
         <translation>Verified Ready</translation>
@@ -9375,6 +9419,10 @@ No packages will be installed automatically.</translation>
 <context>
     <name>DiagnosticsPage</name>
     <message>
+        <source>Subject: %1</source>
+        <translation>Subject: %1</translation>
+    </message>
+    <message>
         <location filename="../src/qml/pages/DiagnosticsPage.qml" line="38"/>
         <source>Normal</source>
         <translation>Normal</translation>
@@ -10089,6 +10137,17 @@ No packages will be installed automatically.</translation>
         <location filename="../src/backend/system/diagnosticscenter.cpp" line="961"/>
         <source>Technical details</source>
         <translation>Technical details</translation>
+    </message>
+</context>
+<context>
+    <name>ControlServiceStatus</name>
+    <message>
+        <source>Control service · %1</source>
+        <translation>Control service · %1</translation>
+    </message>
+    <message>
+        <source>Retry</source>
+        <translation>Retry</translation>
     </message>
 </context>
 </TS>

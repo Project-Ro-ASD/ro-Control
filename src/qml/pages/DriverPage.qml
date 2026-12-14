@@ -7,6 +7,18 @@ import "../components" as Components
 
 Item {
     id: page
+
+    function storeStatusMessage(status) {
+        switch (status) {
+        case "not_installed": return qsTr("Ro-Store is not installed.");
+        case "launch_app_only": return qsTr("Open Ro-Store and search by package name.");
+        case "temporarily_unavailable": return qsTr("Ro-Store navigation is temporarily unavailable.");
+        case "failed": return qsTr("Ro-Store capability discovery failed.");
+        case "incompatible_contract": return qsTr("Ro-Store navigation contract version is unsupported.");
+        case "package_handoff_supported": return qsTr("Ro-Store supports opening verified package recommendations.");
+        default: return qsTr("Unknown");
+        }
+    }
     Style.Theme { id: fallbackTheme; darkMode: page.darkMode }
     required property var nvidiaDetector
     required property var nvidiaInstaller
@@ -1055,7 +1067,7 @@ Item {
                         font.pixelSize: Math.round(11 * page.uiScale)
                         text: qsTr("RO Store handoff (%1): %2")
                             .arg(Status.integration(page.roStoreBoundary.status ?? "unknown"))
-                            .arg(page.roStoreBoundary.reason || "")
+                            .arg(page.storeStatusMessage(page.roStoreBoundary.status))
                     }
                     Repeater {
                         model: platformDetails.checked ? (page.driverCenter?.repositories ?? []) : []

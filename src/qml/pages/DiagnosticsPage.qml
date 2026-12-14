@@ -9,6 +9,7 @@ import "../components" as Components
 
 Item {
     id: page
+    property var controlClient: null
     objectName: "diagnosticsPage"
     required property var diagnostics
     required property var theme
@@ -267,6 +268,14 @@ Item {
             }
         }
 
+        Components.ControlServiceStatus {
+            Layout.fillWidth: true
+            visible: !!page.controlClient
+            theme: page.theme
+            uiScale: page.uiScale
+            client: page.controlClient
+        }
+
         Components.ViewSelector {
             Layout.fillWidth: true
             theme: page.theme
@@ -343,6 +352,8 @@ Item {
                 theme: page.theme
                 uiScale: page.uiScale
                 title: page.title(row.rule ?? "")
+                padding: Math.round(page.theme.tokens.spaceMd * page.uiScale)
+                headingSpacing: page.theme.tokens.spaceSm
 
                 Components.StatusIndicator {
                     Layout.fillWidth: true
@@ -356,7 +367,7 @@ Item {
                 Label {
                     Layout.fillWidth: true
                     visible: text.length > 0
-                    text: [result.row.subject, result.description].filter(value => !!value).join("\n")
+                    text: result.description
                     textFormat: Text.PlainText
                     color: page.theme.text
                     wrapMode: Text.Wrap
@@ -375,6 +386,7 @@ Item {
                     }
 
                     DiagnosticButton {
+                        tone: "tertiary"
                         text: qsTr("Open related view")
                         visible: !!result.row.route
                         onClicked: page.openRelated(result.row.route, result.row.rule, result.row.subject)
@@ -416,6 +428,8 @@ Item {
                             qsTr("Sample %1 · Generation %2").arg(page.timeLabel(row.capturedAtUtcMs))
                                 .arg((row.generation ?? 0).toLocaleString(Qt.locale(), "f", 0))
                         ];
+                        if (row.subject)
+                            output.push(qsTr("Subject: %1").arg(row.subject));
                         if (row.endedAtUtcMs > 0)
                             output.push(qsTr("Last transition %1").arg(page.timeLabel(row.endedAtUtcMs)));
                         for (const [key, value] of Object.entries(row.measurements ?? {}))

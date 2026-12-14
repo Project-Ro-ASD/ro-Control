@@ -929,7 +929,23 @@ Item {
                     Layout.fillWidth: true
                     theme: page.theme
                     label: qsTr("Power profile provider")
-                    value: powerPanel.snapshot.providerId || qsTr("Unavailable")
+                    value: powerPanel.snapshot.providerId
+                        ? qsTr("Power Profiles service") : qsTr("Unavailable")
+                }
+                Components.DisclosureButton {
+                    id: powerProviderDetails
+                    visible: !!powerPanel.snapshot.providerId
+                    theme: page.theme
+                    uiScale: page.uiScale
+                    caption: qsTr("Technical details")
+                }
+                Label {
+                    Layout.fillWidth: true
+                    visible: powerProviderDetails.visible && powerProviderDetails.checked
+                    text: powerPanel.snapshot.providerId ?? ""
+                    color: page.theme.textMuted
+                    wrapMode: Text.WrapAnywhere
+                    textFormat: Text.PlainText
                 }
                 Components.InfoRow {
                     Layout.fillWidth: true
@@ -951,7 +967,7 @@ Item {
                         theme: page.theme
                         uiScale: page.uiScale
                         compact: true
-                        text: qsTr("Refresh")
+                        text: qsTr("Refresh GameMode")
                         enabled: page.gameModeStatus?.state !== "checking"
                         onClicked: page.gameModeStatus?.refresh()
                     }
@@ -975,7 +991,7 @@ Item {
                             text: Status.profile(modelData)
                             Accessible.name: text
                             readonly property bool applied: modelData === page.verifiedPowerProfile
-                            tone: applied ? "primary" : "neutral"
+                            selected: applied
                             enabled: !!page.deviceManagement && !powerPanel.snapshot.busy && !applied
                             Accessible.description: applied ? qsTr("Active profile") : ""
                             // Only a read-back from the provider changes the active indicator.
@@ -1004,7 +1020,7 @@ Item {
                     Components.ActionButton {
                         theme: page.theme
                         compact: true
-                        text: qsTr("Refresh")
+                        text: qsTr("Refresh power information")
                         enabled: !!page.deviceManagement && !powerPanel.snapshot.busy
                         onClicked: {
                             page.systemInfo?.refresh();

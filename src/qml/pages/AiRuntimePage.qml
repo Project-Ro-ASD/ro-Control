@@ -169,17 +169,10 @@ Flickable {
             Layout.fillWidth: true
             spacing: page.theme.tokens.spaceSm
 
-            InfoBadge {
-                theme: page.theme
-                text: (page.aiRuntimeCenter && page.aiRuntimeCenter.lastVerifiedDisplay)
-                      ? qsTr("Checked: %1").arg(page.aiRuntimeCenter.lastVerifiedDisplay)
-                      : qsTr("Not checked")
-                backgroundColor: page.theme.cardStrong
-                foregroundColor: page.theme.textSoft
-            }
-
             ActionButton {
                 theme: page.theme
+                compact: true
+                uiScale: page.uiScale
                 text: (page.aiRuntimeCenter && page.aiRuntimeCenter.busy)
                       ? qsTr("Scanning...") : qsTr("Refresh")
                 enabled: page.aiRuntimeCenter !== null && !page.aiRuntimeCenter.busy
@@ -188,10 +181,24 @@ Flickable {
 
             ActionButton {
                 theme: page.theme
+                compact: true
+                uiScale: page.uiScale
                 text: qsTr("Deep Probe")
+                ToolTip.visible: hovered
+                ToolTip.text: qsTr("Run additional hardware and runtime queries.")
+                Accessible.description: ToolTip.text
                 enabled: page.aiRuntimeCenter !== null && !page.aiRuntimeCenter.busy
                 onClicked: if (page.aiRuntimeCenter) page.aiRuntimeCenter.refreshAsync(true, true)
             }
+        }
+
+        Label {
+            Layout.fillWidth: true
+            wrapMode: Text.Wrap
+            text: (page.aiRuntimeCenter && page.aiRuntimeCenter.lastVerifiedDisplay)
+                  ? qsTr("Checked: %1").arg(page.aiRuntimeCenter.lastVerifiedDisplay)
+                  : qsTr("Not checked")
+            color: page.theme.textMuted
         }
 
         // Hardware Capabilities Panel (CPU, RAM, Per-GPU)
@@ -211,12 +218,30 @@ Flickable {
                 DetailRow {
                     Layout.fillWidth: true
                     theme: page.theme
-                    label: qsTr("CPU Architecture & Cores")
+                    label: qsTr("CPU Architecture")
                     value: {
-                        if (!page.aiRuntimeCenter || !page.aiRuntimeCenter.cpuCapability)
-                            return qsTr("Unknown");
-                        const c = page.aiRuntimeCenter.cpuCapability;
-                        return (c.architecture || "unknown") + " • " + (c.physicalCores || "?") + "C / " + (c.logicalThreads || "?") + "T";
+                        const entry = page.aiRuntimeCenter?.cpuCapability?.architecture;
+                        return entry && entry !== "unknown" ? entry : qsTr("Unknown");
+                    }
+                }
+
+                DetailRow {
+                    Layout.fillWidth: true
+                    theme: page.theme
+                    label: qsTr("Physical Cores")
+                    value: {
+                        const entry = page.aiRuntimeCenter?.cpuCapability?.physicalCores;
+                        return entry > 0 ? Number(entry).toLocaleString(Qt.locale(), "f", 0) : qsTr("Unknown");
+                    }
+                }
+
+                DetailRow {
+                    Layout.fillWidth: true
+                    theme: page.theme
+                    label: qsTr("Logical Processors")
+                    value: {
+                        const entry = page.aiRuntimeCenter?.cpuCapability?.logicalThreads;
+                        return entry > 0 ? Number(entry).toLocaleString(Qt.locale(), "f", 0) : qsTr("Unknown");
                     }
                 }
 

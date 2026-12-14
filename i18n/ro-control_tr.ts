@@ -17,6 +17,30 @@
 <context>
     <name>DriverPage</name>
     <message>
+        <source>Open Ro-Store and search by package name.</source>
+        <translation>Ro-Store’u açın ve paket adıyla arayın.</translation>
+    </message>
+    <message>
+        <source>Ro-Store capability discovery failed.</source>
+        <translation>Ro-Store yetenekleri belirlenemedi.</translation>
+    </message>
+    <message>
+        <source>Ro-Store is not installed.</source>
+        <translation>Ro-Store kurulu değil.</translation>
+    </message>
+    <message>
+        <source>Ro-Store navigation contract version is unsupported.</source>
+        <translation>Ro-Store gezinme arayüzünün sürümü desteklenmiyor.</translation>
+    </message>
+    <message>
+        <source>Ro-Store navigation is temporarily unavailable.</source>
+        <translation>Ro-Store gezinmesi geçici olarak kullanılamıyor.</translation>
+    </message>
+    <message>
+        <source>Ro-Store supports opening verified package recommendations.</source>
+        <translation>Ro-Store doğrulanmış paket önerilerini açabilir.</translation>
+    </message>
+    <message>
         <location filename="../src/qml/pages/DriverPage.qml" line="+311"/>
         <source>General</source>
         <translation>Genel</translation>
@@ -2723,14 +2747,6 @@ Third-party akmod modules require MOK signing.</source>
         <source>System Health</source>
         <translation>Sistem Sağlığı</translation>
     </message>
-    <message>
-        <source>Control service · %1</source>
-        <translation>Kontrol servisi · %1</translation>
-    </message>
-    <message>
-        <source>Retry</source>
-        <translation>Yeniden dene</translation>
-    </message>
 </context>
 <context>
     <name>MonitorPage</name>
@@ -4996,6 +5012,18 @@ Kapalı kaynak kuruluma devam etmek için Kabul Et&apos;i, iptal etmek için Red
 </context>
 <context>
     <name>SystemPage</name>
+    <message>
+        <source>Power Profiles service</source>
+        <translation>Güç Profilleri hizmeti</translation>
+    </message>
+    <message>
+        <source>Refresh GameMode</source>
+        <translation>GameMode durumunu yenile</translation>
+    </message>
+    <message>
+        <source>Refresh power information</source>
+        <translation>Güç bilgilerini yenile</translation>
+    </message>
     <message>
         <source>%1 configured · %2 enabled</source>
         <translation>%1 yapılandırılmış · %2 etkin</translation>
@@ -7277,6 +7305,22 @@ Kapalı kaynak kuruluma devam etmek için Kabul Et&apos;i, iptal etmek için Red
 <context>
     <name>AiRuntimePage</name>
     <message>
+        <source>CPU Architecture</source>
+        <translation>CPU Mimarisi</translation>
+    </message>
+    <message>
+        <source>Logical Processors</source>
+        <translation>Mantıksal İşlemciler</translation>
+    </message>
+    <message>
+        <source>Physical Cores</source>
+        <translation>Fiziksel Çekirdekler</translation>
+    </message>
+    <message>
+        <source>Run additional hardware and runtime queries.</source>
+        <translation>Ek donanım ve çalışma zamanı sorguları çalıştırır.</translation>
+    </message>
+    <message>
         <source>Compute Runtimes</source>
         <translation>Hesaplama çalışma ortamları</translation>
     </message>
@@ -8865,6 +8909,10 @@ No packages will be installed automatically.</source>
 <context>
     <name>DiagnosticsPage</name>
     <message>
+        <source>Subject: %1</source>
+        <translation>Konu: %1</translation>
+    </message>
+    <message>
         <location filename="../src/qml/pages/DiagnosticsPage.qml" line="38"/>
         <source>Normal</source>
         <translation>Normal</translation>
@@ -9579,6 +9627,17 @@ No packages will be installed automatically.</source>
         <location filename="../src/backend/system/diagnosticscenter.cpp" line="961"/>
         <source>Technical details</source>
         <translation>Teknik ayrıntılar</translation>
+    </message>
+</context>
+<context>
+    <name>ControlServiceStatus</name>
+    <message>
+        <source>Control service · %1</source>
+        <translation>Kontrol hizmeti · %1</translation>
+    </message>
+    <message>
+        <source>Retry</source>
+        <translation>Yeniden dene</translation>
     </message>
 </context>
 </TS>

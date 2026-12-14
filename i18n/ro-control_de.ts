@@ -17,6 +17,30 @@
 <context>
     <name>DriverPage</name>
     <message>
+        <source>Open Ro-Store and search by package name.</source>
+        <translation>Öffnen Sie Ro-Store und suchen Sie nach dem Paketnamen.</translation>
+    </message>
+    <message>
+        <source>Ro-Store capability discovery failed.</source>
+        <translation>Die Funktionen von Ro-Store konnten nicht ermittelt werden.</translation>
+    </message>
+    <message>
+        <source>Ro-Store is not installed.</source>
+        <translation>Ro-Store ist nicht installiert.</translation>
+    </message>
+    <message>
+        <source>Ro-Store navigation contract version is unsupported.</source>
+        <translation>Die Version der Ro-Store-Navigationsschnittstelle wird nicht unterstützt.</translation>
+    </message>
+    <message>
+        <source>Ro-Store navigation is temporarily unavailable.</source>
+        <translation>Die Ro-Store-Navigation ist vorübergehend nicht verfügbar.</translation>
+    </message>
+    <message>
+        <source>Ro-Store supports opening verified package recommendations.</source>
+        <translation>Ro-Store kann geprüfte Paketempfehlungen öffnen.</translation>
+    </message>
+    <message>
         <location filename="../src/qml/pages/DriverPage.qml" line="+20"/>
         <location line="+298"/>
         <location line="+926"/>
@@ -2723,14 +2747,6 @@ Akmod-Module von Drittanbietern erfordern eine MOK-Signierung.</translation>
         <source>System Health</source>
         <translation>Systemzustand</translation>
     </message>
-    <message>
-        <source>Control service · %1</source>
-        <translation>Steuerungsdienst · %1</translation>
-    </message>
-    <message>
-        <source>Retry</source>
-        <translation>Erneut versuchen</translation>
-    </message>
 </context>
 <context>
     <name>MonitorPage</name>
@@ -4996,6 +5012,18 @@ Wählen Sie Akzeptieren, um mit der Closed-Source-Installation fortzufahren, ode
 </context>
 <context>
     <name>SystemPage</name>
+    <message>
+        <source>Power Profiles service</source>
+        <translation>Dienst für Energieprofile</translation>
+    </message>
+    <message>
+        <source>Refresh GameMode</source>
+        <translation>GameMode aktualisieren</translation>
+    </message>
+    <message>
+        <source>Refresh power information</source>
+        <translation>Energieinformationen aktualisieren</translation>
+    </message>
     <message>
         <source>%1 configured · %2 enabled</source>
         <translation>%1 konfiguriert · %2 aktiviert</translation>
@@ -7279,6 +7307,22 @@ Wählen Sie Akzeptieren, um mit der Closed-Source-Installation fortzufahren, ode
 <context>
     <name>AiRuntimePage</name>
     <message>
+        <source>CPU Architecture</source>
+        <translation>CPU-Architektur</translation>
+    </message>
+    <message>
+        <source>Logical Processors</source>
+        <translation>Logische Prozessoren</translation>
+    </message>
+    <message>
+        <source>Physical Cores</source>
+        <translation>Physische Kerne</translation>
+    </message>
+    <message>
+        <source>Run additional hardware and runtime queries.</source>
+        <translation>Zusätzliche Hardware- und Laufzeitabfragen ausführen.</translation>
+    </message>
+    <message>
         <source>Compute Runtimes</source>
         <translation>Rechenlaufzeiten</translation>
     </message>
@@ -8867,6 +8911,10 @@ No packages will be installed automatically.</source>
 <context>
     <name>DiagnosticsPage</name>
     <message>
+        <source>Subject: %1</source>
+        <translation>Objekt: %1</translation>
+    </message>
+    <message>
         <location filename="../src/qml/pages/DiagnosticsPage.qml" line="38"/>
         <source>Normal</source>
         <translation>Normal</translation>
@@ -9581,6 +9629,17 @@ No packages will be installed automatically.</source>
         <location filename="../src/backend/system/diagnosticscenter.cpp" line="961"/>
         <source>Technical details</source>
         <translation>Technische Details</translation>
+    </message>
+</context>
+<context>
+    <name>ControlServiceStatus</name>
+    <message>
+        <source>Control service · %1</source>
+        <translation>Steuerungsdienst · %1</translation>
+    </message>
+    <message>
+        <source>Retry</source>
+        <translation>Erneut versuchen</translation>
     </message>
 </context>
 </TS>

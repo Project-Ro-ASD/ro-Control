@@ -697,6 +697,7 @@ RoControlDBusService::RoControlDBusService(
         m_guard->updateGpuTemperature(valid ? sample.temperatureC : 0,
                                       sample.deadline);
       }
+      m_gpu->recordThermalHandling();
     };
     connect(m_gpu, &GpuMonitor::thermalSampleChanged, this, updateThermalState);
     updateThermalState();

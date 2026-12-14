@@ -186,7 +186,9 @@ int main(int argc, char *argv[]) {
     }
 
     CpuMonitor cpuMonitor;
-    GpuMonitor gpuMonitor;
+    const bool captureSamplingReceipt =
+        qEnvironmentVariableIntValue("RO_CONTROL_TEST_THERMAL_RECEIPT") == 1;
+    GpuMonitor gpuMonitor(nullptr, true, captureSamplingReceipt);
     gpuMonitor.setUpdateInterval(250);
     RamMonitor ramMonitor;
     DiskMonitor diskMonitor;
@@ -229,7 +231,9 @@ int main(int argc, char *argv[]) {
     out << "ro-Control daemon active. D-Bus service: "
         << dbusService.serviceName() << " (Control1 + legacy compatibility)"
         << Qt::endl;
-    return daemonApp.exec();
+    const auto exitCode = daemonApp.exec();
+    gpuMonitor.writeSamplingReceipt(out);
+    return exitCode;
   }
 
   if (command.action == RoControlCli::CommandAction::RunSessionBridge) {
