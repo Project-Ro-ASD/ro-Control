@@ -32,3 +32,7 @@ R2 kaynak tabanı `7d936eb`, PERF-001 `28e5e88`, R4 `4296b66`. [R3 teknik raporu
 | Salt okunur önizleme | **BLOCKED** | Ayrı paket ve servis konfigürasyonu. Control1 ve legacy D-Bus, CLI, daemon başlangıcı ve GUI doğrudan çağrılarında mutasyon girişlerini kapat. Yardımcı programın mutasyon eylemlerini ve ilgili Polkit izinlerini paketten çıkar. Kalıcı/legacy politikanın, profillerin ve zamanlanmış işlemlerin cihaz yazması üretmesini önle. |
 
 Önizleme doğrulamasında kurulu paketi ve yükseltme yolunu kullan. Yetkili ve yetkisiz çağıranlarla fan/PWM, eğri, güç limiti, saat ofseti, güç profili ve sürücü/firmware gibi ayrıcalıklı eylemleri tüm girişlerden dene. Eski manuel ayar ve yeniden başlatma testlerinde sysfs ve yardımcı komut çağrılarını fixture’da izle. Geçişten sonra eski daemon, legacy servis ve helper kalıntılarını denetle. Manuel modda kalmış bir cihaz için otomatik moda dönüşü ROC-RC-001 fiziksel kabulünde aygıt kimliği ve gerçek RPM ile doğrula. Salt okunur keşif ve telemetri için pozitif test çalıştır. GUI görünürlüğü tek başına kabul kanıtı değildir.
+
+## ROC-RC-001 takip kaydı
+
+Kaynak R3 yerel d26e575 commit’inde ve aktif RC dalında. [ROC-RC-001 sonuç raporu](../ROC-RC-001-RESULTS.md) güncel regresyon makbuzlarını ve kararları içerir. [Nihai matris](../roc-rc-001/RELEASE-ACCEPTANCE-MATRIX.md) · [Açık yayın engelleri](../roc-rc-001/KNOWN-ISSUES-AND-RELEASE-BLOCKERS.md)
