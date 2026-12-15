@@ -2,11 +2,13 @@
 
 If you discover a security issue, do not open a public bug report first.
 
-Preferred path:
+Use [Report a vulnerability](https://github.com/Project-Ro-ASD/ro-Control/security/advisories/new)
+to contact the maintainers privately through GitHub. Include the affected
+version and share any sensitive details only in the private report.
 
-- use GitHub Security Advisories for private reporting
-
-If private reporting is not available, open a minimal issue without exploit details and request a private contact path.
+If the reporting form is unavailable, open a minimal issue asking for the
+maintainers' preferred private contact. Keep vulnerability details, logs, and
+reproduction material out of public issues and Discussions.
 
 ## Scope
 

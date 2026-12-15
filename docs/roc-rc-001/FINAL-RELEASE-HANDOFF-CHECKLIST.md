@@ -1,5 +1,7 @@
 # Final Release Handoff Checklist
 
+> Evidence paths under `build/` refer to local run outputs absent from the tracked repository. The recorded results and original paths are retained below.
+
 Başlangıç adayı `d0ebf74`, dal `feat/roc-rc-001-release-readiness`. Güncel kabul kararı [matriste](RELEASE-ACCEPTANCE-MATRIX.md). Önceki başarısız güvenlik ve zamanlama günlükleri ilgili tarihsel dizinlerde saklanır.
 
 | Sorumlu | Gerekli ortam ve işlem | Başarı kanıtı ve risk |
@@ -14,7 +16,7 @@ Başlangıç adayı `d0ebf74`, dal `feat/roc-rc-001-release-readiness`. Güncel 
 | RO-ASD yol haritası sahibi | Özgün Rev03 belgesini paylaş. | Gereksinimleri kaynak belgeyle satır bazında karşılaştır. Belge sağlanana kadar BLOCKED. |
 | Oyun ve güç sağlayıcısı | Steam/Proton ve fiziksel GPU, GameMode, TuneD PPD ve harici hold. | Aynı sahne ve güç koşulunda kare süresi/enerji makbuzu. Termal öncelik ve harici sahip korunur. |
 
-Önceki yerel Navigation1 istemci makbuzu, 33/33 Release CTest, 33/33 ASan/UBSan CTest ve 16/16 paketleme testi tamamlandı. Kurulu Ro-Store ile kabul için yayımlanmış RPM, sıcak ve soğuk oturum, depo eşleşmesi ve gezinme öncesi/sonrası paket veritabanı kayıtları gerekli. [Yerel istemci testi](../../build/roc-rc-001/local-integration/navigation-targeted.log) · [Regresyon makbuzları](RELEASE-ACCEPTANCE-MATRIX.md#yerel-yazılım-kapanışı)
+Önceki yerel Navigation1 istemci makbuzu, 33/33 Release CTest, 33/33 ASan/UBSan CTest ve 16/16 paketleme testi tamamlandı. Kurulu Ro-Store ile kabul için yayımlanmış RPM, sıcak ve soğuk oturum, depo eşleşmesi ve gezinme öncesi/sonrası paket veritabanı kayıtları gerekli. Yerel istemci testi (`../../build/roc-rc-001/local-integration/navigation-targeted.log`) · [Regresyon makbuzları](RELEASE-ACCEPTANCE-MATRIX.md#yerel-yazılım-kapanışı)
 
 Yayın kapıları tam ürün ve önizleme için ayrıdır. Genel yayın, hedef kullanıcıların erişebileceği artefaktlar ve ilgili kabul makbuzlarıyla değerlendirilebilir.
 

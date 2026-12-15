@@ -12,9 +12,9 @@ Describe the bug clearly.
 
 ## Reproduction
 
-1. 
-2. 
-3. 
+1.
+2.
+3.
 
 ## Expected result
 
@@ -23,13 +23,16 @@ Describe the bug clearly.
 ## Environment
 
 - Distribution:
-- Distribution version:
+- Distribution version (e.g. Fedora 44):
+- Architecture:
 - Desktop session:
-- GPU:
+- GPU and hardware model (if relevant):
 - Driver version:
 - ro-Control version:
 
 ## Logs or screenshots
+
+Redact personal data and credentials before attaching diagnostic reports. Use the security reporting contact for vulnerabilities.
 
 ## Regression?
 

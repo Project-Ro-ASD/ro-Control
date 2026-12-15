@@ -1,5 +1,7 @@
 # Final Performance Comparison
 
+> Evidence paths under `build/` refer to local run outputs absent from the tracked repository. The recorded results and original paths are retained below.
+
 Aday `d0ebf74` ve R3 `d26e575`. Fedora 45 AArch64 QEMU, Qt 6.12.1, sıcak dosya önbelleği, 1×, offscreen ve yazılım çizimi. İlk kullanılabilir kare, ilk geçerli CPU örneğini taşıyan kare, envanter, rota ve rapor süreleri birbirinden ayrı. Fiziksel GPU ve soğuk dosya önbelleği **NOT TESTED**. [ROC-PERF-001-R3 teknik raporu](../ROC-PERF-001-R3-RESULTS.md)
 
 | R3 referans medyanı | Ölçüm |
@@ -30,7 +32,7 @@ On sıcak dosya önbelleği eşleşmesi, CPU 2–3 ve aynı render probu. Boşta
 | Rapor hazır | 181,30 ms | 150,30 ms |
 | Boşta GUI RSS | 121,16 MiB | 120,17 MiB |
 
-Drivers ilk kare medyanı aynı oturumda 4,85 ms uzadı, ölçülen p95 88,94 → 64,91 ms. Kaydedilen dondurulmuş referansa göre her iki ikilinin başlangıç ve ilk rota dağılımları farklı. [Eşlenmiş dağılımlar](../../build/roc-rc-001/closure/performance/summary.json)
+Drivers ilk kare medyanı aynı oturumda 4,85 ms uzadı, ölçülen p95 88,94 → 64,91 ms. Kaydedilen dondurulmuş referansa göre her iki ikilinin başlangıç ve ilk rota dağılımları farklı. Eşlenmiş dağılımlar (`../../build/roc-rc-001/closure/performance/summary.json`)
 
 Statik envanter ve boşta daemon ölçümü kendi ek koşusunda değerlendirildi. 30 dakika fixture RSS’si farklı yük koşuluna ait. Uygulama performansının genel kapısı uzun süre ve fiziksel sunum nedeniyle açık.
 

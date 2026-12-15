@@ -11,12 +11,12 @@ theme. Close or Quit exits the GUI. Minimize leaves it running.
 
 ## Evaluation scope
 
-This release candidate is intended for source-code and build evaluation only.
-The `v1.4.0-rc.1` tag remains source-only. Unsigned evaluation binary RPMs for
-Fedora 44 and Fedora 45 on x86_64 and AArch64, together with `SHA256SUMS`, are
-published separately in the `rpm-v1.4.0-rc.1-eval` pre-release. Matching SRPMs
-are not included in that evaluation bundle; use the source archives from the
-`v1.4.0-rc.1` tag. The separate `ro-control-preview` RPM exposes read-only
+The [v1.4.0-rc.1 source tag](https://github.com/Project-Ro-ASD/ro-Control/tree/v1.4.0-rc.1)
+identifies the source revision. The separate
+[evaluation RPM prerelease](https://github.com/Project-Ro-ASD/ro-Control/releases/tag/rpm-v1.4.0-rc.1-eval)
+contains four unsigned, control-enabled RPMs for Fedora 44/45 on x86_64 and
+AArch64 and their checksums. See the [source correspondence record](EVALUATION-RPM-SOURCE.md)
+for both matching SRPMs and the publication status. The separate `ro-control-preview` RPM exposes read-only
 inventory and telemetry via its own GUI and JSON snapshot command.
 
 Supported build targets are Fedora 44 and Fedora 45 on x86_64 and AArch64. The

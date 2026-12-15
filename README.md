@@ -30,6 +30,11 @@ puts hardware controls behind the applicable service and Polkit checks.
   Closing the main window or choosing **Quit** exits the desktop client. Thermal
   notifications use the desktop notification service while the client runs.
 
+![ro-Control native Plasma tray menu](docs/roc-rc-001/tray-evidence/plasma-menu-dark.png)
+
+Native Plasma Wayland tray capture from RC validation at `765b9f1`.
+[Capture and test context](docs/roc-rc-001/TRAY-AND-RELEASE-CLOSURE.md).
+
 ## Build and test
 
 ```sh
@@ -59,7 +64,7 @@ It has its own executable and desktop entry and conflicts with the full RPM.
 The [preview checklist](docs/roc-rc-001/READ-ONLY-PREVIEW-CHECKLIST.md) records
 the package boundary and negative tests.
 
-The `v1.4.0-rc.1` candidate is under evaluation. Physical independent thermal
+The [v1.4.0-rc.1 source tag](https://github.com/Project-Ro-ASD/ro-Control/tree/v1.4.0-rc.1) and the [evaluation RPM prerelease](https://github.com/Project-Ro-ASD/ro-Control/releases/tag/rpm-v1.4.0-rc.1-eval) are available for evaluation. The unsigned RPMs are full-product builds with authorized hardware control. The separate read-only preview is outside that bundle. Physical independent thermal
 protection, long-running timing, real OEM/GPU cases and installed production
 image coverage remain release gates. See the
 [release acceptance matrix](docs/roc-rc-001/RELEASE-ACCEPTANCE-MATRIX.md).
@@ -108,7 +113,7 @@ When launched without arguments, `ro-control` opens the graphical desktop interf
 
 ## Documentation
 
-Comprehensive guides for administrators, maintainers, and developers:
+See the [documentation index](docs/README.md) for guides, acceptance evidence, and historical reports.
 
 - 📦 **[Installation & Deployment Guide](docs/INSTALL.md):** System requirements, RPM package deployment, Discover store setup, and systemd service management.
 - 🛠️ **[Build & Development Guide](docs/BUILD.md):** Toolchain prerequisites, compiling from source (CMake/Ninja), running CTest suites, and packaging commands.
