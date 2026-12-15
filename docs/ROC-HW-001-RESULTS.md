@@ -1,5 +1,7 @@
 # ROC-HW-001 · Teknik sonuç raporu
 
+> Evidence paths under `build/` refer to local run outputs absent from the tracked repository. The recorded results and original paths are retained below.
+
 **Yerel donanım keşfi ve otomatik regresyon kabulü PASS. Fiziksel donanım ve genel sürüm kabulü BLOCKED.**
 
 ## Git ve ROC-QA-001
@@ -23,7 +25,7 @@ Bu oturumda push, merge, force push, tag veya release işlemi yapılmadı. PR #7
 - **NOT TESTED · Önceki ağır yükün birebir yeniden üretimi.** Kaydedilmiş eski koşuda yetkilendirme aralığı 552 ms, taban 248 ms ve envanter 266 ms idi. Test 250 ms periyotta yayınlanan örnekleri ölçüyor. Bir gecikme, zamanlayıcı, alt süreç, gerçek kaynak gecikmesi veya Qt olay döngüsü zamanlamasından gelebilir. CTest hedefi zaten `RUN_SERIAL`. Farklı CTest süreçlerinin ve derlemelerin çakışması bu özelliğin kapsamı dışında. Önceki 552 ms sapmasının kök nedeni doğrulanmadı.
 - **PASS · Eşikler.** 375 ms örnekleme eşiği, 250 ms örnekleme periyodu, 60 s CTest sınırı, üretim yetkilendirme sınırı ve watchdog korundu. Sonradan entegre edilen `29ba326`, fan denetimi ile bir saniyelik envanter fixture’ının kesişimi için probu 200 ms erken başlatıyor. Bekleme sınırları test koordinasyonuna ait ve fan sayacının prob sürerken ilerlediği doğrulanıyor.
 
-Yeni koşuların günlükleri [ROC-HW-001 log dizininde](../build/roc-hw-001/logs/). Önceki 552 ms kaydı, yeni sonuçlardan ayrı olan [ROC-QA-001 kabul raporunda](ROC-QA-001-FINAL-ACCEPTANCE.md).
+Yeni koşuların günlükleri ROC-HW-001 log dizininde (`../build/roc-hw-001/logs/`). Önceki 552 ms kaydı, yeni sonuçlardan ayrı olan [ROC-QA-001 kabul raporunda](ROC-QA-001-FINAL-ACCEPTANCE.md).
 
 ## Mimari ve iyileştirmeler
 
@@ -44,12 +46,12 @@ Mevcut sağlayıcı tanımları, telemetri modeli, Linux arayüzleri, OEM ve yet
 
 | Senaryo | Sonuç ve kapsam |
 | --- | --- |
-| Başlangıç, servis yokken Linux metrikleri, gecikmiş servis ve yeniden bağlantı | PASS, izole GUI/daemon. Bağlantı açık → kapalı → açık. CPU örnek sayısı 2 → 5 → 7. İlk çalıştırmada uzun Unix soket yolu açılışı engelledi. Kısa geçici dizinle tekrar geçti. [Sonuç günlüğü](../build/roc-hw-001/logs/hw-disconnect-retry.log). |
+| Başlangıç, servis yokken Linux metrikleri, gecikmiş servis ve yeniden bağlantı | PASS, izole GUI/daemon. Bağlantı açık → kapalı → açık. CPU örnek sayısı 2 → 5 → 7. İlk çalıştırmada uzun Unix soket yolu açılışı engelledi. Kısa geçici dizinle tekrar geçti. Sonuç günlüğü (`../build/roc-hw-001/logs/hw-disconnect-retry.log`). |
 | Aygıt kaldırma ve kart numarası değişmesi | PASS, C++ fixture'da PCI-only kaldırma, DRM yeniden numaralandırma ve NVIDIA sağlayıcı kaybı/geri dönüşü. Fiziksel eGPU, aynı PCI yuvasında fiziksel değişim ve USB hotplug BLOCKED. |
 | Askıdan dönüş | PASS, `handleSystemResume` fixture'ı, yeni nesle geçiş ve bayat metrik geçersizleştirme. Uygulamanın örnek zaman farkı üzerinden dönüş sezgisi var. logind `PrepareForSleep` entegrasyonu ve fiziksel uyku/uyanma BLOCKED. |
 | Batarya yok, tekli ve çoklu batarya | PASS, C++ ve QML fixture'ları. Fiziksel paket ve adaptör değişimi BLOCKED. |
 | Sensör kaybı, sürücü yok, sayaç sıfırlanması | PASS, C++ GPU/CPU/ağ/disk fixture'ları. Fiziksel sensör sökülmesi ve belirsiz okuma izinlerinin model matrisi BLOCKED. |
-| Geçersiz ve bayat örnek, hızlı sayfa geçişi | PASS, C++ sözleşme ve QML tampon fixture’ları. Release Qt Quick oturumunda 32 geçiş, 250 ms aralık. Fiziksel GPU yükü NOT TESTED. [Geçiş günlüğü](../build/roc-hw-001/logs/hw-navigation.log). |
+| Geçersiz ve bayat örnek, hızlı sayfa geçişi | PASS, C++ sözleşme ve QML tampon fixture’ları. Release Qt Quick oturumunda 32 geçiş, 250 ms aralık. Fiziksel GPU yükü NOT TESTED. Geçiş günlüğü (`../build/roc-hw-001/logs/hw-navigation.log`). |
 
 ## Açık riskler ve ROC-SEC-001
 
@@ -77,18 +79,18 @@ Mevcut sağlayıcı tanımları, telemetri modeli, Linux arayüzleri, OEM ve yet
 | Fixture | PASS | Veri kaynağı bulunan ve eksik sistemler, NVIDIA/AMD/i915/xe/genel DRM, geçerli sıfır, PCI-only unbound aygıt, çoklu batarya, çok soketli topoloji, servis/Polkit fixture'ları. Bu sonuçlar kontrollü girdi ve sahte aygıtlarla elde edildi. |
 | Gerçek fiziksel donanım | BLOCKED | Fiziksel CPU/GPU/OEM/batarya/fan, harici GPU değişimi, fiziksel güç profili ve inference için erişilebilir donanım yok. |
 
-[Salt okunur Linux çıktısı](../build/roc-hw-001/logs/linux-readonly.log) · [GPU envanteri ve platform JSON](../build/roc-hw-001/logs/readonly-gpus.json) · [pciutils devre dışıyken aynı PCI/DRM kimliği](../build/roc-hw-001/logs/readonly-gpus-no-pciutils.json).
+Salt okunur Linux çıktısı (`../build/roc-hw-001/logs/linux-readonly.log`) · GPU envanteri ve platform JSON (`../build/roc-hw-001/logs/readonly-gpus.json`) · pciutils devre dışıyken aynı PCI/DRM kimliği (`../build/roc-hw-001/logs/readonly-gpus-no-pciutils.json`).
 
 ## Otomatik doğrulama
 
 | Paket | Özellik derlemesi `a57d2dd` | Kanıt |
 | --- | --- | --- |
-| Release CTest | **PASS · 29/29**, 59,80 s | D-Bus 44,94 s. GPU örnek aralıkları 246/256/261 ms. [Günlük](../build/roc-hw-001/logs/hw-release.log) |
-| Debug ASan/UBSan CTest | **PASS · 29/29**, 72,27 s | D-Bus 50,82 s. GPU örnek aralıkları 266/266/289 ms. ASan sızıntı denetimi ve UBSan hata kesmesi etkin. [Günlük](../build/roc-hw-001/logs/hw-debug.log) |
-| İzole güç profili ve parlaklık | **PASS**, iki yapılandırmada | Özel D-Bus ve dosya fixture’ları. [Release](../build/roc-hw-001/logs/hw-release-power-fixtures.log) · [Debug](../build/roc-hw-001/logs/hw-debug-power-fixtures.log) |
-| QML %100 / %125 / %150 / %200 | **PASS · 39/39** her ölçekte | Qt Quick yazılım işleyicisi. [Günlükler](../build/roc-hw-001/logs/) |
-| Python | **PASS · 16/16** | Manifest ve yardımcı program testleri. [Günlük](../build/roc-hw-001/logs/python.log) |
-| QML yerelleştirme | **PASS · 1.447/1.447** her katalogda | EN/TR/DE/ES kaynak çıkarımı ve tamamlanmış çeviri karşılaştırması. [Günlük](../build/roc-hw-001/logs/catalog-audit.log) |
+| Release CTest | **PASS · 29/29**, 59,80 s | D-Bus 44,94 s. GPU örnek aralıkları 246/256/261 ms. Günlük (`../build/roc-hw-001/logs/hw-release.log`) |
+| Debug ASan/UBSan CTest | **PASS · 29/29**, 72,27 s | D-Bus 50,82 s. GPU örnek aralıkları 266/266/289 ms. ASan sızıntı denetimi ve UBSan hata kesmesi etkin. Günlük (`../build/roc-hw-001/logs/hw-debug.log`) |
+| İzole güç profili ve parlaklık | **PASS**, iki yapılandırmada | Özel D-Bus ve dosya fixture’ları. Release (`../build/roc-hw-001/logs/hw-release-power-fixtures.log`) · Debug (`../build/roc-hw-001/logs/hw-debug-power-fixtures.log`) |
+| QML %100 / %125 / %150 / %200 | **PASS · 39/39** her ölçekte | Qt Quick yazılım işleyicisi. Günlükler (`../build/roc-hw-001/logs/`) |
+| Python | **PASS · 16/16** | Manifest ve yardımcı program testleri. Günlük (`../build/roc-hw-001/logs/python.log`) |
+| QML yerelleştirme | **PASS · 1.447/1.447** her katalogda | EN/TR/DE/ES kaynak çıkarımı ve tamamlanmış çeviri karşılaştırması. Günlük (`../build/roc-hw-001/logs/catalog-audit.log`) |
 
 Fiziksel NVIDIA sorgusu ve gerçek systemd servis zinciri izole CTest koşusunda atlandı. Güç profili ve parlaklık için gereken sahte servisler ayrı koşuda sağlandı. Sürücü sayfasının geçici QML fixture’ı bazı ikon dosyalarını içermediği için uyarı verdi. Dört ölçek QML koşusunda uyarı gözlenmedi.
 
@@ -96,18 +98,18 @@ Entegre `main` (`9183bb3`) yeniden derlendi ve bağımsız olarak sınandı. `a5
 
 | Entegre HEAD | Sonuç | Kanıt |
 | --- | --- | --- |
-| Release CTest | **PASS · 29/29**, 62,37 s | D-Bus 45,28 s. Termal aralıklar 258/257/257 ms. [Günlük](../build/roc-hw-001/logs/main-release.log) |
-| Debug ASan/UBSan CTest | **PASS · 29/29**, 75,27 s | D-Bus 51,54 s. Termal aralıklar 258/265/256 ms. [Günlük](../build/roc-hw-001/logs/main-debug.log) |
-| Güç profili ve parlaklık | **PASS**, Release ve Debug | Özel D-Bus fixture’ları. [Release](../build/roc-hw-001/logs/main-release-power-fixtures.log) · [Debug](../build/roc-hw-001/logs/main-debug-power-fixtures.log) |
-| Python | **PASS · 16/16** | [Günlük](../build/roc-hw-001/logs/main-python.log) |
+| Release CTest | **PASS · 29/29**, 62,37 s | D-Bus 45,28 s. Termal aralıklar 258/257/257 ms. Günlük (`../build/roc-hw-001/logs/main-release.log`) |
+| Debug ASan/UBSan CTest | **PASS · 29/29**, 75,27 s | D-Bus 51,54 s. Termal aralıklar 258/265/256 ms. Günlük (`../build/roc-hw-001/logs/main-debug.log`) |
+| Güç profili ve parlaklık | **PASS**, Release ve Debug | Özel D-Bus fixture’ları. Release (`../build/roc-hw-001/logs/main-release-power-fixtures.log`) · Debug (`../build/roc-hw-001/logs/main-debug-power-fixtures.log`) |
+| Python | **PASS · 16/16** | Günlük (`../build/roc-hw-001/logs/main-python.log`) |
 | Kurulu RPM çalışma zamanı ve gerçek sistem D-Bus | **NOT TESTED** | Yerel yapı ve izole D-Bus kullanıldı. Kurulu paket kabulü ayrı çalışma gerektiriyor. |
 
 ## Temsilî ekran görüntüleri
 
-- QEMU AArch64 ortamında Donanım sayfası. [PNG](../build/roc-hw-001/screenshots/hardware-roc-hw-001-tr.png)
-- Virtio GPU, PCI ve DRM kimliği, sürücü/modül ve ayrı kontrol hedefleri. [PNG](../build/roc-hw-001/screenshots/telemetry-gpu-roc-hw-001-tr.png)
-- QEMU’da okunabilir ve boş batarya envanteri. [PNG](../build/roc-hw-001/screenshots/power-roc-hw-001-tr.png)
-- İki sistem bataryalı ve test verisi bandı taşıyan fixture. [PNG](../build/roc-hw-001/screenshots/power-roc-hw-001-fixture.png)
+- QEMU AArch64 ortamında Donanım sayfası. PNG (`../build/roc-hw-001/screenshots/hardware-roc-hw-001-tr.png`)
+- Virtio GPU, PCI ve DRM kimliği, sürücü/modül ve ayrı kontrol hedefleri. PNG (`../build/roc-hw-001/screenshots/telemetry-gpu-roc-hw-001-tr.png`)
+- QEMU’da okunabilir ve boş batarya envanteri. PNG (`../build/roc-hw-001/screenshots/power-roc-hw-001-tr.png`)
+- İki sistem bataryalı ve test verisi bandı taşıyan fixture. PNG (`../build/roc-hw-001/screenshots/power-roc-hw-001-fixture.png`)
 
 ## Performans karşılaştırması
 
@@ -126,4 +128,4 @@ Aynı QEMU/AArch64 VM’de aynı 1280 × 800 Release başlangıç görünümü v
 
 **PASS · Karşılaştırma ölçümü.** Ayrı zamanlarda yapılan ilk boşta ölçümde QA/HW medyanı %0,71/%2,14 idi. Dönüşümlü koşuda fark +0,14 yüzde puan olarak ölçüldü. Üç örnekle ilk farkın nedeni veya kalıcı performans değişikliği doğrulanamaz. Canlı CPU grafiği her sürümde tek kısa koşuyla karşılaştırıldı. Fiziksel GPU örnekleme maliyeti ve uzun süreli yeni GPU yükü BLOCKED.
 
-[Dönüşümlü QA ve HW günlükleri](../build/roc-hw-001/logs/) · [Canlı QA](../build/roc-hw-001/logs/baseline-telemetry.log) · [Canlı HW](../build/roc-hw-001/logs/hw-telemetry.log).
+Dönüşümlü QA ve HW günlükleri (`../build/roc-hw-001/logs/`) · Canlı QA (`../build/roc-hw-001/logs/baseline-telemetry.log`) · Canlı HW (`../build/roc-hw-001/logs/hw-telemetry.log`).

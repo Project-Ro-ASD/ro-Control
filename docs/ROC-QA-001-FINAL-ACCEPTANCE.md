@@ -1,5 +1,7 @@
 # ROC-QA-001 · Arayüz kabulü ve sürüm hazırlığı
 
+> Evidence paths under `build/` refer to local run outputs absent from the tracked repository. The recorded results and original paths are retained below.
+
 **Fiziksel donanım ve entegrasyon kabulüne geçilebilir. Genel sürüm onayı BLOCKED.** NVIDIA, AMD ve Intel fiziksel donanımı, OEM kontrol yolları, Sentinel ve Ro-Store uçtan uca kabulü, RO-Kernel ve Secure Boot doğrulaması açık. Bu rapordaki otomatik ve sanal makine sonuçları ilgili kapsam için geçerlidir.
 
 **Denetim tarihi** 10 Aralık 2026.
@@ -110,13 +112,13 @@ QA offscreen ilk kare dağılımı 332–649 ms, ROC-UI-005 yeniden ölçümü 3
 
 ## Ekran görüntüleri
 
-- [Açık tema · Türkçe · %125](../build/roc-qa-001/screenshots/overview-qa-light-125-tr.png)
-- [Koyu tema · İngilizce · %100](../build/roc-qa-001/screenshots/overview-qa-dark-100-en.png)
-- [Sistem teması · Almanca · %150](../build/roc-qa-001/screenshots/monitor-processes-qa-system-150-de.png)
-- [Ekosistem · İspanyolca · %200](../build/roc-qa-001/screenshots/ecosystem-qa-dark-200-es.png)
-- [ASUS fixture](../build/roc-qa-001/screenshots/oem-capabilities-qa-asus-test.png) · [Çoklu batarya fixture](../build/roc-qa-001/screenshots/power-qa-battery-test.png) · [Dolu süreç tablosu fixture](../build/roc-qa-001/screenshots/monitor-processes-qa-process-test.png)
-- [30 sn](../build/roc-qa-001/screenshots/telemetry-cpu-qa-range-30.png) · [60 sn](../build/roc-qa-001/screenshots/telemetry-cpu-qa-range-60.png) · [300 sn](../build/roc-qa-001/screenshots/telemetry-cpu-qa-range-300.png)
-- [Release ekran görüntüleri arşivi](../build/roc-qa-001/ROC-QA-001-screenshots.zip) · [Test ve ölçüm günlükleri](../build/roc-qa-001/logs)
+- Açık tema · Türkçe · %125 (`../build/roc-qa-001/screenshots/overview-qa-light-125-tr.png`)
+- Koyu tema · İngilizce · %100 (`../build/roc-qa-001/screenshots/overview-qa-dark-100-en.png`)
+- Sistem teması · Almanca · %150 (`../build/roc-qa-001/screenshots/monitor-processes-qa-system-150-de.png`)
+- Ekosistem · İspanyolca · %200 (`../build/roc-qa-001/screenshots/ecosystem-qa-dark-200-es.png`)
+- ASUS fixture (`../build/roc-qa-001/screenshots/oem-capabilities-qa-asus-test.png`) · Çoklu batarya fixture (`../build/roc-qa-001/screenshots/power-qa-battery-test.png`) · Dolu süreç tablosu fixture (`../build/roc-qa-001/screenshots/monitor-processes-qa-process-test.png`)
+- 30 sn (`../build/roc-qa-001/screenshots/telemetry-cpu-qa-range-30.png`) · 60 sn (`../build/roc-qa-001/screenshots/telemetry-cpu-qa-range-60.png`) · 300 sn (`../build/roc-qa-001/screenshots/telemetry-cpu-qa-range-300.png`)
+- Release ekran görüntüleri arşivi (`../build/roc-qa-001/ROC-QA-001-screenshots.zip`) · Test ve ölçüm günlükleri (`../build/roc-qa-001/logs`)
 
 Arşivde 74 PNG var. Görseller ve ham günlükler Git tarafından yok sayılan `build/roc-qa-001/` altında.
 

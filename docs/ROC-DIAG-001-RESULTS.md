@@ -1,12 +1,14 @@
 # ROC-DIAG-001 — Sistem sağlığı, teşhis ve gözlemlenebilirlik
 
+> Evidence paths under `build/` refer to local run outputs absent from the tracked repository. The recorded results and original paths are retained below.
+
 ## Git ve ROC-SEC-001 kapanışı
 
 | Denetim | Durum | Kanıt |
 | --- | --- | --- |
 | Başlangıç dalı ve HEAD | PASS | `feat/roc-sec-001-security-hardening`, `2a811dc`. Git indeksi boştu. 20 izlenen dosya değişmişti ve iki ROC-SEC-001 belgesi izlenmiyordu. Kapsam güvenlik teslimi ve fixture’larıyla eşleşti. |
 | Önceki görevler | PASS | ROC-UI-005 `8e95486`, ROC-QA-001 `ebde096`, ROC-HW-001 `a57d2dd`, birleştirme kaydı `9183bb3`, donanım raporu `2a811dc`. [ROC-SEC-001 geçmişi](ROC-SEC-001-RESULTS.md) |
-| Geçmiş test kanıtı | PASS | Saklı ROC-SEC-001 günlüklerinde Release ve Debug 29/29, dört ölçekte QML 39/39, Python 16/16, dört dilde 1.447 etkin QML iletisi. Sahte sağlayıcıyla daemon 247–253 ms, kontrollü yükte azami 289 ms raporlandı. Bu satır önceki teslimin kayıt doğrulamasıdır. [Günlükler](../build/roc-sec-001/logs/) |
+| Geçmiş test kanıtı | PASS | Saklı ROC-SEC-001 günlüklerinde Release ve Debug 29/29, dört ölçekte QML 39/39, Python 16/16, dört dilde 1.447 etkin QML iletisi. Sahte sağlayıcıyla daemon 247–253 ms, kontrollü yükte azami 289 ms raporlandı. Bu satır önceki teslimin kayıt doğrulamasıdır. Günlükler (`../build/roc-sec-001/logs/`) |
 | Yerel güvenlik kapanışı | PASS | `0f10d56` commit’i 22 dosyayı ve iki teslim belgesini kapsar. Genel sürüm, kurulu RPM/Polkit ve fiziksel donanım ayrı kabul kalemleridir. [Güvenlik sınırı](ROC-SEC-001-SECURITY-ARCHITECTURE.md) |
 | Bitiş | PASS | `feat/roc-diag-001-system-health-diagnostics`, HEAD `0f10d56`, indeks boş. ROC-DIAG-001 çalışma ağacında. Uzak depo ve sürüm referanslarına işlem yapılmadı. |
 
@@ -48,15 +50,15 @@ Fedora 45/AArch64, Qt 6.11.2, QEMU. Otomatik donanım ve yetki fixture’ları �
 
 | Koşu | Durum | Kanıt |
 | --- | --- | --- |
-| Release CTest | PASS | 30/30, 61,82 s. D-Bus 45,78 s. Taban/yetki/envanter termal örnek aralıkları 255/278/260 ms. [Günlük](../build/roc-diag-001/logs/release-delivery-ctest.log) |
-| Debug ASan/UBSan CTest | PASS | 30/30, 78,53 s. D-Bus 53,88 s. Taban/yetki/envanter termal örnek aralıkları 256/269/258 ms. ASan sızıntı ve UBSan hata kesmesi etkin. [Günlük](../build/roc-diag-001/logs/debug-delivery-ctest.log) |
-| QML %100, %125, %150, %200 | PASS | Her ölçekte 42/42. Yeni workspace testi filtre, geçmiş, erişilebilir ad, klavye, sentetik RTL ve rapor önizlemesini içerir. [100](../build/roc-diag-001/logs/qml-final-1.log) · [125](../build/roc-diag-001/logs/qml-final-1.25.log) · [150](../build/roc-diag-001/logs/qml-final-1.5.log) · [200](../build/roc-diag-001/logs/qml-final-2.log) |
-| Python | PASS | 16/16. [Paketleme ve yardımcı testleri](../build/roc-diag-001/logs/python.log) |
-| EN/TR/DE/ES | PASS | Dil başına 1.580 etkin QML iletisi ve C++ raporuyla 1.583 etkin ileti. [QML](../build/roc-diag-001/logs/catalog-qml.log) · [Rapor dahil](../build/roc-diag-001/logs/catalog-with-report.log) |
-| Yeni teşhis fixture’ları | PASS | QtTest 19/19, kurulum ve temizlik dahil. Normal, eksik, geçersiz, sıfır, bayat, donanım yokluğu, çoklu aygıt, VM/container, bağlantı kaybı, sıralı zaman damgaları, değişiklik odaklı özet bildirimi, olay birleştirme ve çözülme, tampon, gizlilik ve iki biçim. [Release günlüğü](../build/roc-diag-001/logs/release-delivery-ctest.log) |
-| Daemon örneklemesi ve kapanış | PASS | İzole daemon ve sahte sağlayıcı 248–254 ms. SIGTERM çıkışı 0. [Günlük](../build/roc-diag-001/logs/daemon-cadence.log) |
-| Kontrollü yük, donanım ve yetkilendirme | PASS | İki CPU işçisiyle taban/yetki/envanter 254/258/274 ms. 600 ms yetki yanıtı sırasında olay döngüsü 15 kez ilerledi ve en uzun aralık 50 ms oldu. Pasif termal süreklilik, yetkilendirme gecikmesi, kopuş ve politika hatası fixture’ları. [Günlük](../build/roc-diag-001/logs/thermal-under-load.log) |
-| Servis yeniden bağlantısı, özel güç profili ve backlight | PASS | D-Bus çevrimdışı/yeniden bağlantı sırasında CPU örnekleri sürdü. Ayrı özel veri yolu ve geçici backlight ile güç/parlaklık 4/4 iki yapılandırmada. [Bağlantı](../build/roc-diag-001/logs/disconnect.log) · [Release](../build/roc-diag-001/logs/release-power-fixtures.log) · [ASan/UBSan](../build/roc-diag-001/logs/debug-power-fixtures.log) |
+| Release CTest | PASS | 30/30, 61,82 s. D-Bus 45,78 s. Taban/yetki/envanter termal örnek aralıkları 255/278/260 ms. Günlük (`../build/roc-diag-001/logs/release-delivery-ctest.log`) |
+| Debug ASan/UBSan CTest | PASS | 30/30, 78,53 s. D-Bus 53,88 s. Taban/yetki/envanter termal örnek aralıkları 256/269/258 ms. ASan sızıntı ve UBSan hata kesmesi etkin. Günlük (`../build/roc-diag-001/logs/debug-delivery-ctest.log`) |
+| QML %100, %125, %150, %200 | PASS | Her ölçekte 42/42. Yeni workspace testi filtre, geçmiş, erişilebilir ad, klavye, sentetik RTL ve rapor önizlemesini içerir. 100 (`../build/roc-diag-001/logs/qml-final-1.log`) · 125 (`../build/roc-diag-001/logs/qml-final-1.25.log`) · 150 (`../build/roc-diag-001/logs/qml-final-1.5.log`) · 200 (`../build/roc-diag-001/logs/qml-final-2.log`) |
+| Python | PASS | 16/16. Paketleme ve yardımcı testleri (`../build/roc-diag-001/logs/python.log`) |
+| EN/TR/DE/ES | PASS | Dil başına 1.580 etkin QML iletisi ve C++ raporuyla 1.583 etkin ileti. QML (`../build/roc-diag-001/logs/catalog-qml.log`) · Rapor dahil (`../build/roc-diag-001/logs/catalog-with-report.log`) |
+| Yeni teşhis fixture’ları | PASS | QtTest 19/19, kurulum ve temizlik dahil. Normal, eksik, geçersiz, sıfır, bayat, donanım yokluğu, çoklu aygıt, VM/container, bağlantı kaybı, sıralı zaman damgaları, değişiklik odaklı özet bildirimi, olay birleştirme ve çözülme, tampon, gizlilik ve iki biçim. Release günlüğü (`../build/roc-diag-001/logs/release-delivery-ctest.log`) |
+| Daemon örneklemesi ve kapanış | PASS | İzole daemon ve sahte sağlayıcı 248–254 ms. SIGTERM çıkışı 0. Günlük (`../build/roc-diag-001/logs/daemon-cadence.log`) |
+| Kontrollü yük, donanım ve yetkilendirme | PASS | İki CPU işçisiyle taban/yetki/envanter 254/258/274 ms. 600 ms yetki yanıtı sırasında olay döngüsü 15 kez ilerledi ve en uzun aralık 50 ms oldu. Pasif termal süreklilik, yetkilendirme gecikmesi, kopuş ve politika hatası fixture’ları. Günlük (`../build/roc-diag-001/logs/thermal-under-load.log`) |
+| Servis yeniden bağlantısı, özel güç profili ve backlight | PASS | D-Bus çevrimdışı/yeniden bağlantı sırasında CPU örnekleri sürdü. Ayrı özel veri yolu ve geçici backlight ile güç/parlaklık 4/4 iki yapılandırmada. Bağlantı (`../build/roc-diag-001/logs/disconnect.log`) · Release (`../build/roc-diag-001/logs/release-power-fixtures.log`) · ASan/UBSan (`../build/roc-diag-001/logs/debug-power-fixtures.log`) |
 
 Standart CTest koşusu canlı NVIDIA SMI ve iki canlı systemd zincirini çevre koşulu nedeniyle atladı. Güç profili ve parlaklık için standart koşuda atlanan iki test yukarıdaki özel fixture koşusunda çalıştırıldı. Sıcaklık sınırları 250 ms hedef, 375 ms test eşiği ve 60 s D-Bus hedef süresi olarak korundu. Saklı ROC-SEC-001 performans kayıtları tarihsel karşılaştırmadır.
 
@@ -74,7 +76,7 @@ SEC kapanışındaki Release ikilisi ve ROC-DIAG-001 aynı oturumda, dönüşüm
 | Canlı telemetri son RSS | 120,79 MiB | 119,91 MiB |
 | Canlı telemetride sunulan kare | 81 | 82 |
 
-Aynı oturum referansı görev başlangıcında kopyalanan ROC-SEC-001 Release ikilisidir. Tarihsel SEC medyanı 310 ms, boşta CPU %0,57 ve RSS 113,39 MiB olarak kaydedilmişti. İlk teşhis adayında aynı yöntemle boşta CPU medyanı %2,29, eşleştirilen SEC ikilisinde %0,57 idi. Bu gözlem üzerine özet değişikliği bildirimi ayrıntı bildiriminden ayrıldı. Son tablo değişiklik sonrası ölçümleri gösterir. Üç tekrarlı QEMU ölçümü farkın nedenini tek başına ayrıştırmaya yetmez. [İlk karşılaştırma](../build/roc-diag-001/logs/before-summary-optimization/) · [İkili özetleri](../build/roc-diag-001/logs/performance-binary-digests.log) [SEC 1](../build/roc-diag-001/logs/sec-idle-1.log) · [SEC 2](../build/roc-diag-001/logs/sec-idle-2.log) · [SEC 3](../build/roc-diag-001/logs/sec-idle-3.log) · [DIAG 1](../build/roc-diag-001/logs/diag-idle-1.log) · [DIAG 2](../build/roc-diag-001/logs/diag-idle-2.log) · [DIAG 3](../build/roc-diag-001/logs/diag-idle-3.log) · [SEC canlı](../build/roc-diag-001/logs/sec-live.log) · [DIAG canlı](../build/roc-diag-001/logs/diag-live.log)
+Aynı oturum referansı görev başlangıcında kopyalanan ROC-SEC-001 Release ikilisidir. Tarihsel SEC medyanı 310 ms, boşta CPU %0,57 ve RSS 113,39 MiB olarak kaydedilmişti. İlk teşhis adayında aynı yöntemle boşta CPU medyanı %2,29, eşleştirilen SEC ikilisinde %0,57 idi. Bu gözlem üzerine özet değişikliği bildirimi ayrıntı bildiriminden ayrıldı. Son tablo değişiklik sonrası ölçümleri gösterir. Üç tekrarlı QEMU ölçümü farkın nedenini tek başına ayrıştırmaya yetmez. İlk karşılaştırma (`../build/roc-diag-001/logs/before-summary-optimization/`) · İkili özetleri (`../build/roc-diag-001/logs/performance-binary-digests.log`) SEC 1 (`../build/roc-diag-001/logs/sec-idle-1.log`) · SEC 2 (`../build/roc-diag-001/logs/sec-idle-2.log`) · SEC 3 (`../build/roc-diag-001/logs/sec-idle-3.log`) · DIAG 1 (`../build/roc-diag-001/logs/diag-idle-1.log`) · DIAG 2 (`../build/roc-diag-001/logs/diag-idle-2.log`) · DIAG 3 (`../build/roc-diag-001/logs/diag-idle-3.log`) · SEC canlı (`../build/roc-diag-001/logs/sec-live.log`) · DIAG canlı (`../build/roc-diag-001/logs/diag-live.log`)
 
 ### Değiştirilen dosyalar
 
@@ -87,7 +89,7 @@ Aynı oturum referansı görev başlangıcında kopyalanan ROC-SEC-001 Release i
 
 ### Görsel kanıt ve örnek rapor
 
-Ekran görüntüleri QEMU üzerinde Qt Quick yazılım çizimi ve yalıtılmış IPC ile alındı. Örnekler uygulamadaki aynı önizlemeden kaydedildi. Kimliklerin takma adları ve dışa aktarım dosya kipleri, Python doğrulamasıyla kontrol edildi. [Eser denetimi](../build/roc-diag-001/logs/artifact-audit.log)
+Ekran görüntüleri QEMU üzerinde Qt Quick yazılım çizimi ve yalıtılmış IPC ile alındı. Örnekler uygulamadaki aynı önizlemeden kaydedildi. Kimliklerin takma adları ve dışa aktarım dosya kipleri, Python doğrulamasıyla kontrol edildi. Eser denetimi (`../build/roc-diag-001/logs/artifact-audit.log`)
 
 - [Sistem Sağlığı, Türkçe ve açık tema](roc-diag-001/diagnostics-light-tr.png)
 - [System Health, İngilizce ve koyu tema](roc-diag-001/diagnostics-dark-en.png)

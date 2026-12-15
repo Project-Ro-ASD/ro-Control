@@ -1,5 +1,7 @@
 # Final Release Acceptance Matrix
 
+> Evidence paths under `build/` refer to local run outputs absent from the tracked repository. The recorded results and original paths are retained below.
+
 Önceki kabul makbuzlarının ürün kaynağı `d0ebf74b38ac8eaa1f802d722bbf62bc90eb841d`. Yerel kapanış, bu aday ve kabul belgeleri üzerine Ro-Store Navigation1 istemcisini ekler. Gereksinim numaraları birleşik ROC-RC-001 görevini gösterir. Yerel ortam Fedora 45 AArch64 QEMU ve Qt 6.12.1. Fixture veya kaynak kanıtı ilgili satırda belirtilen kapsamı kapatır. Kurulu Fedora 44/45 ve fiziksel kombinasyonlar için devir koşulları ayrıca belirtilmiştir. Orijinal RO-ASD Rev03 yol haritası çalışma alanında bulunamadı. Gereksinim eşlemesi, özgün kopya sağlanana kadar BLOCKED. [Depodaki System Control Center yol haritası](../SYSTEM-CONTROL-CENTER-ROADMAP.md) · [Kapanış raporu](../ROC-RC-001-RESULTS.md)
 
 | Alan ve gereksinim | Kanıt ve ortam | Sonuç | Açık risk ve kapanış |
@@ -30,13 +32,13 @@
 
 ## Yerel yazılım kapanışı
 
-- **Navigation1 PASS.** Oturum veri yolunda yetenek keşfi, paket ve arama gezinmesi, depo ipucu, yanıt son tarihi, servis sahibi denetimi ve yeni sahip üzerinden yeniden keşif. Kontrollü soğuk aktivasyon ve sahip değişirken eski yanıtın reddi doğrulandı. Manuel arama yolu korunuyor. [Kaynak ve XML makbuzu](../../build/roc-rc-001/local-integration/source.txt) · [İstemci testi](../../build/roc-rc-001/local-integration/navigation-targeted.log)
-- **Tam yerel regresyon PASS.** Release 33/33, ASan/UBSan 33/33 ve paketleme testleri 16/16. Theme ve DriverPage, iki yapılandırmada %100, %125, %150 ve %200 ölçeklerde geçti. [Release CTest](../../build/roc-rc-001/local-integration/release-ctest.log) · [ASan/UBSan CTest](../../build/roc-rc-001/local-integration/debug-ctest.log) · [Paketleme testleri](../../build/roc-rc-001/local-integration/packaging.log)
+- **Navigation1 PASS.** Oturum veri yolunda yetenek keşfi, paket ve arama gezinmesi, depo ipucu, yanıt son tarihi, servis sahibi denetimi ve yeni sahip üzerinden yeniden keşif. Kontrollü soğuk aktivasyon ve sahip değişirken eski yanıtın reddi doğrulandı. Manuel arama yolu korunuyor. Kaynak ve XML makbuzu (`../../build/roc-rc-001/local-integration/source.txt`) · İstemci testi (`../../build/roc-rc-001/local-integration/navigation-targeted.log`)
+- **Tam yerel regresyon PASS.** Release 33/33, ASan/UBSan 33/33 ve paketleme testleri 16/16. Theme ve DriverPage, iki yapılandırmada %100, %125, %150 ve %200 ölçeklerde geçti. Release CTest (`../../build/roc-rc-001/local-integration/release-ctest.log`) · ASan/UBSan CTest (`../../build/roc-rc-001/local-integration/debug-ctest.log`) · Paketleme testleri (`../../build/roc-rc-001/local-integration/packaging.log`)
 - **İnceleme yapılandırması PASS.** Global üst başlığın kaldırıldığı arayüz için yalıtılmış Wayland başlatıcısı açılış denetiminde çalıştı. Kullanıcı görsel kabulü madde 11’de açık. [Görseller ve başlatıcı](UI-VISUAL-BEFORE-AFTER.md)
 
 ## Açık kabul kapsamı
 
-- **Fiziksel Linux ve ana makine korelasyonu.** 451, 480, 780 ve 1.088 ms ihlalleri FAIL. 375 ms test sınırı korunuyor. 7.195 neslin tam daemon izinin SHA-256 kaydı doğrulandı. Bu kapanışta uzun koşu tekrarlanmadı. Bağımsız fiziksel termal koruma P0 BLOCKED. [Uzun koşu raporu](LONG-RUNNING-STABILITY-REPORT.md) · [Tam daemon izi](../../build/roc-rc-001/closure/soak-1800/soak-daemon.log)
+- **Fiziksel Linux ve ana makine korelasyonu.** 451, 480, 780 ve 1.088 ms ihlalleri FAIL. 375 ms test sınırı korunuyor. 7.195 neslin tam daemon izinin SHA-256 kaydı doğrulandı. Bu kapanışta uzun koşu tekrarlanmadı. Bağımsız fiziksel termal koruma P0 BLOCKED. [Uzun koşu raporu](LONG-RUNNING-STABILITY-REPORT.md) · Tam daemon izi (`../../build/roc-rc-001/closure/soak-1800/soak-daemon.log`)
 - **Üretim ve harici ekipler.** Kurulu Ro-Store, Sentinel eklentisi, imzalı depo/üretim imajı, fiziksel cihaz güvenliği ve son kullanıcı görsel kabulü açık. [Devir listesi](FINAL-RELEASE-HANDOFF-CHECKLIST.md)
 
 ## System Tray ve sürüm hazırlığı

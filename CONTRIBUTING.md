@@ -29,6 +29,8 @@ cmake --build build --parallel
 ctest --test-dir build --output-on-failure
 ```
 
+See the [Fedora build guide](docs/BUILD.md) for Linux build dependencies and the D-Bus test session. Packaging integration tests require Linux tooling, including `flock`; use the Fedora CI results for package validation when working from macOS.
+
 Fedora contributors can use:
 
 ```bash

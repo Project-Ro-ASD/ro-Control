@@ -1,16 +1,18 @@
 # Ro-Theme integration
 
 Ro-Control consumes the accepted Ro-Theme decisions documented in
-[Ro-Theme-Docs](https://github.com/Project-Ro-ASD/Ro-Theme-Docs): TOK-01/02/04/08/12/13/16,
+[Ro-Theme-Docs](https://github.com/Project-Ro-ASD/Ro-Theme-Docs) (repository access required): TOK-01/02/04/08/12/13/16,
 COL-04/24/28/33, APP-14 and FNT-01/09. This integration covers application content;
 Plasma, window decorations, login, wallpaper and distribution defaults belong to their own packages.
 
 ## Shared source
 
-`data/theme/upstream.json` pins the upstream commit and checksums. The two color JSON snapshots
-and generated `src/qml/style/RoTokens.qml` come unchanged from that commit of
-[Ro-Theme](https://github.com/Project-Ro-ASD/Ro-Theme/tree/6d15eadf96b19afdab6b58ae6e14e372050c08ca).
-RoTokens retains its upstream license header. There is no runtime dependency on ro-theme.
+[The snapshot manifest](../data/theme/upstream.json) records the Ro-Theme
+revision and checksums for the two color JSON snapshots and
+`src/qml/style/RoTokens.qml`. The local snapshots match those checksums.
+RoTokens retains its SPDX header. See the [provenance review](../THIRD_PARTY_NOTICES.md#ro-theme-snapshots)
+for the upstream revision access and license scope. There is no runtime
+dependency on ro-theme.
 
 `python3 tools/sync-theme.py` generates `Palettes.js` from the snapshots;
 `python3 tools/sync-theme.py --check` verifies the generated copy in CI.

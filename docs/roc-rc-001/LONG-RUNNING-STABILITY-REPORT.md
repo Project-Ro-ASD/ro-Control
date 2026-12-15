@@ -1,5 +1,7 @@
 # Long-Running Stability Report
 
+> Evidence paths under `build/` refer to local run outputs absent from the tracked repository. The recorded results and original paths are retained below.
+
 Ölçüm sözleşmesinde daemon D-Bus üzerindeki sampleIntervalMs, GpuMonitor tarafından yayımlanan son örneklerin kaynak monotonic yakalama damgalarının farkıdır. İstemcinin yanıt aralığı ve kuyruğa teslim anı ayrı ölçümlerdir. Telemetri sorgusu son nesli döndürdüğü için atlanan bir neslin örnek aralığı geri alınamaz. StaleSamples işçi son teslim süresini aşan sonuçları sayar. LastValidSampleUtcMs önceki geçerli örneği gösterebilir.
 
 ## R3 ham makbuz doğrulaması
@@ -86,7 +88,7 @@ Maksimum kayıt sayısı 32.768. Tamamen dolduğunda yeni kayıtlar için overfl
 
 ### R3 konuk günlükleriyle ek korelasyon
 
-14 Aralık guest boot kimliği `473f64c26497454ea7cc3356f06d8f75`. R3 GUI boşluğu 4.074,264619–4.077,182693 s. Gözlemci 4.077,203024 s’de döndü. Guest journal’da SPICE agent ilk ilgili kaydı **4.077,223951 s**, Virtual-1 aygıt bilgisi **4.077,247681 s**, PowerDevil DRM değişimi **4.077,305831 s**. İlk SPICE kaydı gözlemci dönüşünden yaklaşık **21 ms** sonra. Bu zamanlama kullanıcı tarafından bildirilen sanal ekran/VM müdahalesiyle uyumludur. Aynı boot’ta bu aralık için kernel suspend/resume veya yeni guest boot kaydı bulunmadı. Chrony ileri saat sıçramalarını farklı monotonic zamanlarda, 1.499,431 ve 3.750,811 s’de bildirdi. Konuk ekran istemcisinin yeniden bağlanması, host scheduling ve QEMU pause/continue olaylarını ayırmak için host tarafı lifecycle kaydı gerekli. Sonraki RC’deki 422 ve 381 ms olayları için bu korelasyon geçerli sayılmaz. [Makbuz](../../build/roc-rc-001/closure/r3-vm-guest-correlation.log)
+14 Aralık guest boot kimliği `473f64c26497454ea7cc3356f06d8f75`. R3 GUI boşluğu 4.074,264619–4.077,182693 s. Gözlemci 4.077,203024 s’de döndü. Guest journal’da SPICE agent ilk ilgili kaydı **4.077,223951 s**, Virtual-1 aygıt bilgisi **4.077,247681 s**, PowerDevil DRM değişimi **4.077,305831 s**. İlk SPICE kaydı gözlemci dönüşünden yaklaşık **21 ms** sonra. Bu zamanlama kullanıcı tarafından bildirilen sanal ekran/VM müdahalesiyle uyumludur. Aynı boot’ta bu aralık için kernel suspend/resume veya yeni guest boot kaydı bulunmadı. Chrony ileri saat sıçramalarını farklı monotonic zamanlarda, 1.499,431 ve 3.750,811 s’de bildirdi. Konuk ekran istemcisinin yeniden bağlanması, host scheduling ve QEMU pause/continue olaylarını ayırmak için host tarafı lifecycle kaydı gerekli. Sonraki RC’deki 422 ve 381 ms olayları için bu korelasyon geçerli sayılmaz. Makbuz (`../../build/roc-rc-001/closure/r3-vm-guest-correlation.log`)
 
 ### Nihai 30 dakika · FAIL
 
@@ -101,7 +103,7 @@ Maksimum kayıt sayısı 32.768. Tamamen dolduğunda yeni kayıtlar için overfl
 
 İlk üç olay timer ağırlıklı, son olay sağlayıcı sorgusu ağırlıklı. Tüm koşu maksimumları worker kuyruğu 12 ms, sonuçtan ana döngüye 10 ms, teslimden yayın dönüşüne 2 ms ve sonuçtan termal handler dönüşüne 10 ms. GUI 1.809,5 s, 60/60 Drivers ve 60/60 rapor hazırlığı. Gecikmeli sağlayıcı 25 kez durduruldu ve yeniden bağlandı. GUI son RSS 153,21 MiB, 9 thread, CPU ortalaması %2,16. Konuk başlangıç cgroup kotası `max`, CPU throttle sayacı 0. Ortak host scheduler ve QEMU izi mevcut değil. Daha uzun 2 saatlik tekrar **NOT TESTED**. Aynı VM’de eşik tekrar aşıldığı için devir, host korelasyonu veya fiziksel Linux üzerinde yapılır.
 
-- [Daemon kayıt analizi](../../build/roc-rc-001/closure/soak-1800/receipt-summary.json)
-- [GUI, istemci ve sistem gözlemci analizi](../../build/roc-rc-001/closure/soak-1800/client-and-gui-summary.txt)
+- Daemon kayıt analizi (`../../build/roc-rc-001/closure/soak-1800/receipt-summary.json`)
+- GUI, istemci ve sistem gözlemci analizi (`../../build/roc-rc-001/closure/soak-1800/client-and-gui-summary.txt`)
 
 Konuk gözlemcisinde örneklenen cgroup throttle sayacı koşu boyunca 0. GUI RSS ilk örnekte 124,79 MiB, medyan 151,20, en yüksek 153,21 MiB. GUI 8–10 thread aralığında kaldı. Daemon RSS 47,06–47,79 MiB, thread sayısı 6. `/proc/<pid>/schedstat` ana iş parçacığı birikimli çalışma/bekleme farkları GUI için yaklaşık 34,995/16,683 s, daemon için 9,304/9,378 s. Bunlar konuk içi sayaçlar. İki büyük GUI boşluğunun çok düşük CPU ve gözlenen sıra beklemesiyle birlikte oluşması host vCPU izinin rolünü açık bırakıyor.

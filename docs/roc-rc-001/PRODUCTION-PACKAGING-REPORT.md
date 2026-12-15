@@ -1,5 +1,7 @@
 # Production Packaging Report
 
+> Evidence paths under `build/` refer to local run outputs absent from the tracked repository. The recorded results and original paths are retained below.
+
 | Kontrol | Kanıt | Durum |
 | --- | --- | --- |
 | Hedef | Önceki Ro-Infrastructure Fedora 44 üretim hattı. Geliştirme ve önceki regresyon Fedora 45 AArch64. [Güncel ekosistem](ECOSYSTEM-COMPATIBILITY-MATRIX.md) | PASS |
@@ -23,7 +25,7 @@ Paket ve imaj ekibi imzalı RPM’i ve eski sürümü referans Fedora 44 KDE ima
 
 ## Birleşik aday d0ebf74
 
-14 Aralık Ro-Infrastructure main `887e664501da` altında registry v1, hedef Fedora 44, x86_64/AArch64 ve test/dev/beta/stable ile ayrı kernel-experimental kanalı görüldü. O tarihte #54 açıktı. 15 Aralık `f14bb2eeee44` commit’i ile #54 birleşti ve registry **Fedora 44 ve 45** hedeflerini içeriyor. Konuk Fedora 45 AArch64. Fedora 44 konteyner deseni arm64 manifestine çözüldü. Genel dağıtım kararı Ro-ASD üretim imajı, imzalı repo ve etkin SELinux üzerinde verilmeli. [Upstream makbuzu](ECOSYSTEM-COMPATIBILITY-MATRIX.md) · [Fedora 44 konteyner yayını](https://fedoraproject.org/spins/minimal/download/)
+14 Aralık Ro-Infrastructure main `887e664501da` altında registry v1, hedef Fedora 44, x86_64/AArch64 ve test/dev/beta/stable ile ayrı kernel-experimental kanalı görüldü. O tarihte #54 açıktı. 15 Aralık `f14bb2eeee44` commit’i ile #54 birleşti ve registry **Fedora 44 ve 45** hedeflerini içeriyor. Konuk Fedora 45 AArch64. Fedora 44 konteyner deseni arm64 manifestine çözüldü. Genel dağıtım kararı Ro-ASD üretim imajı, imzalı repo ve etkin SELinux üzerinde verilmeli. [Upstream makbuzu](ECOSYSTEM-COMPATIBILITY-MATRIX.md)
 
 Tam RPM’de Qt 6/KF6, Polkit, DNF ve RPM bağımlılıkları, desktop/AppStream/ikon/çeviri kaynakları, KDE bildirim dosyası ve CLI tamamı incelendi. CLI ile aynı yürütülebilir sistem Control1/legacy daemon’u ve kullanıcı session bridge’i barındırıyor. Helper root sahipliğinde çalıştırılabilir payload, Polkit eylemleri ve sistem D-Bus aktivasyonu paketleniyor. systemd birimleri kendi kapsamlarında aynı hizmet dosya adını kullanıyor. Fedora 45 konuğunda SELinux devre dışı. Dosya izinleri ve birim izolasyonu statik inceleme kanıtıdır. Enforcing, Secure Boot ve yetkilendirme ajanı kurulu üretim imajında doğrulanmalıdır.
 
@@ -44,11 +46,11 @@ Aynı kaynak arşivinden Fedora 45 tam SRPM ve ikili RPM üretildi. İlk tam ür
 | RPM’den çıkarılan `/usr/bin/ro-control` | `f9afffa71da3f4a1668a9122d504b0cbd7a6e74f9d435531d4bd94bd05c35615` |
 | RPM’den çıkarılan `/usr/bin/ro-control-preview` | `b1c32fd76e2e98ed2b0a6d0ac5a36bdd375bdf187ac18df97d164019797689b0` |
 
-[Payload makbuzu](../../build/roc-rc-001/closure/rpm/fc45-payload-check.log) · [Tam RPM derleme günlüğü](../../build/roc-rc-001/closure/rpm/full-retry.log)
+Payload makbuzu (`../../build/roc-rc-001/closure/rpm/fc45-payload-check.log`) · Tam RPM derleme günlüğü (`../../build/roc-rc-001/closure/rpm/full-retry.log`)
 
 ### Fedora 44 AArch64 önizleme
 
-Fedora 44 arm64 baz imajı manifest özeti `sha256:c96e0cfbbc8d1b1b6822c593382f870d9f76abc98c88d60d16a5a7ec1af7658e`. İlk bind-mount izin hatası sonrası kaynak arşivi stdin üzerinden rootless Podman’a aktarıldı. Qt 6.11.3 ile SRPM/RPM, `%check`, temiz DNF işlem testi, kurulum, `rpm -V`, JSON ve negatif CLI, offscreen pencere, yeniden kurulum ve kaldırma **PASS**. Önceki tam sürümden geçiş, fiziksel Auto/default ve Ro-ASD imajı kabulü ayrı. [Konteyner makbuzu](../../build/roc-rc-001/closure/rpm/f44-preview/retry.log)
+Fedora 44 arm64 baz imajı manifest özeti `sha256:c96e0cfbbc8d1b1b6822c593382f870d9f76abc98c88d60d16a5a7ec1af7658e`. İlk bind-mount izin hatası sonrası kaynak arşivi stdin üzerinden rootless Podman’a aktarıldı. Qt 6.11.3 ile SRPM/RPM, `%check`, temiz DNF işlem testi, kurulum, `rpm -V`, JSON ve negatif CLI, offscreen pencere, yeniden kurulum ve kaldırma **PASS**. Önceki tam sürümden geçiş, fiziksel Auto/default ve Ro-ASD imajı kabulü ayrı. Konteyner makbuzu (`../../build/roc-rc-001/closure/rpm/f44-preview/retry.log`)
 
 | Aday hedef paketi | SHA-256 |
 | --- | --- |
@@ -57,7 +59,7 @@ Fedora 44 arm64 baz imajı manifest özeti `sha256:c96e0cfbbc8d1b1b6822c593382f8
 | Tam Fedora 45 AArch64 SRPM | `dc6803da29a34da73a42174b11c5ca62225e2d688b2f876d0872d65c6f85dadc` |
 | Her iki ürünün aday tar.gz kaynağı | `6563b2854b06a8bab9e96291075d2e665bede9f2e96433ad259d1b985cd1b75d` |
 
-Derleme araçları bulunmayan ikinci Fedora 44 konteynerinde önizleme RPM’i tekrar temiz DNF işlemiyle kuruldu, `rpm -V` ve pencere açılışı geçti. Ayrı test araçları sonradan eklendi. Özel veri yolunda Control1 ve legacy mutasyon çağrıları ikisi de `ServiceUnknown` döndürdü. CLI snapshot ve negatif seçenekler, yeniden kurulum ve kaldırma **PASS**. [Temiz runtime makbuzu](../../build/roc-rc-001/closure/rpm/f44-preview/clean-runtime.log)
+Derleme araçları bulunmayan ikinci Fedora 44 konteynerinde önizleme RPM’i tekrar temiz DNF işlemiyle kuruldu, `rpm -V` ve pencere açılışı geçti. Ayrı test araçları sonradan eklendi. Özel veri yolunda Control1 ve legacy mutasyon çağrıları ikisi de `ServiceUnknown` döndürdü. CLI snapshot ve negatif seçenekler, yeniden kurulum ve kaldırma **PASS**. Temiz runtime makbuzu (`../../build/roc-rc-001/closure/rpm/f44-preview/clean-runtime.log`)
 
 ### Fedora 44 AArch64 tam paket
 
@@ -68,10 +70,10 @@ Qt 6.11.3 tabanlı hedef konteynerinde kaynak ve ikili RPM üretildi. Paket `%ch
 | İkili RPM | `6fd4fed9c19790dc4b1e23d0d1c2b47da60a9959f7287178c98239c7c7f00a5c` |
 | SRPM | `fc4361824dc67f6bac293939020f2ecd4225fb371897bb3ab60e716617fe215f` |
 
-[Fedora 44 derleme makbuzu](../../build/roc-rc-001/closure/rpm/f44-full/run.log) · [Kurulu paket makbuzu](../../build/roc-rc-001/closure/rpm/f44-full/smoke-retry/run.log)
+Fedora 44 derleme makbuzu (`../../build/roc-rc-001/closure/rpm/f44-full/run.log`) · Kurulu paket makbuzu (`../../build/roc-rc-001/closure/rpm/f44-full/smoke-retry/run.log`)
 
 ### Fedora 45 AArch64 kurulu tam paket
 
-Temiz Fedora 45 arm64 konteyner manifesti `sha256:dc4565da9a995282fb0de7fbb78f1d7b6d1c7c50289019a3e4a1a7dc6c8145a0`. Derleme bağımlılıkları olmadan DNF işlem testi, tam paket kurulum ve yeniden kurulum geçti. Fedora 44 yapısından Fedora 45 yapısına paket değişimi, `rpm -V`, CLI/helper ve özel veri yolunda iki arayüz, GUI tek örnek ve süreç kaybı toparlanması, Fedora 44 RPM’ine geri alma ve son kaldırma tamamlandı. Bu işlem aynı Fedora 45 konteynerindeki RPM değişimidir. Boot edilen Ro-ASD 44→45 işletim sistemi geçişi ayrı kabul. [Kurulu paket makbuzu](../../build/roc-rc-001/closure/rpm/f45-runtime/run.log)
+Temiz Fedora 45 arm64 konteyner manifesti `sha256:dc4565da9a995282fb0de7fbb78f1d7b6d1c7c50289019a3e4a1a7dc6c8145a0`. Derleme bağımlılıkları olmadan DNF işlem testi, tam paket kurulum ve yeniden kurulum geçti. Fedora 44 yapısından Fedora 45 yapısına paket değişimi, `rpm -V`, CLI/helper ve özel veri yolunda iki arayüz, GUI tek örnek ve süreç kaybı toparlanması, Fedora 44 RPM’ine geri alma ve son kaldırma tamamlandı. Bu işlem aynı Fedora 45 konteynerindeki RPM değişimidir. Boot edilen Ro-ASD 44→45 işletim sistemi geçişi ayrı kabul. Kurulu paket makbuzu (`../../build/roc-rc-001/closure/rpm/f45-runtime/run.log`)
 
-Fedora 45 AArch64 tabanında ayrı önizleme konteyneri de temiz RPM kurulumu, `rpm -V`, offscreen GUI, snapshot, negatif CLI ve özel Control1/legacy mutasyon çağrılarının ServiceUnknown ile reddi, yeniden kurulum ve kaldırmayı geçti. [Kurulu önizleme makbuzu](../../build/roc-rc-001/closure/rpm/f45-preview/clean-runtime.log)
+Fedora 45 AArch64 tabanında ayrı önizleme konteyneri de temiz RPM kurulumu, `rpm -V`, offscreen GUI, snapshot, negatif CLI ve özel Control1/legacy mutasyon çağrılarının ServiceUnknown ile reddi, yeniden kurulum ve kaldırmayı geçti. Kurulu önizleme makbuzu (`../../build/roc-rc-001/closure/rpm/f45-preview/clean-runtime.log`)

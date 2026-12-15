@@ -1,5 +1,7 @@
 # ROC-SEC-001 — Güvenlik sertleştirmesi ve sistem güvenliği doğrulaması
 
+> Evidence paths under `build/` refer to local run outputs absent from the tracked repository. The recorded results and original paths are retained below.
+
 ## 1. Git durumu ve ROC-HW-001 kapanışı
 
 | Denetim | Sonuç | Kanıt |
@@ -50,7 +52,7 @@ GUI, hizmetin sistem veri yolu vekillerini oturum kullanıcısı olarak kullanı
 - Normal süreç işlemleri oturum kullanıcısının çekirdek yetkileriyle yürütülür. Geçerli bir pidfd doğrudan sinyali aynı süreç nesnesine bağlar. `setpriority(PRIO_PROCESS, pid, ...)` ve ayrıcalıklı kabuk yardımcısı sayısal PID kullanır. Başlangıç zamanı kontrolü ile bu çağrılar arasında dar bir yarış penceresi kalır. Kontrollü çocuk süreç ve fixture ile bir önceki kimlik, çıkmış süreç, izin reddi, sinyal ve nice sonucu sınanır. [Linux setpriority sözleşmesi](https://man7.org/linux/man-pages/man2/setpriority.2.html)
 - SystemdProvider sistem ve kullanıcı birimlerini ayrı veri yollarında tutar. Birim adı ve işlem türü doğrulanır, ayrıcalıklı işlem systemd’nin kendi Polkit kontrolüne gider. Servisin kabul ettiği iş ve tamamlanma sonucu ayrıdır. Canlı sistemde PCI, logind, kritik sistem birimi veya gerçek kullanıcı süreci değişikliği yapılmadı.
 - Makine servisi GPU seçimini politika dizininde saklar. Önceki kurulumlarda farklı bir Qt ayar yolundaki seçimin yeni dizine aktarılması ve kurulu servis yükseltmesi BLOCKED.
-- **PASS · Paket statik denetimi.** Spec genişletildi, CMake kurulumu `DESTDIR` altında yapıldı. İkili ve yardımcı 0755, Polkit/D-Bus dosyaları 0644. Sistem veri yolu sahipliği root, politika dizini `0700`, servis `UMask=0077`. Sistem birimi `NoNewPrivileges`, `PrivateTmp`, `ProtectHome`, `RestrictSUIDSGID`, `LockPersonality`, `ProtectControlGroups` ve `ProtectKernelLogs` kullanır. Canlı RPM kurulum zinciri, SELinux ve gerçek sağlayıcı uyumluluğu BLOCKED. Donanım veri yollarını tümden kapatan bir aygıt izolasyonu eklenmedi. [Paket denetimi](../build/roc-sec-001/logs/resume-package-static.log)
+- **PASS · Paket statik denetimi.** Spec genişletildi, CMake kurulumu `DESTDIR` altında yapıldı. İkili ve yardımcı 0755, Polkit/D-Bus dosyaları 0644. Sistem veri yolu sahipliği root, politika dizini `0700`, servis `UMask=0077`. Sistem birimi `NoNewPrivileges`, `PrivateTmp`, `ProtectHome`, `RestrictSUIDSGID`, `LockPersonality`, `ProtectControlGroups` ve `ProtectKernelLogs` kullanır. Canlı RPM kurulum zinciri, SELinux ve gerçek sağlayıcı uyumluluğu BLOCKED. Donanım veri yollarını tümden kapatan bir aygıt izolasyonu eklenmedi. Paket denetimi (`../build/roc-sec-001/logs/resume-package-static.log`)
 - **PASS · Denetim fixture’ı.** Bellekteki 200 kaydın her biri UTC zaman, işlem, güvenli hedef etiketi, D-Bus benzersiz istemci adı ve sonuç taşır. `read-audit` olmadan kayıtlar okunamaz. Kamuya açık audit yayını yoktur. Geçersiz hedefte ham kimlik ve kalıcılık hatasında dosya yolu kayda yazılmaz. Kurulu servis ve üçüncü taraf journal içeriğinin canlı gizlilik incelemesi BLOCKED.
 - Sentinel soketinde UID, sahiplik, dizin izni ve çerçeve boyutu doğrulanır. Yanıt serbest metni sistem komutu olarak yürütülmez. Gelecek işlem önerileri kullanıcı onayına, bağımsız hedef doğrulamasına ve ilgili işlem için Polkit kararına bağlıdır. Bu teslimde AI işlem yetkisi uygulanmadı.
 - RO-Repo kaynak deposunun arşivlenme planı ile yerel RPM kanal kimlikleri ayrı belge konularıdır. Ro-Infrastructure üretim ve yayın kapsamındadır. Yerel ayrıştırıcı TLS, `gpgcheck` ve `repo_gpgcheck` yapılandırmasını bildirir. Paket ve metadata imza doğrulaması RO Store/DNF sınırındadır. Gerçek imza ve yayın zinciri ROC-INT-001 kapsamındadır. [Entegrasyon planı](ROC-INT-001-RO-REPO.md)
@@ -61,19 +63,19 @@ CTest hedef sayısı hedef içindeki QtTest atlamalarını içerir. Fedora 45/AA
 
 | Koşu | Sonuç |
 | --- | --- |
-| ROC-SEC-001 başlangıç Release ve Debug | İlk koşular FAIL 28/29. DNF sürüm sorgusu başarısızdı. Önceki çalışma sırasında seri tekrarlar iki yapılandırmada PASS 29/29. Başlangıç QML dört ölçekte 39/39, Python 16/16 ve çeviri 1.447/1.447. [Başlangıç günlükleri](../build/roc-sec-001/logs/) |
-| Devralınan güvenlik ara koşuları | İlk CTest çifti FAIL 28/29. İkincil hedef fixture’ı `Unsupported` yerine `InvalidTarget` aldı. İkinci çift FAIL 28/29. Politika sembolik bağ testinin fan işlemi kalıcılık adımından önce uygunluk hatası aldı. İlk Python koşusunda kategori fixture’ı dört yanlış çıkış ve eksik günlük dosyası hatası verdi. Devralınan son seri koşular CTest 29/29 ve Python 16/16 kaydediyordu. [Ara koşu günlükleri](../build/roc-sec-001/logs/) |
-| Devam çalışmasının ilk Release derlemesi | FAIL. Korumalı ortamda ccache yazma yolu salt okunurdu. Salt okunur ccache ve yazılabilir geçici dizinle yeniden derleme tamamlandı. [İlk derleme](../build/roc-sec-001/logs/resume-build-release.log) |
-| Devam çalışmasının ilk CTest başlatması | BLOCKED. Korumalı ortam özel D-Bus Unix soketi açılmasına izin vermedi. Testler özel veri yoluna izin verilen çalıştırmada yeniden başlatıldı. [İlk başlatma](../build/roc-sec-001/logs/resumed-summary.log) |
-| Release CTest | **PASS · 29/29**, 59,66 s. D-Bus hedefi 45,34 s. GPU örnek aralıkları taban/yetki/envanter için 259/256/254 ms. [Günlük](../build/roc-sec-001/logs/completed-release-ctest.log) |
-| Debug ASan/UBSan CTest | **PASS · 29/29**, 76,33 s. D-Bus hedefi 53,40 s. GPU örnek aralıkları taban/yetki/envanter için 266/258/255 ms. ASan sızıntı denetimi ve UBSan hata kesmesi etkin. [Günlük](../build/roc-sec-001/logs/completed-debug-ctest.log) |
+| ROC-SEC-001 başlangıç Release ve Debug | İlk koşular FAIL 28/29. DNF sürüm sorgusu başarısızdı. Önceki çalışma sırasında seri tekrarlar iki yapılandırmada PASS 29/29. Başlangıç QML dört ölçekte 39/39, Python 16/16 ve çeviri 1.447/1.447. Başlangıç günlükleri (`../build/roc-sec-001/logs/`) |
+| Devralınan güvenlik ara koşuları | İlk CTest çifti FAIL 28/29. İkincil hedef fixture’ı `Unsupported` yerine `InvalidTarget` aldı. İkinci çift FAIL 28/29. Politika sembolik bağ testinin fan işlemi kalıcılık adımından önce uygunluk hatası aldı. İlk Python koşusunda kategori fixture’ı dört yanlış çıkış ve eksik günlük dosyası hatası verdi. Devralınan son seri koşular CTest 29/29 ve Python 16/16 kaydediyordu. Ara koşu günlükleri (`../build/roc-sec-001/logs/`) |
+| Devam çalışmasının ilk Release derlemesi | FAIL. Korumalı ortamda ccache yazma yolu salt okunurdu. Salt okunur ccache ve yazılabilir geçici dizinle yeniden derleme tamamlandı. İlk derleme (`../build/roc-sec-001/logs/resume-build-release.log`) |
+| Devam çalışmasının ilk CTest başlatması | BLOCKED. Korumalı ortam özel D-Bus Unix soketi açılmasına izin vermedi. Testler özel veri yoluna izin verilen çalıştırmada yeniden başlatıldı. İlk başlatma (`../build/roc-sec-001/logs/resumed-summary.log`) |
+| Release CTest | **PASS · 29/29**, 59,66 s. D-Bus hedefi 45,34 s. GPU örnek aralıkları taban/yetki/envanter için 259/256/254 ms. Günlük (`../build/roc-sec-001/logs/completed-release-ctest.log`) |
+| Debug ASan/UBSan CTest | **PASS · 29/29**, 76,33 s. D-Bus hedefi 53,40 s. GPU örnek aralıkları taban/yetki/envanter için 266/258/255 ms. ASan sızıntı denetimi ve UBSan hata kesmesi etkin. Günlük (`../build/roc-sec-001/logs/completed-debug-ctest.log`) |
 | Polkit, donanım ve süreç regresyonları | **PASS** iki yapılandırmada. İzin/red, zaman aşımı, IPC kopuşu, hatalı hedef, bayat örnek, politika hatası, fan/güç/HealthGuard ve kontrollü çocuk süreç. |
-| QML %100 / %125 / %150 / %200 | **PASS · 39/39** her ölçekte. [QML günlükleri](../build/roc-sec-001/logs/) |
-| Python | **PASS · 16/16**. Manifest ve yardımcı araç testleri. [Python günlüğü](../build/roc-sec-001/logs/completed-python.log) |
-| Çeviri katalogları | **PASS · 1.447/1.447** EN/TR/DE/ES etkin QML iletisi. [Katalog denetimi](../build/roc-sec-001/logs/completed-catalog-audit.log) |
-| Salt okunur yerel GPU envanteri | **PASS**. Yerel CLI bir virtio-pci aygıtını `linux.drm` sağlayıcısıyla gördü. [CLI kaydı](../build/roc-sec-001/logs/resumed-readonly-gpus.json) |
-| Staging daemon periyodu ve kapanışı | **PASS**. Özel veri yolunda sağlayıcı sorgu aralıkları 247–253 ms. Daemon `SIGTERM` sonrası 0 koduyla çıktı. [Daemon fixture günlüğü](../build/roc-sec-001/logs/completed-daemon-cadence.log) |
-| Güç profili ve parlaklık | **PASS** Release ve ASan/UBSan. İki yöntem özel veri yolunda ve geçici backlight dosyasıyla doğrulandı. [Release](../build/roc-sec-001/logs/completed-release-power-fixtures.log) · [Debug](../build/roc-sec-001/logs/completed-debug-power-fixtures.log) |
+| QML %100 / %125 / %150 / %200 | **PASS · 39/39** her ölçekte. QML günlükleri (`../build/roc-sec-001/logs/`) |
+| Python | **PASS · 16/16**. Manifest ve yardımcı araç testleri. Python günlüğü (`../build/roc-sec-001/logs/completed-python.log`) |
+| Çeviri katalogları | **PASS · 1.447/1.447** EN/TR/DE/ES etkin QML iletisi. Katalog denetimi (`../build/roc-sec-001/logs/completed-catalog-audit.log`) |
+| Salt okunur yerel GPU envanteri | **PASS**. Yerel CLI bir virtio-pci aygıtını `linux.drm` sağlayıcısıyla gördü. CLI kaydı (`../build/roc-sec-001/logs/resumed-readonly-gpus.json`) |
+| Staging daemon periyodu ve kapanışı | **PASS**. Özel veri yolunda sağlayıcı sorgu aralıkları 247–253 ms. Daemon `SIGTERM` sonrası 0 koduyla çıktı. Daemon fixture günlüğü (`../build/roc-sec-001/logs/completed-daemon-cadence.log`) |
+| Güç profili ve parlaklık | **PASS** Release ve ASan/UBSan. İki yöntem özel veri yolunda ve geçici backlight dosyasıyla doğrulandı. Release (`../build/roc-sec-001/logs/completed-release-power-fixtures.log`) · Debug (`../build/roc-sec-001/logs/completed-debug-power-fixtures.log`) |
 
 ## 7. Performans
 
@@ -90,9 +92,9 @@ ROC-HW-001 ile aynı Qt Quick yazılım çizimi ve 1280 × 800 başlangıç gör
 | Canlı telemetri son RSS | 119,04 MiB | 119,60 MiB | +0,56 MiB |
 | Canlı telemetri sunulan kare | 82 | 81 | -1 |
 
-- **PASS · Kontrollü CPU yükü.** İki SHA-256 işçisi sırasında GPU aralıkları taban/yetki/envanter için 273/289/260 ms ve 375 ms eşiği içinde. 600 ms sahte yetkilendirme gecikmesinde 40 ms zamanlayıcı 15 kez çalıştı. En uzun olay döngüsü aralığı 43 ms. Gerçek Polkit ajanının kullanıcı bekleme süresi NOT TESTED. [Kontrollü yük günlüğü](../build/roc-sec-001/logs/completed-thermal-under-load.log)
-- **PASS · Bağlantı sürekliliği.** Özel oturum veri yolunda servis durdu, çevrimdışı durum algılandı ve servis yeniden başladığında istemci bağlandı. GUI CPU geçmişi bu sırada örnek almaya devam etti. [Yeniden bağlantı günlüğü](../build/roc-sec-001/logs/completed-disconnect.log)
-- **PASS · GUI ölçümleri.** Üç başlangıç ölçümü ve yaklaşık 20 s telemetri koşusu tamamlandı. [Performans 1](../build/roc-sec-001/logs/completed-perf-1.log) · [Performans 2](../build/roc-sec-001/logs/completed-perf-2.log) · [Performans 3](../build/roc-sec-001/logs/completed-perf-3.log) · [Telemetri](../build/roc-sec-001/logs/completed-telemetry.log)
+- **PASS · Kontrollü CPU yükü.** İki SHA-256 işçisi sırasında GPU aralıkları taban/yetki/envanter için 273/289/260 ms ve 375 ms eşiği içinde. 600 ms sahte yetkilendirme gecikmesinde 40 ms zamanlayıcı 15 kez çalıştı. En uzun olay döngüsü aralığı 43 ms. Gerçek Polkit ajanının kullanıcı bekleme süresi NOT TESTED. Kontrollü yük günlüğü (`../build/roc-sec-001/logs/completed-thermal-under-load.log`)
+- **PASS · Bağlantı sürekliliği.** Özel oturum veri yolunda servis durdu, çevrimdışı durum algılandı ve servis yeniden başladığında istemci bağlandı. GUI CPU geçmişi bu sırada örnek almaya devam etti. Yeniden bağlantı günlüğü (`../build/roc-sec-001/logs/completed-disconnect.log`)
+- **PASS · GUI ölçümleri.** Üç başlangıç ölçümü ve yaklaşık 20 s telemetri koşusu tamamlandı. Performans 1 (`../build/roc-sec-001/logs/completed-perf-1.log`) · Performans 2 (`../build/roc-sec-001/logs/completed-perf-2.log`) · Performans 3 (`../build/roc-sec-001/logs/completed-perf-3.log`) · Telemetri (`../build/roc-sec-001/logs/completed-telemetry.log`)
 
 ## 8. Açık riskler ve fiziksel doğrulama
 
