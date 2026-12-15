@@ -1,28 +1,28 @@
 # Security & Thermal Safety Risk Register
 
-250 ms daemon hedefi, 375 ms fixture kabulü, 60 s D-Bus ve 30 s QML sınırı geçerli. HealthGuard geçersiz ve bayat örneği ayırt eder. İşçi havuzu örnekleme yolunu yetkilendirme ve sağlayıcı beklemelerinden ayırır. FanController ve PowerController kimlik ve geri okuma sözleşmelerine bağlıdır. Bu yürütme yolları işletim sistemi zamanlamasına bağlıdır. [SEC](../ROC-SEC-001-RESULTS.md) · [PWR](../ROC-PWR-001-RESULTS.md) · [STAB](../ROC-STAB-001-RESULTS.md)
+250 ms daemon target, 375 ms fixture acceptance, 60 s D-Bus and 30 s QML limit is valid. HealthGuard Invalid and distinguishes the sample of the bay. The worker pool separates the sampling path from authorization and provider waiting. FanController and PowerController is dependent on identity and recall contracts. These execution paths depend on operating system timing. SEC · [PWR](../POWER-COMPATIBILITY.md) · [STAB](LONG-RUNNING-STABILITY-REPORT.md)
 
-| Kimlik | Risk ve yazılım kanıtı | Durum | Sorumlu ve kapanış |
+| Kimlik | Risk and software proof | Status | Responsible and close |
 | --- | --- | --- | --- |
-| P0-01 | Stall, SIGKILL ve beklenmeyen çıkışta kullanıcı alanındaki otomatik dönüş kesilebilir. | BLOCKED | Sağlayıcı/EC/firmware, bağımsız sıcaklık ve RPM ile her desteklenen kombinasyonda güvenli koruma. |
-| P0-02 | Fan Auto geri okuması fixture’da, fiziksel RPM ve harici sağlayıcı değişimi açık. | BLOCKED | OEM/GPU ve FanController, bağımsız RPM, Auto ve sağlayıcı devri, yazma ve geri okuma kaybı. |
-| P1-01 | pidfd doğrudan sinyali süreç nesnesine bağlar. Sayısal PID ile nice ve ayrıcalıklı helper çağrısında kontrol ile etki arasında yarış kalır. | BLOCKED | Süreç sağlayıcısı/helper, aynı nesneye bağlanan arabirim veya riskli yolun kapatılması. |
-| P1-02 | PCI/DRM/GPU/hwmon/depolama yeniden kullanımı. Fixture aygıt neslini ve gecikmeli yetki dönüşünü sınar. | BLOCKED | Daemon ve sağlayıcı, fiziksel sıcak takma/uyku sonrasında değişen hedefi reddet ve yanlış aygıta sıfır etkiyi gözle. |
-| P1-03 | Ayar uygulanıp politika kaydı başarısız olabilir. Profil fixture’ı etkin değeri, persistence hatasını ve doğrulanmamış rollback’i ayrı bildirir. | PASS | Yazılım hata bildirimi. Fiziksel dönüş P0-02 ve P1-04 kapsamında. |
-| P1-04 | Fiziksel geri okuma kaybı, harici kontrol değişimi, yanlış nesil veya sağlayıcı kaybı. | BLOCKED | Fan/güç sağlayıcısı, yanlış başarı ve eski politikadan yazma olmadan güvenli duruma dön. |
-| P1-05 | Bayat/geçersiz örnek, geciken envanter ve yetkilendirme fixture’ı. | PASS | HealthGuard. Gerçek sensör kaybında P0-01 uygulanır. |
-| P1-06 | SIGTERM ve suspend/resume davranışı sağlayıcı ve yetki durumuna bağlı. | BLOCKED | Daemon/systemd ve fiziksel donanım, sonlandırma ve uykudan sonra gerçek Auto durumu ve örnek nesli. |
-| P1-07 | Servis devri ve eski IPC yanıtları, özel D-Bus testi. | PASS | ControlClient/daemon. Kurulu systemd geçişi paket kabulünde açık. |
-| P1-08 | Uzun koşuda 375 ms aşıldı. | FAIL | Daemon ve VM operatörü, ortak zaman çizelgesi ve karşılaştırılabilir 30/120 dakikalık koşular. |
-| P1-09 | Üretim Polkit, SELinux, Secure Boot. | BLOCKED | Paket/imaj, izole Fedora 44 enforcing ve imza zinciri kabulü. |
+| P0-01 | Stall, SIGKILL and unforeseen outlet can be cut automatically in the user area. | BLOCKED | Safe protection in each supported combination with Provider/EC/firmware, independent temperature and RPM. |
+| P0-02 | Fan Auto feedback is open in fixture, physical RPM and external provider change. | BLOCKED | OEM/GPU and FanController, independent RPM, Auto and provider patrol, write and reverse reading loss. |
+| P1-01 | pidfd directly connects the signal to the process object. With the numerical PID, it remains race between the influence of control and the call of some and privileged helper. | BLOCKED | Process provider/helper closure of interface or risky way connected to the same object. |
+| P1-02 | PCI/DRM/GPU/hwmon/storage identifier reuse. The fixture exercises device generation and delayed authorization. | BLOCKED | After a physical hot-plug or suspend/resume, verify that the daemon and provider reject a changed target and leave the wrong device untouched. |
+| P1-03 | The setting can be applied and the policy record fails. The profile fixture informs the active value, persistent error and unapproved rollback separately. | PASS | Software error notification. Physical return is within P0-02 and P1-04. |
+| P1-04 | Physical feedback loss, external control change, loss of false generation or provider. | BLOCKED | Fan/power provider, return to safe state without writing incorrect success and old policy. |
+| P1-05 | Bayat/valid sample, delay inventory and authorization fixture. | PASS | HealthGuard. P0-01 is applied in actual sensor loss. |
+| P1-06 | SIGTERM and suspend/resume behavior depend on the provider and authorization state. | BLOCKED | Verify actual Auto mode and sample generation on physical hardware and under daemon/systemd after termination and suspend. |
+| P1-07 | Service patrol and old IPC responses, special D-Bus test. | PASS | ControlClient/daemon. The board systemd pass is open in the package acceptance. |
+| P1-08 | 375 ms was exceeded in the long run. | FAIL | Daemon and VM operator, common timeline and comparable 30/120 minute runs. |
+| P1-09 | Production Polkit, SELinux, Secure Boot. | BLOCKED | Package/image, isolated Fedora 44 enforcing and signature chain acceptance. |
 
 
-SIGTERM, self-pipe ve Qt bildirimcisi üzerinden normal çıkışı başlatır. Daemon kapanışında bekleyen istekler iptal edilir. FanController kendi manuel yazma girişimi varsa Auto dönüşünü dener. Fiziksel geri okuma ve bağımsız RPM P0-02 kapsamında. logind uyku sinyali kontrol hedefi revizyonunu ilerletir ve güç profili ile uyanış GPU önbelleğini geçersiz kılar. Fiziksel uyku geçişi P1-06 kapsamında.
+SIGTERM initiates normal output through its self-pipe and Qt notification. The requests awaited in Daemon closure are canceled. FanController detects Auto return if it has its own manual writing attempt. Physical feedback and standalone RPM within P0-02. The logind sleeping signal advances the control target revision and voids the GPU cache that fits with the power profile. Physical sleep pass is within the scope of P1-06.
 
-## Son aday kararı
+## The final candidate decision
 
-Önizleme için donanım ve ayrıcalık kapısı yapı düzeyindedir. Ayrı hedef, Control1 ve legacy D-Bus, Polkit, helper, sistem hizmeti, profile ve otomatik geri yükleme kodunu derleme/payload dışında bırakır. Tam ürünün P1 riskleri kendi kabulünde açık. D-Bus testleri 60 s, ilgili QML testleri 30 s ve fixture termal örnekleme sınırı 375 ms ile yürütüldü. 250 ms daemon hedefinde sabit kapasiteli kayıt, üretim kontrol akışındaki yetki veya cihaz sözleşmesini değiştirmiyor.
+Hardware and privilege gate for preview is structure level. Separate target, Control1 and legacy D-Bus, Polkit, helper, system service, profile and automatic restore code apart from assembly/payload. The P1 risks of the full product are open in its own acceptance. D-Bus tests 60 s, related QML tests 30 s and fixture thermal sampling limit is run with 375 ms. The fixed capacity record in the goal of 250 ms daemon does not change the production flow or device contract.
 
-Sayısal PID ile öncelik değişimi ve ayrıcalıklı fallback işlemleri P1 olarak açık kalır. Pidfd destekli doğrudan sinyal yolu kendi kapsamındadır. GPU/PCI/DRM/hwmon ve depolama için fiziksel kimlik kanıtı gerektiren kontrol aynı şekilde açık. Geçerli fixture sonucundan fiziksel geri okuma veya bağımsız güvenli durum çıkarılamaz. [Fiziksel protokol](PHYSICAL-HARDWARE-TEST-PLAN.md) · [Önizleme](READ-ONLY-PREVIEW-CHECKLIST.md)
+Priority change with numerical PID and privileged fallback transactions remain open as P1. The pidfd supported direct signal path is its own scope. The control that requires physical identity evidence for GPU/PCI/DRM/hwmon and storage is clear in the same way. The current fixture cannot be removed from the result of physical feedback or independent safe status. [Physical protocol](PHYSICAL-HARDWARE-TEST-PLAN.md) · [Payment](READ-ONLY-PREVIEW-CHECKLIST.md)
 
-Son adayın 12 kısa koşusunda yapay sıcaklık eşiği enjeksiyonundan doğrulanmış fixture PWM sonucuna kadar **204–262 ms** ölçüldü. Tüm örnek aralıklarının en yükseği **287 ms**. Makbuzlar `build/roc-rc-001/closure/regression/thermal-*.log` altında. P0 fiziksel kapısında bağımsız ölçüm geçerlidir.
+The final candidate’s 12 short run-through of artificial temperature threshold injection was measured at the conclusion of PWM **204–262 ms**. The maximum load of all sample ranges is **287 ms**. Records under `build/roc-rc-001/closure/regression/thermal-*.log`. Independent measurement is valid on the P0 physical gate.

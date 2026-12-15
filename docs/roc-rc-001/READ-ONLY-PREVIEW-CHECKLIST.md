@@ -1,18 +1,18 @@
 # Read-Only Preview Acceptance Checklist
 
-**Yayın BLOCKED.** `d0ebf74` ayrı `BUILD_READ_ONLY_PREVIEW` CMake dalı, yürütülebilir dosya ve RPM içeriyor. Bu derleme tam ürünün Qt/QML ve backend hedeflerini kurmadan sonlanır. Önizleme, sabit proc/sys yollarından CPU baskısı, bellek ve DRM envanteri okur, çekirdek/OS/mimari bilgisi gösterir. QML yalnız bu snapshot’ı sunar. Bir CLI JSON çıktı seçeneği ve bağımsız bir masaüstü kimliği vardır. Tam ürünle RPM `Conflicts` bildirir. Önizlemede Control1 veya legacy eylemler için placeholder sunulmaz.
+**Speak BLOCKED.** `d0ebf74` separate `BUILD_READ_ONLY_PREVIEW` CMake also contains executable file and RPM. This review is terminated without installing Qt/QML and backend targets of the full product. Preview reads CPU printing, memory and DRM inventory from fixed proc/sys ways, shows core/OS/mimari knowledge. QML offers this snapshot alone. A CLI JSON output option and has an independent desktop ID. With full product, RPM `Conflicts` informs. In preview Control1 or placeholder does not be offered for legacy actions.
 
-| Giriş | Son adayın yerel kanıtı | Durum |
+| Check-in | Local evidence of the last candidate | Status |
 | --- | --- | --- |
-| Keşif ve telemetri | Derlenen ve RPM staging içindeki `--snapshot` JSON alanları. Offscreen Qt önizleme açılışı. | PASS |
-| Control1 ve legacy D-Bus | Tam ürün adaptörleri, bus policy ve aktivasyon birimleri pakete dahil edilmedi. Temiz Fedora 44/45 konteynerlerinde iki özel D-Bus mutasyon çağrısı ServiceUnknown döndürdü. | PASS, temiz kurulu konteyner ve RPM içeriği |
-| CLI | Daemon, session bridge, driver, fan ve güç komutları bilinmeyen seçenek olarak 2 ile çıkar. `--snapshot` sonuna mutasyon seçeneği eklemek de reddedilir. | PASS, paket `%check` |
-| GUI doğrudan | QML bağlamında yalnız snapshot var. Yürütülebilir dosya yazabilen backend ve komut çalıştırıcıya bağlanmıyor. | PASS, kaynak ve yerel GUI |
-| Helper ve Polkit | RPM içerisinde yalnız bin, .desktop ve LICENSE. Helper, policy, yetenek ve scriptlet girişi yok. | PASS, içerik |
-| Başlangıç, ayarlar, kalıcı ve zamanlanmış işlemler | Başlatma sabit yolları okur. Ayrı kimlikli uygulama tam ürün ayar veya politika depolarını açmaz. Periyodik timer snapshot okur. | PASS, kaynak |
-| Temiz hedef kurulum ve kaldırma | Fedora 44/45 AArch64 konteynerlerinde DNF transaction, kurulum, dosya doğrulama, derleme ve çalışma zamanı negatifleri, yeniden kurulum ve kaldırma. | PASS, konteyner. Genel Ro-ASD imaj kabulü BLOCKED. |
-| Önceki tam sürümden geçiş | RPM çatışma bildirimi var. `--allowerasing`, elle kurulan birimler ve sürmekte olan süreçlerin fiziksel etkisi açık kabul kaydı. | BLOCKED |
-| Bağımsız otomatik termal durum | Preview donanım ayarı veya reset çalıştırmaz. Önceki PWM politikasından güvenli dönüş fiziksel ölçüm ister. | BLOCKED |
-| Kullanıcı arayüzü kapsamı | Yerel temel telemetri, basit envanter ve CPU baskısı. Tam teşhis kataloğu, geçmiş ve EN dışı önizleme katalogları bu uygulama kapsamında yok. | BLOCKED, dağıtım kabul kapsamı |
+| Discovery and telemetry | `--snapshot` JSON areas in the dermis and RPM staging. Offscreen Qt preview opening. | PASS |
+| Control1 and legacy D-Bus | Full product adapters, bus policy and activation units were not included in the package. Clean Fedora 44/45 containers in two special D-Bus mutation call ServiceUnknown returned. | PASS, clean board container and RPM content |
+| CLI | Daemon, session bridge, driver, fan and power commands are removed with 2 as an unknown option. `--snapshot` is also rejected to add mutation option to the end. | PASS, paket `%check` |
+| Standalone GUI | The QML context contains snapshots only. The executable has no connection to a write-capable backend or command runner. | PASS, source review and local GUI |
+| Helper and Polkit | There is no single thousand, .desktop and LICENSE. Helper, policy, talent and scriptures in RPM. | PASS, content |
+| Start, settings, permanent and scheduled operations | Start fixed ways read. Separate ID application does not open full product setting or policy repositories. Periodic timer snapshot reads. | PASS, source |
+| Clean target installation and lifting | Fedora 44/45 AArch64 containers in DNF transaction, installation, file verification, assembly and working time negatives, reinstallation and removal. | PASS, container. General Ro-ASD image acceptance BLOCKED. |
+| Switch from the previous full version | There is RPM conflict notification. `--allowerasing` is the physical effect of the processes that are manually established units and on the rides of the open admission record. | BLOCKED |
+| Independent automatic thermal condition | The preview hardware setting or reset does not run. The previous PWM policy requires a secure return physical measurement. | BLOCKED |
+| User interface scope | Local basic telemetry, simple inventory and CPU printing. Full diagnostic catalog, past and external preview catalogs do not have this application scope. | BLOCKED, distribution acceptance scope |
 
-Temiz kurulum ile eski tam sürümden geçiş ayrı kapılardır. Geçişte operatör önce mevcut aygıtın fiziksel Auto/default modunu doğrular. Hedef imajda eski sistem ve kullanıcı servisleri, override’lar, servis sahipliği, legacy helper, Polkit ve D-Bus kayıtlarının etkisi yoklanır. Üretim imajında ilgili mutasyon fixture’ları sıfır etki göstermeli ve salt okunur telemetri korunmalıdır.
+The transition from the old full version with clean installation is separate doors. The operator in the transition confirms the physical Auto/default mode of the existing device first. In the target image, former system and user services, overrides, service, legacy helper, Polkit and D-Bus records are in effect. The mutation fixtures related to the production image should be zero-effect and the only read telemetry should be protected.

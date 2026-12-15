@@ -6,9 +6,9 @@ This document details installation, package deployment, system requirements, and
 
 ## 1. System Requirements
 
-- **Operating System:** Ro-ASD / Fedora Linux 44 or 45 (automated package coverage; see FEDORA-45.md for host qualification) (x86_64 or aarch64)
+- **Operating System:** Ro-ASD / Fedora Linux 44 or 45 (automated package coverage; see [Fedora 45 host qualification](FEDORA-45.md)) (x86_64 or aarch64)
 - **Desktop Environment:** KDE Plasma 6 (KF6); NVIDIA driver setup requires a detected Wayland session
-- **Graphics Hardware:** NVIDIA GeForce, Quadro, RTX, or Tesla GPUs (PCIe)
+- **Graphics Hardware:** GPU telemetry is available for supported NVIDIA, AMD, and Intel providers. NVIDIA driver management requires compatible NVIDIA hardware. See the [hardware compatibility matrix](HARDWARE-COMPATIBILITY.md) for provider capabilities and verification status.
 - **Privilege Manager:** Polkit (PolicyKit 1.0+)
 - **Package Manager:** DNF / RPM
 
@@ -17,18 +17,21 @@ This document details installation, package deployment, system requirements, and
 ## 2. Installing via Package Manager (RPM)
 
 ### Direct RPM Installation
-To install the pre-built release package using DNF:
+Download the RPM for your Fedora release and architecture. For example, the
+[v1.4.0-rc.1 evaluation bundle](roc-rc-001/EVALUATION-RPM-SOURCE.md) includes
+the following Fedora 44 x86_64 package:
 
 ```bash
-# Install local RPM with automatic dependency resolution
-sudo dnf install -y ./ro-control-<version>-1.fc<fedora>.<arch>.rpm
+sudo dnf install ./ro-control-1.4.0-0.1.rc1.fc44.x86_64.rpm
 ```
 
-Replace `<version>`, `<fedora>` and `<arch>` with the release you are installing (for
-example `ro-control-1.3.5-1.fc45.x86_64.rpm`; this is an unreleased candidate, so use the actual CI filename).
+Use the downloaded filename for your platform. The evaluation bundle contains
+unsigned RPMs. See the [RC1 release notes](roc-rc-001/RELEASE-NOTES-v1.4.0-rc.1.md)
+for the evaluation scope and open release gates.
 
 ### Installation via KDE Discover
-1. Open the `.rpm` file with **Discover** (`plasma-discover ro-control-<version>-1.fc<fedora>.<arch>.rpm`) or double-click in Dolphin.
+
+1. Open the downloaded `.rpm` file in **Discover** or double-click it in Dolphin.
 2. Review package details (License: `GPL-3.0-or-later`, Publisher: `Sopwit`).
 3. Click **Install** and authenticate via the system Polkit dialog.
 
@@ -54,19 +57,30 @@ example `ro-control-1.3.5-1.fc45.x86_64.rpm`; this is an unreleased candidate, s
 
 The RPM package automatically runs icon cache and desktop database triggers upon installation.
 
-### Enabling the Background Service
-```bash
-# Enable and start the system-level thermal monitor service
-sudo systemctl enable --now ro-control.service
+### Enabling the services
 
-# Or enable the user-session D-Bus telemetry service
+The system service owns hardware monitoring and authorized hardware controls.
+Enable it with:
+
+```bash
+sudo systemctl enable --now ro-control.service
+```
+
+The optional user service provides a read-only D-Bus telemetry bridge and
+desktop thermal notifications. Enable it separately in your graphical session:
+
+```bash
 systemctl --user enable --now ro-control.service
 ```
 
-### Verifying Service Status
+### Verifying service status
+
 ```bash
 systemctl status ro-control.service
+systemctl --user status ro-control.service
 ```
+
+See the [service ownership decision](ADR-001-SERVICE-OWNERSHIP.md) for details.
 
 ---
 

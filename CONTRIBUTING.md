@@ -29,13 +29,20 @@ cmake --build build --parallel
 ctest --test-dir build --output-on-failure
 ```
 
-See the [Fedora build guide](docs/BUILD.md) for Linux build dependencies and the D-Bus test session. Packaging integration tests require Linux tooling, including `flock`; use the Fedora CI results for package validation when working from macOS.
+See the [Fedora build guide](docs/BUILD.md) for Linux build dependencies and the D-Bus test session. Packaging integration tests require Fedora tools, including `flock`. Use the Fedora CI results for package validation when working from macOS.
 
 Fedora contributors can use:
 
 ```bash
 ./scripts/fedora-bootstrap.sh
 ```
+
+## Maintenance tools
+
+- Run `cmake --build build --target check-format` with clang-format installed.
+- Run `python3 tools/sync-theme.py --check` after changes to theme snapshots.
+- Run `python3 packaging/scripts/run-packaging-tests.py` on Fedora before changing RPM packaging or the privileged helper.
+- See the [release performance comparison](docs/roc-rc-001/FINAL-PERFORMANCE-COMPARISON.md) and [stability report](docs/roc-rc-001/LONG-RUNNING-STABILITY-REPORT.md) for the scope of the measurement tools in `tools/`.
 
 ## Style
 

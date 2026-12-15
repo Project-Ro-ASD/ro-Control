@@ -23,7 +23,8 @@ the issue chooser's support link.
 
 - Review the existing main ruleset **22657352**. Consider requiring one
   approving review and conversation resolution. Require CODEOWNER approval
-  only after verifying that the owner resolves to a team with write access.
+  after a repository administrator designates a visible team with write access.
+  No code owner is configured yet.
   Retain the required **Build & Test** and **RPM Build Check (Fedora 44)** jobs.
 - Consider full-length SHA enforcement after checking reusable workflows and
   organization policy. Keep current release permissions and channel rules.

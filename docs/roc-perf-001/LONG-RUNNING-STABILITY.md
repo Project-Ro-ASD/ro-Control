@@ -1,13 +1,13 @@
 # Long-Running Stability Report
 
-| Koşu | Sonuç | Kanıt |
+| Running | Conclusion | Evil |
 | --- | --- | --- |
-| 30 dakika görünür → gizli → görünür telemetri | **PASS** (ölçülen ikili) | 1.809,7 s, çıkış 0. Tarihçe en çok 300 satır. Son 30/60/300 s penceresinde 30/60/300 geçerli örnek. |
-| Gizli görünüm | **PASS** | Gizlendiğinde 2.684 swap. Yeniden gösterilene kadar aynı sayıda kaldı. Dönüşten sonraki ilk kayıtta 1, sonraki kayıtta 10 geçerli CPU örneği. |
-| RSS ve işçi sayısı | **PASS** (bu iz) | Görünür ölçümler 126,31–129,25 MiB. Son RSS 126,80 MiB. Gizli ve son görünür kesitlerde sürekli yükselme gözlenmedi. Son örnekte 8 süreç iş parçacığı. |
-| Süreç CPU’su | Ölçüm **PASS** | Tüm koşu ortalaması %1,71. Görünür canlı telemetri, boşta CPU karşılaştırmasından ayrı bir iş yüküdür. |
-| CPU rekabeti ve 512 MiB bellek yükü | **PASS** (375 ms fixture) | Release/Debug, her yükte termal süreklilik ve 900 ms güç sağlayıcı gecikmesi testleri geçti. Bellek yükü dokunulmuş resident tahsistir, cgroup reclaim garantisi yoktur. |
-| Çok saatli soak, gerçek suspend ve model envanteri değişimi | **NOT TESTED** | Bu senaryolar için ayrı sonuç yok. |
-| Son profil yazma kapısıyla yeniden 30 dakika | **NOT TESTED** | 30 dakikalık ikili, son uygulama profili ve donanım cache değişikliklerinden önce derlendi. |
+| 30 minutes visible → hidden → visible telemetry | **PASS** (divided binary) | 1.809,7 s,out 0. History is the most 300 lines. The last 30/60/300 s window is 30/60/300 valid sample. |
+| Hidden View | **PASS** | 2.684 swap. The same number remained until it is shown again. In the first record after the return 1, 10 current CPU examples in the next record. |
+| Number of RSS and workers | **PASS** (bu iz) | Visible measurements 126,31–129,25 MiB. Latest RSS 126,80 MiB. It was not observed to be constantly rising in hidden and recent visible sections. 8 process threads in the last example. |
+| Process CPU | Measurement **PASS** | The full-run average was 1.71%. Visible live telemetry is a separate workload from the idle CPU comparison. |
+| CPU competition and 512 MiB memory load | **PASS** (375 ms fixture) | Release/Debug passed thermal continuity and 900 ms power provider delay tests on each load. Memory load is assigned to the touched resident, cgroup reclaim guarantee. |
+| Multi-hour soak, real-opening and model inventory change | **NOT TESTED** | There are no separate results for these scenarios. |
+| Rebuild with the last profile write gate for 30 minutes | **NOT TESTED** | 30 minute dual, last application profile and hardware cache changes were compiled before. |
 
-İlk uzun süre denemesi komut oturumu sona erdiğinde yaklaşık 630 s’de kesildi. Geçerli 1.809,7 s koşu ayrı süreçte tamamlandı. Aday SHA-256 `637e706a9bdfa88fcaefddd546af1757d1a88c17d130cfc3d4f8cab4532b5e9e`. Ham iz `build/roc-perf-001/verified-soak/candidate-soak.log`. Basınç örnekleri `*-cpu-psi.log` ve `*-memory-psi.log`, termal maksimumlar `*-thermal.log` dosyalarında.
+The trial for the first long time was cut in about 630 s when the script ends. The current 1.809,7 s running is completed in separate process. The candidate SHA-256 `637e706a9bdfa88fcaefddd546af1757d1a88c17d130cfc3d4f8cab4532b5e9e`. Raw track `build/roc-perf-001/verified-soak/candidate-soak.log`. Pressure samples `*-cpu-psi.log` and `*-memory-psi.log`, thermal max `*-thermal.log` files.

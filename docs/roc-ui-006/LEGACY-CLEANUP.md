@@ -1,22 +1,22 @@
-# Eski bileşenler ve uyumluluk
+# Old components and compatibility
 
-| Aday | Karar ve dayanak | Kabul |
+| Aday | Decision and basis | Home |
 | --- | --- | --- |
-| Overview bağlantı rozeti ve ikili yardımcı özellik | Global kabuk ControlClient durumunu doğrudan gösterdiği için kaldırıldı. CMake, QML ve test aramasında ayrı özellik tüketicisi bulunmadı. | PASS |
-| Cooling'deki yinelenen bağlantı ve başlangıç talimatı | Tek açıklama bölümü ve ortak durum etiketi kullanılıyor. Termal uyarı ve işlem sonucu önceliği korunuyor. | PASS |
-| Ortak QML bileşenleri | Statik çağrılar, `qmldir`, Qt kaynak kaydı ve fixture referansları kontrol edildi. Başka bileşen dosyası kaldırılmadı. | PASS |
-| Uygulama sayfaları ve dinamik yükleme | Route ID'leri ve `RetainedPage` bağları korunuyor. Hardware, Power ve Ecosystem tek yükleyici kullanmaya devam ediyor. | PASS |
-| IPC ve yerel depo tanımları | Legacy D-Bus bridge, Control1, mevcut RPM kimliği, tema ve ayar kalıcılığı korunuyor. | PASS |
-| Kapsamlı C++, SVG, JS, çeviri ve polling temizliği | Silme için bütün dinamik ve paket bağımlılıklarının kanıtı açık. | NOT TESTED |
+| Overview link badge and dual-help feature | The global shell was removed because ControlClient status is directly shown. The CMake did not have a separate feature consumer in QML and test search. | PASS |
+| Repeated connection and initial instruction in Cooling | Single description section and common status tag is used. Thermal warning and process result is maintained. | PASS |
+| Common QML components | Static calls, `qmldir`, Qt source record and fixture references were checked. Another component file has not been removed. | PASS |
+| Application pages and dynamic loading | Route IDs and `RetainedPage` ties are protected. The hardware continues to use Power and Ecosystem single loader. | PASS |
+| IPC and local repository definitions | Legacy D-Bus bridge, Control1 is protected from existing RPM ID, theme and adjustment permanentness. | PASS |
+| Comprehensive C++, SVG, JS, translation and polling cleaning | The proof of all dynamic and package dependency for deletion remains open. | NOT TESTED |
 
 ## ROC-UI-006-R2
 
-R2, Services durum çiplerinin ve Open Logs kontrolünün özel stillerini ve StatusBanner içindeki kullanılmayan fallback temayı kaldırdı. Qt QML kaydı ve test yükleyicileri ortak dialog tipini kullanır. Geniş kapsamlı kaynak ve polling silme incelemesi açık. [R2 sonuç raporu](../ROC-UI-006-R2-RESULTS.md)
+R2 lifted the fallback theme that is not used in the Services status chips and Open Logs control private styles and StatusBanner. Qt QML record and test loaders use common dialog type. Extensive source and polling removal review is open.
 
 ## ROC-UI-006-R3
 
-- **PASS**. İki tanılama seçicisinin özel MouseArea, popup, delegate ve boya kodu ortak ComboBox ve ViewSelector’a taşındı. Sistem raporu format/hedef tercihleri mevcut API’de.
-- **PASS**. Sekiz kopya modal yüzey ve DriverPage’in iki özel button boyaması mevcut ThemedDialog ve ActionButton’a taşındı. Lisans, firmware ve sürücü işlem koşulları içerikte.
-- **PASS**. Cooling’de readonly false sıralama bayrağı, erişilemeyen tamamla/iki ok kontrolü ve sabit sıralamayı tekrar hesaplayan ölü callback kaldırıldı. CPU → GPU → diğer donanım sırası aynen uygulanıyor.
-- **PASS**. Değişen bileşenler mevcut QML kaynak ve CMake kayıtlarıyla derleniyor. C++ backend, JS, kaynak listeleri, IPC, CTest süreleri ve paketleme tanımları HEAD ile eşleşiyor.
-- **NOT TESTED**. Ürün genelindeki tüm dinamik yükleme, eski çeviri silme uygunluğu ve ayar migrasyonu kombinasyonları. Kullanımdan kalktığı kanıtlanan QML kodu dışında uyumluluk temizliği açık.
+- **PASS**. The special mouseArea, popup, outline and paint code of the two diagnostic selectives moved to ComboBox and ViewSelector. System report format/target preferences are available in the API.
+- **PASS**. Eight copies of modal surface and DriverPage have moved to ThemedDialog and ActionButton, available in two special button painting. License, firmware and driver processing conditions are content.
+- **PASS**. The readonly false ranking flag in Cooling, unaccessible complete/two arrow control and dead callback removed, which recalculated the fixed ranking. CPU → GPU → other hardware is applied to the sequence.
+- **PASS**. Changing components are compiled with existing QML source and CMake records. C++ backend, JS, source lists, IPC, CTest times and packaging definitions match with HEAD.
+- **NOT TESTED**. All dynamic installation across the product, old translation removal compliance and adjustment combinations. The compatibility cleaning outside the QML code proved to be used remains open.

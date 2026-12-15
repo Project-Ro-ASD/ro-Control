@@ -1,133 +1,108 @@
 # ro-Control
 
-**Linux hardware diagnostics, monitoring, and device management for Ro-ASD.**
+**Hardware diagnostics, live telemetry, and device management for Ro-ASD and Fedora Linux.**
 
-ro-Control combines a C++ backend, a Qt 6/QML desktop, a scriptable CLI, and
-the system-bus Control1 service. The desktop shows provider availability and
-puts hardware controls behind the applicable service and Polkit checks.
+ro-Control provides a Qt 6 and QML desktop application, a scriptable CLI, and a
+system D-Bus service. The system service owns machine-wide hardware policy.
+The desktop and CLI report device capabilities and use Polkit authorization
+for supported privileged operations.
+
+[Installation](docs/INSTALL.md) · [Documentation](docs/README.md) · [Release notes](docs/roc-rc-001/RELEASE-NOTES-v1.4.0-rc.1.md) · [Contributing](CONTRIBUTING.md)
+
+## Release status
+
+**v1.4.0-rc.1 is an evaluation release.** The evaluation bundle contains unsigned
+full-product RPMs for Fedora 44 and 45 on x86_64 and AArch64. Independent physical
+thermal protection, long-running daemon timing, and installed production
+validation remain open. [Evaluation downloads and matching source](docs/roc-rc-001/EVALUATION-RPM-SOURCE.md) · [Known release blockers](docs/roc-rc-001/KNOWN-ISSUES-AND-RELEASE-BLOCKERS.md)
+
+| Package | What it provides |
+| --- | --- |
+| `ro-control` | Desktop application, CLI, system service, session bridge, and authorized hardware controls. |
+| `ro-control-preview` | A separate read-only desktop and JSON inventory snapshot. It is built independently and conflicts with the full RPM. |
+
+The [installation guide](docs/INSTALL.md) explains how to select the RPM for your
+platform and enable the system service. The [preview acceptance checklist](docs/roc-rc-001/READ-ONLY-PREVIEW-CHECKLIST.md)
+covers the read-only build and its verification scope.
 
 ## Features
 
-- **System Health and monitoring** cover hardware diagnostics, exportable
-  reports, CPU, memory, disk, network, GPU and per-process signals. Available
-  measurements depend on the Linux provider and device.
-- **Hardware** uses Linux procfs, sysfs, DRM and hwmon, vendor-specific providers
-  where available, and evidence from OEM and hybrid GPU discovery.
-- **Drivers and firmware** show detected driver and firmware inventory,
-  compatibility information and available handoffs. The full product includes
-  NVIDIA driver lifecycle operations and Secure Boot checks.
-- **Power and cooling** combine power-profile support, battery and thermal
-  views, and device-dependent fan controls. The system service owns machine
-  policy and thermal sampling.
-- **AI Runtime Center** shows local runtime capabilities and Sentinel IPC 1.1
-  status and handoffs when a compatible service is available.
-- **RO-ASD ecosystem** includes Ro-Repo and RO-Kernel compatibility evidence
-  and Ro-Store Navigation1 package/search handoffs. Manual search guidance is
-  available when the store handoff fails.
-- **System tray** uses the desktop context menu for System Health, System
-  Monitor, Live Telemetry, Cooling, Power and Settings. The tooltip reflects
-  Control1 connection status. Minimize keeps the desktop process running.
-  Closing the main window or choosing **Quit** exits the desktop client. Thermal
-  notifications use the desktop notification service while the client runs.
+- **System Health and live telemetry.** Inspect CPU, memory, storage, network,
+  GPU, and per-process data. Export diagnostic reports for troubleshooting.
+- **Hardware, drivers, and firmware.** Inspect device and provider capabilities,
+  compatible driver paths, firmware updates, and Secure Boot evidence. NVIDIA
+  driver lifecycle operations are available on supported systems.
+- **Cooling and power.** View temperatures, fan speed, battery status, and power
+  profiles. Supported hardware exposes fan curves and power controls through
+  the system service.
+- **Local AI and package integration.** Inspect local AI runtime capabilities
+  and Sentinel IPC status. Open package details or search through Ro-Store
+  Navigation1 when a compatible service is available.
+- **Plasma tray.** Open key pages, check the Control1 connection, and restore the
+  application after minimizing it.
 
-![ro-Control native Plasma tray menu](docs/roc-rc-001/tray-evidence/plasma-menu-dark.png)
+See [hardware compatibility](docs/HARDWARE-COMPATIBILITY.md), [driver and firmware compatibility](docs/DRIVER-COMPATIBILITY.md),
+and [power compatibility](docs/POWER-COMPATIBILITY.md) for provider coverage and
+verification status.
 
-Native Plasma Wayland tray capture from RC validation at `765b9f1`.
-[Capture and test context](docs/roc-rc-001/TRAY-AND-RELEASE-CLOSURE.md).
+![ro-Control context menu in the KDE Plasma system tray](docs/roc-rc-001/tray-evidence/plasma-menu-dark.png)
+
+RC1 Plasma Wayland tray capture. [Capture and test details](docs/roc-rc-001/TRAY-AND-RELEASE-CLOSURE.md)
+
+## Command line
+
+Run `ro-control` without arguments to open the desktop application. These
+commands query status without changing hardware settings.
+
+```sh
+ro-control --help
+ro-control status
+ro-control diagnostics --json
+ro-control gpus --json
+ro-control resources --json
+ro-control services list --scope user --json
+ro-control updates status --json
+ro-control ai --json
+```
+
+For the separately installed preview, run `ro-control-preview --snapshot` to
+print its read-only JSON inventory. See `man ro-control` or the
+[command-line manual](docs/man/ro-control.1) for the full package.
 
 ## Build and test
 
+Install the Fedora prerequisites in the [build guide](docs/BUILD.md), then run
+the following commands from the repository root.
+
 ```sh
 cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTS=ON
-cmake --build build
-dbus-run-session -- ctest --test-dir build --output-on-failure
+cmake --build build --parallel
+QT_QPA_PLATFORM=offscreen QT_QUICK_CONTROLS_STYLE=Basic \
+  python3 packaging/scripts/run-ctest.py build --output-on-failure
 python3 packaging/scripts/run-packaging-tests.py
 ```
 
-Use `-DCMAKE_BUILD_TYPE=Debug -DENABLE_ASAN=ON -DENABLE_UBSAN=ON` in a separate
-build directory for sanitizer testing. See the [build guide](docs/BUILD.md)
-for Qt, KDE and system package dependencies.
+To build only the read-only preview, configure a separate build directory with
+`-DBUILD_READ_ONLY_PREVIEW=ON`.
 
-## Packages and release status
+## Repository layout
 
-RPM workflows target Fedora 44 and 45 on x86_64 and AArch64. Fedora 44 is the
-Ro-Repo V2 producer target. Fedora 45 has a separate compatibility set.
-The [deployment guide](docs/INSTALL.md) describes packaging and service setup.
-
-| Package | Scope |
+| Path | Contents |
 | --- | --- |
-| `ro-control` | Desktop, CLI, system service, session bridge and authorized hardware operations |
-| `ro-control-preview` | Separate read-only desktop and JSON snapshot of basic inventory and telemetry |
+| [`src/`](src/) | Desktop UI, CLI, D-Bus service, hardware providers, and read-only preview. |
+| [`data/`](data/) and [`i18n/`](i18n/) | Desktop assets, service and policy files, and translation catalogs. |
+| [`tests/`](tests/) and [`packaging/`](packaging/) | Qt tests, RPM specifications, and package verification. |
+| [`scripts/`](scripts/) and [`tools/`](tools/) | Fedora setup, local review, maintenance, and performance tools. |
+| [`docs/`](docs/) | Configuration, IPC contracts, compatibility matrices, and release acceptance evidence. |
 
-Use `-DBUILD_READ_ONLY_PREVIEW=ON` in a separate directory to build the preview.
-It has its own executable and desktop entry and conflicts with the full RPM.
-The [preview checklist](docs/roc-rc-001/READ-ONLY-PREVIEW-CHECKLIST.md) records
-the package boundary and negative tests.
+## Contributing and security
 
-The [v1.4.0-rc.1 source tag](https://github.com/Project-Ro-ASD/ro-Control/tree/v1.4.0-rc.1) and the [evaluation RPM prerelease](https://github.com/Project-Ro-ASD/ro-Control/releases/tag/rpm-v1.4.0-rc.1-eval) are available for evaluation. The unsigned RPMs are full-product builds with authorized hardware control. The separate read-only preview is outside that bundle. Physical independent thermal
-protection, long-running timing, real OEM/GPU cases and installed production
-image coverage remain release gates. See the
-[release acceptance matrix](docs/roc-rc-001/RELEASE-ACCEPTANCE-MATRIX.md).
-
-## CLI Quick Reference
-
-When launched without arguments, `ro-control` opens the graphical desktop interface. For headless administration and scripting, use the CLI commands:
-
-| Command | Description |
-| :--- | :--- |
-| `ro-control help` | Prints usage information and available commands |
-| `ro-control version` | Prints the application version |
-| `ro-control status [--json]` | Displays brief hardware, driver, and system status summary |
-| `ro-control fan status [--json]` | Displays active fan modes, speeds, RPMs, and temperatures |
-| `ro-control fan set-speed <percent>` | Sets fixed manual fan speed percentage (0–100%) |
-| `ro-control fan set-mode <profile>` | Sets active fan cooling mode (`auto`, `silent`, `balanced`, `performance`, `manual`, `custom`) |
-| `ro-control fan set-smoothing <on\|off> [opts]` | Configures fan ramp rate smoothing and directional hysteresis |
-| `ro-control fan reset` | Restores default hardware cooling curve |
-| `ro-control power status [--json]` | Displays current GPU power draw, TDP bounds, and persistence state |
-| `ro-control power set-limit <watts>` | Sets GPU maximum power draw limit in Watts |
-| `ro-control power set-preset <preset>` | Applies predefined power and clock profile (`eco`, `balanced`, `performance`, `custom`) |
-| `ro-control power set-clocks <core> <mem>` | Configures GPU core and memory clock offsets in MHz |
-| `ro-control power set-persistence <on\|off>` | Toggles NVIDIA driver persistence daemon mode |
-| `ro-control processes [--json]` | Lists active applications using GPU VRAM |
-| `ro-control kill-process <pid>` | Terminates a running GPU process via Polkit helper |
-| `ro-control process-list [--json]` | Lists all system processes with CPU %, RSS, I/O and state |
-| `ro-control renice <nice> <pid>` | Adjusts the scheduling priority (nice value) of a process |
-| `ro-control disk [--json]` | Lists mounted filesystems with usage % and I/O counters |
-| `ro-control network [--json]` | Lists network interfaces with rx/tx throughput and error counters |
-| `ro-control resources [--json]` | Consolidated CPU / RAM / disk / network / process overview |
-| `ro-control services list [--scope system\|user] [--json]` | List system or user services with runtime and startup states |
-| `ro-control services status\|start\|stop\|restart UNIT.service` | Inspect or change the runtime state of a service |
-| `ro-control services enable\|disable UNIT.service` | Change and verify persistent service startup settings |
-| `ro-control updates status [--refresh] [--json]` | List DNF5 update candidates from the cache or refreshed repositories |
-| `ro-control updates preview [--refresh] [--json]` | Show the DNF5 transaction preview with confirmation declined |
-| `ro-control gpus [--json]` | Enumerates all detected graphics cards |
-| `ro-control select-gpu <index>` | Selects active target GPU for monitoring and tuning |
-| `ro-control diagnostics [--json]` | Generates comprehensive hardware, kernel, and driver report |
-| `ro-control driver install [opts]` | Triggers driver installation via Polkit (`--proprietary`, `--open-source`) |
-| `ro-control driver remove` | Removes installed NVIDIA driver packages |
-| `ro-control driver update` | Updates installed NVIDIA driver packages |
-| `ro-control driver deep-clean` | Cleans up broken module trees, akmods residues, and leftover artifacts |
-| `ro-control --daemon --system` | Runs the machine policy and telemetry service on the system bus |
-
----
-
-## Documentation
-
-See the [documentation index](docs/README.md) for guides, acceptance evidence, and historical reports.
-
-- 📦 **[Installation & Deployment Guide](docs/INSTALL.md):** System requirements, RPM package deployment, Discover store setup, and systemd service management.
-- 🛠️ **[Build & Development Guide](docs/BUILD.md):** Toolchain prerequisites, compiling from source (CMake/Ninja), running CTest suites, and packaging commands.
-- 🏗️ **[Architecture & IPC Specification](docs/ARCHITECTURE.md):** Subsystem structure, backend modules, hardware sysfs integration, and D-Bus IPC methods/signals.
-- ⚙️ **[Configuration Reference](docs/CONFIGURATION.md):** QSettings keys for thermal thresholds, power, fan curves, and UI preferences.
-- 🤝 **[Contributing Guidelines](CONTRIBUTING.md):** Development workflow, pull request guidelines, and code standards.
-- 🔒 **[Security Policy](SECURITY.md):** Vulnerability reporting and Polkit privilege boundaries.
-
----
+Read the [contributing guide](CONTRIBUTING.md) and [code of conduct](CODE_OF_CONDUCT.md)
+before opening a pull request. Report vulnerabilities privately using the
+[security policy](SECURITY.md). See the [changelog](CHANGELOG.md) for release history.
 
 ## License
 
-ro-Control is open-source software licensed under the **GNU General Public License v3.0 or later** (GPL-3.0-or-later). See [LICENSE](LICENSE) for details.
-
-Fedora 44/45 package verification and booted-system qualification: [Fedora 45 readiness](docs/FEDORA-45.md). Fedora 45 compatibility artifacts are separate from the Fedora 44 Ro-Repo V2 release set.
-
-Theme integration and shared token maintenance: [Ro-Theme](docs/RO-THEME.md).
+ro-Control is licensed under [GPL-3.0-or-later](LICENSE). See
+[Third-party notices](THIRD_PARTY_NOTICES.md) for bundled asset provenance and
+file-specific terms.

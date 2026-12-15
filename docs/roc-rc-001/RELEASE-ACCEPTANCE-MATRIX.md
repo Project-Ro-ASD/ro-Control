@@ -2,45 +2,45 @@
 
 > Evidence paths under `build/` refer to local run outputs absent from the tracked repository. The recorded results and original paths are retained below.
 
-Önceki kabul makbuzlarının ürün kaynağı `d0ebf74b38ac8eaa1f802d722bbf62bc90eb841d`. Yerel kapanış, bu aday ve kabul belgeleri üzerine Ro-Store Navigation1 istemcisini ekler. Gereksinim numaraları birleşik ROC-RC-001 görevini gösterir. Yerel ortam Fedora 45 AArch64 QEMU ve Qt 6.12.1. Fixture veya kaynak kanıtı ilgili satırda belirtilen kapsamı kapatır. Kurulu Fedora 44/45 ve fiziksel kombinasyonlar için devir koşulları ayrıca belirtilmiştir. Orijinal RO-ASD Rev03 yol haritası çalışma alanında bulunamadı. Gereksinim eşlemesi, özgün kopya sağlanana kadar BLOCKED. [Depodaki System Control Center yol haritası](../SYSTEM-CONTROL-CENTER-ROADMAP.md) · [Kapanış raporu](../ROC-RC-001-RESULTS.md)
+Product supply of previous admission records `d0ebf74b38ac8eaa1f802d722bbf62bc90eb841d`. Local closing, on these candidate and accepted documents Ro-Store Navigation1 adds the client. The requirements indicate the task of ROC-RC-001 combined. Local environment Fedora 45 AArch64 QEMU and Qt 6.12.1. Fixture or source proof close the specified scope in the corresponding line. Board Fedora Cycle conditions for 44/45 and physical combinations are also indicated. Original RO-ASD Rev03 road map can not be found in the working area. My requirement map is to provide original copy BLOCKED. Closing report
 
-| Alan ve gereksinim | Kanıt ve ortam | Sonuç | Açık risk ve kapanış |
+| Area and requirement | Provenness and environment | Conclusion | Open risk and closing |
 | --- | --- | --- | --- |
-| 1. Temel mimari, §3–4 | Değişen kaynakta Release 33/33 ve ASan/UBSan 33/33 CTest. Ayrı GUI, Control1 ve sistem/oturum servisi. | PASS | Üretim aktivasyon sınırı için madde 18. |
-| 2. Donanım yönetimi, §8 ve §14 | Sahte GPU/sysfs, aygıt revizyonu ve yetki dönüşü. | BLOCKED | Fiziksel hotplug, eski hedef reddi ve geri okuma. |
-| 3. Sistem teşhisi, §22 | Diagnostik fixture, sanal konuk raporu ve açılan rapor dialogu. | PASS | Fiziksel sensör ve üretim sağlayıcısı kapsamı madde 2 ve 18. |
-| 4. Sürücü ve firmware, §11 ve §33 | DriverPage, fwupd ve yerel Navigation1 D-Bus fixture. | BLOCKED | Kurulu Ro-Store, akmods, imza ve yeniden başlatma sonrası kimlik. |
-| 5. Güç yönetimi, §24 ve §35 | Profil/hold, yeniden bağlanma, sağlayıcı gecikmesi ve GameMode fixture. | BLOCKED | Canlı harici hold, AC/batarya ve platform sürücüsü. |
-| 6. Güvenlik, §8–9 | Polkit, Control1 sahip devri, eski IPC reddi ve kısmi işlem fixture. | BLOCKED | PID ve fiziksel aygıt yeniden kullanımı, geri okuma, enforcing üretim. |
-| 7. Bağımsız fiziksel termal koruma, §13 | Fiziksel stall ve SIGKILL için bağımsız RPM/sıcaklık kanıtı gerekli. | BLOCKED | P0. Kernel, EC veya firmware ile bağımsız korumayı model bazında kanıtla. |
-| 8. Uzun süreli kararlılık, §5–10 | 30 dakika, 7.195 tam nesil. Son aday 451/480/780/1.088 ms. | FAIL | Eşik ihlalleri tekrarlandı. Host/QEMU ve fiziksel Linux korelasyonu açık. |
-| 9. Global üst başlık, §16 | Qt pencere yakalaması ve `window.header` QML doğrulaması. | PASS | Plasma Wayland büyütme ve geri yükleme örneği geçti. |
-| 10. Butonlar ve eylemler, §18–25 | Yerel servis retry, Power kapsamlarına göre iki açık ad, kompakt AI ve teşhis eylemleri. | PASS | Ürün geneli etkileşim kapsamı madde 11 ve 14. |
-| 11. UI/UX görsel kabulü, §17 ve §30 | Önce/sonra Qt render, ana rotalar, rapor dialogu ve yerel inceleme başlatıcısı. | BLOCKED | ASUS fixture görseli incelendi. Gerçek OEM, bütün dialoglar ve son kullanıcı görsel kabulü açık. |
-| 12. Responsive davranış, §28 | 1024×768, 1280×800, dört ölçek, 1920×1080, 2561×1440, 4K ve ultrawide örnekleri. | PASS | Risk bazlı örnekleme. Wayland büyütme/geri yükleme örneği, fiziksel yüksek yenileme madde 11. |
-| 13. Yerelleştirme, §29 | Ana adayda 1.752/1.752 QML anahtarı dört dilde. Almanca Ro-Store etiketi render. | BLOCKED | Ana dil redaksiyonu ve diğer dinamik sağlayıcı hata metinleri. |
-| 14. Erişilebilirlik, §27 ve §29 | Klavye, sentetik RTL ve Reduced Motion örnekleri. | BLOCKED | Orca ve platform ekran okuyucu, gerçek yüksek DPI, tüm dialog odak dizileri. |
-| 15. Uygulama performansı, §36 | R3 eşlenmiş offscreen referansı, son aday karşılaştırma raporu. | BLOCKED | Fiziksel GPU, soğuk önbellek ve süreklilik. |
-| 16. Oyun performansı, §35 | GameMode fixture, gerçek oturumda servis sahibi bulunmadı. | BLOCKED | Steam/Proton, fiziksel GPU, sıcaklık ve enerji ölçümü. |
-| 17. RPM üretimi, §11 | `d0ebf74` Fedora 44/45 AArch64 kaynak/ikili üretimleri, tam ve önizleme `%check` makbuzları. | PASS | Fedora 44/45 x86_64/AArch64 ve üretim imzalama ayrıca. |
-| 18. Kurulu üretim paketi, §11 | Fedora 44/45 AArch64 konteynerlerinde kurulum, yükseltme, geri alma ve kaldırma geçti. | BLOCKED | Ro-ASD üretim imajı, x86_64, PID 1 systemd ve gerçek Polkit/SELinux/Secure Boot. |
-| 19. Salt okunur önizleme, §12 | Ayrı RPM, temiz Fedora 44/45 AArch64 kurulum/yeniden kurulum/kaldırma, pozitif okuma ve negatif D-Bus/CLI. | BLOCKED | Ro-ASD üretim imajı, etkin eski birimlerin devri ve fiziksel Auto/default kabulü. |
-| 20. Tam ürün, §12–14 | Tam aday derleme ve fixture kapsamı. | BLOCKED | P0 bağımsız termal koruma, güvenlik ve paket kabulü birlikte. |
-| 21. Sentinel entegrasyonu, §34 | IPC 1.1 istemcisi fixture. | BLOCKED | Canlı eklenti, aynı UID çalışan daemon, inference ve teşhis aktarımı. |
-| 22. RO-ASD uyumluluğu, §31–35 | Güncel GitHub kaynak incelemesi, Navigation1 yerel istemci fixture ve canlı paketlerin ayrı kaydı. | BLOCKED | İmzalı registry snapshot ve kurulu çok uygulamalı kabul. |
-| 23. Genel yayın, §41 | P0, kurulu hedef paket, süreklilik ve canlı entegrasyon kapıları açık. | BLOCKED | Handoff maddelerindeki kapanış makbuzları. |
+| 1. Temel mimari, §3–4 | Release 33/33 and ASan/UBSan 33/33 CTest on the changing source. Separate GUI, Control1 and system/coholrum service. | PASS | Item 18 for production activation limit. |
+| 2. Hardware management, §8 and §14 | Fake GPU/sysfs, device revision and power return. | BLOCKED | Physical hotplug refused old target and read back. |
+| 3. System diagnosis, §22 | Diagnostic fixture, virtual guest report and drop-down report dialog. | PASS | Physical sensor and production provider scope of substance 2 and 18. |
+| 4. Driver and firmware, §11 and §33 | DriverPage, fwupd and local Navigation1 D-Bus fixture. | BLOCKED | Board Ro-Store, akmods, signature and after restart ID. |
+| 5. Power management, §24 and §35 | Profile/hold, reconnection, provider delay and GameMode fixture. | BLOCKED | Live external hold, AC/battery and platform drive. |
+| 6. Security, §8–9 | Polkit, Control1 with tip, old IPC rejection and partial processing fixture. | BLOCKED | PID and physical device reuse, readback, enforcing production. |
+| 7. Independent physical thermal protection, §13 | Independent RPM/temperature proof required for physical stall and SIGKILL. | BLOCKED | P0. Kernel proves independent protection with EC or firmware on model basis. |
+| 8. Long term stability, §5–10 | 30 minutes, 7.195 full generation. Last candidate 451/480/780/1.088 ms. | FAIL | Disconnected violations. Host/QEMU and physical Linux correlation are open. |
+| 9. Global header, §16 | Qt window capture and `window.header` QML verification. | PASS | Plasma Wayland has passed the enlargement and restore sample. |
+| 10. Buttons and actions, §18–25 | Local service retry, two open names, compact AI and diagnostic actions based on Power scopes. | PASS | Product general interaction scope Item 11 and 14. |
+| 11. UI/UX visual acceptance, §17 and §30 | First/sonra Qt rendering, main routes, report dialog and local review launcher. | BLOCKED | ASUS has reviewed the visual image. The actual OEM, all dialogs and the end user is open to visual acceptance. |
+| 12. Live behaviour, §28 | 1024×768, 1280×800, four scales, 1920×1080, 2561×1440, 4K and ultrawide samples. | PASS | Risk-based sampling. Wayland enlargement/recharge sample, physical high-renewal substance 11. |
+| 13. Localization, §29 | 1.752/1.752 QML key in four languages in the main candidate. The German Ro-Store tag rendering. | BLOCKED | Main language resection and other dynamic provider error texts. |
+| 14. Accessibility, §27 and §29 | Keyboard, synthetic RTL and Reduced Motion samples. | BLOCKED | Orca and platform display reader, real high DPI, all dialog focus arrays. |
+| 15. Application performance, §36 | R3 mapped offscreen reference, final candidate comparison report. | BLOCKED | Physical GPU, cold cache and continuity. |
+| 16. Game performance, §35 | GameMode fixture did not have a service in the actual session. | BLOCKED | Steam/Proton, physical GPU, temperature and energy measurement. |
+| 17. RPM production, §11 | `d0ebf74` Fedora 44/45 AArch64 source/two productions, full and preview `%check` records. | PASS | Fedora 44/45 x86_64/AArch64 and production signing also. |
+| 18. Board production package, §11 | Fedora 44/45 AArch64 containers have been installed, upgrade, re-purchase and lifting. | BLOCKED | Ro-ASD production image, x86_64, PID 1 systemd and real Polkit/SELinux/Secure Boot. |
+| 19. Read-only preview, §12 | Separate RPM, clean Fedora 44/45 AArch64 installation/renew installation/Uninstall, positive reading and negative D-Bus/CLI. | BLOCKED | Ro-ASD production image, the rev and physical Auto/default acceptance of active old units. |
+| 20. Full product, §12–14 | Full candidate assembly and fixture scope. | BLOCKED | P0 with independent thermal protection, safety and package acceptance. |
+| 21. Sentinel entegrasyonu, §34 | IPC 1.1 istemcisi fixture. | BLOCKED | Live add-on, daemon running the same UID, inference and diagnostic transmission. |
+| 22. RO-ASD compatibility, §31–35 | Current GitHub source review, Navigation1 separate record of local client fixture and live packages. | BLOCKED | Signed registry snapshot and board accepted very applicative. |
+| 23. General publication, §41 | P0, board target package, continuity and live integration doors are open. | BLOCKED | Close records in Handoff materials. |
 
-## Yerel yazılım kapanışı
+## Local Software Closure
 
-- **Navigation1 PASS.** Oturum veri yolunda yetenek keşfi, paket ve arama gezinmesi, depo ipucu, yanıt son tarihi, servis sahibi denetimi ve yeni sahip üzerinden yeniden keşif. Kontrollü soğuk aktivasyon ve sahip değişirken eski yanıtın reddi doğrulandı. Manuel arama yolu korunuyor. Kaynak ve XML makbuzu (`../../build/roc-rc-001/local-integration/source.txt`) · İstemci testi (`../../build/roc-rc-001/local-integration/navigation-targeted.log`)
-- **Tam yerel regresyon PASS.** Release 33/33, ASan/UBSan 33/33 ve paketleme testleri 16/16. Theme ve DriverPage, iki yapılandırmada %100, %125, %150 ve %200 ölçeklerde geçti. Release CTest (`../../build/roc-rc-001/local-integration/release-ctest.log`) · ASan/UBSan CTest (`../../build/roc-rc-001/local-integration/debug-ctest.log`) · Paketleme testleri (`../../build/roc-rc-001/local-integration/packaging.log`)
-- **İnceleme yapılandırması PASS.** Global üst başlığın kaldırıldığı arayüz için yalıtılmış Wayland başlatıcısı açılış denetiminde çalıştı. Kullanıcı görsel kabulü madde 11’de açık. [Görseller ve başlatıcı](UI-VISUAL-BEFORE-AFTER.md)
+- **Navigation1 PASS .** The session data path talent discovery, package and search navigation, repository tip, response last date, service owner control and re-exertion through new owner. The controlled cold activation and the old response was rectified while changing. Manual search path is protected. Source and XML record ( `../../build/roc-rc-001/local-integration/source.txt` ) · Client test ( `../../build/roc-rc-001/local-integration/navigation-targeted.log` )
+- **Tam yerel regresyon PASS.** Release 33/33, ASan/UBSan 33/33 and packaging tests 16/16. Theme and DriverPage have passed 100%, 125%, 150% and 200 scales in two configurations. Release CTest (`../../build/roc-rc-001/local-integration/release-ctest.log`) · ASan/UBSan CTest (`../../build/roc-rc-001/local-integration/debug-ctest.log`) · Paketleme testleri (`../../build/roc-rc-001/local-integration/packaging.log`)
+- **Review configuration: PASS.** The isolated Wayland launcher successfully opened the interface with the global header removed. User visual acceptance remains open under item 11. [Visual evidence and launcher](UI-VISUAL-BEFORE-AFTER.md)
 
-## Açık kabul kapsamı
+## Open acceptance scope
 
-- **Fiziksel Linux ve ana makine korelasyonu.** 451, 480, 780 ve 1.088 ms ihlalleri FAIL. 375 ms test sınırı korunuyor. 7.195 neslin tam daemon izinin SHA-256 kaydı doğrulandı. Bu kapanışta uzun koşu tekrarlanmadı. Bağımsız fiziksel termal koruma P0 BLOCKED. [Uzun koşu raporu](LONG-RUNNING-STABILITY-REPORT.md) · Tam daemon izi (`../../build/roc-rc-001/closure/soak-1800/soak-daemon.log`)
-- **Üretim ve harici ekipler.** Kurulu Ro-Store, Sentinel eklentisi, imzalı depo/üretim imajı, fiziksel cihaz güvenliği ve son kullanıcı görsel kabulü açık. [Devir listesi](FINAL-RELEASE-HANDOFF-CHECKLIST.md)
+- **Physical Linux and main machine correlation.** 451, 480, 780 and 1.088 ms violations FAIL. 375 ms test limit is preserved. 7.195 neslin fully daemon allowed SHA-256 record was verified. Long run in this closing has not been repeated. Independent physical thermal protection P0 BLOCKED. [Long running report](LONG-RUNNING-STABILITY-REPORT.md) · Full daemon trail (`../../build/roc-rc-001/closure/soak-1800/soak-daemon.log` )
+- **Production and external teams.** Board Ro-Store, Sentinel plugin, signed repository/production image, physical device security and end user visual acceptance remains open. [Handoff checklist](FINAL-RELEASE-HANDOFF-CHECKLIST.md)
 
-## System Tray ve sürüm hazırlığı
+## System Tray and version preparation
 
-Güncel tray, sürüm kimliği ve yayın kapıları [kapanış kaydında](TRAY-AND-RELEASE-CLOSURE.md). Önceki yerel entegrasyon ve paket makbuzları kendi kaynak adaylarına aittir.
+Current tray, version ID and broadcast doors [closed](TRAY-AND-RELEASE-CLOSURE.md). The previous local integration and package records belong to their own resource candidates.

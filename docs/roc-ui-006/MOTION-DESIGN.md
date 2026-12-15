@@ -1,24 +1,24 @@
-# Hareket yönergeleri
+# Motion Instructions
 
-`Style.Motion`, Ro-Theme sürelerini uygulamanın mevcut Plasma çarpanı ve Reduced Motion ayarıyla uygular. Etkileşim süresi 120 ms, sayfa/gezinti süresi 185 ms ve eğri OutCubic. Çarpan sıfırken sayfa hareketi başlatılmaz ve bekleyen sayfa geçişi durdurulur.
+`Style.Motion` implements Ro-Theme times with the existing Plasma multiplier and Reduced Motion adjustment. The interaction time is 120 ms, page/extention time 185 ms and curve OutCubic. The page movement is not started while the crash is reset and the waiting page pass is stopped.
 
-| Etkileşim | Davranış | Kabul |
+| Interactive | Your behavior | Home |
 | --- | --- | --- |
-| Sayfa değişimi | Rota hemen seçilir. Uygun sayfalarda yeni içerik %88 opaklıktan tam opaklığa çıkar. Yeni seçim önceki animasyonu durdurur. Overview, Cooling ve Diagnostics derhal tam opak görünür. | PASS |
-| Sidebar | Tercih değişiminde genişlik ortak süreyle hedefe gider. Pencere daralma eşiği geçildiğinde kompakt ray doğrudan uygulanır. | PASS |
-| Sekme ve buton | Dolgu rengi hızlı token ile hareket eder. Klavye odağı ve seçim fixture ile kontrol edildi. Bütün varyantların hareketli görsel kabulü açık. | NOT TESTED |
-| Telemetri | Ham örnek ve boşluklar korunur. Görünmeyen Sparkline yeniden çizim istemez. | NOT TESTED |
-| Dialog, tooltip, bildirim | Mevcut Qt davranışları. Yeni hareket tasarımı kabulü açık. | NOT TESTED |
-| Kare hızı | Yazılım çizimi ölçümleri Performans Raporu'nda. GPU hızlandırmalı fiziksel kabul ayrı. | BLOCKED |
+| Page change | The route is selected immediately. The new content on the appropriate pages is 88% of the oplutane. The new choice stops the previous animation. Overview, Cooling and Diagnostics will appear immediately full opaque. | PASS |
+| Sidebar | The width in the preferred change goes to the target for common time. The compact rail is applied directly when the window narrowing threshold is passed. | PASS |
+| Tab and button | The filler color moves with quick token. The keyboard focus and selection were controlled by fixture. The movable visual acceptance of all variants remains open. | NOT TESTED |
+| Telemetri | Raw sample and gaps are preserved. Unsee Sparkline does not want to re-definition. | NOT TESTED |
+| Dialog, tooltip, notification | Available Qt behavior. New motion design acceptance remains open. | NOT TESTED |
+| Square Speed | Software drawing measurements in Performance Report. GPU acceleration physical acceptance is separate. | BLOCKED |
 
-İşlem sonucu, yetki durumu, geçerli telemetri ve kritik uyarı animasyon bitişine bağlı değildir.
+The process result is not connected to the authorization status, current telemetry and critical warning animation finish.
 
-Reduced Motion koşusunun 36 rota ve 179 ardışık swap gözlemi [performans raporunda](PERFORMANCE.md#rota-ve-çizim). Sidebar ve sayfa geçişi için otomatik durum geçişi, fiziksel animasyon kabulünden ayrıdır.
+36 routes of reducedd Motion run and 179 consecutive swap observations [performance report](PERFORMANCE.md#routing-and-rendering) . Automatic status pass for Sidebar and page pass is separate from the acceptance of physical animation.
 
 ## ROC-UI-006-R2
 
-R2 ThemedDialog, açılış ve kapanışı Motion hızlı süresi ve ortak easing ile uygular. Reduced Motion fixture’ı Escape, rota değişimi, yeniden açılma ve onay davranışını denetler. Inline kritik uyarı metni anlık görünür. [R2 sonuç raporu](../ROC-UI-006-R2-RESULTS.md)
+R2 ThemedDialog implements the opening and closing Motion with quick duration and common easing. Reduced Motion fixture Checks the route change, reopening and approval behavior. Inline critical alert text appears instantaneously.
 
 ## ROC-UI-006-R3
 
-DriverPage mini ve modal eylemlerindeki yerel ölçek animasyonları ActionButton’ın kısa dolgu hareketine taşındı. Sekiz modal mevcut ThemedDialog geçişine bağlandı. Qt ComboBox yerel açılma ve klavye davranışını kullanıyor. Sayfa gizlenmesi dialogu kapatır. Reduced Motion süresi, Escape ve hızlı dialog kesintisi fixture’ı **PASS**. Tooltip, progress, tüm kart ve bildirim geçişlerinin ayrı görsel kapsamı **NOT TESTED**. Fiziksel GPU ve 60 FPS **BLOCKED**.
+DriverPage mini and local scale animations in modal actions moved to the short padding movement of ActionButton. Eight modal connects to the current ThemedDialog transition. Qt ComboBox uses local opening and keyboard behavior. The page closes hiding dialog. Reduce Motion time, Escape and quick dialog failure fixture **PASS**. Separate visual coverage of tooltip, progress, all card and notification transitions **NOT TESTED**. Physical GPU and 60 FPS **BLOCKED**.
