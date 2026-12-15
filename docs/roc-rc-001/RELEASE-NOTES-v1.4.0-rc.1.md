@@ -28,6 +28,7 @@ qualification.
 - Final user visual review and production deployment are **BLOCKED**.
 
 The candidate package EVR is `1.4.0-0.1.rc1%{?dist}`. The release workflow
-keeps RC builds on Actions artifacts and skips the Ro-Repo publication path.
+builds RC RPMs inside its CI jobs and skips binary artifact uploads and the
+Ro-Repo publication path.
 Ro-Infrastructure's automatic dev discovery excludes GitHub prereleases. Keep
 any later GitHub prerelease separate from the signed distribution channels.

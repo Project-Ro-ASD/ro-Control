@@ -24,6 +24,7 @@ jobs:
     outputs:
       version: ${{ steps.meta.outputs.version }}
       rpm_release: ${{ steps.meta.outputs.rpm_release }}
+      suffix: ${{ steps.meta.outputs.suffix }}
       archive_prefix: ${{ steps.meta.outputs.archive_prefix }}
 
     steps:
@@ -43,6 +44,8 @@ jobs:
           RPM_RELEASE="$(sed -n 's/^%global package_release //p' packaging/rpm/ro-control.spec)"
           test -n "${RPM_RELEASE}"
           echo "rpm_release=${RPM_RELEASE}" >> "${GITHUB_OUTPUT}"
+          SUFFIX="$(sed -n 's/^set(RO_CONTROL_VERSION_SUFFIX "\(.*\)")$/\1/p' CMakeLists.txt)"
+          echo "suffix=${SUFFIX}" >> "${GITHUB_OUTPUT}"
           echo "archive_prefix=ro-control-${VERSION}" >> "${GITHUB_OUTPUT}"
 
   source-archive:
@@ -179,6 +182,7 @@ jobs:
           rpm -qpl "${MAIN_RPM_FILE}" | grep -Fx '/usr/bin/ro-control'
 
       - name: Upload RPM artifacts
+        if: needs.metadata.outputs.suffix == ''
         uses: actions/upload-artifact@v7
         with:
           name: ro-control-fc${{ matrix.fedora }}-${{ matrix.arch }}-rpm

@@ -156,6 +156,7 @@ jobs:
           fi
 
       - name: Upload exact RPM build output
+        if: needs.metadata.outputs.suffix == ''
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
         with:
           name: ro-control-fc${{ matrix.fedora }}-${{ matrix.arch }}-${{ needs.metadata.outputs.version }}
@@ -164,6 +165,7 @@ jobs:
           retention-days: 14
 
   smoke:
+    if: needs.metadata.outputs.suffix == ''
     name: Clean Fedora ${{ matrix.fedora }} install (${{ matrix.arch }})
     needs: [metadata, rpm]
     runs-on: ${{ matrix.runner }}
