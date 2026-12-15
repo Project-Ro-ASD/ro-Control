@@ -550,10 +550,44 @@ QVariantMap VendorHardwareIdentity::toVariantMap() const {
   return toJson().toVariantMap();
 }
 
+bool SystemPlatformInfo::isFedoraFamily() const {
+  if (distroId.compare(QStringLiteral("fedora"), Qt::CaseInsensitive) == 0 ||
+      distroId.compare(QStringLiteral("ro-asd"), Qt::CaseInsensitive) == 0)
+    return true;
+  return distroIdLike.contains(QStringLiteral("fedora"), Qt::CaseInsensitive);
+}
+
+void applyOsRelease(SystemPlatformInfo &info, const QString &osReleaseText) {
+  const QStringList lines = osReleaseText.split(QLatin1Char('\n'));
+  for (const QString &rawLine : lines) {
+    const QString line = rawLine.trimmed();
+    const auto extractQuoted = [&line](const QString &prefix) -> QString {
+      QString val = line.mid(prefix.size()).trimmed();
+      if (val.size() >= 2 && val.startsWith(QLatin1Char('"')) &&
+          val.endsWith(QLatin1Char('"'))) {
+        val = val.mid(1, val.size() - 2);
+      }
+      return val;
+    };
+    if (line.startsWith(QStringLiteral("PRETTY_NAME="))) {
+      info.osPrettyName = extractQuoted(QStringLiteral("PRETTY_NAME="));
+    } else if (line.startsWith(QStringLiteral("ID="))) {
+      info.distroId = extractQuoted(QStringLiteral("ID="));
+    } else if (line.startsWith(QStringLiteral("ID_LIKE="))) {
+      info.distroIdLike = extractQuoted(QStringLiteral("ID_LIKE="))
+                              .split(QLatin1Char(' '), Qt::SkipEmptyParts);
+    } else if (line.startsWith(QStringLiteral("VERSION_ID="))) {
+      info.distroVersion = extractQuoted(QStringLiteral("VERSION_ID="));
+    }
+  }
+}
+
 QJsonObject SystemPlatformInfo::toJson() const {
   QJsonObject obj;
   obj.insert(QStringLiteral("osPrettyName"), osPrettyName);
   obj.insert(QStringLiteral("distroId"), distroId);
+  obj.insert(QStringLiteral("distroIdLike"),
+             QJsonArray::fromStringList(distroIdLike));
   obj.insert(QStringLiteral("distroVersion"), distroVersion);
   obj.insert(QStringLiteral("kernelRelease"), kernelRelease);
   obj.insert(QStringLiteral("architecture"), architecture);
@@ -1397,27 +1431,8 @@ SystemPlatformInfo queryPlatformInfo(bool forceRefresh) {
   }
 
   QFile osRelease(QStringLiteral("/etc/os-release"));
-  if (osRelease.open(QIODevice::ReadOnly | QIODevice::Text)) {
-    QTextStream in(&osRelease);
-    while (!in.atEnd()) {
-      const QString line = in.readLine().trimmed();
-      const auto extractQuoted = [&line](const QString &prefix) -> QString {
-        QString val = line.mid(prefix.size()).trimmed();
-        if (val.size() >= 2 && val.startsWith(QLatin1Char('"')) &&
-            val.endsWith(QLatin1Char('"'))) {
-          val = val.mid(1, val.size() - 2);
-        }
-        return val;
-      };
-      if (line.startsWith(QStringLiteral("PRETTY_NAME="))) {
-        info.osPrettyName = extractQuoted(QStringLiteral("PRETTY_NAME="));
-      } else if (line.startsWith(QStringLiteral("ID="))) {
-        info.distroId = extractQuoted(QStringLiteral("ID="));
-      } else if (line.startsWith(QStringLiteral("VERSION_ID="))) {
-        info.distroVersion = extractQuoted(QStringLiteral("VERSION_ID="));
-      }
-    }
-  }
+  if (osRelease.open(QIODevice::ReadOnly | QIODevice::Text))
+    applyOsRelease(info, QString::fromUtf8(osRelease.readAll()));
 
   struct utsname uts{};
   if (uname(&uts) == 0) {

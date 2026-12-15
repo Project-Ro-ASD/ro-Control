@@ -609,11 +609,7 @@ EcosystemCenter::evaluateSnapshot(bool forceRefresh,
   const QString storeHandoffTarget = snap.roStoreBoundary.available
                                          ? QStringLiteral("ro-store")
                                          : QStringLiteral("unavailable");
-  const bool fedoraOrRoAsd =
-      platform.distroId.compare(QStringLiteral("fedora"),
-                                Qt::CaseInsensitive) == 0 ||
-      platform.distroId.compare(QStringLiteral("ro-asd"),
-                                Qt::CaseInsensitive) == 0;
+  const bool fedoraOrRoAsd = platform.isFedoraFamily();
   const QString distroCompat =
       platform.distroId.isEmpty() ? QStringLiteral("unknown")
                                   : (fedoraOrRoAsd ? QStringLiteral("supported")

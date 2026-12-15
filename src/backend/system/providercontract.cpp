@@ -1091,8 +1091,7 @@ evaluateHardwareCompatibility(const QList<ProviderDescriptor> &gpus,
       item.status = QStringLiteral("unknown");
       item.summary = QStringLiteral("Platform metadata unavailable.");
     } else {
-      const bool fedora = platform.distroId.compare(QStringLiteral("fedora"),
-                                                    Qt::CaseInsensitive) == 0;
+      const bool fedora = platform.isFedoraFamily();
       item.status =
           fedora ? QStringLiteral("supported") : QStringLiteral("limited");
       item.summary = QStringLiteral("%1 (%2)").arg(
