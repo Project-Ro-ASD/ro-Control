@@ -186,6 +186,7 @@ struct AiRuntimeSnapshot {
   QString executionEnvironment = QStringLiteral("unknown");
   QString platformDistro;
   QString platformVersion;
+  bool platformFedoraFamily = false; // fedora, ro-asd or ID_LIKE=fedora
   QString architecture;
 
   AiCpuCapability cpu;

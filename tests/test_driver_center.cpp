@@ -335,6 +335,63 @@ private slots:
     QVERIFY(rebuildAction->supported);
   }
 
+  void testRoAsdPlatformAllowsNvidiaDriverActions() {
+    const auto evaluate = [](const QString &distroId,
+                             const QStringList &idLike) {
+      auto hooks = makeBaseHooks();
+      hooks.queryPlatform = [distroId, idLike](bool) {
+        HardwareProbe::SystemPlatformInfo p;
+        p.osPrettyName = QStringLiteral("Ro-ASD 44 Beta");
+        p.distroId = distroId;
+        p.distroIdLike = idLike;
+        p.distroVersion = QStringLiteral("44");
+        p.kernelRelease = QStringLiteral("6.19.13-105.fc44.x86_64");
+        p.architecture = QStringLiteral("x86_64");
+        return p;
+      };
+      hooks.queryGpus = [](bool) {
+        HardwareProbe::GpuHardwareIdentity gpu;
+        gpu.hardwareId = QStringLiteral("pci:0000:01:00.0");
+        gpu.pciSlot = QStringLiteral("0000:01:00.0");
+        gpu.vendor = QStringLiteral("NVIDIA");
+        gpu.vendorId = QStringLiteral("0x10de");
+        gpu.deviceId = QStringLiteral("0x2786");
+        gpu.model = QStringLiteral("GeForce RTX 4070");
+        gpu.gpuClass = QStringLiteral("discrete");
+        gpu.driver = QStringLiteral("nouveau");
+        gpu.kernelModule = QStringLiteral("nouveau");
+        return QList<HardwareProbe::GpuHardwareIdentity>{gpu};
+      };
+      hooks.queryRpm = [](const QStringList &, bool) {
+        HardwareProbe::RpmPackageSnapshot snap;
+        snap.rpmAvailable = true;
+        return snap;
+      };
+      DriverCenter center;
+      center.setProbeHooks(hooks);
+      return center.evaluateSnapshot(false, false, true);
+    };
+
+    const auto roAsd =
+        evaluate(QStringLiteral("ro-asd"), {QStringLiteral("fedora")});
+    QCOMPARE(roAsd.gpus.size(), 1);
+    QCOMPARE(roAsd.gpus.first().distroCompatibility,
+             QStringLiteral("supported"));
+    const auto *install = findAction(roAsd.gpus.first(),
+                                     QStringLiteral("nvidia.install_proprietary"));
+    QVERIFY(install != nullptr);
+    QVERIFY(install->supported);
+
+    const auto other =
+        evaluate(QStringLiteral("ubuntu"), {QStringLiteral("debian")});
+    QCOMPARE(other.gpus.size(), 1);
+    QCOMPARE(other.gpus.first().distroCompatibility, QStringLiteral("limited"));
+    const auto *blocked = findAction(other.gpus.first(),
+                                     QStringLiteral("nvidia.install_proprietary"));
+    QVERIFY(blocked != nullptr);
+    QVERIFY(!blocked->supported);
+  }
+
   void testAmdDriverModelAndNoProprietaryAssumption() {
     auto hooks = makeBaseHooks();
     hooks.queryGpus = [](bool) {

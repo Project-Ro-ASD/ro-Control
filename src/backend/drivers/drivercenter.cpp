@@ -1184,8 +1184,7 @@ DriverCenterSnapshot DriverCenter::buildSnapshot(
   const auto candidateVersions =
       extractCandidates(updateCandidates, platform.architecture);
   snap.repositories = cachedRoRepoConfiguration();
-  const bool fedoraDistro = platform.distroId.compare(QStringLiteral("fedora"),
-                                                      Qt::CaseInsensitive) == 0;
+  const bool fedoraDistro = platform.isFedoraFamily();
 
   snap.compatibility = ProviderRegistry::evaluateHardwareCompatibility(
       nullptr, nullptr, nullptr, nullptr);

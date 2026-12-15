@@ -1253,6 +1253,7 @@ AiRuntimeSnapshot AiRuntimeCenter::evaluateUncached(bool forceRefresh,
   snap.executionEnvironment = platform.executionEnvironment;
   snap.platformDistro = platform.distroId;
   snap.platformVersion = platform.distroVersion;
+  snap.platformFedoraFamily = platform.isFedoraFamily();
   snap.architecture = platform.architecture;
 
   snap.cpu = m_hooks.queryCpu ? m_hooks.queryCpu() : probeLocalCpu();
@@ -2154,8 +2155,7 @@ AiRuntimeSnapshot AiRuntimeCenter::evaluateUncached(bool forceRefresh,
   }
 
   // ── Package Recommendations (Görev I) ─────────────────────────────────────
-  const bool isFedora = snap.platformDistro.compare(QStringLiteral("fedora"),
-                                                    Qt::CaseInsensitive) == 0;
+  const bool isFedora = snap.platformFedoraFamily;
   const bool isFedora44Or45 =
       isFedora && (snap.platformVersion == QStringLiteral("44") ||
                    snap.platformVersion == QStringLiteral("45"));
