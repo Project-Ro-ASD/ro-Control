@@ -367,6 +367,7 @@ private slots:
   void testWaylandRequirementIsExposedToPage();
   void testTransactionRecoveryAndRebootExposedToPage();
   void testDialogsCloseWithEscapeAndOnPageHide();
+  void testPackageSourceLabelHidesFedoraRepositoryId();
 
 private:
   QObject *createPage(DetectorMock *detector, InstallerMock *installer,
@@ -486,6 +487,26 @@ void TestDriverPage::testDriverInstalledLocallyUsesDetectorVersion() {
   QTRY_VERIFY(page->property("driverInstalledLocally").toBool());
   QCOMPARE(page->property("installedVersionLabel").toString(),
            QStringLiteral("580.126.18"));
+}
+
+void TestDriverPage::testPackageSourceLabelHidesFedoraRepositoryId() {
+  QQmlEngine engine;
+  DetectorMock detector;
+  InstallerMock installer;
+  UpdaterMock updater;
+  QScopedPointer<QObject> page(
+      createPage(&detector, &installer, &updater, &engine));
+
+  const auto label = [&page](const QString &source) {
+    QVariant result;
+    const bool ok = QMetaObject::invokeMethod(page.get(), "packageSourceLabel",
+                                              Q_RETURN_ARG(QVariant, result),
+                                              Q_ARG(QVariant, source));
+    return ok ? result.toString() : QStringLiteral("<invoke failed>");
+  };
+  QCOMPARE(label(QStringLiteral("fedora")), QStringLiteral("System repository"));
+  QCOMPARE(label(QStringLiteral("ro-asd")), QStringLiteral("ro-asd"));
+  QCOMPARE(label(QString()), QStringLiteral("Unknown source"));
 }
 
 void TestDriverPage::testNvidiaHardwareAvailabilityRequiresDetectedGpu() {

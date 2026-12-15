@@ -1282,8 +1282,8 @@ DriverCenterSnapshot DriverCenter::buildSnapshot(
                                                    : QStringLiteral("limited"));
     if (!fedoraDistro && !platform.distroId.isEmpty()) {
       info.compatibilityReasons.append(QStringLiteral(
-          "Primary package/driver model targets Fedora; non-Fedora distro uses "
-          "read-only inspection."));
+          "Primary package/driver model targets Ro-ASD/Fedora; other "
+          "distributions use read-only inspection."));
     }
 
     info.stateAssessment.deviceDetected = true;
@@ -1582,7 +1582,7 @@ DriverCenterSnapshot DriverCenter::buildSnapshot(
       const bool canMutate = fedoraDistro;
       const QString nonFedoraReason =
           QStringLiteral("Automated NVIDIA DNF driver transactions are only "
-                         "supported on Fedora.");
+                         "supported on Ro-ASD/Fedora.");
       const bool canOpenMod =
           canMutate && openModuleCompatibility == QStringLiteral("supported");
       const QString openUnsupportedReason =
@@ -2479,7 +2479,7 @@ DriverCenterSnapshot DriverCenter::buildSnapshot(
                                    : QStringLiteral("roc_int_001_pending");
       plan.rollbackCapability = QStringLiteral("dnf_history_or_distro_sync");
       plan.rollbackLimitations = QStringLiteral(
-          "Downgrade availability depends on enabled Fedora / RO-ASD RPM "
+          "Downgrade availability depends on the enabled system RPM "
           "repositories retaining prior package versions.");
       plan.postVerificationRequirements = {
           QStringLiteral("Confirm RPM package EVR after transaction in RO "
@@ -2492,8 +2492,8 @@ DriverCenterSnapshot DriverCenter::buildSnapshot(
     if (!fedoraDistro && !platform.distroId.isEmpty()) {
       plan.preflightStatus = QStringLiteral("blocked");
       plan.preflightNotes.append(
-          QStringLiteral("Automated Fedora RPM plan is blocked on non-Fedora "
-                         "distribution '%1'.")
+          QStringLiteral("Automated RPM plan is blocked on distribution '%1'; "
+                         "it needs Ro-ASD/Fedora.")
               .arg(platform.distroId));
     } else if (isUpdateStale) {
       plan.preflightStatus = QStringLiteral("unverified");

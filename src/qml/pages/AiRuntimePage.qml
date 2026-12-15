@@ -34,6 +34,15 @@ Flickable {
     readonly property var applicableRuntimes: runtimeRows.filter(row => row.hardwareEligibility !== "no_matching_hardware")
         .sort((a, b) => runtimePriority(a) - runtimePriority(b))
 
+    // Package sources are repository ids; "fedora" is shown as the system repository.
+    function packageSourceLabel(source) {
+        if (!source)
+            return qsTr("Unknown source")
+        if (source === "fedora")
+            return qsTr("System repository")
+        return source
+    }
+
     function runtimePriority(runtime) {
         if (runtime.status === "verified_ready" || runtime.status === "available")
             return 0;
@@ -948,7 +957,7 @@ Flickable {
                             spacing: 4
 
                             Label {
-                                text: (recCard.modelData.packageId || "") + " (" + (recCard.modelData.packageSource || "unknown") + ")"
+                                text: (recCard.modelData.packageId || "") + " (" + page.packageSourceLabel(recCard.modelData.packageSource) + ")"
                                 font.weight: Font.DemiBold
                                 color: page.theme.text
                             }

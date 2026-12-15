@@ -800,8 +800,8 @@ Los módulos akmod de terceros requieren firma MOK.</translation>
     </message>
     <message>
         <location line="+35"/>
-        <source>Before installation, generate and import the akmods key using your Fedora Secure Boot procedure. Then restart and enter Shim UEFI Key Management when prompted.</source>
-        <translation>Antes de la instalación, genere e importe la clave akmods siguiendo el procedimiento de Secure Boot de Fedora. Luego reinicie y entre a Administración de claves Shim UEFI cuando se le solicite.</translation>
+        <source>Before installation, generate and import the akmods key using your Ro-ASD Secure Boot procedure. Then restart and enter Shim UEFI Key Management when prompted.</source>
+        <translation>Antes de la instalación, genere e importe la clave akmods siguiendo el procedimiento de Secure Boot de Ro-ASD. Luego reinicie y entre a Administración de claves Shim UEFI cuando se le solicite.</translation>
     </message>
     <message>
         <location line="-1081"/>
@@ -1140,6 +1140,10 @@ Los módulos akmod de terceros requieren firma MOK.</translation>
     <message>
         <source>Unknown source</source>
         <translation>Origen desconocido</translation>
+    </message>
+    <message>
+        <source>System repository</source>
+        <translation>Repositorio del sistema</translation>
     </message>
     <message>
         <source>Repository match</source>
@@ -7338,6 +7342,14 @@ Elija Aceptar para continuar con la instalación de código cerrado o Rechazar p
 </context>
 <context>
     <name>AiRuntimePage</name>
+    <message>
+        <source>Unknown source</source>
+        <translation>Origen desconocido</translation>
+    </message>
+    <message>
+        <source>System repository</source>
+        <translation>Repositorio del sistema</translation>
+    </message>
     <message>
         <source>CPU Architecture</source>
         <translation>Arquitectura de la CPU</translation>

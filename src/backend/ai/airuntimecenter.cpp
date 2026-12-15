@@ -2273,10 +2273,10 @@ AiRuntimeSnapshot AiRuntimeCenter::evaluateUncached(bool forceRefresh,
             isX86_64 ? QStringLiteral("supported")
                      : QStringLiteral("unsupported"),
             isX86_64 ? QStringLiteral(
-                           "Installs Fedora ROCm HIP user-space runtime for "
+                           "Installs the ROCm HIP user-space runtime for "
                            "supported AMD GPUs.")
                      : QStringLiteral(
-                           "Fedora rocm-hip packages are not supported on %1.")
+                           "rocm-hip packages are not supported on %1.")
                            .arg(snap.architecture),
             isX86_64);
       }
@@ -2290,7 +2290,7 @@ AiRuntimeSnapshot AiRuntimeCenter::evaluateUncached(bool forceRefresh,
                      : QStringLiteral("unsupported"),
             isX86_64 ? QStringLiteral(
                            "Diagnostic tool to verify ROCm GPU compute agents.")
-                     : QStringLiteral("Fedora rocminfo is not supported on %1.")
+                     : QStringLiteral("rocminfo is not supported on %1.")
                            .arg(snap.architecture),
             isX86_64);
       }
@@ -2309,7 +2309,7 @@ AiRuntimeSnapshot AiRuntimeCenter::evaluateUncached(bool forceRefresh,
                     "Intel Level Zero loader (note: not directly integrated by "
                     "Sentinel).")
               : QStringLiteral(
-                    "Intel Level Zero GPU packages are x86_64-only on Fedora."),
+                    "Intel Level Zero GPU packages are x86_64-only."),
           isX86_64);
     } else if (rt.id == QStringLiteral("vulkan_compute") &&
                !allPhysicalGpuIds.isEmpty() &&

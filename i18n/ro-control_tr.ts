@@ -945,8 +945,8 @@ Third-party akmod modules require MOK signing.</source>
     </message>
     <message>
         <location line="+35"/>
-        <source>Before installation, generate and import the akmods key using your Fedora Secure Boot procedure. Then restart and enter Shim UEFI Key Management when prompted.</source>
-        <translation>Kurulumdan önce, Fedora Secure Boot prosedürünüzü kullanarak akmods anahtarını oluşturup içe aktarın. Ardından yeniden başlatın ve istendiğinde Shim UEFI Anahtar Yönetimi ekranına girin.</translation>
+        <source>Before installation, generate and import the akmods key using your Ro-ASD Secure Boot procedure. Then restart and enter Shim UEFI Key Management when prompted.</source>
+        <translation>Kurulumdan önce, Ro-ASD Secure Boot prosedürünüzü kullanarak akmods anahtarını oluşturup içe aktarın. Ardından yeniden başlatın ve istendiğinde Shim UEFI Anahtar Yönetimi ekranına girin.</translation>
     </message>
     <message>
         <location line="-1438"/>
@@ -1140,6 +1140,10 @@ Third-party akmod modules require MOK signing.</source>
     <message>
         <source>Unknown source</source>
         <translation>Bilinmeyen kaynak</translation>
+    </message>
+    <message>
+        <source>System repository</source>
+        <translation>Sistem deposu</translation>
     </message>
     <message>
         <source>Repository match</source>
@@ -7336,6 +7340,14 @@ Kapalı kaynak kuruluma devam etmek için Kabul Et&apos;i, iptal etmek için Red
 </context>
 <context>
     <name>AiRuntimePage</name>
+    <message>
+        <source>Unknown source</source>
+        <translation>Bilinmeyen kaynak</translation>
+    </message>
+    <message>
+        <source>System repository</source>
+        <translation>Sistem deposu</translation>
+    </message>
     <message>
         <source>CPU Architecture</source>
         <translation>CPU Mimarisi</translation>
