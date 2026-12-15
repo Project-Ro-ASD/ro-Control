@@ -12,10 +12,7 @@
     "qt-qml.qmlls.useQmlImportPathEnvVar": true,
     "qt-qml.qmlls.customArgs": [
         "-E",
-        "-b${workspaceFolder}/build-vscode",
-        "-I${workspaceFolder}/src/qml",
-        "-I${workspaceFolder}/build-vscode",
-        "-I${workspaceFolder}/build-vscode/rocontrol"
+        "-b${workspaceFolder}/build-vscode"
     ],
     "qt-qml.qmlls.additionalImportPaths": [
         "${workspaceFolder}/src/qml",

@@ -12,6 +12,8 @@
 
 # Binary files - never normalize
 *.png binary
+*.webp binary
+*.webm binary
 *.ico binary
 *.qm binary
 *.o binary

@@ -44,5 +44,6 @@ desktop-file-validate %{buildroot}%{_datadir}/applications/io.github.projectroas
 
 %files
 %license LICENSE
+%doc THIRD_PARTY_NOTICES.md
 %{_bindir}/ro-control-preview
 %{_datadir}/applications/io.github.projectroasd.rocontrol.preview.desktop
