@@ -53,3 +53,55 @@ Yeni daemon istemcisi D-Bus gözlem anını monotonic olarak kaydediyor. Bu damg
 GUI yaklaşık 1.810 s tamamlandı. 40 ms üstü 143 aralığın medyan/p95/maksimumu 53,88/158,57/635,11 ms. Son 30/60/300 s pencerelerinde 25/50/250 CPU kaydı, son RSS yaklaşık 154,33 MiB, son CPU ortalaması %2,38. 60/60 Drivers geçişi ve 60/60 rapor hazırlığı tamamlandı. Gecikmeli sağlayıcı 25 kez durduruldu ve yeniden başlatıldı. GUI 25 kopuş ve ilk bağlantı dahil 26 bağlantı kaydetti. Gözlemci maksimum aralığı 1,333 s. Süreç çıkış kodu 0, daemon zaman bütçesi kabulü **FAIL**.
 
 Makbuz build/roc-rc-001/soak-01, kaynak d26e575 ve Release SHA-256 cd943cff4369c2d8f2cfc81534f0936f15afe1ade11d628bb8ea6c238d16b29a. İki saatlik ek koşu **NOT TESTED**. Bu VM’de 30 dakikada eşik yeniden aşıldı. Daha uzun sonuç, gözlenmeyen örnekleri kapsayacak bir yayın izi ve host/QEMU korelasyonuyla ayrı değerlendirilir. Fiziksel bağımsız koruma **BLOCKED**.
+
+## Son adayın daemon kaydı
+
+`RO_CONTROL_TEST_THERMAL_RECEIPT=1`, daemon kurulumundan başlayarak her yayın denemesi için örnek neslini kaydeder. Tek bir kayıt gönderim, işçi başlangıcı, worker yakalama, ana döngü teslimi, termal işleme dönüşü ve yayın dönüşü için monotonic milisaniye damgaları taşır. Query ve timer süreleri, ertelenen tick ve atılan sonuç sayaçları, termal geçerlilik ve stale bayrağı ayrıdır. Termal işleme damgası FanController ve HealthGuard çağrılarının dönüşünü ölçer. Fiziksel RPM veya aygıt tepkisi bu ölçümün dışında kalır. Ayrı `GetFanStatus` sorguları IPC gözlem zamanını verir.
+
+Maksimum kayıt sayısı 32.768. Tamamen dolduğunda yeni kayıtlar için overflow sayacı artar. Ara örnek yazma I/O'su yok. Çıktı test daemon’u normal SIGTERM ile kapandığında alınır. SIGKILL, yarım çıktı, eksik nesil ve taşma tam kabulü engeller. Analiz aracı başlangıç ve bitiş monotonic milisaniyelerini alır ve 375 ms sınırını uygular. [Analiz aracı](../../tools/roc-perf/summarize-thermal-receipt.py)
+
+### VM sahibi tarafından zaman korelasyonu
+
+1. Host üzerinde doğru libvirt domain, QEMU PID, VM yapılandırması ve gerçek vCPU affinity kaydedilir. Deney için ana makine iş yükü ve diğer VM’ler kayda alınır. Koşu boyunca manuel VM durdurma, snapshot, pause veya reboot yapılmaz.
+2. Host ve guest içinde koşunun başlangıç ve bitişinde UTC, monotonik saat, boottime ve boot kimliğini yaz. Host ve guest monotonic sıfırlarını doğrudan eşitleme. Saat eşlemesi için guest ölçüm mesajının host gönderim/alım damgalarını al ve olayı ölçülen gecikme aralığına yerleştir.
+
+   ```sh
+   python3 -c 'import time; print(time.time_ns(), time.monotonic_ns(), time.clock_gettime_ns(time.CLOCK_BOOTTIME))'
+   cat /proc/sys/kernel/random/boot_id
+   ```
+
+3. Host’ta ayrı okuyucuda domain lifecycle ve görev yerleşimini izle. `QEMU_PID` doğru domain’in QEMU süreç kimliğidir. Komutların çıktılarını deney dizinine kaydet.
+
+   ```sh
+   virsh event --domain "$VM" --event lifecycle --loop --timestamp
+   virsh vcpupin "$VM"
+   ps -T -p "$QEMU_PID" -o pid,tid,psr,stat,comm
+   cat "/proc/$QEMU_PID/cgroup"
+   cat /proc/pressure/{cpu,memory,io}
+   ```
+
+4. Host’ta CPU cgroup `cpu.max`, `cpu.stat`, `cpuset.cpus.effective`, `memory.events`, `io.stat` ile vCPU thread `schedstat` farklarını olay çevresinde 1 s aralıkla kaydet. Yetkili host operatörü etkilenen vCPU TID’lere göre sınırlı scheduler izini toplar. Ham host izleri, guest GUI, daemon ve gözlemci izleriyle UTC ankrajlarını kullanarak karşılaştırılır.
+5. Suspend sırasında boottime ve monotonic farkına, guest reboot için boot kimliğine, QEMU pause için lifecycle olayına, host scheduling için vCPU beklemesi ve throttling farkına bak. Kullanıcının önceki VM kapat/aç bildirimi için kesin UTC veya lifecycle kaydı elde bulunmuyor. Yaklaşık 2,92 s R3 olayına olası açıklama olarak kalır. 422 ms ve 381 ms RC olaylarına aynı neden atanmaz.
+6. 30 dakikalık makbuzun her nesli, sıfır taşma ve kendi kapsamındaki örnek geçerliliği ile incelenir. Tarihsel FAIL kayıtları korunur. Host kanıtı olmadan tekrar aynı sapma görülürse sonraki deney fiziksel Linux ve bağımsız sensör planına geçer.
+
+### R3 konuk günlükleriyle ek korelasyon
+
+14 Aralık guest boot kimliği `473f64c26497454ea7cc3356f06d8f75`. R3 GUI boşluğu 4.074,264619–4.077,182693 s. Gözlemci 4.077,203024 s’de döndü. Guest journal’da SPICE agent ilk ilgili kaydı **4.077,223951 s**, Virtual-1 aygıt bilgisi **4.077,247681 s**, PowerDevil DRM değişimi **4.077,305831 s**. İlk SPICE kaydı gözlemci dönüşünden yaklaşık **21 ms** sonra. Bu zamanlama kullanıcı tarafından bildirilen sanal ekran/VM müdahalesiyle uyumludur. Aynı boot’ta bu aralık için kernel suspend/resume veya yeni guest boot kaydı bulunmadı. Chrony ileri saat sıçramalarını farklı monotonic zamanlarda, 1.499,431 ve 3.750,811 s’de bildirdi. Konuk ekran istemcisinin yeniden bağlanması, host scheduling ve QEMU pause/continue olaylarını ayırmak için host tarafı lifecycle kaydı gerekli. Sonraki RC’deki 422 ve 381 ms olayları için bu korelasyon geçerli sayılmaz. [Makbuz](../../build/roc-rc-001/closure/r3-vm-guest-correlation.log)
+
+### Nihai 30 dakika · FAIL
+
+`d0ebf74`, Fedora 45 AArch64 QEMU, CPU 0–1, özel D-Bus ve taklit sensör. **1.800,08 s** daemon ölçümü. Son kayıt **7.195/7.195 nesil**, taşma **0**. Ölçüm penceresinde 7.194 nesil var. D-Bus istemcisi 7.194 nesil gördü ve 5.709’u okumalar arasında kaçırdı. Daemon kaydı bu nesli içeriyor. Örnek aralığı medyan **250 ms**, en yüksek **1.088 ms**. Yayınlanan bütün kayıtlar elde edildi. Geçersiz yayın sayısı 0, örnekler arasındaki sona erme sayacı 4.
+
+| Nesil | Aralık / timer / sorgu | Diğer gözlemler |
+| --- | --- | --- |
+| 5.600 | 1.088 / 823 / 13 ms | Worker kuyruk 6 ms. GUI boşluğu 920,649 ms, GUI CPU 0,196 ms ve çalıştırılabilir kuyruk 3,773 ms. |
+| 5.696 | 480 / 221 / 14 ms | GUI 256,208 ms. Gözlemci yaklaşık 1 s aralıklarını sürdürdü. |
+| 5.710 | 780 / 531 / 2 ms | GUI 727,255 ms, gözlemci 1,472 s. |
+| 5.771 | 451 / 0 / 208 ms | Queries maksimumu 208 ms. Worker teslimi aynı monotonic milisaniyede. Yakındaki GUI 212,100 ms. |
+
+İlk üç olay timer ağırlıklı, son olay sağlayıcı sorgusu ağırlıklı. Tüm koşu maksimumları worker kuyruğu 12 ms, sonuçtan ana döngüye 10 ms, teslimden yayın dönüşüne 2 ms ve sonuçtan termal handler dönüşüne 10 ms. GUI 1.809,5 s, 60/60 Drivers ve 60/60 rapor hazırlığı. Gecikmeli sağlayıcı 25 kez durduruldu ve yeniden bağlandı. GUI son RSS 153,21 MiB, 9 thread, CPU ortalaması %2,16. Konuk başlangıç cgroup kotası `max`, CPU throttle sayacı 0. Ortak host scheduler ve QEMU izi mevcut değil. Daha uzun 2 saatlik tekrar **NOT TESTED**. Aynı VM’de eşik tekrar aşıldığı için devir, host korelasyonu veya fiziksel Linux üzerinde yapılır.
+
+- [Daemon kayıt analizi](../../build/roc-rc-001/closure/soak-1800/receipt-summary.json)
+- [GUI, istemci ve sistem gözlemci analizi](../../build/roc-rc-001/closure/soak-1800/client-and-gui-summary.txt)
+
+Konuk gözlemcisinde örneklenen cgroup throttle sayacı koşu boyunca 0. GUI RSS ilk örnekte 124,79 MiB, medyan 151,20, en yüksek 153,21 MiB. GUI 8–10 thread aralığında kaldı. Daemon RSS 47,06–47,79 MiB, thread sayısı 6. `/proc/<pid>/schedstat` ana iş parçacığı birikimli çalışma/bekleme farkları GUI için yaklaşık 34,995/16,683 s, daemon için 9,304/9,378 s. Bunlar konuk içi sayaçlar. İki büyük GUI boşluğunun çok düşük CPU ve gözlenen sıra beklemesiyle birlikte oluşması host vCPU izinin rolünü açık bırakıyor.

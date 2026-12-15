@@ -18,3 +18,11 @@
 
 
 SIGTERM, self-pipe ve Qt bildirimcisi üzerinden normal çıkışı başlatır. Daemon kapanışında bekleyen istekler iptal edilir. FanController kendi manuel yazma girişimi varsa Auto dönüşünü dener. Fiziksel geri okuma ve bağımsız RPM P0-02 kapsamında. logind uyku sinyali kontrol hedefi revizyonunu ilerletir ve güç profili ile uyanış GPU önbelleğini geçersiz kılar. Fiziksel uyku geçişi P1-06 kapsamında.
+
+## Son aday kararı
+
+Önizleme için donanım ve ayrıcalık kapısı yapı düzeyindedir. Ayrı hedef, Control1 ve legacy D-Bus, Polkit, helper, sistem hizmeti, profile ve otomatik geri yükleme kodunu derleme/payload dışında bırakır. Tam ürünün P1 riskleri kendi kabulünde açık. D-Bus testleri 60 s, ilgili QML testleri 30 s ve fixture termal örnekleme sınırı 375 ms ile yürütüldü. 250 ms daemon hedefinde sabit kapasiteli kayıt, üretim kontrol akışındaki yetki veya cihaz sözleşmesini değiştirmiyor.
+
+Sayısal PID ile öncelik değişimi ve ayrıcalıklı fallback işlemleri P1 olarak açık kalır. Pidfd destekli doğrudan sinyal yolu kendi kapsamındadır. GPU/PCI/DRM/hwmon ve depolama için fiziksel kimlik kanıtı gerektiren kontrol aynı şekilde açık. Geçerli fixture sonucundan fiziksel geri okuma veya bağımsız güvenli durum çıkarılamaz. [Fiziksel protokol](PHYSICAL-HARDWARE-TEST-PLAN.md) · [Önizleme](READ-ONLY-PREVIEW-CHECKLIST.md)
+
+Son adayın 12 kısa koşusunda yapay sıcaklık eşiği enjeksiyonundan doğrulanmış fixture PWM sonucuna kadar **204–262 ms** ölçüldü. Tüm örnek aralıklarının en yükseği **287 ms**. Makbuzlar `build/roc-rc-001/closure/regression/thermal-*.log` altında. P0 fiziksel kapısında bağımsız ölçüm geçerlidir.

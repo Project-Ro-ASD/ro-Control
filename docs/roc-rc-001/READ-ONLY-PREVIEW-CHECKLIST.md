@@ -1,16 +1,18 @@
 # Read-Only Preview Acceptance Checklist
 
-**BLOCKED**. Ayrı ro-control-preview RPM’i, ayrı masaüstü ve kullanıcı servis kimliği, ayrı XDG veri alanı ve ayrı GUI hedefi önerilir. Preview GUI’si yalnız keşif/okuma, rapor ve telemetri nesnelerini bağlar. İsteğe bağlı önizleme servisi ayrı D-Bus adı altında salt okunur sözleşme sunar ve ayrıcalıksız kullanıcı biriminde çalışır. Üretim Control1/legacy adları için aktivasyon kurulmaz. Telemetri sağlayıcılarını yazabilen denetleyicilerden ayrı derle, GUI/CLI ortak yazma eylemlerine bağlantıyı çıkar ve paket dosya listesine yardımcı ya da Polkit eylemi ekleme.
+**Yayın BLOCKED.** `d0ebf74` ayrı `BUILD_READ_ONLY_PREVIEW` CMake dalı, yürütülebilir dosya ve RPM içeriyor. Bu derleme tam ürünün Qt/QML ve backend hedeflerini kurmadan sonlanır. Önizleme, sabit proc/sys yollarından CPU baskısı, bellek ve DRM envanteri okur, çekirdek/OS/mimari bilgisi gösterir. QML yalnız bu snapshot’ı sunar. Bir CLI JSON çıktı seçeneği ve bağımsız bir masaüstü kimliği vardır. Tam ürünle RPM `Conflicts` bildirir. Önizlemede Control1 veya legacy eylemler için placeholder sunulmaz.
 
-| Giriş | Mevcut tam paket incelemesi | Önizleme kapanış testi | Sonuç |
-| --- | --- | --- | --- |
-| Control1 | Fan modu/hızı/eğrisi, eşik, reset, güç limiti, preset, persistence, saat ofseti yazma yolları mevcut. | Kurulu paket introspection ve yetkili/yetkisiz negatif test. Üretim adının aktivasyonunu ve fixture yazmasını sıfır doğrula. Preview okumaları başarılı. | BLOCKED |
-| Legacy D-Bus | Yazma slotları ve sistem aktivasyonu mevcut. | Legacy isim/path ve yöntemler yok, servis başlayamıyor. Sıfır fixture yazımı. | BLOCKED |
-| CLI | Aynı yürütülebilir dosyada işlem ve daemon girişleri var. | Preview CLI yalnız okuma komutları sunar. Mutasyon ve daemon seçenekleri hatayla çıkar. | BLOCKED |
-| Helper/Polkit | Tam RPM helper ve Polkit eylemleri kuruyor. | RPM dosya ve yetenek envanteri, ilgili action/PKExec yok, eski yardımcı çalıştırılmıyor. | BLOCKED |
-| GUI doğrudan | QML fan, güç ve sürücü arka uçlarına erişebiliyor. | Nesne kaydı ve komut iziyle doğrudan ve klavye yollarından aygıt/servis/depolama/süreç/paket etkisi sıfır. | BLOCKED |
-| Başlangıç | Tam servis kontrol nesnelerini kuruyor ve politika okuyor. | İzole XDG ve sağlayıcı fixture, başlatma/çıkış/restart boyunca mutasyon yok. | BLOCKED |
-| Ayar/politika ve profiller | Önceki ayarlar, uygulama profili yaşam döngüsü ve zamanlanmış geri yükleme var. | Önceki tam paket durumu ayrı alanda kalır. Eski/manuel politika, yeniden başlatma, sahip devri, uyku ve tetikleme sıfır yazım. | BLOCKED |
-| Eski paketler | Aktif eski servis, yerel kurulum, eski helper/Polkit/activation preview dışında kalabilir. | Tam paketle RPM çakışması. Geçişte üretim adlarını, systemd override ve çalışan süreçleri denetle. Kalıntı varsa geçiş kabulünü durdur. | BLOCKED |
+| Giriş | Son adayın yerel kanıtı | Durum |
+| --- | --- | --- |
+| Keşif ve telemetri | Derlenen ve RPM staging içindeki `--snapshot` JSON alanları. Offscreen Qt önizleme açılışı. | PASS |
+| Control1 ve legacy D-Bus | Tam ürün adaptörleri, bus policy ve aktivasyon birimleri pakete dahil edilmedi. Temiz Fedora 44/45 konteynerlerinde iki özel D-Bus mutasyon çağrısı ServiceUnknown döndürdü. | PASS, temiz kurulu konteyner ve RPM içeriği |
+| CLI | Daemon, session bridge, driver, fan ve güç komutları bilinmeyen seçenek olarak 2 ile çıkar. `--snapshot` sonuna mutasyon seçeneği eklemek de reddedilir. | PASS, paket `%check` |
+| GUI doğrudan | QML bağlamında yalnız snapshot var. Yürütülebilir dosya yazabilen backend ve komut çalıştırıcıya bağlanmıyor. | PASS, kaynak ve yerel GUI |
+| Helper ve Polkit | RPM içerisinde yalnız bin, .desktop ve LICENSE. Helper, policy, yetenek ve scriptlet girişi yok. | PASS, içerik |
+| Başlangıç, ayarlar, kalıcı ve zamanlanmış işlemler | Başlatma sabit yolları okur. Ayrı kimlikli uygulama tam ürün ayar veya politika depolarını açmaz. Periyodik timer snapshot okur. | PASS, kaynak |
+| Temiz hedef kurulum ve kaldırma | Fedora 44/45 AArch64 konteynerlerinde DNF transaction, kurulum, dosya doğrulama, derleme ve çalışma zamanı negatifleri, yeniden kurulum ve kaldırma. | PASS, konteyner. Genel Ro-ASD imaj kabulü BLOCKED. |
+| Önceki tam sürümden geçiş | RPM çatışma bildirimi var. `--allowerasing`, elle kurulan birimler ve sürmekte olan süreçlerin fiziksel etkisi açık kabul kaydı. | BLOCKED |
+| Bağımsız otomatik termal durum | Preview donanım ayarı veya reset çalıştırmaz. Önceki PWM politikasından güvenli dönüş fiziksel ölçüm ister. | BLOCKED |
+| Kullanıcı arayüzü kapsamı | Yerel temel telemetri, basit envanter ve CPU baskısı. Tam teşhis kataloğu, geçmiş ve EN dışı önizleme katalogları bu uygulama kapsamında yok. | BLOCKED, dağıtım kabul kapsamı |
 
-Tam paketten geçiş öncesi fiziksel Auto/default durumu operatör tarafından doğrulanır. Preview geçişi kendi adına donanım reseti yapmaz. Temiz kurulum, eski paket geçişi, kaldırma ve geri dönüş testlerinde sysfs ve yardımcı çağrıları izlenir. GUI görünürlüğüyle birlikte paket içeriği, çalışan süreçler ve dışarı açılan IPC sözleşmesi sınanır.
+Temiz kurulum ile eski tam sürümden geçiş ayrı kapılardır. Geçişte operatör önce mevcut aygıtın fiziksel Auto/default modunu doğrular. Hedef imajda eski sistem ve kullanıcı servisleri, override’lar, servis sahipliği, legacy helper, Polkit ve D-Bus kayıtlarının etkisi yoklanır. Üretim imajında ilgili mutasyon fixture’ları sıfır etki göstermeli ve salt okunur telemetri korunmalıdır.

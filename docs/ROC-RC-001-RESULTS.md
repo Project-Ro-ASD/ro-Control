@@ -1,6 +1,44 @@
 # ROC-RC-001 teknik sonuç raporu
 
-**Genel yayın BLOCKED.** Fiziksel bağımsız termal koruma P0 açık. Kurulu Fedora 44 paketi ve kurulu salt okunur önizleme doğrulanmadı. 375 ms fixture sınırını aşan tarihsel uzun koşu başarısızlıkları açık.
+**Genel yayın BLOCKED.** Fiziksel bağımsız termal koruma P0 açık. Üretim Ro-ASD imajı ve önceki tam üründen salt okunur önizlemeye fiziksel geçiş kabulü açık. 375 ms fixture sınırını aşan tarihsel uzun koşu başarısızlıkları açık.
+
+## Birleşik kapanış adayı
+
+Kaynak `d0ebf74b38ac8eaa1f802d722bbf62bc90eb841d`, ağaç `484d489b59b50fc60ecf85469fa0faa78d12d739`. Başlangıçta dal `feat/roc-rc-001-release-readiness` HEAD `46d826f` ve çalışma ağacı/indeks temizdi. Bu başlangıç commit’i yalnız RC belgeleri içeriyordu. 4296b66 → 28e5e88 → 7d936eb → d26e575 soy zinciri, ikili SHA-256 değerleri, R3 kaynak farkı ve önceki RPM `%check` makbuzları yerel artefaktlarla eşleşti. Önceki FAIL koşuları yeniden etiketlenmedi.
+
+| Son aday kanıtı | Sonuç |
+| --- | --- |
+| Release CTest | **PASS**, 32/32, 72,96 s |
+| Debug ASan/UBSan ve LeakSanitizer | **PASS**, 32/32, 87,77 s. `detect_leaks=1`, `abort_on_error=1`, `halt_on_error=1`. |
+| QML / DriverPage / CoolingDialogs | **PASS**, dört ölçekte 59/59 ve 10/10, her yapılandırmada CoolingDialogs 7/7. |
+| Control1 sahip devri, eski yanıt, kritik termal bildirim | **PASS**, yerel fixture kapsamı. |
+| GameMode, uygulama profili, Sentinel IPC 1.1 | **PASS**, yerel fixture kapsamı. |
+| Python paketleme | **PASS**, 16/16. |
+| EN/TR/DE/ES QML katalogları | **PASS**, dil başına 1.752 etkin anahtar. |
+| Kısa termal yük matrisi | **PASS**, 12/12. En yüksek 287 ms, sınırlı cgroup Debug envanter senaryosu. |
+| Son aday 30 dakika | **FAIL**, 451/480/780/1.088 ms. Daemon izi 7.195/7.195, taşma 0. |
+| Fedora 44/45 AArch64 RPM üretimi | **PASS**, tam `%check` iki hedefte 32/32 ve Python 16/16. Önizleme paketi snapshot ve negatif CLI kontrollerini geçti. |
+| Fedora 44/45 AArch64 tam paket yaşam döngüsü | **PASS**, izole konteynerlerde kurulum, yükseltme, geri alma, kaldırma ve özel IPC. Ro-ASD üretim imajı **BLOCKED**. |
+| Fedora 44/45 AArch64 salt okunur önizleme | **PASS**, temiz konteyner kurulumu, telemetri ve negatif Control1/legacy/CLI. Üretim imajı ve eski kontrol paketinden fiziksel geçiş **BLOCKED**. |
+| P0 bağımsız fiziksel koruma | **BLOCKED**, fiziksel matris ve harici ölçüm gerekli. |
+| Genel yayın | **BLOCKED**. |
+
+| Aday ikili | SHA-256 |
+| --- | --- |
+| Release | `1d3e5ed227a1f87494fdae545939a1af339e481bbbe51e325bb8a4c71ce08701` |
+| Debug ASan/UBSan | `1fc65e15752f866d1b1a539ee2ae06431ed5dcf8b492fc6ca3224966860e701e` |
+
+Yeni günlükler ve SHA-256 manifestleri `build/roc-rc-001/closure/` altında. Önceki `run-01`, `soak-01` ve `rpm` ayrı duruyor. İlk korumalı derlemede sistem ccache yolu salt okunurdu. Yazılabilir geçici ccache ile derleme sürdü. Korumalı görsel denemede yerel Qt soketi engellendi. Özel veri dizinleriyle izinli gerçek Qt sürecinde eşlenmiş çekimler tamamlandı.
+
+Global başlık ve 52 dp kabuk yüksekliği kaldırıldı. Yerel bağlantı kontrolleri taşıma ve kritik bildirim sözleşmelerine dokunmadan ilgili rotalara yerleşti. System Health kartları yoğunlaştırıldı, Cooling profil seçimi düzenlendi, Power sorguları kapsamına göre adlandırıldı, Local AI donanım alanları ve toolbar ayrıldı. Almanca Ro-Store durum metni kontrollü durum kodundan yerelleştirildi. Ürün ikilisi `build/ro-control`, önizleme `build/roc-rc-001/preview/src/preview/ro-control-preview`.
+
+- [Final Performance Comparison](roc-rc-001/FINAL-PERFORMANCE-COMPARISON.md)
+- [UI Visual Before/After Comparison](roc-rc-001/UI-VISUAL-BEFORE-AFTER.md)
+- [Button & Action Layout Inventory](roc-rc-001/BUTTON-AND-ACTION-INVENTORY.md)
+- [Localization Quality Report](roc-rc-001/LOCALIZATION-QUALITY-REPORT.md)
+- [Final Release Handoff Checklist](roc-rc-001/FINAL-RELEASE-HANDOFF-CHECKLIST.md)
+
+## Önceki RC makbuzları
 
 ## Kaynak ve ikili bütünlüğü
 
