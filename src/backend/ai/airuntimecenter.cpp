@@ -2272,12 +2272,11 @@ AiRuntimeSnapshot AiRuntimeCenter::evaluateUncached(bool forceRefresh,
             QStringLiteral("fedora"), QStringLiteral("fedora"),
             isX86_64 ? QStringLiteral("supported")
                      : QStringLiteral("unsupported"),
-            isX86_64 ? QStringLiteral(
-                           "Installs the ROCm HIP user-space runtime for "
-                           "supported AMD GPUs.")
-                     : QStringLiteral(
-                           "rocm-hip packages are not supported on %1.")
-                           .arg(snap.architecture),
+            isX86_64
+                ? QStringLiteral("Installs the ROCm HIP user-space runtime for "
+                                 "supported AMD GPUs.")
+                : QStringLiteral("rocm-hip packages are not supported on %1.")
+                      .arg(snap.architecture),
             isX86_64);
       }
       if (!rocmProbe.rocminfoPresent) {

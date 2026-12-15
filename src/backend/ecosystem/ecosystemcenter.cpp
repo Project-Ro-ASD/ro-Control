@@ -1030,8 +1030,7 @@ EcosystemCenter::evaluateSnapshot(bool forceRefresh,
                platform.architecture == QStringLiteral("x86_64")) {
       req.severity = QStringLiteral("ok");
       req.status = QStringLiteral("satisfied");
-      req.summary =
-          QStringLiteral("Supported Ro-ASD x86_64 platform.");
+      req.summary = QStringLiteral("Supported Ro-ASD x86_64 platform.");
       req.evidence.append(QStringLiteral("%1 (%2)").arg(
           platform.osPrettyName.isEmpty() ? platform.distroId
                                           : platform.osPrettyName,

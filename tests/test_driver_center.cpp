@@ -377,8 +377,8 @@ private slots:
     QCOMPARE(roAsd.gpus.size(), 1);
     QCOMPARE(roAsd.gpus.first().distroCompatibility,
              QStringLiteral("supported"));
-    const auto *install = findAction(roAsd.gpus.first(),
-                                     QStringLiteral("nvidia.install_proprietary"));
+    const auto *install = findAction(
+        roAsd.gpus.first(), QStringLiteral("nvidia.install_proprietary"));
     QVERIFY(install != nullptr);
     QVERIFY(install->supported);
 
@@ -386,8 +386,8 @@ private slots:
         evaluate(QStringLiteral("ubuntu"), {QStringLiteral("debian")});
     QCOMPARE(other.gpus.size(), 1);
     QCOMPARE(other.gpus.first().distroCompatibility, QStringLiteral("limited"));
-    const auto *blocked = findAction(other.gpus.first(),
-                                     QStringLiteral("nvidia.install_proprietary"));
+    const auto *blocked = findAction(
+        other.gpus.first(), QStringLiteral("nvidia.install_proprietary"));
     QVERIFY(blocked != nullptr);
     QVERIFY(!blocked->supported);
   }

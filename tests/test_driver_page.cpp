@@ -504,7 +504,8 @@ void TestDriverPage::testPackageSourceLabelHidesFedoraRepositoryId() {
                                               Q_ARG(QVariant, source));
     return ok ? result.toString() : QStringLiteral("<invoke failed>");
   };
-  QCOMPARE(label(QStringLiteral("fedora")), QStringLiteral("System repository"));
+  QCOMPARE(label(QStringLiteral("fedora")),
+           QStringLiteral("System repository"));
   QCOMPARE(label(QStringLiteral("ro-asd")), QStringLiteral("ro-asd"));
   QCOMPARE(label(QString()), QStringLiteral("Unknown source"));
 }

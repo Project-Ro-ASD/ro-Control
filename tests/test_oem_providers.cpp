@@ -63,8 +63,8 @@ private slots:
     QCOMPARE(oemDistributionCompatibility(QStringLiteral("ubuntu"),
                                           QStringLiteral("44"), false, distros),
              QStringLiteral("unsupported"));
-    QVERIFY(oemDistributionCompatibility(QString(), QStringLiteral("44"),
-                                         false, distros)
+    QVERIFY(oemDistributionCompatibility(QString(), QStringLiteral("44"), false,
+                                         distros)
                 .isEmpty());
     QVERIFY(oemDistributionCompatibility(QStringLiteral("ro-asd"),
                                          QStringLiteral("44"), true, {})

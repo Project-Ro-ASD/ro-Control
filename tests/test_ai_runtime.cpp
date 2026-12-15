@@ -621,10 +621,10 @@ private slots:
           auto hooks = baseEmptyHooks(QStringLiteral("x86_64"));
           hooks.queryPlatform = [platform](bool) { return platform; };
           hooks.queryGpus = [](bool) {
-            return QList<HardwareProbe::GpuHardwareIdentity>{makeGpu(
-                QStringLiteral("0000:03:00.0"), QStringLiteral("AMD"),
-                QStringLiteral("RX 7900 XT"), QStringLiteral("discrete"),
-                QStringLiteral("amdgpu"))};
+            return QList<HardwareProbe::GpuHardwareIdentity>{
+                makeGpu(QStringLiteral("0000:03:00.0"), QStringLiteral("AMD"),
+                        QStringLiteral("RX 7900 XT"),
+                        QStringLiteral("discrete"), QStringLiteral("amdgpu"))};
           };
           hooks.probeRocm = [](const auto &, bool) {
             AmdRocmProbeData d;

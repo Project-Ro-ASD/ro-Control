@@ -281,12 +281,12 @@ private slots:
   void testRoAsdPlatformIdentityIsSupported() {
     // RO-ASD ships its own os-release (ID=ro-asd, ID_LIKE=fedora).
     HardwareProbe::SystemPlatformInfo roAsd;
-    HardwareProbe::applyOsRelease(roAsd,
-                                  QStringLiteral("NAME=\"Ro-ASD\"\n"
-                                                 "PRETTY_NAME=\"Ro-ASD 44 Beta\"\n"
-                                                 "ID=ro-asd\n"
-                                                 "ID_LIKE=fedora\n"
-                                                 "VERSION_ID=44\n"));
+    HardwareProbe::applyOsRelease(
+        roAsd, QStringLiteral("NAME=\"Ro-ASD\"\n"
+                              "PRETTY_NAME=\"Ro-ASD 44 Beta\"\n"
+                              "ID=ro-asd\n"
+                              "ID_LIKE=fedora\n"
+                              "VERSION_ID=44\n"));
     QCOMPARE(roAsd.distroId, QStringLiteral("ro-asd"));
     QCOMPARE(roAsd.distroIdLike, QStringList{QStringLiteral("fedora")});
     QCOMPARE(roAsd.distroVersion, QStringLiteral("44"));
@@ -295,7 +295,8 @@ private slots:
 
     HardwareProbe::SystemPlatformInfo derivative;
     HardwareProbe::applyOsRelease(
-        derivative, QStringLiteral("ID=nobara\nID_LIKE=\"rhel centos fedora\"\n"));
+        derivative,
+        QStringLiteral("ID=nobara\nID_LIKE=\"rhel centos fedora\"\n"));
     QVERIFY(derivative.isFedoraFamily());
 
     HardwareProbe::SystemPlatformInfo fedora;
@@ -307,8 +308,8 @@ private slots:
     QVERIFY(roAsdNoLike.isFedoraFamily());
 
     HardwareProbe::SystemPlatformInfo debianLike;
-    HardwareProbe::applyOsRelease(debianLike,
-                                  QStringLiteral("ID=ubuntu\nID_LIKE=debian\n"));
+    HardwareProbe::applyOsRelease(
+        debianLike, QStringLiteral("ID=ubuntu\nID_LIKE=debian\n"));
     QVERIFY(!debianLike.isFedoraFamily());
     QVERIFY(!HardwareProbe::SystemPlatformInfo{}.isFedoraFamily());
 
