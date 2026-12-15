@@ -1,17 +1,17 @@
 # Localization Quality Report
 
-`d0ebf74` kaynak adayının `src/qml` dizini Qt Linguist ile yeniden tarandı. EN, TR, DE ve ES kataloglarında **1.752/1.752** etkin QML anahtarı tamamlandı. Önceki adayda 1.739 etkin anahtar ölçülmüştü. Otomatik makbuz `build/roc-rc-001/closure/catalogs.log` altında.
+The `d0ebf74` resource candidate was re- Scand with the `src/qml` directory Qt Linguist. In EN, TR, DE and ES catalogs **1.752/1.752** active QML switch is completed. In the previous candidate, 1.739 active key was measured. Automatic record is under `build/roc-rc-001/closure/catalogs.log`.
 
-Drivers sayfasında QML, Ro-Store sağlayıcısının insan dilindeki İngilizce `reason` alanını bir çevrilebilir kalıba yerleştiriyordu. Kalıp çevrilirken iç metin İngilizce kalıyordu. Sayfa artık `not_installed`, `launch_app_only`, `temporarily_unavailable`, `failed`, `incompatible_contract` ve `package_handoff_supported` durum kodlarını kendi katalog mesajına eşliyor. Yeni kodlar için çevrilebilir Unknown uygulanır. D-Bus/CLI ve sağlayıcının ham kanıt alanları olduğu biçimde kalır.
+QML on drivers page, Ro-Store English provider in human language `reason` the area was placed in a reversible caliba. The inner text was left in English while the mold was surrounded. The page was no longer `not_installed`, `launch_app_only`, `temporarily_unavailable`, `failed`, `incompatible_contract` and `package_handoff_supported` The status is synonymous to its own catalog message. Unlimited is applied to new codes. D-Bus/CLI and remain in the form of the provider’s raw evidence areas.
 
-| Kapsam | Yerel kanıt | Karar |
+| Scope | Local evidence | Karar |
 | --- | --- | --- |
-| İngilizce | Ana rota seti, açık/koyu örnekleri ve rapor dialogu. | PASS, örnekleme |
-| Almanca | Drivers durumu, Cooling, Power, AI ve sentetik RTL. | PASS, hedefli düzeltme |
-| Türkçe | 1024×768, Reduced Motion ve uzun Cooling/Power etiketleri. | PASS, örnekleme |
-| İspanyolca | Sistem teması ultrawide ve %150 ölçek örnekleri. | PASS, örnekleme |
-| Çevrilmemiş sağlayıcı ayrıntıları | Kaynak etiketleri, sayısal durumlar ve bazı ayrıntı hata metinleri backend’den gelir. | BLOCKED, doğal dil ve hata matrisi |
-| Tarih ve sayı | AI işlemci sayıları Qt locale ile formatlanır. Son kontrol zamanı backend’in görüntü metnini kullanır. | NOT TESTED, tüm yerel ayar ve saat dilimleri |
-| Ayrı önizleme | Preview QML kaynak dizini tam ürün katalog taramasından ayrıdır. Önizlemenin EN dışında Qt katalogları kurulmuyor. | BLOCKED, çok dilli dağıtım kabulü |
+| English | Main route set, open/desk samples and report dialog. | PASS, sampling |
+| Almanca | Drivers status, Cooling, Power, AI and synthetic RTL. | PASS, Targeted Fix |
+| English | 1024×768, Reduced Motion and long Cooling/Power tags. | PASS, sampling |
+| Spanish | System theme ultrawide and 150% scale samples. | PASS, sampling |
+| Untranslated provider details | Source labels, numerical situations and some detail error texts come from backend. | BLOCKED, natural language and error matrix |
+| Date and number | AI processor numbers are formatted with Qt locale. The final control time uses the image text of backend. | NOT TESTED, all local adjustment and watch slices |
+| Separate preview | The preview QML source directory is separate from the full product catalog scan. Qt catalogs are not installed outside of the preview. | BLOCKED, multi-lingual distribution acceptance |
 
-Ana dil okuyucusu, uzun çeviri, gerçek sağdan sola dil, hata/tooltip/bildirim, menü ve uygulama açıkken dil değişikliği örneklerini kurulu pakette kontrol eder. Catalog taraması kullanıcı dil kalitesini tek başına doğrulamaz.
+The main language reader controls the language change samples in the package, while long translation, language left from the real right, error/tooltip/bildirim, menu and application are open. Catalog scan does not verify user language quality alone.

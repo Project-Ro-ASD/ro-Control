@@ -1,17 +1,17 @@
 # Application Profile Lifecycle
 
-Uygulama kimliği ve profil amacı tercihleri yerel arayüzde kullanılabilir. **BLOCKED** olan kapı canlı geçici güç talebi ve otomasyondur. Üretim gözlem modunda sağlayıcıya hold gönderilmez. Hold uygulaması ve otomatik akış yalnız izole fixture kurulumunda etkin. GameMode sorgusu gözlem düzeyindedir. Fedora konuğundaki TuneD PPD 0.23, `HoldProfile`, `ReleaseProfile` ve `ProfileReleased` arayüzlerini yayınlıyor. Kurulu uygulama cookie sahibini denetliyor ve güç tasarrufuna öncelik veriyor. Yetki, fiziksel güvenlik, güvenli süreç hedefi ve canlı geri dönüş davranışı henüz kabul edilmedi.
+Application ID and profile purpose preferences can be used in local interface. **BLOCKED** The door is a live temporary power demand and automation. The production does not be sent to the provider in observation mode. Hold application and automatic flow is enabled in the installation of isolated fixture alone. The GameMode query is at observation level. Fedora TuneD PPD 0.23 in the topic, `HoldProfile`, `ReleaseProfile` and `ProfileReleased` publishes interfaces. The board app controls the cookie owner and prioritizes power saving. The authorization, physical security, safe process target and live return behaviour has not yet been accepted.
 
-| Tasarım koşulu | Gerekli sözleşme |
+| Design condition | Required Contract |
 | --- | --- |
-| Kimlik ve onay | Kullanıcının seçtiği masaüstü kimliği, Flatpak kimliği veya Steam App ID kalıcı tercih olur. Çalışan örnek ayrı doğrulanır. PID yeniden kullanımına karşı sağlayıcıyla uyumlu süreç kimliği gerekir. |
-| Amaç ve eşleme | System Default, Balanced, Gaming, Performance, Development, Power Saver, AI Workload ve Custom uygulama amaçlarıdır. Eşleme yalnız sağlayıcının ilan ettiği profil ve doğrulanmış platform yeteneğine yapılır. |
-| Başlatma | Varsayılan kapalı. Açık kullanıcı onayı, güncel AC/batarya ve termal durum, desteklenen sağlayıcı profili ve benzersiz servis sahibi gerekir. Başarı sağlayıcı yanıtıyla doğrulanır. |
-| Sahiplik | Geçici talep uygulama örneği, sağlayıcının benzersiz adı, bağlantı nesli ve sağlayıcı makbuzuyla ilişkilendirilir. Aynı talebin tekrarları birleştirilir. Başka istemcinin GameMode kaydı veya PPD cookie’si ro-Control sahipliği sayılmaz. |
-| Eşzamanlılık | Sağlayıcı çakışma kuralı uygulanır. Upstream PPD’de güç tasarrufu hold’u performans hold’una önceliklidir. TuneD PPD, PPD’nin bu davranışıyla canlı testten geçirilmelidir. |
-| Sonlanma | Doğrulanmış normal veya beklenmeyen kapanıştan sonra yalnız ilgili sahip olunan makbuz bırakılır. Eski sistem profiline yazmak yerine sağlayıcının geri dönüşü ve geri okuması izlenir. |
-| Manuel değiştirme | Dışarıdan kullanıcı değiştirmesi ve `ProfileReleased` talebi geçersiz kılar. Sonradan gelen eski bekleme yanıtı başarı olarak yayınlanamaz. |
-| Bağlantı ve platform | Sahip kaybı, suspend/resume ve AC değişiminde mevcut snapshot geçersizleşir. Yeniden keşif ve destek doğrulaması yapılır. Önceki sahip veya hedef için kayıtlı değerle otomatik yazma yapılmaz. |
-| Termal koruma | HealthGuard ve daemon koruması profil politikasından bağımsızdır. Termal güvenlik belirsizliğinde otomasyon kapısı kapalı kalır. |
+| Identity and approval | The user’s choice desktop ID, Flatpak ID or Steam App ID is permanently preferred. The running example is confirmed separately. PID needs a process ID compatible with the provider against the reuse. |
+| Purpose and mapping | System is for default, Balanced, Gaming, Performance, Development, Power Saver, AI Workload and Custom application purposes. Matching is made of profile and verified platform capability that only announced the provider. |
+| Start | Default off. Open user approval, up-to-date AC/battery and thermal status, need supported provider profile and unique service. Success provider is verified with response. |
+| Ownership | The temporary request application example is associated with the unique name, link generation and provider record of the provider. The same request is combined again. The GameMode record of the other client or the PPD cookie ro-Control is not allowed. |
+| Timefulness | The provider conflict rule is applied. The power-saving hold in Upstream PPD is priority to perform performance hold. TuneD PPD should be passed live tests with this behaviour of PPD. |
+| Termination | After the verified normal or unexpected closing, the only related record is left. Instead of writing to the old system profile, the return and feedback of the provider is monitored. |
+| Manual change | The user change outside and the `ProfileReleased` request invalid. The old waiting response from then can not be published successfully. |
+| Connection and platform | The current snapshot in the loss, suspended/resume and AC change is invalid. Re-extinguishing and support verification is done. No automatic writing is required with the value registered for the previous owner or destination. |
+| Thermal protection | HealthGuard and daemon protection are independent of the profile policy. The automation door remains closed in the uncertainty of thermal safety. |
 
-Fixture talep, iptal, çoklu uygulama, manuel değişiklik, suspend, süreç kapanışı ve termal önceliği doğrular. Canlı sağlayıcıda geri dönüş ve fiziksel güvenlik **BLOCKED**. [PPD HoldProfile ve ReleaseProfile sözleşmesi](https://upower.pages.freedesktop.org/power-profiles-daemon/gdbus-org.freedesktop.UPower.PowerProfiles.html)
+Fixture demand, cancellation, multi-app, manual change, suspender, process closing and thermal priority. Return to the live provider and physical security **BLOCKED**. [PPD HoldProfile and ReleaseProfile contract](https://upower.pages.freedesktop.org/power-profiles-daemon/gdbus-org.freedesktop.UPower.PowerProfiles.html)

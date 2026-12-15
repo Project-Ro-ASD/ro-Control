@@ -1,9 +1,9 @@
-# ROC-RC-001 · Orijinal yol haritası kabul kaydı
+# Original Roadmap Acceptance Record
 
-**BLOCKED.** `RO-ASD_Yol_Haritasi_Rev03.docx` sağlanmadı ve erişilebilen proje
-dosyalarında bulunamadı. Gereksinim eşlemesi orijinal belgenin sürümü ve
-bölüm numaraları üzerinden yapılacak. Eksik ve doğrulanmamış maddelerin
-durumu bu kayıtta izlenecek.
+** BLOCKED .** `RO-ASD_Yol_Haritasi_Rev03.docx` is not provided and accessible project
+not found in the files. The version of the original document and the need to match
+to be done via partition numbers. Deficit and unaffirmed substances
+status will be monitored in this registration.
 
-Mevcut kaynak ve operasyon kabulü
-[RC kabul matrisinde](RELEASE-ACCEPTANCE-MATRIX.md) kayıtlı.
+Current source and operation acceptance
+[RC accepted matrix](RELEASE-ACCEPTANCE-MATRIX.md) registered.

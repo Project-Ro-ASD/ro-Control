@@ -1,13 +1,18 @@
 # Fedora 44 / Ro-Repo V2 release verification
 
-The release workflow builds native x86_64 and aarch64 packages and one shared
-SRPM from the exact checked-out commit. The spec owns `Release: 1%{?dist}`;
-all Fedora 44 workflows use `1.fc44`. Both binaries must name the published
-SRPM and share its epoch, version and release.
+This procedure applies to stable releases. The workflow gates artifact
+upload, clean-install release jobs and V2 publication on an empty version
+suffix. See the [RC1 evaluation RPM record](roc-rc-001/EVALUATION-RPM-SOURCE.md)
+for the separately published candidate.
+
+For each Fedora release, the workflow builds x86_64 and aarch64 RPMs from the
+same commit. The spec defines the package release and appends the Fedora
+distribution suffix. Both binaries must name the matching SRPM and share its
+epoch, version, and release.
 
 ## Review without publishing
 
-Pull requests and manual `Release` workflow runs build the same RPMs as tags,
+With stable version metadata, pull requests and manual `Release` workflow runs build the same RPMs as tags,
 run the spec's CTest suite, then install them in fresh Fedora 44 containers on
 both architectures. The runtime jobs resolve dependencies with weak dependencies
 disabled, test the RPM transaction for conflicts, verify installed files and
@@ -80,7 +85,7 @@ installation, installed files, dependencies, linking, CLI and replacement of the
 same-source Fedora 44 package with the Fedora 45 RPM. This exercises the package
 upgrade transaction under Fedora 45 userspace; it is not a full OS upgrade test.
 
-Fedora 45 RPMs use `1.fc45` and have their own matching SRPM. Download
+Fedora 45 RPM release identifiers end in `.fc45` and have their own matching SRPM. Download
 `ro-control-fc45-compatibility-<run-id>` for the two RPMs, SRPM, `SHA256SUMS` and
 `compatibility-report.json`. The report intentionally is not named or presented
 as `component-artifact-manifest-v1.json`: the pinned Ro-Repo V2 schema and

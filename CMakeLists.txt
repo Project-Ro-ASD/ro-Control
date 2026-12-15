@@ -336,7 +336,6 @@ qt_add_qml_module(ro-control
         src/qml/components/StatusBanner.qml
         src/qml/components/TelemetrySparkline.qml
         src/qml/components/TelemetryHistory.qml
-        src/qml/components/StatCard.qml
         src/qml/components/SidebarMenu.qml
         src/qml/components/FanSettingsPopup.qml
         src/qml/components/FanRescanPopup.qml

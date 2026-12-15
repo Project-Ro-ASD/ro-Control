@@ -1,24 +1,24 @@
-# ro-Control tasarım sistemi
+# ro-Control design system
 
-Tasarım, mevcut Ro-Theme token'larını ve Qt Quick Controls stillerini temel alır. `Theme.qml` açık, koyu ve sistem paletini ortak renk rollerine dönüştürür. `ControlMetrics.qml` uygulamaya özgü tipografi, kontrol boyutu, grafik çizgisi ve kabuk eşiklerini yönetir. `RoTokens.qml` harici Ro-Theme girdisinden üretilir.
+The design is based on existing Ro-Theme tokens and Qt Quick Controls styles. `Theme.qml` converts light, dark and system palette into common color roles. `ControlMetrics.qml` manages specific typography, control size, graphic line and shell thresholds to implement specific typeography, control size, graphic line and shell. `RoTokens.qml` is produced from external Ro-Theme input.
 
-| Rol | Uygulama | Kabul |
+| Rol | Uygulama | Home |
 | --- | --- | --- |
-| Yüzey | Pencere, gezinti, kart ve yükseltilmiş yüzey ayrımı. Global servis şeridi gezinti yüzeyiyle eşleşir. | NOT TESTED |
-| Semantik renk | Bağlantı durumu metin ve nötr/başarı/uyarı rengiyle birlikte ifade edilir. Termal kritik durumlar mevcut güvenlik göstergelerini kullanır. | NOT TESTED |
-| Tipografi | Sistem fontu, sayfa başlığı 28, bölüm 17, tam boy eylem 15, gövde 13, açıklama 12, metrik 30. Değerler uygulama ölçeğine bağlanır. | NOT TESTED |
-| İkon | Mevcut yerel gezinme varlıkları ve işlevsel kontrol adları korunur. | NOT TESTED |
-| Yerleşim | 1120 ölçekli pikselin altında dar gezinme rayı. Overview iç alanı 960 ölçekli pikselin altında ana kartları iki sütuna, ana bölümleri bir sütuna geçirir. | PASS |
-| Grafik | Ortak Sparkline çizgisi 1,5 mantıksal piksel. Geçersiz örnekler çizgide boşluk bırakır. | NOT TESTED |
-| Tema | Palet değiştirme ve kontrast fixture'ları ile fiziksel Plasma tema kabulü ayrı izlenir. | NOT TESTED |
-| Elevation | Yüzey ve kenar çizgisi. Yeni blur, shader veya katman efekti eklenmedi. | PASS |
+| Surface Finish | Window, navigation, card and raised surface separation. The global service strip matches the navigation surface. | NOT TESTED |
+| Semantik renk | The connection status is expressed in combination with text and neutral/definition color. Thermal critical situations use existing security indicators. | NOT TESTED |
+| Tipografi | System font, page header 28, section 17, full size action 15, body 13, description 12, metric 30. Values are connected to the application scale. | NOT TESTED |
+| Home | The existing local navigation assets and functional control names are protected. | NOT TESTED |
+| Location | narrow navigation rail under 1120-scale pixels. The overview internal area is connected to two columns of main cards under the 960-scale pixel, the main sections pass to a column. | PASS |
+| Grafik | Common Sparkline line 1.5 logical pixels. Unpassed examples leave space in line. | NOT TESTED |
+| Tema | Physical Plasma theme acceptance with pallet changing and contrast fixture is individually monitored. | NOT TESTED |
+| Elevation | Surface and edge line. The new blur, shader or layer effect is not added. | PASS |
 
-[Bileşen referansı](COMPONENT-REFERENCE.md) · [Hareket](MOTION-DESIGN.md) · [Görsel kabul](VISUAL-ACCEPTANCE.md)
+[Biiling reference](COMPONENT-REFERENCE.md) · [Hareket](MOTION-DESIGN.md) · [Visual acceptance](VISUAL-ACCEPTANCE.md)
 
 ## ROC-UI-006-R2
 
-R2, ortak çalışma alanı ve Overview içerik genişliği sınırlarını ControlMetrics üzerinden uygular. Services ve OEM eylemleri ortak ActionButton kullanır. ThemedDialog mevcut tema rollerine bağlıdır. [R2 sonuç raporu](../ROC-UI-006-R2-RESULTS.md)
+R2 applies common workspace and Overview content width limits through ControlMetrics. Services and OEM actions use common ActionButton. ThemedDialog depends on existing theme roles.
 
 ## ROC-UI-006-R3
 
-Metin eylemleri ActionButton’ın mevcut semantic tone, hover, pressed ve focus davranışını paylaşıyor. İç boşluk kompakt ve varsayılan varyantlarda UI ölçeğiyle büyüyor. Seçili log filtreleri aynı paletle backend filtresini gösteriyor. Dinamik bekleme ve yetki, ilgili işlem durumuna bağlı. Zengin Hardware kartları içerik düzenini koruyor ve klavye odağını belirginleştiriyor. ThemedComboBox ok ve metin boşluğunu Qt `mirrored` durumuyla birlikte taşıyor. Palet ve focus fixture **PASS**, kontrol durumlarının tüm kombinasyonları **NOT TESTED**.
+Text actions share the current semantic tone, hover, pressed and focus behavior of the ActionButton. The inner gap is growing with UI scale in compact and default variants. Selected log filters show backend filter with the same pallet. Dynamic standby and authorization depend on the relevant trading condition. Rich Hardware cards protect the content layout and marked the keyboard room. ThemedComboBox arrow and text gap Qt `mirrored` carry with the status. Pallet and Focus fixture **PASS**, all combinations of control states **NOT TESTED**.

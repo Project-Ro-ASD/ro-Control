@@ -2,47 +2,47 @@
 
 > Evidence paths under `build/` refer to local run outputs absent from the tracked repository. The recorded results and original paths are retained below.
 
-Önce `d26e575` Release SHA-256 `cd943cff4369c2d8f2cfc81534f0936f15afe1ade11d628bb8ea6c238d16b29a`. Sonra `d0ebf74` Release SHA-256 `1d3e5ed227a1f87494fdae545939a1af339e481bbbe51e325bb8a4c71ce08701`. Her eşleşmede aynı Qt yakalama probu, tema, mantıksal pencere, ölçek ve sanal donanım kullanıldı. Telemetri ve saat canlı olduğundan örnekler değişebilir. Özel D-Bus adresleri gerçek servis kontrolünü devre dışı bırakır. Ekran görüntüleri Qt’nin çalışan pencere render’ından alınmıştır.
+First `d26e575` Release SHA-256 `cd943cff4369c2d8f2cfc81534f0936f15afe1ade11d628bb8ea6c238d16b29a`. Then `d0ebf74` Release SHA-256 `1d3e5ed227a1f87494fdae545939a1af339e481bbbe51e325bb8a4c71ce08701`. The same Qt capture probe in each match was used in the theme, logical window, scale and virtual hardware. Examples may vary because telemetry and clock is live. The special D-Bus addresses disable actual service control. The screenshots were taken from the working window rendering of Qt.
 
-| Senaryo | Mantıksal boyut ve ölçek | Yaklaşık çıktı | Tema, dil ve rotalar |
+| Senaryo | Logical size and scale | About output | Theme, language and routes |
 | --- | --- | --- | --- |
-| Dark | 1280×800, %100 | 1280×800 | EN, tüm ana rotalar, GPU ve üç Local AI alt görünümü, rapor dialogu. |
-| Light | 1280×800, %100 | 1280×800 | DE, aynı rota seti. |
+| Dark | 1280×800, %100 | 1280×800 | EN, all main routes, GPU and three Local AI sub-view, report dialog. |
+| Light | 1280×800, %100 | 1280×800 | DE, the same route set. |
 | Small | 1024×768, %100 | 1024×768 | TR, Reduced Motion, Overview/Drivers/Cooling/Power/AI/System Health. |
 | 1080 | 1536×864, %125 | 1920×1080 | DE, Overview/Drivers/Cooling/Power/AI/Services. |
 | 1440 | 1707×960, %150 | 2561×1440 | ES, Overview/AI/System Health/Settings. |
 | 4K | 1920×1080, %200 | 3840×2160 | DE, Overview/Hardware/Telemetry/Cooling/AI/Settings. |
-| Ultrawide | 3440×1440, %100 | 3440×1440 | ES, sistem teması, Overview/Drivers/Power/Ecosystem/Settings. |
+| Ultrawide | 3440×1440, %100 | 3440×1440 | ES, system theme, Overview/Drivers/Power/Ecosystem/Settings. |
 | RTL | 1280×800, %100 | 1280×800 | DE, sentetik RTL, Overview/Drivers/Cooling/Settings. |
 
-Makbuzlar ve tam boy PNG’ler `build/roc-rc-001/closure/visual/` altında. Sekiz eşlenmiş senaryoda görüntü başına aynı viewport ve rota kullanıldı. Scroll denetimi setinde panel mümkün olduğunda dibe kaydırıldı. Sayfa başlıklarının konumu için üst konum seti ayrıdır.
+Records and full size PNGs are under `build/roc-rc-001/closure/visual/`. The same viewport and route were used per image in eight peered scenarios. When panel is possible in the scroll control set, the bottom set is separate for the location of page headers.
 
-- Koyu tema genel görünüm (`../../build/roc-rc-001/closure/visual/comparisons/all-dark.png`)
-- Responsive örnekler (`../../build/roc-rc-001/closure/visual/comparisons/responsive.png`)
-- System Health önce/sonra (`../../build/roc-rc-001/closure/visual/comparisons/diagnostics.png`)
-- Cooling önce/sonra (`../../build/roc-rc-001/closure/visual/comparisons/cooling.png`)
-- Local AI donanım kartı önce/sonra (`../../build/roc-rc-001/closure/visual/comparisons/local-ai.png`)
+- Dark theme overall appearance (`../../build/roc-rc-001/closure/visual/comparisons/all-dark.png` )
+- Useful examples (`../../build/roc-rc-001/closure/visual/comparisons/responsive.png`)
+- System Health before and after ( `../../build/roc-rc-001/closure/visual/comparisons/diagnostics.png`)
+- Cooling before and after (`../../build/roc-rc-001/closure/visual/comparisons/cooling.png`)
+- Local AI hardware card before and after ( `../../build/roc-rc-001/closure/visual/comparisons/local-ai.png`)
 
-1280×800 koyu tema ve %100 ölçekte Overview, Cooling ve Power içerik viewport’u **700 → 752** mantıksal piksel. System Health eklediği yerel bağlantı satırıyla liste viewport’u **485 → 489**. Aynı senaryoda yoğunlaştırılmış System Health listesinin ölçülen içeriği 5.274 → 4.614 mantıksal piksel. Ölçümler gerçek pencere üzerinde alınan viewport sonuçlarıdır. Kesin kart içeriği sağlayıcı durumuna bağlıdır.
+1280×800 dark theme and 100% scale Overview, Cooling and Power content viewport **700 →752** logical pixels. List viewport with the local connection line added System Health **485 → 489**. The measured content of the condensed System Health list in the same scenario is 5.274 → 4.614 logical pixels. Measurements are the viewport results taken on the actual window. The exact card content depends on the provider status.
 
-Yerel kontrol porta ayrılan alanı, uzun çeviri ve gerçek cihaz bilgisiyle tekrar izle. Bu set restore/maximize geçişini, gerçek OEM kartlarını, her popup durumunu ve fiziksel pencere dekorasyonlarını kapsamaz. Rapora açma görünümü yakalandı. Curve Studio ve Cooling Wizard otomatik fixture kapsamındadır. Onaylanmış cihaz üstündeki görünümü ve son kullanıcı görsel kabulü açıktır.
+Watch the local control port area again with long translation and real device information. This set does not cover the restored/max switch, actual OEM cards, every popup status and physical window decorations. The opening view to the report is caught. Curve Studio and Cooling Wizard is covered by automatic fixture. The view on the approved device top and the end user is open to visual acceptance.
 
-Plasma Wayland üzerinde Qt yazılım çizimiyle ek sekiz kare alındı. 1.470×849 büyütülmüş ve 1.280×800 geri yüklenen pencere, System Health, Cooling Wizard, Curve Studio, MOK kılavuzu, tema menüsü ve Local AI teşhis önizlemesi incelendi. Curve Studio’da salt okunur fan fixture’ı kullanıldı. Önizleme, klavyeyle açıldı. İlk prob denemelerinin alt görünüm ayrıştırma hataları saklandı, düzeltilen prob sekiz kareyi çıkış kodu 0 ile tamamladı. Fiziksel ekran, yüksek yenileme ve Orca hâlâ açık.
+In Plasma Wayland, additional eight squares were taken with Qt software drawing. 1.470×849 enlarged and 1.280×800 restored window, System Health, Cooling Wizard, Curve Studio, MOK guide, theme menu and Local AI diagnostic preview were reviewed. The only read fan fixture was used in Curve Studio. Preview was opened with keyboard. The lower appearance of the first probe trials was stored, the corrected probe completed eight square with the output code 0. Physical screen, high refreshment and Orca are still open.
 
-- Wayland karşılaştırma sayfası (`../../build/roc-rc-001/closure/visual/comparisons/wayland.png`)
-- Almanca Drivers durumu önce/sonra (`../../build/roc-rc-001/closure/visual/comparisons/drivers-top-de.png`)
-- Power ve GameMode önce/sonra (`../../build/roc-rc-001/closure/visual/comparisons/power-top-de.png`)
-- Local AI toolbar önce/sonra (`../../build/roc-rc-001/closure/visual/comparisons/local-ai-top-de.png`)
+- Wayland comparison page ( `../../build/roc-rc-001/closure/visual/comparisons/wayland.png`)
+- German Drivers status before and after ( `../../build/roc-rc-001/closure/visual/comparisons/drivers-top-de.png`)
+- Power and GameMode before and after ( `../../build/roc-rc-001/closure/visual/comparisons/power-top-de.png` )
+- Local AI toolbar before and after ( `../../build/roc-rc-001/closure/visual/comparisons/local-ai-top-de.png`)
 
-Koşullu OEM rotası aynı 1280×800 açık Almanca koşulda salt okunur ASUS fixture’ıyla ayrıca açıldı. Device and controls ile Capabilities and tools sekmelerinin önce/sonra görüntüleri incelendi. İngilizce fixture sağlayıcı metinleri işaretli test girdisidir. Fiziksel OEM kabulü ayrı. OEM önce/sonra (`../../build/roc-rc-001/closure/visual/comparisons/oem.png`)
+Conditioned OEM route is also opened with ASUS fixture, which is read only in the same 1280×800 light German condition. Before the device and controls Capabilities and tools tabs, the endra images were reviewed. English fixture provider texts are marked test input. Physical OEM acceptance is separate. OEM is first/sonra (`../../build/roc-rc-001/closure/visual/comparisons/oem.png` )
 
-## Yerel inceleme
+## Local review
 
-`./scripts/review-rc-ui.sh` güncel `build/ro-control` ikilisini Wayland altında yalıtılmış inceleme ortamında açar. Mevcut önce/sonra seti, üst başlığın kaldırıldığı `d0ebf74` adayını gösterir. Navigation1 kapanışında ilgili değişiklikler Ro-Store eylemlerinin bekleme ve sonuç geri bildirimindedir. [Yerel inceleme başlatıcısı](../../scripts/review-rc-ui.sh)
+`./scripts/review-rc-ui.sh` opens the current `build/ro-control` binary in the insulated review environment under Wayland. Before available, the/sonra set shows the `d0ebf74` candidate, where the upper header is lifted. Changes on the trip1 closing are waiting and results feedback of Ro-Store actions. [Local review starter](../../scripts/review-rc-ui.sh)
 
-Son yerel aday, aynı koyu tema ve 1280×800 pencerede sayfaların üst konumunda yeniden yakalandı. Karşılaştırmada eski global durum çubuğu solda görülüyor. Sağda System Overview ve Drivers sayfa başlıkları pencerenin üstünde başlıyor. Telemetri değerleri canlı örneklerden geliyor.
+The last local candidate was re-written in the upper position of the pages in the same dark theme and 1280×800 window. The old global status bar is seen on the left. On the right the System Overview and Drivers page headers start at the top of the window. Telemetry values come from live examples.
 
-- Son adayın önce/sonra karşılaştırması (`../../build/roc-rc-001/local-integration/visual/before-after.png`)
-- System Overview önce (`../../build/roc-rc-001/closure/visual/top-before/dark/overview-dark.png`) · System Overview sonra (`../../build/roc-rc-001/local-integration/visual/overview-final.png`)
-- Drivers önce (`../../build/roc-rc-001/closure/visual/top-before/dark/drivers-dark.png`) · Drivers sonra (`../../build/roc-rc-001/local-integration/visual/drivers-final.png`)
+- Comparison of the last candidate (`../../build/roc-rc-001/local-integration/visual/before-after.png`)
+- System Overview ( `../../build/roc-rc-001/closure/visual/top-before/dark/overview-dark.png`) · After System Overview ( `../../build/roc-rc-001/local-integration/visual/overview-final.png` )
+- Drivers before ( `../../build/roc-rc-001/closure/visual/top-before/dark/drivers-dark.png`) · Drivers after ( `../../build/roc-rc-001/local-integration/visual/drivers-final.png` )
 - RO-ASD Ecosystem (`../../build/roc-rc-001/local-integration/visual/ecosystem-final.png`) · Local AI (`../../build/roc-rc-001/local-integration/visual/local-ai-final.png`)

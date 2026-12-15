@@ -20,6 +20,8 @@ build_reqs=(
   qt6-qttools-devel
   qt6-qtwayland-devel
   kf6-qqc2-desktop-style
+  kf6-knotifications-devel
+  pkgconf-pkg-config
   polkit-devel
   systemd-devel
 )
@@ -47,6 +49,10 @@ case "$TARGET_ARCH" in
 esac
 
 echo "Detected Ro-ASD target architecture: $TARGET_ARCH"
+
+if [[ "$ENABLE_TESTS" == "1" ]]; then
+  build_reqs+=(dbus-daemon)
+fi
 
 echo "[1/4] Installing Ro-ASD build dependencies..."
 sudo dnf install -y "${build_reqs[@]}"

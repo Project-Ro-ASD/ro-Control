@@ -1,8 +1,6 @@
 # Ro-Theme integration
 
-Ro-Control consumes the accepted Ro-Theme decisions documented in
-[Ro-Theme-Docs](https://github.com/Project-Ro-ASD/Ro-Theme-Docs) (repository access required): TOK-01/02/04/08/12/13/16,
-COL-04/24/28/33, APP-14 and FNT-01/09. This integration covers application content;
+ro-Control uses the shared Ro-Theme palette and tokens recorded in this repository. This integration covers application content;
 Plasma, window decorations, login, wallpaper and distribution defaults belong to their own packages.
 
 ## Shared source

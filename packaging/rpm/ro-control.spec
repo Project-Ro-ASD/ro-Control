@@ -108,6 +108,7 @@ fi
 
 %files
 %license LICENSE
+%doc THIRD_PARTY_NOTICES.md
 %{_bindir}/ro-control
 %{_datadir}/applications/io.github.projectroasd.rocontrol.desktop
 %{_datadir}/knotifications6/io.github.projectroasd.rocontrol.notifyrc

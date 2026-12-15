@@ -16,13 +16,9 @@ namespace RoControl {
 
 namespace {
 
-constexpr auto kRoKernelStableRepoUrl =
-    "https://github.com/Project-Ro-ASD/Ro-Kernel-Stable";
 constexpr auto kRoControlRepoUrl =
     "https://github.com/Project-Ro-ASD/ro-Control";
-constexpr auto kRoStoreRepoUrl = "https://github.com/Project-Ro-ASD/Ro-Store";
-constexpr auto kRoRepoUrl =
-    "https://github.com/Project-Ro-ASD/Ro-Infrastructure";
+constexpr auto kRoRepoUrl = "https://github.com/Project-Ro-ASD/Ro-Repo";
 constexpr auto kSentinelRepoUrl =
     "https://github.com/sentinel-projects/sentinel";
 
@@ -402,7 +398,6 @@ EcosystemCenter::evaluateSnapshot(bool forceRefresh,
       c.capabilities.append(QStringLiteral("launch_app"));
     c.lastVerifiedUtcMs = snap.capturedAtUtcMs;
     c.verificationSource = QStringLiteral("ro_store_client+rpm");
-    c.helpUrl = QString::fromLatin1(kRoStoreRepoUrl);
     snap.components.append(c);
   }
 
@@ -487,9 +482,7 @@ EcosystemCenter::evaluateSnapshot(bool forceRefresh,
     c.contractVersion = QStringLiteral("RO-Kernel RPM v1");
     c.lastVerifiedUtcMs = snap.capturedAtUtcMs;
     c.verificationSource = snap.kernelInfo.dataSource;
-    c.helpUrl = !snap.kernelInfo.roKernelSourceRepo.isEmpty()
-                    ? snap.kernelInfo.roKernelSourceRepo
-                    : QString::fromLatin1(kRoKernelStableRepoUrl);
+    c.helpUrl = snap.kernelInfo.roKernelSourceRepo;
 
     if (runningVerifiedRoKernel) {
       c.availabilityState = QStringLiteral("running");
@@ -792,7 +785,6 @@ EcosystemCenter::evaluateSnapshot(bool forceRefresh,
               .arg(develPkg);
       req.packageId = develPkg;
       req.handoffAvailable = snap.roStoreBoundary.available;
-      req.helpUrl = QString::fromLatin1(kRoKernelStableRepoUrl);
     } else {
       req.severity = QStringLiteral("ok");
       req.status = QStringLiteral("satisfied");
@@ -998,7 +990,6 @@ EcosystemCenter::evaluateSnapshot(bool forceRefresh,
     req.id = QStringLiteral("ro_store_availability");
     req.category = QStringLiteral("store");
     req.title = QStringLiteral("Ro-Store Application");
-    req.helpUrl = QString::fromLatin1(kRoStoreRepoUrl);
     if (snap.roStoreBoundary.status == QStringLiteral("not_installed")) {
       req.severity = QStringLiteral("info");
       req.status = QStringLiteral("missing");

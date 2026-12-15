@@ -8,7 +8,7 @@ items.
 ## Ro-Theme snapshots
 
 [The snapshot manifest](data/theme/upstream.json) records
-[Project-Ro-ASD/Ro-Theme](https://github.com/Project-Ro-ASD/Ro-Theme) at
+Project-Ro-ASD/Ro-Theme at
 `6d15eadf96b19afdab6b58ae6e14e372050c08ca` as the source of:
 
 - [data/theme/colors.dark.json](data/theme/colors.dark.json)
@@ -22,8 +22,8 @@ declaration. The JSON snapshots carry no separate file-level license
 declaration. `src/qml/style/Palettes.js` is generated locally from the snapshots
 by `tools/sync-theme.py` and inherits their unresolved provenance review.
 
-GitHub returned 404 for the recorded revision's LICENSE lookup. Obtain the
-exact revision through the upstream maintainers and compare the original files.
+Obtain the license text for the recorded revision from the upstream
+maintainers and compare the original files.
 Confirm the upstream license scope, copyright ownership, local differences,
 required notices, and compatibility, particularly for the JSON inputs and
 their generated derivative.

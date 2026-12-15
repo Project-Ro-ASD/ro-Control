@@ -54,8 +54,7 @@ private slots:
     QCOMPARE(verified.roKernelBranch, QStringLiteral("stable"));
     QCOMPARE(verified.kernelProvider, QStringLiteral("ro-kernel-stable"));
     QCOMPARE(verified.verificationLevel, QStringLiteral("verified"));
-    QVERIFY(verified.roKernelSourceRepo.contains(
-        QStringLiteral("Ro-Kernel-Stable")));
+    QVERIFY(verified.roKernelSourceRepo.isEmpty());
     QVERIFY(verified.runningMatchesLatestInstalled);
     QVERIFY(!verified.newerKernelInstalled);
     QVERIFY(!verified.rebootRequired);

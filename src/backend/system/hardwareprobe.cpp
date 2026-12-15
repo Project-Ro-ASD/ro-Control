@@ -3080,13 +3080,9 @@ KernelInfo buildKernelInfo(
       info.roKernelStatus = QStringLiteral("verified");
       if (matchedRunningPkg->provider == QStringLiteral("ro-kernel-stable")) {
         info.roKernelBranch = QStringLiteral("stable");
-        info.roKernelSourceRepo = QStringLiteral(
-            "https://github.com/Project-Ro-ASD/Ro-Kernel-Stable");
       } else if (matchedRunningPkg->provider ==
                  QStringLiteral("ro-kernel-experimental")) {
         info.roKernelBranch = QStringLiteral("experimental");
-        info.roKernelSourceRepo = QStringLiteral(
-            "https://github.com/Project-Ro-ASD/Ro-Kernel-Experimental");
       } else {
         info.roKernelBranch = QStringLiteral("unknown");
       }

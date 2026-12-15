@@ -1,14 +1,14 @@
 # Known Issues & Release Blockers
 
-| Kapı | Durum | Ortam, sahip ve gereken kanıt |
+| Gate | Status | Environment, owners, and required evidence |
 | --- | --- | --- |
-| Tam ürün ve genel yayın | BLOCKED | Fiziksel P0, uzun süreli daemon kararlılığı, üretim RPM ve ekosistem kabulünü birlikte kapat. |
-| Preview | BLOCKED | Yerel ayrı RPM üretildi. Üretim imajı kabulü, eski servis/helper geçişi ve fiziksel Auto doğrulaması açık. |
-| P0 bağımsız termal koruma | BLOCKED | OEM/GPU ve operatör, gerçek aygıt ve bağımsız sıcaklık/RPM ile stall, kill, sensör kaybı ve güvenli Auto dönüşünü doğrular. |
-| RC ve R3 süreklilik | FAIL | VM ve daemon sahipleri, son aday 451/480/780/1.088 ms, önceki RC 422/381 ms ve R3 601/918/2.919 ms olayları ve GUI/gözlemci aralıkları için host ve guest izleriyle kabulü tekrar değerlendirir. |
-| Sürücü, firmware, güç ve erişilebilirlik | BLOCKED | Fedora 44/45 imaj, imzalı kernel, fiziksel Plasma GPU/ekran, Orca ve gerçek güç sağlayıcıları. |
-| Ro-Store Navigation1 ve Sentinel eklenti | BLOCKED | Yayınlanmış kurulu uçlar ve canlı protokol testleri. Navigation1 yerel istemci taşıyıcısı fixture kapsamındadır. Sentinel IPC 1.1 fixture kapsamı ayrı geçerli. |
-| Soğuk önbellek ve ana dil redaksiyonu | NOT TESTED | İzole imajda her soğuk koşudan önce aynı disk/önbellek protokolü, sıcak için ayrı 10 eşlenmiş örnek. Dört dilde ana dil incelemesi. |
-| Rev03 izlenebilirliği | BLOCKED | Orijinal Rev03 belgesi ile yerel yol haritası ve kabul maddelerinin bire bir eşleştirilmesi. |
-| Ro-Store durum çevirisi | PASS | Almanca Drivers durum sızıntısı d0ebf74 ile düzeltildi. Diğer doğal dil redaksiyonu ayrı kayıt. |
-| Local AI etiket yoğunluğu | NOT TESTED | Dar `DetailRow` sütunlarında uzun etiketler sözcük içinde bölünebiliyor. Dört dilde panel başına son kullanıcı incelemesi açık. |
+| Full product and general release | BLOCKED | Close the physical P0, long-running daemon stability, production RPM, and ecosystem acceptance gates together. |
+| Preview | BLOCKED | A separate local RPM was built. Production image acceptance, migration from the previous service and helper, and verification of Auto mode on physical hardware remain open. |
+| P0 independent thermal protection | BLOCKED | OEM/GPU maintainers and the operator must verify stalls, kills, sensor loss, and safe fallback to Auto mode on real devices with independent temperature and RPM readings. |
+| RC and R3 continuity | FAIL | VM and daemon maintainers must reassess the current candidate’s 451/480/780/1,088 ms events, the previous RC’s 422/381 ms events, and R3’s 601/918/2,919 ms events against host and guest traces for the GUI and observer intervals. |
+| Driver, firmware, power, and accessibility | BLOCKED | Fedora 44/45 images, signed kernels, a physical GPU and display running Plasma, Orca, and real power providers. |
+| Ro-Store Navigation1 and Sentinel plugin | BLOCKED | Published, installed endpoints and live protocol tests. Local client transport has Navigation1 fixture coverage. Sentinel IPC 1.1 has separate fixture coverage. |
+| Cold cache and native-language review | NOT TESTED | Use the same disk and cache protocol before each cold run in an isolated image, with 10 separate paired warm samples. Review all four languages with native speakers. |
+| Rev03 traceability | BLOCKED | Map the local roadmap and acceptance items one-to-one against the original Rev03 document. |
+| Ro-Store status translation | PASS | The English status leak on the German Drivers screen was fixed in d0ebf74. Other natural-language review remains separate. |
+| Local AI label density | NOT TESTED | Long labels can break within words in narrow `DetailRow` columns. Final user review of each panel in all four languages remains open. |

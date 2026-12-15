@@ -1,32 +1,32 @@
-# ROC-UI-006-R3 Button ve Popup denetimi
+# ROC-UI-006-R3 Button and Popup control
 
-Envanter `2765d7e` üzerindeki rotaya bağlı sayfa dosyalarından çıkarıldı. Inline `component …: Button` ve `delegate: Button` tanımları dahil. Paylaşılan bileşen dosyaları ve çalışma zamanı örnekleri sayım dışında.
+Inventory `2765d7e` has been extracted from page files connected to the route. Inline `component …: Button` and `delegate: Button` definitions included. Shared component files and working time samples are out of count.
 
-| Rota ve dosya | Başlangıç | İşlev, bağlantı ve karar |
+| Route and File | Home | Function, connection and decision |
 | --- | ---: | --- |
-| Hardware / Power / Ecosystem, `SystemPage.qml` | 20 | Ses düzeyi, mute, parlaklık ve yenileme DeviceManagement’e bağlı. Apply ve mute busy durumunu izler. Cache, repo yenileme ve işlem önizlemesi SystemInfo’ya bağlı. Desktop, Updates ve Power kısayolları mevcut rotaları kullanır. Hardware ve Ecosystem yenilemelerinde bekleme metni ve disable korunur. Ro Store eylemi yalnız handoff kanıtıyla görünür. Tanılama kartı ve firmware kartı çok satırlı yerleşimleri nedeniyle özel kalır. Her ikisinin adı ve odak stili var. Kopyalama gerçek sonuçla geri bildirim verir. Firmware onayı mevcut yetki yoluna gider. **NOT TESTED** (tüm eylemler ve sonuçları). |
-| System Monitor, `SystemMonitorPage.qml` | 15 | Yenile, Wi-Fi tara, SMART, çıkar, bağla ve mount eylemleri mevcut DeviceManagement çağrılarına ve snapshot busy durumuna bağlı. Depolama ve ağ yönetimi mevcut dialogları açar. Süreç servisi Retry ve iki derin bağlantı seçili servis kanıtını kullanır. SIGTERM, nice ±1 ve seçim temizleme mevcut PID ve sahiplik kurallarını korur. Süreç onayı ve Escape fixture’ı **PASS**. Tüm cihaz mutasyonları ve hata yolları **NOT TESTED**. |
-| Logs, `LogsPage.qml` | 10 | Kopyala ve kaydet rapor içeriğiyle etkinleşir. Support Report ve Services geri bağlantısı korunur. Boot, aralık, öncelik seçenekleri LogManager değerini seçili olarak gösterir. Cursor yenile, Retry ve daha eski kayıtları al eylemleri mevcut sorgu yollarını kullanır. Sayfalama bekleme metni ve disable korunur. Tüm görsel ve çalışma zamanı varyantları **NOT TESTED**. |
-| Cooling, `FanPage.qml` | 6 | Sihirbaz, eğri stüdyosu ve preset ortak eylemi kullanır. Eğri ve preset mevcut doğrulanmış fan politikası kapısını kullanır. Sabit sıralamanın üç ölü eylemi ve ilgili kod kaldırıldı. Fan kartı mevcut ayar popup’ına klavyeyle erişim sağlar. Fiziksel geri okuma **BLOCKED**, bütün fixture sonuçları **NOT TESTED**. |
-| Live Telemetry, `MonitorPage.qml` | 4 | GPU süreç listesi göster/gizle, End Task, Cancel ve End process ortak eylemi kullanır. GPU kimliği ve süreç başlangıç zamanı doğrulanır. İptal ilk odağı alır. Backend hata metni dialogda kalır. GPU kimlik reddi, iptal, odak ve hata metni fixture **PASS**. Tüm görsel kombinasyonlar **NOT TESTED**. |
-| Drivers / Firmware, `DriverPage.qml` | 3 | Mini ve dialog eylemlerinin yerel stil tanımları ortak ActionButton kullanır. MOK kapatma ikonuna erişilebilir ad verilir. Sürücü işlem durumu, lisans, Secure Boot ve transaction koşulları mevcut backend’lerden gelir. Altı dialogun Escape ve sayfa gizleme fixture’ı **PASS**. Tüm gerçek işlem ve varyantlar **NOT TESTED**. |
-| **Toplam** | **58** | 53 tanım ortak bileşeni kullanır, 3 erişilemeyen tanım kaldırıldı, 2 zengin içerik kartı yerel Qt Button olarak kalır. Kaynak envanteri **PASS**. |
+| Hardware / Power / Ecosystem, `SystemPage.qml` | 20 | The volume level depends on the mute, brightness and renewing DeviceManagement. Apply and monitors the busy status of the mute. Cache, repo renewing and transaction preview depends on SystemInfo. Desktop uses the existing routes of Updates and Power shortcuts. Waiting text in hardware and Ecosystem renewals and disabled are maintained. The Ro Store action appears only with a handoff proof. The diagnostic card and firmware card remain private due to multi-line settlements. Both have the name and focus style. Copy gives feedback with real result. The firmware approval goes on the current path. **NOT TESTED** (all actions and results). |
+| System Monitor, `SystemMonitorPage.qml` | 15 | Yenile, Wi-Fi scan, SMART, out, connect and mount actions are connected to existing DeviceManagement calls and snapshot busy status. Storage and network management open existing dialogs. The process service uses Retry and two deep connection selected service evidence. SIGTERM protects the rules of PID and ownership available to clean up some ±1 and selection. Process approval and Escape fixture **PASS**. All device mutations and error paths **NOT TESTED**. |
+| Logs, `LogsPage.qml` | 10 | Copy and Save is enabled with the content of the report. Support Report and Services are protected backlink. Boot, range, priority options indicate LogManager value as selected. Cursor uses existing query ways to get new, Retry and older records. Pageing wait text and disable are protected. All visual and working time variants **NOT TESTED**. |
+| Cooling, `FanPage.qml` | 6 | Wizard uses curve studio and preset joint action. Curve and preset use the right fan policy door available. Three dead actions and related code of fixed ranking are removed. Fan card allows access to existing setting popup. Physical feedback **BLOCKED**, all fixture results **NOT TESTED**. |
+| Live Telemetry, `MonitorPage.qml` | 4 | GPU process list show/hide, End Task, Cancel and End process use common action. The GPU ID and process start time are verified. The cancellation gets the first focus. Backend error text remains in dialog. GPU ID declined, cancellation, focus and error text fixture **PASS**. All visual combinations **NOT TESTED**. |
+| Drivers / Firmware, `DriverPage.qml` | 3 | The local style definitions of mini and dialog actions use the Common ActionButton. The MOK closure is called accessible to the icon. The driver's operation status comes from the license, Secure Boot and transaction conditions available backends. Six dialog Escape and page hiding fixture **PASS**. All the real transactions and variants **NOT TESTED**. |
+| **Toplam** | **58** | 53 defines use common component, 3 unaccessible definition removed, 2 rich content card remains as local Qt Button. Source inventory **PASS**. |
 
-`ActionButton` ortak hover, pressed, görünür klavye odağı, enabled/disabled, selected ve erişilebilir ad sağlar. Loading metni ve yeniden giriş kapısı mevcut sağlayıcı durumundan sayfada türetilir. `NavigationItem` rota ve görünüm seçimine, `RefreshToolButton` ikon, tooltip ve bekleme göstergesine, `VendorAction` OEM kontrol durumuna bağlıdır. Sistem dosya seçicisi ve Qt ComboBox açılır davranışı kendi native Qt sözleşmesini kullanır.
+`ActionButton` provides common hover, pressed, visible keyboard focus, enabled/disabled, selected and accessible name. The load text and re-input door are derived on the page from the existing provider. `NavigationItem` is connected to the selection of routes and appearance, `RefreshToolButton` icon, tooltip and waiting indicator, `VendorAction` OEM control state. The system file selector and Qt ComboBox pop-up behaviour uses its native Qt contract.
 
-## Özel popup’lar
+## Private popups
 
-| Kaynak | Başlangıç işlevi | R3 uygulaması ve kabul |
+| Source | Start function | R3 application and acceptance |
 | --- | --- | --- |
-| `SystemPage.formatPopup` | Markdown / Plain Text / JSON | ThemedComboBox. Seçim tercihi kaydeder ve raporu aynı seçimle yeniden üretir. Klavye ve Escape fixture **PASS**. |
-| `SystemPage.actionPopup` | Preview / Copy on Open | ThemedComboBox. Hedef tercihini kaydeder. Kopyalama sonucu ayrı backend dönüşüdür. Klavye fixture **PASS**. |
-| `SystemMonitorPage.killConfirmDialog` | SIGTERM ve nice onayı | ThemedDialog. Açılışta Cancel, kapanışta önceki odak veya süreç listesi. Kimlik ve Escape fixture **PASS**. |
-| `MonitorPage.terminateProcessPopup` | GPU süreç onayı ve hata | ThemedDialog. İlk odak Cancel, doğrulanabilir kimlik olmadan End process kapalı. Sahte GPU kimlik reddi ve görünür hata fixture **PASS**. Fiziksel GPU **BLOCKED**. |
-| `DriverPage.restartPopup` | Yeniden başlatma ve MOK yönlendirmesi | ThemedDialog ve mevcut içerik. Escape, focus, sayfa gizleme ve 640 × 460 sınır fixture **PASS**. |
-| `DriverPage.currentDriverPopup` | Etkin sürücü ayrıntısı | Aynı dialog yaşam döngüsü fixture **PASS**. |
-| `DriverPage.sourceSwitchBlockedPopup` | Kaynak geçişi engeli | Aynı dialog yaşam döngüsü fixture **PASS**. |
-| `DriverPage.licensePopup` | Kaydırılabilir lisans ve açık kabul | Aynı dialog yaşam döngüsü fixture **PASS**. Lisans içeriği ve onay ayrı işlev. |
-| `DriverPage.driverActionModalPopup` | Kurulum/kaldırma/güncelleme ve Secure Boot | Aynı dialog yaşam döngüsü fixture **PASS**. İşleme özgü onay ve kabul koşulları korunur. |
-| `DriverPage.mokGuidePopup` | MOK yönergesi | Aynı dialog yaşam döngüsü fixture **PASS**. Çok adımlı metin ve kapatma eylemi korunur. |
+| `SystemPage.formatPopup` | Markdown / Plain Text / JSON | ThemedComboBox. Saves the choice and regenerates the report with the same choice. Keyboard and Escape fixture **PASS**. |
+| `SystemPage.actionPopup` | Preview / Copy on Open | ThemedComboBox. Saves the target preference. The result of copying is a separate backend return. Keyboard fixture **PASS**. |
+| `SystemMonitorPage.killConfirmDialog` | SIGTERM and quantity approval | ThemedDialog. Cancel in the opening, the previous focal or process list in the closing. Identity and Escape fixture **PASS**. |
+| `MonitorPage.terminateProcessPopup` | GPU process approval and error | ThemedDialog. The first focus Cancel, closed End process without corrected ID. Fake GPU ID declined and visible error fixture **PASS**. Physical GPU **BLOCKED**. |
+| `DriverPage.restartPopup` | Restart and MOK routing | ThemedDialog and available content. Escape, focus, hiding page and 640×460 limit fixture **PASS**. |
+| `DriverPage.currentDriverPopup` | Effective driver detail | Same dialog life cycle fixture **PASS**. |
+| `DriverPage.sourceSwitchBlockedPopup` | Source pass barrier | Same dialog life cycle fixture **PASS**. |
+| `DriverPage.licensePopup` | Beechable license and clear acceptance | The same dialog life cycle fixture **PASS**. License content and approval separate function. |
+| `DriverPage.driverActionModalPopup` | Setup/Uninstall/update and Secure Boot | The same dialog life cycle fixture **PASS**. Processing specific approval and acceptance conditions are maintained. |
+| `DriverPage.mokGuidePopup` | MOK directive | The same dialog life cycle fixture **PASS**. Very stepd text and capping action is maintained. |
 
-Cooling sihirbazı ve Curve Studio, R2’nin 10 tanımının dışında iki ortak özel Popup. Adım akışı, grafik düzenleme ve kendi yaşam döngüsü vardır. Tüm popup’larda her dil, en uzun içerik, tema, DPI, dış tıklama ve hareket kombinasyonu **NOT TESTED**. [Görsel kabul](VISUAL-ACCEPTANCE.md#roc-ui-006-r3)
+Cooling wizard and Curve Studio are two common private Popup except R2’s 10 definition. There are step stream, graphic editing and their life cycle. Each language in all popups, the longest content, theme, DPI, external click and movement combination **NOT TESTED**. [Visual acceptance](VISUAL-ACCEPTANCE.md#roc-ui-006-r3)

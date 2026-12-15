@@ -26,7 +26,7 @@ setup_qt_env() {
         return
     fi
 
-    if command -v glxinfo &>/dev/null && glxinfo 2>/dev/null | grep -q "direct rendering: Yes"; then
+    if command -v glxinfo &>/dev/null && glxinfo 2>/dev/null | grep "direct rendering: Yes" >/dev/null; then
         log "OpenGL hardware acceleration detected; using the default Qt renderer."
     else
         warn "No GPU/EGL acceleration detected; falling back to the software-friendly Qt path."

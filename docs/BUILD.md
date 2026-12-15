@@ -11,7 +11,8 @@ This document details the build prerequisites, compilation steps, test execution
 sudo dnf install -y \
   cmake extra-cmake-modules gcc-c++ ninja-build \
   qt6-qtbase-devel qt6-qtdeclarative-devel qt6-qttools-devel qt6-qtwayland-devel \
-  kf6-qqc2-desktop-style polkit-devel dbus-daemon systemd-rpm-macros desktop-file-utils \
+  kf6-qqc2-desktop-style kf6-knotifications-devel polkit-devel dbus-daemon \
+  python3 /usr/bin/flock systemd-devel systemd-rpm-macros desktop-file-utils appstream \
   pciutils mokutil kmod lm_sensors rpm-build
 ```
 
@@ -47,36 +48,37 @@ ctest --test-dir build --output-on-failure --verbose
 
 ## 4. Building RPM Packages Locally
 
-To generate distribution-ready RPM packages:
+Build RPMs from the current commit using the same source layout as the
+[release workflow](../.github/workflows/release.yml):
 
 ```bash
-# Create source tarball
 mkdir -p ~/rpmbuild/SOURCES ~/rpmbuild/SPECS
-VERSION=$(awk '/^project\(ro-control/{getline; print $2}' CMakeLists.txt)
-tar -czf ~/rpmbuild/SOURCES/ro-control-${VERSION}.tar.gz \
-  --exclude-vcs --transform "s,^\.,ro-control-${VERSION}," .
+VERSION=$(git show HEAD:CMakeLists.txt | awk '/^project\(ro-control/{getline; print $2}')
+ARCHIVE_ROOT="ro-control-${VERSION}"
+git archive --format=tar.gz --prefix="${ARCHIVE_ROOT}/" \
+  --output="${HOME}/rpmbuild/SOURCES/${ARCHIVE_ROOT}.tar.gz" HEAD
+git show HEAD:packaging/rpm/ro-control.spec > "${HOME}/rpmbuild/SPECS/ro-control.spec"
 
-# Build Binary and Source RPM
-rpmbuild -ba packaging/rpm/ro-control.spec
+rpmbuild -ba "${HOME}/rpmbuild/SPECS/ro-control.spec" \
+  --define "_topdir ${HOME}/rpmbuild" \
+  --define "upstream_version ${VERSION}"
 ```
 
-The `VERSION` substitution reads the current project version from
-`CMakeLists.txt`, so the tarball name always matches what
-`packaging/rpm/ro-control.spec` expects. The resulting packages will be placed
-in:
+Binary RPMs go to `~/rpmbuild/RPMS/<arch>/` and source RPMs go to
+`~/rpmbuild/SRPMS/`. The spec supplies the package release and Fedora supplies
+the distribution suffix. For example, RC1 on Fedora 44 x86_64 produces
+`ro-control-1.4.0-0.1.rc1.fc44.x86_64.rpm` and
+`ro-control-1.4.0-0.1.rc1.fc44.src.rpm`.
 
-- Binary RPM: `~/rpmbuild/RPMS/x86_64/ro-control-<version>-1.fc44.x86_64.rpm`
-- Source RPM: `~/rpmbuild/SRPMS/ro-control-<version>-1.fc44.src.rpm`
+## 5. Local validation
 
----
-
-## 5. Local Code Health & Validation
-
-Run the automated health checker before opening PRs or tagging releases:
+Run the build and CTest commands above before opening a PR. For packaging
+changes, also validate the desktop and AppStream metadata:
 
 ```bash
-bcheck ro-control
+desktop-file-validate data/icons/io.github.projectroasd.rocontrol.desktop
+appstreamcli validate --no-net data/icons/io.github.projectroasd.rocontrol.metainfo.xml
 ```
 
-For the tag-bound Fedora 44 release and Ro-Repo acceptance procedure, see
-[RELEASE-V2.md](RELEASE-V2.md).
+See the [contributor guide](../CONTRIBUTING.md) and the
+[Fedora 44 Ro-Repo V2 publishing procedure](RELEASE-V2.md).

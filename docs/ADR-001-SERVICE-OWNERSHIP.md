@@ -1,97 +1,96 @@
-# ADR-001: Sistem Servisi Sahipliği ve Yetki Sınırı
+# ADR-001: System Service Ownership and Authorization Boundaries
 
-**Durum:** Kabul edildi (1. Aşama temel kararı)  
-**Tarih:** 2026-12-06  
-**İlgili belge:** [1. Aşama Başlangıç Kaydı](PHASE-1-BASELINE.md)
+**Status:** Accepted as a foundational Phase 1 decision
+**Date:** 2026-12-06
 
 ---
 
-## 1. Bileşen Sorumluluk Dağılımı
+## 1. Component Responsibilities
 
-| Bileşen | Sorumluluk |
+| Component | Sorumluluk |
 | --- | --- |
-| **Sistem servisi** (`ro-control --daemon` / `ro-control.service`) | Fan ve GPU güç ayarlarının **tek yazma sahibi**. Kalıcı makine politikasını (`/var/lib/ro-control/policy.conf` veya `RO_CONTROL_POLICY_FILE`) yönetir, sıcaklık örnekleyicilerini ve termal güvenlik politikasını yürütür, D-Bus çağıran kimliğini Polkit üzerinden doğrular, cihaz/parametre doğrulaması yapar, donanım yazma işlemlerini cihaz başına sıralar, sonucu donanımdan geri okur ve işlem kaydı tutar. |
-| **Grafik arayüzü** (`ro-control`) | Sistem servisinden durumu okur, kullanıcı girdisini toplar, istek sürerken durumu gösterir ve doğrulanmış sonucu ekrana yazar. Tema, dil, gezinme ve yenileme tercihlerini kullanıcı kapsamında (`XDG_CONFIG_HOME`) tutar. Donanıma doğrudan yazmaz; kendi `FanController` / `PowerController` yazma döngüsünü çalıştırmaz. |
-| **CLI** (`ro-control fan ...`, `ro-control power ...`) | Aynı işlemleri sistem servisi istemcisi üzerinden çağırır. Mevcut komutları, JSON sözleşmesini ve çıkış kodlarını korur (`0` başarı, `1` çalışma/yetki/servis hatası, `2` geçersiz CLI kullanımı). Donanıma doğrudan yazmaz. |
-| **Oturum bileşeni** (GUI tepsisi / `ro-control-user.service`) | Masaüstü bildirimleri (`HealthGuard` uyarıları) ile kullanıcı oturumuna özgü entegrasyonları yürütür. Geçiş süresince yalnızca **salt okunur** oturum D-Bus telemetri ve termal uyarı köprüsü olarak çalışır; ayrıcalıklı yazma çağrılarını yerel olarak `AccessDenied` ile reddeder ve sistem servisine iletmez. |
+| **System service** (`ro-control --daemon` / `ro-control.service`) | Sole writer of fan and GPU power settings. It manages persistent machine policy (`/var/lib/ro-control/policy.conf` or `RO_CONTROL_POLICY_FILE`), temperature sampling, and thermal safety. It authorizes the D-Bus caller through Polkit, validates the device and parameters, serializes hardware writes per device, reads back the result, and records the operation. |
+| **Graffic interface**(`ro-control`) | The system service status reads, collects user input, shows the status when receiving request and writes to the screen as verified result. The theme holds language, navigation and renewal preferences within the user (`XDG_CONFIG_HOME`). It does not write directly to the hardware; its `FanController`/`PowerController` does not run the writing cycle. |
+| **CLI** (`ro-control fan ...`, `ro-control power ...`) | The same process calls through the system service client. The existing commands protect JSON contract and output codes ( `0` success, `1` operation/station error, `2` invalid CLI usage). It does not write directly to the hardware. |
+| **Session component** (GUI tray / `ro-control-user.service`) | Provides desktop notifications (`HealthGuard` alerts) and user-session integrations. During the transition, its session D-Bus bridge relays read-only telemetry and thermal alerts. It rejects privileged writes locally with `AccessDenied` and does not forward them to the system service. |
 
 ---
 
-## 2. Sistem D-Bus, Arayüz Sürümü ve Servis Birimi İlişkisi
+## 2. System D-Bus, Interface Version and Service Unit Relationship
 
-- **Sistem D-Bus adı:** `io.github.ProjectRoASD.rocontrol` (sistem veriyolu). Testler, sistem bağlantısı için özel bir D-Bus adresi kullanır. Oturum veriyolundaki Control1 çağrıları Polkit yetkisi alamaz.
+- **System D-Bus name:**`io.github.ProjectRoASD.rocontrol` (system bus). The tests use a special D-Bus address for system connection. Control1 calls on the session bus cannot be authorized by Polkit.
 - **Nesne yolu:** `/io/github/ProjectRoASD/rocontrol`
-- **Sürümlenmiş kontrol arayüzü:** `io.github.ProjectRoASD.rocontrol.Control1`
-  - Yapılandırılmış JSON yanıtları, kararlı cihaz kimlikleri (`deviceId`), işlem sonucu kodları (`ok`, `unauthorized`, `invalid_argument`, `invalid_target`, `unsupported`, `thermal_override_active`, `busy`, `provider_error`, `service_unavailable`), istenen (`requested*`) ve uygulanan (`applied*`) durum ayrımı, örnek kullanılabilirliği (`sampleAvailable`).
-  - Sinyaller: `FanStateChanged(QString deviceId, QString stateJson)`, `PowerStateChanged(QString deviceId, QString stateJson)`, `ThermalAlert(QString source, int temperatureC, int thresholdC)`, `AuditEvent(QString eventJson)` (ABI uyumluluğu için tanımlı kalır; yetkisiz istemcilere sızmayı önlemek amacıyla genel sistem veriyolunda yayımlanmaz ve D-Bus yapılandırmasında varsayılan politika için reddedilir).
-- **Uyumluluk arayüzü:** `io.github.ProjectRoASD.rocontrol` (mevcut 15 yöntem ve 2 sinyal korunur; sistem veriyolunda yazma yöntemleri dahili olarak `Control1` yetki ve doğrulama hattından, salt okunur telemetri yöntemleri ise veri erişim katmanı politikasından geçer).
+- **Surized control interface:**`io.github.ProjectRoASD.rocontrol.Control1`
+  - Configured JSON responses, stable device IDs (`deviceId`), the code of the process (`ok`, `unauthorized`, `invalid_argument`, `invalid_target`, `unsupported`, `thermal_override_active`, `busy`, `provider_error`, `service_unavailable`), istenen (`requested*`) and applied (`applied*`) status separation, sample availability (`sampleAvailable`).
+  - Signals: `FanStateChanged(QString deviceId, QString stateJson)`, `PowerStateChanged(QString deviceId, QString stateJson)`, `ThermalAlert(QString source, int temperatureC, int thresholdC)`, `AuditEvent(QString eventJson)` (may be defined for pad compatibility; in order to avoid leakage to unauthorized clients, the general system does not be published on the bus and rejected for default policy in the D-Bus configuration.
+- **Companium interface:** `io.github.ProjectRoASD.rocontrol` (available 15 methods and 2 signals are protected; the methods of writing on the system bus are internally passed through the `Control1` authorization and verification line, the only read telemetry methods are from the data access layer policy).
 - **Systemd birimleri:**
-  - `data/systemd/ro-control.service.in`: Sistem birimi (`Type=dbus`, `BusName=io.github.ProjectRoASD.rocontrol`), `ExecStart=@CMAKE_INSTALL_FULL_BINDIR@/ro-control --daemon --system`. D-Bus nesne/ad kaydı başarısız olursa anlaşılır hata mesajıyla sıfır dışı çıkış kodu (`1`) vererek sonlanır.
-  - `data/dbus/io.github.ProjectRoASD.rocontrol.conf`: Sistem D-Bus politika dosyası (`root` adın sahibi, yerel kullanıcılar `Control1` ve uyumluluk arayüzlerini çağırabilir; erişim yetkisi servis içinde Polkit ile denetlenir; `AuditEvent` sinyali varsayılan kullanıcılar için engellenir).
-  - `data/systemd/ro-control-user.service.in`: Kullanıcı oturumunda yalnızca masaüstü bildirimleri ve salt okunur oturum D-Bus telemetri köprüsü olarak çalışır (`--session-bridge`), donanım denetleyicisi başlatmaz ve ayrıcalıklı yazma işlemlerini iletmez. Geçiş süresi 1.x serisi boyunca korunur, 2.0'da kaldırılır.
+  - `data/systemd/ro-control.service.in`: The system unit ( `Type=dbus`, `BusName=io.github.ProjectRoASD.rocontrol` ) , `ExecStart=@CMAKE_INSTALL_FULL_BINDIR@/ro-control --daemon --system`. D-Bus object/ad record is terminated by giving zero-out code ( `1` ) with clear error message if fail.
+  - `data/dbus/io.github.ProjectRoASD.rocontrol.conf`: System D-Bus policy file (the owner of `root` name, local users can call `Control1` and compatibility interfaces; access authorization is controlled by Polkit in service; `AuditEvent` signal is blocked for default users.
+  - `data/systemd/ro-control-user.service.in`: The user service provides desktop notifications and a read-only session D-Bus telemetry bridge (`--session-bridge`). It neither starts hardware controllers nor forwards privileged writes. The bridge remains available throughout the 1.x series and is scheduled for removal in 2.0.
 
 ---
 
-### D-Bus çağıran kimliği ve GPU seçimi
+### D-Bus caller ID and GPU selection
 
-Adaptörler Qt tarafından dışa açılan servis nesnesinde kurulan çağrı bağlamını kullanır. Ortak işlem işleyicilerine bu bağlamdan alınan benzersiz gönderen adı ve D-Bus bağlantısı iletilir. Yetkilendirici sistem veriyolunu ve gönderenin veriyolu kimlik bilgilerini doğrular. Yetki kararı alınamadığında işlem reddedilir. Audit kaydı aynı çağrı bağlamından oluşturulur. Yetkili termal koruma yolu D-Bus işleyicilerinden bağımsız olarak doğrudan `FanController` üzerinden çalışır.
+Adapters use the call context established in the service object that is exported by Qt. The unique sender name and D-Bus connection is sent from this context to common transaction processors. The authorization system confirms the bus and the sender's bus credentials. When the authorization decision is not received, the transaction is rejected. The Audit record is created from the same call context. The competent thermal protection path works directly through the D-Bus processors directly from the `FanController`.
 
-Legacy `SelectGpu(int) → bool`, paylaşılan izleme hedefini değiştirdiği ve seçili GPU'nun sıcaklığı fan ve termal koruma girdilerini etkilediği için `manage-fan` gerektirir. Qt D-Bus gecikmeli yanıtı kullanır. Gönderenin kimlik sorgusu, Polkit çağrısı ve son gönderen kontrolü asenkrondur. Yetki verildikten sonra envanter, termal örnekleme işçisinden ayrı bir Qt iş parçacığı havuzunda okunur. Servis aynı anda tek seçim isteği kabul eder. Bağlantısı kapanan veya 30 saniyelik süresi dolan istek sonlandırılır. Yetkilendirme sürüyorsa Polkit iptal kimliği gönderilir. Geç gelen yanıtlar güncel isteği etkileyemez.
+Legacy `SelectGpu(int) → bool`because it alters the target of shared tracking and affects the temperature of selected GPU fan and thermal protection inputs `manage-fan` gerektirir. Qt D-Bus uses delayed response. The ID query of the sender, Polkit call and final sender control is asynchronous. After the authorization is given, inventory is read in a separate Qt thread pool from the thermal sampling worker. The service accepts the only choice request at the same time. The request for closing the connection or expired for 30 seconds is terminated. If the authorization takes Polkit The cancellation ID is sent. Responses cannot affect the current request.
 
-İndeks başvuru anında önbellekteki NVIDIA UUID'sine çözülür. Yetkilendirmeden sonra indeks–UUID eşleşmesi yeniden doğrulanır. GPU telemetrisi indeksi, UUID'yi ve metrikleri aynı sağlayıcı satırından alır. Tekrarlanan indeks, UUID veya PCI adresi sağlayıcı yanıtını geçersiz kılar. Bir seçim değiştiğinde önceki örnekleme nesli atılır. GPU yeniden numaralandırılırsa görünen indeks UUID'ye göre güncellenir. GPU kaybolursa veya sıcaklık geçersizse fan ve HealthGuard son doğrulanmış termal girdilerini korur. UUID ile eşleşmeyen sensör verisi, seçilen NVIDIA GPU'nun sıcaklığı olarak kullanılamaz. GUI'nin GPU görüntüleme seçimi yerel izleyicide kalır.
+The index is resolved to the NVIDIA UUID in the cache instantly. After authorization, the index–UUID match is reapproved. The GPU telemetry index takes UUID and metrics from the same provider line. The repeated index invalidates the UUID or PCI address provider response. The previous sampling is excreted when a selection changes. The index that appears to be re-numbered is updated according to UUID. If the GPU disappears or the temperature is invalid, the fan and the temperature will be invalid. HealthGuard protects the latest verified thermal inputs. The sensor data that matches UUID can not be used as the temperature of the selected NVIDIA GPU. The choice of the GUI’s GPU display remains in the local audience.
 
-Seçim kaydı, QSettings konumunun yanındaki `.gpu-selection` dosyasına UUID ve son görülen indeks olarak atomik kaydedilir. Mevcut `gpu/selectedIndex` değeri ilk geçişte doğrulanan bir başlangıç ipucudur. Başarılı kayıttan sonra çalışma zamanı seçimi yayımlanır. Kayıt başarısızlığı `false` döndürür ve audit ayrıntısı kaydedilir. Donanım sorguları tamamlandıktan sonraki dosya commit'i, kayıt ve yayın arasına başka bir seçim veya iptal callback'i girmemesi için servis iş parçacığında yapılır.
+The selection record is recorded atomically as the UUID and the last seen index to the `.gpu-selection` file next to the QSettings location. The current `gpu/selectedIndex` value is an initial tip verified on the first pass. After successful registration, the choice of working time is published. The registration failure returns the `false` and the audit detail is recorded. The next file commit to the hardware queries are made in the service thread to enter another selection or cancellation callback between registration and broadcasting.
 
-### Oturum köprüsü güvenlik modeli, telemetri erişim sınırları ve audit güvenliği
+### Session bridge security model, telemetry access limits and audit security
 
-- **Oturum köprüsü (salt okunur sınır ve geçiş politikası):** `RoControlSessionBridge`, oturum veriyolunda ayrıcalıklı durum değiştirici yöntemleri (`SetFanMode`, `CycleFanMode`, `ApplyFanCurvePreset`, `SetFanSpeed`, `SetPowerLimit`, `SetPersistenceMode`, `SetClockOffsets`, `SetFanSmoothing`) sistem servisine iletmez. Bu çağrılar doğrudan `org.freedesktop.DBus.Error.AccessDenied` ile reddedilir; böylece köprünün sistem veriyolu kimliği veya `auth_admin_keep` önbelleği üzerinden bir oturum istemcisinden diğerine yetki aktarımı önlenir. Salt okunur çağrılar (`GetTelemetry`, `GetThermalStatus`, `GetFanModes`) oturum göndereninin benzersiz veriyolu adını ve UID'sini doğrulayarak çalışmaya devam eder. Durum değişikliği gerektiren istemciler doğrudan sistem veriyolundaki `io.github.ProjectRoASD.rocontrol.Control1` arayüzünü (veya sistem veriyolundaki legacy arayüzü) çağırmalıdır.
-- **Telemetri ve veri erişim katmanları (`DataAccessTier` — Sentinel uyumlu sınırlar):**
-  - `GeneralTelemetry` (`io.github.ProjectRoASD.rocontrol.read-status`, etkileşimsiz `allowUserInteraction = false`): `Control1` durum/kabiliyet okumaları (`GetFanCapabilities`, `GetFanStatus`, `GetPowerStatus`) ve legacy genel telemetri yöntemleri (`GetTelemetry`, `GetThermalStatus`, `GetGpuHealth`, `GetGpuDevices`, `GetFanModes`). Yerel oturum kullanıcıları için yönetici onayı istemeden çalışır; doğrulanmayan veya yetkisiz istemcileri sessizce reddeder.
-  - `SensitiveProcesses` (`io.github.ProjectRoASD.rocontrol.read-processes`, yönetici yetkili): Sistem servisi root olarak tüm kullanıcıların GPU süreçlerini gördüğü için `GetGpuProcesses` yalnızca yetkili istemcilere açılır.
-  - `AuditRecords` (`io.github.ProjectRoASD.rocontrol.read-audit`, yönetici yetkili): `Control1::GetAuditLog` yalnızca yetkili istemciler tarafından okunabilir.
-  - `HardwareControl` (`manage-fan` / `manage-power`, yönetici yetkili): Donanım ve makine politikası yazma işlemleri.
-  - Bu katmanlı yapı, gelecekteki Sentinel entegrasyonunda düşük ayrıcalıklı gözlem akışları ile hassas süreç/yönetim verilerinin birbirinden ayrı politikalarla sunulabilmesi için genişletilebilir temel sağlar.
-- **Audit güvenliği:** `AuditEvent` sinyali genel sistem veriyolunda yayımlanmaz ve `io.github.ProjectRoASD.rocontrol.conf` içinde varsayılan kullanıcılar için engellenir. Audit kayıtları doğrulanmış çağıran kimliğini ve işlem sonucunu korur; ham güvenilmez istemci argümanları, kontrol karakterleri ve kimlik bilgileri kaydedilmez. Bellek kullanımı `200` kayıtlık halka tamponu ve sabit alan uzunluk sınırları (`action <= 64`, `target <= 128`, `detail <= 256`) ile sınırlıdır.
-
----
-
-## 3. Oturum Bağımlı Donanım Yolları
-
-- **Linux `hwmon` (`/sys/class/hwmon`) ve `nvidia-smi` (güç limiti, kalıcılık modu):** Root yetkili sistem servisi tarafından oturumdan bağımsız olarak doğrudan okunur ve yazılır.
-- **NVIDIA `nvidia-settings` (NV-CONTROL fan ve saat ofsetleri):** X11 `DISPLAY` ve `XAUTHORITY` gerektiren oturum bağımlı bir yoldur.
-  - **Karar:** Politika kararının tek sahibi yine sistem servisidir.
-  - Sistem servisi kendi bağlamında `hwmon` / `nvidia-smi` üzerinden doğrudan kontrol sağlar.
-  - NV-CONTROL yalnızca etkin bir grafik oturumu ve Coolbits mevcutsa kullanılabilir; sistem servisinde `DISPLAY` yoksa bu kabiliyet açıkça `session_required` / `telemetry_only` olarak raporlanır, sessizce başarısız olmaz. Oturum köprüsü yalnızca sistem servisinin verdiği doğrulanmış politika kararını iletebilir; istemci kendi başına politika kararı veremez.
+- **Session bridge and read-only boundary:** `RoControlSessionBridge` does not forward privileged session-bus methods (`SetFanMode`, `CycleFanMode`, `ApplyFanCurvePreset`, `SetFanSpeed`, `SetPowerLimit`, `SetPersistenceMode`, `SetClockOffsets`, `SetFanSmoothing`) to the system service. It immediately rejects them with `org.freedesktop.DBus.Error.AccessDenied`. This prevents clients sharing authorization through the bridge’s system-bus identity or the `auth_admin_keep` cache. For read-only calls (`GetTelemetry`, `GetThermalStatus`, `GetFanModes`), the bridge verifies the sender’s unique bus name and UID. Clients changing state call the system-bus `io.github.ProjectRoASD.rocontrol.Control1` interface or the system-bus legacy interface directly.
+- **Telemetri and data access layers (`DataAccessTier` — Sentinel compatible limits):
+  - `GeneralTelemetry` (`io.github.ProjectRoASD.rocontrol.read-status`, inactive `allowUserInteraction = false`): `Control1` status/ability readings (`GetFanCapabilities`, `GetFanStatus`, `GetPowerStatus`) and general telemetry methods of inheritance (`GetTelemetry`, `GetThermalStatus`, `GetGpuHealth`, `GetGpuDevices`, `GetFanModes`). It works without requesting admin approval for local session users; rejects unaffirmed or unauthorized clients quietly.
+  - `SensitiveProcesses` (`io.github.ProjectRoASD.rocontrol.read-processes`, manager authorized): Since the system service has seen the GPU processes of all users as root, `GetGpuProcesses` opens only to authorized clients.
+  - `AuditRecords` (`io.github.ProjectRoASD.rocontrol.read-audit`, manager authorized): `Control1::GetAuditLog` can only be read by authorized clients.
+  - `HardwareControl` (`manage-fan`/`manage-power`, manager authorized): Hardware and machine policy writing operations.
+  - This layer structure provides expandable foundation to provide precise process/management data with low privileged observation flows in the future Sentinel integration with separate policies.
+- **Audit security:** `AuditEvent` the signal does not be published in the general system bus and `io.github.ProjectRoASD.rocontrol.conf` In the default users are blocked. Audit records protect the corrected caller and transaction result; raw unreliable client arguments, control characters and ID information are not recorded. Memory usage `200` registered ring buffer and fixed area length limits (`action <= 64`, `target <= 128`, `detail <= 256`) limited to.
 
 ---
 
-## 4. `HealthGuard` ve `FanController` Öncelik İlişkisi (Ürün Kararı)
+## 3. Session Dependent Hardware Ways
 
-- **Öncelik kuralı:** Termal güvenlik koruması (`safetyOverrideActive == true`, yani `gpuTemperatureC >= thermalThresholdC` veya `HealthGuard` kritik sıcaklık durumu) **her zaman** kullanıcı fan modu ve manuel hız isteklerinin üzerindedir.
-- **Ürün kararı (Reddetme + Açık Bildirim):**
-  - Termal koruma etkin olduğunda donanım fanı `%100` hızda kilitli tutulur.
-  - Bu sırada gelen fan modu veya manuel hız değiştirme istekleri **reddedilir** ve yapılandırılmış `thermal_override_active` sonuç kodu döndürülür (donanım durumu ve güvenlik kilidi değişmez).
-  - Termal koruma yalnızca sıcaklık `thermalThresholdC - 5°C` (toparlanma payı) altına indiğinde otomatik olarak sona erer ve kayıtlı politika yeniden uygulanır.
-  - GUI ve CLI durum yanıtlarında `safetyOverrideActive`, `effectiveMode` (`"safety_override"`), `configuredMode` (kayıtlı politika), `gpuTemperatureC` ve `thermalThresholdC` alanlarını birlikte gösterir.
-
----
-
-## 5. Servis Erişilemiyorken Davranış
-
-- Sistem servisine ulaşılamadığında (`org.freedesktop.DBus.Error.ServiceUnknown`, `NoReply`, bağlantı yok):
-  - **Durum sorguları ve ayar değişiklikleri** istemcide `service_unavailable` hatası döndürür.
-  - GUI belirgin bir "Servis erişilemiyor" durumu gösterir ve kontrol düğmelerini devre dışı bırakır.
-  - CLI `stderr`'a açık bir servis erişilemiyor hatası yazar ve çıkış kodu `1` ile döner (JSON modunda da durum/hata tutarlıdır).
-  - **Doğrudan donanıma yazan ikinci bir geri dönüş (fallback) yolu kesinlikle açılmaz.** Bu, tek yazma sahipliği garantisini korur.
+- **Linux `hwmon` (`/sys/class/hwmon`) and `nvidia-smi` (power limit, permanent mode):** Root is read and written directly from session by authorized system service.
+- **NVIDIA `nvidia-settings` (NV-CONTROL fan and clock offsets):** X11 `DISPLAY` and `XAUTHORITY` are a dependent way to log in which requires.
+  - **Karar:** The only owner of the policy decision is the system service.
+  - System service allows direct control over `hwmon`/`nvidia-smi` in its context.
+  - NV-CONTROL is available only with an active graphical session and Coolbits. If the system service lacks `DISPLAY`, the capability explicitly reports `session_required` / `telemetry_only`. The session bridge can relay a verified policy decision from the system service. It cannot make a policy decision on the client’s behalf.
 
 ---
 
-## 6. Karar Matrisi
+## 4. `HealthGuard` and `FanController` Priority Relationship (Product Decision)
 
-| Senaryo | Kararı Veren Süreç | Beklenen Davranış |
+- ** Priority rule:** Thermal safety protection (`safetyOverrideActive == true`, i.e. `gpuTemperatureC >= thermalThresholdC` or `HealthGuard` critical temperature condition)** is always on the user fan mode and manual speed requests.
+- **Product decision (Reddema + Open Notification):**
+  - The hardware fan is locked at `%100` speed when thermal protection is enabled.
+  - At this time the fan mode or manual speed change requests are**red** and the configured `thermal_override_active` result code is rotated (the case and safety lock are not changed).
+  - Thermal protection only ends automatically when the temperature falls under the `thermalThresholdC - 5°C` (toparation share) and the registered policy is reapplied.
+  - GUI and CLI status responses `safetyOverrideActive`, `effectiveMode` (`"safety_override"`), `configuredMode` (registration policy), `gpuTemperatureC` and `thermalThresholdC` shows the areas together.
+
+---
+
+## 5. Conducting while Service isn’t Overcoming
+
+- When the system cannot be reached (`org.freedesktop.DBus.Error.ServiceUnknown`, `NoReply`, no connection):
+  - **Status queries and settings changes** return `service_unavailable` on the client.
+  - GUI shows a state of "unable to access Service" and disables control buttons.
+  - The CLI reports that the service is unavailable on `stderr` and exits with code `1`. JSON mode preserves the same status and error behavior.
+  - **A second return (fallback) way that writes right to hardware is absolutely not opened. This protects the guarantee of single writing.
+
+---
+
+## 6. Decision Matrix
+
+| Senaryo | Decision Veren Process | Expected Behavior |
 | --- | --- | --- |
-| **İki kullanıcı aynı cihazı açtığında** | Sistem servisi | Her iki GUI/CLI aynı sistem servisine bağlanır. Yazma istekleri cihaz başına sıraya alınır ve her çağıranın D-Bus benzersiz adı Polkit ile ayrı doğrulanır. Sonuçlar sinyallerle her iki istemciye yansır. |
-| **GUI kapandığında** | Sistem servisi | Makine fan/güç politikası ve termal güvenlik koruması sistem servisinde kesintisiz devam eder. GUI kapanırken donanımı sıfırlamaz (`auto`'ya çekmez). |
-| **Servis yeniden başladığında** | Sistem servisi | Kalıcı makine politikasını (`/var/lib/ro-control/policy.conf`) yükler, donanımı yeniden tarar, kararlı cihaz kimliklerini eşler ve politikayı uygular. İstemciler D-Bus `serviceRegistered` / bağlantı yenilemesiyle güncel durumu okur. |
-| **Termal koruma devreye girdiğinde** | Sistem servisi (`FanController` + `HealthGuard`) | Donanım `%100` hıza zorlanır, `ThermalAlert` ve `FanStateChanged` sinyalleri yayınlanır. Kullanıcı değişiklik istekleri `thermal_override_active` koduyla reddedilir; GUI ve CLI etkin korumayı gösterir. |
-| **İkinci daemon örneği başlatıldığında** | Sistem servisi | D-Bus adı zaten alınmış olduğu için ikinci örnek donanıma dokunmadan anlaşılır hata mesajı ve çıkış kodu `1` ile hemen sonlanır. |
+| **Two users open the same device** | System service | Both GUI or CLI clients connect to the same system service. The service queues writes per device and verifies each caller’s unique D-Bus name separately through Polkit. Both clients receive results through signals. |
+| **The GUI closes** | System service | Machine fan and power policy and thermal protection continue in the system service. Closing the GUI does not reset the hardware to `auto`. |
+| **The service restarts** | System service | The service loads the persistent machine policy (`/var/lib/ro-control/policy.conf`), probes the hardware again, matches stable device IDs, and applies the policy. Clients read current state after D-Bus `serviceRegistered` or reconnection. |
+| **Thermal protection activates** | System service (`FanController` + `HealthGuard`) | The service forces the hardware to `%100` fan speed and emits `ThermalAlert` and `FanStateChanged`. User changes return `thermal_override_active`. The GUI and CLI display the active override. |
+| **A second daemon instance starts** | System service | The D-Bus name is already owned. The second instance exits immediately with a clear error and code `1`, without touching the hardware. |
