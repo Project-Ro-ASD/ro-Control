@@ -302,16 +302,28 @@ int main(int argc, char *argv[]) {
     QQuickStyle::setStyle(QStringLiteral("Basic"));
   }
 
+  // Set these before QApplication construction so Qt's portal services register
+  // the correct application ID before any platform theme portal calls.
+  QCoreApplication::setApplicationName(QString::fromLatin1(kApplicationName));
+  QGuiApplication::setApplicationDisplayName(QString::fromLatin1(kDisplayName));
+  QCoreApplication::setApplicationVersion(
+      QString::fromLatin1(kApplicationVersion));
+  QCoreApplication::setOrganizationName(QStringLiteral("Project-Ro-ASD"));
+  QCoreApplication::setOrganizationDomain(
+      QStringLiteral("github.com/Project-Ro-ASD"));
+  // Links notifications and the Wayland window to the .desktop entry when the
+  // desktop entry is actually installed/discoverable. Development builds that
+  // run before installing the entry should not fail host portal registration.
+  const QString desktopFileId =
+      QStringLiteral("io.github.projectroasd.rocontrol");
+  if (!QStandardPaths::locate(QStandardPaths::ApplicationsLocation,
+                              desktopFileId + QStringLiteral(".desktop"))
+           .isEmpty()) {
+    QGuiApplication::setDesktopFileName(desktopFileId);
+  }
+
   QApplication app(argc, argv);
 
-  app.setApplicationName(QString::fromLatin1(kApplicationName));
-  app.setApplicationDisplayName(QString::fromLatin1(kDisplayName));
-  app.setApplicationVersion(QString::fromLatin1(kApplicationVersion));
-  app.setOrganizationName("Project-Ro-ASD");
-  app.setOrganizationDomain("github.com/Project-Ro-ASD");
-  // Links notifications and the Wayland window to the .desktop entry.
-  QGuiApplication::setDesktopFileName(
-      QStringLiteral("io.github.projectroasd.rocontrol"));
   app.setWindowIcon(QIcon::fromTheme(
       "ro-control", QIcon(":/qt/qml/rocontrol/assets/ro-control-logo.svg")));
 

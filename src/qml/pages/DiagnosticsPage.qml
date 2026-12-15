@@ -504,7 +504,8 @@ Item {
             title: qsTr("Save diagnostic report")
             fileMode: Dialogs.FileDialog.SaveFile
             defaultSuffix: format === "json" ? "json" : "md"
-            nameFilters: [format === "json" ? qsTr("JSON files (*.json)") : qsTr("Markdown files (*.md)")]
+            nameFilters: [qsTr("JSON files (*.json)"), qsTr("Markdown files (*.md)")]
+            selectedNameFilter.index: format === "json" ? 0 : 1
             onAccepted: report.status = page.diagnostics.saveReport(selectedFile, format)
                 ? qsTr("Report saved.") : qsTr("Could not save the report.")
         }

@@ -192,7 +192,7 @@ ColumnLayout {
                 Label {
                     required property real modelData
                     required property int index
-                    anchors.right: parent.right
+                    anchors.right: axis.right
                     y: 2 + (axis.height - 4) * index / 2 - height / 2
                     text: chart.axisLabel(modelData)
                     font.pixelSize: Math.round(chart.theme.metrics.caption * chart.uiScale)
