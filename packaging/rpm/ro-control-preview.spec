@@ -1,13 +1,15 @@
-%global upstream_version %{!?upstream_version:1.3.5}%{?upstream_version}
+%global upstream_version %{!?upstream_version:1.4.0}%{?upstream_version}
+%global upstream_suffix -rc.1
+%global package_release 0.1.rc1
 %global debug_package %{nil}
 
 Name:           ro-control-preview
 Version:        %{upstream_version}
-Release:        1%{?dist}
+Release:        %{package_release}%{?dist}
 Summary:        Read-only ro-Control inventory and telemetry preview
 License:        GPL-3.0-or-later
 URL:            https://github.com/Project-Ro-ASD/ro-Control
-Source0:        https://github.com/Project-Ro-ASD/ro-Control/archive/refs/tags/v%{version}.tar.gz#/%{name}-%{version}.tar.gz
+Source0:        https://github.com/Project-Ro-ASD/ro-Control/archive/refs/tags/v%{version}%{?upstream_suffix}.tar.gz#/%{name}-%{version}.tar.gz
 ExclusiveArch:  x86_64 aarch64
 
 BuildRequires:  cmake

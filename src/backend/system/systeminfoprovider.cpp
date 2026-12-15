@@ -66,7 +66,8 @@ auto timedInventoryQuery(const char *name, Operation operation) {
   QElapsedTimer timer;
   timer.start();
   auto result = operation();
-  qCDebug(inventoryTiming, "%s work-us=%lld", name, timer.nsecsElapsed() / 1000);
+  qCDebug(inventoryTiming, "%s work-us=%lld", name,
+          timer.nsecsElapsed() / 1000);
   return result;
 }
 
@@ -260,7 +261,8 @@ void SystemInfoProvider::initializeStaticInfo(bool includeGraphics) {
   if (m_staticHardwareLoaded)
     return;
 
-  m_hardware.osName = timedInventoryQuery("os", [this] { return detectOsName(); });
+  m_hardware.osName =
+      timedInventoryQuery("os", [this] { return detectOsName(); });
   m_hardware.desktopEnvironment = detectDesktopEnvironment();
   m_hardware.kernelVersion = detectKernelVersion();
   const auto platform = RoControl::HardwareProbe::queryPlatformInfo();
@@ -271,16 +273,16 @@ void SystemInfoProvider::initializeStaticInfo(bool includeGraphics) {
   m_hardware.virtualizationType = detectVirtualizationType();
   m_hardware.cpuModel =
       timedInventoryQuery("cpu", [this] { return detectCpuModel(); });
-  m_hardware.motherboardModel =
-      timedInventoryQuery("dmi-board", [this] { return detectMotherboardModel(); });
+  m_hardware.motherboardModel = timedInventoryQuery(
+      "dmi-board", [this] { return detectMotherboardModel(); });
   m_hardware.biosVersion =
       timedInventoryQuery("dmi-bios", [this] { return detectBiosVersion(); });
   m_hardware.deviceType =
       timedInventoryQuery("chassis", [this] { return detectDeviceType(); });
-  m_hardware.integratedGpuName =
-      timedInventoryQuery("pci-display", [this] { return detectIntegratedGpuName(); });
-  m_hardware.integratedGpuMemory =
-      timedInventoryQuery("drm-memory", [this] { return detectIntegratedGpuMemory(); });
+  m_hardware.integratedGpuName = timedInventoryQuery(
+      "pci-display", [this] { return detectIntegratedGpuName(); });
+  m_hardware.integratedGpuMemory = timedInventoryQuery(
+      "drm-memory", [this] { return detectIntegratedGpuMemory(); });
   if (includeGraphics) {
     collectGraphicsInfo();
     m_staticHardwareLoaded = true;
@@ -290,8 +292,8 @@ void SystemInfoProvider::initializeStaticInfo(bool includeGraphics) {
 void SystemInfoProvider::collectGraphicsInfo() {
   m_hardware.cudaVersion =
       timedInventoryQuery("cuda", [this] { return detectCudaVersion(); });
-  m_hardware.graphicsApiSummary =
-      timedInventoryQuery("graphics-api", [this] { return detectGraphicsApiSummary(); });
+  m_hardware.graphicsApiSummary = timedInventoryQuery(
+      "graphics-api", [this] { return detectGraphicsApiSummary(); });
 }
 
 void SystemInfoProvider::checkUpdates(bool refreshMetadata) {
@@ -375,7 +377,8 @@ void SystemInfoProvider::requestHardwareInfo(bool rescan) {
   const auto submitted = Clock::now();
   const auto elapsedUs = [](auto start) {
     return static_cast<long long>(
-        std::chrono::duration_cast<std::chrono::microseconds>(Clock::now() - start)
+        std::chrono::duration_cast<std::chrono::microseconds>(Clock::now() -
+                                                              start)
             .count());
   };
 
@@ -410,12 +413,14 @@ void SystemInfoProvider::requestHardwareInfo(bool rescan) {
                       auto result = completed[0].result();
                       const auto capabilities = completed[1].result();
                       result.cudaVersion = capabilities.cudaVersion;
-                      result.graphicsApiSummary = capabilities.graphicsApiSummary;
+                      result.graphicsApiSummary =
+                          capabilities.graphicsApiSummary;
                       return result;
                     });
   }
 
-  auto *watcher = new QFutureWatcher<std::pair<HardwareInfo, Clock::time_point>>(this);
+  auto *watcher =
+      new QFutureWatcher<std::pair<HardwareInfo, Clock::time_point>>(this);
   connect(watcher, &QFutureWatcherBase::finished, this,
           [this, watcher, rescan, revision, elapsedUs] {
             auto [hardware, completed] = watcher->result();

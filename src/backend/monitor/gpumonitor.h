@@ -17,10 +17,10 @@ class GpuMonitor : public QObject {
   Q_PROPERTY(QVariantList monitoringDevices READ monitoringDevices NOTIFY
                  metricsChanged)
   Q_PROPERTY(QVariantMap metrics READ metrics NOTIFY metricsChanged)
-  Q_PROPERTY(
-      QVariantMap hybridGraphics READ hybridGraphicsForView NOTIFY hardwareOverviewChanged)
-  Q_PROPERTY(QVariantMap hardwareCompatibility READ hardwareCompatibilityForView NOTIFY
+  Q_PROPERTY(QVariantMap hybridGraphics READ hybridGraphicsForView NOTIFY
                  hardwareOverviewChanged)
+  Q_PROPERTY(QVariantMap hardwareCompatibility READ hardwareCompatibilityForView
+                 NOTIFY hardwareOverviewChanged)
   Q_PROPERTY(bool monitoringActive READ monitoringActive WRITE
                  setMonitoringActive NOTIFY monitoringActiveChanged)
   Q_PROPERTY(QString monitoredGpuId READ monitoredGpuId WRITE setMonitoredGpuId

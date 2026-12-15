@@ -1,14 +1,18 @@
 cmake_minimum_required(VERSION 3.22)
 
 project(ro-control
-    VERSION 1.3.5
+    VERSION 1.4.0
     DESCRIPTION "Linux hardware monitor, cooling controller, and NVIDIA driver manager"
     HOMEPAGE_URL "https://github.com/Project-Ro-ASD/ro-Control"
     LANGUAGES CXX
 )
 
+set(RO_CONTROL_VERSION_SUFFIX "-rc.1")
+set(RO_CONTROL_VERSION "${PROJECT_VERSION}${RO_CONTROL_VERSION_SUFFIX}")
+set(CPACK_PACKAGE_VERSION "${RO_CONTROL_VERSION}")
+
 set(CPACK_PACKAGE_FILE_NAME
-    "${PROJECT_NAME}-${PROJECT_VERSION}-${CMAKE_SYSTEM_PROCESSOR}"
+    "${PROJECT_NAME}-${RO_CONTROL_VERSION}-${CMAKE_SYSTEM_PROCESSOR}"
 )
 
 set(RO_CONTROL_POLICY_ID "io.github.ProjectRoASD.rocontrol.manage-drivers")
@@ -403,7 +407,7 @@ target_include_directories(ro-control PRIVATE
 
 target_compile_definitions(ro-control PRIVATE
     RO_CONTROL_POLICY_ID="${RO_CONTROL_POLICY_ID}"
-    RO_CONTROL_APP_VERSION="${PROJECT_VERSION}"
+    RO_CONTROL_APP_VERSION="${RO_CONTROL_VERSION}"
 )
 
 configure_file(
@@ -558,7 +562,7 @@ endif()
 
 # ─── Summary ─────────────────────────────────────────────────────────────────
 message(STATUS "")
-message(STATUS "ro-control ${PROJECT_VERSION}")
+message(STATUS "ro-control ${RO_CONTROL_VERSION}")
 message(STATUS "  Build type : ${CMAKE_BUILD_TYPE}")
 message(STATUS "  C++ std    : C++${CMAKE_CXX_STANDARD}")
 message(STATUS "  CPU arch   : ${CMAKE_SYSTEM_PROCESSOR}")

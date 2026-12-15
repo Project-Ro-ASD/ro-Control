@@ -24,8 +24,10 @@ QVariantMap snapshot() {
     const auto device = drm.filePath(card + QStringLiteral("/device/"));
     graphics.append(QVariantMap{
         {"id", card},
-        {"vendor", QString::fromLatin1(read(device + QStringLiteral("vendor")))},
-        {"device", QString::fromLatin1(read(device + QStringLiteral("device")))}});
+        {"vendor",
+         QString::fromLatin1(read(device + QStringLiteral("vendor")))},
+        {"device",
+         QString::fromLatin1(read(device + QStringLiteral("device")))}});
   }
 
   QVariantMap memory;
@@ -59,10 +61,12 @@ int main(int argc, char *argv[]) {
     arguments.append(QString::fromLocal8Bit(argv[index]));
 
   QCommandLineParser parser;
-  parser.setApplicationDescription(QStringLiteral("ro-Control read-only preview"));
+  parser.setApplicationDescription(
+      QStringLiteral("ro-Control read-only preview"));
   const auto help = parser.addHelpOption();
-  const QCommandLineOption inventory(QStringLiteral("snapshot"),
-                                      QStringLiteral("Print read-only telemetry as JSON."));
+  const QCommandLineOption inventory(
+      QStringLiteral("snapshot"),
+      QStringLiteral("Print read-only telemetry as JSON."));
   parser.addOption(inventory);
 
   QTextStream error(stderr);
@@ -79,14 +83,16 @@ int main(int argc, char *argv[]) {
     return 0;
   }
   if (parser.isSet(inventory)) {
-    output << QJsonDocument::fromVariant(snapshot()).toJson(QJsonDocument::Compact)
-           << Qt::endl;
+    output
+        << QJsonDocument::fromVariant(snapshot()).toJson(QJsonDocument::Compact)
+        << Qt::endl;
     return output.status() == QTextStream::Ok ? 0 : 1;
   }
 
   QGuiApplication app(argc, argv);
   app.setApplicationName(QStringLiteral("ro-control-preview"));
-  app.setDesktopFileName(QStringLiteral("io.github.projectroasd.rocontrol.preview"));
+  app.setDesktopFileName(
+      QStringLiteral("io.github.projectroasd.rocontrol.preview"));
   QQuickStyle::setStyle(QStringLiteral("Basic"));
 
   QQmlApplicationEngine engine;

@@ -5,6 +5,70 @@ All notable changes to **ro-Control** will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [v1.4.0-rc.1] — Draft
+
+### Added
+
+- System Health diagnostics and exportable reports, richer Linux GPU and OEM
+  inventory, driver and firmware compatibility views, local AI runtime
+  assessment and application performance profiles.
+- A separately built read-only inventory and telemetry preview.
+
+### Changed
+
+- Organize the desktop around an adaptive sidebar and page-specific status.
+  Remove the global header.
+- Use the tray for navigation. Cooling and Power open their respective pages.
+  Tray activation and secondary GUI launches share the existing window path.
+
+### Improved
+
+- Reuse Control1 connection evidence in the native tray tooltip and update
+  localized tray labels when the application language changes.
+- Refresh static inventory independently from live telemetry and schedule
+  optional monitors by visible route and active view.
+
+### Fixed
+
+- Guard Control1 reads and signal handling across owner changes and correlate
+  GPU thermal samples with the selected GPU identity.
+- Improve driver transaction, unavailable service and pending report states.
+
+### Security
+
+- Preserve caller identity and delayed Polkit authorization for GPU selection.
+  Keep the preview isolated from the full service, helper, and D-Bus policy.
+- Remove direct fan and power mutations from the tray.
+
+### Performance
+
+- Gate optional sampling by active view, batch telemetry history and defer
+  background discovery during desktop startup.
+
+### UI/UX
+
+- Modernize diagnostic, thermal, power and monitoring pages with shared theme
+  tokens and translated states. Deliver thermal alerts through KNotification.
+
+### Packaging
+
+- Prepare RPM Version `1.4.0` with Release `0.1.rc1` plus Fedora's dist suffix.
+  RC tags can build internal artifacts. Publication and the Ro-Repo producer
+  bundle require stable release metadata.
+
+### Ecosystem Integration
+
+- Use the live Ro-Store Navigation1 package/search surface where compatible,
+  including repository hints and manual fallback. Maintain the Sentinel IPC 1.1
+  client contract and RO-Kernel / Ro-Repo evidence reporting.
+
+### Known Issues
+
+- Independent physical thermal safety acceptance is blocked. The historical
+  30-minute daemon timing run failed its 375 ms bound.
+- Live Ro-Store and Sentinel services, real OEM/GPU coverage, installed
+  production images and native desktop acceptance remain open.
+
 ## [v1.3.5] - 2026-10-21
 
 ### Fixed

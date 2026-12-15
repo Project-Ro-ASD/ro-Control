@@ -843,9 +843,11 @@ HybridGraphicsInfo analyzeHybridGraphics(const GpuMonitor *gpu) {
   return analyzeHybridGraphics(describeAllGpuProviders(gpu));
 }
 
-static HardwareCompatibilityReport evaluateHardwareCompatibility(
-    const QList<ProviderDescriptor> &gpus, const HybridGraphicsInfo &hybrid,
-    bool cpuUnavailable, const FanController *fan, const PowerController *power) {
+static HardwareCompatibilityReport
+evaluateHardwareCompatibility(const QList<ProviderDescriptor> &gpus,
+                              const HybridGraphicsInfo &hybrid,
+                              bool cpuUnavailable, const FanController *fan,
+                              const PowerController *power) {
   HardwareCompatibilityReport report;
   const auto platform = HardwareProbe::queryPlatformInfo();
   const auto kernelProbe = HardwareProbe::queryKernelCompatibilityProbe();
@@ -1699,11 +1701,13 @@ static HardwareCompatibilityReport evaluateHardwareCompatibility(
   return report;
 }
 
-HardwareCompatibilityReport evaluateHardwareCompatibility(
-    const GpuMonitor *gpu, const CpuMonitor *cpu, const FanController *fan,
-    const PowerController *power) {
+HardwareCompatibilityReport
+evaluateHardwareCompatibility(const GpuMonitor *gpu, const CpuMonitor *cpu,
+                              const FanController *fan,
+                              const PowerController *power) {
   const auto providers = describeAllGpuProviders(gpu);
-  return evaluateHardwareCompatibility(providers, analyzeHybridGraphics(providers),
+  return evaluateHardwareCompatibility(providers,
+                                       analyzeHybridGraphics(providers),
                                        cpu && !cpu->available(), fan, power);
 }
 
@@ -1712,8 +1716,9 @@ QVariantMap collectHardwareOverview(QList<ProviderDescriptor> observed) {
   const auto hybrid = analyzeHybridGraphics(providers);
   const auto compatibility =
       evaluateHardwareCompatibility(providers, hybrid, false, nullptr, nullptr);
-  return {{QStringLiteral("hybrid"), hybrid.toJson().toVariantMap()},
-          {QStringLiteral("compatibility"), compatibility.toJson().toVariantMap()}};
+  return {
+      {QStringLiteral("hybrid"), hybrid.toJson().toVariantMap()},
+      {QStringLiteral("compatibility"), compatibility.toJson().toVariantMap()}};
 }
 
 ProviderDescriptor describeCpuProvider(const CpuMonitor *cpu) {

@@ -180,7 +180,7 @@ qt_add_executable(test_metadata
 
 target_compile_definitions(test_metadata PRIVATE
     "RO_CONTROL_SOURCE_DIR=\"${CMAKE_SOURCE_DIR}\""
-    "RO_CONTROL_PROJECT_VERSION=\"${PROJECT_VERSION}\""
+    "RO_CONTROL_PROJECT_VERSION=\"${RO_CONTROL_VERSION}\""
 )
 
 target_link_libraries(test_metadata PRIVATE

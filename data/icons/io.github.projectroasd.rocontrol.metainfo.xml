@@ -46,6 +46,9 @@
 	</categories>
 
 	<releases>
+		<release version="1.4.0-rc.1" type="development" date="2026-12-15">
+			<description><p>Release candidate with native tray navigation and desktop integration refinements.</p></description>
+		</release>
 		<release version="1.3.5" type="stable" date="2026-10-21">
 			<description>
 				<p>Fixes a startup crash when following the system language and adds localized startup regression tests.</p>

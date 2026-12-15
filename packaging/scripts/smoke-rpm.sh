@@ -9,7 +9,7 @@ mapfile -t packages < <(find release-rpms -maxdepth 1 -name "*.${RPM_ARCH}.rpm" 
 [[ "${#packages[@]}" == 1 ]]
 package="${packages[0]}"
 [[ "$(rpm -qp --qf '%{NVRA}.rpm' "${package}")" == "$(basename "${package}")" ]]
-[[ "$(rpm -qp --qf '%{RELEASE}' "${package}")" == "1.fc${FEDORA_RELEASE}" ]]
+[[ "$(rpm -qp --qf '%{RELEASE}' "${package}")" == "${RPM_RELEASE:-1}.fc${FEDORA_RELEASE}" ]]
 rpm -qpR "${package}" | tee /tmp/ro-control.requires
 if grep -q PRIVATE_API /tmp/ro-control.requires; then
   echo 'Forbidden Qt private ABI dependency' >&2
@@ -27,7 +27,7 @@ ldd -r /usr/bin/ro-control | tee /tmp/ro-control.ldd
 if grep -E 'not found|undefined symbol' /tmp/ro-control.ldd; then exit 1; fi
 ro-control --help | tee /tmp/ro-control.help
 ro-control --version | tee /tmp/ro-control.version
-grep -F "${VERSION}" /tmp/ro-control.version
+grep -F "${VERSION}${VERSION_SUFFIX:-}" /tmp/ro-control.version
 # Exercise replacement without removing dependencies or masking conflicts.
 dnf -y reinstall "${package}"
 rpm -V ro-control
@@ -36,7 +36,7 @@ if [[ "${FEDORA_RELEASE}" == 45 ]]; then
   # Verify that a Fedora 44 installation can be replaced by the Fedora 45 build.
   mapfile -t baselines < <(find upgrade-rpms -maxdepth 1 -type f -name "*.${RPM_ARCH}.rpm")
   [[ "${#baselines[@]}" == 1 ]]
-  [[ "$(rpm -qp --qf '%{VERSION}-%{RELEASE}' "${baselines[0]}")" == "${VERSION}-1.fc44" ]]
+  [[ "$(rpm -qp --qf '%{VERSION}-%{RELEASE}' "${baselines[0]}")" == "${VERSION}-${RPM_RELEASE:-1}.fc44" ]]
   dnf -y --setopt=install_weak_deps=False install "${baselines[0]}"
 else
   # Read the unchanged legacy release only; never modify it.
@@ -47,7 +47,7 @@ else
   dnf -y --setopt=install_weak_deps=False install /tmp/ro-control-baseline.rpm
 fi
 dnf -y --setopt=install_weak_deps=False upgrade "${package}"
-[[ "$(rpm -q --qf '%{VERSION}-%{RELEASE}' ro-control)" == "${VERSION}-1.fc${FEDORA_RELEASE}" ]]
+[[ "$(rpm -q --qf '%{VERSION}-%{RELEASE}' ro-control)" == "${VERSION}-${RPM_RELEASE:-1}.fc${FEDORA_RELEASE}" ]]
 rpm -V ro-control
 ro-control --help >/dev/null
 # Add test tools only after clean dependency and upgrade tests have passed.

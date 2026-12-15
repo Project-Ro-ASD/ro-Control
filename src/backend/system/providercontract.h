@@ -6,8 +6,8 @@
 #include <QList>
 #include <QString>
 #include <QStringList>
-#include <QtGlobal>
 #include <QVariantMap>
+#include <QtGlobal>
 
 #include "hardwareprobe.h"
 #include "monitor/telemetrycontract.h"

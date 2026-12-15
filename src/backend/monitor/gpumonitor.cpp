@@ -10,16 +10,16 @@
 #include <cmath>
 #include <limits>
 
-#include <QScopeGuard>
-#include <QTextStream>
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
 #include <QFutureWatcher>
 #include <QRegularExpression>
 #include <QSaveFile>
+#include <QScopeGuard>
 #include <QSet>
 #include <QSettings>
+#include <QTextStream>
 #include <QThreadPool>
 #include <QtConcurrent>
 #include <algorithm>
@@ -1242,15 +1242,16 @@ void GpuMonitor::writeSamplingReceipt(QTextStream &out) const {
       << " overflow=" << m_receiptOverflow
       << " finalGeneration=" << m_samplingGeneration << '\n';
   out << "generation,submittedMs,workerStartedMs,capturedMs,deliveryMs,"
-         "publishedMs,thermalHandledMs,timerDelayMs,queryMs,deferredTicks,discardedSamples,valid,stale\n";
+         "publishedMs,thermalHandledMs,timerDelayMs,queryMs,deferredTicks,"
+         "discardedSamples,valid,stale\n";
   for (const auto &record : m_samplingReceipt) {
     out << record.generation << ',' << record.submittedMs << ','
         << record.workerStartedMs << ',' << record.capturedMs << ','
         << record.deliveryMs << ',' << record.publishedMs << ','
-        << record.thermalHandledMs << ',' << record.timerDelayMs << ',' << record.queryMs << ','
-        << record.deferredTicks << ',' << record.discardedSamples << ','
-        << static_cast<int>(record.valid) << ',' << static_cast<int>(record.stale)
-        << '\n';
+        << record.thermalHandledMs << ',' << record.timerDelayMs << ','
+        << record.queryMs << ',' << record.deferredTicks << ','
+        << record.discardedSamples << ',' << static_cast<int>(record.valid)
+        << ',' << static_cast<int>(record.stale) << '\n';
   }
   out << "thermal-receipt end" << Qt::endl;
 }
@@ -1359,8 +1360,8 @@ void GpuMonitor::publishSample(const Sample &sample, qint64 submittedMs) {
     m_samplingReceipt.append(
         {m_samplingGeneration, submittedMs, sample.workerStartedMonotonicMs,
          sample.capturedMonotonicMs, deliveryMs, monotonicNowMs(),
-         m_thermalHandledMs, m_eventLoopDelayMs, sample.queryDurationMs, m_deferredTicks,
-         m_discardedSamples, valid, stale});
+         m_thermalHandledMs, m_eventLoopDelayMs, sample.queryDurationMs,
+         m_deferredTicks, m_discardedSamples, valid, stale});
   });
   m_queryDurationMs = sample.queryDurationMs;
   m_samplingCapturedAt = sample.capturedAt;
@@ -1764,19 +1765,23 @@ QVariantMap GpuMonitor::hardwareOverviewForView() {
   const bool sameInventory = m_overviewDevices == m_monitoringDevices &&
                              m_overviewDriverGeneration == driverGeneration &&
                              m_overviewHardwareGeneration == hardwareGeneration;
-  if (!m_overviewPending && (!sameInventory || m_overviewDeadline.hasExpired())) {
+  if (!m_overviewPending &&
+      (!sameInventory || m_overviewDeadline.hasExpired())) {
     m_overviewPending = true;
     const auto revision = m_overviewRevision;
     const auto devices = m_monitoringDevices;
     auto *watcher = new QFutureWatcher<QVariantMap>(this);
     connect(watcher, &QFutureWatcherBase::finished, this,
-            [this, watcher, revision, devices, driverGeneration, hardwareGeneration] {
+            [this, watcher, revision, devices, driverGeneration,
+             hardwareGeneration] {
               auto result = watcher->result();
               watcher->deleteLater();
               m_overviewPending = false;
-              if (revision == m_overviewRevision && devices == m_monitoringDevices &&
+              if (revision == m_overviewRevision &&
+                  devices == m_monitoringDevices &&
                   driverGeneration == HardwareProbe::driverCacheGeneration() &&
-                  hardwareGeneration == HardwareProbe::hardwareCacheGeneration()) {
+                  hardwareGeneration ==
+                      HardwareProbe::hardwareCacheGeneration()) {
                 m_hardwareOverview = std::move(result);
                 m_overviewDevices = devices;
                 m_overviewDriverGeneration = driverGeneration;
@@ -1785,8 +1790,9 @@ QVariantMap GpuMonitor::hardwareOverviewForView() {
               }
               emit hardwareOverviewChanged();
             });
-    watcher->setFuture(QtConcurrent::run(&ProviderRegistry::collectHardwareOverview,
-                                         ProviderRegistry::captureGpuProviders(this)));
+    watcher->setFuture(
+        QtConcurrent::run(&ProviderRegistry::collectHardwareOverview,
+                          ProviderRegistry::captureGpuProviders(this)));
   }
   return sameInventory ? m_hardwareOverview : QVariantMap{};
 }
@@ -1796,7 +1802,9 @@ QVariantMap GpuMonitor::hybridGraphicsForView() {
 }
 
 QVariantMap GpuMonitor::hardwareCompatibilityForView() {
-  return hardwareOverviewForView().value(QStringLiteral("compatibility")).toMap();
+  return hardwareOverviewForView()
+      .value(QStringLiteral("compatibility"))
+      .toMap();
 }
 
 void GpuMonitor::setMonitoringActive(bool active) {
