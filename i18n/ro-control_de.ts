@@ -2775,6 +2775,10 @@ Akmod-Module von Drittanbietern erfordern eine MOK-Signierung.</translation>
         <source>%1°C (threshold: %2°C)</source>
         <translation>%1 °C (Grenzwert: %2 °C)</translation>
     </message>
+    <message>
+        <source>Open</source>
+        <translation>Öffnen</translation>
+    </message>
 </context>
 <context>
     <name>MonitorPage</name>

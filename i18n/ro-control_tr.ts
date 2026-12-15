@@ -2775,6 +2775,10 @@ Third-party akmod modules require MOK signing.</source>
         <source>%1°C (threshold: %2°C)</source>
         <translation>%1 °C (eşik: %2 °C)</translation>
     </message>
+    <message>
+        <source>Open</source>
+        <translation>Aç</translation>
+    </message>
 </context>
 <context>
     <name>MonitorPage</name>

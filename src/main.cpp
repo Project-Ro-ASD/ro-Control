@@ -2,6 +2,7 @@
 #include <QApplication>
 #include <QCoreApplication>
 #include <QDir>
+#include <QEvent>
 #include <QEventLoop>
 #include <QFutureWatcher>
 #include <QIcon>
@@ -107,6 +108,26 @@ void configureGuiGraphicsEnvironment() {
   }
 #endif
 }
+
+class WindowCloseQuitFilter final : public QObject {
+public:
+  explicit WindowCloseQuitFilter(QWindow *window)
+      : QObject(window), m_window(window) {}
+
+protected:
+  bool eventFilter(QObject *watched, QEvent *event) override {
+    if (watched == m_window && event->type() == QEvent::Close) {
+      QTimer::singleShot(0, m_window, [window = m_window] {
+        if (!window->isVisible())
+          QCoreApplication::quit();
+      });
+    }
+    return QObject::eventFilter(watched, event);
+  }
+
+private:
+  QWindow *m_window = nullptr;
+};
 
 } // namespace
 
@@ -688,7 +709,7 @@ int main(int argc, char *argv[]) {
     });
     return action;
   };
-  auto *healthAction = addRoute(QStringLiteral("utilities-system-monitor"),
+  auto *healthAction = addRoute(QStringLiteral("speedometer-symbolic"),
                                 QStringLiteral("diagnostics"));
   auto *monitorAction =
       addRoute(QStringLiteral("view-process-all"), QStringLiteral("monitor"));
@@ -737,8 +758,8 @@ int main(int argc, char *argv[]) {
   QObject::connect(&languageManager, &LanguageManager::currentLanguageChanged,
                    &trayMenu, retranslateTray);
   QObject::connect(&controlClient,
-                   &RoControl::ControlClient::serviceAvailableChanged,
-                   &trayIcon, updateTrayTooltip);
+                   &RoControl::ControlClient::connectionStateChanged, &trayIcon,
+                   updateTrayTooltip);
   retranslateTray();
   trayIcon.setContextMenu(&trayMenu);
 
@@ -845,12 +866,7 @@ int main(int argc, char *argv[]) {
   if (!rootObjects.isEmpty()) {
     if (auto *window = qobject_cast<QQuickWindow *>(rootObjects.first())) {
       guiInstance.setWindow(window);
-      QObject::connect(window, &QQuickWindow::closing, &app, [window] {
-        QTimer::singleShot(0, window, [window] {
-          if (!window->isVisible())
-            QCoreApplication::quit();
-        });
-      });
+      window->installEventFilter(new WindowCloseQuitFilter(window));
       QObject::connect(
           window, &QQuickWindow::frameSwapped, &app,
           [&startDeferredBackgroundDiscovery]() {
