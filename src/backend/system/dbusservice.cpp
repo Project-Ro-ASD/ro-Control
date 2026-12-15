@@ -400,6 +400,8 @@ RoControlDBusAdaptor::RoControlDBusAdaptor(
               }
               emit ThermalAlert(title, temp, threshold);
               if (m_service && m_service->control1Adaptor()) {
+                emit m_service->control1Adaptor()->ThermalAlertDetailed(
+                    title, temp, threshold, severity);
                 emit m_service->control1Adaptor()->ThermalAlert(title, temp,
                                                                 threshold);
               }
@@ -695,6 +697,7 @@ RoControlDBusService::RoControlDBusService(
         m_guard->updateGpuTemperature(valid ? sample.temperatureC : 0,
                                       sample.deadline);
       }
+      m_gpu->recordThermalHandling();
     };
     connect(m_gpu, &GpuMonitor::thermalSampleChanged, this, updateThermalState);
     updateThermalState();

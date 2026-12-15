@@ -1,7 +1,8 @@
-#include <QActionGroup>
+#include <QAction>
 #include <QApplication>
 #include <QCoreApplication>
 #include <QDir>
+#include <QEvent>
 #include <QEventLoop>
 #include <QFutureWatcher>
 #include <QIcon>
@@ -50,6 +51,7 @@
 #include "backend/nvidia/installer.h"
 #include "backend/nvidia/updater.h"
 #include "backend/oem/oemcenter.h"
+#include "backend/power/applicationprofilemanager.h"
 #include "backend/power/powercontroller.h"
 #include "backend/services/servicemanager.h"
 #include "backend/system/controlclient.h"
@@ -57,6 +59,7 @@
 #include "backend/system/dbusservice.h"
 #include "backend/system/diagnosticscenter.h"
 #include "backend/system/dnfmanager.h"
+#include "backend/system/gamemodestatus.h"
 #include "backend/system/guiinstance.h"
 #include "backend/system/healthguard.h"
 #include "backend/system/languagemanager.h"
@@ -105,6 +108,26 @@ void configureGuiGraphicsEnvironment() {
   }
 #endif
 }
+
+class WindowCloseQuitFilter final : public QObject {
+public:
+  explicit WindowCloseQuitFilter(QWindow *window)
+      : QObject(window), m_window(window) {}
+
+protected:
+  bool eventFilter(QObject *watched, QEvent *event) override {
+    if (watched == m_window && event->type() == QEvent::Close) {
+      QTimer::singleShot(0, m_window, [window = m_window] {
+        if (!window->isVisible())
+          QCoreApplication::quit();
+      });
+    }
+    return QObject::eventFilter(watched, event);
+  }
+
+private:
+  QWindow *m_window = nullptr;
+};
 
 } // namespace
 
@@ -184,7 +207,9 @@ int main(int argc, char *argv[]) {
     }
 
     CpuMonitor cpuMonitor;
-    GpuMonitor gpuMonitor;
+    const bool captureSamplingReceipt =
+        qEnvironmentVariableIntValue("RO_CONTROL_TEST_THERMAL_RECEIPT") == 1;
+    GpuMonitor gpuMonitor(nullptr, true, captureSamplingReceipt);
     gpuMonitor.setUpdateInterval(250);
     RamMonitor ramMonitor;
     DiskMonitor diskMonitor;
@@ -227,7 +252,9 @@ int main(int argc, char *argv[]) {
     out << "ro-Control daemon active. D-Bus service: "
         << dbusService.serviceName() << " (Control1 + legacy compatibility)"
         << Qt::endl;
-    return daemonApp.exec();
+    const auto exitCode = daemonApp.exec();
+    gpuMonitor.writeSamplingReceipt(out);
+    return exitCode;
   }
 
   if (command.action == RoControlCli::CommandAction::RunSessionBridge) {
@@ -310,12 +337,10 @@ int main(int argc, char *argv[]) {
   RoControl::DriverCenter driverCenter;
   driverCenter.attachNvidiaBackends(&detector, &installer, &updater);
   RoControl::OemCenter oemCenter;
-  oemCenter.refreshAsync(false);
   RoControl::EcosystemCenter ecosystemCenter;
   ecosystemCenter.attachCenters(&driverCenter, &oemCenter);
-  ecosystemCenter.refreshAsync(false);
   RoControl::AiRuntimeCenter aiRuntimeCenter;
-  CpuMonitor cpuMonitor;
+  CpuMonitor cpuMonitor(nullptr, true);
   GpuMonitor gpuMonitor(nullptr, false);
   RamMonitor ramMonitor;
   ProcessMonitor processMonitor(nullptr, false);
@@ -325,12 +350,15 @@ int main(int argc, char *argv[]) {
   RoControl::ServiceManager serviceManager;
   RoControl::LogManager logManager;
   processMonitor.attachSystemdProvider(serviceManager.provider());
-  RoControl::ControlClient controlClient(&app);
-  controlClient.probeConnection();
+  RoControl::ControlClient controlClient(
+      &app, false, false, RoControl::ControlClient::ConnectionMode::Managed);
   FanController fanController(nullptr, &controlClient);
   PowerController powerController(nullptr, &controlClient);
   HealthGuard healthGuard;
-  SystemInfoProvider systemInfo;
+  SystemInfoProvider systemInfo(nullptr, true);
+  RoControl::GameModeStatus gameModeStatus;
+  RoControl::GameModeStatus processGameModeStatus;
+  RoControl::ApplicationProfileManager appProfileManager;
 
   QObject::connect(
       &gpuMonitor, &GpuMonitor::thermalSampleChanged, &healthGuard, [&]() {
@@ -406,11 +434,54 @@ int main(int argc, char *argv[]) {
   QObject::connect(&deviceManagement, &DeviceManagement::powerChanged,
                    &diagnostics,
                    [&] { diagnostics.powerProfile(deviceManagement.power()); });
+  const auto updatePerformanceDiagnostics = [&] {
+    diagnostics.performanceManagement(appProfileManager.diagnosticSnapshot(),
+                                      gameModeStatus.state());
+  };
+  QObject::connect(&appProfileManager,
+                   &RoControl::ApplicationProfileManager::diagnosticsUpdated,
+                   &diagnostics, updatePerformanceDiagnostics);
+  QObject::connect(&gameModeStatus, &RoControl::GameModeStatus::stateChanged,
+                   &diagnostics, updatePerformanceDiagnostics);
+  const auto syncThermalSafetyToProfiles = [&] {
+    const auto gpuSample = gpuMonitor.thermalSample();
+    const bool gpuCritical =
+        gpuSample.isValid() &&
+        gpuSample.temperatureC >= healthGuard.gpuCriticalThresholdC();
+    const bool cpuCritical =
+        cpuMonitor.temperatureC() > 0 &&
+        cpuMonitor.temperatureC() >= healthGuard.cpuCriticalThresholdC();
+    appProfileManager.setThermalSafetyActive(
+        fanController.safetyOverrideActive() || gpuCritical || cpuCritical);
+  };
+  QObject::connect(&fanController, &FanController::safetyOverrideActiveChanged,
+                   &appProfileManager, syncThermalSafetyToProfiles);
+  QObject::connect(&gpuMonitor, &GpuMonitor::thermalSampleChanged,
+                   &appProfileManager, syncThermalSafetyToProfiles);
+  QObject::connect(&cpuMonitor, &CpuMonitor::temperatureCChanged,
+                   &appProfileManager, syncThermalSafetyToProfiles);
+  QObject::connect(&healthGuard, &HealthGuard::thresholdsChanged,
+                   &appProfileManager, syncThermalSafetyToProfiles);
+  QObject::connect(
+      &systemInfo, &SystemInfoProvider::infoChanged, &appProfileManager,
+      [&] { appProfileManager.setOnBattery(systemInfo.onBattery()); });
+  appProfileManager.setOnBattery(systemInfo.onBattery());
+  QObject::connect(&processMonitor, &ProcessMonitor::processesChanged,
+                   &appProfileManager, [&] {
+                     if (processMonitor.scanCompleted())
+                       appProfileManager.updateProcessInventory(
+                           processMonitor.allProcesses());
+                   });
   QObject::connect(&deviceManagement, &DeviceManagement::storageChanged,
                    &diagnostics,
                    [&] { diagnostics.smart(deviceManagement.storage()); });
 
-  diagnostics.platform(systemInfo.executionEnvironment());
+  const auto updatePlatformDiagnostics = [&] {
+    diagnostics.platform(systemInfo.executionEnvironment());
+  };
+  QObject::connect(&systemInfo, &SystemInfoProvider::infoChanged, &diagnostics,
+                   updatePlatformDiagnostics);
+  updatePlatformDiagnostics();
   QObject::connect(&serviceManager,
                    &RoControl::ServiceManager::diagnosticSnapshot, &diagnostics,
                    &RoControl::DiagnosticsCenter::services);
@@ -553,18 +624,26 @@ int main(int argc, char *argv[]) {
                            &RoControl::JournalProvider::kernelHealthSummary));
                    });
 
-  auto *detectionWatcher = new QFutureWatcher<NvidiaDetector::GpuInfo>(&app);
-  detectionWatcher->setFuture(QtConcurrent::run([] {
-    NvidiaDetector startupDetector;
-    return startupDetector.detect();
-  }));
-  QObject::connect(
-      detectionWatcher, &QFutureWatcher<NvidiaDetector::GpuInfo>::finished,
-      detectionWatcher, [&detector, &driverCenter, detectionWatcher]() {
-        detector.setDetectionResult(detectionWatcher->result());
-        driverCenter.refreshInventory(false);
-        detectionWatcher->deleteLater();
-      });
+  bool deferredDiscoveryStarted = false;
+  const auto startDeferredBackgroundDiscovery = [&]() {
+    if (deferredDiscoveryStarted)
+      return;
+    deferredDiscoveryStarted = true;
+    oemCenter.refreshAsync(false);
+    ecosystemCenter.refreshAsync(false);
+    auto *detectionWatcher = new QFutureWatcher<NvidiaDetector::GpuInfo>(&app);
+    QObject::connect(
+        detectionWatcher, &QFutureWatcher<NvidiaDetector::GpuInfo>::finished,
+        detectionWatcher, [&detector, &driverCenter, detectionWatcher]() {
+          detector.setDetectionResult(detectionWatcher->result());
+          driverCenter.refreshInventory(false);
+          detectionWatcher->deleteLater();
+        });
+    detectionWatcher->setFuture(QtConcurrent::run([] {
+      NvidiaDetector startupDetector;
+      return startupDetector.detect();
+    }));
+  };
 
   UiPreferencesManager uiPreferencesManager;
   QQmlApplicationEngine engine;
@@ -604,147 +683,91 @@ int main(int argc, char *argv[]) {
                          uiPreferencesManager.processRefreshInterval());
                    });
 
-  // System Tray Setup
+  QMenu trayMenu;
   QSystemTrayIcon trayIcon(
-      QIcon::fromTheme(QStringLiteral("ro-control"),
-                       QIcon(QStringLiteral(
-                           ":/qt/qml/rocontrol/assets/ro-control-logo.svg"))),
+      QIcon::fromTheme(
+          QStringLiteral("ro-control-symbolic"),
+          QIcon::fromTheme(
+              QStringLiteral("ro-control"),
+              QIcon(QStringLiteral(
+                  ":/qt/qml/rocontrol/assets/ro-control-logo.svg")))),
       &app);
 
-  auto updateTrayTooltip = [&]() {
-    const QString tooltip =
-        QStringLiteral("ro-Control\nGPU: %1°C | Fan: %2 RPM\nPower: %3 W")
-            .arg(gpuMonitor.temperatureC())
-            .arg(fanController.currentRpm())
-            .arg(gpuMonitor.powerDrawW(), 0, 'f', 1);
-    trayIcon.setToolTip(tooltip);
-  };
-
-  QObject::connect(&gpuMonitor, &GpuMonitor::temperatureCChanged, &trayIcon,
-                   updateTrayTooltip);
-  QObject::connect(&fanController, &FanController::currentRpmChanged, &trayIcon,
-                   updateTrayTooltip);
-
-  QMenu trayMenu;
-  auto *restoreAction = trayMenu.addAction(
-      QCoreApplication::translate("Main", "Open ro-Control"));
+  auto *openAction = trayMenu.addAction(
+      QIcon::fromTheme(QStringLiteral("window-restore")), QString());
+  QObject::connect(openAction, &QAction::triggered, &guiInstance,
+                   &GuiInstance::activateWindow);
   trayMenu.addSeparator();
 
-  auto *fanMenu =
-      trayMenu.addMenu(QCoreApplication::translate("Main", "Fan Profile"));
-  auto *autoFanAction =
-      fanMenu->addAction(QCoreApplication::translate("Main", "Auto"));
-  auto *silentFanAction =
-      fanMenu->addAction(QCoreApplication::translate("Main", "Silent"));
-  auto *balancedFanAction =
-      fanMenu->addAction(QCoreApplication::translate("Main", "Balanced"));
-  auto *perfFanAction =
-      fanMenu->addAction(QCoreApplication::translate("Main", "Performance"));
-  auto *fanActionGroup = new QActionGroup(&trayMenu);
-  fanActionGroup->setExclusive(true);
-  for (QAction *action :
-       {autoFanAction, silentFanAction, balancedFanAction, perfFanAction}) {
-    action->setCheckable(true);
-    fanActionGroup->addAction(action);
-  }
-
-  QObject::connect(autoFanAction, &QAction::triggered, &fanController,
-                   [&]() { fanController.setFanMode(QStringLiteral("auto")); });
-  QObject::connect(silentFanAction, &QAction::triggered, &fanController, [&]() {
-    fanController.setFanMode(QStringLiteral("silent"));
-  });
-  QObject::connect(
-      balancedFanAction, &QAction::triggered, &fanController,
-      [&]() { fanController.setFanMode(QStringLiteral("balanced")); });
-  QObject::connect(perfFanAction, &QAction::triggered, &fanController, [&]() {
-    fanController.setFanMode(QStringLiteral("performance"));
-  });
-
-  auto *powerMenu =
-      trayMenu.addMenu(QCoreApplication::translate("Main", "Power Preset"));
-  auto *ecoPowerAction =
-      powerMenu->addAction(QCoreApplication::translate("Main", "Eco"));
-  auto *balancedPowerAction =
-      powerMenu->addAction(QCoreApplication::translate("Main", "Balanced"));
-  auto *perfPowerAction =
-      powerMenu->addAction(QCoreApplication::translate("Main", "Performance"));
-  auto *powerActionGroup = new QActionGroup(&trayMenu);
-  powerActionGroup->setExclusive(true);
-  for (QAction *action :
-       {ecoPowerAction, balancedPowerAction, perfPowerAction}) {
-    action->setCheckable(true);
-    powerActionGroup->addAction(action);
-  }
-
-  QObject::connect(
-      ecoPowerAction, &QAction::triggered, &powerController,
-      [&]() { powerController.applyPowerPreset(QStringLiteral("eco")); });
-  QObject::connect(
-      balancedPowerAction, &QAction::triggered, &powerController,
-      [&]() { powerController.applyPowerPreset(QStringLiteral("balanced")); });
-  QObject::connect(
-      perfPowerAction, &QAction::triggered, &powerController, [&]() {
-        powerController.applyPowerPreset(QStringLiteral("performance"));
-      });
-
-  auto syncTrayProfiles = [&]() {
-    const QString fanMode = fanController.fanMode();
-    autoFanAction->setChecked(fanMode == QStringLiteral("auto"));
-    silentFanAction->setChecked(fanMode == QStringLiteral("silent"));
-    balancedFanAction->setChecked(fanMode == QStringLiteral("balanced"));
-    perfFanAction->setChecked(fanMode == QStringLiteral("performance"));
-
-    const QString powerPreset = powerController.activePreset();
-    const auto selectable = powerController.selectableSystemPresets();
-    ecoPowerAction->setEnabled(selectable.contains(QStringLiteral("eco")));
-    balancedPowerAction->setEnabled(
-        selectable.contains(QStringLiteral("balanced")));
-    perfPowerAction->setEnabled(
-        selectable.contains(QStringLiteral("performance")));
-    ecoPowerAction->setChecked(powerPreset == QStringLiteral("eco"));
-    balancedPowerAction->setChecked(powerPreset == QStringLiteral("balanced"));
-    perfPowerAction->setChecked(powerPreset == QStringLiteral("performance"));
-    fanMenu->setTitle(QCoreApplication::translate("Main", "Fan Profile: %1")
-                          .arg(fanMode.toUpper()));
-    powerMenu->setTitle(QCoreApplication::translate("Main", "Power Preset: %1")
-                            .arg(powerPreset.toUpper()));
+  const auto addRoute = [&](const QString &icon, const QString &page) {
+    auto *action = trayMenu.addAction(QIcon::fromTheme(icon), QString());
+    QObject::connect(action, &QAction::triggered, &engine, [&, page] {
+      const auto roots = engine.rootObjects();
+      if (!roots.isEmpty())
+        roots.constFirst()->setProperty("requestedPageId", page);
+      guiInstance.activateWindow();
+    });
+    return action;
   };
-  QObject::connect(&fanController, &FanController::fanModeChanged, &trayMenu,
-                   syncTrayProfiles);
-  QObject::connect(&powerController, &PowerController::activePresetChanged,
-                   &trayMenu, syncTrayProfiles);
-  QObject::connect(&powerController,
-                   &PowerController::selectableSystemPresetsChanged, &trayMenu,
-                   syncTrayProfiles);
-  syncTrayProfiles();
-
+  auto *healthAction = addRoute(QStringLiteral("speedometer-symbolic"),
+                                QStringLiteral("diagnostics"));
+  auto *monitorAction =
+      addRoute(QStringLiteral("view-process-all"), QStringLiteral("monitor"));
+  auto *telemetryAction = addRoute(QStringLiteral("office-chart-line"),
+                                   QStringLiteral("telemetry"));
+  auto *coolingAction = addRoute(QStringLiteral("weather-clear-wind-symbolic"),
+                                 QStringLiteral("cooling"));
+  auto *powerAction =
+      addRoute(QStringLiteral("system-shutdown"), QStringLiteral("power"));
   trayMenu.addSeparator();
-  auto *quitAction =
-      trayMenu.addAction(QCoreApplication::translate("Main", "Quit"));
+  auto *settingsAction =
+      addRoute(QStringLiteral("configure"), QStringLiteral("settings"));
+  auto *quitAction = trayMenu.addAction(
+      QIcon::fromTheme(QStringLiteral("application-exit")), QString());
   QObject::connect(quitAction, &QAction::triggered, &app, &QApplication::quit);
 
+  const auto updateTrayTooltip = [&] {
+    const auto state = controlClient.connectionState();
+    QString status;
+    if (state == QStringLiteral("connected"))
+      status = QCoreApplication::translate("Main", "Control1 connected");
+    else if (state == QStringLiteral("disconnected"))
+      status = QCoreApplication::translate("Main", "Control1 connection lost");
+    else if (state == QStringLiteral("reconnecting"))
+      status = QCoreApplication::translate("Main", "Reconnecting to Control1");
+    else if (state == QStringLiteral("connecting") ||
+             state == QStringLiteral("unknown"))
+      status = QCoreApplication::translate("Main", "Control1 status unknown");
+    else
+      status = QCoreApplication::translate("Main", "Control1 unavailable");
+    trayIcon.setToolTip(QStringLiteral("ro-Control\n") + status);
+  };
+  const auto retranslateTray = [&] {
+    openAction->setText(QCoreApplication::translate("Main", "Open ro-Control"));
+    healthAction->setText(QCoreApplication::translate("Main", "System Health"));
+    monitorAction->setText(
+        QCoreApplication::translate("Main", "System Monitor"));
+    telemetryAction->setText(
+        QCoreApplication::translate("Main", "Live Telemetry"));
+    coolingAction->setText(QCoreApplication::translate("Main", "Cooling"));
+    powerAction->setText(QCoreApplication::translate("Main", "Power"));
+    settingsAction->setText(QCoreApplication::translate("Main", "Settings"));
+    quitAction->setText(QCoreApplication::translate("Main", "Quit"));
+    updateTrayTooltip();
+  };
+  QObject::connect(&languageManager, &LanguageManager::currentLanguageChanged,
+                   &trayMenu, retranslateTray);
+  QObject::connect(&controlClient,
+                   &RoControl::ControlClient::connectionStateChanged, &trayIcon,
+                   updateTrayTooltip);
+  retranslateTray();
   trayIcon.setContextMenu(&trayMenu);
 
-  QObject::connect(restoreAction, &QAction::triggered,
-                   [&guiInstance]() { guiInstance.activateWindow(); });
-
-  QObject::connect(&trayIcon, &QSystemTrayIcon::activated,
-                   [&engine](QSystemTrayIcon::ActivationReason reason) {
+  QObject::connect(&trayIcon, &QSystemTrayIcon::activated, &guiInstance,
+                   [&guiInstance](QSystemTrayIcon::ActivationReason reason) {
                      if (reason == QSystemTrayIcon::Trigger ||
-                         reason == QSystemTrayIcon::DoubleClick) {
-                       const auto rootObjects = engine.rootObjects();
-                       if (!rootObjects.isEmpty()) {
-                         if (auto *window = qobject_cast<QQuickWindow *>(
-                                 rootObjects.first())) {
-                           if (window->isVisible()) {
-                             window->raise();
-                             window->requestActivate();
-                           } else {
-                             window->show();
-                           }
-                         }
-                       }
-                     }
+                         reason == QSystemTrayIcon::DoubleClick)
+                       guiInstance.activateWindow();
                    });
 
   // Thermal alerts go through the desktop notification server (KNotification),
@@ -755,23 +778,22 @@ int main(int argc, char *argv[]) {
                    [&guiInstance]() { guiInstance.activateWindow(); });
 
   QObject::connect(
-      &controlClient, &RoControl::ControlClient::thermalAlertReceived,
+      &controlClient, &RoControl::ControlClient::desktopThermalAlertReceived,
       &desktopNotifier,
-      [&](const QString &source, int temperatureC, int thresholdC) {
+      [&](const QString &source, int temperatureC, int thresholdC,
+          const QString &severity) {
         desktopNotifier.thermalAlert(
             source,
             QCoreApplication::translate("Main", "%1°C (threshold: %2°C)")
                 .arg(temperatureC)
                 .arg(thresholdC),
-            QStringLiteral("warning"));
+            severity);
       });
 
   QObject::connect(&healthGuard, &HealthGuard::thermalAlertTriggered,
                    &desktopNotifier, &DesktopNotifier::thermalAlert);
 
-  if (QSystemTrayIcon::isSystemTrayAvailable()) {
-    trayIcon.show();
-  }
+  trayIcon.show();
 
   updater.setTransactionManager(installer.transactionManager());
 
@@ -826,6 +848,12 @@ int main(int argc, char *argv[]) {
                            QVariant::fromValue(&controlClient));
   initialProperties.insert(QStringLiteral("diagnostics"),
                            QVariant::fromValue(&diagnostics));
+  initialProperties.insert(QStringLiteral("gameModeStatus"),
+                           QVariant::fromValue(&gameModeStatus));
+  initialProperties.insert(QStringLiteral("processGameModeStatus"),
+                           QVariant::fromValue(&processGameModeStatus));
+  initialProperties.insert(QStringLiteral("applicationProfileManager"),
+                           QVariant::fromValue(&appProfileManager));
   engine.setInitialProperties(initialProperties);
 
   QObject::connect(
@@ -838,9 +866,17 @@ int main(int argc, char *argv[]) {
   if (!rootObjects.isEmpty()) {
     if (auto *window = qobject_cast<QQuickWindow *>(rootObjects.first())) {
       guiInstance.setWindow(window);
+      window->installEventFilter(new WindowCloseQuitFilter(window));
+      QObject::connect(
+          window, &QQuickWindow::frameSwapped, &app,
+          [&startDeferredBackgroundDiscovery]() {
+            QTimer::singleShot(0, qApp, startDeferredBackgroundDiscovery);
+          },
+          Qt::SingleShotConnection);
+      QTimer::singleShot(250, &app, startDeferredBackgroundDiscovery);
 
       // Optional sources only run on visible pages that consume them. Core
-      // sources also serve HealthGuard and the tray. Daemon sampling is
+      // sources also serve HealthGuard. Daemon sampling is
       // separate.
       const auto visiblePage = [window] {
         return window->property("visiblePageId").toString();
@@ -861,9 +897,14 @@ int main(int argc, char *argv[]) {
                (page == "monitor" &&
                 window->property("monitorView") == "network");
       };
-      const auto usesProcesses = [window](const QString &page) {
-        return page == "monitor" &&
-               window->property("monitorView") == "processes";
+      const auto usesProcesses = [window,
+                                  &appProfileManager](const QString &page) {
+        return page == "power" ||
+               (page == "monitor" &&
+                window->property("monitorView") == "processes") ||
+               (appProfileManager.holdActionsEnabled() &&
+                (appProfileManager.autoApplyEnabled() ||
+                 !appProfileManager.activeHolds().isEmpty()));
       };
       auto syncMonitorScheduling = [&, window, visiblePage, usesRam, usesDisk,
                                     usesNetwork,
@@ -898,7 +939,13 @@ int main(int argc, char *argv[]) {
           diskMonitor.stop();
           networkMonitor.stop();
           QTimer::singleShot(0, &gpuMonitor, &GpuMonitor::start);
-          QTimer::singleShot(333, &cpuMonitor, &CpuMonitor::start);
+          const int initialCpuDelayMs =
+              std::max(1, cpuMonitor.remainingInitialSampleMs());
+          QTimer::singleShot(initialCpuDelayMs, Qt::PreciseTimer, &cpuMonitor,
+                             [&cpuMonitor] {
+                               cpuMonitor.refresh();
+                               cpuMonitor.start();
+                             });
           QTimer::singleShot(111, window, [&, visiblePage, usesProcesses] {
             if (usesProcesses(visiblePage()) && !processMonitor.running()) {
               processMonitor.start();
@@ -922,8 +969,8 @@ int main(int argc, char *argv[]) {
 
         if (needRam) {
           if (!ramMonitor.running()) {
-            ramMonitor.refresh();
             ramMonitor.start();
+            QTimer::singleShot(0, &ramMonitor, &RamMonitor::refresh);
           }
         } else {
           ramMonitor.stop();
@@ -931,16 +978,16 @@ int main(int argc, char *argv[]) {
 
         if (usesDisk(page)) {
           if (!diskMonitor.running()) {
-            diskMonitor.requestRefresh();
             diskMonitor.start();
+            QTimer::singleShot(0, &diskMonitor, &DiskMonitor::requestRefresh);
           }
         } else {
           diskMonitor.stop();
         }
         if (usesNetwork(page)) {
           if (!networkMonitor.running()) {
-            networkMonitor.refresh();
             networkMonitor.start();
+            QTimer::singleShot(0, &networkMonitor, &NetworkMonitor::refresh);
           }
         } else {
           networkMonitor.stop();
@@ -948,8 +995,9 @@ int main(int argc, char *argv[]) {
 
         if (needProcess) {
           if (!processMonitor.running()) {
-            processMonitor.refreshAsync();
             processMonitor.start();
+            QTimer::singleShot(0, &processMonitor,
+                               &ProcessMonitor::refreshAsync);
           }
         } else {
           processMonitor.stop();
@@ -973,6 +1021,14 @@ int main(int argc, char *argv[]) {
       QObject::connect(
           &uiPreferencesManager,
           &UiPreferencesManager::processRefreshIntervalChanged, window,
+          [syncMonitorScheduling]() { syncMonitorScheduling(false); });
+      QObject::connect(
+          &appProfileManager,
+          &RoControl::ApplicationProfileManager::preferencesChanged, window,
+          [syncMonitorScheduling]() { syncMonitorScheduling(false); });
+      QObject::connect(
+          &appProfileManager,
+          &RoControl::ApplicationProfileManager::stateChanged, window,
           [syncMonitorScheduling]() { syncMonitorScheduling(false); });
 
       syncMonitorScheduling(true);

@@ -5,6 +5,10 @@
 #include "system/hardwareprobe.h"
 #include "system/sessionutil.h"
 
+#include <QFutureWatcher>
+#include <QtConcurrentRun>
+#include <utility>
+
 #include <QDateTime>
 #include <QDir>
 #include <QFile>
@@ -179,6 +183,7 @@ void DriverTransactionManager::setStateDirectory(const QString &dirPath) {
     if (m_inProcessActive) {
       return;
     }
+    ++m_reconciliationRevision;
     m_stateDirectory = dirPath.isEmpty() ? defaultStateDirectory() : dirPath;
   }
   loadPersistedState();
@@ -199,6 +204,7 @@ QString DriverTransactionManager::lockFilePath() const {
 
 void DriverTransactionManager::setSystemProbe(SystemProbeFn probe) {
   QMutexLocker locker(&m_mutex);
+  ++m_reconciliationRevision;
   m_systemProbe =
       probe ? std::move(probe)
             : SystemProbeFn(&DriverTransactionManager::defaultSystemProbe);
@@ -678,6 +684,7 @@ bool DriverTransactionManager::tryAcquireConcurrencyLock(QString *reason) {
   }
 
   m_lockFile = std::move(lock);
+  ++m_reconciliationRevision;
   m_inProcessActive = true;
   return true;
 }
@@ -1200,25 +1207,56 @@ DriverTransactionManager::executeTransaction(
   return result;
 }
 
-void DriverTransactionManager::reconcileWithSystem() {
-  SystemProbeFn probeFn;
-  Operation op = Operation::None;
-  QString targetVer;
-  Stage stage = Stage::Idle;
-  QString persistedBootId;
-  {
-    QMutexLocker locker(&m_mutex);
-    if (m_inProcessActive) {
-      return;
-    }
-    probeFn = m_systemProbe;
-    op = m_operation;
-    targetVer = m_targetVersion;
-    stage = m_stage;
-    persistedBootId = m_bootId;
-  }
+DriverTransactionManager::Reconciliation
+DriverTransactionManager::reconciliation() const {
+  QMutexLocker locker(&m_mutex);
+  if (m_inProcessActive ||
+      (m_stage != Stage::Idle && m_stage != Stage::CompletedRebootRequired &&
+       m_stage != Stage::PartialFailure))
+    return {};
+  return {m_systemProbe,   m_operation, m_stage,
+          m_targetVersion, m_bootId,    m_reconciliationRevision};
+}
 
-  const SystemSnapshot snapshot = probeFn(op, targetVer);
+void DriverTransactionManager::reconcileWithSystem() {
+  const auto request = reconciliation();
+  if (request.probe)
+    applyReconciliation(
+        request, request.probe(request.operation, request.targetVersion));
+}
+
+void DriverTransactionManager::reconcileWithSystemAsync() {
+  if (m_reconciliationPending) {
+    m_reconciliationQueued = true;
+    return;
+  }
+  const auto request = reconciliation();
+  if (!request.probe)
+    return;
+
+  m_reconciliationPending = true;
+  emit reconciliationPendingChanged();
+  auto *watcher = new QFutureWatcher<SystemSnapshot>(this);
+  connect(watcher, &QFutureWatcher<SystemSnapshot>::finished, this,
+          [this, watcher, request] {
+            m_reconciliationPending = false;
+            watcher->deleteLater();
+            applyReconciliation(request, watcher->result());
+            if (std::exchange(m_reconciliationQueued, false))
+              reconcileWithSystemAsync();
+            if (!m_reconciliationPending)
+              emit reconciliationPendingChanged();
+          });
+  watcher->setFuture(QtConcurrent::run([request] {
+    return request.probe(request.operation, request.targetVersion);
+  }));
+}
+
+void DriverTransactionManager::applyReconciliation(
+    const Reconciliation &request, const SystemSnapshot &snapshot) {
+  const Operation op = request.operation;
+  const Stage stage = request.stage;
+  const QString &persistedBootId = request.bootId;
   const QString currentBootId =
       snapshot.bootId.isEmpty() ? readBootId() : snapshot.bootId;
   const bool rebootedSinceTransaction = !persistedBootId.isEmpty() &&
@@ -1228,6 +1266,11 @@ void DriverTransactionManager::reconcileWithSystem() {
   bool changed = false;
   {
     QMutexLocker locker(&m_mutex);
+    if (m_inProcessActive || request.revision != m_reconciliationRevision ||
+        stage != m_stage || op != m_operation ||
+        request.targetVersion != m_targetVersion || persistedBootId != m_bootId)
+      return;
+
     if (stage == Stage::CompletedRebootRequired && rebootedSinceTransaction) {
       if (operationIsInstallOrUpdate(op) ||
           op == Operation::RebuildKernelModules) {
@@ -1312,6 +1355,7 @@ void DriverTransactionManager::dismissStatus() {
     if (m_inProcessActive) {
       return;
     }
+    ++m_reconciliationRevision;
     m_stage = Stage::Idle;
     m_operation = Operation::None;
     m_targetVersion.clear();

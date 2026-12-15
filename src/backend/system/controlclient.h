@@ -1,6 +1,7 @@
 #pragma once
 
 #include <QDBusConnection>
+#include <QDBusMessage>
 #include <QDBusServiceWatcher>
 #include <QElapsedTimer>
 #include <QHash>
@@ -24,8 +25,11 @@ class ControlClient : public QObject {
                  connectionStateChanged)
 
 public:
+  enum class ConnectionMode { Legacy, Managed };
+
   explicit ControlClient(QObject *parent = nullptr, bool forceSystemBus = false,
-                         bool forceSessionBus = false);
+                         bool forceSessionBus = false,
+                         ConnectionMode mode = ConnectionMode::Legacy);
   ~ControlClient() override = default;
 
   bool isServiceAvailable() const;
@@ -84,15 +88,22 @@ signals:
   void powerStateChanged(const QString &deviceId, const QJsonObject &state);
   void thermalAlertReceived(const QString &source, int temperatureC,
                             int thresholdC);
+  void desktopThermalAlertReceived(const QString &source, int temperatureC,
+                                   int thresholdC, const QString &severity);
   void auditEventReceived(const QJsonObject &event);
 
 private slots:
   void onFanStateChanged(const QString &deviceId, const QString &stateJson);
   void onPowerStateChanged(const QString &deviceId, const QString &stateJson);
-  void onThermalAlert(const QString &source, int temperatureC, int thresholdC);
+  void onThermalAlert(const QString &source, int temperatureC, int thresholdC,
+                      const QDBusMessage &message);
+  void onThermalAlertDetailed(const QString &source, int temperatureC,
+                              int thresholdC, const QString &severity,
+                              const QDBusMessage &message);
   void onAuditEvent(const QString &eventJson);
 
 private:
+  QString m_detailedThermalSender;
   ControlResult callStringMethod(const QString &method,
                                  const QVariantList &args = {},
                                  int timeoutMs = kClientInteractiveTimeoutMs);

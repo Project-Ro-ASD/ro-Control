@@ -100,6 +100,16 @@ private slots:
     RoControl::HardwareProbe::invalidateDriverCaches();
     QVERIFY(!gpu.hardwareCompatibility().isEmpty());
     QVERIFY(calls() > initialCalls);
+
+    const auto syncCalls = calls();
+    RoControl::HardwareProbe::invalidateDriverCaches();
+    QSignalSpy overviewReady(&gpu, &GpuMonitor::hardwareOverviewChanged);
+    QVERIFY(gpu.hardwareCompatibilityForView().isEmpty());
+    QVERIFY(gpu.hybridGraphicsForView().isEmpty());
+    QTRY_VERIFY_WITH_TIMEOUT(!overviewReady.isEmpty(), 5000);
+    QVERIFY(!gpu.hardwareCompatibilityForView().isEmpty());
+    QVERIFY(!gpu.hybridGraphicsForView().isEmpty());
+    QVERIFY(calls() > syncCalls);
   }
 
   void testEventLoopLatencyDuringAsyncProcessRefresh() {

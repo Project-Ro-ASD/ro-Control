@@ -142,6 +142,9 @@ jobs:
             exit 1
           fi
           echo "version=${VERSION}" >> "${GITHUB_OUTPUT}"
+          RPM_RELEASE="$(sed -n 's/^%global package_release //p' packaging/rpm/ro-control.spec)"
+          test -n "${RPM_RELEASE}"
+          echo "rpm_release=${RPM_RELEASE}" >> "${GITHUB_OUTPUT}"
           ARCHIVE_BASENAME="ro-control-${VERSION}"
           mkdir -p ~/rpmbuild/SOURCES ~/rpmbuild/SPECS
           STAGE_DIR="$(mktemp -d)"
@@ -176,7 +179,7 @@ jobs:
           fi
 
           [[ "$(basename "${MAIN_RPM}")" == "$(rpm -qp --qf '%{NVRA}.rpm' "${MAIN_RPM}")" ]]
-          [[ "$(rpm -qp --qf '%{RELEASE}' "${MAIN_RPM}")" == "1.fc44" ]]
+          [[ "$(rpm -qp --qf '%{RELEASE}' "${MAIN_RPM}")" == "${{ steps.prep.outputs.rpm_release }}.fc44" ]]
 
           rpm -qpR "${MAIN_RPM}" | tee /tmp/ro-control.requires
           if grep -E 'PRIVATE_API' /tmp/ro-control.requires; then

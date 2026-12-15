@@ -8,6 +8,7 @@ import "../components" as Components
 
 Item {
     id: page
+    property var controlClient: null
     Style.Theme { id: fallbackTheme; darkMode: page.darkMode }
 
     required property var serviceManager
@@ -165,6 +166,14 @@ Item {
             theme: page.theme
             uiScale: page.uiScale
             title: qsTr("Services")
+        }
+
+        Components.ControlServiceStatus {
+            Layout.fillWidth: true
+            visible: !!page.controlClient
+            theme: page.theme
+            uiScale: page.uiScale
+            client: page.controlClient
         }
 
         // ─── Header & Summary ────────────────────────────────────────────

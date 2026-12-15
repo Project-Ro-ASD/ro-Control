@@ -42,13 +42,14 @@ ColumnLayout {
         status: buffer.currentStatus(row.key, endTime, buffer.revision),
         points: buffer.points(row.key, endTime, windowSeconds, buffer.revision)
     })) : []
-    readonly property var inspectionTimes: {
+    function collectInspectionTimes() {
         const times = new Set();
         for (const trace of traces)
             for (const point of trace.points)
                 times.add(point.time);
         return Array.from(times).sort((a, b) => a - b);
     }
+    readonly property bool hasPlottablePoints: traces.some(trace => trace.points.length > 0)
     function latestValue(trace) {
         if (trace?.status !== "ready")
             return Status.label(trace?.status ?? "missing");
@@ -67,16 +68,33 @@ ColumnLayout {
         return qsTr("No live samples in this range");
     }
     readonly property bool hasSamples: traces.some(trace => trace.points.some(point => point.status === "ready"))
-    readonly property bool hasHistory: traces.some(trace => trace.points.filter(point => point.status === "ready").length >= 2)
+    readonly property bool hasHistory: traces.some(trace => {
+        let readyCount = 0;
+        for (const point of trace.points) {
+            if (point.status === "ready" && ++readyCount >= 2)
+                return true;
+        }
+        return false;
+    })
     property double inspectedTime: 0
-    readonly property double displayedTime: inspectedTime > 0 ? inspectedTime
-        : (inspectionTimes[inspectionTimes.length - 1] ?? 0)
+    readonly property double displayedTime: {
+        if (inspectedTime > 0)
+            return inspectedTime;
+        let latest = 0;
+        for (const trace of traces) {
+            const lastPoint = trace.points[trace.points.length - 1];
+            if (lastPoint && lastPoint.time > latest)
+                latest = lastPoint.time;
+        }
+        return latest;
+    }
     spacing: theme.tokens.spaceSm
 
     function inspectAt(fraction) {
+        const candidates = collectInspectionTimes();
         const time = startTime + Math.max(0, Math.min(1, fraction)) * windowSeconds * 1000;
         let best = 0;
-        for (const candidate of inspectionTimes) {
+        for (const candidate of candidates) {
             if (!best || Math.abs(candidate - time) < Math.abs(best - time))
                 best = candidate;
         }
@@ -84,9 +102,10 @@ ColumnLayout {
     }
 
     function step(direction) {
-        const index = inspectionTimes.indexOf(displayedTime);
-        const next = Math.max(0, Math.min(inspectionTimes.length - 1, index + direction));
-        inspectedTime = inspectionTimes[next] ?? 0;
+        const candidates = collectInspectionTimes();
+        const index = candidates.indexOf(displayedTime);
+        const next = Math.max(0, Math.min(candidates.length - 1, index + direction));
+        inspectedTime = candidates[next] ?? 0;
     }
 
     function tick(time) {
@@ -187,7 +206,7 @@ ColumnLayout {
             objectName: "overviewResourcePlot"
             Layout.fillWidth: true
             Layout.preferredHeight: Math.round(chart.plotHeight * chart.uiScale)
-            activeFocusOnTab: chart.inspectionTimes.length > 0
+            activeFocusOnTab: chart.hasPlottablePoints
             Accessible.role: Accessible.StaticText
             Accessible.name: chart.accessibleTitle
             Accessible.description: inspection.text
@@ -195,7 +214,7 @@ ColumnLayout {
             Keys.onRightPressed: chart.step(1)
             Keys.onPressed: event => {
                 if (event.key === Qt.Key_Home) {
-                    chart.inspectedTime = chart.inspectionTimes[0] ?? 0;
+                    chart.inspectedTime = chart.collectInspectionTimes()[0] ?? 0;
                     event.accepted = true;
                 } else if (event.key === Qt.Key_End) {
                     chart.inspectedTime = 0;

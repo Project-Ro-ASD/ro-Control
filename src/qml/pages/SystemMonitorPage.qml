@@ -16,6 +16,59 @@ Item {
     required property var networkMonitor
     property var uiPreferences: null
     property var deviceManagement: null
+    property var gameModeStatus: null
+    property var applicationProfileManager: null
+    property bool gameModeVisible: false
+    readonly property int observedProcessPid: page.processMonitor?.selectedPid ?? 0
+    readonly property var observedProcessStart: page.processMonitor?.selectedStartTimeTicks ?? 0
+    property var selectedAppIdentity: ({identityVerified: false})
+    function refreshSelectedAppIdentity() {
+        if (page.gameModeVisible && page.applicationProfileManager
+                && page.observedProcessPid > 0 && page.selectedProc.ownedByCurrentUser === true) {
+            page.selectedAppIdentity = page.applicationProfileManager.describeProcess(
+                page.observedProcessPid, page.observedProcessStart, page.selectedProc.name || "");
+        } else {
+            page.selectedAppIdentity = ({identityVerified: false});
+        }
+    }
+    onObservedProcessPidChanged: {
+        gameModeStatus?.clear();
+        page.refreshSelectedAppIdentity();
+    }
+    onObservedProcessStartChanged: {
+        gameModeStatus?.clear();
+        page.refreshSelectedAppIdentity();
+    }
+    onGameModeVisibleChanged: {
+        if (!gameModeVisible)
+            gameModeStatus?.clear();
+        else
+            page.applicationProfileManager?.refreshProvider();
+        page.refreshSelectedAppIdentity();
+    }
+
+    Connections {
+        target: typeof page.applicationProfileManager?.describeProcess === "function"
+            ? page.applicationProfileManager : null
+        function onPreferencesChanged() { page.refreshSelectedAppIdentity(); }
+        function onStateChanged() { page.refreshSelectedAppIdentity(); }
+    }
+
+    function selectedGameModeLabel() {
+        switch (page.gameModeStatus?.state) {
+        case "checking": return qsTr("Checking GameMode…");
+        case "registered": return qsTr("Process registered");
+        case "available":
+        case "external": return qsTr("Process not registered");
+        case "not_detected":
+        case "unreachable": return qsTr("GameMode unavailable");
+        case "denied": return qsTr("GameMode access denied");
+        case "incompatible": return qsTr("Process status unsupported");
+        case "error": return qsTr("GameMode query failed");
+        default: return qsTr("Unknown");
+        }
+    }
+
 
     property var theme: fallbackTheme
     property bool darkMode: false
@@ -932,6 +985,124 @@ Item {
                                 visible: page.selectedServiceState === "found" && page.selectedServiceId.length > 0
                                 text: qsTr("Open service logs")
                                 onClicked: page.openLogsRequested(page.selectedServiceId)
+                            }
+                        }
+                    }
+
+                    RowLayout {
+                        visible: !!page.gameModeStatus && page.selectedProc.ownedByCurrentUser === true
+                        Layout.fillWidth: true
+
+                        Components.InfoRow {
+                            Layout.fillWidth: true
+                            theme: page.theme
+                            label: "GameMode"
+                            value: page.selectedGameModeLabel()
+                        }
+                        Components.ActionButton {
+                            theme: page.theme
+                            uiScale: page.uiScale
+                            compact: true
+                            text: qsTr("Check GameMode")
+                            enabled: page.gameModeStatus?.state !== "checking"
+                            onClicked: page.gameModeStatus?.inspectProcess(
+                                page.observedProcessPid, page.observedProcessStart)
+                        }
+                    }
+
+                    ColumnLayout {
+                        visible: !!page.applicationProfileManager && page.selectedProc.ownedByCurrentUser === true
+                        Layout.fillWidth: true
+                        spacing: Style.RoTokens.spaceXs
+
+                        Components.InfoRow {
+                            Layout.fillWidth: true
+                            theme: page.theme
+                            objectName: "selectedProcessAppIdentityRow"
+                            label: qsTr("Application identity")
+                            value: page.selectedAppIdentity?.identityVerified === true
+                                ? page.selectedAppIdentity.appId
+                                : qsTr("Unverified process identity (read-only)")
+                        }
+
+                        Flow {
+                            Layout.fillWidth: true
+                            visible: page.selectedAppIdentity?.identityVerified === true
+                            spacing: Style.RoTokens.spaceSm
+
+                            Components.ThemedComboBox {
+                                id: selectedProcessIntentBox
+                                objectName: "selectedProcessIntentBox"
+                                theme: page.theme
+                                uiScale: page.uiScale
+                                readonly property var options: [
+                                    {id: "system_default", label: qsTr("System Default")},
+                                    {id: "balanced", label: qsTr("Balanced")},
+                                    {id: "gaming", label: qsTr("Gaming")},
+                                    {id: "performance", label: qsTr("Performance")},
+                                    {id: "development", label: qsTr("Development")},
+                                    {id: "power_saver", label: qsTr("Power Saver")},
+                                    {id: "ai_workload", label: qsTr("AI Workload")}
+                                ]
+                                model: options
+                                textRole: "label"
+                                valueRole: "id"
+                                Accessible.name: qsTr("Application profile intent")
+                                currentIndex: Math.max(0, options.findIndex(
+                                    o => o.id === (page.selectedAppIdentity?.rule?.intent ?? "gaming")))
+                            }
+
+                            Components.ActionButton {
+                                theme: page.theme
+                                uiScale: page.uiScale
+                                compact: true
+                                objectName: "saveProcessProfileRuleButton"
+                                text: qsTr("Save profile")
+                                onClicked: {
+                                    page.applicationProfileManager?.setApplicationRule(
+                                        page.selectedAppIdentity.appId,
+                                        page.selectedAppIdentity.displayName || page.selectedProc.name || page.selectedAppIdentity.appId,
+                                        selectedProcessIntentBox.currentValue,
+                                        "",
+                                        true,
+                                        selectedProcessIntentBox.currentValue !== "system_default",
+                                        false
+                                    );
+                                }
+                            }
+
+                            Components.ActionButton {
+                                theme: page.theme
+                                uiScale: page.uiScale
+                                compact: true
+                                tone: page.selectedAppIdentity?.hasOwnedHold === true ? "neutral" : "primary"
+                                objectName: "holdProcessProfileButton"
+                                enabled: !page.applicationProfileManager?.requestInFlight
+                                    && (page.selectedAppIdentity?.hasOwnedHold === true
+                                        || (page.applicationProfileManager?.holdActionsEnabled === true && page.applicationProfileManager?.holdSupported === true
+                                            && selectedProcessIntentBox.currentValue !== "system_default"))
+                                text: page.selectedAppIdentity?.hasOwnedHold === true
+                                    ? qsTr("Release hold") : qsTr("Hold profile")
+                                onClicked: {
+                                    if (page.selectedAppIdentity?.hasOwnedHold === true) {
+                                        page.applicationProfileManager?.releaseHoldForApplication(page.selectedAppIdentity.appId);
+                                    } else {
+                                        page.applicationProfileManager?.setApplicationRule(
+                                            page.selectedAppIdentity.appId,
+                                            page.selectedAppIdentity.displayName || page.selectedProc.name || page.selectedAppIdentity.appId,
+                                            selectedProcessIntentBox.currentValue,
+                                            "",
+                                            true,
+                                            false,
+                                            false
+                                        );
+                                        page.applicationProfileManager?.requestHoldForApplication(
+                                            page.selectedAppIdentity.appId,
+                                            page.observedProcessPid,
+                                            page.observedProcessStart
+                                        );
+                                    }
+                                }
                             }
                         }
                     }

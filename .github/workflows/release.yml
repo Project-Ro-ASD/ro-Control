@@ -23,6 +23,8 @@ jobs:
       contents: read
     outputs:
       version: ${{ steps.meta.outputs.version }}
+      suffix: ${{ steps.meta.outputs.suffix }}
+      rpm_release: ${{ steps.meta.outputs.rpm_release }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
@@ -38,13 +40,29 @@ jobs:
           VERSION="${PROJECT_VERSION}"
           [[ "${VERSION}" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
           [[ "${VERSION}" == "${SPEC_DEFAULT_VERSION}" ]]
+          SUFFIX="$(sed -n 's/^set(RO_CONTROL_VERSION_SUFFIX "\(.*\)")$/\1/p' CMakeLists.txt)"
+          RPM_RELEASE="$(sed -n 's/^%global package_release //p' packaging/rpm/ro-control.spec)"
+          for spec in packaging/rpm/ro-control{,-preview}.spec; do
+            SPEC_SUFFIX="$(sed -n 's/^%global upstream_suffix //p' "${spec}")"
+            [[ "${SUFFIX}" == "${SPEC_SUFFIX}" ]]
+            grep -Fx "%global package_release ${RPM_RELEASE}" "${spec}"
+          done
+          if [[ -n "${SUFFIX}" ]]; then
+            [[ "${SUFFIX}" =~ ^-rc\.([1-9][0-9]*)$ ]]
+            RC_NUMBER="${BASH_REMATCH[1]}"
+            [[ "${RPM_RELEASE}" == "0.${RC_NUMBER}.rc${RC_NUMBER}" ]]
+          else
+            [[ "${RPM_RELEASE}" == "1" ]]
+          fi
           [[ "$(git rev-parse HEAD)" == "${GITHUB_SHA}" ]]
           if [[ "${GITHUB_REF}" == refs/tags/* ]]; then
-            [[ "${GITHUB_REF_NAME}" == "v${VERSION}" ]]
+            [[ "${GITHUB_REF_NAME}" == "v${VERSION}${SUFFIX}" ]]
             [[ "$(git rev-parse "refs/tags/${GITHUB_REF_NAME}^{commit}")" == "${GITHUB_SHA}" ]]
           fi
 
           echo "version=${VERSION}" >> "${GITHUB_OUTPUT}"
+          echo "suffix=${SUFFIX}" >> "${GITHUB_OUTPUT}"
+          echo "rpm_release=${RPM_RELEASE}" >> "${GITHUB_OUTPUT}"
 
   rpm:
     name: Build Fedora ${{ matrix.fedora }} RPM (${{ matrix.arch }})
@@ -103,6 +121,7 @@ jobs:
       - name: Build exact Fedora RPM set
         env:
           VERSION: ${{ needs.metadata.outputs.version }}
+          RPM_RELEASE: ${{ needs.metadata.outputs.rpm_release }}
           FEDORA_RELEASE: ${{ matrix.fedora }}
           RPM_ARCH: ${{ matrix.arch }}
         shell: bash
@@ -125,18 +144,19 @@ jobs:
           test -n "${BINARY_RPM}"
           [[ "$(rpm -qp --qf '%{NAME}' "${BINARY_RPM}")" == "ro-control" ]]
           [[ "$(rpm -qp --qf '%{VERSION}' "${BINARY_RPM}")" == "${VERSION}" ]]
-          [[ "$(rpm -qp --qf '%{RELEASE}' "${BINARY_RPM}")" == "1.fc${FEDORA_RELEASE}" ]]
+          [[ "$(rpm -qp --qf '%{RELEASE}' "${BINARY_RPM}")" == "${RPM_RELEASE}.fc${FEDORA_RELEASE}" ]]
           [[ "$(rpm -qp --qf '%{ARCH}' "${BINARY_RPM}")" == "${RPM_ARCH}" ]]
           cp "${BINARY_RPM}" release-rpms/
 
           if [[ "${RPM_ARCH}" == "x86_64" ]]; then
             SOURCE_RPM="$(find "${TOPDIR}/SRPMS" -type f -name 'ro-control-*.src.rpm' -print -quit)"
             test -n "${SOURCE_RPM}"
-            [[ "$(rpm -qp --qf '%{RELEASE}' "${SOURCE_RPM}")" == "1.fc${FEDORA_RELEASE}" ]]
+            [[ "$(rpm -qp --qf '%{RELEASE}' "${SOURCE_RPM}")" == "${RPM_RELEASE}.fc${FEDORA_RELEASE}" ]]
             cp "${SOURCE_RPM}" release-rpms/
           fi
 
       - name: Upload exact RPM build output
+        if: needs.metadata.outputs.suffix == ''
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
         with:
           name: ro-control-fc${{ matrix.fedora }}-${{ matrix.arch }}-${{ needs.metadata.outputs.version }}
@@ -145,6 +165,7 @@ jobs:
           retention-days: 14
 
   smoke:
+    if: needs.metadata.outputs.suffix == ''
     name: Clean Fedora ${{ matrix.fedora }} install (${{ matrix.arch }})
     needs: [metadata, rpm]
     runs-on: ${{ matrix.runner }}
@@ -184,10 +205,13 @@ jobs:
           FEDORA_RELEASE: ${{ matrix.fedora }}
           RPM_ARCH: ${{ matrix.arch }}
           VERSION: ${{ needs.metadata.outputs.version }}
+          VERSION_SUFFIX: ${{ needs.metadata.outputs.suffix }}
+          RPM_RELEASE: ${{ needs.metadata.outputs.rpm_release }}
         shell: bash
         run: bash packaging/scripts/smoke-rpm.sh
 
   contract:
+    if: needs.metadata.outputs.suffix == ''
     name: Ro-Repo V2 bundle preflight
     needs: [metadata, rpm, smoke]
     runs-on: ubuntu-24.04
@@ -231,6 +255,7 @@ jobs:
           if-no-files-found: error
 
   fedora45-bundle:
+    if: needs.metadata.outputs.suffix == ''
     name: Fedora 45 compatibility bundle
     needs: [metadata, rpm, smoke]
     runs-on: ubuntu-24.04
@@ -261,7 +286,7 @@ jobs:
           if-no-files-found: error
 
   release:
-    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/')
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/') && needs.metadata.outputs.suffix == ''
     name: Publish attested Ro-Repo V2 release
     needs: [metadata, rpm, smoke, contract, fedora45-bundle]
     runs-on: ubuntu-24.04

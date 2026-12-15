@@ -1021,7 +1021,8 @@ DriverCenter::verifyHardwareTargetFreshness(const QString &hardwareId) const {
 }
 
 QVariantMap DriverCenter::requestRoStorePackageHandoff(const QString &packageId,
-                                                       bool confirmed) {
+                                                       bool confirmed,
+                                                       bool background) {
   const auto hooks = mergeHooks(m_hooks, m_firmwareProvider);
   const qint64 nowMs = hooks.nowUtcMs();
   for (auto recommendation : m_snapshot.roStoreRecommendations) {
@@ -1056,21 +1057,30 @@ QVariantMap DriverCenter::requestRoStorePackageHandoff(const QString &packageId,
         age >= m_updateCacheTtlMs) {
       recommendation.verificationStatus = QStringLiteral("unverified");
     }
-    const QVariantMap out = m_store.open(recommendation, confirmed);
-
-    DriverOperationHistoryEntry hist;
-    hist.id = QStringLiteral("handoff-%1").arg(m_history.size() + 1);
-    hist.timestampUtcMs = nowMs;
-    hist.operation = QStringLiteral("RO Store Handoff");
-    hist.target = packageId;
-    hist.stage = out.value(QStringLiteral("status")).toString();
-    hist.status = out.value(QStringLiteral("success")).toBool()
-                      ? (hist.stage == QStringLiteral("opened")
-                             ? QStringLiteral("handoff_opened")
-                             : QStringLiteral("handoff_launched"))
-                      : QStringLiteral("handoff_failed");
-    hist.summary = out.value(QStringLiteral("message")).toString();
-    recordOperationHistory(hist);
+    const auto record = [this, packageId, nowMs](const QVariantMap &out) {
+      DriverOperationHistoryEntry hist;
+      hist.id = QStringLiteral("handoff-%1").arg(m_history.size() + 1);
+      hist.timestampUtcMs = nowMs;
+      hist.operation = QStringLiteral("RO Store Handoff");
+      hist.target = packageId;
+      hist.stage = out.value(QStringLiteral("status")).toString();
+      hist.status = out.value(QStringLiteral("success")).toBool()
+                        ? (hist.stage == QStringLiteral("opened")
+                               ? QStringLiteral("handoff_opened")
+                               : QStringLiteral("handoff_launched"))
+                        : QStringLiteral("handoff_failed");
+      hist.summary = out.value(QStringLiteral("message")).toString();
+      recordOperationHistory(hist);
+    };
+    if (background)
+      return m_store.openInBackground(
+          recommendation, confirmed, this,
+          [this, record](const QVariantMap &result) {
+            record(result);
+            emit roStoreHandoffFinished(result);
+          });
+    const auto out = m_store.open(recommendation, confirmed);
+    record(out);
     return out;
   }
   return m_store.open({}, confirmed);

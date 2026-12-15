@@ -249,6 +249,9 @@ TestCase {
         verify(window);
         window.requestActivate();
         tryCompare(window, "active", true);
+        compare(window.header, null);
+        compare(findChild(window, "controlServiceRetry"), null);
+        window.navigate("diagnostics");
         const retry = findChild(window, "controlServiceRetry");
         verify(retry.visible && retry.enabled);
         retry.forceActiveFocus(Qt.TabFocusReason);

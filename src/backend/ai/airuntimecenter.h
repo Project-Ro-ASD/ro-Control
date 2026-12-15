@@ -398,7 +398,8 @@ public:
   // Safe, user-confirmed Ro-Store handoff for verified AI package
   // recommendations (preserves launch_app_only fallback).
   Q_INVOKABLE QVariantMap requestPackageHandoff(const QString &packageId,
-                                                bool confirmed) const;
+                                                bool confirmed,
+                                                bool background = false);
 
   // Explicit user-confirmed Sentinel model management and app-launch actions.
   Q_INVOKABLE QVariantMap selectSentinelModel(const QString &providerId,
@@ -424,6 +425,7 @@ public:
   static QString parseAmdGfxTargetVersion(quint32 gfxTargetVersion);
 
 signals:
+  void roStoreHandoffFinished(const QVariantMap &result);
   void snapshotChanged();
   void busyChanged();
   void sentinelSelectionBusyChanged();

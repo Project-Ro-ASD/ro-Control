@@ -1172,12 +1172,15 @@ esac
 
     fan.start();
     qputenv("RO_CONTROL_MOCK_FAN_RPM", "1200");
+    const auto thresholdInjectedAt = clock.elapsed();
     writeFile(temp, QStringLiteral("92"));
     QDBusPendingCallWatcher auth(bus.asyncCall(selectCall(1), 5000));
     QSignalSpy authorized(&auth, &QDBusPendingCallWatcher::finished);
     QTRY_VERIFY_WITH_TIMEOUT(!alerts.isEmpty(), 900);
     QVERIFY(fan.safetyOverrideActive());
     QCOMPARE(readFile(hwmon + "/pwm1"), QStringLiteral("255"));
+    qInfo() << "Fixture threshold injection to verified PWM (ms):"
+            << clock.elapsed() - thresholdInjectedAt;
     QTRY_COMPARE_WITH_TIMEOUT(fan.currentRpm(), 1200, 2300);
     QVERIFY(authorized.isEmpty());
     QTRY_COMPARE_WITH_TIMEOUT(authorized.size(), 1, 1300);
@@ -1222,7 +1225,8 @@ esac
     // 250 ms cadence, 5% coarse-timer allowance and ~100 ms for the provider
     // fixture and CI scheduling. A missed 250 ms tick exceeds this budget.
     const auto timeline = samplingTimelineReport(gpu, clock);
-    if (qMax(baselineGap, qMax(authGap, probeGap)) >= 375)
+    if (qEnvironmentVariableIsSet("ROC_THERMAL_TIMELINE") ||
+        qMax(baselineGap, qMax(authGap, probeGap)) >= 375)
       qInfo().noquote() << "GPU sampling timeline:\n" << timeline;
     QVERIFY2(baselineGap < 375, timeline.constData());
     QVERIFY2(authGap < 375, timeline.constData());
@@ -1386,7 +1390,7 @@ esac
       maxGap = qMax(maxGap, samples.at(i) - samples.at(i - 1));
     qInfo() << "Maximum GPU sampling gap during 900 ms profile Set:" << maxGap;
     const auto timeline = samplingTimelineReport(gpu, clock);
-    if (maxGap >= 375)
+    if (qEnvironmentVariableIsSet("ROC_THERMAL_TIMELINE") || maxGap >= 375)
       qInfo().noquote() << "GPU sampling timeline:\n" << timeline;
     QVERIFY2(maxGap < 375, timeline.constData());
     stopChild(provider);

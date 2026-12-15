@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=ro-Control Preview
+Comment=Read-only hardware inventory and telemetry
+Exec=ro-control-preview
+Terminal=false
+Categories=System;Monitor;

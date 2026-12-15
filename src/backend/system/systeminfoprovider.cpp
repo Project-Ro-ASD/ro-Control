@@ -1,8 +1,14 @@
 #include "systeminfoprovider.h"
 #include "dnfmanager.h"
 
+#include <QElapsedTimer>
 #include <QFutureWatcher>
+#include <QLoggingCategory>
+#include <QThreadPool>
 #include <QtConcurrentRun>
+#include <array>
+#include <chrono>
+#include <utility>
 
 #include "commandrunner.h"
 #include "hardwareprobe.h"
@@ -24,10 +30,46 @@
 #include <QTextStream>
 
 #if defined(Q_OS_UNIX)
+#include <sys/resource.h>
 #include <sys/utsname.h>
 #endif
 
 namespace {
+
+Q_LOGGING_CATEGORY(inventoryTiming, "rocontrol.inventory.timing", QtWarningMsg)
+
+QThreadPool &inventoryPool() {
+  static QThreadPool pool;
+  static const bool configured = [] {
+    pool.setMaxThreadCount(2);
+    pool.setThreadPriority(QThread::LowPriority);
+    return true;
+  }();
+  Q_UNUSED(configured);
+  return pool;
+}
+
+void lowerInventoryWorkerPriority() {
+#if defined(Q_OS_LINUX)
+  // On Linux SCHED_OTHER, per-thread nice lowers CFS weight for this pool
+  // worker and its spawned discovery subprocesses without affecting the GUI.
+  thread_local const bool lowered = [] {
+    ::setpriority(PRIO_PROCESS, 0, 10);
+    return true;
+  }();
+  Q_UNUSED(lowered);
+#endif
+}
+
+template <typename Operation>
+auto timedInventoryQuery(const char *name, Operation operation) {
+  QElapsedTimer timer;
+  timer.start();
+  auto result = operation();
+  qCDebug(inventoryTiming, "%s work-us=%lld", name,
+          timer.nsecsElapsed() / 1000);
+  return result;
+}
 
 #if defined(Q_OS_LINUX)
 QString virtualizationLabel(const QString &virtualization) {
@@ -198,35 +240,60 @@ static QString readSelinuxMode() {
   return QStringLiteral("unknown");
 }
 
-SystemInfoProvider::SystemInfoProvider(QObject *parent) : QObject(parent) {
+SystemInfoProvider::SystemInfoProvider(QObject *parent, bool deferHardware)
+    : QObject(parent) {
   loadDiagnosticReportPreferences();
-  initializeStaticInfo();
   refresh();
+  if (deferHardware) {
+    // Keep the overview's identity available while inventory commands run.
+    m_hardware.osName = QSysInfo::prettyProductName();
+    m_hardware.kernelVersion = QSysInfo::kernelVersion();
+    m_hardware.desktopEnvironment = detectDesktopEnvironment();
+    requestHardwareInfo(false);
+  } else {
+    initializeStaticInfo();
+  }
 }
 
-void SystemInfoProvider::initializeStaticInfo() {
-  if (m_staticHardwareLoaded) {
-    return;
-  }
+SystemInfoProvider::SystemInfoProvider(ProbeOnly) : QObject(nullptr) {}
 
-  m_osName = detectOsName();
-  m_desktopEnvironment = detectDesktopEnvironment();
-  m_kernelVersion = detectKernelVersion();
+void SystemInfoProvider::initializeStaticInfo(bool includeGraphics) {
+  if (m_staticHardwareLoaded)
+    return;
+
+  m_hardware.osName =
+      timedInventoryQuery("os", [this] { return detectOsName(); });
+  m_hardware.desktopEnvironment = detectDesktopEnvironment();
+  m_hardware.kernelVersion = detectKernelVersion();
   const auto platform = RoControl::HardwareProbe::queryPlatformInfo();
-  m_executionEnvironment = {
+  m_hardware.executionEnvironment = {
       {QStringLiteral("kind"), platform.executionEnvironment},
       {QStringLiteral("containerType"), platform.containerType},
       {QStringLiteral("virtualMachineType"), platform.virtualMachineType}};
-  m_cpuModel = detectCpuModel();
-  m_motherboardModel = detectMotherboardModel();
-  m_biosVersion = detectBiosVersion();
-  m_cudaVersion = detectCudaVersion();
-  m_graphicsApiSummary = detectGraphicsApiSummary();
-  m_virtualizationType = detectVirtualizationType();
-  m_deviceType = detectDeviceType();
-  m_integratedGpuName = detectIntegratedGpuName();
-  m_integratedGpuMemory = detectIntegratedGpuMemory();
-  m_staticHardwareLoaded = true;
+  m_hardware.virtualizationType = detectVirtualizationType();
+  m_hardware.cpuModel =
+      timedInventoryQuery("cpu", [this] { return detectCpuModel(); });
+  m_hardware.motherboardModel = timedInventoryQuery(
+      "dmi-board", [this] { return detectMotherboardModel(); });
+  m_hardware.biosVersion =
+      timedInventoryQuery("dmi-bios", [this] { return detectBiosVersion(); });
+  m_hardware.deviceType =
+      timedInventoryQuery("chassis", [this] { return detectDeviceType(); });
+  m_hardware.integratedGpuName = timedInventoryQuery(
+      "pci-display", [this] { return detectIntegratedGpuName(); });
+  m_hardware.integratedGpuMemory = timedInventoryQuery(
+      "drm-memory", [this] { return detectIntegratedGpuMemory(); });
+  if (includeGraphics) {
+    collectGraphicsInfo();
+    m_staticHardwareLoaded = true;
+  }
+}
+
+void SystemInfoProvider::collectGraphicsInfo() {
+  m_hardware.cudaVersion =
+      timedInventoryQuery("cuda", [this] { return detectCudaVersion(); });
+  m_hardware.graphicsApiSummary = timedInventoryQuery(
+      "graphics-api", [this] { return detectGraphicsApiSummary(); });
 }
 
 void SystemInfoProvider::checkUpdates(bool refreshMetadata) {
@@ -269,10 +336,6 @@ void SystemInfoProvider::previewUpgrade(bool refreshMetadata) {
 }
 
 void SystemInfoProvider::refresh() {
-  if (!m_staticHardwareLoaded) {
-    initializeStaticInfo();
-  }
-
   QString nextPowerSource;
   const bool nextOnBattery = detectOnBattery(&nextPowerSource);
   const QString nextSelinuxMode = readSelinuxMode();
@@ -289,6 +352,7 @@ void SystemInfoProvider::refresh() {
 }
 
 void SystemInfoProvider::rescanHardware() {
+  ++m_hardwareRevision;
   RoControl::HardwareProbe::invalidateHardwareCaches();
   m_staticHardwareLoaded = false;
   initializeStaticInfo();
@@ -297,6 +361,88 @@ void SystemInfoProvider::rescanHardware() {
   m_powerSource = nextPowerSource;
   m_selinuxMode = readSelinuxMode();
   emit infoChanged();
+}
+
+void SystemInfoProvider::requestHardwareRescan() { requestHardwareInfo(true); }
+
+void SystemInfoProvider::requestHardwareInfo(bool rescan) {
+  if (m_hardwareProbePending) {
+    m_rescanQueued |= rescan;
+    return;
+  }
+
+  m_hardwareProbePending = true;
+  const auto revision = m_hardwareRevision;
+  using Clock = std::chrono::steady_clock;
+  const auto submitted = Clock::now();
+  const auto elapsedUs = [](auto start) {
+    return static_cast<long long>(
+        std::chrono::duration_cast<std::chrono::microseconds>(Clock::now() -
+                                                              start)
+            .count());
+  };
+
+  auto collectInventory = [rescan, submitted, elapsedUs] {
+    lowerInventoryWorkerPriority();
+    qCDebug(inventoryTiming, "inventory queue-us=%lld", elapsedUs(submitted));
+    if (rescan)
+      RoControl::HardwareProbe::invalidateHardwareCaches();
+    SystemInfoProvider probe(ProbeOnly{});
+    probe.initializeStaticInfo(rescan);
+    // Kernel and vendor compatibility are collected by the Drivers and
+    // Hardware providers. SystemInfo has no fields backed by those caches.
+    return probe.m_hardware;
+  };
+
+  QFuture<HardwareInfo> inventory;
+  if (rescan) {
+    // Invalidation must happen before any query in the rescan.
+    inventory = QtConcurrent::run(&inventoryPool(), collectInventory);
+  } else {
+    auto platform = QtConcurrent::run(&inventoryPool(), collectInventory);
+    auto graphics = QtConcurrent::run(&inventoryPool(), [submitted, elapsedUs] {
+      lowerInventoryWorkerPriority();
+      qCDebug(inventoryTiming, "graphics queue-us=%lld", elapsedUs(submitted));
+      SystemInfoProvider probe(ProbeOnly{});
+      probe.collectGraphicsInfo();
+      return probe.m_hardware;
+    });
+    std::array branches{platform, graphics};
+    inventory = QtFuture::whenAll(branches.begin(), branches.end())
+                    .then([](const QList<QFuture<HardwareInfo>> &completed) {
+                      auto result = completed[0].result();
+                      const auto capabilities = completed[1].result();
+                      result.cudaVersion = capabilities.cudaVersion;
+                      result.graphicsApiSummary =
+                          capabilities.graphicsApiSummary;
+                      return result;
+                    });
+  }
+
+  auto *watcher =
+      new QFutureWatcher<std::pair<HardwareInfo, Clock::time_point>>(this);
+  connect(watcher, &QFutureWatcherBase::finished, this,
+          [this, watcher, rescan, revision, elapsedUs] {
+            auto [hardware, completed] = watcher->result();
+            qCDebug(inventoryTiming, "inventory delivery-us=%lld",
+                    elapsedUs(completed));
+            m_hardwareProbePending = false;
+            watcher->deleteLater();
+            if (revision == m_hardwareRevision) {
+              m_hardware = std::move(hardware);
+              m_staticHardwareLoaded = true;
+              m_onBattery = detectOnBattery(&m_powerSource);
+              m_selinuxMode = readSelinuxMode();
+              emit infoChanged();
+            }
+            if (rescan)
+              emit hardwareRescanFinished();
+            if (std::exchange(m_rescanQueued, false))
+              requestHardwareInfo(true);
+          });
+  watcher->setFuture(inventory.then([](HardwareInfo result) {
+    return std::pair(std::move(result), Clock::now());
+  }));
 }
 
 bool SystemInfoProvider::requestRestart() {
@@ -411,25 +557,28 @@ QString SystemInfoProvider::generateSystemReport(
     QJsonObject report;
     report.insert(QStringLiteral("report"),
                   QStringLiteral("ro-Control System Diagnostic Report"));
-    report.insert(QStringLiteral("operatingSystem"), m_osName);
-    report.insert(QStringLiteral("linuxKernel"), m_kernelVersion);
+    report.insert(QStringLiteral("operatingSystem"), m_hardware.osName);
+    report.insert(QStringLiteral("linuxKernel"), m_hardware.kernelVersion);
     report.insert(QStringLiteral("selinuxMode"), m_selinuxMode);
-    report.insert(QStringLiteral("desktopEnvironment"), m_desktopEnvironment);
-    report.insert(QStringLiteral("processor"), m_cpuModel);
-    if (!m_motherboardModel.isEmpty())
-      report.insert(QStringLiteral("motherboard"), m_motherboardModel);
-    if (!m_biosVersion.isEmpty())
-      report.insert(QStringLiteral("uefiBios"), m_biosVersion);
+    report.insert(QStringLiteral("desktopEnvironment"),
+                  m_hardware.desktopEnvironment);
+    report.insert(QStringLiteral("processor"), m_hardware.cpuModel);
+    if (!m_hardware.motherboardModel.isEmpty())
+      report.insert(QStringLiteral("motherboard"), m_hardware.motherboardModel);
+    if (!m_hardware.biosVersion.isEmpty())
+      report.insert(QStringLiteral("uefiBios"), m_hardware.biosVersion);
     if (!gpuName.isEmpty())
       report.insert(QStringLiteral("graphicsCard"), gpuName);
     if (!driverVer.isEmpty())
       report.insert(QStringLiteral("nvidiaDriver"), driverVer);
     if (!vramStr.isEmpty())
       report.insert(QStringLiteral("videoMemory"), vramStr);
-    if (!m_integratedGpuName.isEmpty() && !m_integratedGpuMemory.isEmpty()) {
-      report.insert(QStringLiteral("integratedGraphics"), m_integratedGpuName);
+    if (!m_hardware.integratedGpuName.isEmpty() &&
+        !m_hardware.integratedGpuMemory.isEmpty()) {
+      report.insert(QStringLiteral("integratedGraphics"),
+                    m_hardware.integratedGpuName);
       report.insert(QStringLiteral("integratedGraphicsMemory"),
-                    m_integratedGpuMemory);
+                    m_hardware.integratedGpuMemory);
     }
     if (!ramStr.isEmpty())
       report.insert(QStringLiteral("systemMemory"), ramStr);
@@ -437,8 +586,9 @@ QString SystemInfoProvider::generateSystemReport(
       report.insert(QStringLiteral("pcieLink"), pcieStr);
     if (!secureBoot.isEmpty())
       report.insert(QStringLiteral("platformSecurity"), secureBoot);
-    if (!m_graphicsApiSummary.isEmpty())
-      report.insert(QStringLiteral("computeGraphics"), m_graphicsApiSummary);
+    if (!m_hardware.graphicsApiSummary.isEmpty())
+      report.insert(QStringLiteral("computeGraphics"),
+                    m_hardware.graphicsApiSummary);
     return QString::fromUtf8(
         QJsonDocument(report).toJson(QJsonDocument::Indented));
   }
@@ -452,16 +602,17 @@ QString SystemInfoProvider::generateSystemReport(
   };
   out << (markdown ? QStringLiteral("# ro-Control System Diagnostic Report\n\n")
                    : QStringLiteral("ro-Control System Diagnostic Report\n\n"));
-  out << field(QStringLiteral("Operating System"), m_osName);
-  out << field(QStringLiteral("Linux Kernel"), m_kernelVersion);
+  out << field(QStringLiteral("Operating System"), m_hardware.osName);
+  out << field(QStringLiteral("Linux Kernel"), m_hardware.kernelVersion);
   out << field(QStringLiteral("SELinux"), m_selinuxMode);
-  out << field(QStringLiteral("Desktop Environment"), m_desktopEnvironment);
-  out << field(QStringLiteral("Processor (CPU)"), m_cpuModel);
-  if (!m_motherboardModel.isEmpty()) {
-    out << field(QStringLiteral("Motherboard"), m_motherboardModel);
+  out << field(QStringLiteral("Desktop Environment"),
+               m_hardware.desktopEnvironment);
+  out << field(QStringLiteral("Processor (CPU)"), m_hardware.cpuModel);
+  if (!m_hardware.motherboardModel.isEmpty()) {
+    out << field(QStringLiteral("Motherboard"), m_hardware.motherboardModel);
   }
-  if (!m_biosVersion.isEmpty()) {
-    out << field(QStringLiteral("UEFI / BIOS"), m_biosVersion);
+  if (!m_hardware.biosVersion.isEmpty()) {
+    out << field(QStringLiteral("UEFI / BIOS"), m_hardware.biosVersion);
   }
   if (!gpuName.isEmpty()) {
     out << field(QStringLiteral("Graphics Card (GPU)"), gpuName);
@@ -472,10 +623,12 @@ QString SystemInfoProvider::generateSystemReport(
   if (!vramStr.isEmpty()) {
     out << field(QStringLiteral("Video Memory (VRAM)"), vramStr);
   }
-  if (!m_integratedGpuName.isEmpty() && !m_integratedGpuMemory.isEmpty()) {
-    out << field(QStringLiteral("Integrated Graphics"), m_integratedGpuName);
+  if (!m_hardware.integratedGpuName.isEmpty() &&
+      !m_hardware.integratedGpuMemory.isEmpty()) {
+    out << field(QStringLiteral("Integrated Graphics"),
+                 m_hardware.integratedGpuName);
     out << field(QStringLiteral("Integrated Graphics Memory"),
-                 m_integratedGpuMemory);
+                 m_hardware.integratedGpuMemory);
   }
   if (!ramStr.isEmpty()) {
     out << field(QStringLiteral("System Memory (RAM)"), ramStr);
@@ -486,8 +639,9 @@ QString SystemInfoProvider::generateSystemReport(
   if (!secureBoot.isEmpty()) {
     out << field(QStringLiteral("Platform Security"), secureBoot);
   }
-  if (!m_graphicsApiSummary.isEmpty()) {
-    out << field(QStringLiteral("Compute & Graphics"), m_graphicsApiSummary);
+  if (!m_hardware.graphicsApiSummary.isEmpty()) {
+    out << field(QStringLiteral("Compute & Graphics"),
+                 m_hardware.graphicsApiSummary);
   }
   return report;
 }
@@ -603,8 +757,8 @@ QString SystemInfoProvider::detectMotherboardModel() const {
     return dmi.productName;
   }
 #endif
-  const QString virt = !m_virtualizationType.isEmpty()
-                           ? m_virtualizationType
+  const QString virt = !m_hardware.virtualizationType.isEmpty()
+                           ? m_hardware.virtualizationType
                            : detectVirtualizationType();
   if (!virt.isEmpty()) {
     return QStringLiteral("%1 Virtual Motherboard").arg(virt);
@@ -653,9 +807,8 @@ QString SystemInfoProvider::detectCudaVersion() const {
 
 QString SystemInfoProvider::detectGraphicsApiSummary() const {
   QStringList capabilities;
-  const QString cuda = detectCudaVersion();
-  if (!cuda.isEmpty()) {
-    capabilities << cuda;
+  if (!m_hardware.cudaVersion.isEmpty()) {
+    capabilities << m_hardware.cudaVersion;
   }
 
 #if defined(Q_OS_LINUX)
@@ -679,8 +832,8 @@ QString SystemInfoProvider::detectVirtualizationType() const {
 }
 
 QString SystemInfoProvider::detectDeviceType() const {
-  const QString virtualizationType = !m_virtualizationType.isEmpty()
-                                         ? m_virtualizationType
+  const QString virtualizationType = !m_hardware.virtualizationType.isEmpty()
+                                         ? m_hardware.virtualizationType
                                          : detectVirtualizationType();
   if (!virtualizationType.isEmpty()) {
     if (virtualizationType.compare(QStringLiteral("QEMU"),
@@ -765,7 +918,7 @@ QString SystemInfoProvider::detectIntegratedGpuName() const {
 
 QString SystemInfoProvider::detectIntegratedGpuMemory() const {
 #if defined(Q_OS_LINUX)
-  if (m_integratedGpuName.isEmpty())
+  if (m_hardware.integratedGpuName.isEmpty())
     return {};
   const QDir drmRoot(QStringLiteral("/sys/class/drm"));
   const QFileInfoList cards =

@@ -17,6 +17,30 @@
 <context>
     <name>DriverPage</name>
     <message>
+        <source>Open Ro-Store and search by package name.</source>
+        <translation>Öffnen Sie Ro-Store und suchen Sie nach dem Paketnamen.</translation>
+    </message>
+    <message>
+        <source>Ro-Store capability discovery failed.</source>
+        <translation>Die Funktionen von Ro-Store konnten nicht ermittelt werden.</translation>
+    </message>
+    <message>
+        <source>Ro-Store is not installed.</source>
+        <translation>Ro-Store ist nicht installiert.</translation>
+    </message>
+    <message>
+        <source>Ro-Store navigation contract version is unsupported.</source>
+        <translation>Die Version der Ro-Store-Navigationsschnittstelle wird nicht unterstützt.</translation>
+    </message>
+    <message>
+        <source>Ro-Store navigation is temporarily unavailable.</source>
+        <translation>Die Ro-Store-Navigation ist vorübergehend nicht verfügbar.</translation>
+    </message>
+    <message>
+        <source>Ro-Store supports opening verified package recommendations.</source>
+        <translation>Ro-Store kann geprüfte Paketempfehlungen öffnen.</translation>
+    </message>
+    <message>
         <location filename="../src/qml/pages/DriverPage.qml" line="+20"/>
         <location line="+298"/>
         <location line="+926"/>
@@ -1036,6 +1060,10 @@ Akmod-Module von Drittanbietern erfordern eine MOK-Signierung.</translation>
     <message>
         <source>Open Ro-Store</source>
         <translation>Ro-Store öffnen</translation>
+    </message>
+    <message>
+        <source>Opening Ro-Store…</source>
+        <translation>Ro-Store wird geöffnet…</translation>
     </message>
     <message>
         <source>Restart required — %1</source>
@@ -2724,12 +2752,32 @@ Akmod-Module von Drittanbietern erfordern eine MOK-Signierung.</translation>
         <translation>Systemzustand</translation>
     </message>
     <message>
-        <source>Control service · %1</source>
-        <translation>Steuerungsdienst · %1</translation>
+        <source>Control1 connected</source>
+        <translation>Control1 verbunden</translation>
     </message>
     <message>
-        <source>Retry</source>
-        <translation>Erneut versuchen</translation>
+        <source>Control1 unavailable</source>
+        <translation>Control1 nicht verfügbar</translation>
+    </message>
+    <message>
+        <source>Control1 connection lost</source>
+        <translation>Control1-Verbindung getrennt</translation>
+    </message>
+    <message>
+        <source>Reconnecting to Control1</source>
+        <translation>Verbindung zu Control1 wird wiederhergestellt</translation>
+    </message>
+    <message>
+        <source>Control1 status unknown</source>
+        <translation>Control1-Status unbekannt</translation>
+    </message>
+    <message>
+        <source>%1°C (threshold: %2°C)</source>
+        <translation>%1 °C (Grenzwert: %2 °C)</translation>
+    </message>
+    <message>
+        <source>Open</source>
+        <translation>Öffnen</translation>
     </message>
 </context>
 <context>
@@ -4909,9 +4957,105 @@ Wählen Sie Akzeptieren, um mit der Closed-Source-Installation fortzufahren, ode
         <source>System</source>
         <translation>System</translation>
     </message>
+    <message>
+        <source>Checking GameMode…</source>
+        <translation>GameMode wird geprüft…</translation>
+    </message>
+    <message>
+        <source>Process registered</source>
+        <translation>Prozess registriert</translation>
+    </message>
+    <message>
+        <source>Process not registered</source>
+        <translation>Prozess nicht registriert</translation>
+    </message>
+    <message>
+        <source>GameMode unavailable</source>
+        <translation>GameMode nicht verfügbar</translation>
+    </message>
+    <message>
+        <source>GameMode access denied</source>
+        <translation>GameMode-Zugriff verweigert</translation>
+    </message>
+    <message>
+        <source>Process status unsupported</source>
+        <translation>Prozessstatus wird nicht unterstützt</translation>
+    </message>
+    <message>
+        <source>GameMode query failed</source>
+        <translation>GameMode-Abfrage fehlgeschlagen</translation>
+    </message>
+    <message>
+        <source>Check GameMode</source>
+        <translation>GameMode prüfen</translation>
+    </message>
+    <message>
+        <source>Application identity</source>
+        <translation>Anwendungsidentität</translation>
+    </message>
+    <message>
+        <source>Unverified process identity (read-only)</source>
+        <translation>Unbestätigte Prozessidentität (schreibgeschützt)</translation>
+    </message>
+    <message>
+        <source>System Default</source>
+        <translation>Systemstandard</translation>
+    </message>
+    <message>
+        <source>Balanced</source>
+        <translation>Ausgewogen</translation>
+    </message>
+    <message>
+        <source>Gaming</source>
+        <translation>Gaming</translation>
+    </message>
+    <message>
+        <source>Performance</source>
+        <translation>Leistung</translation>
+    </message>
+    <message>
+        <source>Development</source>
+        <translation>Entwicklung</translation>
+    </message>
+    <message>
+        <source>Power Saver</source>
+        <translation>Energiesparen</translation>
+    </message>
+    <message>
+        <source>AI Workload</source>
+        <translation>KI-Arbeitslast</translation>
+    </message>
+    <message>
+        <source>Application profile intent</source>
+        <translation>Anwendungsprofil-Ziel</translation>
+    </message>
+    <message>
+        <source>Save profile</source>
+        <translation>Profil speichern</translation>
+    </message>
+    <message>
+        <source>Release hold</source>
+        <translation>Anforderung freigeben</translation>
+    </message>
+    <message>
+        <source>Hold profile</source>
+        <translation>Profil anfordern</translation>
+    </message>
 </context>
 <context>
     <name>SystemPage</name>
+    <message>
+        <source>Power Profiles service</source>
+        <translation>Dienst für Energieprofile</translation>
+    </message>
+    <message>
+        <source>Refresh GameMode</source>
+        <translation>GameMode aktualisieren</translation>
+    </message>
+    <message>
+        <source>Refresh power information</source>
+        <translation>Energieinformationen aktualisieren</translation>
+    </message>
     <message>
         <source>%1 configured · %2 enabled</source>
         <translation>%1 konfiguriert · %2 aktiviert</translation>
@@ -6033,6 +6177,278 @@ Wählen Sie Akzeptieren, um mit der Closed-Source-Installation fortzufahren, ode
         <source>System information refresh requested.</source>
         <translation>Die Aktualisierung der Systeminformationen wurde angefordert.</translation>
     </message>
+    <message>
+        <source>Checking…</source>
+        <translation>Wird geprüft…</translation>
+    </message>
+    <message>
+        <source>GameMode installation not detected</source>
+        <translation>GameMode-Installation nicht erkannt</translation>
+    </message>
+    <message>
+        <source>GameMode service unavailable</source>
+        <translation>GameMode-Dienst nicht verfügbar</translation>
+    </message>
+    <message>
+        <source>Available · Inactive</source>
+        <translation>Verfügbar · Inaktiv</translation>
+    </message>
+    <message>
+        <source>Active for another client</source>
+        <translation>Für einen anderen Client aktiv</translation>
+    </message>
+    <message>
+        <source>ro-Control process registered</source>
+        <translation>ro-Control-Prozess registriert</translation>
+    </message>
+    <message>
+        <source>Access denied</source>
+        <translation>Zugriff verweigert</translation>
+    </message>
+    <message>
+        <source>Incompatible provider</source>
+        <translation>Inkompatibler Anbieter</translation>
+    </message>
+    <message>
+        <source>Provider error</source>
+        <translation>Anbieterfehler</translation>
+    </message>
+    <message>
+        <source>System Default</source>
+        <translation>Systemstandard</translation>
+    </message>
+    <message>
+        <source>Balanced</source>
+        <translation>Ausgewogen</translation>
+    </message>
+    <message>
+        <source>Gaming</source>
+        <translation>Gaming</translation>
+    </message>
+    <message>
+        <source>Performance</source>
+        <translation>Leistung</translation>
+    </message>
+    <message>
+        <source>Development</source>
+        <translation>Entwicklung</translation>
+    </message>
+    <message>
+        <source>Power Saver</source>
+        <translation>Energiesparen</translation>
+    </message>
+    <message>
+        <source>AI Workload</source>
+        <translation>KI-Arbeitslast</translation>
+    </message>
+    <message>
+        <source>Custom</source>
+        <translation>Benutzerdefiniert</translation>
+    </message>
+    <message>
+        <source>Steam App ID</source>
+        <translation>Steam-App-ID</translation>
+    </message>
+    <message>
+        <source>Steam · Proton</source>
+        <translation>Steam · Proton</translation>
+    </message>
+    <message>
+        <source>Flatpak ID</source>
+        <translation>Flatpak-ID</translation>
+    </message>
+    <message>
+        <source>Desktop application</source>
+        <translation>Desktop-Anwendung</translation>
+    </message>
+    <message>
+        <source>Unverified process</source>
+        <translation>Unbestätigter Prozess</translation>
+    </message>
+    <message>
+        <source>Application profile preference saved.</source>
+        <translation>Anwendungsprofil-Einstellung gespeichert.</translation>
+    </message>
+    <message>
+        <source>Application profile preference removed.</source>
+        <translation>Anwendungsprofil-Einstellung entfernt.</translation>
+    </message>
+    <message>
+        <source>Requesting temporary provider profile hold…</source>
+        <translation>Temporäre Anbieterprofil-Anforderung wird gesendet…</translation>
+    </message>
+    <message>
+        <source>Temporary provider profile hold is active.</source>
+        <translation>Temporäre Anbieterprofil-Anforderung ist aktiv.</translation>
+    </message>
+    <message>
+        <source>Temporary profile hold is already active for this application.</source>
+        <translation>Für diese Anwendung ist bereits eine temporäre Profilanforderung aktiv.</translation>
+    </message>
+    <message>
+        <source>Temporary profile hold released.</source>
+        <translation>Temporäre Profilanforderung freigegeben.</translation>
+    </message>
+    <message>
+        <source>Application exited; temporary profile hold released.</source>
+        <translation>Anwendung beendet; temporäre Profilanforderung freigegeben.</translation>
+    </message>
+    <message>
+        <source>Hold released after manual or external profile change.</source>
+        <translation>Anforderung nach manueller oder externer Profiländerung freigegeben.</translation>
+    </message>
+    <message>
+        <source>Performance hold released due to thermal safety protection.</source>
+        <translation>Leistungsanforderung aufgrund des thermischen Sicherheitsschutzes freigegeben.</translation>
+    </message>
+    <message>
+        <source>Thermal safety protection is active; performance holds are blocked.</source>
+        <translation>Thermischer Sicherheitsschutz ist aktiv; Leistungsanforderungen sind blockiert.</translation>
+    </message>
+    <message>
+        <source>Performance hold released on battery power.</source>
+        <translation>Leistungsanforderung im Akkubetrieb freigegeben.</translation>
+    </message>
+    <message>
+        <source>Performance hold skipped on battery power (AC-only preference).</source>
+        <translation>Leistungsanforderung im Akkubetrieb übersprungen (Nur-Netzbetrieb-Einstellung).</translation>
+    </message>
+    <message>
+        <source>Temporary profile holds released before system suspend.</source>
+        <translation>Temporäre Profilanforderungen vor dem System-Ruhezustand freigegeben.</translation>
+    </message>
+    <message>
+        <source>Power profile provider disconnected; active hold invalidated.</source>
+        <translation>Energieprofil-Anbieter getrennt; aktive Anforderung ungültig.</translation>
+    </message>
+    <message>
+        <source>Power profile provider is unavailable.</source>
+        <translation>Energieprofil-Anbieter ist nicht verfügbar.</translation>
+    </message>
+    <message>
+        <source>Current provider does not advertise temporary profile holds.</source>
+        <translation>Der aktuelle Anbieter unterstützt keine temporären Profilanforderungen.</translation>
+    </message>
+    <message>
+        <source>Target profile is not supported by the current provider.</source>
+        <translation>Das Zielprofil wird vom aktuellen Anbieter nicht unterstützt.</translation>
+    </message>
+    <message>
+        <source>Active system profile differs from requested hold priority.</source>
+        <translation>Das aktive Systemprofil weicht von der angeforderten Priorität ab.</translation>
+    </message>
+    <message>
+        <source>Provider rejected the temporary profile hold (access denied).</source>
+        <translation>Der Anbieter hat die temporäre Profilanforderung abgelehnt (Zugriff verweigert).</translation>
+    </message>
+    <message>
+        <source>Target process identity changed; request cancelled.</source>
+        <translation>Zielprozessidentität hat sich geändert; Anforderung abgebrochen.</translation>
+    </message>
+    <message>
+        <source>Discarded stale response from a previous service owner.</source>
+        <translation>Veraltete Antwort eines früheren Diensteigentümers verworfen.</translation>
+    </message>
+    <message>
+        <source>System Default observes the system profile without placing a hold.</source>
+        <translation>Systemstandard beobachtet das Systemprofil ohne temporäre Anforderung.</translation>
+    </message>
+    <message>
+        <source>Provider reported an error while updating the profile hold.</source>
+        <translation>Der Anbieter meldete einen Fehler beim Aktualisieren der Profilanforderung.</translation>
+    </message>
+    <message>
+        <source>Gaming &amp; application profile holds</source>
+        <translation>Gaming- &amp; Anwendungsprofil-Anforderungen</translation>
+    </message>
+    <message>
+        <source>Temporary hold contract</source>
+        <translation>Temporärer Anforderungsvertrag</translation>
+    </message>
+    <message>
+        <source>Provider unavailable</source>
+        <translation>Anbieter nicht verfügbar</translation>
+    </message>
+    <message>
+        <source>Supported (PPD HoldProfile)</source>
+        <translation>Unterstützt (PPD HoldProfile)</translation>
+    </message>
+    <message>
+        <source>Unsupported by current provider</source>
+        <translation>Vom aktuellen Anbieter nicht unterstützt</translation>
+    </message>
+    <message>
+        <source>Thermal safety priority</source>
+        <translation>Thermische Sicherheitspriorität</translation>
+    </message>
+    <message>
+        <source>Thermal guard active · performance holds blocked</source>
+        <translation>Thermischer Schutz aktiv · Leistungsanforderungen blockiert</translation>
+    </message>
+    <message>
+        <source>Normal · HealthGuard priority enforced</source>
+        <translation>Normal · HealthGuard-Priorität aktiv</translation>
+    </message>
+    <message>
+        <source>Active profile holds</source>
+        <translation>Aktive Profilanforderungen</translation>
+    </message>
+    <message>
+        <source>%1 owned · %2 external</source>
+        <translation>%1 eigene · %2 externe</translation>
+    </message>
+    <message>
+        <source>Automatically apply approved application profile holds</source>
+        <translation>Genehmigte Anwendungsprofil-Anforderungen automatisch anwenden</translation>
+    </message>
+    <message>
+        <source>Restrict automatic performance holds to AC power</source>
+        <translation>Automatische Leistungsanforderungen auf Netzbetrieb beschränken</translation>
+    </message>
+    <message>
+        <source>Multiple profile holds request different power targets. Provider priority determines the effective system profile.</source>
+        <translation>Mehrere Profilanforderungen verlangen unterschiedliche Energieziele. Die Anbieterpriorität bestimmt das aktive Systemprofil.</translation>
+    </message>
+    <message>
+        <source>%1 → %2</source>
+        <translation>%1 → %2</translation>
+    </message>
+    <message>
+        <source>External hold · %1</source>
+        <translation>Externe Anforderung · %1</translation>
+    </message>
+    <message>
+        <source>Release</source>
+        <translation>Freigeben</translation>
+    </message>
+    <message>
+        <source>No verified Steam, Proton, Flatpak, or desktop-scoped applications observed yet. Select a user process in System Monitor to inspect its application identity.</source>
+        <translation>Noch keine bestätigten Steam-, Proton-, Flatpak- oder Desktop-Anwendungen beobachtet. Wählen Sie im Systemmonitor einen Benutzerprozess aus, um dessen Identität zu prüfen.</translation>
+    </message>
+    <message>
+        <source>%1 · Running (PID %2)</source>
+        <translation>%1 · Läuft (PID %2)</translation>
+    </message>
+    <message>
+        <source>Application profile intent</source>
+        <translation>Anwendungsprofil-Ziel</translation>
+    </message>
+    <message>
+        <source>Release hold</source>
+        <translation>Anforderung freigeben</translation>
+    </message>
+    <message>
+        <source>Hold now</source>
+        <translation>Jetzt anfordern</translation>
+    </message>
+    <message>
+        <source>Remove rule</source>
+        <translation>Regel entfernen</translation>
+    </message>
+    <message>
+        <source>Temporary profile changes require hardware validation.</source>
+        <translation>Vorübergehende Profiländerungen erfordern eine Hardwarevalidierung.</translation>
+    </message>
 </context>
 <context>
     <name>T</name>
@@ -6922,6 +7338,22 @@ Wählen Sie Akzeptieren, um mit der Closed-Source-Installation fortzufahren, ode
 </context>
 <context>
     <name>AiRuntimePage</name>
+    <message>
+        <source>CPU Architecture</source>
+        <translation>CPU-Architektur</translation>
+    </message>
+    <message>
+        <source>Logical Processors</source>
+        <translation>Logische Prozessoren</translation>
+    </message>
+    <message>
+        <source>Physical Cores</source>
+        <translation>Physische Kerne</translation>
+    </message>
+    <message>
+        <source>Run additional hardware and runtime queries.</source>
+        <translation>Zusätzliche Hardware- und Laufzeitabfragen ausführen.</translation>
+    </message>
     <message>
         <source>Compute Runtimes</source>
         <translation>Rechenlaufzeiten</translation>
@@ -8511,6 +8943,10 @@ No packages will be installed automatically.</source>
 <context>
     <name>DiagnosticsPage</name>
     <message>
+        <source>Subject: %1</source>
+        <translation>Objekt: %1</translation>
+    </message>
+    <message>
         <location filename="../src/qml/pages/DiagnosticsPage.qml" line="38"/>
         <source>Normal</source>
         <translation>Normal</translation>
@@ -9172,6 +9608,42 @@ No packages will be installed automatically.</source>
         <source>Control1 connection: %1. Fan and power policy controls depend on this connection.</source>
         <translation>Control1-Verbindung: %1. Lüfter- und Leistungssteuerung benötigen diese Verbindung.</translation>
     </message>
+    <message>
+        <source>Application profile holds</source>
+        <translation>Temporäre Anwendungsprofil-Anforderungen</translation>
+    </message>
+    <message>
+        <source>GameMode session service</source>
+        <translation>GameMode-Sitzungsdienst</translation>
+    </message>
+    <message>
+        <source>Thermal safety protection prevented or released a performance profile hold.</source>
+        <translation>Der thermische Sicherheitsschutz hat eine Leistungsprofil-Anforderung verhindert oder freigegeben.</translation>
+    </message>
+    <message>
+        <source>The active provider profile differs from the requested temporary hold priority.</source>
+        <translation>Das aktive Anbieterprofil weicht von der angeforderten temporären Priorität ab.</translation>
+    </message>
+    <message>
+        <source>The power profile provider disconnected while a temporary hold was active.</source>
+        <translation>Der Energieprofil-Anbieter wurde getrennt, während eine temporäre Anforderung aktiv war.</translation>
+    </message>
+    <message>
+        <source>Multiple temporary profile holds are active simultaneously.</source>
+        <translation>Mehrere temporäre Profilanforderungen sind gleichzeitig aktiv.</translation>
+    </message>
+    <message>
+        <source>Temporary application profile hold ownership and provider read-back.</source>
+        <translation>Eigentümerschaft temporärer Anwendungsprofil-Anforderungen und Anbieter-Rücklesung.</translation>
+    </message>
+    <message>
+        <source>GameMode reported an access or interface error on the session bus.</source>
+        <translation>GameMode meldete einen Zugriffs- oder Schnittstellenfehler auf dem Sitzungsbus.</translation>
+    </message>
+    <message>
+        <source>Read-only observation of the Feral GameMode user session service.</source>
+        <translation>Schreibgeschützte Beobachtung des Feral-GameMode-Benutzersitzungsdienstes.</translation>
+    </message>
 </context>
 <context>
     <name>RoControl::DiagnosticsCenter</name>
@@ -9189,6 +9661,17 @@ No packages will be installed automatically.</source>
         <location filename="../src/backend/system/diagnosticscenter.cpp" line="961"/>
         <source>Technical details</source>
         <translation>Technische Details</translation>
+    </message>
+</context>
+<context>
+    <name>ControlServiceStatus</name>
+    <message>
+        <source>Control service · %1</source>
+        <translation>Steuerungsdienst · %1</translation>
+    </message>
+    <message>
+        <source>Retry</source>
+        <translation>Erneut versuchen</translation>
     </message>
 </context>
 </TS>

@@ -1,14 +1,18 @@
 cmake_minimum_required(VERSION 3.22)
 
 project(ro-control
-    VERSION 1.3.5
+    VERSION 1.4.0
     DESCRIPTION "Linux hardware monitor, cooling controller, and NVIDIA driver manager"
     HOMEPAGE_URL "https://github.com/Project-Ro-ASD/ro-Control"
     LANGUAGES CXX
 )
 
+set(RO_CONTROL_VERSION_SUFFIX "-rc.1")
+set(RO_CONTROL_VERSION "${PROJECT_VERSION}${RO_CONTROL_VERSION_SUFFIX}")
+set(CPACK_PACKAGE_VERSION "${RO_CONTROL_VERSION}")
+
 set(CPACK_PACKAGE_FILE_NAME
-    "${PROJECT_NAME}-${PROJECT_VERSION}-${CMAKE_SYSTEM_PROCESSOR}"
+    "${PROJECT_NAME}-${RO_CONTROL_VERSION}-${CMAKE_SYSTEM_PROCESSOR}"
 )
 
 set(RO_CONTROL_POLICY_ID "io.github.ProjectRoASD.rocontrol.manage-drivers")
@@ -52,6 +56,12 @@ if(ENABLE_ASAN OR ENABLE_UBSAN)
     string(STRIP "${SANITIZER_FLAGS}" SANITIZER_FLAGS)
     set(CMAKE_CXX_FLAGS_DEBUG "${CMAKE_CXX_FLAGS_DEBUG} ${SANITIZER_FLAGS}")
     set(CMAKE_EXE_LINKER_FLAGS_DEBUG "${CMAKE_EXE_LINKER_FLAGS_DEBUG} ${SANITIZER_FLAGS}")
+endif()
+
+option(BUILD_READ_ONLY_PREVIEW "Build only the unprivileged read-only preview" OFF)
+if(BUILD_READ_ONLY_PREVIEW)
+    add_subdirectory(src/preview)
+    return()
 endif()
 
 # ─── Qt6 Setup ───────────────────────────────────────────────────────────────
@@ -143,7 +153,9 @@ set(BACKEND_SOURCES
     src/backend/system/languagemanager.cpp
     src/backend/system/uipreferencesmanager.cpp
     src/backend/system/systeminfoprovider.cpp
+    src/backend/system/gamemodestatus.cpp
     src/backend/fan/fancontroller.cpp
+    src/backend/power/applicationprofilemanager.cpp
     src/backend/power/powercontroller.cpp
     src/backend/system/healthguard.cpp
     src/backend/system/diagnosticscenter.cpp
@@ -300,6 +312,7 @@ qt_add_qml_module(ro-control
         src/qml/components/InfoRow.qml
         src/qml/components/ViewSelector.qml
         src/qml/components/SurfaceCard.qml
+        src/qml/components/ControlServiceStatus.qml
         src/qml/components/MetricCard.qml
         src/qml/components/StatusIndicator.qml
         src/qml/components/ThemedTextField.qml
@@ -394,7 +407,7 @@ target_include_directories(ro-control PRIVATE
 
 target_compile_definitions(ro-control PRIVATE
     RO_CONTROL_POLICY_ID="${RO_CONTROL_POLICY_ID}"
-    RO_CONTROL_APP_VERSION="${PROJECT_VERSION}"
+    RO_CONTROL_APP_VERSION="${RO_CONTROL_VERSION}"
 )
 
 configure_file(
@@ -434,6 +447,9 @@ install(FILES data/icons/io.github.projectroasd.rocontrol.desktop
     DESTINATION ${CMAKE_INSTALL_DATADIR}/applications
 )
 
+install(FILES data/icons/hicolor/scalable/apps/ro-control-symbolic.svg
+    DESTINATION ${CMAKE_INSTALL_DATADIR}/icons/hicolor/scalable/apps
+)
 install(FILES
     data/icons/hicolor/scalable/apps/ro-control.svg
     DESTINATION ${CMAKE_INSTALL_DATADIR}/icons/hicolor/scalable/apps
@@ -546,7 +562,7 @@ endif()
 
 # ─── Summary ─────────────────────────────────────────────────────────────────
 message(STATUS "")
-message(STATUS "ro-control ${PROJECT_VERSION}")
+message(STATUS "ro-control ${RO_CONTROL_VERSION}")
 message(STATUS "  Build type : ${CMAKE_BUILD_TYPE}")
 message(STATUS "  C++ std    : C++${CMAKE_CXX_STANDARD}")
 message(STATUS "  CPU arch   : ${CMAKE_SYSTEM_PROCESSOR}")

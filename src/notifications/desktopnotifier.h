@@ -17,7 +17,7 @@ class DesktopNotifier : public QObject {
 public:
   explicit DesktopNotifier(QObject *parent = nullptr);
 
-  // severity: "warning" or "critical". A repeated alert with the same title
+  // Known severity values are "warning" and "critical". A repeated title
   // updates the open notification instead of stacking a new one.
   void thermalAlert(const QString &title, const QString &message,
                     const QString &severity);
@@ -29,4 +29,5 @@ signals:
 private:
   QHash<QString, QPointer<KNotification>> m_warnings;
   QHash<QString, QPointer<KNotification>> m_criticalAlerts;
+  QHash<QString, QPointer<KNotification>> m_unknownAlerts;
 };

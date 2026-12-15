@@ -3,7 +3,6 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Window
 import "style" as Style
-import "style/StatusText.js" as Status
 import QtQuick.Controls
 import QtQuick.Controls.Material
 import QtQuick.Layouts
@@ -32,12 +31,13 @@ ApplicationWindow {
     required property var powerController
     required property var healthGuard
     required property var systemInfo
+    property var gameModeStatus: null
+    property var processGameModeStatus: null
+    property var applicationProfileManager: null
     required property var languageManager
     required property var uiPreferences
     property var controlClient: null
     property var diagnostics: null
-    readonly property string controlConnection: controlClient?.connectionState ?? "unknown"
-    readonly property bool controlConnecting: ["connecting", "reconnecting"].includes(controlConnection)
     visible: true
     width: 1280
     height: 800
@@ -176,55 +176,6 @@ ApplicationWindow {
     Material.primary: colors.accentB
     Material.background: colors.window
     Material.foreground: colors.text
-
-    header: Pane {
-        padding: colors.tokens.spaceSm
-        background: Rectangle {
-            color: colors.sidebar
-            Rectangle {
-                anchors.bottom: parent.bottom
-                width: parent.width
-                height: colors.tokens.borderWidth
-                color: colors.border
-            }
-        }
-        contentItem: RowLayout {
-            spacing: colors.tokens.spaceSm
-            Item { Layout.fillWidth: true }
-            RowLayout {
-                Layout.minimumWidth: 0
-                spacing: colors.tokens.spaceSm
-                Components.StatusIndicator {
-                    Layout.minimumWidth: 0
-                    Layout.maximumWidth: 340 * root.uiScale
-                    theme: colors
-                    tone: root.controlConnection === "connected" ? "success"
-                        : root.controlConnecting || root.controlConnection === "unknown" ? "neutral" : "warning"
-                    text: qsTr("Control service · %1").arg(Status.label(root.controlConnection))
-                }
-                Components.ActionButton {
-                    objectName: "controlServiceRetry"
-                    visible: !!root.controlClient && root.controlConnection !== "connected"
-                    enabled: !root.controlConnecting
-                    compact: true
-                    theme: colors
-                    uiScale: root.uiScale
-                    text: qsTr("Retry")
-                    onClicked: root.controlClient.probeConnection()
-                }
-                Components.ActionButton {
-                    objectName: "controlServiceDiagnostics"
-                    visible: root.controlConnection !== "connected" && root.activePageId !== "diagnostics"
-                    compact: true
-                    tone: "tertiary"
-                    theme: colors
-                    uiScale: root.uiScale
-                    text: qsTr("System Health")
-                    onClicked: root.navigate("diagnostics")
-                }
-            }
-        }
-    }
 
     Components.TelemetryBuffer {
         id: sharedHistory
@@ -366,6 +317,7 @@ ApplicationWindow {
             RetainedPage {
                 pageKey: "diagnostics"
                 sourceComponent: Pages.DiagnosticsPage {
+                    controlClient: root.controlClient
                     theme: colors
                     uiScale: root.uiScale
                     diagnostics: root.diagnostics
@@ -431,8 +383,8 @@ ApplicationWindow {
             RetainedPage {
                 pageKey: "cooling"
                 sourceComponent: Pages.FanPage {
+                    controlClient: root.controlClient
                     history: sharedHistory
-                    controlConnection: root.controlConnection
                     windowVisible: root.visiblePageId === "cooling"
                     theme: colors
                     darkMode: root.darkMode
@@ -449,6 +401,9 @@ ApplicationWindow {
                 pageKey: "system"
                 sourceComponent: Pages.SystemPage {
                     section: root.systemSection
+                    gameModeStatus: root.gameModeStatus
+                    applicationProfileManager: root.applicationProfileManager
+                    gameModeVisible: root.visiblePageId === "power"
                     verifiedPowerProfile: root.verifiedPowerProfile
                     controlClient: root.controlClient
                     serviceManager: root.serviceManager
@@ -478,6 +433,9 @@ ApplicationWindow {
                 id: resourcesPage
                 pageKey: "monitor"
                 sourceComponent: Pages.SystemMonitorPage {
+                    gameModeStatus: root.processGameModeStatus
+                    applicationProfileManager: root.applicationProfileManager
+                    gameModeVisible: root.visiblePageId === "monitor"
                     theme: colors
                     darkMode: root.darkMode
                     showAdvancedInfo: root.showAdvancedInfo
@@ -503,6 +461,7 @@ ApplicationWindow {
             RetainedPage {
                 pageKey: "services"
                 sourceComponent: Pages.ServicesPage {
+                    controlClient: root.controlClient
                     objectName: "servicesPage"
                     theme: colors
                     darkMode: root.darkMode

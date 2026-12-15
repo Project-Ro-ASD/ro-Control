@@ -78,7 +78,14 @@ TestCase {
         property var updates: ({})
         property var upgradePreview: ({})
         function refresh() {}
-        function rescanHardware() {}
+        signal hardwareRescanFinished()
+        property int reportScans: 0
+        property bool completeReportOnNextTurn: true
+        function requestHardwareRescan() {
+            reportScans++;
+            if (completeReportOnNextTurn)
+                Qt.callLater(hardwareRescanFinished);
+        }
         function setDiagnosticReportFormat(format) { diagnosticReportFormat = format; }
         function setDiagnosticReportDestination(destination) { diagnosticReportDestination = destination; }
         function generateSystemReport(gpu, driver, vram, ram, pci, security, format) {
@@ -93,7 +100,10 @@ TestCase {
             section: "hardware", systemInfo: reportFixture
         });
         verify(page);
+        const scans = reportFixture.reportScans;
         page.openDiagnosticReport();
+        compare(page.generatedReport, "");
+        tryCompare(page, "generatedReport", "fixture:markdown");
         const dialog = findChild(page, "diagnosticReportDialog");
         tryCompare(dialog, "opened", true);
         const views = findChild(dialog.contentItem, "diagnosticReportViews");
@@ -110,10 +120,29 @@ TestCase {
         keyClick(Qt.Key_Down);
         compare(reportFixture.diagnosticReportFormat, "plain");
         compare(page.generatedReport, "fixture:plain");
+        compare(reportFixture.reportScans, scans + 1);
         destination.forceActiveFocus(Qt.TabFocusReason);
         keyClick(Qt.Key_Down);
         compare(reportFixture.diagnosticReportDestination, "clipboard");
         keyClick(Qt.Key_Escape);
+        tryCompare(dialog, "visible", false);
+    }
+
+    function test_diagnosticReportCloseDiscardsPendingSnapshot() {
+        reportFixture.diagnosticReportDestination = "preview";
+        const page = createTemporaryObject(system, testCase.parent, {
+            section: "hardware", systemInfo: reportFixture
+        });
+        verify(page);
+        reportFixture.completeReportOnNextTurn = false;
+        page.openDiagnosticReport();
+        reportFixture.completeReportOnNextTurn = true;
+        const dialog = findChild(page, "diagnosticReportDialog");
+        verify(dialog.visible);
+        dialog.close();
+        reportFixture.hardwareRescanFinished();
+        compare(page.reportCollectionStage, 0);
+        compare(page.generatedReport, "");
         tryCompare(dialog, "visible", false);
     }
 
@@ -225,5 +254,58 @@ TestCase {
         compare(card.stateText, "Data is stale");
         network.interfaces = [{rateValid: false, rxBytesPerSec: 0, txBytesPerSec: 0}];
         compare(page.networkValueText(), "—");
+    }
+
+    function test_powerGamingAndApplicationProfileControls() {
+        const gmMock = Qt.createQmlObject(
+            'import QtQuick; QtObject { property string state: "external"; property int refreshes: 0; function refresh() { refreshes++; } }',
+            testCase);
+        const profileMock = Qt.createQmlObject(
+            'import QtQuick; QtObject {' +
+            ' property bool providerAvailable: true;' +
+            ' property bool holdSupported: true;' +
+            ' property bool holdActionsEnabled: true;' +
+            ' property bool thermalSafetyActive: false;' +
+            ' property bool autoApplyEnabled: false;' +
+            ' property bool acOnlyPerformance: true;' +
+            ' property bool conflictActive: true;' +
+            ' property bool requestInFlight: false;' +
+            ' property int externalHoldCount: 1;' +
+            ' property string lastOperationCode: "hold_active";' +
+            ' property var activeHolds: [' +
+            '   {cookie: 101, appId: "steam:app:1091500", displayName: "Cyber Fixture", intent: "gaming", profile: "performance", ownedByRoControl: true},' +
+            '   {cookie: 0, appId: "org.external.Session", displayName: "org.external.Session", intent: "external", profile: "power-saver", ownedByRoControl: false}' +
+            ' ];' +
+            ' property var runningApplications: [{appId: "steam:app:1091500", pid: 4100, startTimeTicks: 91000}];' +
+            ' property var discoveredApplications: [' +
+            '   {appId: "steam:app:1091500", displayName: "Cyber Fixture", sourceKind: "proton_game", hasRule: true, rule: {intent: "gaming", allowOnBattery: false}}' +
+            ' ];' +
+            ' property string releasedId: "";' +
+            ' function refreshProvider() {}' +
+            ' function releaseHoldForApplication(id) { releasedId = id; }' +
+            ' function setApplicationRule() { return true; }' +
+            ' function removeApplicationRule() { return true; }' +
+            ' function requestHoldForApplication() {}' +
+            '}',
+            testCase);
+        const page = createTemporaryObject(system, testCase.parent, {
+            section: "power",
+            gameModeVisible: true,
+            gameModeStatus: gmMock,
+            applicationProfileManager: profileMock
+        });
+        verify(page);
+        compare(page.gameModeLabel(gmMock.state), "Active for another client");
+        const card = findChild(page, "applicationProfilesCard");
+        verify(card && card.visible);
+        const summary = findChild(card, "activeProfileHoldsSummary");
+        verify(summary);
+        compare(summary.value, "1 owned · 1 external");
+        const autoSwitch = findChild(card, "autoApplyProfilesSwitch");
+        const acSwitch = findChild(card, "acOnlyProfilesSwitch");
+        verify(autoSwitch && !autoSwitch.checked);
+        verify(acSwitch && acSwitch.checked);
+        gmMock.destroy();
+        profileMock.destroy();
     }
 }

@@ -18,6 +18,8 @@ namespace RoControl {
 
 class DriverTransactionManager : public QObject {
   Q_OBJECT
+  Q_PROPERTY(bool reconciliationPending READ reconciliationPending NOTIFY
+                 reconciliationPendingChanged)
 
   Q_PROPERTY(bool active READ active NOTIFY stateChanged)
   Q_PROPERTY(bool hasVisibleStatus READ hasVisibleStatus NOTIFY stateChanged)
@@ -206,6 +208,8 @@ public:
   // Inspect persisted state and reconcile against current system (including
   // post-reboot checks).
   Q_INVOKABLE void reconcileWithSystem();
+  Q_INVOKABLE void reconcileWithSystemAsync();
+  bool reconciliationPending() const { return m_reconciliationPending; }
   Q_INVOKABLE void dismissStatus();
 
   // Synchronous execution entry point (intended to be called from a worker
@@ -246,9 +250,25 @@ public:
 
 signals:
   void stateChanged();
+  void reconciliationPendingChanged();
   void progressMessage(const QString &message);
 
 private:
+  struct Reconciliation {
+    SystemProbeFn probe;
+    Operation operation = Operation::None;
+    Stage stage = Stage::Idle;
+    QString targetVersion;
+    QString bootId;
+    quint64 revision = 0;
+  };
+  Reconciliation reconciliation() const;
+  void applyReconciliation(const Reconciliation &request,
+                           const SystemSnapshot &snapshot);
+  bool m_reconciliationPending = false;
+  bool m_reconciliationQueued = false;
+  quint64 m_reconciliationRevision = 0;
+
   bool tryAcquireConcurrencyLock(QString *reason);
   void releaseConcurrencyLock();
   bool persistStateLocked();

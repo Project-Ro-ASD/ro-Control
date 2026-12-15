@@ -272,10 +272,10 @@ Item {
         interval: 1000
         repeat: true
         onTriggered: {
-            history.now = Date.now();
+            const nextNow = Date.now();
             for (const key of Object.keys(history.buffers)) {
                 const rows = history.buffers[key];
-                while (rows.length && rows[0].time < history.now - history.retentionMs)
+                while (rows.length && rows[0].time < nextNow - history.retentionMs)
                     rows.shift();
                 if (!rows.length) {
                     delete history.buffers[key];
@@ -283,8 +283,11 @@ Item {
                     history.dirty = true;
                 }
             }
-            if (history.dirty) {
-                history.dirty = false;
+            const wasDirty = history.dirty;
+            history.dirty = false;
+            if (nextNow !== history.now) {
+                history.now = nextNow;
+            } else if (wasDirty) {
                 ++history.revision;
             }
         }

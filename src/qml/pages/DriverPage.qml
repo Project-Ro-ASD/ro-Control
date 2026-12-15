@@ -7,6 +7,31 @@ import "../components" as Components
 
 Item {
     id: page
+
+    property bool roStoreHandoffPending: false
+
+    Connections {
+        target: page.driverCenter
+        ignoreUnknownSignals: true
+
+        function onRoStoreHandoffFinished(result) {
+            page.roStoreHandoffPending = false;
+            page.roStoreActionMessage = result.message || "";
+        }
+    }
+
+
+    function storeStatusMessage(status) {
+        switch (status) {
+        case "not_installed": return qsTr("Ro-Store is not installed.");
+        case "launch_app_only": return qsTr("Open Ro-Store and search by package name.");
+        case "temporarily_unavailable": return qsTr("Ro-Store navigation is temporarily unavailable.");
+        case "failed": return qsTr("Ro-Store capability discovery failed.");
+        case "incompatible_contract": return qsTr("Ro-Store navigation contract version is unsupported.");
+        case "package_handoff_supported": return qsTr("Ro-Store supports opening verified package recommendations.");
+        default: return qsTr("Unknown");
+        }
+    }
     Style.Theme { id: fallbackTheme; darkMode: page.darkMode }
     required property var nvidiaDetector
     required property var nvidiaInstaller
@@ -43,10 +68,11 @@ Item {
     property string pendingDriverStateText: ""
     property string pendingDriverStateTone: "info"
     property bool postOperationRefreshPending: false
+    property bool driverPageInitialized: false
     readonly property var driverTransaction: page.nvidiaInstaller && page.nvidiaInstaller.transaction ? page.nvidiaInstaller.transaction : null
     readonly property bool transactionVisible: !!(driverTransaction && driverTransaction.hasVisibleStatus)
     readonly property bool transactionRebootRequired: !!(driverTransaction && driverTransaction.rebootRequired)
-    readonly property bool backendBusy: page.nvidiaInstaller.busy || page.nvidiaUpdater.busy || !!(driverTransaction && driverTransaction.active)
+    readonly property bool backendBusy: page.nvidiaInstaller.busy || page.nvidiaUpdater.busy || !!(driverTransaction && (driverTransaction.active || driverTransaction.reconciliationPending))
     readonly property bool operationRunning: page.operationActive || page.backendBusy
     readonly property bool remoteDriverCatalogAvailable: page.nvidiaUpdater.latestVersion.length > 0 || page.nvidiaUpdater.availableVersions.length > 0
     readonly property bool canInstallLatestRemoteDriver: page.nvidiaDetector.gpuFound && remoteDriverCatalogAvailable
@@ -326,8 +352,8 @@ Item {
         postOperationRefreshPending = true;
         page.appendLog(qsTr("System"), qsTr("Refreshing driver status shown on this page..."));
         page.nvidiaDetector.refresh();
-        if (page.driverTransaction && page.driverTransaction.reconcileWithSystem)
-            page.driverTransaction.reconcileWithSystem();
+        if (page.driverTransaction && page.driverTransaction.reconcileWithSystemAsync)
+            page.driverTransaction.reconcileWithSystemAsync();
         page.suppressPassiveStatus = true;
         page.nvidiaUpdater.checkForUpdate();
         page.nvidiaInstaller.refreshProprietaryAgreement();
@@ -993,14 +1019,16 @@ Item {
                                 compact: true
                                 Layout.maximumWidth: parent.width * 0.48
                                 visible: !!(page.driverCenter && page.driverCenter.requestRoStorePackageHandoff)
-                                enabled: page.roStoreBoundary.available === true
+                                enabled: page.roStoreBoundary.available === true && !page.roStoreHandoffPending
                                 text: page.roStoreBoundary.contractVerified && modelData.canOpenPackage
                                       && page.roStoreBoundary.status === "package_handoff_supported"
                                       ? qsTr("View in Ro-Store") : qsTr("Open Ro-Store")
                                 Accessible.name: text + " — " + modelData.packageId
                                 onClicked: {
-                                    const result = page.driverCenter.requestRoStorePackageHandoff(modelData.packageId, true);
-                                    page.roStoreActionMessage = result.message || "";
+                                    const result = page.driverCenter.requestRoStorePackageHandoff(modelData.packageId, true, true);
+                                    page.roStoreHandoffPending = result.status === "pending";
+                                    page.roStoreActionMessage = page.roStoreHandoffPending
+                                        ? qsTranslate("DriverPage", "Opening Ro-Store…") : (result.message || "");
                                 }
                             }
                         }
@@ -1054,7 +1082,7 @@ Item {
                         font.pixelSize: Math.round(11 * page.uiScale)
                         text: qsTr("RO Store handoff (%1): %2")
                             .arg(Status.integration(page.roStoreBoundary.status ?? "unknown"))
-                            .arg(page.roStoreBoundary.reason || "")
+                            .arg(page.storeStatusMessage(page.roStoreBoundary.status))
                     }
                     Repeater {
                         model: platformDetails.checked ? (page.driverCenter?.repositories ?? []) : []
@@ -2038,15 +2066,20 @@ Item {
         }
     }
 
-    Component.onCompleted: {
-        page.nvidiaDetector.refresh();
-        page.nvidiaInstaller.refreshProprietaryAgreement();
-        if (page.driverTransaction && page.driverTransaction.reconcileWithSystem) {
-            page.driverTransaction.reconcileWithSystem();
-        }
-        if (!page.catalogAvailable && page.nvidiaDetector.gpuFound) {
+    function checkInitialDriverUpdates() {
+        if (page.driverPageInitialized && !page.catalogAvailable && page.nvidiaHardwareAvailable)
             page.nvidiaUpdater.checkForUpdate();
+    }
+
+    onNvidiaHardwareAvailableChanged: page.checkInitialDriverUpdates()
+
+    Component.onCompleted: {
+        page.driverPageInitialized = true;
+        page.nvidiaInstaller.refreshProprietaryAgreement();
+        if (page.driverTransaction && page.driverTransaction.reconcileWithSystemAsync) {
+            page.driverTransaction.reconcileWithSystemAsync();
         }
+        page.checkInitialDriverUpdates();
     }
 
     Components.ThemedDialog {

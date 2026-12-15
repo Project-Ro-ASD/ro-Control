@@ -10,15 +10,17 @@
 #include "system/commandrunner.h"
 
 // Gercek zamanli GPU istatistikleri
+class QTextStream;
+
 class GpuMonitor : public QObject {
   Q_OBJECT
   Q_PROPERTY(QVariantList monitoringDevices READ monitoringDevices NOTIFY
                  metricsChanged)
   Q_PROPERTY(QVariantMap metrics READ metrics NOTIFY metricsChanged)
-  Q_PROPERTY(
-      QVariantMap hybridGraphics READ hybridGraphics NOTIFY metricsChanged)
-  Q_PROPERTY(QVariantMap hardwareCompatibility READ hardwareCompatibility NOTIFY
-                 metricsChanged)
+  Q_PROPERTY(QVariantMap hybridGraphics READ hybridGraphicsForView NOTIFY
+                 hardwareOverviewChanged)
+  Q_PROPERTY(QVariantMap hardwareCompatibility READ hardwareCompatibilityForView
+                 NOTIFY hardwareOverviewChanged)
   Q_PROPERTY(bool monitoringActive READ monitoringActive WRITE
                  setMonitoringActive NOTIFY monitoringActiveChanged)
   Q_PROPERTY(QString monitoredGpuId READ monitoredGpuId WRITE setMonitoredGpuId
@@ -65,7 +67,8 @@ class GpuMonitor : public QObject {
 
 public:
   explicit GpuMonitor(QObject *parent = nullptr,
-                      bool processSamplingEnabled = true);
+                      bool processSamplingEnabled = true,
+                      bool captureSamplingReceipt = false);
 
   QVariantMap metrics() const;
   bool available() const;
@@ -122,6 +125,8 @@ public:
   Q_INVOKABLE QVariantMap monitoringMetrics(const QString &gpuId) const;
   QVariantMap hybridGraphics() const;
   QVariantMap hardwareCompatibility() const;
+  QVariantMap hybridGraphicsForView();
+  QVariantMap hardwareCompatibilityForView();
   bool monitoringActive() const { return m_monitoringActive; }
   Q_INVOKABLE void setMonitoringActive(bool active);
   QString monitoredGpuId() const { return m_monitoredGpuId; }
@@ -140,6 +145,8 @@ public:
   // Monotonic (CLOCK_MONOTONIC, ms) record of the last sampling events: timer
   // ticks, deferred ticks, worker start/end, publication and discarded samples.
   QVariantList samplingTimeline() const;
+  void writeSamplingReceipt(QTextStream &out) const;
+  void recordThermalHandling();
   bool inventoryObserved() const {
     return m_drmCapturedAt > 0 && !m_drmDeadline.hasExpired();
   }
@@ -148,6 +155,7 @@ public:
 
 signals:
   void metricsChanged();
+  void hardwareOverviewChanged();
   void availableChanged();
   void runningChanged();
   void gpuNameChanged();
@@ -167,6 +175,7 @@ signals:
   void graphicsClockMHzChanged();
   void memoryClockMHzChanged();
   void pcieLinkStatusChanged();
+  void refreshCompleted();
   void gpuProcessesChanged();
   void gpuDevicesChanged();
   void selectedGpuIndexChanged();
@@ -200,7 +209,7 @@ private:
   static Sample fetchSample(int index, const QString &uuid,
                             const QString &drmDevice, QDeadlineTimer deadline,
                             bool collectInventory, bool probeNvidia);
-  void publishSample(const Sample &sample);
+  void publishSample(const Sample &sample, qint64 submittedMs);
   void processRefreshResult(const Sample &sample);
   void clearMetrics();
   void setAvailable(bool value);
@@ -241,6 +250,14 @@ private:
   quint64 m_generation = 0;
   QVariantList m_monitoringDevices;
   QHash<QString, QVariantMap> m_monitoringSamples;
+  QVariantMap hardwareOverviewForView();
+  QVariantMap m_hardwareOverview;
+  QVariantList m_overviewDevices;
+  QDeadlineTimer m_overviewDeadline;
+  quint64 m_overviewDriverGeneration = 0;
+  quint64 m_overviewHardwareGeneration = 0;
+  quint64 m_overviewRevision = 0;
+  bool m_overviewPending = false;
   mutable QVariantMap m_compatibilityReport;
   mutable QVariantList m_compatibilityDevices;
   mutable QDeadlineTimer m_compatibilityDeadline;
@@ -270,6 +287,25 @@ private:
   quint64 m_deferredTicks = 0;
   quint64 m_discardedSamples = 0;
   QList<TimingRecord> m_timeline;
+  struct SampleReceipt {
+    quint64 generation;
+    qint64 submittedMs;
+    qint64 workerStartedMs;
+    qint64 capturedMs;
+    qint64 deliveryMs;
+    qint64 publishedMs;
+    qint64 thermalHandledMs;
+    qint64 timerDelayMs;
+    qint64 queryMs;
+    quint64 deferredTicks;
+    quint64 discardedSamples;
+    bool valid;
+    bool stale;
+  };
+  QList<SampleReceipt> m_samplingReceipt;
+  qsizetype m_receiptLimit = 0;
+  qint64 m_thermalHandledMs = -1;
+  quint64 m_receiptOverflow = 0;
   bool m_diagnosticsInventoryEnabled = false;
   QElapsedTimer m_samplingClock;
   qint64 m_queryDurationMs = -1;

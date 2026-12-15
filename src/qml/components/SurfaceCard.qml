@@ -7,6 +7,7 @@ Control {
     required property var theme
     property real uiScale: 1
     property string title
+    property real headingSpacing: theme.tokens.spaceMd
     property string subtitle
     default property alias content: body.data
     padding: Math.round(theme.tokens.spaceLg * uiScale)
@@ -20,7 +21,7 @@ Control {
     }
 
     contentItem: ColumnLayout {
-        spacing: card.theme.tokens.spaceMd
+        spacing: card.headingSpacing
 
         Label {
             Layout.fillWidth: true

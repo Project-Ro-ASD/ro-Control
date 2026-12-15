@@ -16,8 +16,10 @@
 #include <QFutureWatcher>
 #include <QRegularExpression>
 #include <QSaveFile>
+#include <QScopeGuard>
 #include <QSet>
 #include <QSettings>
+#include <QTextStream>
 #include <QThreadPool>
 #include <QtConcurrent>
 #include <algorithm>
@@ -685,8 +687,16 @@ struct GpuMonitor::Sample {
   int memory = 0;
 };
 
-GpuMonitor::GpuMonitor(QObject *parent, bool processSamplingEnabled)
+GpuMonitor::GpuMonitor(QObject *parent, bool processSamplingEnabled,
+                       bool captureSamplingReceipt)
     : QObject(parent), m_processSamplingEnabled(processSamplingEnabled) {
+  if (captureSamplingReceipt) {
+    // Two hours at 250 ms with headroom. Preserve the first records and
+    // account for any overflow without I/O on the sampling path.
+    m_receiptLimit = 32768;
+    m_samplingReceipt.reserve(m_receiptLimit);
+  }
+
   QSettings settings;
   m_selectedGpuIndex =
       settings.value(QStringLiteral("gpu/selectedIndex"), 0).toInt();
@@ -714,6 +724,8 @@ GpuMonitor::GpuMonitor(QObject *parent, bool processSamplingEnabled)
     }
   }
 
+  connect(this, &GpuMonitor::metricsChanged, this,
+          &GpuMonitor::hardwareOverviewChanged);
   m_timer.setInterval(1000);
   m_timer.setTimerType(Qt::CoarseTimer);
   m_samplingClock.start();
@@ -1216,6 +1228,34 @@ QVariantList GpuMonitor::samplingTimeline() const {
   return timeline;
 }
 
+void GpuMonitor::recordThermalHandling() {
+  if (m_receiptLimit)
+    m_thermalHandledMs = monotonicNowMs();
+}
+
+void GpuMonitor::writeSamplingReceipt(QTextStream &out) const {
+  if (!m_receiptLimit)
+    return;
+
+  out << "thermal-receipt v1 capacity=" << m_receiptLimit
+      << " records=" << m_samplingReceipt.size()
+      << " overflow=" << m_receiptOverflow
+      << " finalGeneration=" << m_samplingGeneration << '\n';
+  out << "generation,submittedMs,workerStartedMs,capturedMs,deliveryMs,"
+         "publishedMs,thermalHandledMs,timerDelayMs,queryMs,deferredTicks,"
+         "discardedSamples,valid,stale\n";
+  for (const auto &record : m_samplingReceipt) {
+    out << record.generation << ',' << record.submittedMs << ','
+        << record.workerStartedMs << ',' << record.capturedMs << ','
+        << record.deliveryMs << ',' << record.publishedMs << ','
+        << record.thermalHandledMs << ',' << record.timerDelayMs << ','
+        << record.queryMs << ',' << record.deferredTicks << ','
+        << record.discardedSamples << ',' << static_cast<int>(record.valid)
+        << ',' << static_cast<int>(record.stale) << '\n';
+  }
+  out << "thermal-receipt end" << Qt::endl;
+}
+
 void GpuMonitor::recordTiming(TimingEvent kind, qint64 monotonicMs,
                               quint64 generation, qint64 value) {
   if (m_timeline.size() >= kSamplingTimelineCapacity)
@@ -1225,6 +1265,8 @@ void GpuMonitor::recordTiming(TimingEvent kind, qint64 monotonicMs,
 
 bool GpuMonitor::advanceGeneration() {
   ++m_generation;
+  ++m_overviewRevision;
+  m_overviewDeadline = QDeadlineTimer();
   m_refreshQueued = false;
   return std::exchange(m_asyncRefreshInFlight, false);
 }
@@ -1232,10 +1274,12 @@ bool GpuMonitor::advanceGeneration() {
 void GpuMonitor::refresh() {
   advanceGeneration();
   m_nvidiaFailureCount = 0;
+  const auto submittedMs = monotonicNowMs();
   publishSample(
       fetchSample(m_selectedGpuIndex, m_selectedGpuUuid, m_drmDevice,
                   QDeadlineTimer(updateInterval() * 3LL / 2, Qt::PreciseTimer),
-                  m_processSamplingEnabled, true));
+                  m_processSamplingEnabled, true),
+      submittedMs);
   if (m_processSamplingEnabled && !m_selectedGpuUuid.isEmpty()) {
     m_gpuProcesses = probeGpuProcesses(m_selectedGpuUuid);
     emit gpuProcessesChanged();
@@ -1244,6 +1288,8 @@ void GpuMonitor::refresh() {
 
 void GpuMonitor::requestRefresh() {
   m_compatibilityDeadline = QDeadlineTimer();
+  m_overviewDeadline = QDeadlineTimer();
+  ++m_overviewRevision;
   refreshAsync();
 }
 
@@ -1259,13 +1305,14 @@ void GpuMonitor::refreshAsync() {
   m_asyncRefreshInFlight = true;
   m_refreshQueued = false;
   const auto generation = m_generation;
-  recordTiming(TimingEvent::Submit, monotonicNowMs(), generation);
+  const auto submittedMs = monotonicNowMs();
+  recordTiming(TimingEvent::Submit, submittedMs, generation);
   const bool collectInventory =
       (m_processSamplingEnabled && m_monitoringActive) ||
       m_diagnosticsInventoryEnabled;
   auto *watcher = new QFutureWatcher<Sample>(this);
   connect(watcher, &QFutureWatcher<Sample>::finished, this,
-          [this, watcher, generation] {
+          [this, watcher, generation, submittedMs] {
             const auto sample = watcher->result();
             watcher->deleteLater();
             recordTiming(TimingEvent::WorkerStart,
@@ -1281,9 +1328,10 @@ void GpuMonitor::refreshAsync() {
               return;
             }
             m_asyncRefreshInFlight = false;
-            publishSample(sample);
+            publishSample(sample, submittedMs);
             recordTiming(TimingEvent::Publish, monotonicNowMs(), generation);
             queryGpuProcesses();
+            emit refreshCompleted();
             if (std::exchange(m_refreshQueued, false) && m_timer.isActive()) {
               refreshAsync();
             }
@@ -1296,7 +1344,25 @@ void GpuMonitor::refreshAsync() {
       m_selectedGpuUuid.isEmpty() ? m_nvidiaRetry.hasExpired() : true));
 }
 
-void GpuMonitor::publishSample(const Sample &sample) {
+void GpuMonitor::publishSample(const Sample &sample, qint64 submittedMs) {
+  const auto deliveryMs = m_receiptLimit ? monotonicNowMs() : 0;
+  if (m_receiptLimit)
+    m_thermalHandledMs = -1;
+  bool stale = false;
+  bool valid = false;
+  const auto receipt = qScopeGuard([&] {
+    if (!m_receiptLimit)
+      return;
+    if (m_samplingReceipt.size() == m_receiptLimit) {
+      ++m_receiptOverflow;
+      return;
+    }
+    m_samplingReceipt.append(
+        {m_samplingGeneration, submittedMs, sample.workerStartedMonotonicMs,
+         sample.capturedMonotonicMs, deliveryMs, monotonicNowMs(),
+         m_thermalHandledMs, m_eventLoopDelayMs, sample.queryDurationMs,
+         m_deferredTicks, m_discardedSamples, valid, stale});
+  });
   m_queryDurationMs = sample.queryDurationMs;
   m_samplingCapturedAt = sample.capturedAt;
   m_sampleIntervalMs =
@@ -1368,6 +1434,7 @@ void GpuMonitor::publishSample(const Sample &sample) {
   }
 
   if (sample.deadline.hasExpired()) {
+    stale = true;
     m_metricsCapturedAt = sample.capturedAt;
     m_metricsDeadline = sample.deadline;
     clearMetrics();
@@ -1399,6 +1466,7 @@ void GpuMonitor::publishSample(const Sample &sample) {
     m_drmDevice = sample.drmDevice;
   }
   processRefreshResult(sample);
+  valid = m_thermalSample.isValid();
 
   m_metrics = sample.extra;
   m_metricsCapturedAt = sample.capturedAt;
@@ -1688,6 +1756,55 @@ QVariantMap GpuMonitor::hardwareCompatibility() const {
     m_compatibilityDeadline = QDeadlineTimer(15000);
   }
   return m_compatibilityReport;
+}
+
+QVariantMap GpuMonitor::hardwareOverviewForView() {
+  using namespace RoControl;
+  const auto driverGeneration = HardwareProbe::driverCacheGeneration();
+  const auto hardwareGeneration = HardwareProbe::hardwareCacheGeneration();
+  const bool sameInventory = m_overviewDevices == m_monitoringDevices &&
+                             m_overviewDriverGeneration == driverGeneration &&
+                             m_overviewHardwareGeneration == hardwareGeneration;
+  if (!m_overviewPending &&
+      (!sameInventory || m_overviewDeadline.hasExpired())) {
+    m_overviewPending = true;
+    const auto revision = m_overviewRevision;
+    const auto devices = m_monitoringDevices;
+    auto *watcher = new QFutureWatcher<QVariantMap>(this);
+    connect(watcher, &QFutureWatcherBase::finished, this,
+            [this, watcher, revision, devices, driverGeneration,
+             hardwareGeneration] {
+              auto result = watcher->result();
+              watcher->deleteLater();
+              m_overviewPending = false;
+              if (revision == m_overviewRevision &&
+                  devices == m_monitoringDevices &&
+                  driverGeneration == HardwareProbe::driverCacheGeneration() &&
+                  hardwareGeneration ==
+                      HardwareProbe::hardwareCacheGeneration()) {
+                m_hardwareOverview = std::move(result);
+                m_overviewDevices = devices;
+                m_overviewDriverGeneration = driverGeneration;
+                m_overviewHardwareGeneration = hardwareGeneration;
+                m_overviewDeadline = QDeadlineTimer(15000);
+              }
+              emit hardwareOverviewChanged();
+            });
+    watcher->setFuture(
+        QtConcurrent::run(&ProviderRegistry::collectHardwareOverview,
+                          ProviderRegistry::captureGpuProviders(this)));
+  }
+  return sameInventory ? m_hardwareOverview : QVariantMap{};
+}
+
+QVariantMap GpuMonitor::hybridGraphicsForView() {
+  return hardwareOverviewForView().value(QStringLiteral("hybrid")).toMap();
+}
+
+QVariantMap GpuMonitor::hardwareCompatibilityForView() {
+  return hardwareOverviewForView()
+      .value(QStringLiteral("compatibility"))
+      .toMap();
 }
 
 void GpuMonitor::setMonitoringActive(bool active) {

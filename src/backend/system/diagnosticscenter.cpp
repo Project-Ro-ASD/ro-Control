@@ -690,6 +690,71 @@ void DiagnosticsCenter::powerProfile(const QVariantMap &snapshot) {
   replace("power.profile", {row});
 }
 
+void DiagnosticsCenter::performanceManagement(
+    const QVariantMap &profileSnapshot, const QString &gameModeState) {
+  QList<Check> rows;
+  const bool available = profileSnapshot.value("providerAvailable").toBool();
+  const bool mismatch = profileSnapshot.value("readbackMismatch").toBool();
+  const bool conflict = profileSnapshot.value("conflictActive").toBool();
+  const bool thermalSafety =
+      profileSnapshot.value("thermalSafetyActive").toBool();
+  const bool unexpectedRelease =
+      profileSnapshot.value("unexpectedRelease").toBool();
+  const QString opCode = profileSnapshot.value("lastOperationCode").toString();
+  const bool thermalBlocked =
+      thermalSafety && (opCode == QLatin1String("thermal_safety_blocked") ||
+                        opCode == QLatin1String("released_thermal_safety"));
+  const bool hasIncident = mismatch || unexpectedRelease || thermalBlocked;
+
+  auto holdRow = evidence(
+      "power.application_profiles", "power_profiles_daemon", "power",
+      {{"status", available || hasIncident ? "ready" : "unavailable"},
+       {"capturedAtUtcMs", profileSnapshot.value("sampledAtUtcMs", nowMs())},
+       {"generation", profileSnapshot.value("generation")}},
+      60000);
+  if (holdRow.validity == "valid") {
+    holdRow.measurements = {
+        {"providerAvailable", available},
+        {"holdSupported", profileSnapshot.value("holdSupported").toBool()},
+        {"ownedHoldCount", profileSnapshot.value("ownedHoldCount").toInt()},
+        {"externalHoldCount",
+         profileSnapshot.value("externalHoldCount").toInt()},
+        {"conflictActive", conflict},
+        {"readbackMismatch", mismatch},
+        {"thermalSafetyOverride", thermalBlocked},
+        {"unexpectedRelease", unexpectedRelease}};
+    holdRow.severity =
+        hasIncident ? Severity::Warning
+        : (conflict || profileSnapshot.value("ownedHoldCount").toInt() > 0 ||
+           profileSnapshot.value("externalHoldCount").toInt() > 0)
+            ? Severity::Informational
+            : Severity::Normal;
+  }
+  rows.append(holdRow);
+
+  if (!gameModeState.isEmpty() && gameModeState != QLatin1String("unknown") &&
+      gameModeState != QLatin1String("checking")) {
+    const bool accessOrProviderIssue =
+        gameModeState == QLatin1String("denied") ||
+        gameModeState == QLatin1String("incompatible") ||
+        gameModeState == QLatin1String("error");
+    const bool activeSession = gameModeState == QLatin1String("external") ||
+                               gameModeState == QLatin1String("registered");
+    auto gmRow =
+        evidence("power.gamemode", "gamemode_dbus", "power", observed(), 60000);
+    gmRow.measurements = {
+        {"accessIssue", accessOrProviderIssue},
+        {"activeSession", activeSession},
+        {"serviceReachable",
+         gameModeState == QLatin1String("available") || activeSession}};
+    gmRow.severity = accessOrProviderIssue ? Severity::Warning
+                     : activeSession       ? Severity::Informational
+                                           : Severity::Normal;
+    rows.append(gmRow);
+  }
+  replace("power.performance", rows);
+}
+
 void DiagnosticsCenter::storage(const QVariantMap &metrics,
                                 const QVariantList &mounts, int interval) {
   const auto meta = metrics.value("meta").toMap();

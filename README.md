@@ -1,23 +1,68 @@
 # ro-Control
 
-**Central Hardware, Graphics, and Thermal Management Suite for Ro-ASD.**
+**Linux hardware diagnostics, monitoring, and device management for Ro-ASD.**
 
----
+ro-Control combines a C++ backend, a Qt 6/QML desktop, a scriptable CLI, and
+the system-bus Control1 service. The desktop shows provider availability and
+puts hardware controls behind the applicable service and Polkit checks.
 
-## Overview
+## Features
 
-**ro-Control** is the central hardware and graphics control suite developed for the **Ro-ASD** operating system. It integrates NVIDIA driver lifecycle management, intelligent multi-fan cooling control, live hardware diagnostics, and background thermal safety protection into a native desktop experience and a headless CLI.
+- **System Health and monitoring** cover hardware diagnostics, exportable
+  reports, CPU, memory, disk, network, GPU and per-process signals. Available
+  measurements depend on the Linux provider and device.
+- **Hardware** uses Linux procfs, sysfs, DRM and hwmon, vendor-specific providers
+  where available, and evidence from OEM and hybrid GPU discovery.
+- **Drivers and firmware** show detected driver and firmware inventory,
+  compatibility information and available handoffs. The full product includes
+  NVIDIA driver lifecycle operations and Secure Boot checks.
+- **Power and cooling** combine power-profile support, battery and thermal
+  views, and device-dependent fan controls. The system service owns machine
+  policy and thermal sampling.
+- **AI Runtime Center** shows local runtime capabilities and Sentinel IPC 1.1
+  status and handoffs when a compatible service is available.
+- **RO-ASD ecosystem** includes Ro-Repo and RO-Kernel compatibility evidence
+  and Ro-Store Navigation1 package/search handoffs. Manual search guidance is
+  available when the store handoff fails.
+- **System tray** uses the desktop context menu for System Health, System
+  Monitor, Live Telemetry, Cooling, Power and Settings. The tooltip reflects
+  Control1 connection status. Minimize keeps the desktop process running.
+  Closing the main window or choosing **Quit** exits the desktop client. Thermal
+  notifications use the desktop notification service while the client runs.
 
-### Core Capabilities
+## Build and test
 
-- **Automated Driver Lifecycle:** One-click NVIDIA graphics driver detection, installation, updates, MOK Secure Boot validation, and kernel module recompilation (`akmods`, `dracut`).
-- **Intelligent Cooling & Multi-Fan Suite:** Hardware-aware discovery across GPU, CPU, and chassis fans. Features 6 cooling modes (`auto`, `silent`, `balanced`, `performance`, `manual`, `custom`), custom temperature curves with hysteresis, 0 RPM zero-noise idle detection, and emergency thermal overrides.
-- **Real-Time Hardware Diagnostics:** Sub-second telemetry tracking for GPU/CPU clock frequencies, VRAM allocation, power draw (TDP), thermals, and per-process GPU memory maps.
-- **System Control Center:** Windows Task Manager–style system monitoring with live process list (CPU/RSS/I/O per process), per-mount disk usage and I/O counters, and per-interface network throughput — accessible from both the GUI and the CLI.
-- **Headless CLI & Scripting:** Full command-line interface with structured `--json` output for automated system maintenance and telemetry piping.
-- **Native D-Bus IPC Service:** Standardized desktop integration via `io.github.ProjectRoASD.rocontrol` for shell widgets, scripts, and status monitors.
+```sh
+cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTS=ON
+cmake --build build
+dbus-run-session -- ctest --test-dir build --output-on-failure
+python3 packaging/scripts/run-packaging-tests.py
+```
 
----
+Use `-DCMAKE_BUILD_TYPE=Debug -DENABLE_ASAN=ON -DENABLE_UBSAN=ON` in a separate
+build directory for sanitizer testing. See the [build guide](docs/BUILD.md)
+for Qt, KDE and system package dependencies.
+
+## Packages and release status
+
+RPM workflows target Fedora 44 and 45 on x86_64 and AArch64. Fedora 44 is the
+Ro-Repo V2 producer target. Fedora 45 has a separate compatibility set.
+The [deployment guide](docs/INSTALL.md) describes packaging and service setup.
+
+| Package | Scope |
+| --- | --- |
+| `ro-control` | Desktop, CLI, system service, session bridge and authorized hardware operations |
+| `ro-control-preview` | Separate read-only desktop and JSON snapshot of basic inventory and telemetry |
+
+Use `-DBUILD_READ_ONLY_PREVIEW=ON` in a separate directory to build the preview.
+It has its own executable and desktop entry and conflicts with the full RPM.
+The [preview checklist](docs/roc-rc-001/READ-ONLY-PREVIEW-CHECKLIST.md) records
+the package boundary and negative tests.
+
+The `v1.4.0-rc.1` candidate is under evaluation. Physical independent thermal
+protection, long-running timing, real OEM/GPU cases and installed production
+image coverage remain release gates. See the
+[release acceptance matrix](docs/roc-rc-001/RELEASE-ACCEPTANCE-MATRIX.md).
 
 ## CLI Quick Reference
 

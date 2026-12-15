@@ -15,16 +15,21 @@ void DesktopNotifier::thermalAlert(const QString &title, const QString &message,
                                    const QString &severity) {
   const bool critical = severity == QStringLiteral("critical");
 
-  auto &openAlerts = critical ? m_criticalAlerts : m_warnings;
+  const bool warning = severity == QStringLiteral("warning");
+  auto &openAlerts = critical  ? m_criticalAlerts
+                     : warning ? m_warnings
+                               : m_unknownAlerts;
   QPointer<KNotification> &slot = openAlerts[title];
   if (slot) {
     if (slot->text() != message)
       slot->setText(message);
     return;
   }
-  // Critical alerts stay until dismissed; warnings expire.
-  slot = new KNotification(critical ? QStringLiteral("temperatureCritical")
-                                    : QStringLiteral("temperatureWarning"),
+  // Legacy signals without a severity use a neutral notification event.
+  const auto event = critical  ? QStringLiteral("temperatureCritical")
+                     : warning ? QStringLiteral("temperatureWarning")
+                               : QStringLiteral("temperatureAlert");
+  slot = new KNotification(event,
                            critical ? KNotification::Persistent
                                     : KNotification::CloseOnTimeout,
                            this);

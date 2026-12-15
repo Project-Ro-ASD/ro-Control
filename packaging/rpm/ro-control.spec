@@ -1,15 +1,17 @@
-%global upstream_version %{!?upstream_version:1.3.5}%{?upstream_version}
+%global upstream_version %{!?upstream_version:1.4.0}%{?upstream_version}
+%global upstream_suffix -rc.1
+%global package_release 0.1.rc1
 %global debug_package %{nil}
 
 Name:           ro-control
 Version:        %{upstream_version}
-Release:        1%{?dist}
+Release:        %{package_release}%{?dist}
 Summary:        Smart NVIDIA driver manager and hardware monitor for Ro-ASD
 
 License:        GPL-3.0-or-later
 Vendor:         Sopwit
 URL:            https://github.com/Project-Ro-ASD/ro-Control
-Source0:        https://github.com/Project-Ro-ASD/ro-Control/archive/refs/tags/v%{version}.tar.gz#/%{name}-%{version}.tar.gz
+Source0:        https://github.com/Project-Ro-ASD/ro-Control/archive/refs/tags/v%{version}%{?upstream_suffix}.tar.gz#/%{name}-%{version}.tar.gz
 ExclusiveArch:  x86_64 aarch64
 
 BuildRequires:  python3
@@ -114,6 +116,7 @@ fi
 %{_datadir}/icons/hicolor/256x256/apps/ro-control.png
 %{_datadir}/icons/hicolor/256x256/apps/io.github.projectroasd.rocontrol.png
 %{_datadir}/icons/hicolor/scalable/apps/ro-control.svg
+%{_datadir}/icons/hicolor/scalable/apps/ro-control-symbolic.svg
 %{_datadir}/icons/hicolor/scalable/apps/io.github.projectroasd.rocontrol.svg
 %{_datadir}/bash-completion/completions/ro-control
 %{_datadir}/zsh/site-functions/_ro-control
@@ -126,6 +129,9 @@ fi
 %{_prefix}/lib/systemd/user/ro-control.service
 
 %changelog
+* Tue Dec 15 2026 ro-Control maintainers - 1.4.0-0.1.rc1
+- Prepare the first 1.4.0 release candidate.
+
 * Wed Oct 21 2026 Sopwit <sopwith.osdev@gmail.com> - 1.3.5-1
 - Fix recursive translation loading when following the system language.
 - Test localized startup and installed Fedora RPMs with Turkish locale.

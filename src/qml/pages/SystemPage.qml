@@ -7,6 +7,19 @@ import "../components" as Components
 
 Item {
     id: page
+
+    property bool roStoreHandoffPending: false
+
+    Connections {
+        target: page.ecosystemCenter
+        ignoreUnknownSignals: true
+
+        function onRoStoreHandoffFinished(result) {
+            page.roStoreHandoffPending = false;
+            page.ecosystemActionFeedback = result.message || "";
+        }
+    }
+
     objectName: "systemPage"
     Style.Theme { id: fallbackTheme; darkMode: page.darkMode }
     required property var systemInfo
@@ -40,6 +53,10 @@ Item {
     }
 
     onSectionChanged: {
+        if (section !== "hardware") {
+            page.reportAbandoned = true;
+            diagnosticReportDialog.close();
+        }
         if (section === "ecosystem") {
             ecosystemCenter?.refreshAsync(false);
             aiRuntimeCenter?.refreshAsync(false, false);
@@ -67,7 +84,90 @@ Item {
     property bool showAdvancedInfo: true
     property real uiScale: 1.0
     property bool reportCopied: false
+    property var gameModeStatus: null
+    property var applicationProfileManager: null
+    property bool gameModeVisible: false
+    onGameModeVisibleChanged: {
+        if (gameModeVisible) {
+            gameModeStatus?.refresh();
+            applicationProfileManager?.refreshProvider();
+        }
+    }
+
+    function profileIntentLabel(intent) {
+        switch (intent) {
+        case "system_default": return qsTr("System Default");
+        case "balanced": return qsTr("Balanced");
+        case "gaming": return qsTr("Gaming");
+        case "performance": return qsTr("Performance");
+        case "development": return qsTr("Development");
+        case "power_saver": return qsTr("Power Saver");
+        case "ai_workload": return qsTr("AI Workload");
+        case "custom": return qsTr("Custom");
+        default: return qsTr("Unknown");
+        }
+    }
+
+    function appSourceLabel(kind) {
+        switch (kind) {
+        case "steam_game": return qsTr("Steam App ID");
+        case "proton_game": return qsTr("Steam · Proton");
+        case "flatpak_app": return qsTr("Flatpak ID");
+        case "desktop_app": return qsTr("Desktop application");
+        default: return qsTr("Unverified process");
+        }
+    }
+
+    function profileOperationLabel(code) {
+        switch (code) {
+        case "idle": return "";
+        case "rule_saved": return qsTr("Application profile preference saved.");
+        case "rule_removed": return qsTr("Application profile preference removed.");
+        case "hold_pending": return qsTr("Requesting temporary provider profile hold…");
+        case "hold_active": return qsTr("Temporary provider profile hold is active.");
+        case "hold_already_active": return qsTr("Temporary profile hold is already active for this application.");
+        case "user_released": return qsTr("Temporary profile hold released.");
+        case "application_exited": return qsTr("Application exited; temporary profile hold released.");
+        case "released_by_user_or_provider": return qsTr("Hold released after manual or external profile change.");
+        case "released_thermal_safety": return qsTr("Performance hold released due to thermal safety protection.");
+        case "thermal_safety_blocked": return qsTr("Thermal safety protection is active; performance holds are blocked.");
+        case "released_on_battery": return qsTr("Performance hold released on battery power.");
+        case "battery_policy_blocked": return qsTr("Performance hold skipped on battery power (AC-only preference).");
+        case "released_for_suspend": return qsTr("Temporary profile holds released before system suspend.");
+        case "provider_disconnected": return qsTr("Power profile provider disconnected; active hold invalidated.");
+        case "provider_unavailable": return qsTr("Power profile provider is unavailable.");
+        case "hold_unsupported": return qsTr("Current provider does not advertise temporary profile holds.");
+        case "unsupported_provider_profile": return qsTr("Target profile is not supported by the current provider.");
+        case "readback_mismatch": return qsTr("Active system profile differs from requested hold priority.");
+        case "access_denied": return qsTr("Provider rejected the temporary profile hold (access denied).");
+        case "process_identity_mismatch": return qsTr("Target process identity changed; request cancelled.");
+        case "stale_owner_reply_discarded": return qsTr("Discarded stale response from a previous service owner.");
+        case "no_hold_for_system_default": return qsTr("System Default observes the system profile without placing a hold.");
+        default: return qsTr("Provider error");
+        }
+    }
+
+    function gameModeLabel(state) {
+        switch (state) {
+        case "checking": return qsTr("Checking…");
+        case "not_detected": return qsTr("GameMode installation not detected");
+        case "unreachable": return qsTr("GameMode service unavailable");
+        case "available": return qsTr("Available · Inactive");
+        case "external": return qsTr("Active for another client");
+        case "registered": return qsTr("ro-Control process registered");
+        case "denied": return qsTr("Access denied");
+        case "incompatible": return qsTr("Incompatible provider");
+        case "error": return qsTr("Provider error");
+        default: return qsTr("Unknown");
+        }
+    }
+
     property string generatedReport: ""
+    property int reportCollectionStage: 0
+    property bool copyReportOnOpen: false
+    property bool reportAbandoned: false
+    property var reportFormats: ({})
+    property var reportSections: []
     property int reportViewMode: 0
     property string reportFilterText: ""
     property string lastCopiedKey: ""
@@ -93,8 +193,9 @@ Item {
     readonly property color warningColor: theme.warning
 
     readonly property var gpuInventory: Array.from(page.gpuMonitor?.monitoringDevices ?? [])
-    readonly property var hybridGraphics: page.gpuMonitor?.hybridGraphics ?? ({})
-    readonly property var hardwareCompatibility: page.gpuMonitor?.hardwareCompatibility ?? ({})
+    readonly property var hybridGraphics: page.section === "hardware" ? (page.gpuMonitor?.hybridGraphics ?? ({})) : ({})
+    readonly property var hardwareCompatibility: page.section === "hardware"
+        ? ((void(page.systemInfo?.hardwareReady), page.gpuMonitor?.hardwareCompatibility) ?? ({})) : ({})
     readonly property var ecosystemKernel: page.ecosystemCenter?.kernelInfo ?? ({})
     readonly property var ecosystemComponents: Array.from(page.ecosystemCenter?.components ?? [])
     readonly property var ecosystemRequirements: Array.from(page.ecosystemCenter?.requirements ?? [])
@@ -328,9 +429,8 @@ Item {
         return cards;
     }
 
-    function diagnosticReportSections() {
-        const query = page.reportFilterText.trim().toLowerCase();
-        const rawSections = [
+    function captureReportSections() {
+        return [
             {
                 title: qsTr("Operating System & Platform"),
                 icon: "💻",
@@ -368,6 +468,11 @@ Item {
             }
         ];
 
+    }
+
+    function diagnosticReportSections() {
+        const query = page.reportFilterText.trim().toLowerCase();
+        const rawSections = page.reportSections;
         const filteredSections = [];
         for (let s = 0; s < rawSections.length; s++) {
             const sec = rawSections[s];
@@ -391,15 +496,61 @@ Item {
     }
 
     function openDiagnosticReport() {
-        if (!page.systemInfo)
+        if (!page.systemInfo || page.refreshBusy || page.reportCollectionStage !== 0)
             return;
 
-        // A diagnostic report is a snapshot, never a cache of the last page
-        // visit. Refresh every source before serialising it.
-        page.systemInfo.rescanHardware();
-        if (page.cpuMonitor) page.cpuMonitor.refresh();
-        if (page.gpuMonitor) page.gpuMonitor.refresh();
-        if (page.ramMonitor) page.ramMonitor.refresh();
+        page.reportAbandoned = false;
+        page.generatedReport = "";
+        page.reportSections = [];
+        page.reportFormats = ({});
+        page.copyReportOnOpen = page.systemInfo.diagnosticReportDestination === "clipboard";
+        page.reportCollectionStage = 1;
+        if (!page.copyReportOnOpen)
+            diagnosticReportDialog.open();
+        page.systemInfo.requestHardwareRescan();
+    }
+
+    Connections {
+        target: typeof page.systemInfo?.requestHardwareRescan === "function" ? page.systemInfo : null
+        function onHardwareRescanFinished() {
+            page.refreshBusy = false;
+            if (page.reportCollectionStage !== 1)
+                return;
+            if (page.reportAbandoned) {
+                page.reportCollectionStage = 0;
+                return;
+            }
+            page.reportCollectionStage = 2;
+            if (page.gpuMonitor)
+                page.gpuMonitor.requestRefresh();
+            else
+                page.finishDiagnosticReport();
+        }
+    }
+
+    Connections {
+        target: page.gpuMonitor
+        ignoreUnknownSignals: true
+        function onRefreshCompleted() {
+            if (page.reportCollectionStage === 2)
+                page.finishDiagnosticReport();
+        }
+    }
+
+    onVisibleChanged: {
+        if (!visible) {
+            page.reportAbandoned = true;
+            diagnosticReportDialog.close();
+        }
+    }
+
+    function finishDiagnosticReport() {
+        if (page.reportAbandoned || !page.visible) {
+            page.reportCollectionStage = 0;
+            return;
+        }
+        if (page.ramMonitor && !page.ramMonitor.running)
+            page.ramMonitor.refresh();
 
         const gpu = page.diagnosticGpuName();
         const drv = page.nvidiaDriverSummary();
@@ -412,8 +563,14 @@ Item {
         const pcie = page.gpuMonitor ? page.gpuMonitor.pcieLinkStatus : "";
         const sec = page.platformSecuritySummary();
 
-        page.generatedReport = page.systemInfo.generateSystemReport(gpu, drv, vram, ram, pcie, sec, page.systemInfo.diagnosticReportFormat);
-        if (page.systemInfo.diagnosticReportDestination === "clipboard") {
+        const formats = {};
+        for (const format of ["markdown", "plain", "json"])
+            formats[format] = page.systemInfo.generateSystemReport(gpu, drv, vram, ram, pcie, sec, format);
+        page.reportFormats = formats;
+        page.reportSections = page.captureReportSections();
+        page.generatedReport = formats[page.systemInfo.diagnosticReportFormat];
+        page.reportCollectionStage = 0;
+        if (page.copyReportOnOpen) {
             page.reportCopied = page.systemInfo.copyToClipboard(page.generatedReport);
             if (page.reportCopied) {
                 page.actionFailed = false;
@@ -428,18 +585,16 @@ Item {
     }
 
     function refreshSystemData() {
-        if (page.refreshBusy || !page.systemInfo)
+        if (page.refreshBusy || !page.systemInfo || page.reportCollectionStage !== 0)
             return;
         page.refreshBusy = true;
-        page.systemInfo.rescanHardware();
-        if (page.cpuMonitor) page.cpuMonitor.refresh();
-        if (page.gpuMonitor) page.gpuMonitor.refresh();
+        page.systemInfo.requestHardwareRescan();
+        if (page.gpuMonitor) page.gpuMonitor.requestRefresh();
         if (page.ramMonitor) page.ramMonitor.refresh();
         if (page.ecosystemCenter) page.ecosystemCenter.refreshAsync(true);
         page.actionFailed = false;
         page.actionFeedback = qsTr("System information refresh requested.");
         refreshFeedbackTimer.restart();
-        page.refreshBusy = false;
     }
 
     Timer {
@@ -787,13 +942,48 @@ Item {
                     Layout.fillWidth: true
                     theme: page.theme
                     label: qsTr("Power profile provider")
-                    value: powerPanel.snapshot.providerId || qsTr("Unavailable")
+                    value: powerPanel.snapshot.providerId
+                        ? qsTr("Power Profiles service") : qsTr("Unavailable")
+                }
+                Components.DisclosureButton {
+                    id: powerProviderDetails
+                    visible: !!powerPanel.snapshot.providerId
+                    theme: page.theme
+                    uiScale: page.uiScale
+                    caption: qsTr("Technical details")
+                }
+                Label {
+                    Layout.fillWidth: true
+                    visible: powerProviderDetails.visible && powerProviderDetails.checked
+                    text: powerPanel.snapshot.providerId ?? ""
+                    color: page.theme.textMuted
+                    wrapMode: Text.WrapAnywhere
+                    textFormat: Text.PlainText
                 }
                 Components.InfoRow {
                     Layout.fillWidth: true
                     theme: page.theme
                     label: qsTr("Active profile")
                     value: Status.profile(page.verifiedPowerProfile)
+                }
+                RowLayout {
+                    visible: !!page.gameModeStatus
+                    Layout.fillWidth: true
+
+                    Components.InfoRow {
+                        Layout.fillWidth: true
+                        theme: page.theme
+                        label: "GameMode"
+                        value: page.gameModeLabel(page.gameModeStatus?.state)
+                    }
+                    Components.ActionButton {
+                        theme: page.theme
+                        uiScale: page.uiScale
+                        compact: true
+                        text: qsTr("Refresh GameMode")
+                        enabled: page.gameModeStatus?.state !== "checking"
+                        onClicked: page.gameModeStatus?.refresh()
+                    }
                 }
                 Components.EmptyState {
                     Layout.fillWidth: true
@@ -814,7 +1004,7 @@ Item {
                             text: Status.profile(modelData)
                             Accessible.name: text
                             readonly property bool applied: modelData === page.verifiedPowerProfile
-                            tone: applied ? "primary" : "neutral"
+                            selected: applied
                             enabled: !!page.deviceManagement && !powerPanel.snapshot.busy && !applied
                             Accessible.description: applied ? qsTr("Active profile") : ""
                             // Only a read-back from the provider changes the active indicator.
@@ -843,7 +1033,7 @@ Item {
                     Components.ActionButton {
                         theme: page.theme
                         compact: true
-                        text: qsTr("Refresh")
+                        text: qsTr("Refresh power information")
                         enabled: !!page.deviceManagement && !powerPanel.snapshot.busy
                         onClicked: {
                             page.systemInfo?.refresh();
@@ -853,6 +1043,237 @@ Item {
                     BusyIndicator {
                         running: !!powerPanel.snapshot.busy
                         visible: running
+                    }
+                }
+            }
+
+            Components.SurfaceCard {
+                id: applicationProfilesCard
+                objectName: "applicationProfilesCard"
+                Layout.fillWidth: true
+                visible: page.section === "power" && !!page.applicationProfileManager
+                theme: page.theme
+                uiScale: page.uiScale
+                title: qsTr("Gaming & application profile holds")
+                readonly property var holds: visible ? (page.applicationProfileManager?.activeHolds ?? []) : []
+                readonly property var runningApps: visible ? (page.applicationProfileManager?.runningApplications ?? []) : []
+                readonly property var discoveredApps: visible ? (page.applicationProfileManager?.discoveredApplications ?? []) : []
+                readonly property string opText: visible ? page.profileOperationLabel(page.applicationProfileManager?.lastOperationCode ?? "idle") : ""
+                readonly property var intentOptions: [
+                    {id: "system_default", label: qsTr("System Default")},
+                    {id: "balanced", label: qsTr("Balanced")},
+                    {id: "gaming", label: qsTr("Gaming")},
+                    {id: "performance", label: qsTr("Performance")},
+                    {id: "development", label: qsTr("Development")},
+                    {id: "power_saver", label: qsTr("Power Saver")},
+                    {id: "ai_workload", label: qsTr("AI Workload")}
+                ]
+
+                Components.InfoRow {
+                    Layout.fillWidth: true
+                    theme: page.theme
+                    label: qsTr("Temporary hold contract")
+                    value: !page.applicationProfileManager?.providerAvailable ? qsTr("Provider unavailable")
+                        : page.applicationProfileManager.holdSupported ? qsTr("Supported (PPD HoldProfile)")
+                        : qsTr("Unsupported by current provider")
+                }
+
+                Components.StatusBanner {
+                    Layout.fillWidth: true
+                    theme: page.theme
+                    visible: page.applicationProfileManager?.holdActionsEnabled !== true
+                    tone: "info"
+                    text: qsTr("Temporary profile changes require hardware validation.")
+                }
+
+                Components.InfoRow {
+                    Layout.fillWidth: true
+                    theme: page.theme
+                    label: qsTr("Thermal safety priority")
+                    value: page.applicationProfileManager?.thermalSafetyActive
+                        ? qsTr("Thermal guard active · performance holds blocked")
+                        : qsTr("Normal · HealthGuard priority enforced")
+                }
+
+                Components.InfoRow {
+                    Layout.fillWidth: true
+                    theme: page.theme
+                    objectName: "activeProfileHoldsSummary"
+                    label: qsTr("Active profile holds")
+                    value: qsTr("%1 owned · %2 external")
+                        .arg(applicationProfilesCard.holds.filter(h => h.ownedByRoControl).length)
+                        .arg(page.applicationProfileManager?.externalHoldCount ?? 0)
+                }
+
+                Components.ThemedSwitch {
+                    id: autoApplyProfilesSwitch
+                    objectName: "autoApplyProfilesSwitch"
+                    Layout.fillWidth: true
+                    theme: page.theme
+                    text: qsTr("Automatically apply approved application profile holds")
+                    enabled: page.applicationProfileManager?.holdActionsEnabled === true
+                    checked: page.applicationProfileManager?.autoApplyEnabled ?? false
+                    onToggled: if (page.applicationProfileManager) page.applicationProfileManager.autoApplyEnabled = checked
+                }
+
+                Components.ThemedSwitch {
+                    id: acOnlyProfilesSwitch
+                    objectName: "acOnlyProfilesSwitch"
+                    Layout.fillWidth: true
+                    theme: page.theme
+                    text: qsTr("Restrict automatic performance holds to AC power")
+                    enabled: page.applicationProfileManager?.holdActionsEnabled === true
+                    checked: page.applicationProfileManager?.acOnlyPerformance ?? true
+                    onToggled: if (page.applicationProfileManager) page.applicationProfileManager.acOnlyPerformance = checked
+                }
+
+                Components.StatusBanner {
+                    Layout.fillWidth: true
+                    theme: page.theme
+                    visible: page.applicationProfileManager?.conflictActive === true
+                    tone: "warning"
+                    text: qsTr("Multiple profile holds request different power targets. Provider priority determines the effective system profile.")
+                }
+
+                Components.StatusBanner {
+                    Layout.fillWidth: true
+                    theme: page.theme
+                    visible: applicationProfilesCard.opText.length > 0
+                    tone: ["thermal_safety_blocked", "released_thermal_safety", "readback_mismatch",
+                           "provider_disconnected", "access_denied", "provider_error"].includes(
+                               page.applicationProfileManager?.lastOperationCode ?? "") ? "warning" : "info"
+                    text: applicationProfilesCard.opText
+                }
+
+                Repeater {
+                    model: applicationProfilesCard.holds
+                    delegate: RowLayout {
+                        id: holdRow
+                        required property var modelData
+                        Layout.fillWidth: true
+                        spacing: Style.RoTokens.spaceSm
+
+                        Components.InfoRow {
+                            Layout.fillWidth: true
+                            theme: page.theme
+                            label: holdRow.modelData.displayName || holdRow.modelData.appId
+                            value: holdRow.modelData.ownedByRoControl
+                                ? qsTr("%1 → %2").arg(page.profileIntentLabel(holdRow.modelData.intent)).arg(Status.profile(holdRow.modelData.profile))
+                                : qsTr("External hold · %1").arg(Status.profile(holdRow.modelData.profile))
+                        }
+
+                        Components.ActionButton {
+                            theme: page.theme
+                            uiScale: page.uiScale
+                            compact: true
+                            visible: holdRow.modelData.ownedByRoControl === true
+                            enabled: !page.applicationProfileManager?.requestInFlight
+                            text: qsTr("Release")
+                            onClicked: page.applicationProfileManager?.releaseHoldForApplication(holdRow.modelData.appId)
+                        }
+                    }
+                }
+
+                Components.EmptyState {
+                    Layout.fillWidth: true
+                    theme: page.theme
+                    visible: applicationProfilesCard.discoveredApps.length === 0
+                    text: qsTr("No verified Steam, Proton, Flatpak, or desktop-scoped applications observed yet. Select a user process in System Monitor to inspect its application identity.")
+                }
+
+                Repeater {
+                    model: applicationProfilesCard.discoveredApps
+                    delegate: Components.SurfaceCard {
+                        id: appCard
+                        required property var modelData
+                        Layout.fillWidth: true
+                        theme: page.theme
+                        uiScale: page.uiScale
+                        title: modelData.displayName || modelData.appId
+                        readonly property var savedRule: modelData.rule ?? ({})
+                        readonly property string currentIntent: savedRule.intent || "system_default"
+                        readonly property var runningEntry: applicationProfilesCard.runningApps.find(r => r.appId === modelData.appId)
+                        readonly property bool hasOwnedHold: applicationProfilesCard.holds.some(
+                            h => h.ownedByRoControl && h.appId === modelData.appId)
+
+                        Components.InfoRow {
+                            Layout.fillWidth: true
+                            theme: page.theme
+                            label: page.appSourceLabel(appCard.modelData.sourceKind)
+                            value: appCard.runningEntry
+                                ? qsTr("%1 · Running (PID %2)").arg(appCard.modelData.appId).arg(appCard.runningEntry.pid)
+                                : appCard.modelData.appId
+                        }
+
+                        Flow {
+                            Layout.fillWidth: true
+                            spacing: Style.RoTokens.spaceSm
+
+                            Components.ThemedComboBox {
+                                id: appIntentBox
+                                theme: page.theme
+                                uiScale: page.uiScale
+                                model: applicationProfilesCard.intentOptions
+                                textRole: "label"
+                                valueRole: "id"
+                                Accessible.name: qsTr("Application profile intent")
+                                currentIndex: Math.max(0, applicationProfilesCard.intentOptions.findIndex(o => o.id === appCard.currentIntent))
+                                onActivated: {
+                                    page.applicationProfileManager?.setApplicationRule(
+                                        appCard.modelData.appId,
+                                        appCard.modelData.displayName || appCard.modelData.appId,
+                                        currentValue,
+                                        "",
+                                        true,
+                                        page.applicationProfileManager?.holdActionsEnabled === true && currentValue !== "system_default",
+                                        appCard.savedRule.allowOnBattery === true
+                                    );
+                                }
+                            }
+
+                            Components.ActionButton {
+                                theme: page.theme
+                                uiScale: page.uiScale
+                                compact: true
+                                tone: appCard.hasOwnedHold ? "neutral" : "primary"
+                                enabled: !page.applicationProfileManager?.requestInFlight
+                                    && (appCard.hasOwnedHold || (
+                                        page.applicationProfileManager?.holdActionsEnabled === true && page.applicationProfileManager?.holdSupported === true
+                                        && appIntentBox.currentValue !== "system_default"))
+                                text: appCard.hasOwnedHold ? qsTr("Release hold") : qsTr("Hold now")
+                                onClicked: {
+                                    if (appCard.hasOwnedHold) {
+                                        page.applicationProfileManager?.releaseHoldForApplication(appCard.modelData.appId);
+                                    } else {
+                                        if (!appCard.modelData.hasRule) {
+                                            page.applicationProfileManager?.setApplicationRule(
+                                                appCard.modelData.appId,
+                                                appCard.modelData.displayName || appCard.modelData.appId,
+                                                appIntentBox.currentValue,
+                                                "",
+                                                true,
+                                                false,
+                                                false
+                                            );
+                                        }
+                                        page.applicationProfileManager?.requestHoldForApplication(
+                                            appCard.modelData.appId,
+                                            appCard.runningEntry?.pid ?? 0,
+                                            appCard.runningEntry?.startTimeTicks ?? 0
+                                        );
+                                    }
+                                }
+                            }
+
+                            Components.ActionButton {
+                                theme: page.theme
+                                uiScale: page.uiScale
+                                compact: true
+                                visible: appCard.modelData.hasRule === true
+                                text: qsTr("Remove rule")
+                                onClicked: page.applicationProfileManager?.removeApplicationRule(appCard.modelData.appId)
+                            }
+                        }
                     }
                 }
             }
@@ -1641,10 +2062,13 @@ Item {
                                 compact: true
                                 visible: !!(modelData.handoffAvailable && modelData.packageId && modelData.packageId.length > 0)
                                 text: qsTr("Open in Ro-Store")
+                                enabled: !page.roStoreHandoffPending
                                 onClicked: {
                                     if (page.ecosystemCenter) {
-                                        const res = page.ecosystemCenter.requestPackageHandoff(modelData.packageId, true);
-                                        page.ecosystemActionFeedback = res.message || "";
+                                        const res = page.ecosystemCenter.requestPackageHandoff(modelData.packageId, true, true);
+                                        page.roStoreHandoffPending = res.status === "pending";
+                                        page.ecosystemActionFeedback = page.roStoreHandoffPending
+                                            ? qsTranslate("DriverPage", "Opening Ro-Store…") : (res.message || "");
                                     }
                                 }
                             }
@@ -1744,6 +2168,7 @@ Item {
 
                         Button {
                             id: diagnosticActionBtn
+                            enabled: page.reportCollectionStage === 0 && !page.refreshBusy && !!page.systemInfo
                             Accessible.name: qsTr("Diagnostic Report")
                             Layout.fillWidth: true
                             implicitHeight: Math.round(88 * page.uiScale)
@@ -1934,6 +2359,7 @@ Item {
         uiScale: page.uiScale
         id: diagnosticReportDialog
         objectName: "diagnosticReportDialog"
+        onAboutToHide: if (page.reportCollectionStage !== 0) page.reportAbandoned = true
         modal: true
         anchors.centerIn: parent
         width: Math.min(page.width * 0.94, Math.round(880 * page.uiScale))
@@ -2093,7 +2519,7 @@ Item {
                         currentIndex: model.findIndex(entry => entry.code === (page.systemInfo?.diagnosticReportFormat ?? "markdown"))
                         onActivated: {
                             page.systemInfo.setDiagnosticReportFormat(currentValue);
-                            page.openDiagnosticReport();
+                            page.generatedReport = page.reportFormats[currentValue] || "";
                         }
                     }
 
@@ -2129,10 +2555,19 @@ Item {
                 Layout.leftMargin: Math.round(16 * page.uiScale)
                 Layout.rightMargin: Math.round(16 * page.uiScale)
 
+                Label {
+                    anchors.centerIn: parent
+                    visible: page.reportCollectionStage !== 0
+                    text: qsTr("Refreshing…")
+                    color: page.softTextColor
+                }
+
                 // View 0: Interactive System Snapshot Cards
                 ScrollView {
                     id: cardsScrollView
-                    visible: page.reportViewMode === 0
+                    visible: page.reportCollectionStage === 0 && page.reportViewMode === 0
+                    readonly property var filteredSections: visible && diagnosticReportDialog.opened
+                        ? page.diagnosticReportSections() : []
                     anchors.fill: parent
                     clip: true
 
@@ -2141,7 +2576,7 @@ Item {
                         spacing: Math.round(Style.RoTokens.spaceLg * page.uiScale)
 
                         Repeater {
-                            model: page.diagnosticReportSections()
+                            model: cardsScrollView.filteredSections
 
                             delegate: Rectangle {
                                 id: sectionCard
@@ -2265,7 +2700,7 @@ Item {
 
                         // Empty Filter State
                         Rectangle {
-                            visible: page.diagnosticReportSections().length === 0
+                            visible: cardsScrollView.filteredSections.length === 0
                             Layout.fillWidth: true
                             implicitHeight: Math.round(160 * page.uiScale)
                             radius: Style.RoTokens.radiusMd
@@ -2313,7 +2748,7 @@ Item {
 
                 // View 1: Formatted Code / Export Viewer
                 Rectangle {
-                    visible: page.reportViewMode === 1
+                    visible: page.reportCollectionStage === 0 && page.reportViewMode === 1
                     anchors.fill: parent
                     radius: Style.RoTokens.radiusSm
                     color: page.bgColor
@@ -2415,6 +2850,7 @@ Item {
                         tone: "primary"
                         id: copyReportBtn
                         text: qsTr("Copy Full Report")
+                        enabled: page.generatedReport.length > 0
 
 
                         onClicked: {
@@ -2585,6 +3021,11 @@ Item {
     }
 
     Component.onCompleted: {
+        if (page.gameModeVisible) {
+            if (page.gameModeStatus?.state === "unknown")
+                page.gameModeStatus.refresh();
+            page.applicationProfileManager?.refreshProvider();
+        }
         if (page.systemInfo)
             page.systemInfo.refresh();
         if (section === "ecosystem") {

@@ -158,7 +158,7 @@ Item {
             }
         } else if (kind === "ro_store_handoff") {
             if (page.oemCenter && typeof page.oemCenter.requestRoStorePackageHandoff === "function") {
-                page.oemCenter.requestRoStorePackageHandoff(String(arg), true);
+                page.oemCenter.requestRoStorePackageHandoff(String(arg), true, true);
             }
         }
     }

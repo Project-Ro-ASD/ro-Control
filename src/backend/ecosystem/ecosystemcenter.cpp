@@ -354,8 +354,8 @@ EcosystemCenter::evaluateSnapshot(bool forceRefresh,
     const bool storeInstalled =
         snap.roStoreBoundary.status != QStringLiteral("not_installed");
     c.installed = storeInstalled;
-    c.running = false; // Not assumed running without active D-Bus contract
     c.reachable = snap.roStoreBoundary.navigationResponded;
+    c.running = c.reachable;
     if (!c.installed) {
       c.availabilityState = QStringLiteral("not_installed");
       c.providerStatus = QStringLiteral("unavailable");
@@ -386,18 +386,17 @@ EcosystemCenter::evaluateSnapshot(bool forceRefresh,
       c.providerStatus = QStringLiteral("degraded");
       c.connectionState = QStringLiteral("fallback_only");
       c.userSummary = QStringLiteral(
-          "Ro-Store is installed (launch_app_only fallback). Direct package "
-          "navigation awaits Ro-Store Navigation1 D-Bus support.");
+          "Open Ro-Store and search by package name when direct navigation "
+          "is unavailable.");
     }
     if (rpmSnap.installedVersions.contains(QStringLiteral("ro-store"))) {
       c.version = stripEpochPrefix(
           rpmSnap.installedVersions.value(QStringLiteral("ro-store")));
     }
-    c.contractVersion =
-        snap.roStoreBoundary.navigationResponded
-            ? QStringLiteral("RoStore.Navigation1 v%1")
-                  .arg(snap.roStoreBoundary.contractVersion)
-            : QStringLiteral("launch_app_only (Navigation1 pending)");
+    c.contractVersion = snap.roStoreBoundary.navigationResponded
+                            ? QStringLiteral("RoStore.Navigation1 v%1")
+                                  .arg(snap.roStoreBoundary.contractVersion)
+                            : QStringLiteral("launch_app_only");
     c.capabilities = snap.roStoreBoundary.capabilities;
     if (snap.roStoreBoundary.launchAvailable)
       c.capabilities.append(QStringLiteral("launch_app"));
@@ -1094,7 +1093,8 @@ void EcosystemCenter::refreshAsync(bool forceRefresh) {
 }
 
 QVariantMap EcosystemCenter::requestPackageHandoff(const QString &packageId,
-                                                   bool confirmed) const {
+                                                   bool confirmed,
+                                                   bool background) {
   if (!confirmed || !RoStoreClient::validPackageId(packageId)) {
     return {{QStringLiteral("status"), QStringLiteral("rejected")},
             {QStringLiteral("message"),
@@ -1104,6 +1104,11 @@ QVariantMap EcosystemCenter::requestPackageHandoff(const QString &packageId,
   }
   for (const auto &rec : m_snapshot.recommendations) {
     if (rec.packageId == packageId) {
+      if (background)
+        return m_store.openInBackground(rec, confirmed, this,
+                                        [this](const QVariantMap &result) {
+                                          emit roStoreHandoffFinished(result);
+                                        });
       return m_store.open(rec, confirmed);
     }
   }

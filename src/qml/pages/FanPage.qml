@@ -21,7 +21,7 @@ Item {
     property bool windowVisible: true
     property var history: null
     readonly property bool presenting: visible && windowVisible
-    property string controlConnection: "unknown"
+    property var controlClient: null
     readonly property bool policyVerified: fanController?.serviceAvailable === true
         && fanController.sampleAvailable === true && !!fanController.appliedMode
     readonly property bool canChangePolicy: policyVerified && fanController.controlSupported
@@ -565,6 +565,7 @@ Item {
                         spacing: Style.RoTokens.spaceSm
 
                         Label {
+                            wrapMode: Text.Wrap
                             text: qsTr("Optimization Profiles & Control")
                             color: page.textColor
                             font.pixelSize: Math.round(16 * page.uiScale)
@@ -573,6 +574,7 @@ Item {
                         }
 
                         Rectangle {
+                            visible: page.policyVerified || page.fanController?.safetyOverrideActive === true
                             implicitWidth: statusBadgeText.implicitWidth + 18
                             implicitHeight: Math.round(28 * page.uiScale)
                             radius: Style.RoTokens.radiusSm
@@ -592,8 +594,6 @@ Item {
                                 text: {
                                     if (page.fanController?.safetyOverrideActive)
                                         return qsTr("THERMAL OVERRIDE (100%)");
-                                    if (!page.policyVerified)
-                                        return Status.label(page.controlConnection);
                                     if (page.fanController?.requestInFlight)
                                         return qsTr("APPLYING...");
                                     if (page.policyVerified && page.fanController.controlSupported)
@@ -643,33 +643,48 @@ Item {
                         }
                     }
 
+                    Components.ControlServiceStatus {
+                        Layout.fillWidth: true
+                        visible: !!page.controlClient && !page.fanController?.serviceAvailable
+                        theme: page.theme
+                        uiScale: page.uiScale
+                        client: page.controlClient
+                    }
+
                     // Profile Selector Buttons
                     GridLayout {
                         Layout.fillWidth: true
-                        columns: width > 900 ? 6 : (width > 560 ? 3 : 2)
+                        columns: width >= 880 * page.uiScale ? 6 : width >= 490 * page.uiScale ? 3
+                                 : width >= 320 * page.uiScale ? 2 : 1
+                        uniformCellWidths: true
+                        uniformCellHeights: true
                         columnSpacing: Math.round(10 * page.uiScale)
                         rowSpacing: Math.round(10 * page.uiScale)
 
                         Repeater {
                             model: [
-                                { mode: "auto", label: qsTr("Auto"), desc: qsTr("Hardware dynamic") },
-                                { mode: "silent", label: qsTr("Silent"), desc: qsTr("Acoustic priority") },
-                                { mode: "balanced", label: qsTr("Balanced"), desc: qsTr("Optimized blend") },
-                                { mode: "performance", label: qsTr("Performance"), desc: qsTr("Maximum airflow") },
-                                { mode: "manual", label: qsTr("Manual"), desc: qsTr("Locked speed") },
-                                { mode: "custom", label: qsTr("Custom"), desc: qsTr("User curve") }
+                                { mode: "auto", icon: "configure", label: qsTr("Auto"), desc: qsTr("Hardware dynamic") },
+                                { mode: "silent", icon: "weather-windy", label: qsTr("Silent"), desc: qsTr("Acoustic priority") },
+                                { mode: "balanced", icon: "preferences-system", label: qsTr("Balanced"), desc: qsTr("Optimized blend") },
+                                { mode: "performance", icon: "office-chart-line", label: qsTr("Performance"), desc: qsTr("Maximum airflow") },
+                                { mode: "manual", icon: "system-run", label: qsTr("Manual"), desc: qsTr("Locked speed") },
+                                { mode: "custom", icon: "applications-science", label: qsTr("Custom"), desc: qsTr("User curve") }
                             ]
 
                             delegate: AbstractButton {
                                 id: modeBtn
                                 required property var modelData
                                 Layout.fillWidth: true
-                                implicitHeight: Math.round(52 * page.uiScale)
+                                implicitHeight: Math.max(Math.round(52 * page.uiScale),
+                                                         contentItem.implicitHeight + topPadding + bottomPadding)
+                                padding: Math.round(Style.RoTokens.spaceSm * page.uiScale)
                                 hoverEnabled: true
 
                                 readonly property bool isCurrent: page.policyVerified && page.fanController.controlSupported
                                     && page.fanController.appliedMode === modeBtn.modelData.mode
                                 Accessible.name: modelData.label
+                                Accessible.description: modelData.desc
+                                opacity: enabled || isCurrent ? 1 : 0.72
                                 Accessible.selected: isCurrent
                                 enabled: page.canChangePolicy
                                          && page.fanController.availableModes.includes(modeBtn.modelData.mode)
@@ -678,26 +693,23 @@ Item {
                                     radius: Style.RoTokens.radiusSm
                                     color: modeBtn.isCurrent
                                            ? (page.darkMode ? theme.cardStrong : theme.accentC)
-                                           : (modeBtn.hovered ? (theme.hover) : page.bgColor)
+                                           : (modeBtn.down ? theme.cardStrong : modeBtn.hovered ? theme.hover : page.bgColor)
                                     border.width: modeBtn.visualFocus || modeBtn.isCurrent ? 2 : 1
                                     border.color: modeBtn.visualFocus || modeBtn.isCurrent ? page.accentColor : page.borderColor
 
                                 }
 
                                 contentItem: ColumnLayout {
-                                    anchors.fill: parent
-                                    anchors.margins: Math.round(Style.RoTokens.spaceMd * page.uiScale)
-                                    spacing: 2
+                                    spacing: Style.RoTokens.spaceXs
 
                                     RowLayout {
                                         Layout.fillWidth: true
                                         spacing: Style.RoTokens.spaceSm
 
-                                        Rectangle {
-                                            implicitWidth: Math.round(8 * page.uiScale)
-                                            implicitHeight: Math.round(8 * page.uiScale)
-                                            radius: Math.round(Style.RoTokens.radiusXs * page.uiScale)
-                                            color: modeBtn.isCurrent ? page.accentColor : (page.darkMode ? theme.hover : theme.textMuted)
+                                        Components.NavIcon {
+                                            name: modeBtn.modelData.icon
+                                            size: Math.round(theme.metrics.iconSize * page.uiScale)
+                                            tint: modeBtn.isCurrent ? page.accentColor : page.softTextColor
                                         }
 
                                         Label {
@@ -706,7 +718,7 @@ Item {
                                             color: modeBtn.isCurrent ? page.accentColor : page.textColor
                                             font.pixelSize: Math.round(13 * page.uiScale)
                                             font.weight: modeBtn.isCurrent ? Font.Bold : Font.DemiBold
-                                            elide: Text.ElideRight
+                                            wrapMode: Text.Wrap
                                         }
                                     }
 
@@ -715,7 +727,7 @@ Item {
                                         text: modeBtn.modelData.desc
                                         color: page.softTextColor
                                         font.pixelSize: Math.round(11 * page.uiScale)
-                                        elide: Text.ElideRight
+                                        wrapMode: Text.Wrap
                                     }
                                 }
 
