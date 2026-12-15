@@ -363,6 +363,19 @@ private slots:
     QCOMPARE(validCommand.action, RoControlCli::CommandAction::PowerSetLimit);
     QCOMPARE(validCommand.payload, QStringLiteral("175"));
 
+    auto parseLimit = [](const QString &watts) {
+      return RoControlCli::parseArguments(
+          {QStringLiteral("ro-control"), QStringLiteral("power"),
+           QStringLiteral("set-limit"), watts},
+          QStringLiteral("ro-control"), kAppVersion,
+          QStringLiteral("CLI test"));
+    };
+    QCOMPARE(parseLimit(QStringLiteral("123.123456789")).payload.toDouble(),
+             123.123456789);
+    for (const auto &value : {QStringLiteral("nan"), QStringLiteral("inf")}) {
+      QCOMPARE(parseLimit(value).action, RoControlCli::CommandAction::Invalid);
+    }
+
     const auto invalidCommand = RoControlCli::parseArguments(
         {QStringLiteral("ro-control"), QStringLiteral("power"),
          QStringLiteral("set-limit"), QStringLiteral("-50")},

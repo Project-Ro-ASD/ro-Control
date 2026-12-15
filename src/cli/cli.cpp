@@ -15,6 +15,9 @@
 #include <QLocale>
 #include <QTextStream>
 
+#include <cmath>
+#include <limits>
+
 #include "backend/fan/fancontroller.h"
 #include "backend/monitor/cpumonitor.h"
 #include "backend/monitor/diskmonitor.h"
@@ -673,13 +676,14 @@ ParsedCommand parseArguments(const QStringList &arguments,
       }
       bool ok = false;
       const double watts = positional.at(2).toDouble(&ok);
-      if (!ok || watts <= 0.0) {
+      if (!ok || !std::isfinite(watts) || watts <= 0.0) {
         return invalidCommand(
             QStringLiteral("Power limit must be a positive number."));
       }
       ParsedCommand command;
       command.action = CommandAction::PowerSetLimit;
-      command.payload = QString::number(watts);
+      command.payload = QString::number(
+          watts, 'g', std::numeric_limits<double>::max_digits10);
       return command;
     }
 

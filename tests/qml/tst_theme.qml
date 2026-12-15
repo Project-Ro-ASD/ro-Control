@@ -33,13 +33,15 @@ TestCase {
         theme: testTheme
         tone: "error"
     }
-    Components.StatCard {
+    Components.MetricCard {
         id: stat
         y: 150
         width: parent.width
         theme: testTheme
         title: "CPU"
-        value: "Unavailable"
+        iconName: "cpu"
+        metricColor: testTheme.cpu
+        stateText: "Unavailable"
     }
     function luminance(c) {
         function linear(v) { return v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }
@@ -49,7 +51,7 @@ TestCase {
         let x = luminance(a), y = luminance(b);
         return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
     }
-    function init() { clicked.clear(); action.enabled = true; status.text = ""; stat.busy = false; }
+    function init() { clicked.clear(); action.enabled = true; status.text = ""; stat.stateText = "Unavailable"; }
     function test_palette_data() { return [{tag: "light", dark: false}, {tag: "dark", dark: true}]; }
     function test_palette(data) {
         testTheme.darkMode = data.dark;
@@ -103,10 +105,9 @@ TestCase {
         compare(combo.currentIndex, 1);
     }
     function test_loadingEmptyError() {
-        compare(stat.value, "Unavailable");
-        stat.busy = true;
-        wait(30);
-        verify(stat.busy);
+        verify(stat.Accessible.name.includes("Unavailable"));
+        stat.stateText = "Loading";
+        verify(stat.Accessible.name.includes("Loading"));
         verify(!status.visible);
         status.text = "Driver installation failed. Retry after checking the package source.";
         verify(status.visible);
