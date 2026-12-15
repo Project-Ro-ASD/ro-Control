@@ -1042,8 +1042,8 @@ RoStoreClient OemCenter::storeClient() const {
     return m_store;
   auto available = m_hooks.isRoStoreAvailable;
   if (!available && m_hooks.isToolInstalled)
-    available = [this] {
-      return m_hooks.isToolInstalled(QStringLiteral("ro-store"));
+    available = [isToolInstalled = m_hooks.isToolInstalled] {
+      return isToolInstalled(QStringLiteral("ro-store"));
     };
   return RoStoreClient({available, m_hooks.launchRoStoreApp, {}, {}, {}});
 }
@@ -2776,7 +2776,8 @@ QVariantMap OemCenter::launchVendorTool(const QString &toolId,
 }
 
 QVariantMap OemCenter::requestRoStorePackageHandoff(const QString &packageId,
-                                                    bool userConfirmed) {
+                                                    bool userConfirmed,
+                                                    bool background) {
   OemActionResult res;
   res.actionId = QStringLiteral("open_ro_store");
   res.targetId = packageId;
@@ -2790,13 +2791,18 @@ QVariantMap OemCenter::requestRoStorePackageHandoff(const QString &packageId,
       break;
     }
   }
-  const auto result = storeClient().open(recommendation, userConfirmed);
-  res.status = result.value(QStringLiteral("status")).toString();
-  res.success = result.value(QStringLiteral("success")).toBool();
-  res.message = result.value(QStringLiteral("message")).toString();
-
-  recordActionResult(res);
-  return res.toVariantMap();
+  const auto record = [this, res](const QVariantMap &result) {
+    auto outcome = res;
+    outcome.status = result.value(QStringLiteral("status")).toString();
+    outcome.success = result.value(QStringLiteral("success")).toBool();
+    outcome.message = result.value(QStringLiteral("message")).toString();
+    recordActionResult(outcome);
+    return outcome.toVariantMap();
+  };
+  if (background)
+    return storeClient().openInBackground(recommendation, userConfirmed, this,
+                                          record);
+  return record(storeClient().open(recommendation, userConfirmed));
 }
 
 } // namespace RoControl

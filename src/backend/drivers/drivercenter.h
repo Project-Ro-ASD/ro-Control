@@ -469,11 +469,13 @@ public:
   // Narrow RO Store boundary probe (always honest; never fakes IPC).
   static RoStoreHandoffBoundary evaluateRoStoreBoundary();
   Q_INVOKABLE QVariantMap requestRoStorePackageHandoff(const QString &packageId,
-                                                       bool confirmed);
+                                                       bool confirmed,
+                                                       bool background = false);
 
   void recordOperationHistory(const DriverOperationHistoryEntry &entry);
 
 signals:
+  void roStoreHandoffFinished(const QVariantMap &result);
   void snapshotChanged();
   void historyChanged();
   void busyChanged();

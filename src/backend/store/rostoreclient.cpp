@@ -1,12 +1,22 @@
 #include "rostoreclient.h"
 
+#include <QDBusConnection>
+#include <QDBusMessage>
+#include <QDBusPendingReply>
+#include <QDBusReply>
+#include <QDBusServiceWatcher>
 #include <QElapsedTimer>
-#include <QFileInfo>
+#include <QEventLoop>
+#include <QFutureWatcher>
 #include <QJsonArray>
 #include <QMutex>
 #include <QProcess>
 #include <QRegularExpression>
 #include <QStandardPaths>
+#include <QtConcurrentRun>
+#include <atomic>
+#include <climits>
+#include <memory>
 
 #ifdef Q_OS_UNIX
 #include <unistd.h>
@@ -36,11 +46,17 @@ bool installed() {
   return found;
 }
 
-bool launch() {
+bool canActivateStore() {
 #ifdef Q_OS_UNIX
-  if (getuid() == 0 || geteuid() == 0)
-    return false;
+  return getuid() != 0 && geteuid() != 0;
+#else
+  return true;
 #endif
+}
+
+bool launch() {
+  if (!canActivateStore())
+    return false;
   const QString desktop = desktopPath();
   if (!desktop.isEmpty()) {
     const QString gtk =
@@ -56,6 +72,181 @@ bool launch() {
   const QString executable = QStandardPaths::findExecutable(binary);
   return !executable.isEmpty() && QProcess::startDetached(executable, {});
 }
+
+using Result = RoStoreClient::Result;
+
+const QString service = QStringLiteral("org.projectro.RoStore");
+const QString navigationPath =
+    QStringLiteral("/org/projectro/RoStore/Navigation");
+const QString navigation = QStringLiteral("org.projectro.RoStore.Navigation1");
+const QString busService = QStringLiteral("org.freedesktop.DBus");
+constexpr int discoveryTimeoutMs = 1500;
+// The server allows up to 20 seconds for repository-backed navigation.
+constexpr int navigationTimeoutMs = 22000;
+
+Result replyError(const QDBusMessage &reply, bool discovery = false) {
+  const auto name = reply.errorName();
+  const auto prefix = navigation + QStringLiteral(".Error.");
+  if (name == prefix + QStringLiteral("InvalidArgument"))
+    return Result::InvalidArgument;
+  if (name == prefix + QStringLiteral("NotFound"))
+    return Result::NotFound;
+  if (name == prefix + QStringLiteral("Unsupported"))
+    return Result::Unsupported;
+  if (name == prefix + QStringLiteral("TemporarilyUnavailable"))
+    return Result::TemporarilyUnavailable;
+
+  if (name == QStringLiteral("org.freedesktop.DBus.Error.NameHasNoOwner"))
+    return Result::TemporarilyUnavailable;
+
+  switch (QDBusError(reply).type()) {
+  case QDBusError::UnknownMethod:
+  case QDBusError::UnknownInterface:
+  case QDBusError::UnknownObject:
+    return discovery ? Result::Unsupported : Result::Failed;
+  case QDBusError::ServiceUnknown:
+    return discovery ? Result::Unsupported : Result::TemporarilyUnavailable;
+  case QDBusError::Disconnected:
+  case QDBusError::NoReply:
+  case QDBusError::Timeout:
+  case QDBusError::TimedOut:
+    return Result::TemporarilyUnavailable;
+  default:
+    return Result::Failed;
+  }
+}
+
+// One connection and one unique service owner per operation. A new operation
+// can reconnect after a bus restart and negotiates with the current service.
+class NavigationSession {
+public:
+  explicit NavigationSession(bool activate)
+      : m_activate(activate),
+        m_connectionName(
+            QStringLiteral("ro-control-navigation-%1").arg(++s_nextConnection)),
+        m_bus(QDBusConnection::connectToBus(QDBusConnection::SessionBus,
+                                            m_connectionName)),
+        m_ownerWatcher(service, m_bus,
+                       QDBusServiceWatcher::WatchForOwnerChange) {
+    QObject::connect(
+        &m_ownerWatcher, &QDBusServiceWatcher::serviceOwnerChanged,
+        &m_ownerWatcher,
+        [this](const QString &, const QString &oldOwner, const QString &) {
+          if (!m_owner.isEmpty() && oldOwner == m_owner)
+            m_ownerLost = true;
+        });
+  }
+
+  ~NavigationSession() { QDBusConnection::disconnectFromBus(m_connectionName); }
+
+  bool available() {
+    if (!m_bus.isConnected())
+      return installed();
+    m_owner = owner();
+    if (!m_owner.isEmpty() || installed())
+      return true;
+    const QDBusReply<QStringList> names =
+        busCall(QStringLiteral("ListActivatableNames"));
+    return names.isValid() && names.value().contains(service);
+  }
+
+  RoStoreClient::Capabilities discover() {
+    if (m_owner.isEmpty()) {
+      if (!m_bus.isConnected() || !m_activate || !canActivateStore())
+        return {};
+      // Allow D-Bus activation only for a confirmed handoff. Do not use the
+      // unpinned capability reply to authorize navigation.
+      const auto activation =
+          navigationCall(service, QStringLiteral("GetCapabilities"), {}, true,
+                         navigationTimeoutMs);
+      if (activation.type() == QDBusMessage::ErrorMessage)
+        return {replyError(activation, true), 0, {}};
+      m_owner = owner();
+      if (m_owner.isEmpty())
+        return {Result::TemporarilyUnavailable, 0, {}};
+    }
+
+    const auto reply =
+        navigationCall(m_owner, QStringLiteral("GetCapabilities"), {}, false,
+                       discoveryTimeoutMs);
+    if (!isCurrentOwner())
+      return {Result::TemporarilyUnavailable, 0, {}};
+    if (reply.type() == QDBusMessage::ErrorMessage)
+      return {replyError(reply, true), 0, {}};
+    if (reply.type() != QDBusMessage::ReplyMessage ||
+        reply.signature() != QStringLiteral("uas"))
+      return {Result::Failed, 0, {}};
+    const QDBusPendingReply<uint, QStringList> capabilities(reply);
+    const auto version = capabilities.argumentAt<0>();
+    return {Result::Opened, int(qMin(version, uint(INT_MAX))),
+            capabilities.argumentAt<1>()};
+  }
+
+  Result open(const QString &method, const QString &id, const QString &repo) {
+    if (!isCurrentOwner())
+      return Result::TemporarilyUnavailable;
+    const auto reply =
+        navigationCall(m_owner, method, {id, repo}, false, navigationTimeoutMs);
+    if (!isCurrentOwner())
+      return Result::TemporarilyUnavailable;
+    if (reply.type() == QDBusMessage::ErrorMessage)
+      return replyError(reply);
+    return reply.type() == QDBusMessage::ReplyMessage &&
+                   reply.arguments().isEmpty()
+               ? Result::Opened
+               : Result::Failed;
+  }
+
+private:
+  QDBusMessage call(QDBusMessage request, bool activate, int timeout) const {
+    request.setAutoStartService(activate);
+    QDBusPendingCallWatcher pending(m_bus.asyncCall(request, timeout));
+    if (!pending.isFinished()) {
+      QEventLoop loop;
+      QObject::connect(&pending, &QDBusPendingCallWatcher::finished, &loop,
+                       &QEventLoop::quit);
+      loop.exec(QEventLoop::ExcludeUserInputEvents);
+    }
+    return pending.reply();
+  }
+
+  QDBusMessage busCall(const QString &method,
+                       const QVariantList &arguments = {}) const {
+    auto request = QDBusMessage::createMethodCall(
+        busService, QStringLiteral("/org/freedesktop/DBus"), busService,
+        method);
+    request.setArguments(arguments);
+    return call(request, false, discoveryTimeoutMs);
+  }
+
+  QDBusMessage navigationCall(const QString &destination, const QString &method,
+                              const QVariantList &arguments, bool activate,
+                              int timeout) const {
+    auto request = QDBusMessage::createMethodCall(destination, navigationPath,
+                                                  navigation, method);
+    request.setArguments(arguments);
+    return call(request, activate, timeout);
+  }
+
+  QString owner() const {
+    const QDBusReply<QString> reply =
+        busCall(QStringLiteral("GetNameOwner"), {service});
+    return reply.isValid() ? reply.value() : QString{};
+  }
+
+  bool isCurrentOwner() const {
+    return !m_ownerLost && !m_owner.isEmpty() && owner() == m_owner &&
+           !m_ownerLost;
+  }
+
+  inline static std::atomic_uint64_t s_nextConnection{0};
+  bool m_activate;
+  QString m_connectionName;
+  QDBusConnection m_bus;
+  QDBusServiceWatcher m_ownerWatcher;
+  QString m_owner;
+  bool m_ownerLost = false;
+};
 
 QVariantMap outcome(const QString &status, const QString &message,
                     bool success = false, const QString &manualSearch = {}) {
@@ -115,8 +306,24 @@ QVariantMap RoStoreHandoffBoundary::toVariantMap() const {
 RoStoreClient::RoStoreClient(Adapter adapter) : m_adapter(std::move(adapter)) {}
 
 const RoStoreClient &RoStoreClient::system() {
-  static const RoStoreClient client({installed, launch, {}, {}, {}});
+  static const RoStoreClient client = [] {
+    RoStoreClient client;
+    client.m_useSessionBus = true;
+    return client;
+  }();
   return client;
+}
+
+RoStoreClient::Adapter RoStoreClient::sessionAdapter(bool activate) const {
+  const auto session = std::make_shared<NavigationSession>(activate);
+  return {[session] { return session->available(); }, launch,
+          [session] { return session->discover(); },
+          [session](const QString &id, const QString &repo) {
+            return session->open(QStringLiteral("OpenPackage"), id, repo);
+          },
+          [session](const QString &id, const QString &repo) {
+            return session->open(QStringLiteral("OpenSearch"), id, repo);
+          }};
 }
 
 bool RoStoreClient::validPackageId(const QString &id) {
@@ -144,6 +351,8 @@ bool RoStorePackageRecommendation::canOpenPackage() const {
 }
 
 RoStoreHandoffBoundary RoStoreClient::boundary() const {
+  if (m_useSessionBus)
+    return RoStoreClient(sessionAdapter(false)).boundary();
   RoStoreHandoffBoundary boundary;
   if (!m_adapter.installed || !m_adapter.installed()) {
     boundary.reason = QStringLiteral("Ro-Store is not installed.");
@@ -207,6 +416,31 @@ QVariantMap RoStoreClient::search(const RoStorePackageRecommendation &rec,
   return navigate(rec, confirmed, true);
 }
 
+QVariantMap
+RoStoreClient::openInBackground(const RoStorePackageRecommendation &rec,
+                                bool confirmed, QObject *context,
+                                Completion completed) const {
+  const auto pending =
+      outcome(QStringLiteral("pending"), QStringLiteral("Opening Ro-Store…"));
+  const auto taskName = QStringLiteral("ro-store-handoff");
+  if (context->findChild<QObject *>(taskName, Qt::FindDirectChildrenOnly))
+    return pending;
+
+  auto *watcher = new QFutureWatcher<QVariantMap>(context);
+  watcher->setObjectName(taskName);
+  QObject::connect(watcher, &QFutureWatcher<QVariantMap>::finished, context,
+                   [watcher, completed = std::move(completed)] {
+                     const auto result = watcher->result();
+                     watcher->setObjectName({});
+                     watcher->deleteLater();
+                     completed(result);
+                   });
+  watcher->setFuture(QtConcurrent::run([client = *this, rec, confirmed] {
+    return client.open(rec, confirmed);
+  }));
+  return pending;
+}
+
 QVariantMap RoStoreClient::navigate(const RoStorePackageRecommendation &rec,
                                     bool confirmed, bool search) const {
   if (!confirmed || !validPackageId(rec.packageId) ||
@@ -216,9 +450,18 @@ QVariantMap RoStoreClient::navigate(const RoStorePackageRecommendation &rec,
         QStringLiteral(
             "A valid recommendation and explicit confirmation are required."));
 
+  if (m_useSessionBus)
+    return RoStoreClient(sessionAdapter(rec.canOpenPackage()))
+        .navigate(rec, confirmed, search);
+
   const auto state = boundary();
   if (state.status == QStringLiteral("not_installed"))
     return outcome(state.status, state.reason);
+
+  if (rec.canOpenPackage() &&
+      (state.status == QStringLiteral("temporarily_unavailable") ||
+       state.status == QStringLiteral("failed")))
+    return outcome(state.status, state.reason, false, rec.packageId);
 
   const auto feature =
       search ? QStringLiteral("open_search") : QStringLiteral("open_package");

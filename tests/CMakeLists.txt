@@ -473,3 +473,20 @@ qt_add_executable(test_diagnostics test_diagnostics.cpp)
 ro_control_configure_test(test_diagnostics)
 target_link_libraries(test_diagnostics PRIVATE Qt6::Test ro-control-backend)
 ro_control_register_test(test_diagnostics)
+
+find_program(RO_CONTROL_DBUS_RUN_SESSION dbus-run-session)
+if(RO_CONTROL_DBUS_RUN_SESSION)
+    qt_add_executable(test_rostore_navigation test_rostore_navigation.cpp)
+    ro_control_configure_test(test_rostore_navigation)
+    target_link_libraries(test_rostore_navigation PRIVATE
+        Qt6::Test Qt6::DBus Qt6::Concurrent ro-control-backend)
+    add_test(NAME test_rostore_navigation COMMAND "${RO_CONTROL_DBUS_RUN_SESSION}"
+        -- $<TARGET_FILE:test_rostore_navigation>)
+    set(navigation_fixture_data "${CMAKE_CURRENT_BINARY_DIR}/navigation-fixture")
+    file(GENERATE
+        OUTPUT "${navigation_fixture_data}/dbus-1/services/org.projectro.RoStore.service"
+        CONTENT "[D-BUS Service]\nName=org.projectro.RoStore\nExec=\"$<TARGET_FILE:test_rostore_navigation>\" --fixture\n")
+    set_tests_properties(test_rostore_navigation PROPERTIES
+        ENVIRONMENT "XDG_DATA_HOME=${navigation_fixture_data}"
+        TIMEOUT 30)
+endif()

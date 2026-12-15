@@ -1133,6 +1133,10 @@ Third-party akmod modules require MOK signing.</translation>
         <translation>Open Ro-Store</translation>
     </message>
     <message>
+        <source>Opening Ro-Store…</source>
+        <translation>Opening Ro-Store…</translation>
+    </message>
+    <message>
         <source>Kernel and repository details</source>
         <translation>Kernel and repository details</translation>
     </message>

@@ -2417,7 +2417,8 @@ void AiRuntimeCenter::refreshAsync(bool forceRefresh, bool deepProbe) {
 }
 
 QVariantMap AiRuntimeCenter::requestPackageHandoff(const QString &packageId,
-                                                   bool confirmed) const {
+                                                   bool confirmed,
+                                                   bool background) {
   if (!confirmed) {
     return {
         {QStringLiteral("success"), false},
@@ -2442,6 +2443,11 @@ QVariantMap AiRuntimeCenter::requestPackageHandoff(const QString &packageId,
                  "architecture; automatic handoff is disabled.")},
         };
       }
+      if (background)
+        return m_store.openInBackground(rec.package, confirmed, this,
+                                        [this](const QVariantMap &result) {
+                                          emit roStoreHandoffFinished(result);
+                                        });
       return m_store.open(rec.package, confirmed);
     }
   }

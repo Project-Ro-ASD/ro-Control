@@ -168,12 +168,14 @@ public:
 
   // Safe, user-confirmed Ro-Store handoff for verified recommendations.
   Q_INVOKABLE QVariantMap requestPackageHandoff(const QString &packageId,
-                                                bool confirmed) const;
+                                                bool confirmed,
+                                                bool background = false);
 
   // Local Sentinel detection boundary (no AI runtime or model management).
   static SentinelDetectionResult detectLocalSentinel();
 
 signals:
+  void roStoreHandoffFinished(const QVariantMap &result);
   void snapshotChanged();
   void busyChanged();
 

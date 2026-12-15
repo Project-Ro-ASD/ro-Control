@@ -1062,6 +1062,10 @@ Third-party akmod modules require MOK signing.</source>
         <translation>Ro-Store’u aç</translation>
     </message>
     <message>
+        <source>Opening Ro-Store…</source>
+        <translation>Ro-Store açılıyor…</translation>
+    </message>
+    <message>
         <source>Restart required — %1</source>
         <translation>Yeniden başlatma gerekli — %1</translation>
     </message>

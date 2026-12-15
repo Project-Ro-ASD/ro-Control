@@ -1062,6 +1062,10 @@ Akmod-Module von Drittanbietern erfordern eine MOK-Signierung.</translation>
         <translation>Ro-Store öffnen</translation>
     </message>
     <message>
+        <source>Opening Ro-Store…</source>
+        <translation>Ro-Store wird geöffnet…</translation>
+    </message>
+    <message>
         <source>Restart required — %1</source>
         <translation>Neustart erforderlich – %1</translation>
     </message>

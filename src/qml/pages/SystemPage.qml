@@ -7,6 +7,19 @@ import "../components" as Components
 
 Item {
     id: page
+
+    property bool roStoreHandoffPending: false
+
+    Connections {
+        target: page.ecosystemCenter
+        ignoreUnknownSignals: true
+
+        function onRoStoreHandoffFinished(result) {
+            page.roStoreHandoffPending = false;
+            page.ecosystemActionFeedback = result.message || "";
+        }
+    }
+
     objectName: "systemPage"
     Style.Theme { id: fallbackTheme; darkMode: page.darkMode }
     required property var systemInfo
@@ -2049,10 +2062,13 @@ Item {
                                 compact: true
                                 visible: !!(modelData.handoffAvailable && modelData.packageId && modelData.packageId.length > 0)
                                 text: qsTr("Open in Ro-Store")
+                                enabled: !page.roStoreHandoffPending
                                 onClicked: {
                                     if (page.ecosystemCenter) {
-                                        const res = page.ecosystemCenter.requestPackageHandoff(modelData.packageId, true);
-                                        page.ecosystemActionFeedback = res.message || "";
+                                        const res = page.ecosystemCenter.requestPackageHandoff(modelData.packageId, true, true);
+                                        page.roStoreHandoffPending = res.status === "pending";
+                                        page.ecosystemActionFeedback = page.roStoreHandoffPending
+                                            ? qsTranslate("DriverPage", "Opening Ro-Store…") : (res.message || "");
                                     }
                                 }
                             }

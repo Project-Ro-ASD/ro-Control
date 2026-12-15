@@ -1062,6 +1062,10 @@ Los módulos akmod de terceros requieren firma MOK.</translation>
         <translation>Abrir Ro-Store</translation>
     </message>
     <message>
+        <source>Opening Ro-Store…</source>
+        <translation>Abriendo Ro-Store…</translation>
+    </message>
+    <message>
         <source>Restart required — %1</source>
         <translation>Se requiere reiniciar: %1</translation>
     </message>

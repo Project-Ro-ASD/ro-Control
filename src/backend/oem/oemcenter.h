@@ -139,7 +139,8 @@ public:
   // Ro-Store package handoff (validated package IDs only, never fabricates
   // unverified CLI/D-Bus/URI contracts, never installs without user approval).
   Q_INVOKABLE QVariantMap requestRoStorePackageHandoff(const QString &packageId,
-                                                       bool userConfirmed);
+                                                       bool userConfirmed,
+                                                       bool background = false);
 
   // Static allowlist of supported OEM provider IDs (excluding generic).
   static QStringList supportedVendorIds();

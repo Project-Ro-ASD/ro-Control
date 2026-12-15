@@ -5,10 +5,12 @@
 #include <QVariantMap>
 #include <functional>
 
+class QObject;
+
 namespace RoControl {
 
-// Shared data contract preparing driver/package recommendations for future
-// RO Store handoff (Rev03 roadmap). Never assumes an unverified IPC contract.
+// Shared driver and package recommendation data for a confirmed Ro-Store
+// handoff.
 struct RoStorePackageRecommendation {
   QString packageId;
   QString componentCategory; // "driver", "mesa", "vulkan", "firmware",
@@ -72,7 +74,7 @@ public:
     std::function<bool()> installed;
     std::function<bool()> launch;
     std::function<Capabilities()> discover;
-    // A transport implementing these callbacks must enforce a short timeout.
+    // Transport callbacks must enforce a bounded timeout.
     std::function<Result(const QString &, const QString &)> openPackage;
     std::function<Result(const QString &, const QString &)> openSearch;
   };
@@ -87,11 +89,19 @@ public:
   QVariantMap search(const RoStorePackageRecommendation &recommendation,
                      bool confirmed) const;
 
+  using Completion = std::function<void(QVariantMap)>;
+  QVariantMap
+  openInBackground(const RoStorePackageRecommendation &recommendation,
+                   bool confirmed, QObject *context,
+                   Completion completed) const;
+
 private:
+  Adapter sessionAdapter(bool activate) const;
   QVariantMap navigate(const RoStorePackageRecommendation &recommendation,
                        bool confirmed, bool search) const;
 
   Adapter m_adapter;
+  bool m_useSessionBus = false;
 };
 
 } // namespace RoControl

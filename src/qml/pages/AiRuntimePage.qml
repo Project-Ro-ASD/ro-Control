@@ -9,6 +9,20 @@ import "../components"
 
 Flickable {
     id: page
+
+    property bool roStoreHandoffPending: false
+
+    Connections {
+        target: page.aiRuntimeCenter
+        ignoreUnknownSignals: true
+
+        function onRoStoreHandoffFinished(result) {
+            page.roStoreHandoffPending = false;
+            page.handoffFeedback = result.message || "";
+            page.handoffFeedbackError = !result.success;
+        }
+    }
+
     objectName: "aiRuntimePage"
     required property var theme
     property bool darkMode: false
@@ -954,7 +968,7 @@ Flickable {
                         ActionButton {
                             theme: page.theme
                             text: qsTr("Open in Ro-Store")
-                            enabled: recCard.modelData.verificationStatus === "verified"
+                            enabled: !page.roStoreHandoffPending && recCard.modelData.verificationStatus === "verified"
                                      && recCard.modelData.architectureCompatibility !== "unsupported"
                                      && recCard.modelData.availabilityStatus === "missing"
                             onClicked: {
@@ -1076,9 +1090,11 @@ Flickable {
         onAccepted: {
             if (!page.aiRuntimeCenter)
                 return;
-            const res = page.aiRuntimeCenter.requestPackageHandoff(page.pendingPackageId, true);
-            page.handoffFeedback = res.message || "";
-            page.handoffFeedbackError = !res.success;
+            const res = page.aiRuntimeCenter.requestPackageHandoff(page.pendingPackageId, true, true);
+            page.roStoreHandoffPending = res.status === "pending";
+            page.handoffFeedback = page.roStoreHandoffPending
+                ? qsTranslate("DriverPage", "Opening Ro-Store…") : (res.message || "");
+            page.handoffFeedbackError = res.status !== "pending" && !res.success;
         }
     }
 }

@@ -8,6 +8,19 @@ import "../components" as Components
 Item {
     id: page
 
+    property bool roStoreHandoffPending: false
+
+    Connections {
+        target: page.driverCenter
+        ignoreUnknownSignals: true
+
+        function onRoStoreHandoffFinished(result) {
+            page.roStoreHandoffPending = false;
+            page.roStoreActionMessage = result.message || "";
+        }
+    }
+
+
     function storeStatusMessage(status) {
         switch (status) {
         case "not_installed": return qsTr("Ro-Store is not installed.");
@@ -1006,14 +1019,16 @@ Item {
                                 compact: true
                                 Layout.maximumWidth: parent.width * 0.48
                                 visible: !!(page.driverCenter && page.driverCenter.requestRoStorePackageHandoff)
-                                enabled: page.roStoreBoundary.available === true
+                                enabled: page.roStoreBoundary.available === true && !page.roStoreHandoffPending
                                 text: page.roStoreBoundary.contractVerified && modelData.canOpenPackage
                                       && page.roStoreBoundary.status === "package_handoff_supported"
                                       ? qsTr("View in Ro-Store") : qsTr("Open Ro-Store")
                                 Accessible.name: text + " — " + modelData.packageId
                                 onClicked: {
-                                    const result = page.driverCenter.requestRoStorePackageHandoff(modelData.packageId, true);
-                                    page.roStoreActionMessage = result.message || "";
+                                    const result = page.driverCenter.requestRoStorePackageHandoff(modelData.packageId, true, true);
+                                    page.roStoreHandoffPending = result.status === "pending";
+                                    page.roStoreActionMessage = page.roStoreHandoffPending
+                                        ? qsTranslate("DriverPage", "Opening Ro-Store…") : (result.message || "");
                                 }
                             }
                         }
