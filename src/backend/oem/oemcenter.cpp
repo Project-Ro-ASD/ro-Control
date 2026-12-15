@@ -2293,13 +2293,11 @@ OemCenterSnapshot OemCenter::evaluateSnapshot(bool forceRefresh) {
               rec.supportedArchitectures.contains(rec.architecture)
                   ? QStringLiteral("supported")
                   : QStringLiteral("unsupported");
-        const QString distro = QStringLiteral("%1 %2").arg(
-            platform.distroId, platform.distroVersion);
-        if (!platform.distroId.isEmpty() && !rec.supportedDistros.isEmpty())
-          rec.distributionCompatibility =
-              rec.supportedDistros.contains(distro, Qt::CaseInsensitive)
-                  ? QStringLiteral("supported")
-                  : QStringLiteral("unsupported");
+        const QString distroCompat = oemDistributionCompatibility(
+            platform.distroId, platform.distroVersion,
+            platform.isFedoraFamily(), rec.supportedDistros);
+        if (!distroCompat.isEmpty())
+          rec.distributionCompatibility = distroCompat;
         rec.license =
             spec->license.isEmpty() ? QStringLiteral("unknown") : spec->license;
         rec.distributionNotes = spec->distributionNotes;
@@ -2803,6 +2801,19 @@ QVariantMap OemCenter::requestRoStorePackageHandoff(const QString &packageId,
     return storeClient().openInBackground(recommendation, userConfirmed, this,
                                           record);
   return record(storeClient().open(recommendation, userConfirmed));
+}
+
+QString oemDistributionCompatibility(const QString &distroId,
+                                     const QString &distroVersion,
+                                     bool fedoraFamily,
+                                     const QStringList &supportedDistros) {
+  if (distroId.isEmpty() || supportedDistros.isEmpty())
+    return {};
+  const QString distro = QStringLiteral("%1 %2").arg(
+      fedoraFamily ? QStringLiteral("fedora") : distroId, distroVersion);
+  return supportedDistros.contains(distro, Qt::CaseInsensitive)
+             ? QStringLiteral("supported")
+             : QStringLiteral("unsupported");
 }
 
 } // namespace RoControl
