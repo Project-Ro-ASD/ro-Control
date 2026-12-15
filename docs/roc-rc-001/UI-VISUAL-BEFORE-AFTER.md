@@ -33,3 +33,14 @@ Plasma Wayland üzerinde Qt yazılım çizimiyle ek sekiz kare alındı. 1.470×
 - [Local AI toolbar önce/sonra](../../build/roc-rc-001/closure/visual/comparisons/local-ai-top-de.png)
 
 Koşullu OEM rotası aynı 1280×800 açık Almanca koşulda salt okunur ASUS fixture’ıyla ayrıca açıldı. Device and controls ile Capabilities and tools sekmelerinin önce/sonra görüntüleri incelendi. İngilizce fixture sağlayıcı metinleri işaretli test girdisidir. Fiziksel OEM kabulü ayrı. [OEM önce/sonra](../../build/roc-rc-001/closure/visual/comparisons/oem.png)
+
+## Yerel inceleme
+
+`./scripts/review-rc-ui.sh` güncel `build/ro-control` ikilisini Wayland altında yalıtılmış inceleme ortamında açar. Mevcut önce/sonra seti, üst başlığın kaldırıldığı `d0ebf74` adayını gösterir. Navigation1 kapanışında ilgili değişiklikler Ro-Store eylemlerinin bekleme ve sonuç geri bildirimindedir. [Yerel inceleme başlatıcısı](../../scripts/review-rc-ui.sh)
+
+Son yerel aday, aynı koyu tema ve 1280×800 pencerede sayfaların üst konumunda yeniden yakalandı. Karşılaştırmada eski global durum çubuğu solda görülüyor. Sağda System Overview ve Drivers sayfa başlıkları pencerenin üstünde başlıyor. Telemetri değerleri canlı örneklerden geliyor.
+
+- [Son adayın önce/sonra karşılaştırması](../../build/roc-rc-001/local-integration/visual/before-after.png)
+- [System Overview önce](../../build/roc-rc-001/closure/visual/top-before/dark/overview-dark.png) · [System Overview sonra](../../build/roc-rc-001/local-integration/visual/overview-final.png)
+- [Drivers önce](../../build/roc-rc-001/closure/visual/top-before/dark/drivers-dark.png) · [Drivers sonra](../../build/roc-rc-001/local-integration/visual/drivers-final.png)
+- [RO-ASD Ecosystem](../../build/roc-rc-001/local-integration/visual/ecosystem-final.png) · [Local AI](../../build/roc-rc-001/local-integration/visual/local-ai-final.png)
