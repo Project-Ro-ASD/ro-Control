@@ -443,6 +443,9 @@ install(FILES data/icons/io.github.projectroasd.rocontrol.desktop
     DESTINATION ${CMAKE_INSTALL_DATADIR}/applications
 )
 
+install(FILES data/icons/hicolor/scalable/apps/ro-control-symbolic.svg
+    DESTINATION ${CMAKE_INSTALL_DATADIR}/icons/hicolor/scalable/apps
+)
 install(FILES
     data/icons/hicolor/scalable/apps/ro-control.svg
     DESTINATION ${CMAKE_INSTALL_DATADIR}/icons/hicolor/scalable/apps

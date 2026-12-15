@@ -2751,6 +2751,30 @@ Los módulos akmod de terceros requieren firma MOK.</translation>
         <source>System Health</source>
         <translation>Salud del sistema</translation>
     </message>
+    <message>
+        <source>Control1 connected</source>
+        <translation>Control1 conectado</translation>
+    </message>
+    <message>
+        <source>Control1 unavailable</source>
+        <translation>Control1 no disponible</translation>
+    </message>
+    <message>
+        <source>Control1 connection lost</source>
+        <translation>Conexión con Control1 perdida</translation>
+    </message>
+    <message>
+        <source>Reconnecting to Control1</source>
+        <translation>Reconectando con Control1</translation>
+    </message>
+    <message>
+        <source>Control1 status unknown</source>
+        <translation>Estado de Control1 desconocido</translation>
+    </message>
+    <message>
+        <source>%1°C (threshold: %2°C)</source>
+        <translation>%1 °C (umbral: %2 °C)</translation>
+    </message>
 </context>
 <context>
     <name>MonitorPage</name>

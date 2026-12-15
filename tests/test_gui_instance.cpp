@@ -17,6 +17,7 @@ class TestGuiInstance : public QObject {
 
 private slots:
   void restoresHiddenAndMinimizedWindow();
+  void preservesMaximizedStateOnRestore();
   void queuesActivationUntilWindowExists();
   void excludesOtherProcessesAndRecoversAfterCrash();
   void simultaneousLaunchesChooseOneOwner();
@@ -46,6 +47,20 @@ void TestGuiInstance::restoresHiddenAndMinimizedWindow() {
   }
   QTRY_COMPARE(activated.count(), 2);
   QTRY_VERIFY(window.visibility() != QWindow::Minimized);
+}
+
+void TestGuiInstance::preservesMaximizedStateOnRestore() {
+  QTemporaryDir directory;
+  QVERIFY(directory.isValid());
+  GuiInstance instance(directory.path());
+  QCOMPARE(instance.start(), GuiInstance::Result::Primary);
+  QWindow window;
+  instance.setWindow(&window);
+  window.setWindowStates(Qt::WindowMaximized | Qt::WindowMinimized);
+  QVERIFY(window.windowStates().testFlag(Qt::WindowMinimized));
+  instance.activateWindow();
+  QCOMPARE(window.windowStates(), Qt::WindowStates(Qt::WindowMaximized));
+  QVERIFY(window.isVisible());
 }
 
 void TestGuiInstance::queuesActivationUntilWindowExists() {

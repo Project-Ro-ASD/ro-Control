@@ -2751,6 +2751,30 @@ Akmod-Module von Drittanbietern erfordern eine MOK-Signierung.</translation>
         <source>System Health</source>
         <translation>Systemzustand</translation>
     </message>
+    <message>
+        <source>Control1 connected</source>
+        <translation>Control1 verbunden</translation>
+    </message>
+    <message>
+        <source>Control1 unavailable</source>
+        <translation>Control1 nicht verfügbar</translation>
+    </message>
+    <message>
+        <source>Control1 connection lost</source>
+        <translation>Control1-Verbindung getrennt</translation>
+    </message>
+    <message>
+        <source>Reconnecting to Control1</source>
+        <translation>Verbindung zu Control1 wird wiederhergestellt</translation>
+    </message>
+    <message>
+        <source>Control1 status unknown</source>
+        <translation>Control1-Status unbekannt</translation>
+    </message>
+    <message>
+        <source>%1°C (threshold: %2°C)</source>
+        <translation>%1 °C (Grenzwert: %2 °C)</translation>
+    </message>
 </context>
 <context>
     <name>MonitorPage</name>

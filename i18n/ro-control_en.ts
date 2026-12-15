@@ -2785,6 +2785,30 @@ Third-party akmod modules require MOK signing.</translation>
         <source>System Health</source>
         <translation>System Health</translation>
     </message>
+    <message>
+        <source>Control1 connected</source>
+        <translation>Control1 connected</translation>
+    </message>
+    <message>
+        <source>Control1 unavailable</source>
+        <translation>Control1 unavailable</translation>
+    </message>
+    <message>
+        <source>Control1 connection lost</source>
+        <translation>Control1 connection lost</translation>
+    </message>
+    <message>
+        <source>Reconnecting to Control1</source>
+        <translation>Reconnecting to Control1</translation>
+    </message>
+    <message>
+        <source>Control1 status unknown</source>
+        <translation>Control1 status unknown</translation>
+    </message>
+    <message>
+        <source>%1°C (threshold: %2°C)</source>
+        <translation>%1°C (threshold: %2°C)</translation>
+    </message>
 </context>
 <context>
     <name>MonitorPage</name>

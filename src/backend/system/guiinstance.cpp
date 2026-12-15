@@ -85,10 +85,8 @@ void GuiInstance::activateWindow() {
     return;
   }
   m_pendingActivation = false;
-  if (m_window->visibility() == QWindow::Minimized)
-    m_window->showNormal();
-  else
-    m_window->show();
+  m_window->setWindowStates(m_window->windowStates() & ~Qt::WindowMinimized);
+  m_window->setVisible(true);
   m_window->raise();
   m_window->requestActivate();
 }

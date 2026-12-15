@@ -1,4 +1,4 @@
-#include <QActionGroup>
+#include <QAction>
 #include <QApplication>
 #include <QCoreApplication>
 #include <QDir>
@@ -662,147 +662,91 @@ int main(int argc, char *argv[]) {
                          uiPreferencesManager.processRefreshInterval());
                    });
 
-  // System Tray Setup
+  QMenu trayMenu;
   QSystemTrayIcon trayIcon(
-      QIcon::fromTheme(QStringLiteral("ro-control"),
-                       QIcon(QStringLiteral(
-                           ":/qt/qml/rocontrol/assets/ro-control-logo.svg"))),
+      QIcon::fromTheme(
+          QStringLiteral("ro-control-symbolic"),
+          QIcon::fromTheme(
+              QStringLiteral("ro-control"),
+              QIcon(QStringLiteral(
+                  ":/qt/qml/rocontrol/assets/ro-control-logo.svg")))),
       &app);
 
-  auto updateTrayTooltip = [&]() {
-    const QString tooltip =
-        QStringLiteral("ro-Control\nGPU: %1°C | Fan: %2 RPM\nPower: %3 W")
-            .arg(gpuMonitor.temperatureC())
-            .arg(fanController.currentRpm())
-            .arg(gpuMonitor.powerDrawW(), 0, 'f', 1);
-    trayIcon.setToolTip(tooltip);
-  };
-
-  QObject::connect(&gpuMonitor, &GpuMonitor::temperatureCChanged, &trayIcon,
-                   updateTrayTooltip);
-  QObject::connect(&fanController, &FanController::currentRpmChanged, &trayIcon,
-                   updateTrayTooltip);
-
-  QMenu trayMenu;
-  auto *restoreAction = trayMenu.addAction(
-      QCoreApplication::translate("Main", "Open ro-Control"));
+  auto *openAction = trayMenu.addAction(
+      QIcon::fromTheme(QStringLiteral("window-restore")), QString());
+  QObject::connect(openAction, &QAction::triggered, &guiInstance,
+                   &GuiInstance::activateWindow);
   trayMenu.addSeparator();
 
-  auto *fanMenu =
-      trayMenu.addMenu(QCoreApplication::translate("Main", "Fan Profile"));
-  auto *autoFanAction =
-      fanMenu->addAction(QCoreApplication::translate("Main", "Auto"));
-  auto *silentFanAction =
-      fanMenu->addAction(QCoreApplication::translate("Main", "Silent"));
-  auto *balancedFanAction =
-      fanMenu->addAction(QCoreApplication::translate("Main", "Balanced"));
-  auto *perfFanAction =
-      fanMenu->addAction(QCoreApplication::translate("Main", "Performance"));
-  auto *fanActionGroup = new QActionGroup(&trayMenu);
-  fanActionGroup->setExclusive(true);
-  for (QAction *action :
-       {autoFanAction, silentFanAction, balancedFanAction, perfFanAction}) {
-    action->setCheckable(true);
-    fanActionGroup->addAction(action);
-  }
-
-  QObject::connect(autoFanAction, &QAction::triggered, &fanController,
-                   [&]() { fanController.setFanMode(QStringLiteral("auto")); });
-  QObject::connect(silentFanAction, &QAction::triggered, &fanController, [&]() {
-    fanController.setFanMode(QStringLiteral("silent"));
-  });
-  QObject::connect(
-      balancedFanAction, &QAction::triggered, &fanController,
-      [&]() { fanController.setFanMode(QStringLiteral("balanced")); });
-  QObject::connect(perfFanAction, &QAction::triggered, &fanController, [&]() {
-    fanController.setFanMode(QStringLiteral("performance"));
-  });
-
-  auto *powerMenu =
-      trayMenu.addMenu(QCoreApplication::translate("Main", "Power Preset"));
-  auto *ecoPowerAction =
-      powerMenu->addAction(QCoreApplication::translate("Main", "Eco"));
-  auto *balancedPowerAction =
-      powerMenu->addAction(QCoreApplication::translate("Main", "Balanced"));
-  auto *perfPowerAction =
-      powerMenu->addAction(QCoreApplication::translate("Main", "Performance"));
-  auto *powerActionGroup = new QActionGroup(&trayMenu);
-  powerActionGroup->setExclusive(true);
-  for (QAction *action :
-       {ecoPowerAction, balancedPowerAction, perfPowerAction}) {
-    action->setCheckable(true);
-    powerActionGroup->addAction(action);
-  }
-
-  QObject::connect(
-      ecoPowerAction, &QAction::triggered, &powerController,
-      [&]() { powerController.applyPowerPreset(QStringLiteral("eco")); });
-  QObject::connect(
-      balancedPowerAction, &QAction::triggered, &powerController,
-      [&]() { powerController.applyPowerPreset(QStringLiteral("balanced")); });
-  QObject::connect(
-      perfPowerAction, &QAction::triggered, &powerController, [&]() {
-        powerController.applyPowerPreset(QStringLiteral("performance"));
-      });
-
-  auto syncTrayProfiles = [&]() {
-    const QString fanMode = fanController.fanMode();
-    autoFanAction->setChecked(fanMode == QStringLiteral("auto"));
-    silentFanAction->setChecked(fanMode == QStringLiteral("silent"));
-    balancedFanAction->setChecked(fanMode == QStringLiteral("balanced"));
-    perfFanAction->setChecked(fanMode == QStringLiteral("performance"));
-
-    const QString powerPreset = powerController.activePreset();
-    const auto selectable = powerController.selectableSystemPresets();
-    ecoPowerAction->setEnabled(selectable.contains(QStringLiteral("eco")));
-    balancedPowerAction->setEnabled(
-        selectable.contains(QStringLiteral("balanced")));
-    perfPowerAction->setEnabled(
-        selectable.contains(QStringLiteral("performance")));
-    ecoPowerAction->setChecked(powerPreset == QStringLiteral("eco"));
-    balancedPowerAction->setChecked(powerPreset == QStringLiteral("balanced"));
-    perfPowerAction->setChecked(powerPreset == QStringLiteral("performance"));
-    fanMenu->setTitle(QCoreApplication::translate("Main", "Fan Profile: %1")
-                          .arg(fanMode.toUpper()));
-    powerMenu->setTitle(QCoreApplication::translate("Main", "Power Preset: %1")
-                            .arg(powerPreset.toUpper()));
+  const auto addRoute = [&](const QString &icon, const QString &page) {
+    auto *action = trayMenu.addAction(QIcon::fromTheme(icon), QString());
+    QObject::connect(action, &QAction::triggered, &engine, [&, page] {
+      const auto roots = engine.rootObjects();
+      if (!roots.isEmpty())
+        roots.constFirst()->setProperty("requestedPageId", page);
+      guiInstance.activateWindow();
+    });
+    return action;
   };
-  QObject::connect(&fanController, &FanController::fanModeChanged, &trayMenu,
-                   syncTrayProfiles);
-  QObject::connect(&powerController, &PowerController::activePresetChanged,
-                   &trayMenu, syncTrayProfiles);
-  QObject::connect(&powerController,
-                   &PowerController::selectableSystemPresetsChanged, &trayMenu,
-                   syncTrayProfiles);
-  syncTrayProfiles();
-
+  auto *healthAction = addRoute(QStringLiteral("utilities-system-monitor"),
+                                QStringLiteral("diagnostics"));
+  auto *monitorAction =
+      addRoute(QStringLiteral("view-process-all"), QStringLiteral("monitor"));
+  auto *telemetryAction = addRoute(QStringLiteral("office-chart-line"),
+                                   QStringLiteral("telemetry"));
+  auto *coolingAction = addRoute(QStringLiteral("weather-clear-wind-symbolic"),
+                                 QStringLiteral("cooling"));
+  auto *powerAction =
+      addRoute(QStringLiteral("system-shutdown"), QStringLiteral("power"));
   trayMenu.addSeparator();
-  auto *quitAction =
-      trayMenu.addAction(QCoreApplication::translate("Main", "Quit"));
+  auto *settingsAction =
+      addRoute(QStringLiteral("configure"), QStringLiteral("settings"));
+  auto *quitAction = trayMenu.addAction(
+      QIcon::fromTheme(QStringLiteral("application-exit")), QString());
   QObject::connect(quitAction, &QAction::triggered, &app, &QApplication::quit);
 
+  const auto updateTrayTooltip = [&] {
+    const auto state = controlClient.connectionState();
+    QString status;
+    if (state == QStringLiteral("connected"))
+      status = QCoreApplication::translate("Main", "Control1 connected");
+    else if (state == QStringLiteral("disconnected"))
+      status = QCoreApplication::translate("Main", "Control1 connection lost");
+    else if (state == QStringLiteral("reconnecting"))
+      status = QCoreApplication::translate("Main", "Reconnecting to Control1");
+    else if (state == QStringLiteral("connecting") ||
+             state == QStringLiteral("unknown"))
+      status = QCoreApplication::translate("Main", "Control1 status unknown");
+    else
+      status = QCoreApplication::translate("Main", "Control1 unavailable");
+    trayIcon.setToolTip(QStringLiteral("ro-Control\n") + status);
+  };
+  const auto retranslateTray = [&] {
+    openAction->setText(QCoreApplication::translate("Main", "Open ro-Control"));
+    healthAction->setText(QCoreApplication::translate("Main", "System Health"));
+    monitorAction->setText(
+        QCoreApplication::translate("Main", "System Monitor"));
+    telemetryAction->setText(
+        QCoreApplication::translate("Main", "Live Telemetry"));
+    coolingAction->setText(QCoreApplication::translate("Main", "Cooling"));
+    powerAction->setText(QCoreApplication::translate("Main", "Power"));
+    settingsAction->setText(QCoreApplication::translate("Main", "Settings"));
+    quitAction->setText(QCoreApplication::translate("Main", "Quit"));
+    updateTrayTooltip();
+  };
+  QObject::connect(&languageManager, &LanguageManager::currentLanguageChanged,
+                   &trayMenu, retranslateTray);
+  QObject::connect(&controlClient,
+                   &RoControl::ControlClient::serviceAvailableChanged,
+                   &trayIcon, updateTrayTooltip);
+  retranslateTray();
   trayIcon.setContextMenu(&trayMenu);
 
-  QObject::connect(restoreAction, &QAction::triggered,
-                   [&guiInstance]() { guiInstance.activateWindow(); });
-
-  QObject::connect(&trayIcon, &QSystemTrayIcon::activated,
-                   [&engine](QSystemTrayIcon::ActivationReason reason) {
+  QObject::connect(&trayIcon, &QSystemTrayIcon::activated, &guiInstance,
+                   [&guiInstance](QSystemTrayIcon::ActivationReason reason) {
                      if (reason == QSystemTrayIcon::Trigger ||
-                         reason == QSystemTrayIcon::DoubleClick) {
-                       const auto rootObjects = engine.rootObjects();
-                       if (!rootObjects.isEmpty()) {
-                         if (auto *window = qobject_cast<QQuickWindow *>(
-                                 rootObjects.first())) {
-                           if (window->isVisible()) {
-                             window->raise();
-                             window->requestActivate();
-                           } else {
-                             window->show();
-                           }
-                         }
-                       }
-                     }
+                         reason == QSystemTrayIcon::DoubleClick)
+                       guiInstance.activateWindow();
                    });
 
   // Thermal alerts go through the desktop notification server (KNotification),
@@ -828,9 +772,7 @@ int main(int argc, char *argv[]) {
   QObject::connect(&healthGuard, &HealthGuard::thermalAlertTriggered,
                    &desktopNotifier, &DesktopNotifier::thermalAlert);
 
-  if (QSystemTrayIcon::isSystemTrayAvailable()) {
-    trayIcon.show();
-  }
+  trayIcon.show();
 
   updater.setTransactionManager(installer.transactionManager());
 
@@ -903,6 +845,12 @@ int main(int argc, char *argv[]) {
   if (!rootObjects.isEmpty()) {
     if (auto *window = qobject_cast<QQuickWindow *>(rootObjects.first())) {
       guiInstance.setWindow(window);
+      QObject::connect(window, &QQuickWindow::closing, &app, [window] {
+        QTimer::singleShot(0, window, [window] {
+          if (!window->isVisible())
+            QCoreApplication::quit();
+        });
+      });
       QObject::connect(
           window, &QQuickWindow::frameSwapped, &app,
           [&startDeferredBackgroundDiscovery]() {
@@ -912,7 +860,7 @@ int main(int argc, char *argv[]) {
       QTimer::singleShot(250, &app, startDeferredBackgroundDiscovery);
 
       // Optional sources only run on visible pages that consume them. Core
-      // sources also serve HealthGuard and the tray. Daemon sampling is
+      // sources also serve HealthGuard. Daemon sampling is
       // separate.
       const auto visiblePage = [window] {
         return window->property("visiblePageId").toString();

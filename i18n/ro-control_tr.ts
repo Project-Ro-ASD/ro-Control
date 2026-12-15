@@ -2751,6 +2751,30 @@ Third-party akmod modules require MOK signing.</source>
         <source>System Health</source>
         <translation>Sistem Sağlığı</translation>
     </message>
+    <message>
+        <source>Control1 connected</source>
+        <translation>Control1 bağlı</translation>
+    </message>
+    <message>
+        <source>Control1 unavailable</source>
+        <translation>Control1 kullanılamıyor</translation>
+    </message>
+    <message>
+        <source>Control1 connection lost</source>
+        <translation>Control1 bağlantısı kesildi</translation>
+    </message>
+    <message>
+        <source>Reconnecting to Control1</source>
+        <translation>Control1 yeniden bağlanıyor</translation>
+    </message>
+    <message>
+        <source>Control1 status unknown</source>
+        <translation>Control1 durumu bilinmiyor</translation>
+    </message>
+    <message>
+        <source>%1°C (threshold: %2°C)</source>
+        <translation>%1 °C (eşik: %2 °C)</translation>
+    </message>
 </context>
 <context>
     <name>MonitorPage</name>
