@@ -5,6 +5,13 @@ All notable changes to **ro-Control** will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [v1.4.0] — 2026-12-16
+
+### Changed
+
+- Stable release of the 1.4.0 candidate. Ro-ASD is treated as a supported
+  Fedora-family platform. RPM Release is `1`.
+
 ## [v1.4.0-rc.1] — 2026-12-15
 
 ### Added
