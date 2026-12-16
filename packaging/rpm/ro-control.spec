@@ -1,6 +1,5 @@
 %global upstream_version %{!?upstream_version:1.4.0}%{?upstream_version}
-%global upstream_suffix -rc.1
-%global package_release 0.1.rc1
+%global package_release 1
 %global debug_package %{nil}
 
 Name:           ro-control
@@ -130,6 +129,9 @@ fi
 %{_prefix}/lib/systemd/user/ro-control.service
 
 %changelog
+* Wed Dec 16 2026 ro-Control maintainers - 1.4.0-1
+- Release 1.4.0 (stable, from the 1.4.0-rc.1 candidate).
+
 * Tue Dec 15 2026 ro-Control maintainers - 1.4.0-0.1.rc1
 - Prepare the first 1.4.0 release candidate.
 

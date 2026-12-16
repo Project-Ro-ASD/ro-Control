@@ -1,6 +1,5 @@
 %global upstream_version %{!?upstream_version:1.4.0}%{?upstream_version}
-%global upstream_suffix -rc.1
-%global package_release 0.1.rc1
+%global package_release 1
 %global debug_package %{nil}
 
 Name:           ro-control-preview
