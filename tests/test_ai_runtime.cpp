@@ -613,6 +613,52 @@ private slots:
     }
   }
 
+  void testRoAsdPlatformGetsFedoraPackageRecommendations() {
+    const auto rocmRecommendationCompat =
+        [](const HardwareProbe::SystemPlatformInfo &platform) {
+          RoStoreClient::Adapter adapter;
+          adapter.installed = []() { return false; };
+          auto hooks = baseEmptyHooks(QStringLiteral("x86_64"));
+          hooks.queryPlatform = [platform](bool) { return platform; };
+          hooks.queryGpus = [](bool) {
+            return QList<HardwareProbe::GpuHardwareIdentity>{
+                makeGpu(QStringLiteral("0000:03:00.0"), QStringLiteral("AMD"),
+                        QStringLiteral("RX 7900 XT"),
+                        QStringLiteral("discrete"), QStringLiteral("amdgpu"))};
+          };
+          hooks.probeRocm = [](const auto &, bool) {
+            AmdRocmProbeData d;
+            d.kfdDevicePresent = true;
+            d.kfdDeviceAccessible = true;
+            d.renderNodePresent = true;
+            d.renderNodeAccessible = true;
+            d.kfdArchByPci.insert(QStringLiteral("0000:03:00.0"),
+                                  QStringLiteral("gfx1100"));
+            return d;
+          };
+          AiRuntimeCenter center(nullptr, RoStoreClient(adapter));
+          center.setProbeHooks(hooks);
+          const auto snap = center.evaluateSnapshot(true, false);
+          for (const auto &rec : snap.recommendations) {
+            if (rec.package.packageId == QStringLiteral("rocm-hip"))
+              return rec.package.distributionCompatibility;
+          }
+          return QStringLiteral("missing");
+        };
+
+    auto roAsd = fedoraPlatform(QStringLiteral("44"), QStringLiteral("x86_64"));
+    roAsd.osPrettyName = QStringLiteral("Ro-ASD 44 Beta");
+    roAsd.distroId = QStringLiteral("ro-asd");
+    roAsd.distroIdLike = {QStringLiteral("fedora")};
+    QCOMPARE(rocmRecommendationCompat(roAsd), QStringLiteral("supported"));
+
+    auto other = roAsd;
+    other.osPrettyName = QStringLiteral("Ubuntu 24.04");
+    other.distroId = QStringLiteral("ubuntu");
+    other.distroIdLike = {QStringLiteral("debian")};
+    QVERIFY(rocmRecommendationCompat(other) != QStringLiteral("supported"));
+  }
+
   void testSentinelContractCacheAndAsyncCoalescing() {
     int probeCalls = 0;
     qint64 fakeNow = 1700000000000LL;

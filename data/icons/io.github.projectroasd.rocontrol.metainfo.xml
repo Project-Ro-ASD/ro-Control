@@ -18,14 +18,14 @@
 			It provides CPU and memory monitoring, generic Linux sensor and fan telemetry, real-time hardware
 			diagnostics, and automatic emergency thermal protection on supported devices. NVIDIA systems also
 			receive driver management, telemetry, and compatible GPU power and cooling controls. Driver package
-			management is currently provided for Fedora-family systems.
+			management is currently provided for Ro-ASD systems.
 		</p>
 		<p xml:lang="tr">
 			ro-Control, Ro-ASD için geliştirilmiş merkezi Linux donanım yönetim aracıdır.
 			Desteklenen cihazlarda CPU ve bellek izleme, genel Linux sensör ve fan telemetrisi, canlı donanım
 			tanılama ve otomatik acil termal koruma sağlar. NVIDIA sistemlerinde ayrıca sürücü yönetimi,
 			telemetri ve uyumlu GPU güç ve soğutma denetimleri sunar. Sürücü paketi yönetimi şu anda
-			Fedora ailesi sistemlerde sağlanır.
+			Ro-ASD sistemlerinde sağlanır.
 		</p>
 	</description>
 

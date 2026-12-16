@@ -48,6 +48,29 @@ private slots:
     OemCenter::invalidateToolCache();
   }
 
+  void testRoAsdMatchesFedoraOemDistros() {
+    const QStringList distros = {QStringLiteral("Fedora 44"),
+                                 QStringLiteral("Fedora 45")};
+    QCOMPARE(oemDistributionCompatibility(QStringLiteral("ro-asd"),
+                                          QStringLiteral("44"), true, distros),
+             QStringLiteral("supported"));
+    QCOMPARE(oemDistributionCompatibility(QStringLiteral("fedora"),
+                                          QStringLiteral("45"), true, distros),
+             QStringLiteral("supported"));
+    QCOMPARE(oemDistributionCompatibility(QStringLiteral("ro-asd"),
+                                          QStringLiteral("43"), true, distros),
+             QStringLiteral("unsupported"));
+    QCOMPARE(oemDistributionCompatibility(QStringLiteral("ubuntu"),
+                                          QStringLiteral("44"), false, distros),
+             QStringLiteral("unsupported"));
+    QVERIFY(oemDistributionCompatibility(QString(), QStringLiteral("44"), false,
+                                         distros)
+                .isEmpty());
+    QVERIFY(oemDistributionCompatibility(QStringLiteral("ro-asd"),
+                                         QStringLiteral("44"), true, {})
+                .isEmpty());
+  }
+
   void testVendorNameNormalization() {
     QString id;
     QCOMPARE(HardwareProbe::normalizeSystemVendor(

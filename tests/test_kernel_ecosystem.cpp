@@ -278,6 +278,90 @@ private slots:
     QVERIFY(launchCalled);
   }
 
+  void testRoAsdPlatformIdentityIsSupported() {
+    // RO-ASD ships its own os-release (ID=ro-asd, ID_LIKE=fedora).
+    HardwareProbe::SystemPlatformInfo roAsd;
+    HardwareProbe::applyOsRelease(
+        roAsd, QStringLiteral("NAME=\"Ro-ASD\"\n"
+                              "PRETTY_NAME=\"Ro-ASD 44 Beta\"\n"
+                              "ID=ro-asd\n"
+                              "ID_LIKE=fedora\n"
+                              "VERSION_ID=44\n"));
+    QCOMPARE(roAsd.distroId, QStringLiteral("ro-asd"));
+    QCOMPARE(roAsd.distroIdLike, QStringList{QStringLiteral("fedora")});
+    QCOMPARE(roAsd.distroVersion, QStringLiteral("44"));
+    QCOMPARE(roAsd.osPrettyName, QStringLiteral("Ro-ASD 44 Beta"));
+    QVERIFY(roAsd.isFedoraFamily());
+
+    HardwareProbe::SystemPlatformInfo derivative;
+    HardwareProbe::applyOsRelease(
+        derivative,
+        QStringLiteral("ID=nobara\nID_LIKE=\"rhel centos fedora\"\n"));
+    QVERIFY(derivative.isFedoraFamily());
+
+    HardwareProbe::SystemPlatformInfo fedora;
+    fedora.distroId = QStringLiteral("fedora");
+    QVERIFY(fedora.isFedoraFamily());
+
+    HardwareProbe::SystemPlatformInfo roAsdNoLike;
+    roAsdNoLike.distroId = QStringLiteral("ro-asd");
+    QVERIFY(roAsdNoLike.isFedoraFamily());
+
+    HardwareProbe::SystemPlatformInfo debianLike;
+    HardwareProbe::applyOsRelease(
+        debianLike, QStringLiteral("ID=ubuntu\nID_LIKE=debian\n"));
+    QVERIFY(!debianLike.isFedoraFamily());
+    QVERIFY(!HardwareProbe::SystemPlatformInfo{}.isFedoraFamily());
+
+    // Ecosystem requirements treat RO-ASD exactly like Fedora.
+    const auto platformRequirementStatus =
+        [](const HardwareProbe::SystemPlatformInfo &platform) {
+          RoStoreClient::Adapter adapter;
+          adapter.installed = []() { return false; };
+          RoStoreClient storeClient(adapter);
+          EcosystemCenter center(nullptr, storeClient);
+          EcosystemProbeHooks hooks;
+          hooks.nowUtcMs = []() { return 1700000000000LL; };
+          hooks.queryPlatform = [platform](bool) { return platform; };
+          hooks.queryKernelInfo = [platform](bool) {
+            return HardwareProbe::buildKernelInfo(
+                platform, {}, {}, {}, false, true, {}, false, true,
+                QStringLiteral("disabled"), QStringLiteral("available"), {},
+                QStringLiteral("unsigned"), true);
+          };
+          hooks.evaluateCompatibility = []() {
+            return HardwareCompatibilityReport{};
+          };
+          hooks.queryRepositories = []() { return QVariantList{}; };
+          hooks.queryRpm = [](const QStringList &, bool) {
+            HardwareProbe::RpmPackageSnapshot s;
+            s.rpmAvailable = true;
+            return s;
+          };
+          hooks.detectSentinel = []() { return SentinelDetectionResult{}; };
+          hooks.extraRecommendations = []() {
+            return QList<RoStorePackageRecommendation>{};
+          };
+          hooks.hasUnavailableOemTools = []() { return false; };
+          hooks.unavailableOemToolsSummary = []() { return QString(); };
+          center.setProbeHooks(hooks);
+          const auto snap = center.evaluateSnapshot(true);
+          for (const auto &req : snap.requirements) {
+            if (req.id == QStringLiteral("supported_platform"))
+              return req.status;
+          }
+          return QStringLiteral("missing");
+        };
+
+    roAsd.architecture = QStringLiteral("x86_64");
+    roAsd.kernelRelease = QStringLiteral("6.19.13-105.fc44.x86_64");
+    QCOMPARE(platformRequirementStatus(roAsd), QStringLiteral("satisfied"));
+
+    debianLike.architecture = QStringLiteral("x86_64");
+    debianLike.kernelRelease = QStringLiteral("6.8.0-generic");
+    QCOMPARE(platformRequirementStatus(debianLike), QStringLiteral("degraded"));
+  }
+
   void testRoRepoAmbiguousAndInsecureDetection() {
     QTemporaryDir tempDir;
     QVERIFY(tempDir.isValid());

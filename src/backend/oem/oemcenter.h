@@ -177,4 +177,13 @@ private:
   bool m_actionBusy = false;
 };
 
+// Matches the running distribution against an OEM catalog entry's
+// supportedDistros ("Fedora 44", ...). Fedora-family systems such as Ro-ASD
+// (ID=ro-asd, ID_LIKE=fedora) are matched as Fedora of the same VERSION_ID.
+// Returns an empty string when there is not enough data to decide.
+QString oemDistributionCompatibility(const QString &distroId,
+                                     const QString &distroVersion,
+                                     bool fedoraFamily,
+                                     const QStringList &supportedDistros);
+
 } // namespace RoControl

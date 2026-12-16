@@ -21,6 +21,15 @@ Item {
     }
 
 
+    // Package sources are repository ids; "fedora" is shown as the system repository.
+    function packageSourceLabel(source) {
+        if (!source)
+            return qsTr("Unknown source")
+        if (source === "fedora")
+            return qsTr("System repository")
+        return source
+    }
+
     function storeStatusMessage(status) {
         switch (status) {
         case "not_installed": return qsTr("Ro-Store is not installed.");
@@ -1009,7 +1018,7 @@ Item {
                                 textFormat: Text.PlainText
                                 text: qsTr("%1 · %2 · %3")
                                     .arg(modelData.packageId || qsTr("Unknown package"))
-                                    .arg(modelData.packageSource || qsTr("Unknown source"))
+                                    .arg(page.packageSourceLabel(modelData.packageSource))
                                     .arg(modelData.canOpenPackage ? qsTr("Repository match") : qsTr("Package availability unverified"))
                             }
 
@@ -2727,7 +2736,7 @@ Item {
                         {
                             step: "1",
                             title: qsTr("Reboot & Intercept"),
-                            desc: qsTr("Before installation, generate and import the akmods key using your Fedora Secure Boot procedure. Then restart and enter Shim UEFI Key Management when prompted.")
+                            desc: qsTr("Before installation, generate and import the akmods key using your Ro-ASD Secure Boot procedure. Then restart and enter Shim UEFI Key Management when prompted.")
                         },
                         {
                             step: "2",

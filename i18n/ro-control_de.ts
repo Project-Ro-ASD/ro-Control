@@ -800,8 +800,8 @@ Akmod-Module von Drittanbietern erfordern eine MOK-Signierung.</translation>
     </message>
     <message>
         <location line="+35"/>
-        <source>Before installation, generate and import the akmods key using your Fedora Secure Boot procedure. Then restart and enter Shim UEFI Key Management when prompted.</source>
-        <translation>Erstellen und importieren Sie vor der Installation den akmods-Schlüssel gemäß Ihrem Fedora-Secure-Boot-Verfahren. Starten Sie danach neu und wechseln Sie bei Aufforderung in das Shim-UEFI-Schlüsselmanagement.</translation>
+        <source>Before installation, generate and import the akmods key using your Ro-ASD Secure Boot procedure. Then restart and enter Shim UEFI Key Management when prompted.</source>
+        <translation>Erstellen und importieren Sie vor der Installation den akmods-Schlüssel gemäß Ihrem Ro-ASD-Secure-Boot-Verfahren. Starten Sie danach neu und wechseln Sie bei Aufforderung in das Shim-UEFI-Schlüsselmanagement.</translation>
     </message>
     <message>
         <location line="-1081"/>
@@ -1140,6 +1140,10 @@ Akmod-Module von Drittanbietern erfordern eine MOK-Signierung.</translation>
     <message>
         <source>Unknown source</source>
         <translation>Unbekannte Quelle</translation>
+    </message>
+    <message>
+        <source>System repository</source>
+        <translation>System-Paketquelle</translation>
     </message>
     <message>
         <source>Repository match</source>
@@ -7338,6 +7342,14 @@ Wählen Sie Akzeptieren, um mit der Closed-Source-Installation fortzufahren, ode
 </context>
 <context>
     <name>AiRuntimePage</name>
+    <message>
+        <source>Unknown source</source>
+        <translation>Unbekannte Quelle</translation>
+    </message>
+    <message>
+        <source>System repository</source>
+        <translation>System-Paketquelle</translation>
+    </message>
     <message>
         <source>CPU Architecture</source>
         <translation>CPU-Architektur</translation>

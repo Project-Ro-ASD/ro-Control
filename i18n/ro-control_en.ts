@@ -237,8 +237,8 @@
     </message>
     <message>
         <location filename="../src/qml/pages/DriverPage.qml" line="1946" />
-        <source>Before installation, generate and import the akmods key using your Fedora Secure Boot procedure. Then restart and enter Shim UEFI Key Management when prompted.</source>
-        <translation>Before installation, generate and import the akmods key using your Fedora Secure Boot procedure. Then restart and enter Shim UEFI Key Management when prompted.</translation>
+        <source>Before installation, generate and import the akmods key using your Ro-ASD Secure Boot procedure. Then restart and enter Shim UEFI Key Management when prompted.</source>
+        <translation>Before installation, generate and import the akmods key using your Ro-ASD Secure Boot procedure. Then restart and enter Shim UEFI Key Management when prompted.</translation>
     </message>
     <message>
         <location filename="../src/qml/pages/DriverPage.qml" line="548" />
@@ -1115,6 +1115,10 @@ Third-party akmod modules require MOK signing.</translation>
     <message>
         <source>Unknown source</source>
         <translation>Unknown source</translation>
+    </message>
+    <message>
+        <source>System repository</source>
+        <translation>System repository</translation>
     </message>
     <message>
         <source>Repository match</source>
@@ -6781,6 +6785,14 @@ Choose Accept to continue with the closed-source installation, or Reject to canc
 </context>
 <context>
     <name>AiRuntimePage</name>
+    <message>
+        <source>Unknown source</source>
+        <translation>Unknown source</translation>
+    </message>
+    <message>
+        <source>System repository</source>
+        <translation>System repository</translation>
+    </message>
     <message>
         <source>CPU Architecture</source>
         <translation>CPU Architecture</translation>

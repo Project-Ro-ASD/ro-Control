@@ -609,11 +609,7 @@ EcosystemCenter::evaluateSnapshot(bool forceRefresh,
   const QString storeHandoffTarget = snap.roStoreBoundary.available
                                          ? QStringLiteral("ro-store")
                                          : QStringLiteral("unavailable");
-  const bool fedoraOrRoAsd =
-      platform.distroId.compare(QStringLiteral("fedora"),
-                                Qt::CaseInsensitive) == 0 ||
-      platform.distroId.compare(QStringLiteral("ro-asd"),
-                                Qt::CaseInsensitive) == 0;
+  const bool fedoraOrRoAsd = platform.isFedoraFamily();
   const QString distroCompat =
       platform.distroId.isEmpty() ? QStringLiteral("unknown")
                                   : (fedoraOrRoAsd ? QStringLiteral("supported")
@@ -1034,8 +1030,7 @@ EcosystemCenter::evaluateSnapshot(bool forceRefresh,
                platform.architecture == QStringLiteral("x86_64")) {
       req.severity = QStringLiteral("ok");
       req.status = QStringLiteral("satisfied");
-      req.summary =
-          QStringLiteral("Supported RO-ASD / Fedora x86_64 platform.");
+      req.summary = QStringLiteral("Supported Ro-ASD x86_64 platform.");
       req.evidence.append(QStringLiteral("%1 (%2)").arg(
           platform.osPrettyName.isEmpty() ? platform.distroId
                                           : platform.osPrettyName,
@@ -1050,7 +1045,7 @@ EcosystemCenter::evaluateSnapshot(bool forceRefresh,
                                                    : platform.osPrettyName,
                    platform.architecture);
       req.reasons.append(QStringLiteral(
-          "RO-Kernel RPM packages currently target Fedora-based x86_64 "
+          "RO-Kernel RPM packages currently target Ro-ASD/Fedora x86_64 "
           "systems (ExclusiveArch: x86_64)."));
     }
     addRequirement(req);

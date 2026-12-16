@@ -117,6 +117,7 @@ struct VendorHardwareIdentity {
 struct SystemPlatformInfo {
   QString osPrettyName;
   QString distroId;
+  QStringList distroIdLike; // os-release ID_LIKE, space separated
   QString distroVersion;
   QString kernelRelease;
   QString architecture;
@@ -125,8 +126,15 @@ struct SystemPlatformInfo {
   QString virtualMachineType;
   bool isRoKernel = false;
 
+  // True for Fedora itself, RO-ASD (ID=ro-asd) and any distribution that
+  // declares Fedora in ID_LIKE.
+  bool isFedoraFamily() const;
+
   QJsonObject toJson() const;
 };
+
+// Parses /etc/os-release style text into the distro fields of `info`.
+void applyOsRelease(SystemPlatformInfo &info, const QString &osReleaseText);
 
 struct RpmPackageSnapshot {
   QHash<QString, QString> installedVersions; // pkgName -> raw EVR string

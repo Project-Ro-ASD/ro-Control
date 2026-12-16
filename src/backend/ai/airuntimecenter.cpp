@@ -1253,6 +1253,7 @@ AiRuntimeSnapshot AiRuntimeCenter::evaluateUncached(bool forceRefresh,
   snap.executionEnvironment = platform.executionEnvironment;
   snap.platformDistro = platform.distroId;
   snap.platformVersion = platform.distroVersion;
+  snap.platformFedoraFamily = platform.isFedoraFamily();
   snap.architecture = platform.architecture;
 
   snap.cpu = m_hooks.queryCpu ? m_hooks.queryCpu() : probeLocalCpu();
@@ -2154,8 +2155,7 @@ AiRuntimeSnapshot AiRuntimeCenter::evaluateUncached(bool forceRefresh,
   }
 
   // ── Package Recommendations (Görev I) ─────────────────────────────────────
-  const bool isFedora = snap.platformDistro.compare(QStringLiteral("fedora"),
-                                                    Qt::CaseInsensitive) == 0;
+  const bool isFedora = snap.platformFedoraFamily;
   const bool isFedora44Or45 =
       isFedora && (snap.platformVersion == QStringLiteral("44") ||
                    snap.platformVersion == QStringLiteral("45"));
@@ -2272,12 +2272,11 @@ AiRuntimeSnapshot AiRuntimeCenter::evaluateUncached(bool forceRefresh,
             QStringLiteral("fedora"), QStringLiteral("fedora"),
             isX86_64 ? QStringLiteral("supported")
                      : QStringLiteral("unsupported"),
-            isX86_64 ? QStringLiteral(
-                           "Installs Fedora ROCm HIP user-space runtime for "
-                           "supported AMD GPUs.")
-                     : QStringLiteral(
-                           "Fedora rocm-hip packages are not supported on %1.")
-                           .arg(snap.architecture),
+            isX86_64
+                ? QStringLiteral("Installs the ROCm HIP user-space runtime for "
+                                 "supported AMD GPUs.")
+                : QStringLiteral("rocm-hip packages are not supported on %1.")
+                      .arg(snap.architecture),
             isX86_64);
       }
       if (!rocmProbe.rocminfoPresent) {
@@ -2290,7 +2289,7 @@ AiRuntimeSnapshot AiRuntimeCenter::evaluateUncached(bool forceRefresh,
                      : QStringLiteral("unsupported"),
             isX86_64 ? QStringLiteral(
                            "Diagnostic tool to verify ROCm GPU compute agents.")
-                     : QStringLiteral("Fedora rocminfo is not supported on %1.")
+                     : QStringLiteral("rocminfo is not supported on %1.")
                            .arg(snap.architecture),
             isX86_64);
       }
@@ -2309,7 +2308,7 @@ AiRuntimeSnapshot AiRuntimeCenter::evaluateUncached(bool forceRefresh,
                     "Intel Level Zero loader (note: not directly integrated by "
                     "Sentinel).")
               : QStringLiteral(
-                    "Intel Level Zero GPU packages are x86_64-only on Fedora."),
+                    "Intel Level Zero GPU packages are x86_64-only."),
           isX86_64);
     } else if (rt.id == QStringLiteral("vulkan_compute") &&
                !allPhysicalGpuIds.isEmpty() &&
