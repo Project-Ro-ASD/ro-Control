@@ -7,14 +7,14 @@ system D-Bus service. The system service owns machine-wide hardware policy.
 The desktop and CLI report device capabilities and use Polkit authorization
 for supported privileged operations.
 
-[Installation](docs/INSTALL.md) · [Documentation](docs/README.md) · [Release notes](docs/roc-rc-001/RELEASE-NOTES-v1.4.0-rc.1.md) · [Contributing](CONTRIBUTING.md)
+[Installation](docs/INSTALL.md) · [Documentation](docs/README.md) · [Release notes](CHANGELOG.md) · [Contributing](CONTRIBUTING.md)
 
 ## Release status
 
-**v1.4.0-rc.1 is an evaluation release.** The evaluation bundle contains unsigned
-full-product RPMs for Fedora 44 and 45 on x86_64 and AArch64. Independent physical
-thermal protection, long-running daemon timing, and installed production
-validation remain open. [Evaluation downloads and matching source](docs/roc-rc-001/EVALUATION-RPM-SOURCE.md) · [Known release blockers](docs/roc-rc-001/KNOWN-ISSUES-AND-RELEASE-BLOCKERS.md)
+**v1.4.1 is the current stable release.** Signed RPMs reach Ro-ASD systems through the
+Ro-ASD package channels; the GitHub release carries the same RPMs with SHA256SUMS and build
+attestations. The earlier [v1.4.0-rc.1 evaluation notes](docs/roc-rc-001/RELEASE-NOTES-v1.4.0-rc.1.md)
+are kept for reference.
 
 | Package | What it provides |
 | --- | --- |

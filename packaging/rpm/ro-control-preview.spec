@@ -1,4 +1,4 @@
-%global upstream_version %{!?upstream_version:1.4.0}%{?upstream_version}
+%global upstream_version %{!?upstream_version:1.4.1}%{?upstream_version}
 %global package_release 1
 %global debug_package %{nil}
 
