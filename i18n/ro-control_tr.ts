@@ -2522,8 +2522,8 @@ Third-party akmod modules require MOK signing.</source>
     <name>Main</name>
     <message>
         <location filename="../src/qml/Main.qml" line="+32"/>
-        <source>ro-Control</source>
-        <translation>ro-Control</translation>
+        <source>Hardware Center</source>
+        <translation>Donanım Merkezi</translation>
     </message>
     <message>
         <location line="+20"/>
@@ -2623,8 +2623,8 @@ Third-party akmod modules require MOK signing.</source>
     </message>
     <message>
         <location filename="../src/main.cpp" line="+1094"/>
-        <source>Open ro-Control</source>
-        <translation>ro-Control&apos;u Aç</translation>
+        <source>Open Hardware Center</source>
+        <translation>Donanım Merkezi&apos;ni Aç</translation>
     </message>
     <message>
         <location line="+4"/>
@@ -4250,8 +4250,8 @@ Kapalı kaynak kuruluma devam etmek için Kabul Et&apos;i, iptal etmek için Red
         <translation>Monitör</translation>
     </message>
     <message>
-        <source>ro-Control</source>
-        <translation>ro-Control</translation>
+        <source>Hardware Center</source>
+        <translation>Donanım Merkezi</translation>
     </message>
     <message>
         <source>Expand sidebar</source>

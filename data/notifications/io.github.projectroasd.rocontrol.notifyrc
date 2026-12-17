@@ -1,7 +1,9 @@
 [Global]
 IconName=ro-control
-Comment=ro-Control
-Comment[tr]=ro-Control
+Name=Hardware Center
+Name[tr]=Donanım Merkezi
+Comment=Hardware Center
+Comment[tr]=Donanım Merkezi
 DesktopEntry=io.github.projectroasd.rocontrol
 
 [Event/temperatureWarning]

@@ -26,6 +26,7 @@ private slots:
   void testLanguageManagerExposesEffectiveLanguageMetadata();
   void testLanguageManagerDynamicLocaleChange();
   void testTranslatorNotificationsDoNotReloadSystemLanguage();
+  void testUserVisibleApplicationNameIsTranslated();
   void testSystemTranslationStartup_data();
   void testSystemTranslationStartup();
 };
@@ -188,6 +189,21 @@ void TestPreferences::testTranslatorNotificationsDoNotReloadSystemLanguage() {
   QCoreApplication::sendEvent(QCoreApplication::instance(), &event);
   QCOMPARE(QCoreApplication::translate("Main", "Driver"), translated);
   QCoreApplication::removeTranslator(&translator);
+}
+
+void TestPreferences::testUserVisibleApplicationNameIsTranslated() {
+  // Application naming v1: the visible name is functional and has no "Ro"
+  // prefix; window title, sidebar header and tray share one translation.
+  QTranslator translator;
+  if (!translator.load(QStringLiteral(":/i18n/ro-control_tr.qm")))
+    QSKIP(
+        "Qt Linguist translation fixtures are unavailable in this local build");
+  QCOMPARE(translator.translate("Main", "Hardware Center"),
+           QStringLiteral("Donanım Merkezi"));
+  QCOMPARE(translator.translate("SidebarMenu", "Hardware Center"),
+           QStringLiteral("Donanım Merkezi"));
+  QCOMPARE(translator.translate("Main", "Open Hardware Center"),
+           QStringLiteral("Donanım Merkezi'ni Aç"));
 }
 
 void TestPreferences::testSystemTranslationStartup_data() {

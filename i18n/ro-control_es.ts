@@ -2522,8 +2522,8 @@ Los módulos akmod de terceros requieren firma MOK.</translation>
     <name>Main</name>
     <message>
         <location filename="../src/qml/Main.qml" line="+32"/>
-        <source>ro-Control</source>
-        <translation>ro-Control</translation>
+        <source>Hardware Center</source>
+        <translation>Hardware Center</translation>
     </message>
     <message>
         <location line="+20"/>
@@ -2623,8 +2623,8 @@ Los módulos akmod de terceros requieren firma MOK.</translation>
     </message>
     <message>
         <location filename="../src/main.cpp" line="+1094"/>
-        <source>Open ro-Control</source>
-        <translation>Abrir ro-Control</translation>
+        <source>Open Hardware Center</source>
+        <translation>Abrir Hardware Center</translation>
     </message>
     <message>
         <location line="+4"/>
@@ -4250,8 +4250,8 @@ Elija Aceptar para continuar con la instalación de código cerrado o Rechazar p
         <translation>Monitor</translation>
     </message>
     <message>
-        <source>ro-Control</source>
-        <translation>ro-Control</translation>
+        <source>Hardware Center</source>
+        <translation>Hardware Center</translation>
     </message>
     <message>
         <source>Expand sidebar</source>

@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <component type="desktop-application">
 	<id>io.github.projectroasd.rocontrol.desktop</id>
-	<name>ro-Control</name>
+	<name>Hardware Center</name>
+	<name xml:lang="tr">Donanım Merkezi</name>
 	<summary>Linux hardware monitor and cooling controller with NVIDIA driver management for Ro-ASD</summary>
 	<summary xml:lang="tr">Ro-ASD için NVIDIA sürücü yönetimi içeren Linux donanım izleyicisi ve soğutma denetleyicisi</summary>
 	<metadata_license>CC0-1.0</metadata_license>

@@ -2522,8 +2522,8 @@ Akmod-Module von Drittanbietern erfordern eine MOK-Signierung.</translation>
     <name>Main</name>
     <message>
         <location filename="../src/qml/Main.qml" line="+32"/>
-        <source>ro-Control</source>
-        <translation>ro-Control</translation>
+        <source>Hardware Center</source>
+        <translation>Hardware Center</translation>
     </message>
     <message>
         <location line="+20"/>
@@ -2623,8 +2623,8 @@ Akmod-Module von Drittanbietern erfordern eine MOK-Signierung.</translation>
     </message>
     <message>
         <location filename="../src/main.cpp" line="+1094"/>
-        <source>Open ro-Control</source>
-        <translation>ro-Control öffnen</translation>
+        <source>Open Hardware Center</source>
+        <translation>Hardware Center öffnen</translation>
     </message>
     <message>
         <location line="+4"/>
@@ -4250,8 +4250,8 @@ Wählen Sie Akzeptieren, um mit der Closed-Source-Installation fortzufahren, ode
         <translation>Monitor</translation>
     </message>
     <message>
-        <source>ro-Control</source>
-        <translation>ro-Control</translation>
+        <source>Hardware Center</source>
+        <translation>Hardware Center</translation>
     </message>
     <message>
         <source>Expand sidebar</source>

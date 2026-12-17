@@ -129,11 +129,40 @@ private:
   QWindow *m_window = nullptr;
 };
 
+// Qt may append applicationDisplayName to window titles. Translator changes
+// send LanguageChange synchronously, before QML retranslation, so updating the
+// display name here keeps it on the same language as the QML window title.
+class DisplayNameTranslator final : public QObject {
+public:
+  explicit DisplayNameTranslator(const char *sourceText,
+                                 QObject *parent = nullptr)
+      : QObject(parent), m_sourceText(sourceText) {
+    apply();
+  }
+
+  void apply() const {
+    QGuiApplication::setApplicationDisplayName(
+        QCoreApplication::translate("Main", m_sourceText));
+  }
+
+protected:
+  bool eventFilter(QObject *watched, QEvent *event) override {
+    if (event->type() == QEvent::LanguageChange)
+      apply();
+    return QObject::eventFilter(watched, event);
+  }
+
+private:
+  const char *m_sourceText = nullptr;
+};
+
 } // namespace
 
 int main(int argc, char *argv[]) {
   constexpr auto kApplicationName = "ro-control";
-  constexpr auto kDisplayName = "ro-Control";
+  // The user-visible name is functional and follows the system language.
+  // kApplicationName keeps the settings paths and application identity.
+  constexpr auto kDisplayName = QT_TRANSLATE_NOOP("Main", "Hardware Center");
   constexpr auto kApplicationVersion = RO_CONTROL_APP_VERSION;
   const QString applicationDescription =
       QStringLiteral("ro-Control GPU driver manager and diagnostics CLI.");
@@ -305,7 +334,7 @@ int main(int argc, char *argv[]) {
   // Set these before QApplication construction so Qt's portal services register
   // the correct application ID before any platform theme portal calls.
   QCoreApplication::setApplicationName(QString::fromLatin1(kApplicationName));
-  QGuiApplication::setApplicationDisplayName(QString::fromLatin1(kDisplayName));
+  QGuiApplication::setApplicationDisplayName(QString::fromUtf8(kDisplayName));
   QCoreApplication::setApplicationVersion(
       QString::fromLatin1(kApplicationVersion));
   QCoreApplication::setOrganizationName(QStringLiteral("Project-Ro-ASD"));
@@ -659,6 +688,8 @@ int main(int argc, char *argv[]) {
 
   UiPreferencesManager uiPreferencesManager;
   QQmlApplicationEngine engine;
+  DisplayNameTranslator displayNameTranslator(kDisplayName);
+  app.installEventFilter(&displayNameTranslator);
   LanguageManager languageManager(&app, &engine, &translator);
 
   const auto syncProcessPreferences = [&] {
@@ -752,10 +783,12 @@ int main(int argc, char *argv[]) {
       status = QCoreApplication::translate("Main", "Control1 status unknown");
     else
       status = QCoreApplication::translate("Main", "Control1 unavailable");
-    trayIcon.setToolTip(QStringLiteral("ro-Control\n") + status);
+    trayIcon.setToolTip(QCoreApplication::translate("Main", kDisplayName) +
+                        QLatin1Char('\n') + status);
   };
   const auto retranslateTray = [&] {
-    openAction->setText(QCoreApplication::translate("Main", "Open ro-Control"));
+    openAction->setText(
+        QCoreApplication::translate("Main", "Open Hardware Center"));
     healthAction->setText(QCoreApplication::translate("Main", "System Health"));
     monitorAction->setText(
         QCoreApplication::translate("Main", "System Monitor"));

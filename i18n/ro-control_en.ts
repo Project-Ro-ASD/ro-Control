@@ -2565,8 +2565,8 @@ Third-party akmod modules require MOK signing.</translation>
     <name>Main</name>
     <message>
         <location filename="../src/qml/Main.qml" line="28" />
-        <source>ro-Control</source>
-        <translation>ro-Control</translation>
+        <source>Hardware Center</source>
+        <translation>Hardware Center</translation>
     </message>
     <message>
         <location filename="../src/qml/Main.qml" line="48" />
@@ -2661,8 +2661,8 @@ Third-party akmod modules require MOK signing.</translation>
     </message>
     <message>
         <location filename="../src/main.cpp" line="780" />
-        <source>Open ro-Control</source>
-        <translation>Open ro-Control</translation>
+        <source>Open Hardware Center</source>
+        <translation>Open Hardware Center</translation>
     </message>
     <message>
         <location filename="../src/main.cpp" line="784" />
@@ -4249,8 +4249,8 @@ Choose Accept to continue with the closed-source installation, or Reject to canc
         <translation>Monitor</translation>
     </message>
     <message>
-        <source>ro-Control</source>
-        <translation>ro-Control</translation>
+        <source>Hardware Center</source>
+        <translation>Hardware Center</translation>
     </message>
     <message>
         <source>Expand sidebar</source>
