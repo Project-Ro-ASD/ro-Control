@@ -1,7 +1,7 @@
 [Desktop Entry]
 Type=Application
-Name=ro-Control
-Name[tr]=ro-Control
+Name=Hardware Center
+Name[tr]=Donanım Merkezi
 GenericName=Hardware Monitor and Cooling Controller
 GenericName[tr]=Donanım İzleyicisi ve Soğutma Denetleyicisi
 Comment=Linux hardware monitor and cooling controller with NVIDIA driver management for Ro-ASD
@@ -10,8 +10,8 @@ Exec=ro-control
 Icon=io.github.projectroasd.rocontrol
 Terminal=false
 Categories=Settings;HardwareSettings;Qt;KDE;
-Keywords=nvidia;driver;gpu;monitor;system;ro-asd;fan;cooling;plasma;kde;
-Keywords[tr]=nvidia;sürücü;gpu;monitör;sistem;ro-asd;fan;soğutma;plasma;kde;
+Keywords=ro-Control;roControl;ro-control;nvidia;driver;gpu;monitor;system;ro-asd;fan;cooling;plasma;kde;
+Keywords[tr]=ro-Control;roControl;ro-control;nvidia;sürücü;gpu;monitör;sistem;donanım;ro-asd;fan;soğutma;plasma;kde;
 StartupNotify=true
 StartupWMClass=io.github.projectroasd.rocontrol
 SingleMainWindow=true

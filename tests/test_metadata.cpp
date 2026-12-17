@@ -29,7 +29,14 @@ private slots:
         QStringLiteral("Icon=io.github.projectroasd.rocontrol")));
     QVERIFY(desktop.contains(
         QStringLiteral("Categories=Settings;HardwareSettings;")));
-    QVERIFY(desktop.contains(QStringLiteral("Name[tr]=ro-Control")));
+    // Application naming v1: functional visible name, old brand stays
+    // searchable through Keywords.
+    QVERIFY(desktop.contains(QStringLiteral("\nName=Hardware Center\n")));
+    QVERIFY(desktop.contains(QStringLiteral("\nName[tr]=Donanım Merkezi\n")));
+    QVERIFY(!desktop.contains(QStringLiteral("\nName=ro-Control")));
+    QVERIFY(desktop.contains(QStringLiteral("Keywords=ro-Control;roControl;")));
+    QVERIFY(
+        desktop.contains(QStringLiteral("Keywords[tr]=ro-Control;roControl;")));
     QVERIFY(desktop.contains(QStringLiteral("SingleMainWindow=true")));
   }
 
@@ -39,6 +46,9 @@ private slots:
     QVERIFY(!metainfo.isEmpty());
     QVERIFY(metainfo.contains(
         QStringLiteral("<id>io.github.projectroasd.rocontrol.desktop</id>")));
+    QVERIFY(metainfo.contains(QStringLiteral("<name>Hardware Center</name>")));
+    QVERIFY(metainfo.contains(
+        QStringLiteral("<name xml:lang=\"tr\">Donanım Merkezi</name>")));
     QVERIFY(metainfo.contains(
         QStringLiteral("<launchable "
                        "type=\"desktop-id\">io.github.projectroasd.rocontrol."

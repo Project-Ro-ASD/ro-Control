@@ -78,7 +78,7 @@ Rectangle {
             Label {
                 visible: !sidebar.compact
                 Layout.fillWidth: true
-                text: qsTr("ro-Control")
+                text: qsTr("Hardware Center")
                 color: sidebar.theme.text
                 font.pixelSize: Math.round(sidebar.theme.metrics.sectionTitle * sidebar.uiScale)
                 font.weight: Font.DemiBold

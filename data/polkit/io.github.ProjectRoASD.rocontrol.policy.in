@@ -9,10 +9,10 @@
     <vendor_url>https://github.com/Project-Ro-ASD/ro-Control</vendor_url>
 
     <action id="@RO_CONTROL_POLICY_ID@">
-        <description>Manage NVIDIA drivers with ro-Control</description>
-        <description xml:lang="tr">ro-Control ile NVIDIA sürücülerini yönet</description>
-        <description xml:lang="de">NVIDIA-Treiber mit ro-Control verwalten</description>
-        <description xml:lang="es">Administrar controladores NVIDIA con ro-Control</description>
+        <description>Manage NVIDIA drivers with Hardware Center</description>
+        <description xml:lang="tr">Donanım Merkezi ile NVIDIA sürücülerini yönet</description>
+        <description xml:lang="de">NVIDIA-Treiber mit Hardware Center verwalten</description>
+        <description xml:lang="es">Administrar controladores NVIDIA con Hardware Center</description>
         <message>Authentication is required to install, update, remove, and prepare NVIDIA driver packages and kernel modules</message>
         <message xml:lang="tr">NVIDIA sürücü paketlerini ve kernel modüllerini kurmak, güncellemek, kaldırmak ve hazırlamak için kimlik doğrulama gerekli</message>
         <message xml:lang="de">Zur Installation, Aktualisierung, Entfernung und Vorbereitung von NVIDIA-Treiberpaketen und Kernel-Modulen ist eine Authentifizierung erforderlich</message>
@@ -27,10 +27,10 @@
     </action>
 
     <action id="io.github.ProjectRoASD.rocontrol.read-status">
-        <description>Read ro-Control hardware fan, power, and general system telemetry</description>
-        <description xml:lang="tr">ro-Control donanım fan, güç ve genel sistem telemetrisini oku</description>
-        <message>Authentication is required to read ro-Control hardware status</message>
-        <message xml:lang="tr">ro-Control donanım durumunu okumak için kimlik doğrulama gerekli</message>
+        <description>Read hardware fan, power, and general system telemetry with Hardware Center</description>
+        <description xml:lang="tr">Donanım Merkezi ile donanım fan, güç ve genel sistem telemetrisini oku</description>
+        <message>Authentication is required to read hardware status with Hardware Center</message>
+        <message xml:lang="tr">Donanım Merkezi ile donanım durumunu okumak için kimlik doğrulama gerekli</message>
         <icon_name>io.github.projectroasd.rocontrol</icon_name>
         <defaults>
             <allow_any>auth_admin</allow_any>
@@ -40,8 +40,8 @@
     </action>
 
     <action id="io.github.ProjectRoASD.rocontrol.read-processes">
-        <description>Read system-wide GPU process telemetry from ro-Control</description>
-        <description xml:lang="tr">ro-Control sistem genelindeki GPU süreç telemetrisini oku</description>
+        <description>Read system-wide GPU process telemetry with Hardware Center</description>
+        <description xml:lang="tr">Donanım Merkezi ile sistem genelindeki GPU süreç telemetrisini oku</description>
         <message>Authentication is required to inspect system-wide GPU processes</message>
         <message xml:lang="tr">Sistem genelindeki GPU süreçlerini incelemek için kimlik doğrulama gerekli</message>
         <icon_name>io.github.projectroasd.rocontrol</icon_name>
@@ -53,10 +53,10 @@
     </action>
 
     <action id="io.github.ProjectRoASD.rocontrol.read-audit">
-        <description>Read ro-Control privileged operation audit log</description>
-        <description xml:lang="tr">ro-Control ayrıcalıklı işlem denetim günlüğünü oku</description>
-        <message>Authentication is required to read the ro-Control audit log</message>
-        <message xml:lang="tr">ro-Control denetim günlüğünü okumak için kimlik doğrulama gerekli</message>
+        <description>Read the Hardware Center privileged operation audit log</description>
+        <description xml:lang="tr">Donanım Merkezi’nin ayrıcalıklı işlem denetim günlüğünü oku</description>
+        <message>Authentication is required to read the Hardware Center audit log</message>
+        <message xml:lang="tr">Donanım Merkezi’nin denetim günlüğünü okumak için kimlik doğrulama gerekli</message>
         <icon_name>io.github.projectroasd.rocontrol</icon_name>
         <defaults>
             <allow_any>auth_admin</allow_any>
@@ -66,8 +66,8 @@
     </action>
 
     <action id="io.github.ProjectRoASD.rocontrol.manage-fan">
-        <description>Change ro-Control fan policy or the GPU monitored for thermal control</description>
-        <description xml:lang="tr">ro-Control fan politikasını veya termal kontrol için izlenen GPU’yu değiştir</description>
+        <description>Change the Hardware Center fan policy or the GPU monitored for thermal control</description>
+        <description xml:lang="tr">Donanım Merkezi’nin fan politikasını veya termal kontrol için izlenen GPU’yu değiştir</description>
         <message>Authentication is required to change system fan control policies or the monitored GPU</message>
         <message xml:lang="tr">Sistem fan kontrol politikalarını veya izlenen GPU’yu değiştirmek için kimlik doğrulama gerekli</message>
         <icon_name>io.github.projectroasd.rocontrol</icon_name>
@@ -79,8 +79,8 @@
     </action>
 
     <action id="io.github.ProjectRoASD.rocontrol.manage-power">
-        <description>Change ro-Control GPU power limit, preset, persistence, or clocks</description>
-        <description xml:lang="tr">ro-Control GPU güç limiti, ön ayarı, kalıcılık veya saat ofsetlerini değiştir</description>
+        <description>Change GPU power limit, preset, persistence, or clocks with Hardware Center</description>
+        <description xml:lang="tr">Donanım Merkezi ile GPU güç limiti, ön ayarı, kalıcılık veya saat ofsetlerini değiştir</description>
         <message>Authentication is required to change system GPU power policies</message>
         <message xml:lang="tr">Sistem GPU güç politikalarını değiştirmek için kimlik doğrulama gerekli</message>
         <icon_name>io.github.projectroasd.rocontrol</icon_name>
@@ -92,8 +92,8 @@
     </action>
 
     <action id="io.github.ProjectRoASD.rocontrol.manage-processes">
-        <description>Signal or change priority of system processes with ro-Control</description>
-        <description xml:lang="tr">ro-Control ile sistem süreçlerine sinyal gönder veya önceliğini değiştir</description>
+        <description>Signal or change priority of system processes with Hardware Center</description>
+        <description xml:lang="tr">Donanım Merkezi ile sistem süreçlerine sinyal gönder veya önceliğini değiştir</description>
         <message>Administrator authentication is required to signal or renice another process</message>
         <message xml:lang="tr">Başka bir sürece sinyal göndermek veya önceliğini değiştirmek için yönetici kimlik doğrulaması gerekli</message>
         <icon_name>io.github.projectroasd.rocontrol</icon_name>
@@ -105,8 +105,8 @@
     </action>
 
     <action id="io.github.ProjectRoASD.rocontrol.system-reboot">
-        <description>Reboot the system or enter firmware setup with ro-Control</description>
-        <description xml:lang="tr">ro-Control ile sistemi yeniden başlat veya UEFI/BIOS kurulumuna gir</description>
+        <description>Reboot the system or enter firmware setup with Hardware Center</description>
+        <description xml:lang="tr">Donanım Merkezi ile sistemi yeniden başlat veya UEFI/BIOS kurulumuna gir</description>
         <message>Administrator authentication is required to reboot the system</message>
         <message xml:lang="tr">Sistemi yeniden başlatmak için yönetici kimlik doğrulaması gerekli</message>
         <icon_name>io.github.projectroasd.rocontrol</icon_name>
