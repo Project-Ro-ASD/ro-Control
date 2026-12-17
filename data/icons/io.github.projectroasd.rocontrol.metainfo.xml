@@ -47,6 +47,12 @@
 	</categories>
 
 	<releases>
+		<release version="1.4.1" type="stable" date="2026-12-17">
+			<description>
+				<p>The application name follows the system language: Hardware Center.</p>
+				<p xml:lang="tr">Uygulama adı sistem diline göre görünür: Donanım Merkezi.</p>
+			</description>
+		</release>
 		<release version="1.4.0" type="stable" date="2026-12-16">
 			<description><p>Stable release with native tray navigation, Ro-ASD platform support and desktop integration refinements.</p></description>
 		</release>

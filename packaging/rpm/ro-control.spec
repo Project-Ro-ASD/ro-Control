@@ -1,4 +1,4 @@
-%global upstream_version %{!?upstream_version:1.4.0}%{?upstream_version}
+%global upstream_version %{!?upstream_version:1.4.1}%{?upstream_version}
 %global package_release 1
 %global debug_package %{nil}
 
@@ -129,6 +129,10 @@ fi
 %{_prefix}/lib/systemd/user/ro-control.service
 
 %changelog
+* Thu Dec 17 2026 ro-Control maintainers - 1.4.1-1
+- User-visible name follows the system language: Donanım Merkezi / Hardware Center.
+- Release workflow publishes as an immutable release (1.4.0 did not complete).
+
 * Wed Dec 16 2026 ro-Control maintainers - 1.4.0-1
 - Release 1.4.0 (stable, from the 1.4.0-rc.1 candidate).
 
