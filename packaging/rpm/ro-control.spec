@@ -1,4 +1,4 @@
-%global upstream_version %{!?upstream_version:1.4.2}%{?upstream_version}
+%global upstream_version %{!?upstream_version:1.4.3}%{?upstream_version}
 %global package_release 1
 %global debug_package %{nil}
 
@@ -131,6 +131,10 @@ fi
 %{_prefix}/lib/systemd/user/ro-control.service
 
 %changelog
+* Sat Dec 19 2026 ro-Control maintainers - 1.4.3-1
+- NVIDIA driver install works on a fresh system: kernel-devel for the running
+  kernel is installed with the driver instead of being required beforehand.
+
 * Sat Dec 19 2026 ro-Control maintainers - 1.4.2-1
 - Remove the separate read-only ro-control-preview package; ro-control obsoletes it.
 

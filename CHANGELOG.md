@@ -5,6 +5,22 @@ All notable changes to **ro-Control** will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [v1.4.3] — 2026-12-19
+
+### Fixed
+
+- NVIDIA driver installation stopped at the preflight check on every fresh
+  system: it required `kernel-devel` for the running kernel to be installed
+  beforehand, and a fresh Ro-ASD or Fedora KDE install has none (#57).
+  - The proprietary and Open Kernel Modules installs now add
+    `kernel-devel-<running kernel>` to the same DNF transaction. The helper
+    reads the release from `/proc/sys/kernel/osrelease` and validates it.
+  - Preflight checks whether the repositories offer that package. When the
+    running kernel is older than the repositories, it asks the user to update
+    the system and restart first, instead of reporting missing headers.
+  - Headers for a different kernel no longer satisfy the check; akmods builds
+    for the running kernel only.
+
 ## [v1.4.2] — 2026-12-19
 
 ### Removed

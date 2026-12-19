@@ -126,7 +126,12 @@ public:
     QString sessionType = QStringLiteral("unknown");
     QString sessionSource;
     QString runningKernel;
+    // kernel-devel for the running kernel (kernel-devel-uname-r = uname -r).
     bool kernelHeadersInstalled = false;
+    // Install operations only: whether the configured repositories offer the
+    // running kernel's kernel-devel. The driver install pulls it in.
+    bool kernelHeadersAvailable = false;
+    bool kernelHeadersAvailabilityKnown = false;
     bool dnfAvailable = false;
     bool rpmAvailable = false;
     bool packageAvailable = true;

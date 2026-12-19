@@ -47,6 +47,12 @@
 	</categories>
 
 	<releases>
+		<release version="1.4.3" type="stable" date="2026-12-19">
+			<description>
+				<p>NVIDIA driver installation works on a freshly installed system. Kernel headers for the running kernel are installed together with the driver.</p>
+				<p xml:lang="tr">NVIDIA sürücüsü yeni kurulmuş bir sistemde de kurulur. Çalışan çekirdeğin geliştirme dosyaları sürücüyle birlikte kurulur.</p>
+			</description>
+		</release>
 		<release version="1.4.2" type="stable" date="2026-12-19">
 			<description>
 				<p>The separate read-only preview package was removed. ro-Control is shipped as a single package.</p>
