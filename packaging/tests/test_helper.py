@@ -32,6 +32,9 @@ class HelperSecurityTests(unittest.TestCase):
             (self.bin_dir / 'flock').symlink_to(real_flock)
 
         self._write_fake_proc_stat(1234, 987654, comm='demo (worker)')
+        osrelease = self.test_root / 'proc' / 'sys' / 'kernel' / 'osrelease'
+        osrelease.parent.mkdir(parents=True)
+        osrelease.write_text('7.3.8-200.fc44.x86_64\n')
 
         self.env = dict(
             os.environ,
@@ -125,6 +128,13 @@ class HelperSecurityTests(unittest.TestCase):
             res.stdout,
         )
         self.assertIn('arg=akmod-nvidia\n', res.stdout)
+        # A fresh system has no kernel-devel; akmods needs the running kernel's.
+        self.assertIn('arg=kernel-devel-7.3.8-200.fc44.x86_64\n', res.stdout)
+
+        opn = self.run_helper('nvidia-install-open')
+        self.assertEqual(opn.returncode, 0, opn.stderr)
+        self.assertIn('arg=akmod-nvidia-open\n', opn.stdout)
+        self.assertIn('arg=kernel-devel-7.3.8-200.fc44.x86_64\n', opn.stdout)
         self.assertIn('tool=akmods\n', res.stdout)
         self.assertIn('tool=dracut\n', res.stdout)
         self.assertIn('arg=nvidia nvidia_modeset nvidia_uvm nvidia_drm\n', res.stdout)
@@ -142,6 +152,15 @@ class HelperSecurityTests(unittest.TestCase):
         self.assertEqual(deep.returncode, 0, deep.stderr)
         self.assertIn('arg=xorg-x11-drv-nvidia*\n', deep.stdout)
         self.assertIn('arg=clean\narg=all\n', deep.stdout)
+
+    def test_nvidia_install_rejects_unreadable_or_unsafe_kernel_release(self):
+        osrelease = self.test_root / 'proc' / 'sys' / 'kernel' / 'osrelease'
+        for content in ('7.3.8 --nogpgcheck\n', '-7.3.8\n', '7.3.8;id\n', ''):
+            osrelease.write_text(content)
+            res = self.run_helper('nvidia-install-proprietary')
+            self.assertEqual(res.returncode, 70, (content, res.stderr))
+            self.assertIn('running kernel release could not be read', res.stderr)
+            self.assertNotIn('tool=dnf', res.stdout)
 
     def test_gpu_power_process_and_system_actions(self):
         self.assertEqual(self.run_helper('gpu-set-power-limit', '0', '250').returncode, 0)

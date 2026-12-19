@@ -200,12 +200,51 @@ private slots:
         &reason);
     QVERIFY(!reason.isEmpty());
 
-    // 5. Missing kernel headers
+    // 5. Missing kernel headers. A fresh install has no kernel-devel; the
+    // install step adds the running kernel's when the repositories offer it.
     s = healthySnapshot();
     s.kernelHeadersInstalled = false;
+    s.kernelHeadersAvailabilityKnown = true;
+    s.kernelHeadersAvailable = true;
     mgr.evaluatePreflight(
         DriverTransactionManager::Operation::InstallProprietary, s, true,
         &reason);
+    QVERIFY2(reason.isEmpty(), qPrintable(reason));
+    mgr.evaluatePreflight(
+        DriverTransactionManager::Operation::InstallOpenSource, s, true,
+        &reason);
+    QVERIFY2(reason.isEmpty(), qPrintable(reason));
+
+    // 5b. Repositories could not be queried: install goes ahead with a warning
+    s.kernelHeadersAvailabilityKnown = false;
+    s.kernelHeadersAvailable = false;
+    const auto unknownChecks = mgr.evaluatePreflight(
+        DriverTransactionManager::Operation::InstallProprietary, s, true,
+        &reason);
+    QVERIFY2(reason.isEmpty(), qPrintable(reason));
+    bool kernelWarning = false;
+    for (const auto &check : unknownChecks) {
+      if (check.id == QStringLiteral("kernel")) {
+        kernelWarning = check.passed && check.warning;
+      }
+    }
+    QVERIFY(kernelWarning);
+
+    // 5c. Running kernel is older than the repositories: update and restart
+    s.kernelHeadersAvailabilityKnown = true;
+    s.kernelHeadersAvailable = false;
+    mgr.evaluatePreflight(
+        DriverTransactionManager::Operation::InstallProprietary, s, true,
+        &reason);
+    QVERIFY(reason.contains(QStringLiteral("restart")));
+
+    // 5d. Updates and rebuilds do not install headers: still blocked
+    s = healthySnapshot();
+    s.kernelHeadersInstalled = false;
+    s.kernelHeadersAvailabilityKnown = true;
+    s.kernelHeadersAvailable = true;
+    mgr.evaluatePreflight(DriverTransactionManager::Operation::UpdateDriver, s,
+                          true, &reason);
     QVERIFY(!reason.isEmpty());
 
     // 6. Insufficient disk space on /

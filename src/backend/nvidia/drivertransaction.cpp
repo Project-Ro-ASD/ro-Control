@@ -64,6 +64,12 @@ bool operationNeedsKernelBuild(DriverTransactionManager::Operation op) {
          op == Op::RebuildKernelModules;
 }
 
+// The install actions add kernel-devel for the running kernel themselves.
+bool operationInstallsKernelHeaders(DriverTransactionManager::Operation op) {
+  using Op = DriverTransactionManager::Operation;
+  return op == Op::InstallProprietary || op == Op::InstallOpenSource;
+}
+
 bool operationIsInstallOrUpdate(DriverTransactionManager::Operation op) {
   using Op = DriverTransactionManager::Operation;
   return op == Op::InstallProprietary || op == Op::InstallOpenSource ||
@@ -392,17 +398,38 @@ DriverTransactionManager::defaultSystemProbe(Operation operation,
     }
 
     if (!snapshot.runningKernel.isEmpty()) {
-      const auto kdevelRes = runner.run(
-          QStringLiteral("rpm"),
-          {QStringLiteral("-q"),
-           QStringLiteral("kernel-devel-%1").arg(snapshot.runningKernel)});
-      if (kdevelRes.success()) {
-        snapshot.kernelHeadersInstalled = true;
-      } else {
-        const auto genericDevel =
-            runner.run(QStringLiteral("rpm"),
-                       {QStringLiteral("-q"), QStringLiteral("kernel-devel")});
-        snapshot.kernelHeadersInstalled = genericDevel.success();
+      // Headers for another kernel do not help: akmods builds for the running
+      // kernel, so only kernel-devel-<running kernel> counts.
+      const QString headersPackage =
+          QStringLiteral("kernel-devel-%1").arg(snapshot.runningKernel);
+      const auto kdevelRes = runner.run(QStringLiteral("rpm"),
+                                        {QStringLiteral("-q"), headersPackage});
+      snapshot.kernelHeadersInstalled = kdevelRes.success();
+
+      // A fresh system has no kernel-devel; the install step adds the running
+      // kernel's package. It only exists in the repositories while that kernel
+      // is the current one, so check before changing anything.
+      if (!snapshot.kernelHeadersInstalled &&
+          operationInstallsKernelHeaders(operation) && snapshot.dnfAvailable) {
+        static const QString kMarker =
+            QStringLiteral("ro-control-kernel-devel|");
+        CommandRunner::RunOptions queryOptions;
+        queryOptions.timeoutMs = 120000;
+        // --assumeno: an unprivileged query must never wait on a key prompt.
+        const auto query =
+            runner.run(QStringLiteral("dnf"),
+                       {QStringLiteral("--quiet"), QStringLiteral("--assumeno"),
+                        QStringLiteral("repoquery"),
+                        QStringLiteral("--available"), QStringLiteral("--qf"),
+                        kMarker + QStringLiteral("%{name}\\n"), headersPackage},
+                       queryOptions);
+        snapshot.kernelHeadersAvailabilityKnown = query.success();
+        bool listed = false;
+        for (const auto &line :
+             query.stdout.split(QLatin1Char('\n'), Qt::SkipEmptyParts)) {
+          listed = listed || line.trimmed().startsWith(kMarker);
+        }
+        snapshot.kernelHeadersAvailable = query.success() && listed;
       }
     }
 
@@ -580,19 +607,45 @@ DriverTransactionManager::evaluatePreflight(Operation operation,
 
   // 5. Kernel compatibility (kernel-devel for akmods)
   if (operationNeedsKernelBuild(operation)) {
-    const bool kernelOk =
-        !snapshot.runningKernel.isEmpty() && snapshot.kernelHeadersInstalled;
-    addCheck(
-        QStringLiteral("kernel"), tr("Kernel module compatibility"), kernelOk,
-        false,
-        kernelOk
-            ? tr("Kernel headers available for %1.").arg(snapshot.runningKernel)
-            : tr("Kernel development headers (kernel-devel) for running "
-                 "kernel %1 were not found. Kernel module compilation "
-                 "cannot proceed safely.")
-                  .arg(snapshot.runningKernel.isEmpty()
-                           ? tr("(unknown)")
-                           : snapshot.runningKernel));
+    const QString kernelLabel = snapshot.runningKernel.isEmpty()
+                                    ? tr("(unknown)")
+                                    : snapshot.runningKernel;
+    const bool installsHeaders = operationInstallsKernelHeaders(operation);
+    if (!snapshot.runningKernel.isEmpty() && snapshot.kernelHeadersInstalled) {
+      addCheck(QStringLiteral("kernel"), tr("Kernel module compatibility"),
+               true, false,
+               tr("Kernel headers available for %1.").arg(kernelLabel));
+    } else if (!snapshot.runningKernel.isEmpty() && installsHeaders &&
+               snapshot.kernelHeadersAvailable) {
+      addCheck(QStringLiteral("kernel"), tr("Kernel module compatibility"),
+               true, false,
+               tr("Kernel headers for %1 will be installed with the driver.")
+                   .arg(kernelLabel));
+    } else if (!snapshot.runningKernel.isEmpty() && installsHeaders &&
+               !snapshot.kernelHeadersAvailabilityKnown) {
+      // Repositories could not be queried (offline or metadata error). Let
+      // the install report the real package-manager error.
+      addCheck(QStringLiteral("kernel"), tr("Kernel module compatibility"),
+               true, true,
+               tr("Kernel headers for %1 will be installed with the driver; "
+                  "their availability could not be checked in advance.")
+                   .arg(kernelLabel));
+    } else if (installsHeaders) {
+      addCheck(QStringLiteral("kernel"), tr("Kernel module compatibility"),
+               false, false,
+               tr("Kernel development headers (kernel-devel) for the running "
+                  "kernel %1 are not available in the configured "
+                  "repositories. Update the system, restart into the new "
+                  "kernel, and then install the driver.")
+                   .arg(kernelLabel));
+    } else {
+      addCheck(QStringLiteral("kernel"), tr("Kernel module compatibility"),
+               false, false,
+               tr("Kernel development headers (kernel-devel) for running "
+                  "kernel %1 were not found. Kernel module compilation "
+                  "cannot proceed safely.")
+                   .arg(kernelLabel));
+    }
   }
 
   // 6. Secure Boot status (advisory warning, never silently ignored)

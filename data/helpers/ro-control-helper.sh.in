@@ -109,6 +109,27 @@ is_valid_pkg_name() {
   esac
 }
 
+# Release of the running kernel, read from the kernel itself rather than a tool
+# on PATH. The NVIDIA install adds its kernel-devel so akmods can build for it.
+running_kernel_release() {
+  osrelease_file="/proc/sys/kernel/osrelease"
+  if [ "${TEST_MODE}" -eq 1 ] && [ -n "${TEST_ROOT}" ]; then
+    osrelease_file="${TEST_ROOT}/proc/sys/kernel/osrelease"
+  fi
+  kernel_release=""
+  IFS= read -r kernel_release < "${osrelease_file}" 2>/dev/null || true
+  [ -n "${kernel_release}" ] || return 1
+  [ "${#kernel_release}" -le 128 ] || return 1
+  case "${kernel_release}" in
+    [0-9]*) ;;
+    *) return 1 ;;
+  esac
+  case "${kernel_release}" in
+    *[!0-9A-Za-z._+-]*) return 1 ;;
+  esac
+  printf '%s\n' "${kernel_release}"
+}
+
 is_valid_rpm_version() {
   ver="$1"
   [ -n "${ver}" ] || return 1
@@ -586,15 +607,25 @@ run_action() {
 
     nvidia-install-proprietary)
       [ "$#" -eq 0 ] || fail_usage "invalid arguments for action: nvidia-install-proprietary"
+      kernel_release="$(running_kernel_release)" || {
+        echo "ro-control-helper: running kernel release could not be read" >&2
+        exit 70
+      }
       run_dnf "nvidia-install-proprietary" install -y --refresh --best --allowerasing \
-        akmod-nvidia nvidia-modprobe nvidia-persistenced nvidia-settings
+        akmod-nvidia "kernel-devel-${kernel_release}" \
+        nvidia-modprobe nvidia-persistenced nvidia-settings
       return "$?"
       ;;
 
     nvidia-install-open)
       [ "$#" -eq 0 ] || fail_usage "invalid arguments for action: nvidia-install-open"
+      kernel_release="$(running_kernel_release)" || {
+        echo "ro-control-helper: running kernel release could not be read" >&2
+        exit 70
+      }
       run_dnf "nvidia-install-open" install -y --refresh --best --allowerasing \
-        akmod-nvidia-open nvidia-modprobe nvidia-persistenced nvidia-settings \
+        akmod-nvidia-open "kernel-devel-${kernel_release}" \
+        nvidia-modprobe nvidia-persistenced nvidia-settings \
         mesa-dri-drivers mesa-vulkan-drivers
       return "$?"
       ;;
