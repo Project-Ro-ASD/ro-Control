@@ -11,7 +11,7 @@ for supported privileged operations.
 
 ## Release status
 
-**v1.4.1 is the current stable release.** Signed RPMs reach Ro-ASD systems through the
+**v1.4.2 is the current stable release.** Signed RPMs reach Ro-ASD systems through the
 Ro-ASD package channels; the GitHub release carries the same RPMs with SHA256SUMS and build
 attestations. The earlier [v1.4.0-rc.1 evaluation notes](docs/roc-rc-001/RELEASE-NOTES-v1.4.0-rc.1.md)
 are kept for reference.
@@ -19,11 +19,10 @@ are kept for reference.
 | Package | What it provides |
 | --- | --- |
 | `ro-control` | Desktop application, CLI, system service, session bridge, and authorized hardware controls. |
-| `ro-control-preview` | A separate read-only desktop and JSON inventory snapshot. It is built independently and conflicts with the full RPM. |
 
 The [installation guide](docs/INSTALL.md) explains how to select the RPM for your
-platform and enable the system service. The [preview acceptance checklist](docs/roc-rc-001/READ-ONLY-PREVIEW-CHECKLIST.md)
-covers the read-only build and its verification scope.
+platform and enable the system service. The separate read-only
+`ro-control-preview` package was removed in v1.4.2; installing ro-control replaces it.
 
 ## Features
 
@@ -65,9 +64,8 @@ ro-control updates status --json
 ro-control ai --json
 ```
 
-For the separately installed preview, run `ro-control-preview --snapshot` to
-print its read-only JSON inventory. See `man ro-control` or the
-[command-line manual](docs/man/ro-control.1) for the full package.
+See `man ro-control` or the [command-line manual](docs/man/ro-control.1)
+for the full command reference.
 
 ## Build and test
 
@@ -82,14 +80,11 @@ QT_QPA_PLATFORM=offscreen QT_QUICK_CONTROLS_STYLE=Basic \
 python3 packaging/scripts/run-packaging-tests.py
 ```
 
-To build only the read-only preview, configure a separate build directory with
-`-DBUILD_READ_ONLY_PREVIEW=ON`.
-
 ## Repository layout
 
 | Path | Contents |
 | --- | --- |
-| [`src/`](src/) | Desktop UI, CLI, D-Bus service, hardware providers, and read-only preview. |
+| [`src/`](src/) | Desktop UI, CLI, D-Bus service, and hardware providers. |
 | [`data/`](data/) and [`i18n/`](i18n/) | Desktop assets, service and policy files, and translation catalogs. |
 | [`tests/`](tests/) and [`packaging/`](packaging/) | Qt tests, RPM specifications, and package verification. |
 | [`scripts/`](scripts/) and [`tools/`](tools/) | Fedora setup, local review, maintenance, and performance tools. |

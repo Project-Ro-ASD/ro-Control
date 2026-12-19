@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.22)
 
 project(ro-control
-    VERSION 1.4.1
+    VERSION 1.4.2
     DESCRIPTION "Linux hardware monitor, cooling controller, and NVIDIA driver manager"
     HOMEPAGE_URL "https://github.com/Project-Ro-ASD/ro-Control"
     LANGUAGES CXX
@@ -56,12 +56,6 @@ if(ENABLE_ASAN OR ENABLE_UBSAN)
     string(STRIP "${SANITIZER_FLAGS}" SANITIZER_FLAGS)
     set(CMAKE_CXX_FLAGS_DEBUG "${CMAKE_CXX_FLAGS_DEBUG} ${SANITIZER_FLAGS}")
     set(CMAKE_EXE_LINKER_FLAGS_DEBUG "${CMAKE_EXE_LINKER_FLAGS_DEBUG} ${SANITIZER_FLAGS}")
-endif()
-
-option(BUILD_READ_ONLY_PREVIEW "Build only the unprivileged read-only preview" OFF)
-if(BUILD_READ_ONLY_PREVIEW)
-    add_subdirectory(src/preview)
-    return()
 endif()
 
 # ─── Qt6 Setup ───────────────────────────────────────────────────────────────
