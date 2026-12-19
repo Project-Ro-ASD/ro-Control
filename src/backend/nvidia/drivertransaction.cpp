@@ -402,8 +402,8 @@ DriverTransactionManager::defaultSystemProbe(Operation operation,
       // kernel, so only kernel-devel-<running kernel> counts.
       const QString headersPackage =
           QStringLiteral("kernel-devel-%1").arg(snapshot.runningKernel);
-      const auto kdevelRes = runner.run(
-          QStringLiteral("rpm"), {QStringLiteral("-q"), headersPackage});
+      const auto kdevelRes = runner.run(QStringLiteral("rpm"),
+                                        {QStringLiteral("-q"), headersPackage});
       snapshot.kernelHeadersInstalled = kdevelRes.success();
 
       // A fresh system has no kernel-devel; the install step adds the running
@@ -416,13 +416,13 @@ DriverTransactionManager::defaultSystemProbe(Operation operation,
         CommandRunner::RunOptions queryOptions;
         queryOptions.timeoutMs = 120000;
         // --assumeno: an unprivileged query must never wait on a key prompt.
-        const auto query = runner.run(
-            QStringLiteral("dnf"),
-            {QStringLiteral("--quiet"), QStringLiteral("--assumeno"),
-             QStringLiteral("repoquery"), QStringLiteral("--available"),
-             QStringLiteral("--qf"), kMarker + QStringLiteral("%{name}\\n"),
-             headersPackage},
-            queryOptions);
+        const auto query =
+            runner.run(QStringLiteral("dnf"),
+                       {QStringLiteral("--quiet"), QStringLiteral("--assumeno"),
+                        QStringLiteral("repoquery"),
+                        QStringLiteral("--available"), QStringLiteral("--qf"),
+                        kMarker + QStringLiteral("%{name}\\n"), headersPackage},
+                       queryOptions);
         snapshot.kernelHeadersAvailabilityKnown = query.success();
         bool listed = false;
         for (const auto &line :
