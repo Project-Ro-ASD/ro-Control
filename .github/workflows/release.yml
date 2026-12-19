@@ -42,7 +42,7 @@ jobs:
           [[ "${VERSION}" == "${SPEC_DEFAULT_VERSION}" ]]
           SUFFIX="$(sed -n 's/^set(RO_CONTROL_VERSION_SUFFIX "\(.*\)")$/\1/p' CMakeLists.txt)"
           RPM_RELEASE="$(sed -n 's/^%global package_release //p' packaging/rpm/ro-control.spec)"
-          for spec in packaging/rpm/ro-control{,-preview}.spec; do
+          for spec in packaging/rpm/ro-control.spec; do
             SPEC_SUFFIX="$(sed -n 's/^%global upstream_suffix //p' "${spec}")"
             [[ "${SUFFIX}" == "${SPEC_SUFFIX}" ]]
             grep -Fx "%global package_release ${RPM_RELEASE}" "${spec}"

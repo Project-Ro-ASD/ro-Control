@@ -1,4 +1,4 @@
-%global upstream_version %{!?upstream_version:1.4.1}%{?upstream_version}
+%global upstream_version %{!?upstream_version:1.4.2}%{?upstream_version}
 %global package_release 1
 %global debug_package %{nil}
 
@@ -38,6 +38,8 @@ Requires:       qt6-qtwayland
 Requires:       kf6-qqc2-desktop-style
 Requires:       kf6-knotifications
 Requires:       polkit
+# The separate read-only preview package was removed in 1.4.2.
+Obsoletes:      ro-control-preview < 1.4.2
 Requires:       /usr/bin/dnf
 Requires:       /usr/bin/pkexec
 Requires:       /usr/bin/rpm
@@ -129,6 +131,9 @@ fi
 %{_prefix}/lib/systemd/user/ro-control.service
 
 %changelog
+* Sat Dec 19 2026 ro-Control maintainers - 1.4.2-1
+- Remove the separate read-only ro-control-preview package; ro-control obsoletes it.
+
 * Thu Dec 17 2026 ro-Control maintainers - 1.4.1-1
 - User-visible name follows the system language: Donanım Merkezi / Hardware Center.
 - Release workflow publishes as an immutable release (1.4.0 did not complete).

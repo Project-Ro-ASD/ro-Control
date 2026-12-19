@@ -42,8 +42,7 @@ their generated derivative.
 
 Qt 6, KDE Frameworks and the desktop style, D-Bus, Polkit, systemd, and
 Fedora tools are resolved as system dependencies by the
-[full RPM spec](packaging/rpm/ro-control.spec) and
-[preview spec](packaging/rpm/ro-control-preview.spec). Inspect the actual Fedora
+[RPM spec](packaging/rpm/ro-control.spec). Inspect the actual Fedora
 dependency resolution for module-level licenses in the release SBOM.
 NVIDIA/RPM Fusion and optional OEM tooling have their own distribution terms.
 A runtime integration or fixture does not establish redistribution rights.
