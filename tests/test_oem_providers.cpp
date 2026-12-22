@@ -501,7 +501,6 @@ private slots:
     QCOMPARE(snap.activeProvider.providerId, QStringLiteral("oem.dell"));
     QCOMPARE(snap.activeProvider.displayName,
              QStringLiteral("Dell Device Center"));
-    QVERIFY(center.showVendorTab());
 
     bool foundAsusctl = false;
     for (const auto &tool : snap.activeProvider.tools) {
@@ -514,6 +513,91 @@ private slots:
       }
     }
     QVERIFY(foundAsusctl);
+  }
+
+  void testMakerPageNeedsASettingOfItsOwn_data() {
+    QTest::addColumn<bool>("battery");
+    QTest::addColumn<QString>("file");
+    QTest::addColumn<QString>("value");
+    QTest::addColumn<bool>("shown");
+
+    QTest::newRow("power mode only")
+        << false << QString() << QString() << false;
+    QTest::newRow("battery without a limit")
+        << true << QString() << QString() << false;
+    QTest::newRow("fan state")
+        << false
+        << QStringLiteral(
+               "devices/platform/asus-nb-wmi/throttle_thermal_policy")
+        << QStringLiteral("0") << false;
+    QTest::newRow("charge limit")
+        << true
+        << QStringLiteral(
+               "class/power_supply/BAT0/charge_control_end_threshold")
+        << QStringLiteral("100") << true;
+    QTest::newRow("conservation mode")
+        << true
+        << QStringLiteral("bus/platform/drivers/ideapad_acpi/VPC2004:00/"
+                          "conservation_mode")
+        << QStringLiteral("0") << true;
+    QTest::newRow("keyboard light")
+        << false
+        << QStringLiteral("class/leds/asus::kbd_backlight/max_brightness")
+        << QStringLiteral("3") << true;
+    QTest::newRow("graphics switch")
+        << false << QStringLiteral("devices/platform/asus-nb-wmi/gpu_mux_mode")
+        << QStringLiteral("1") << true;
+  }
+
+  // Current desktop boards name their maker as the maker of the computer.
+  void testMakerPageNeedsASettingOfItsOwn() {
+    QFETCH(bool, battery);
+    QFETCH(QString, file);
+    QFETCH(QString, value);
+    QFETCH(bool, shown);
+
+    QTemporaryDir sysfs;
+    QVERIFY(writeFile(
+        sysfs.filePath(QStringLiteral("firmware/acpi/platform_profile")),
+        QStringLiteral("balanced\n")));
+    if (battery) {
+      QVERIFY(writeFile(
+          sysfs.filePath(QStringLiteral("class/power_supply/BAT0/type")),
+          QStringLiteral("Battery\n")));
+    }
+    if (!file.isEmpty())
+      QVERIFY(writeFile(sysfs.filePath(file), value + QLatin1Char('\n')));
+
+    OemProbeHooks hooks;
+    hooks.sysfsRoot = sysfs.path();
+    hooks.queryIdentity = [](bool) {
+      HardwareProbe::DmiInfo dmi;
+      dmi.sysVendor = QStringLiteral("ASUS");
+      dmi.productName = QStringLiteral("System Product Name");
+      dmi.boardVendor = QStringLiteral("ASUSTeK COMPUTER INC.");
+      dmi.boardName = QStringLiteral("ROG STRIX B650E-F GAMING WIFI");
+      dmi.chassisType = QStringLiteral("3");
+      return HardwareProbe::buildVendorHardwareIdentity(
+          dmi, QStringLiteral("x86_64"));
+    };
+    hooks.isModuleLoaded = [](const QString &) { return false; };
+    hooks.isToolInstalled = [](const QString &) { return false; };
+    hooks.queryServiceStatus = [](const QString &) {
+      return QStringLiteral("not_found");
+    };
+    hooks.analyzeHybridGraphics = []() {
+      HybridGraphicsInfo h;
+      h.isHybrid = true;
+      h.gpuCount = 2;
+      h.renderOffloadStatus = QStringLiteral("supported");
+      return h;
+    };
+
+    OemCenter center;
+    center.setProbeHooks(hooks);
+    center.evaluateSnapshot(true);
+    QCOMPARE(center.vendorId(), QStringLiteral("asus"));
+    QCOMPARE(center.showVendorTab(), shown);
   }
 
   void testGenericFallbackHidesVendorTabAndAsyncRefreshWorks() {

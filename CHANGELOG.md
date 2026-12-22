@@ -36,7 +36,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The page for the computer's maker is called "ASUS settings", or by the name
   of another maker, and has one card per setting. The charge limit and the
   keyboard light change with one click, without a confirmation window. What
-  cannot be changed says why.
+  cannot be changed says why. The page is only in the menu if the computer has
+  such a setting; most desktop computers do not.
 - A system service has the same name everywhere in Turkish.
 
 ### Removed

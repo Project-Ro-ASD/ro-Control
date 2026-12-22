@@ -1113,7 +1113,6 @@ OemCenterSnapshot OemCenter::evaluateSnapshot(bool forceRefresh) {
     provider.displayName = vendorSpec->displayName;
     provider.supportedDeviceFamilies = vendorSpec->deviceFamilies;
     provider.isGenericFallback = false;
-    provider.dynamicTabEligible = true;
     provider.expectedKernelDrivers = vendorSpec->kernelDrivers;
 
     for (const QString &drv : vendorSpec->kernelDrivers) {
@@ -1131,7 +1130,6 @@ OemCenterSnapshot OemCenter::evaluateSnapshot(bool forceRefresh) {
     provider.displayName = QStringLiteral("Generic Linux");
     provider.supportedDeviceFamilies = {QStringLiteral("Generic Linux")};
     provider.isGenericFallback = true;
-    provider.dynamicTabEligible = false;
   }
 
   // 3. Probe community tools (with TTL cache; installed != compatible).
@@ -2082,6 +2080,18 @@ OemCenterSnapshot OemCenter::evaluateSnapshot(bool forceRefresh) {
     }
     provider.capabilities.append(cap);
   }
+
+  // The power mode has a page of its own. A maker's page needs another setting:
+  // many desktop computers name a known maker only because of their board.
+  const QString &muxMode = snap.graphics.muxMode;
+  provider.dynamicTabEligible =
+      !provider.isGenericFallback &&
+      (snap.batteryManagement.chargeEndThreshold >= 0 ||
+       snap.batteryManagement.protectionMode.startsWith(
+           QStringLiteral("Conservation Mode")) ||
+       snap.keyboardBacklight.maxLevel > 0 ||
+       (!muxMode.isEmpty() &&
+        !muxMode.startsWith(QStringLiteral("Render offload"))));
 
   // 5. Compute provider health, missing dependencies, privileges & unsupported
   // reasons.
