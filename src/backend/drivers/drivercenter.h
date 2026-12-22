@@ -507,7 +507,6 @@ private:
     QString transactionErrorCategory;
     QString transactionErrorMessage;
     QString transactionMessage;
-    QVariantList transactionPreflight;
   };
 
   NvidiaStateSnapshot captureNvidiaState() const;

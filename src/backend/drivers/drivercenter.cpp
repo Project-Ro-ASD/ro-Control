@@ -1080,7 +1080,6 @@ DriverCenter::NvidiaStateSnapshot DriverCenter::captureNvidiaState() const {
     state.transactionErrorCategory = tx->errorCategoryId();
     state.transactionErrorMessage = tx->errorMessage();
     state.transactionMessage = tx->systemStateSummary();
-    state.transactionPreflight = tx->preflightChecks();
   }
   return state;
 }

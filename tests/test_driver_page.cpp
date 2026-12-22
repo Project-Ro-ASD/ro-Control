@@ -842,7 +842,6 @@ void TestDriverPage::testTransactionRecoveryAndRebootExposedToPage() {
   tx.setSystemProbe(
       [](RoControl::DriverTransactionManager::Operation, const QString &) {
         RoControl::DriverTransactionManager::SystemSnapshot s;
-        s.fedoraRelease = QStringLiteral("44");
         s.distroSupported = true;
         s.gpuFound = true;
         s.requiredBranch = QStringLiteral("current");

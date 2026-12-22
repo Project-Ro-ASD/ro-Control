@@ -30,11 +30,8 @@ class DriverTransactionManager : public QObject {
   Q_PROPERTY(QString statusTone READ statusTone NOTIFY stateChanged)
   Q_PROPERTY(int progressPercent READ progressPercent NOTIFY stateChanged)
   Q_PROPERTY(
-      QStringList completedStages READ completedStageLabels NOTIFY stateChanged)
-  Q_PROPERTY(
       QStringList completedStageIds READ completedStageIds NOTIFY stateChanged)
   Q_PROPERTY(QString failedStage READ failedStageId NOTIFY stateChanged)
-  Q_PROPERTY(QString failedStageLabel READ failedStageLabel NOTIFY stateChanged)
   Q_PROPERTY(QString errorCategory READ errorCategoryId NOTIFY stateChanged)
   Q_PROPERTY(QString errorMessage READ errorMessage NOTIFY stateChanged)
   Q_PROPERTY(
@@ -45,8 +42,6 @@ class DriverTransactionManager : public QObject {
   Q_PROPERTY(
       bool safeRollbackAvailable READ safeRollbackAvailable NOTIFY stateChanged)
   Q_PROPERTY(QString rollbackNotice READ rollbackNotice NOTIFY stateChanged)
-  Q_PROPERTY(
-      QVariantList preflightChecks READ preflightChecks NOTIFY stateChanged)
   Q_PROPERTY(
       QVariantList recoveryOptions READ recoveryOptions NOTIFY stateChanged)
 
@@ -97,14 +92,6 @@ public:
   };
   Q_ENUM(ErrorCategory)
 
-  struct PreflightCheck {
-    QString id;
-    QString label;
-    bool passed = false;
-    bool warning = false;
-    QString detail;
-  };
-
   struct RecoveryOption {
     QString id;
     QString label;
@@ -114,7 +101,6 @@ public:
   };
 
   struct SystemSnapshot {
-    QString fedoraRelease;
     bool distroSupported = false;
     QString architectureSupportMessage;
     bool gpuFound = false;
@@ -139,8 +125,6 @@ public:
     bool kernelHeadersAvailabilityKnown = false;
     bool dnfAvailable = false;
     bool rpmAvailable = false;
-    bool packageAvailable = true;
-    bool secureBootKnown = false;
     bool secureBootEnabled = false;
     qint64 rootFreeMiB = -1;
     bool packageManagerBusy = false;
@@ -197,9 +181,7 @@ public:
   QString statusTone() const;
   int progressPercent() const;
   QStringList completedStageIds() const { return m_completedStageIds; }
-  QStringList completedStageLabels() const;
   QString failedStageId() const { return m_failedStageId; }
-  QString failedStageLabel() const;
   ErrorCategory errorCategory() const { return m_errorCategory; }
   QString errorCategoryId() const;
   QString errorMessage() const { return m_errorMessage; }
@@ -210,7 +192,6 @@ public:
   bool safeRollbackAvailable() const { return m_safeRollbackAvailable; }
   QString rollbackNotice() const { return m_rollbackNotice; }
   bool lastPersistenceSucceeded() const;
-  QVariantList preflightChecks() const;
   QVariantList recoveryOptions() const;
   QString targetVersion() const { return m_targetVersion; }
 
@@ -239,11 +220,10 @@ public:
   Operation recommendedRetryOperation() const;
   bool shouldResumeFromKernelRebuild() const;
 
-  // Evaluate preflight checks without executing any privileged mutation.
-  QList<PreflightCheck> evaluatePreflight(Operation operation,
-                                          const SystemSnapshot &snapshot,
-                                          bool agreementAccepted,
-                                          QString *blockingReason = nullptr);
+  // Why the operation cannot start on this system; empty when it can.
+  static QString preflightError(Operation operation,
+                                const SystemSnapshot &snapshot,
+                                bool agreementAccepted);
 
   // Helper converters.
   static QString operationToString(Operation op);
@@ -322,7 +302,6 @@ private:
   bool m_safeRollbackAvailable = false;
   QString m_rollbackNotice;
   bool m_lastPersistenceOk = true;
-  QList<PreflightCheck> m_preflightChecks;
   QList<RecoveryOption> m_recoveryOptions;
 };
 

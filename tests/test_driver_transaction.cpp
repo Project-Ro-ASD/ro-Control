@@ -24,7 +24,6 @@ namespace {
 DriverTransactionManager::SystemSnapshot healthySnapshot(bool installed = false,
                                                          bool loaded = false) {
   DriverTransactionManager::SystemSnapshot s;
-  s.fedoraRelease = QStringLiteral("44");
   s.distroSupported = true;
   s.gpuFound = true;
   s.driverPackageInstalled = installed;
@@ -41,8 +40,6 @@ DriverTransactionManager::SystemSnapshot healthySnapshot(bool installed = false,
   s.kernelHeadersInstalled = true;
   s.dnfAvailable = true;
   s.rpmAvailable = true;
-  s.packageAvailable = true;
-  s.secureBootKnown = true;
   s.secureBootEnabled = false;
   s.rootFreeMiB = 8192;
   s.packageManagerBusy = false;
@@ -172,34 +169,33 @@ private slots:
   }
 
   void testPreflightChecksCatchAllRequirements() {
-    DriverTransactionManager mgr;
     QString reason;
 
     // 1. Unsupported distro
     auto s = healthySnapshot();
     s.distroSupported = false;
-    mgr.evaluatePreflight(DriverTransactionManager::Operation::InstallDriver, s,
-                          true, &reason);
+    reason = DriverTransactionManager::preflightError(
+        DriverTransactionManager::Operation::InstallDriver, s, true);
     QVERIFY(!reason.isEmpty());
 
     // 2. Missing GPU
     s = healthySnapshot();
     s.gpuFound = false;
-    mgr.evaluatePreflight(DriverTransactionManager::Operation::InstallDriver, s,
-                          true, &reason);
+    reason = DriverTransactionManager::preflightError(
+        DriverTransactionManager::Operation::InstallDriver, s, true);
     QVERIFY(!reason.isEmpty());
 
     // 3. Missing Wayland
     s = healthySnapshot();
     s.sessionType = QStringLiteral("x11");
-    mgr.evaluatePreflight(DriverTransactionManager::Operation::InstallDriver, s,
-                          true, &reason);
+    reason = DriverTransactionManager::preflightError(
+        DriverTransactionManager::Operation::InstallDriver, s, true);
     QVERIFY(!reason.isEmpty());
 
     // 4. License not accepted
     s = healthySnapshot();
-    mgr.evaluatePreflight(DriverTransactionManager::Operation::InstallDriver, s,
-                          false, &reason);
+    reason = DriverTransactionManager::preflightError(
+        DriverTransactionManager::Operation::InstallDriver, s, false);
     QVERIFY(!reason.isEmpty());
 
     // 5. Missing kernel headers. A fresh install has no kernel-devel; the
@@ -208,29 +204,22 @@ private slots:
     s.kernelHeadersInstalled = false;
     s.kernelHeadersAvailabilityKnown = true;
     s.kernelHeadersAvailable = true;
-    mgr.evaluatePreflight(DriverTransactionManager::Operation::InstallDriver, s,
-                          true, &reason);
+    reason = DriverTransactionManager::preflightError(
+        DriverTransactionManager::Operation::InstallDriver, s, true);
     QVERIFY2(reason.isEmpty(), qPrintable(reason));
 
-    // 5b. Repositories could not be queried: install goes ahead with a warning
+    // 5b. Repositories could not be queried: the install goes ahead
     s.kernelHeadersAvailabilityKnown = false;
     s.kernelHeadersAvailable = false;
-    const auto unknownChecks = mgr.evaluatePreflight(
-        DriverTransactionManager::Operation::InstallDriver, s, true, &reason);
+    reason = DriverTransactionManager::preflightError(
+        DriverTransactionManager::Operation::InstallDriver, s, true);
     QVERIFY2(reason.isEmpty(), qPrintable(reason));
-    bool kernelWarning = false;
-    for (const auto &check : unknownChecks) {
-      if (check.id == QStringLiteral("kernel")) {
-        kernelWarning = check.passed && check.warning;
-      }
-    }
-    QVERIFY(kernelWarning);
 
     // 5c. The installed kernel is older than the repositories'
     s.kernelHeadersAvailabilityKnown = true;
     s.kernelHeadersAvailable = false;
-    mgr.evaluatePreflight(DriverTransactionManager::Operation::InstallDriver, s,
-                          true, &reason);
+    reason = DriverTransactionManager::preflightError(
+        DriverTransactionManager::Operation::InstallDriver, s, true);
     QVERIFY(reason.contains(QStringLiteral("system updates")));
 
     // 5d. Updates and rebuilds add missing headers too
@@ -241,63 +230,54 @@ private slots:
     for (const auto operation :
          {DriverTransactionManager::Operation::UpdateDriver,
           DriverTransactionManager::Operation::RebuildKernelModules}) {
-      mgr.evaluatePreflight(operation, s, true, &reason);
+      reason = DriverTransactionManager::preflightError(operation, s, true);
       QVERIFY2(reason.isEmpty(), qPrintable(reason));
     }
 
     // 5e. A driver from NVIDIA's own installer cannot be removed as packages
     s = healthySnapshot(false, true);
-    mgr.evaluatePreflight(DriverTransactionManager::Operation::RemoveDriver, s,
-                          true, &reason);
+    reason = DriverTransactionManager::preflightError(
+        DriverTransactionManager::Operation::RemoveDriver, s, true);
     QVERIFY(reason.contains(QStringLiteral("nvidia-uninstall")));
 
     // 6. Insufficient disk space on /
     s = healthySnapshot();
     s.rootFreeMiB = 256;
-    mgr.evaluatePreflight(DriverTransactionManager::Operation::InstallDriver, s,
-                          true, &reason);
+    reason = DriverTransactionManager::preflightError(
+        DriverTransactionManager::Operation::InstallDriver, s, true);
     QVERIFY(!reason.isEmpty());
 
     // 7. Ongoing package operation
     s = healthySnapshot();
     s.packageManagerBusy = true;
-    mgr.evaluatePreflight(DriverTransactionManager::Operation::InstallDriver, s,
-                          true, &reason);
+    reason = DriverTransactionManager::preflightError(
+        DriverTransactionManager::Operation::InstallDriver, s, true);
     QVERIFY(!reason.isEmpty());
 
     // 3b. A text console is fine: that is where a broken desktop is repaired.
     s = healthySnapshot();
     s.sessionType = QStringLiteral("unknown");
-    mgr.evaluatePreflight(DriverTransactionManager::Operation::InstallDriver, s,
-                          true, &reason);
+    reason = DriverTransactionManager::preflightError(
+        DriverTransactionManager::Operation::InstallDriver, s, true);
     QVERIFY2(reason.isEmpty(), qPrintable(reason));
 
-    // 9. Secure Boot enabled produces advisory warning, not a hard block
+    // 8. Secure Boot does not stop the installation: the page shows how to
+    // approve the key afterwards.
     s = healthySnapshot();
     s.secureBootEnabled = true;
-    const auto checks = mgr.evaluatePreflight(
-        DriverTransactionManager::Operation::InstallDriver, s, true, &reason);
+    reason = DriverTransactionManager::preflightError(
+        DriverTransactionManager::Operation::InstallDriver, s, true);
     QVERIFY(reason.isEmpty());
-    bool foundSbWarning = false;
-    for (const auto &c : checks) {
-      if (c.id == QStringLiteral("secure_boot") && c.warning) {
-        foundSbWarning = true;
-      }
-    }
-    QVERIFY(foundSbWarning);
   }
 
   void testPreflightMatchesDriverToCard() {
     using Op = DriverTransactionManager::Operation;
-    DriverTransactionManager mgr;
-    const auto blockedReason = [&mgr](Op operation, const QString &required,
-                                      const QString &installed) {
+    const auto blockedReason = [](Op operation, const QString &required,
+                                  const QString &installed) {
       auto s = healthySnapshot(!installed.isEmpty(), false);
       s.requiredBranch = required;
       s.installedBranch = installed;
-      QString reason;
-      mgr.evaluatePreflight(operation, s, true, &reason);
-      return reason;
+      return DriverTransactionManager::preflightError(operation, s, true);
     };
     const QString current = QStringLiteral("current");
     const QString legacy = QStringLiteral("580xx");

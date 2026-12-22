@@ -314,24 +314,6 @@ int DriverTransactionManager::progressPercent() const {
   return 0;
 }
 
-QStringList DriverTransactionManager::completedStageLabels() const {
-  QMutexLocker locker(&m_mutex);
-  QStringList labels;
-  labels.reserve(m_completedStageIds.size());
-  for (const QString &id : m_completedStageIds) {
-    labels.append(stageToLabel(stageFromString(id)));
-  }
-  return labels;
-}
-
-QString DriverTransactionManager::failedStageLabel() const {
-  QMutexLocker locker(&m_mutex);
-  if (m_failedStageId.isEmpty()) {
-    return {};
-  }
-  return stageToLabel(stageFromString(m_failedStageId));
-}
-
 QString DriverTransactionManager::errorCategoryId() const {
   QMutexLocker locker(&m_mutex);
   return errorCategoryToString(m_errorCategory);
@@ -340,22 +322,6 @@ QString DriverTransactionManager::errorCategoryId() const {
 bool DriverTransactionManager::lastPersistenceSucceeded() const {
   QMutexLocker locker(&m_mutex);
   return m_lastPersistenceOk;
-}
-
-QVariantList DriverTransactionManager::preflightChecks() const {
-  QMutexLocker locker(&m_mutex);
-  QVariantList list;
-  list.reserve(m_preflightChecks.size());
-  for (const PreflightCheck &check : m_preflightChecks) {
-    QVariantMap item;
-    item.insert(QStringLiteral("id"), check.id);
-    item.insert(QStringLiteral("label"), check.label);
-    item.insert(QStringLiteral("passed"), check.passed);
-    item.insert(QStringLiteral("warning"), check.warning);
-    item.insert(QStringLiteral("detail"), check.detail);
-    list.append(item);
-  }
-  return list;
 }
 
 QVariantList DriverTransactionManager::recoveryOptions() const {
@@ -403,9 +369,8 @@ DriverTransactionManager::defaultSystemProbe(Operation operation,
         runner.run(QStringLiteral("rpm"),
                    {QStringLiteral("-E"), QStringLiteral("%fedora")});
     if (relRes.success()) {
-      snapshot.fedoraRelease = relRes.stdout.trimmed();
       snapshot.distroSupported =
-          isValidFedoraReleaseNumber(snapshot.fedoraRelease);
+          isValidFedoraReleaseNumber(relRes.stdout.trimmed());
     }
 
     if (operationNeedsKernelBuild(operation) &&
@@ -450,7 +415,6 @@ DriverTransactionManager::defaultSystemProbe(Operation operation,
   snapshot.driverLoaded = gpuInfo.driverLoaded;
   snapshot.installedDriverVersion = gpuInfo.driverVersion;
   snapshot.secureBootEnabled = gpuInfo.secureBootEnabled;
-  snapshot.secureBootKnown = gpuInfo.secureBootKnown;
 
   snapshot.requiredBranch = gpuInfo.requiredBranch;
   snapshot.installedBranch = gpuInfo.installedBranch;
@@ -473,8 +437,6 @@ DriverTransactionManager::defaultSystemProbe(Operation operation,
   // Target package availability is satisfied when DNF is available (for fresh
   // installs RPM Fusion is enabled in the first step; for updates we also
   // verify DNF availability).
-  snapshot.packageAvailable =
-      !operationMutatesPackages(operation) || snapshot.dnfAvailable;
 
   return snapshot;
 }
@@ -505,208 +467,96 @@ CommandRunner::Result DriverTransactionManager::defaultActionExecutor(
   return runner.runPrivilegedActionBatch(actions, opts);
 }
 
-QList<DriverTransactionManager::PreflightCheck>
-DriverTransactionManager::evaluatePreflight(Operation operation,
-                                            const SystemSnapshot &snapshot,
-                                            bool agreementAccepted,
-                                            QString *blockingReason) {
-  QList<PreflightCheck> checks;
-  QString firstError;
+// The first reason not to start, or nothing.
+QString DriverTransactionManager::preflightError(Operation operation,
+                                                 const SystemSnapshot &snapshot,
+                                                 bool agreementAccepted) {
+  const bool installing = operation == Operation::InstallDriver;
 
-  auto addCheck = [&](const QString &id, const QString &label, bool passed,
-                      bool warning, const QString &detail) {
-    checks.append({id, label, passed, warning, detail});
-    if (!passed && !warning && firstError.isEmpty()) {
-      firstError = detail;
-    }
-  };
+  if (!snapshot.architectureSupportMessage.isEmpty()) {
+    return snapshot.architectureSupportMessage;
+  }
 
-  // 1. Architecture and supported Fedora release
-  const bool archOk = snapshot.architectureSupportMessage.isEmpty();
-  const bool distroOk = archOk && (!operationIsInstallOrUpdate(operation) ||
-                                   snapshot.distroSupported);
-  addCheck(QStringLiteral("distro"), tr("Supported distribution and platform"),
-           distroOk, false,
-           !archOk
-               ? snapshot.architectureSupportMessage
-               : (distroOk ? tr("Fedora %1 detected.")
-                                 .arg(snapshot.fedoraRelease.isEmpty()
-                                          ? tr("compatible")
-                                          : snapshot.fedoraRelease)
-                           : tr("ro-Control sets up the NVIDIA driver only on "
-                                "Ro-ASD and Fedora.")));
-
-  // 2. Hardware compatibility
   if (operationIsInstallOrUpdate(operation)) {
+    if (!snapshot.distroSupported) {
+      return tr("The NVIDIA driver can only be set up on Ro-ASD and Fedora.");
+    }
     const NvidiaSupport::Branch branch =
         NvidiaSupport::branchFromId(snapshot.requiredBranch);
-    const bool installing = operation == Operation::InstallDriver;
-    QString hardwareError;
     if (!snapshot.gpuFound &&
         (installing || !snapshot.driverPackageInstalled)) {
-      hardwareError = tr("No NVIDIA graphics card was found in this system.");
-    } else if (installing && branch == NvidiaSupport::Branch::Unknown) {
-      hardwareError = tr("The NVIDIA graphics card's model could not be "
-                         "identified, so a matching driver cannot be chosen.");
-    } else if (installing && !NvidiaSupport::hasInstallableDriver(branch)) {
-      hardwareError =
-          tr("NVIDIA no longer publishes a driver for this graphics card that "
-             "works with the Wayland desktop. Keep using the built-in nouveau "
-             "driver.");
-    } else if (!installing && !snapshot.driverPackageInstalled) {
-      hardwareError = tr("The NVIDIA driver is not installed yet.");
-    } else if (!installing && snapshot.gpuFound &&
-               NvidiaSupport::hasInstallableDriver(branch) &&
-               !snapshot.installedBranch.isEmpty() &&
-               snapshot.installedBranch != snapshot.requiredBranch) {
-      hardwareError =
-          tr("The installed driver packages do not match this graphics card. "
-             "Install the matching driver instead of updating.");
+      return tr("No NVIDIA graphics card was found in this system.");
     }
-    addCheck(QStringLiteral("hardware"), tr("NVIDIA hardware compatibility"),
-             hardwareError.isEmpty(), false,
-             !hardwareError.isEmpty() ? hardwareError
-             : branch == NvidiaSupport::Branch::Legacy580
-                 ? tr("This graphics card uses the 580 driver series.")
-                 : tr("This graphics card is supported by the current NVIDIA "
-                      "driver."));
-
-    // The driver is also installed from a text console when the desktop does
-    // not start, so only a running X11 session is a reason to stop.
-    const bool x11 = snapshot.sessionType == QStringLiteral("x11");
-    const bool wayland = snapshot.sessionType == QStringLiteral("wayland");
-    addCheck(QStringLiteral("session"), tr("Display session compatibility"),
-             !x11, !x11 && !wayland,
-             wayland ? tr("Wayland session verified.")
-             : x11   ? tr("An X11 session is running. ro-Control only sets up "
-                          "the driver for Wayland.")
-                     : tr("No desktop session was detected. The driver is set "
-                          "up for Wayland."));
+    if (installing && branch == NvidiaSupport::Branch::Unknown) {
+      return tr("The NVIDIA graphics card's model could not be identified, so "
+                "a matching driver cannot be chosen.");
+    }
+    if (installing && !NvidiaSupport::hasInstallableDriver(branch)) {
+      return tr("NVIDIA no longer publishes a driver for this graphics card "
+                "that works with the Wayland desktop. Keep using the built-in "
+                "nouveau driver.");
+    }
+    if (!installing && !snapshot.driverPackageInstalled) {
+      return tr("The NVIDIA driver is not installed yet.");
+    }
+    if (!installing && snapshot.gpuFound &&
+        NvidiaSupport::hasInstallableDriver(branch) &&
+        !snapshot.installedBranch.isEmpty() &&
+        snapshot.installedBranch != snapshot.requiredBranch) {
+      return tr("The installed driver packages do not match this graphics "
+                "card. Install the matching driver instead of updating.");
+    }
+    // A driver is also installed from a text console when the desktop does not
+    // start, so only a running X11 session is a reason to stop.
+    if (snapshot.sessionType == QStringLiteral("x11")) {
+      return tr("An X11 session is running. The driver is only set up for "
+                "Wayland.");
+    }
   }
 
   // A driver from NVIDIA's own installer has no packages to remove.
-  if (operation == Operation::RemoveDriver ||
-      operation == Operation::DeepClean) {
-    const bool removable =
-        snapshot.driverPackageInstalled || !snapshot.driverLoaded;
-    addCheck(QStringLiteral("packaged"), tr("Installed driver packages"),
-             removable, false,
-             removable
-                 ? tr("The driver can be removed.")
-                 : tr("No NVIDIA driver packages are installed. If you have "
-                      "just removed them, restart the computer. A driver from "
-                      "NVIDIA's own installer is removed with this command: "
-                      "sudo nvidia-uninstall"));
+  if ((operation == Operation::RemoveDriver ||
+       operation == Operation::DeepClean) &&
+      !snapshot.driverPackageInstalled && snapshot.driverLoaded) {
+    return tr("No NVIDIA driver packages are installed. If you have just "
+              "removed them, restart the computer. A driver from NVIDIA's own "
+              "installer is removed with this command: sudo nvidia-uninstall");
   }
 
-  // 3. NVIDIA license agreement
-  if (operation == Operation::InstallDriver) {
-    addCheck(QStringLiteral("license"), tr("NVIDIA license confirmation"),
-             agreementAccepted, false,
-             agreementAccepted
-                 ? tr("NVIDIA license terms accepted.")
-                 : tr("NVIDIA's license terms must be accepted before the "
-                      "installation."));
+  if (installing && !agreementAccepted) {
+    return tr("NVIDIA's license terms must be accepted before the "
+              "installation.");
   }
 
-  // 4. Required package tooling & package availability
-  if (operationMutatesPackages(operation)) {
-    const bool pkgOk = snapshot.dnfAvailable && snapshot.packageAvailable;
-    addCheck(QStringLiteral("packages"), tr("Package availability"), pkgOk,
-             false,
-             !snapshot.dnfAvailable
-                 ? tr("The dnf package manager was not found.")
-                 : (snapshot.packageAvailable
-                        ? tr("Required package tooling and repositories are "
-                             "available.")
-                        : tr("The NVIDIA driver was not found in the "
-                             "package repositories. Check your internet "
-                             "connection.")));
+  if (operationMutatesPackages(operation) && !snapshot.dnfAvailable) {
+    return tr("The dnf package manager was not found.");
   }
 
-  // 5. Kernel compatibility (kernel-devel for akmods)
-  if (operationNeedsKernelBuild(operation)) {
-    const QString label = tr("Kernel module compatibility");
-    if (snapshot.kernelHeadersInstalled) {
-      addCheck(QStringLiteral("kernel"), label, true, false,
-               tr("Kernel headers available for %1.").arg(snapshot.bootKernel));
-    } else if (snapshot.kernelHeadersAvailable) {
-      addCheck(QStringLiteral("kernel"), label, true, false,
-               tr("Kernel headers for %1 will be installed with the driver.")
-                   .arg(snapshot.bootKernel));
-    } else if (!snapshot.kernelHeadersAvailabilityKnown &&
-               !snapshot.bootKernel.isEmpty()) {
-      // Repositories could not be queried (offline or metadata error). Let
-      // the operation report the real package-manager error.
-      addCheck(QStringLiteral("kernel"), label, true, true,
-               tr("Kernel headers for %1 will be installed with the driver; "
-                  "their availability could not be checked in advance.")
-                   .arg(snapshot.bootKernel));
-    } else {
-      addCheck(QStringLiteral("kernel"), label, false, false,
-               tr("The files needed to build the driver for kernel %1 "
-                  "(kernel-devel) are no longer in the repositories. Install "
-                  "all system updates, then try again.")
-                   .arg(snapshot.bootKernel));
-    }
+  // Offline, the availability is unknown. The package manager then reports
+  // what is wrong.
+  if (operationNeedsKernelBuild(operation) &&
+      !snapshot.kernelHeadersInstalled && !snapshot.kernelHeadersAvailable &&
+      snapshot.kernelHeadersAvailabilityKnown) {
+    return tr("The files needed to build the driver for kernel %1 "
+              "(kernel-devel) are no longer in the repositories. Install all "
+              "system updates, then try again.")
+        .arg(snapshot.bootKernel);
   }
 
-  // 6. Secure Boot status (advisory warning, never silently ignored)
-  if (operationNeedsKernelBuild(operation)) {
-    if (!snapshot.secureBootKnown) {
-      addCheck(QStringLiteral("secure_boot"), tr("Secure Boot status"), true,
-               true,
-               tr("Secure Boot state could not be read. Verify MOK signing "
-                  "before rebooting."));
-    } else if (snapshot.secureBootEnabled) {
-      const bool enrolled =
-          snapshot.secureBootKeyState == QStringLiteral("enrolled");
-      addCheck(QStringLiteral("secure_boot"), tr("Secure Boot status"), true,
-               !enrolled,
-               enrolled
-                   ? tr("Secure Boot is on and this system's driver signing "
-                        "key is enrolled.")
-                   : tr("Secure Boot is on. After the installation, enroll "
-                        "this system's driver signing key, otherwise the "
-                        "driver will not load."));
-    } else {
-      addCheck(QStringLiteral("secure_boot"), tr("Secure Boot status"), true,
-               false,
-               tr("Secure Boot is disabled; module signing not required."));
-    }
+  if (operationIsInstallOrUpdate(operation) && snapshot.rootFreeMiB >= 0 &&
+      snapshot.rootFreeMiB < kMinRootFreeMiB) {
+    return tr("Not enough disk space: %1 MiB is free, %2 MiB is needed.")
+        .arg(snapshot.rootFreeMiB)
+        .arg(kMinRootFreeMiB);
   }
 
-  // 7. Sufficient storage space
-  if (operationIsInstallOrUpdate(operation) && snapshot.rootFreeMiB >= 0) {
-    const bool rootSpaceOk = snapshot.rootFreeMiB >= kMinRootFreeMiB;
-    addCheck(QStringLiteral("storage_root"), tr("Root filesystem free space"),
-             rootSpaceOk, false,
-             rootSpaceOk
-                 ? tr("%1 MiB available on /.").arg(snapshot.rootFreeMiB)
-                 : tr("Not enough disk space: %1 MiB is free, %2 MiB is "
-                      "needed.")
-                       .arg(snapshot.rootFreeMiB)
-                       .arg(kMinRootFreeMiB));
+  if (operationMutatesPackages(operation) && snapshot.packageManagerBusy) {
+    return snapshot.packageManagerBusyDetail.isEmpty()
+               ? tr("Another program is installing or removing packages. Wait "
+                    "for it to finish, then try again.")
+               : snapshot.packageManagerBusyDetail;
   }
-
-  // 8. Ongoing package operations
-  if (operationMutatesPackages(operation)) {
-    const bool noConflict = !snapshot.packageManagerBusy;
-    addCheck(
-        QStringLiteral("package_lock"), tr("Active package manager check"),
-        noConflict, false,
-        noConflict
-            ? tr("No conflicting package operations detected.")
-            : (snapshot.packageManagerBusyDetail.isEmpty()
-                   ? tr("Another program is installing or removing packages. "
-                        "Wait for it to finish, then try again.")
-                   : snapshot.packageManagerBusyDetail));
-  }
-
-  if (blockingReason) {
-    *blockingReason = firstError;
-  }
-  return checks;
+  return {};
 }
 
 bool DriverTransactionManager::tryAcquireConcurrencyLock(QString *reason) {
@@ -726,7 +576,7 @@ bool DriverTransactionManager::tryAcquireConcurrencyLock(QString *reason) {
   lock->setStaleLockTime(0);
   if (!lock->tryLock(0)) {
     if (reason) {
-      *reason = tr("Another ro-Control window is already changing the "
+      *reason = tr("Another window of this app is already changing the "
                    "driver.");
     }
     return false;
@@ -892,7 +742,6 @@ DriverTransactionManager::executeTransaction(
     m_canRetry = false;
     m_safeRollbackAvailable = false;
     m_rollbackNotice.clear();
-    m_preflightChecks.clear();
     m_recoveryOptions.clear();
     m_bootId = readBootId();
     persistStateLocked();
@@ -903,13 +752,11 @@ DriverTransactionManager::executeTransaction(
 
   // Stage 1: Preflight checks
   const SystemSnapshot preSnapshot = probeFn(operation, targetVersion);
-  QString preflightBlockingReason;
-  const QList<PreflightCheck> checks = evaluatePreflight(
-      operation, preSnapshot, agreementAccepted, &preflightBlockingReason);
+  const QString preflightBlockingReason =
+      preflightError(operation, preSnapshot, agreementAccepted);
 
   {
     QMutexLocker locker(&m_mutex);
-    m_preflightChecks = checks;
     m_bootId = preSnapshot.bootId.isEmpty() ? m_bootId : preSnapshot.bootId;
     m_systemStateSummary = buildSystemStateSummary(preSnapshot, false);
   }
@@ -1390,7 +1237,6 @@ void DriverTransactionManager::dismissStatus() {
     m_canRetry = false;
     m_safeRollbackAvailable = false;
     m_rollbackNotice.clear();
-    m_preflightChecks.clear();
     m_recoveryOptions.clear();
     persistStateLocked();
   }
