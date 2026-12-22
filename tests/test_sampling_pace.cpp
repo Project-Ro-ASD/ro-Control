@@ -299,8 +299,14 @@ esac
     const auto status = path("0000:01:00.0/power/runtime_status").toUtf8();
     QVERIFY(QFile::remove(status));
     QCOMPARE(::mkfifo(status, 0600), 0);
-    const auto release =
-        qScopeGuard([&] { ::close(::open(status, O_RDWR | O_CLOEXEC)); });
+    const auto release = qScopeGuard([&] {
+      // The worker reads the state again later in the same sample. Without an
+      // ordinary file by then, it would wait forever and so would the exit.
+      const int fifo = ::open(status, O_RDWR | O_CLOEXEC);
+      QFile::remove(status);
+      writeFile(status, QStringLiteral("active"));
+      ::close(fifo);
+    });
 
     const auto thermal =
         ask(connectClient(), QStringLiteral("GetThermalStatus"));
