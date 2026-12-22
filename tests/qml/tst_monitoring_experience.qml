@@ -466,6 +466,24 @@ TestCase {
         panel.captureGpu();
         compare(panel.buffers.gpu[0].value, 5);
 
+        // Issue #107: an update without an identity is a gap, not another GPU.
+        gpu.metrics = {};
+        panel.captureGpu();
+        compare(panel.buffers.gpu.length, 1);
+        compare(panel.currentSamples.gpu.status, "missing");
+        gpu.metrics = {hardwareId: "one", meta: {valid: true, capturedAtUtcMs: now + 1000},
+                       utilizationPercent: 7};
+        panel.captureGpu();
+        compare(panel.buffers.gpu.length, 2);
+        compare(panel.buffers.gpu[1].value, 7);
+        gpu.metrics = {hardwareId: "other", meta: {valid: true, capturedAtUtcMs: now + 2000},
+                       utilizationPercent: 9};
+        panel.captureGpu();
+        compare(panel.buffers.gpu.length, 1);
+        gpu.metrics = {hardwareId: "one", meta: {valid: true, capturedAtUtcMs: now},
+                       utilizationPercent: 5};
+        panel.captureGpu();
+
         panel.gpuIdentity = "one";
         compare(panel.buffers.gpu.length, 1);
         panel.gpuIdentity = "two";

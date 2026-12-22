@@ -113,7 +113,8 @@ Item {
             append("gpuPower", null, undefined);
             return;
         }
-        if (sampledGpu !== device) {
+        // A sample without an identity is a missing sample, not another GPU.
+        if (device && sampledGpu !== device) {
             sampledGpu = device;
             resetGpuHistory();
         }
