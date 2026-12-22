@@ -364,23 +364,50 @@ QVariantMap batterySnapshot() {
     number(QStringLiteral("capacity"), QStringLiteral("percent"), 100);
     number(QStringLiteral("cycle_count"), QStringLiteral("cycles"));
     number(QStringLiteral("power_now"), QStringLiteral("microwatts"));
-    bool nowOk = false;
-    bool fullEnergyOk = false;
-    const auto energyNow =
-        read(QStringLiteral("energy_now")).toLongLong(&nowOk);
-    const auto fullEnergy =
-        read(QStringLiteral("energy_full")).toLongLong(&fullEnergyOk);
-    if (fullEnergyOk && fullEnergy > 0)
+    // Many packs report charge (µAh) and current (µA) instead of energy (µWh)
+    // and power (µW). Like UPower, use the design voltage for the energy so
+    // that the values match the desktop's.
+    double designVolts = 0;
+    if (read(QStringLiteral("energy_full")).isEmpty()) {
+      for (const auto &attribute : {QStringLiteral("voltage_max_design"),
+                                    QStringLiteral("voltage_min_design"),
+                                    QStringLiteral("voltage_now")}) {
+        designVolts = read(attribute).toLongLong() / 1e6;
+        if (designVolts > 1)
+          break;
+      }
+      bool currentOk = false;
+      const auto current =
+          read(QStringLiteral("current_now")).toLongLong(&currentOk);
+      const auto volts = read(QStringLiteral("voltage_now")).toLongLong() / 1e6;
+      if (currentOk && volts > 1 &&
+          !battery.contains(QStringLiteral("microwatts")))
+        battery.insert(QStringLiteral("microwatts"),
+                       qRound64(qAbs(current) * volts));
+    }
+    const auto energy = [&](const QString &suffix) -> qlonglong {
+      bool ok = false;
+      auto value = read(QStringLiteral("energy_") + suffix).toLongLong(&ok);
+      if (!ok && designVolts > 1)
+        value =
+            qRound64(read(QStringLiteral("charge_") + suffix).toLongLong(&ok) *
+                     designVolts);
+      return ok ? value : -1;
+    };
+    const auto energyNow = energy(QStringLiteral("now"));
+    const auto fullEnergy = energy(QStringLiteral("full"));
+    const auto designEnergy = energy(QStringLiteral("full_design"));
+    if (fullEnergy > 0)
       battery.insert(QStringLiteral("energyFullWh"), fullEnergy / 1e6);
-    if (nowOk && energyNow >= 0)
+    if (energyNow >= 0)
       battery.insert(QStringLiteral("energyNowWh"), energyNow / 1e6);
-    number(QStringLiteral("energy_full_design"),
-           QStringLiteral("designMicrowattHours"));
+    if (designEnergy > 0)
+      battery.insert(QStringLiteral("designMicrowattHours"), designEnergy);
     const auto state = battery.value(QStringLiteral("status")).toString();
     const auto draw = battery.value(QStringLiteral("microwatts")).toLongLong();
     // Both values are measured in micro-units. A positive instantaneous rate
     // gives an estimate only for an explicitly charging or discharging pack.
-    if (nowOk && fullEnergyOk && fullEnergy > 0 && draw > 0 && energyNow >= 0 &&
+    if (fullEnergy > 0 && draw > 0 && energyNow >= 0 &&
         energyNow <= fullEnergy) {
       if (state == QStringLiteral("Charging"))
         battery.insert(QStringLiteral("remainingSeconds"),

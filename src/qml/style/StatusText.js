@@ -46,6 +46,35 @@ function label(code) {
     }
 }
 
+// Why the control service did not set a fan; empty when it did.
+function fanChangeFailure(code) {
+    switch (code) {
+    case "":
+    case "ok":
+    case undefined: return "";
+    case "unauthorized": return qsTr("Permission was not given, so nothing was changed.");
+    case "thermal_override_active": return qsTr("The graphics card is too hot, so its fan stays at full speed.");
+    case "busy": return qsTr("Another change is still being made. Try again in a moment.");
+    case "unsupported": return qsTr("This hardware does not allow the change.");
+    case "invalid_argument": return qsTr("The hardware does not accept this value.");
+    case "service_unavailable": return qsTr("The graphics card's temperature cannot be read right now, so its fan was not changed.");
+    default: return qsTr("The driver refused the change.");
+    }
+}
+
+// The service only knows the English names; a name that the user gave is kept.
+function fanName(fan) {
+    const name = fan?.name ?? "";
+    switch (name) {
+    case "CPU Fan": return qsTr("Processor fan");
+    case "GPU Fan": return qsTr("Graphics card fan");
+    case "Mid Fan": return qsTr("Middle fan");
+    case "": case "System Fan": case "Chassis Airflow Fan": return qsTr("Case fan");
+    }
+    const card = fan.type === "GPU" ? /^(?:NVIDIA )?(?:GeForce )?(.+) Fan$/.exec(name) : null;
+    return card ? qsTr("%1 fan").arg(card[1]) : name;
+}
+
 function profile(code) {
     switch (code) {
     case "power-saver": return qsTr("Power saver");

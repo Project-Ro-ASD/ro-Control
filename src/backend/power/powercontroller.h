@@ -2,11 +2,14 @@
 
 #include <functional>
 
+#include <QElapsedTimer>
 #include <QJsonObject>
 #include <QObject>
 #include <QString>
 #include <QStringList>
 #include <QTimer>
+
+#include "nvidia/nvml.h"
 
 namespace RoControl {
 class ControlClient;
@@ -48,10 +51,14 @@ class PowerController : public QObject {
                  clockOffsetsChanged)
   Q_PROPERTY(bool clockOffsetSupported READ clockOffsetSupported NOTIFY
                  clockOffsetSupportedChanged)
-  Q_PROPERTY(int minCoreOffsetMHz READ minCoreOffsetMHz CONSTANT)
-  Q_PROPERTY(int maxCoreOffsetMHz READ maxCoreOffsetMHz CONSTANT)
-  Q_PROPERTY(int minMemoryOffsetMHz READ minMemoryOffsetMHz CONSTANT)
-  Q_PROPERTY(int maxMemoryOffsetMHz READ maxMemoryOffsetMHz CONSTANT)
+  Q_PROPERTY(
+      int minCoreOffsetMHz READ minCoreOffsetMHz NOTIFY clockOffsetsChanged)
+  Q_PROPERTY(
+      int maxCoreOffsetMHz READ maxCoreOffsetMHz NOTIFY clockOffsetsChanged)
+  Q_PROPERTY(
+      int minMemoryOffsetMHz READ minMemoryOffsetMHz NOTIFY clockOffsetsChanged)
+  Q_PROPERTY(
+      int maxMemoryOffsetMHz READ maxMemoryOffsetMHz NOTIFY clockOffsetsChanged)
   Q_PROPERTY(
       QString statusMessage READ statusMessage NOTIFY statusMessageChanged)
   Q_PROPERTY(bool serviceAvailable READ serviceAvailable NOTIFY
@@ -86,10 +93,14 @@ public:
   int coreClockOffsetMHz() const;
   int memoryClockOffsetMHz() const;
   bool clockOffsetSupported() const;
-  int minCoreOffsetMHz() const { return -500; }
-  int maxCoreOffsetMHz() const { return 500; }
-  int minMemoryOffsetMHz() const { return -1000; }
-  int maxMemoryOffsetMHz() const { return 2000; }
+  int minCoreOffsetMHz() const { return m_coreOffsetRange.min; }
+  int maxCoreOffsetMHz() const { return m_coreOffsetRange.max; }
+  int minMemoryOffsetMHz() const { return m_memoryOffsetRange.min; }
+  int maxMemoryOffsetMHz() const { return m_memoryOffsetRange.max; }
+  // Why the card refuses these offsets; empty when it accepts them.
+  QString clockOffsetRefusal(int coreOffsetMHz, int memoryOffsetMHz) const;
+  // Only a change that someone asked for may wake a sleeping card.
+  void readClockOffsets(bool wakeCard = false);
   QString statusMessage() const;
   bool serviceAvailable() const;
   bool requestInFlight() const;
@@ -105,6 +116,11 @@ public:
   void setDeferredSettingsPersistence(bool defer);
   bool lastPersistenceSucceeded() const { return m_lastPersistenceOk; }
   QMap<QString, QVariantMap> capturePolicySnapshot() const;
+
+  // Without the timer, the owner calls refreshMetrics() when the graphics card
+  // is awake anyway. That asks nvidia-smi at most every three seconds too.
+  void setMetricsTimerEnabled(bool enabled) { m_metricsTimerEnabled = enabled; }
+  void refreshMetrics();
 
   Q_INVOKABLE void refresh();
   Q_INVOKABLE bool setPowerLimit(double watts);
@@ -142,6 +158,7 @@ private:
   void detectCapabilities();
   void queryPowerMetrics();
   void queryPowerMetricsAsync();
+  void setClockOffsetSupported(bool supported);
   void updatePowerMetrics(const QString &output);
   void querySystemPowerProfile();
   void updateSystemPowerProfile(const QVariantMap &snapshot);
@@ -180,12 +197,17 @@ private:
   QStringList m_selectableSystemPresets;
   int m_coreClockOffsetMHz = 0;
   int m_memoryClockOffsetMHz = 0;
+  // Cautious limits until the card has reported its own.
+  NvmlGpu::Range m_coreOffsetRange{-500, 500};
+  NvmlGpu::Range m_memoryOffsetRange{-1000, 2000};
   bool m_clockOffsetSupported = false;
   QString m_statusMessage;
   quint64 m_refreshTickCount = 0;
   quint64 m_profileRevision = 0;
   quint64 m_profileSampleGeneration = 0;
   qint64 m_profileSampledAtUtcMs = 0;
+  bool m_metricsTimerEnabled = true;
+  QElapsedTimer m_metricsAge;
   bool m_gpuPowerQueryPending = false;
   quint64 m_gpuPowerRevision = 0;
   bool m_profileQueryPending = false;

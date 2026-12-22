@@ -1,10 +1,12 @@
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
+#include <QScopeGuard>
 #include <QTemporaryDir>
 #include <QTest>
 #include <QTextStream>
 
+#include "fakenvidiadriver.h"
 #include "fan/fancontroller.h"
 #include "system/controlclient.h"
 
@@ -24,7 +26,6 @@ private slots:
     settings.clear();
     qunsetenv("RO_CONTROL_MOCK_FAN_CAPABILITY");
     qunsetenv("RO_CONTROL_FAN_SYSFS_ROOT");
-    qunsetenv("RO_CONTROL_COMMAND_NVIDIA_SETTINGS");
   }
 
   void testConstructionAndDefaults() {
@@ -444,87 +445,390 @@ private slots:
     QCOMPARE(fan.currentFanSpeedPercent(), 0);
   }
 
-  void testNvidiaCardWithoutControllableFan() {
+  void testAmdFanIsListedOnceAndFollowed() {
     QTemporaryDir tempDir;
     QVERIFY(tempDir.isValid());
-    QFile script(tempDir.filePath(QStringLiteral("nvidia-settings")));
-    QVERIFY(script.open(QIODevice::WriteOnly));
-    script.write("#!/bin/sh\n"
-                 "echo \"ERROR: Error while querying attribute "
-                 "'GPUFanControlState' (Operation not supported).\" >&2\n");
-    script.close();
-    QVERIFY(
-        script.setPermissions(QFileDevice::ReadOwner | QFileDevice::ExeOwner));
+    for (const auto &[name, value] :
+         {std::pair{"name", "amdgpu\n"}, std::pair{"fan1_input", "1500\n"},
+          std::pair{"pwm1", "128\n"}, std::pair{"pwm1_enable", "2\n"}}) {
+      QVERIFY(QDir(tempDir.path()).mkpath(QStringLiteral("hwmon0")));
+      QFile file(
+          tempDir.filePath(QStringLiteral("hwmon0/") + QLatin1String(name)));
+      QVERIFY(file.open(QIODevice::WriteOnly) && file.write(value) > 0);
+    }
 
-    qputenv("RO_CONTROL_COMMAND_NVIDIA_SETTINGS", script.fileName().toUtf8());
+    qputenv("RO_CONTROL_FAN_SYSFS_ROOT", tempDir.path().toUtf8());
     FanController fan;
     fan.stop();
     fan.runHardwareSetup();
-    qunsetenv("RO_CONTROL_COMMAND_NVIDIA_SETTINGS");
+    qunsetenv("RO_CONTROL_FAN_SYSFS_ROOT");
 
+    QStringList names;
+    for (const QVariant &item : fan.systemFans()) {
+      names.append(item.toMap().value(QStringLiteral("name")).toString());
+    }
+    QCOMPARE(names, QStringList{QStringLiteral("GPU Fan")});
+    QVERIFY(fan.controlSupported());
+    QCOMPARE(fan.currentFanSpeedPercent(), 50);
+
+    QFile pwm(tempDir.filePath(QStringLiteral("hwmon0/pwm1")));
+    QVERIFY(pwm.open(QIODevice::WriteOnly) && pwm.write("204\n") > 0);
+    pwm.close();
+    fan.refresh();
+    QCOMPARE(fan.currentFanSpeedPercent(), 80);
+  }
+
+  void testNvidiaCardWithoutControllableFan() {
+    FakeNvidiaDriver driver(1, 0);
+    FanController fan;
+    fan.stop();
+    QVERIFY(!fan.controlSupported());
     QVERIFY(!fan.hardwareType().contains(QStringLiteral("NVIDIA")));
   }
 
-  void testMockNvidiaSettingsCommand() {
-    QTemporaryDir tempDir;
-    QVERIFY(tempDir.isValid());
-
-    const QString scriptPath =
-        tempDir.filePath(QStringLiteral("fake-nvidia-settings.sh"));
-    QFile script(scriptPath);
-    QVERIFY(script.open(QIODevice::WriteOnly | QIODevice::Text));
-    script.write("#!/bin/sh\necho 0\n");
-    script.close();
-    QVERIFY(QFile::setPermissions(scriptPath, QFileDevice::ReadOwner |
-                                                  QFileDevice::WriteOwner |
-                                                  QFileDevice::ExeOwner));
-
-    qputenv("RO_CONTROL_COMMAND_NVIDIA_SETTINGS", scriptPath.toUtf8());
-
+  void testNvidiaFansFollowTheProfile() {
+    FakeNvidiaDriver driver;
+    driver.set("card0/speed0", 35);
+    driver.set("card0/rpm", 1200);
     FanController fan;
     fan.stop();
-    fan.setFanMode(QStringLiteral("manual"));
-    fan.setManualFanSpeedPercent(70);
-
-    QVERIFY(fan.supported());
     QVERIFY(fan.controlSupported());
+    QCOMPARE(fan.capabilityString(), QStringLiteral("controllable"));
+    QCOMPARE(fan.fanCount(), 2);
+    QCOMPARE(fan.minFanSpeedPercent(), 30);
+    QCOMPARE(fan.currentFanSpeedPercent(), 35);
+    QCOMPARE(fan.currentRpm(), 1200);
+    QVERIFY(
+        fan.matchesGpuTemperatureSource(QStringLiteral("GPU-card0"), {}, {}));
+    // Looking for fans and starting in automatic mode leave the card alone.
+    fan.updateTemperature(60);
+    fan.runHardwareSetup();
+    fan.refresh();
+    QCOMPARE(driver.get("writes"), 0);
 
-    qunsetenv("RO_CONTROL_COMMAND_NVIDIA_SETTINGS");
+    QVERIFY(fan.applyRequestedPolicy(QStringLiteral("balanced")));
+    QCOMPARE(driver.get("card0/fixed1"), 1);
+    QCOMPARE(driver.get("card0/speed1"), fan.targetFanSpeedPercent());
+    QCOMPARE(fan.appliedMode(), QStringLiteral("balanced"));
+    QCOMPARE(fan.appliedSpeedPercent(), fan.targetFanSpeedPercent());
+
+    QVERIFY(fan.applyRequestedPolicy(QStringLiteral("auto")));
+    QCOMPARE(driver.get("card0/fixed0"), 0);
+    QCOMPARE(driver.get("card0/fixed1"), 0);
+    QCOMPARE(fan.appliedMode(), QStringLiteral("auto"));
   }
 
-  void testHardwareScanDoesNotWriteNvidiaFanControlState() {
-    QTemporaryDir tempDir;
-    QVERIFY(tempDir.isValid());
-
-    const QString scriptPath =
-        tempDir.filePath(QStringLiteral("fake-nvidia-settings.sh"));
-    const QString argsLogPath = tempDir.filePath(QStringLiteral("args.log"));
-    QFile script(scriptPath);
-    QVERIFY(script.open(QIODevice::WriteOnly | QIODevice::Text));
-    script.write("#!/bin/sh\nprintf '%s\\n' \"$@\" >> "
-                 "\"$RO_CONTROL_NVIDIA_SETTINGS_ARGS_LOG\"\necho 0\nexit 0\n");
-    script.close();
-    QVERIFY(QFile::setPermissions(scriptPath, QFileDevice::ReadOwner |
-                                                  QFileDevice::WriteOwner |
-                                                  QFileDevice::ExeOwner));
-
-    qputenv("RO_CONTROL_COMMAND_NVIDIA_SETTINGS", scriptPath.toUtf8());
-    qputenv("RO_CONTROL_NVIDIA_SETTINGS_ARGS_LOG", argsLogPath.toUtf8());
+  void testNvidiaFansReachFullSpeedAtTheCriticalTemperature() {
+    FakeNvidiaDriver driver;
     FanController fan;
     fan.stop();
-    const QVariantMap result = fan.runHardwareSetup();
+    fan.updateTemperature(fan.thermalThresholdC());
+    QVERIFY(fan.safetyOverrideActive());
+    QCOMPARE(driver.get("card0/speed0"), 100);
 
-    QVERIFY(result.value(QStringLiteral("completed")).toBool());
-    QFile argsLog(argsLogPath);
-    QVERIFY(argsLog.open(QIODevice::ReadOnly | QIODevice::Text));
-    const QString arguments = QString::fromUtf8(argsLog.readAll());
-    QVERIFY(arguments.contains(QStringLiteral("-q")));
-    QVERIFY(arguments.contains(QStringLiteral("[gpu:0]/GPUFanControlState")));
-    QVERIFY(!arguments.contains(QStringLiteral("-a")));
-    QVERIFY(!arguments.contains(QStringLiteral("GPUFanControlState=0")));
+    fan.updateTemperature(60);
+    QVERIFY(!fan.safetyOverrideActive());
+    QCOMPARE(driver.get("card0/fixed0"), 0);
+  }
 
-    qunsetenv("RO_CONTROL_COMMAND_NVIDIA_SETTINGS");
-    qunsetenv("RO_CONTROL_NVIDIA_SETTINGS_ARGS_LOG");
+  void testNvidiaTemperatureIsReadFromTheDriver() {
+    FakeNvidiaDriver driver;
+    driver.set("card0/temperature", 65);
+    FanController fan;
+    fan.stop();
+    QVERIFY(fan.applyRequestedPolicy(QStringLiteral("performance")));
+    QCOMPARE(driver.get("card0/speed0"), 80);
+
+    // nvidia-smi was too slow, or it reads another card.
+    const int writes = driver.get("writes");
+    fan.updateTemperature(0);
+    QCOMPARE(fan.gpuTemperatureC(), 65);
+    QCOMPARE(driver.get("writes"), writes);
+
+    driver.set("card0/temperature", 90);
+    fan.refresh();
+    QVERIFY(fan.safetyOverrideActive());
+    QCOMPARE(driver.get("card0/speed0"), 100);
+
+    // Without any reading the card has to cool itself.
+    driver.set("card0/temperature", 60);
+    fan.refresh();
+    QVERIFY(!fan.safetyOverrideActive());
+    QCOMPARE(driver.get("card0/fixed0"), 1);
+    driver.set("errors/nvmlDeviceGetTemperatureV", 999);
+    driver.set("errors/nvmlDeviceGetTemperature", 999);
+    fan.updateTemperature(0);
+    QVERIFY(!fan.gpuTemperatureValid());
+    QCOMPARE(driver.get("card0/fixed0"), 0);
+  }
+
+  void testNvidiaCardRunsItsFansBelowTheLowestSpeed() {
+    FakeNvidiaDriver driver;
+    FanController fan;
+    fan.stop();
+    fan.updateTemperature(68);
+    QVERIFY(fan.applyRequestedPolicy(QStringLiteral("silent")));
+    QCOMPARE(driver.get("card0/speed0"), 50);
+
+    fan.updateTemperature(45);
+    QCOMPARE(driver.get("card0/fixed0"), 0);
+    QCOMPARE(fan.appliedMode(), QStringLiteral("silent"));
+
+    fan.updateTemperature(68);
+    QCOMPARE(driver.get("card0/fixed0"), 1);
+  }
+
+  void testNvidiaFansAreAutomaticAgainAfterTheServiceEnds() {
+    FakeNvidiaDriver driver;
+    {
+      FanController fan;
+      fan.stop();
+      fan.updateTemperature(60);
+      QVERIFY(fan.applyRequestedPolicy(QStringLiteral("manual"), 80));
+      QCOMPARE(driver.get("card0/speed0"), 80);
+    }
+    QCOMPARE(driver.get("card0/fixed0"), 0);
+    QCOMPARE(driver.get("card0/fixed1"), 0);
+  }
+
+  void testNvidiaFansAreAutomaticAgainAfterACrash() {
+    FakeNvidiaDriver driver;
+    driver.set("card0/fixed0", 1);
+    driver.set("card0/speed0", 40);
+    QTemporaryDir runtime;
+    qputenv("RUNTIME_DIRECTORY", runtime.path().toUtf8());
+    const auto cleanup = qScopeGuard([] { qunsetenv("RUNTIME_DIRECTORY"); });
+    const QString marker = runtime.filePath(QStringLiteral("fan-speed-fixed"));
+
+    // A speed that something else has set is not touched.
+    {
+      FanController fan;
+    }
+    QCOMPARE(driver.get("writes"), 0);
+
+    // The process that wrote this file did not live to restore the fans.
+    QFile file(marker);
+    QVERIFY(file.open(QIODevice::WriteOnly));
+    file.close();
+    FanController fan;
+    fan.stop();
+    QCOMPARE(driver.get("card0/fixed0"), 0);
+    QVERIFY(!QFile::exists(marker));
+
+    fan.updateTemperature(60);
+    QVERIFY(fan.applyRequestedPolicy(QStringLiteral("balanced")));
+    QVERIFY(QFile::exists(marker));
+    QVERIFY(fan.applyRequestedPolicy(QStringLiteral("auto")));
+    QVERIFY(!QFile::exists(marker));
+  }
+
+  void testFansOfAnEndedServiceAreRestored() {
+    FakeNvidiaDriver driver;
+    driver.set("card0/temperature", 60);
+    QTemporaryDir runtime;
+    qputenv("RUNTIME_DIRECTORY", runtime.path().toUtf8());
+    const auto cleanup = qScopeGuard([] { qunsetenv("RUNTIME_DIRECTORY"); });
+    FanController::restoreFansOfEndedService();
+    QCOMPARE(driver.get("writes"), 0);
+
+    // Stands in for a crashed service, which has not restored anything.
+    FanController crashed;
+    crashed.stop();
+    QVERIFY(crashed.applyRequestedPolicy(QStringLiteral("manual"), 80));
+    QCOMPARE(driver.get("card0/fixed1"), 1);
+    const int writes = driver.get("writes");
+
+    // One write for every fan: the saved profile is not applied on the way.
+    FanController::restoreFansOfEndedService();
+    QCOMPARE(driver.get("card0/fixed0"), 0);
+    QCOMPARE(driver.get("card0/fixed1"), 0);
+    QCOMPARE(driver.get("writes"), writes + 2);
+    QVERIFY(QDir(runtime.path()).isEmpty());
+  }
+
+  void testSavedProfileReturnsAfterACrash() {
+    FakeNvidiaDriver driver;
+    QTemporaryDir runtime;
+    qputenv("RUNTIME_DIRECTORY", runtime.path().toUtf8());
+    const auto cleanup = qScopeGuard([] { qunsetenv("RUNTIME_DIRECTORY"); });
+    // Stands in for a crashed service: it still exists when the next one
+    // starts, so it has not restored anything.
+    FanController crashed;
+    crashed.stop();
+    crashed.updateTemperature(60);
+    QVERIFY(crashed.applyRequestedPolicy(QStringLiteral("manual"), 80));
+    QCOMPARE(driver.get("card0/speed0"), 80);
+
+    FanController fan;
+    fan.stop();
+    QCOMPARE(driver.get("card0/fixed0"), 0);
+    QCOMPARE(driver.get("card0/fixed1"), 0);
+    fan.updateTemperature(60);
+    QCOMPARE(driver.get("card0/fixed0"), 1);
+    QCOMPARE(driver.get("card0/speed1"), 80);
+  }
+
+  void testNvidiaSpeedIsSetAgainAfterTheDriverResetIt() {
+    FakeNvidiaDriver driver;
+    FanController fan;
+    fan.stop();
+    fan.updateTemperature(60);
+    QVERIFY(fan.applyRequestedPolicy(QStringLiteral("manual"), 70));
+
+    // As after a suspend.
+    driver.set("card0/fixed0", 0);
+    driver.set("card0/fixed1", 0);
+    fan.refresh();
+    QCOMPARE(driver.get("card0/fixed0"), 1);
+    QCOMPARE(driver.get("card0/speed1"), 70);
+  }
+
+  void testRefusedNvidiaSpeedWithdrawsTheControls() {
+    FakeNvidiaDriver driver;
+    driver.set("errors/nvmlDeviceSetFanSpeed_v2", 4);
+    FanController fan;
+    fan.stop();
+    fan.updateTemperature(60);
+    QVERIFY(!fan.applyRequestedPolicy(QStringLiteral("manual"), 70));
+    QCOMPARE(fan.fanMode(), QStringLiteral("auto"));
+    QVERIFY(!fan.controlSupported());
+    QCOMPARE(fan.capabilityString(), QStringLiteral("permission_denied"));
+    QVERIFY(fan.statusMessage().contains(
+        QStringLiteral("Insufficient Permissions")));
+  }
+
+  void testFansGoBackToTheCardWhenOneOfThemRefuses_data() {
+    QTest::addColumn<int>("temperature");
+    QTest::newRow("profile") << 70;
+    QTest::newRow("critical temperature") << 95;
+  }
+
+  // One fan that no longer takes a speed must not leave the other one fixed.
+  void testFansGoBackToTheCardWhenOneOfThemRefuses() {
+    QFETCH(int, temperature);
+    FakeNvidiaDriver driver;
+    FanController fan;
+    fan.stop();
+    fan.updateTemperature(50);
+    QVERIFY(fan.applyRequestedPolicy(QStringLiteral("balanced"), {}));
+    QCOMPARE(driver.get("card0/fixed0"), 1);
+
+    driver.set("errors/set1", 3);
+    driver.set("card0/temperature", temperature);
+    fan.refresh();
+    QVERIFY(!fan.controlSupported());
+    QCOMPARE(driver.get("card0/fixed0"), 0);
+    QCOMPARE(driver.get("card0/fixed1"), 0);
+
+    // Nothing is written from now on, however hot the card gets.
+    const int writes = driver.get("writes");
+    driver.set("card0/temperature", 97);
+    fan.refresh();
+    QCOMPARE(driver.get("writes"), writes);
+    QVERIFY(!fan.safetyOverrideActive());
+    QCOMPARE(fan.statusMessage(),
+             QStringLiteral("Automatic Mode: Managed by VBIOS and driver."));
+  }
+
+  void testRequestThatOneFanRefusesFails() {
+    FakeNvidiaDriver driver;
+    driver.set("errors/set1", 3);
+    FanController fan;
+    fan.stop();
+    fan.updateTemperature(60);
+    QVERIFY(!fan.applyRequestedPolicy(QStringLiteral("manual"), 40));
+    QCOMPARE(fan.fanMode(), QStringLiteral("auto"));
+    QVERIFY(fan.statusMessage().contains(QStringLiteral("Not Supported")));
+    QVERIFY(!fan.controlSupported());
+    QCOMPARE(driver.get("card0/fixed0"), 0);
+  }
+
+  void testSpeedThatAnotherProgramSetIsReplaced() {
+    FakeNvidiaDriver driver;
+    driver.set("card0/temperature", 95);
+    FanController fan;
+    fan.stop();
+    QCOMPARE(driver.get("card0/speed1"), 100);
+    driver.set("card0/speed1", 30);
+    fan.refresh();
+    QCOMPARE(driver.get("card0/speed1"), 100);
+
+    const int writes = driver.get("writes");
+    fan.refresh();
+    QCOMPARE(driver.get("writes"), writes);
+  }
+
+  void testReportOnlyReadsTheFans() {
+    FakeNvidiaDriver driver;
+    {
+      FanController service;
+      service.updateTemperature(60);
+      QVERIFY(service.applyRequestedPolicy(QStringLiteral("manual"), 40));
+    }
+    QCOMPARE(driver.get("card0/fixed0"), 0);
+    driver.set("card0/temperature", 95);
+    const int writes = driver.get("writes");
+    {
+      const FanController report(FanController::ReadOnly{});
+      QVERIFY(report.controlSupported());
+      QCOMPARE(report.fanMode(), QStringLiteral("manual"));
+      QCOMPARE(report.gpuTemperatureC(), 95);
+      QVERIFY(!report.running());
+    }
+    QCOMPARE(driver.get("writes"), writes);
+  }
+
+  // The driver of an NVIDIA card can become ready after another card was set.
+  void testFormerTargetIsHandedBack() {
+    QTemporaryDir directory;
+    const QDir hwmon(directory.filePath(QStringLiteral("hwmon0")));
+    QVERIFY(hwmon.mkpath(QStringLiteral(".")));
+    const auto file = [&](const char *name) {
+      return hwmon.filePath(QString::fromLatin1(name));
+    };
+    const auto write = [&](const char *name, const QByteArray &value) {
+      QFile target(file(name));
+      QVERIFY(target.open(QIODevice::WriteOnly));
+      target.write(value);
+    };
+    const auto read = [&](const char *name) {
+      QFile source(file(name));
+      return source.open(QIODevice::ReadOnly) ? source.readAll().trimmed()
+                                              : QByteArray();
+    };
+    write("name", "amdgpu");
+    write("pwm1", "90");
+    write("pwm1_enable", "2");
+    qputenv("RO_CONTROL_FAN_SYSFS_ROOT", directory.path().toUtf8());
+
+    FanController fan;
+    fan.stop();
+    fan.updateTemperature(60);
+    QVERIFY(fan.applyRequestedPolicy(QStringLiteral("manual"), 40));
+    QCOMPARE(read("pwm1_enable"), QByteArray("1"));
+
+    qunsetenv("RO_CONTROL_FAN_SYSFS_ROOT");
+    FakeNvidiaDriver driver;
+    driver.set("card0/temperature", 60);
+    fan.runHardwareSetup();
+    QCOMPARE(fan.hardwareType(), QStringLiteral("NVIDIA (NVML)"));
+    QCOMPARE(read("pwm1_enable"), QByteArray("2"));
+    fan.refresh();
+    QCOMPARE(driver.get("card0/speed0"), 40);
+  }
+
+  void testNvidiaDriverThatLoadsLateIsFound() {
+    FakeNvidiaDriver driver;
+    QTemporaryDir directory;
+    const QString library = directory.filePath(QStringLiteral("library"));
+    qputenv("RO_CONTROL_NVML_LIBRARY", library.toUtf8());
+    FanController fan;
+    fan.stop();
+    QVERIFY(!fan.controlSupported());
+
+    QVERIFY(QFile::link(QStringLiteral(FAKE_NVML_LIBRARY), library));
+    fan.refresh();
+    QVERIFY(fan.controlSupported());
   }
 
   void testPerFanConfigurationAndCustomization() {
@@ -550,8 +854,8 @@ private slots:
                                   QStringLiteral("performance")));
     QVERIFY(!fan.setManualSpeedForFan(QStringLiteral("cpu_fan_0"), 75));
     QVERIFY(!fan.setThermalThresholdForFan(QStringLiteral("cpu_fan_0"), 92));
-    QVERIFY(
-        !fan.setCustomCurvePointForFan(QStringLiteral("cpu_fan_0"), 0, 30, 25));
+    QVERIFY(!fan.setCustomCurveForFan(QStringLiteral("cpu_fan_0"),
+                                      fan.customCurvePointsVariant()));
 
     QVERIFY(!fan.setFanModeForFan(QStringLiteral("sys_fan_0"),
                                   QStringLiteral("manual")));
@@ -561,20 +865,7 @@ private slots:
   }
 
   void testFanDisplayNamesPersistAndGpuTestDoesNotChangeProfile() {
-    QTemporaryDir tempDir;
-    QVERIFY(tempDir.isValid());
-    const QString scriptPath =
-        tempDir.filePath(QStringLiteral("fake-nvidia-settings.sh"));
-    QFile script(scriptPath);
-    QVERIFY(script.open(QIODevice::WriteOnly | QIODevice::Text));
-    script.write("#!/bin/sh\nexit 0\n");
-    script.close();
-    QVERIFY(QFile::setPermissions(scriptPath, QFileDevice::ReadOwner |
-                                                  QFileDevice::WriteOwner |
-                                                  QFileDevice::ExeOwner));
-
     qputenv("RO_CONTROL_MOCK_FAN_CAPABILITY", "controllable");
-    qputenv("RO_CONTROL_COMMAND_NVIDIA_SETTINGS", scriptPath.toUtf8());
     FanController fan;
     fan.stop();
     fan.updateTemperature(54);
@@ -595,7 +886,6 @@ private slots:
     QVERIFY(fan.restoreFanControlForFan(QStringLiteral("gpu_0")));
     QCOMPARE(fan.fanMode(), QStringLiteral("balanced"));
     qunsetenv("RO_CONTROL_MOCK_FAN_CAPABILITY");
-    qunsetenv("RO_CONTROL_COMMAND_NVIDIA_SETTINGS");
   }
 
   void testGpuLiveRpmAndAutoIdleTelemetry() {

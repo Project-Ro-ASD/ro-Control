@@ -1,4 +1,4 @@
-%global upstream_version %{!?upstream_version:1.4.3}%{?upstream_version}
+%global upstream_version %{!?upstream_version:1.5.0}%{?upstream_version}
 %global package_release 1
 %global debug_package %{nil}
 
@@ -131,6 +131,12 @@ fi
 %{_prefix}/lib/systemd/user/ro-control.service
 
 %changelog
+* Wed Dec 23 2026 ro-Control maintainers - 1.5.0-1
+- New driver, process, System Health, Power and ASUS pages.
+- The NVIDIA driver that supports the installed card is chosen automatically.
+- Fans and clock offsets of NVIDIA cards are set through the driver's library.
+- The background service no longer runs nvidia-smi several times a second.
+
 * Sat Dec 19 2026 ro-Control maintainers - 1.4.3-1
 - NVIDIA driver install works on a fresh system: kernel-devel for the running
   kernel is installed with the driver instead of being required beforehand.

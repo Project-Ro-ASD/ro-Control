@@ -47,6 +47,10 @@ constexpr int kMaxAuditDetailLength = 256;
 constexpr int kMaxFanCurveJsonBytes = 16384;
 constexpr int kMaxPendingOperations = 32;
 constexpr int kMaxPendingPerCaller = 8;
+constexpr int kGuardedSampleMs = 250;
+constexpr int kClientSampleMs = 1000;
+constexpr int kIdleSampleMs = 15000;
+constexpr int kFreshSampleTimeoutMs = 2000;
 constexpr int kInteractiveAuthTimeoutMs = RoControl::kInteractiveAuthTimeoutMs;
 constexpr int kNonInteractiveAuthTimeoutMs =
     RoControl::kNonInteractiveAuthTimeoutMs;
@@ -670,36 +674,8 @@ RoControlDBusService::RoControlDBusService(
             [this] { ++m_controlTargetRevision; });
     connect(m_gpu, &GpuMonitor::selectedGpuIndexChanged, this,
             [this] { ++m_controlTargetRevision; });
-    const auto updateThermalState = [this] {
-      const auto sample = m_gpu->thermalSample();
-      const bool valid = sample.isValid();
-      if (m_fan) {
-        const bool matches =
-            valid && m_fan->matchesGpuTemperatureSource(
-                         sample.deviceId, sample.devicePath, sample.pciAddress);
-        std::optional<bool> critical;
-        if (matches && m_guard) {
-          if (sample.temperatureC >= m_guard->gpuCriticalThresholdC()) {
-            critical = true;
-          } else if (sample.temperatureC <
-                     m_guard->gpuWarningThresholdC() - 4) {
-            critical = false;
-          }
-        }
-        m_fan->updateTemperature(matches ? sample.temperatureC : 0,
-                                 sample.deadline,
-                                 m_gpu->thermalLimitTemperatureC(), critical);
-        if (matches) {
-          m_fan->updateGpuFanSpeed(m_gpu->fanSpeedPercent());
-        }
-      }
-      if (m_guard) {
-        m_guard->updateGpuTemperature(valid ? sample.temperatureC : 0,
-                                      sample.deadline);
-      }
-      m_gpu->recordThermalHandling();
-    };
-    connect(m_gpu, &GpuMonitor::thermalSampleChanged, this, updateThermalState);
+    connect(m_gpu, &GpuMonitor::thermalSampleChanged, this,
+            &RoControlDBusService::updateThermalState);
     updateThermalState();
   }
   if (m_power) {
@@ -771,6 +747,7 @@ void RoControlDBusService::onSystemPrepareForSleep(bool goingToSleep) {
 struct RoControlDBusService::PendingOperation : QObject {
   using QObject::QObject;
   RoControl::DBusCaller caller;
+  QDBusServiceWatcher *callerWatcher = nullptr;
   QDBusMessage call;
   QString actionId;
   QString auditAction;
@@ -779,6 +756,7 @@ struct RoControlDBusService::PendingOperation : QObject {
   QString cancellationId = QUuid::createUuid().toString(QUuid::WithoutBraces);
   bool allowUserInteraction = true;
   bool authorizing = true;
+  bool waitsForSample = false;
   bool completed = false;
   QDeadlineTimer deadline{kInteractiveAuthTimeoutMs, Qt::PreciseTimer};
   std::function<void(const RoControl::DBusCaller &, const QDBusMessage &)>
@@ -787,6 +765,132 @@ struct RoControlDBusService::PendingOperation : QObject {
                      RoControl::ControlResultCode, const QString &)>
       onRejected;
 };
+
+void RoControlDBusService::updateThermalState() {
+  auto sample = m_gpu->thermalSample();
+  const bool valid = sample.isValid();
+  if (m_fan) {
+    const bool matches =
+        valid && m_fan->matchesGpuTemperatureSource(
+                     sample.deviceId, sample.devicePath, sample.pciAddress);
+    // The sample can be many seconds old, missing or about another card. The
+    // NVIDIA driver always answers for the card of the fans.
+    const auto driverTemperature = m_fan->driverTemperatureC();
+    if (matches && driverTemperature) {
+      sample.temperatureC = *driverTemperature;
+    }
+    const int fanTemperature =
+        driverTemperature.value_or(matches ? sample.temperatureC : 0);
+    std::optional<bool> critical;
+    if (fanTemperature > 0 && m_guard) {
+      if (fanTemperature >= m_guard->gpuCriticalThresholdC()) {
+        critical = true;
+      } else if (fanTemperature < m_guard->gpuWarningThresholdC() - 4) {
+        critical = false;
+      }
+    }
+    m_fan->updateTemperature(matches ? sample.temperatureC : 0, sample.deadline,
+                             m_gpu->thermalLimitTemperatureC(), critical);
+  }
+  if (m_guard) {
+    m_guard->updateGpuTemperature(valid ? sample.temperatureC : 0,
+                                  sample.deadline);
+  }
+  m_gpu->recordThermalHandling();
+}
+
+void RoControlDBusService::enableAdaptiveSampling() {
+  if (m_adaptiveSampling || !m_gpu) {
+    return;
+  }
+  m_adaptiveSampling = true;
+  m_freshSampleTimer.setSingleShot(true);
+  m_freshSampleTimer.setInterval(kFreshSampleTimeoutMs);
+  connect(&m_freshSampleTimer, &QTimer::timeout, this,
+          &RoControlDBusService::answerWaitingReads);
+  connect(m_gpu, &GpuMonitor::refreshCompleted, this,
+          &RoControlDBusService::answerWaitingReads);
+  connect(m_gpu, &GpuMonitor::sampleDue, this,
+          [this] { updateSamplingPace(true); });
+  m_driverTemperatureTimer.setTimerType(Qt::PreciseTimer);
+  m_driverTemperatureTimer.setInterval(kGuardedSampleMs);
+  connect(&m_driverTemperatureTimer, &QTimer::timeout, this, [this] {
+    updateThermalState();
+    // Back to fast samples at once if the driver has stopped answering.
+    updateSamplingPace(false);
+  });
+  if (m_fan) {
+    connect(m_fan, &FanController::controlSupportedChanged, this,
+            [this] { updateSamplingPace(false); });
+  }
+  if (m_power) {
+    // Between two samples nothing may disturb the card, or it never sleeps.
+    m_power->setMetricsTimerEnabled(false);
+    connect(m_gpu, &GpuMonitor::refreshCompleted, this, [this] {
+      if (!m_gpu->gpuAsleep()) {
+        m_power->refreshMetrics();
+      }
+    });
+  }
+}
+
+void RoControlDBusService::updateSamplingPace(bool sampleDue) {
+  if (!m_adaptiveSampling || !m_gpu) {
+    return;
+  }
+  const bool fanNeedsIt = m_fan && m_fan->needsFrequentTemperatures();
+  const bool driverAnswers = fanNeedsIt && m_fan->driverTemperatureC();
+  if (!driverAnswers) {
+    m_driverTemperatureTimer.stop();
+  } else if (!m_driverTemperatureTimer.isActive()) {
+    m_driverTemperatureTimer.start();
+  }
+  const bool guarded = fanNeedsIt && !driverAnswers;
+  const int interval = guarded               ? kGuardedSampleMs
+                       : m_clients.isEmpty() ? kIdleSampleMs
+                                             : kClientSampleMs;
+  const int current = m_gpu->updateInterval();
+  m_gpu->setLetsGpuSleep(!guarded);
+  if (interval < current) {
+    if (current == kIdleSampleMs) {
+      m_freshSampleTimer.start();
+    }
+    m_gpu->setUpdateInterval(interval);
+    m_gpu->refreshAsync(true);
+  } else if (sampleDue) {
+    // A sample is valid for one and a half intervals. Slowing down only here
+    // gives the last fast sample a successor that lasts until the next one.
+    m_gpu->setUpdateInterval(interval);
+  }
+}
+
+void RoControlDBusService::trackClient(const PendingOperation &op) {
+  const QString name = op.caller.sender();
+  if (!m_adaptiveSampling || m_clients.contains(name)) {
+    return;
+  }
+  m_clients.insert(name);
+  // The watcher has followed the caller since before the authorization, so
+  // its exit cannot have been missed.
+  auto *watcher = op.callerWatcher;
+  watcher->setParent(this);
+  connect(watcher, &QDBusServiceWatcher::serviceUnregistered, this,
+          [this, watcher, name] {
+            m_clients.remove(name);
+            watcher->deleteLater();
+          });
+  updateSamplingPace(false);
+}
+
+void RoControlDBusService::answerWaitingReads() {
+  m_freshSampleTimer.stop();
+  const auto pending = m_pendingOperations;
+  for (PendingOperation *op : pending) {
+    if (op->waitsForSample && isPendingOperationActive(op)) {
+      finishPendingOperation(op, true, RoControl::ControlResultCode::Ok, {});
+    }
+  }
+}
 
 struct RoControlDBusService::GpuSelection : QObject {
   using QObject::QObject;
@@ -958,9 +1062,9 @@ bool RoControlDBusService::dispatchAsyncOperation(
   op->onRejected = std::move(onRejected);
   m_pendingOperations.append(op);
 
-  auto *disconnectWatcher = new QDBusServiceWatcher(
+  op->callerWatcher = new QDBusServiceWatcher(
       caller.sender(), m_bus, QDBusServiceWatcher::WatchForUnregistration, op);
-  connect(disconnectWatcher, &QDBusServiceWatcher::serviceUnregistered, op,
+  connect(op->callerWatcher, &QDBusServiceWatcher::serviceUnregistered, op,
           [this, op] {
             if (isPendingOperationActive(op)) {
               finishPendingOperation(
@@ -990,6 +1094,12 @@ bool RoControlDBusService::dispatchAsyncOperation(
           finishPendingOperation(op, false,
                                  RoControl::ControlResultCode::Unauthorized,
                                  decision.reason);
+          return;
+        }
+        trackClient(*op);
+        // Changes do not depend on the last sample, reads report it.
+        if (m_freshSampleTimer.isActive() && !op->controlTargetRevision) {
+          op->waitsForSample = true;
           return;
         }
         finishPendingOperation(op, true, RoControl::ControlResultCode::Ok, {});
@@ -1639,6 +1749,16 @@ RoControlDBusService::handleSetFanSpeed(const RoControl::DBusCaller &caller,
                 result.message);
     return result;
   }
+  if (percent < m_fan->minFanSpeedPercent()) {
+    result.code = RoControl::ControlResultCode::InvalidArgument;
+    result.data = m_fan->toStateJson();
+    result.message =
+        QStringLiteral("The lowest fan speed that this card accepts is %1%.")
+            .arg(m_fan->minFanSpeedPercent());
+    recordAudit(caller, QStringLiteral("fan.set_speed"), target, result.code,
+                result.message);
+    return result;
+  }
   if (m_fan->safetyOverrideActive()) {
     result.code = RoControl::ControlResultCode::ThermalOverrideActive;
     result.appliedValue = QStringLiteral("100");
@@ -1680,15 +1800,18 @@ RoControlDBusService::handleSetFanSpeed(const RoControl::DBusCaller &caller,
   if (!appliedOk) {
     result.code = RoControl::ControlResultCode::ProviderError;
     result.message =
-        QStringLiteral("Hardware provider failed to apply manual fan speed.");
+        m_fan->statusMessage().isEmpty()
+            ? QStringLiteral("Hardware provider failed to apply manual fan "
+                             "speed.")
+            : m_fan->statusMessage();
     recordAudit(caller, QStringLiteral("fan.set_speed"), target, result.code,
                 result.message);
     return result;
   }
 
   result.code = RoControl::ControlResultCode::Ok;
-  result.message =
-      QStringLiteral("Fan speed set to %1% (manual mode).").arg(percent);
+  result.message = QStringLiteral("Fan speed set to %1% (manual mode).")
+                       .arg(m_fan->appliedSpeedPercent());
   return result;
 }
 
@@ -2222,12 +2345,14 @@ RoControlDBusService::handleSetClockOffsets(const RoControl::DBusCaller &caller,
                 QStringLiteral("Unknown power device target."));
     return result;
   }
-  if (coreMhz < m_power->minCoreOffsetMHz() ||
-      coreMhz > m_power->maxCoreOffsetMHz() ||
-      memMhz < m_power->minMemoryOffsetMHz() ||
-      memMhz > m_power->maxMemoryOffsetMHz()) {
+  if (!m_power->clockOffsetSupported()) {
+    // The card may have slept until now.
+    m_power->readClockOffsets(true);
+  }
+  if (const QString refusal = m_power->clockOffsetRefusal(coreMhz, memMhz);
+      !refusal.isEmpty()) {
     result.code = RoControl::ControlResultCode::InvalidArgument;
-    result.message = QStringLiteral("Clock offsets out of allowed bounds.");
+    result.message = refusal;
     recordAudit(caller, QStringLiteral("power.set_clocks"), target, result.code,
                 result.message);
     return result;
@@ -2236,7 +2361,7 @@ RoControlDBusService::handleSetClockOffsets(const RoControl::DBusCaller &caller,
   const bool isMock =
       qEnvironmentVariableIsSet("RO_CONTROL_MOCK_POWER_CONTROL") ||
       qEnvironmentVariableIsSet("RO_CONTROL_MOCK_FAN_CAPABILITY");
-  if (!m_power->controlSupported() && !isMock) {
+  if (!m_power->clockOffsetSupported() && !isMock) {
     result.code = RoControl::ControlResultCode::Unsupported;
     result.data = m_power->toStateJson();
     result.message =

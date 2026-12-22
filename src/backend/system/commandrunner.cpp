@@ -55,7 +55,6 @@ const QSet<QString> &allowedPrivilegedActions() {
       QStringLiteral("nvidia-rebuild-initramfs"),
       QStringLiteral("nvidia-configure-boot-args"),
       QStringLiteral("gpu-install-video-codecs"),
-      QStringLiteral("nvidia-enable-coolbits"),
       QStringLiteral("gpu-set-power-limit"),
       QStringLiteral("gpu-set-persistence-mode"),
       QStringLiteral("power-set-tuned-profile"),

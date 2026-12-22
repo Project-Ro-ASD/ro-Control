@@ -152,7 +152,6 @@ struct OemPerformanceProfileSnapshot {
   QString reason;
 
   QJsonObject toJson() const;
-  QVariantMap toVariantMap() const;
 };
 
 struct OemBatteryManagementSnapshot {

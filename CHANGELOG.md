@@ -5,7 +5,7 @@ All notable changes to **ro-Control** will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [v1.5.0] — 2026-12-23
 
 ### Added
 
@@ -28,9 +28,39 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   packages choose the kernel module that the card supports.
 - The newest version is the one the package repositories offer, not the one on
   NVIDIA's website, which ro-Control cannot install.
+- System Health starts with what needs attention and what to do about it. Below
+  that, every part of the computer shows its measured value. The long list of
+  checks moved to "All checks".
+- The Power page starts with the power mode, then shows how full and how worn
+  the battery is and how much power the computer draws, in plain words.
+- The page for the computer's maker is called "ASUS settings", or by the name
+  of another maker, and has one card per setting. The charge limit and the
+  keyboard light change with one click, without a confirmation window. What
+  cannot be changed says why. The page is only in the menu if the computer has
+  such a setting; most desktop computers do not.
+- A system service has the same name everywhere in Turkish.
+- `ro-control power set-clocks` accepts what the card reports as its range,
+  instead of fixed limits, and refuses other values instead of changing them.
+- The fan page only shows the wizard and the profiles when a fan can be set, and
+  says why when none can.
+
+### Removed
+
+- The list of power mode requests by games and applications on the Power page.
+  Its buttons were always disabled. The page no longer scans all processes.
+- "Game mode and power profile" in the details of a process, and its row in
+  System Health. A mode saved there for an application was never applied. The
+  Power page still shows whether GameMode is on.
+- The Coolbits setting, which only `nvidia-settings` needed.
 
 ### Fixed
 
+- The fan speed and the clock offsets of NVIDIA cards could not be set. The
+  service used `nvidia-settings`, which needs the desktop session of the user.
+  It uses the driver's own library (NVML) now, so the temperature protection
+  works on these cards too.
+- After a crash of the service, or when the application was closed during a fan
+  test, a fan stayed at the speed that ro-Control had set.
 - A failed driver build was reported as a success, because `akmods` always
   exits with 0. The installed module is checked now.
 - The driver was copied into the boot image. After an update outside ro-Control
@@ -52,12 +82,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   can be controlled, such as most laptops, were offered fan control.
 - A CPU that was already too hot when the service started raised no warning
   until its temperature changed.
+- The background service ran `nvidia-smi` about five times a second, even with
+  ro-Control closed. Now it asks the graphics card every 15 seconds, or every
+  second while ro-Control is open. It does not ask an NVIDIA card that is
+  asleep. Where ro-Control can control the GPU fan, it still measures the
+  temperature every 250 ms, on NVIDIA cards through the driver's own library.
 - Some icons were solid squares, depending on the icon theme. The application
   uses its own drawings now.
 - The overview had no scroll bar, and the text of the storage card did not fit.
 - The application's name was cut off in the sidebar, the AI page showed the
   card's vendor twice, and two filters on the services page had the same name
   in Turkish.
+- The battery charge limit of ASUS laptops could not be changed. ro-Control used
+  an old name of the ASUS service (`asusd`) and sent the limit as the wrong type
+  of number.
+- The Power page had no capacity and no power draw for batteries that report
+  their charge instead of their energy, as ASUS laptops do.
+- The power modes on the ASUS page were always disabled on Fedora and Ro-ASD,
+  which use `tuned-ppd`.
+- On a busy computer, the charge limit could stay disabled for a minute, and the
+  ASUS page said that the ASUS service was not running. The service manager had
+  only one second to answer.
+- The ASUS page was partly in English in every language.
 - 180 texts had no German, Spanish or Turkish translation. The confirmation on
   the AI page showed `\n` in these languages.
 - English texts said "1 process(es)" instead of "1 process".

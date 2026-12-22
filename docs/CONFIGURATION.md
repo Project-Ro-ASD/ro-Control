@@ -44,8 +44,6 @@ Stored at the top level of the settings file.
 | `Preset` | string | `balanced` | Active power preset (`eco`, `balanced`, `performance`, `custom`) |
 | `PersistenceMode` | bool | `false` | NVIDIA driver persistence daemon enabled |
 | `LastTargetWatts` | real | — | Last applied GPU power limit in Watts |
-| `CoreClockOffset` | int | `0` | Core clock offset in MHz |
-| `MemoryClockOffset` | int | `0` | Memory clock offset in MHz |
 
 ---
 

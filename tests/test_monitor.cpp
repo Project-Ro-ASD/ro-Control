@@ -244,8 +244,6 @@ private slots:
             QByteArrayLiteral("/definitely/missing/nvidia-smi"));
     qputenv("RO_CONTROL_COMMAND_SENSORS",
             QByteArrayLiteral("/definitely/missing/sensors"));
-    qputenv("RO_CONTROL_COMMAND_NVIDIA_SETTINGS",
-            QByteArrayLiteral("/definitely/missing/nvidia-settings"));
     qputenv("RO_CONTROL_DRM_ROOT",
             QByteArrayLiteral("/definitely/missing/drm-root"));
 
@@ -258,7 +256,6 @@ private slots:
 
     qunsetenv("RO_CONTROL_COMMAND_NVIDIA_SMI");
     qunsetenv("RO_CONTROL_COMMAND_SENSORS");
-    qunsetenv("RO_CONTROL_COMMAND_NVIDIA_SETTINGS");
     qunsetenv("RO_CONTROL_DRM_ROOT");
   }
 

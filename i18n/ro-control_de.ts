@@ -873,7 +873,7 @@ Es werden keine Pakete automatisch installiert.</translation>
         <translation>Die Liste der Datenträger ist ungültig.</translation>
     </message>
     <message>
-        <location line="+384"/>
+        <location line="+411"/>
         <source>The selected power profile is unavailable.</source>
         <translation>Das ausgewählte Energieprofil ist nicht verfügbar.</translation>
     </message>
@@ -1011,22 +1011,13 @@ Es werden keine Pakete automatisch installiert.</translation>
 <context>
     <name>DiagnosticsPage</name>
     <message>
-        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="+432"/>
-        <source>Subject: %1</source>
-        <translation>Objekt: %1</translation>
-    </message>
-    <message>
-        <location line="-390"/>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="+235"/>
+        <location line="+64"/>
         <source>Normal</source>
         <translation>Normal</translation>
     </message>
     <message>
-        <location line="+1"/>
-        <source>Informational</source>
-        <translation>Information</translation>
-    </message>
-    <message>
-        <location line="+1"/>
+        <location line="+2"/>
         <source>Warning</source>
         <translation>Warnung</translation>
     </message>
@@ -1037,393 +1028,813 @@ Es werden keine Pakete automatisch installiert.</translation>
     </message>
     <message>
         <location line="+1"/>
-        <location line="+161"/>
+        <location line="+131"/>
         <source>Unknown</source>
         <translation>Unbekannt</translation>
     </message>
     <message>
-        <location line="-155"/>
-        <source>Valid evidence</source>
-        <translation>Gültiger Nachweis</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Stale sample</source>
-        <translation>Veraltete Messung</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Invalid measurement</source>
-        <translation>Ungültige Messung</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Measurement not supported</source>
-        <translation>Messung nicht unterstützt</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Device suspended</source>
-        <translation>Gerät im Ruhezustand</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Provider disconnected</source>
-        <translation>Verbindung zum Anbieter getrennt</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Access denied</source>
-        <translation>Zugriff verweigert</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Provider error</source>
-        <translation>Anbieterfehler</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Measurement unavailable</source>
-        <translation>Messung nicht verfügbar</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Awaiting evidence</source>
-        <translation>Nachweis ausstehend</translation>
-    </message>
-    <message>
-        <location line="+6"/>
-        <source>Ongoing</source>
-        <translation>Laufend</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Resolved</source>
-        <translation>Behoben</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Subject removed</source>
-        <translation>Betroffenes Objekt entfernt</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Current status unverified</source>
-        <translation>Aktueller Status ungeprüft</translation>
-    </message>
-    <message>
-        <location line="+6"/>
-        <source>CPU temperature</source>
-        <translation>CPU-Temperatur</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>CPU utilization</source>
-        <translation>CPU-Auslastung</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>CPU frequency and topology</source>
-        <translation>CPU-Takt und -Topologie</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>CPU pressure</source>
-        <translation>CPU-Auslastungsdruck</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>CPU thermal throttling counters</source>
-        <translation>Zähler für thermische CPU-Drosselung</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Memory, swap and compression</source>
-        <translation>Arbeitsspeicher, Swap und Komprimierung</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Memory pressure</source>
-        <translation>Speicherdruck</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Battery and AC inventory</source>
-        <translation>Akku- und Netzstromübersicht</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Battery capacity and charge</source>
-        <translation>Akkukapazität und Ladung</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Graphics inventory</source>
-        <translation>Grafikgeräteübersicht</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Graphics telemetry</source>
-        <translation>Grafiktelemetrie</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>GPU temperature policy</source>
-        <translation>GPU-Temperaturrichtlinie</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Fan safety override</source>
-        <translation>Lüfter-Sicherheitsübersteuerung</translation>
-    </message>
-    <message>
-        <location line="+4"/>
-        <source>Storage inventory</source>
-        <translation>Speichergeräteübersicht</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Filesystem capacity and access</source>
-        <translation>Dateisystemkapazität und -zugriff</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Drive SMART status</source>
-        <translation>SMART-Status des Laufwerks</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Local network inventory</source>
-        <translation>Lokale Netzwerkübersicht</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Local link and counters</source>
-        <translation>Lokale Verbindung und Zähler</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Service inventory</source>
-        <translation>Dienstübersicht</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Service runtime state</source>
-        <translation>Laufzeitstatus des Dienstes</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Latest restart result</source>
-        <translation>Letztes Neustartergebnis</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Resource observation scope</source>
-        <translation>Geltungsbereich der Ressourcenmessung</translation>
-    </message>
-    <message>
-        <location line="+1"/>
+        <location line="-77"/>
         <source>Kernel and Secure Boot</source>
         <translation>Kernel und Secure Boot</translation>
     </message>
     <message>
-        <location line="+3"/>
-        <source>Graphics kernel module</source>
-        <translation>Grafik-Kernelmodul</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Kernel journal and OOM kills</source>
-        <translation>Kernel-Journal und OOM-Prozessabbrüche</translation>
-    </message>
-    <message>
-        <location line="+1"/>
+        <location line="+5"/>
         <source>Control service connection</source>
         <translation>Verbindung zum Steuerungsdienst</translation>
     </message>
     <message>
-        <location line="+1"/>
-        <source>GPU sampling and timing</source>
-        <translation>GPU-Abtastung und Zeitmessung</translation>
+        <location line="-255"/>
+        <source>The warning limit is %1.</source>
+        <translation>Die Warngrenze liegt bei %1.</translation>
+    </message>
+    <message>
+        <location line="+10"/>
+        <location line="+78"/>
+        <source>Processor</source>
+        <translation>Prozessor</translation>
+    </message>
+    <message>
+        <location line="-77"/>
+        <location line="+6"/>
+        <source>Far too hot</source>
+        <translation>Viel zu heiß</translation>
+    </message>
+    <message>
+        <location line="-6"/>
+        <location line="+6"/>
+        <source>Running hot</source>
+        <translation>Läuft heiß</translation>
+    </message>
+    <message>
+        <location line="-5"/>
+        <source>Heavy work can cause this. If it stays like this, keep the air vents clear and check the fans.</source>
+        <translation>Das kann bei anspruchsvollen Aufgaben vorkommen. Bleibt es so, halten Sie die Lüftungsschlitze frei und prüfen Sie die Lüfter.</translation>
     </message>
     <message>
         <location line="+1"/>
-        <source>Control operation results</source>
-        <translation>Ergebnisse von Steuerungsvorgängen</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Authorized audit summary</source>
-        <translation>Autorisierte Audit-Zusammenfassung</translation>
-    </message>
-    <message>
+        <location line="+6"/>
         <location line="+5"/>
-        <source>OEM provider</source>
-        <translation>OEM-Anbieter</translation>
+        <source>Open cooling</source>
+        <translation>Kühlung öffnen</translation>
     </message>
     <message>
-        <location line="+11"/>
-        <location line="+2"/>
-        <source>Temperature is evaluated against the configured HealthGuard policy.</source>
-        <translation>Die Temperatur wird anhand der konfigurierten HealthGuard-Richtlinie bewertet.</translation>
-    </message>
-    <message>
-        <location line="+3"/>
-        <source>High utilization persisted for at least 30 seconds.</source>
-        <translation>Die hohe Auslastung hielt mindestens 30 Sekunden an.</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Observed utilization and capacity.</source>
-        <translation>Beobachtete Auslastung und Kapazität.</translation>
-    </message>
-    <message>
-        <location line="+2"/>
-        <source>The kernel reported sustained time stalled on memory.</source>
-        <translation>Der Kernel meldet anhaltende Wartezeiten aufgrund von Speicherdruck.</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Kernel pressure-stall measurements.</source>
-        <translation>Messwerte des Kernels zu ressourcenbedingten Wartezeiten.</translation>
-    </message>
-    <message>
-        <location line="+2"/>
-        <source>A CPU thermal throttle counter increased between samples.</source>
-        <translation>Ein Zähler für thermische CPU-Drosselung ist zwischen den Messungen gestiegen.</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Counters record thermal events when the CPU exposes them.</source>
-        <translation>Die Zähler erfassen thermische Ereignisse, sofern die CPU sie meldet.</translation>
+        <location line="-6"/>
+        <source>Close games and other heavy programs, keep the air vents clear and check the fans.</source>
+        <translation>Schließen Sie Spiele und andere anspruchsvolle Programme, halten Sie die Lüftungsschlitze frei und prüfen Sie die Lüfter.</translation>
     </message>
     <message>
         <location line="+3"/>
-        <source>One or more GPU sensors reached a limit reported by the device.</source>
-        <translation>Mindestens ein GPU-Sensor hat einen vom Gerät gemeldeten Grenzwert erreicht.</translation>
+        <location line="+106"/>
+        <source>Cooling</source>
+        <translation>Kühlung</translation>
+    </message>
+    <message>
+        <location line="-105"/>
+        <source>Emergency cooling is on</source>
+        <translation>Die Notkühlung läuft</translation>
     </message>
     <message>
         <location line="+1"/>
-        <source>Measurements and provider status for this graphics device.</source>
-        <translation>Messwerte und Anbieterstatus für dieses Grafikgerät.</translation>
-    </message>
-    <message>
-        <location line="+2"/>
-        <source>The control service reports an active fan safety override.</source>
-        <translation>Der Steuerungsdienst meldet eine aktive Lüfter-Sicherheitsübersteuerung.</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>The control service reports cooling status. Physical control needs hardware verification.</source>
-        <translation>Der Steuerungsdienst meldet den Kühlungsstatus. Die physische Steuerung muss an der Hardware geprüft werden.</translation>
-    </message>
-    <message>
-        <location line="+2"/>
-        <source>The capacity ratio describes battery aging. It is calculated from comparable full and design values.</source>
-        <translation>Das Kapazitätsverhältnis beschreibt die Akku-Alterung. Es wird aus vergleichbaren Werten für Vollladung und Nennkapazität berechnet.</translation>
+        <source>The graphics card became too hot, so the fans run at full speed until it has cooled down.</source>
+        <translation>Die Grafikkarte wurde zu heiß. Die Lüfter laufen mit voller Drehzahl, bis sie abgekühlt ist.</translation>
     </message>
     <message>
         <location line="+3"/>
-        <source>This mount changed to read-only during observation.</source>
-        <translation>Dieser Einhängepunkt wechselte während der Beobachtung in den Nur-Lese-Modus.</translation>
+        <location line="+83"/>
+        <source>Memory</source>
+        <translation>Arbeitsspeicher</translation>
+    </message>
+    <message>
+        <location line="-82"/>
+        <source>There is too little free memory</source>
+        <translation>Es ist zu wenig Arbeitsspeicher frei</translation>
     </message>
     <message>
         <location line="+1"/>
-        <source>This filesystem is approaching its available capacity.</source>
-        <translation>Dieses Dateisystem nähert sich seiner verfügbaren Kapazitätsgrenze.</translation>
+        <source>Programs are waiting for memory, which slows the computer down. Close what you do not need.</source>
+        <translation>Programme warten auf freien Speicher, das bremst den Computer. Schließen Sie, was Sie nicht brauchen.</translation>
     </message>
     <message>
         <location line="+1"/>
-        <source>Capacity and mount permissions observed by the system.</source>
-        <translation>Vom System beobachtete Kapazität und Einhängeberechtigungen.</translation>
+        <source>Show programs</source>
+        <translation>Programme anzeigen</translation>
     </message>
     <message>
         <location line="+2"/>
-        <source>Latest explicit SMART read for this drive.</source>
-        <translation>Letzte ausdrücklich angeforderte SMART-Abfrage für dieses Laufwerk.</translation>
+        <location line="+79"/>
+        <location line="+6"/>
+        <location line="+195"/>
+        <source>%1 full</source>
+        <translation>%1 voll</translation>
     </message>
     <message>
-        <location line="+2"/>
-        <source>Units in the user service manager.</source>
-        <translation>Units im Benutzerdienst-Manager.</translation>
+        <location line="-279"/>
+        <source>The disk can no longer be written to</source>
+        <translation>Auf den Datenträger kann nicht mehr geschrieben werden</translation>
     </message>
     <message>
         <location line="+0"/>
-        <source>Units in the system service manager.</source>
-        <translation>Units im Systemdienst-Manager.</translation>
+        <source>The disk is almost full</source>
+        <translation>Der Datenträger ist fast voll</translation>
     </message>
     <message>
-        <location line="+2"/>
-        <source>Bounded sample from the current boot. Only aggregate counts are retained.</source>
-        <translation>Begrenzte Stichprobe des aktuellen Starts. Nur Summen werden gespeichert.</translation>
+        <location line="+1"/>
+        <source>The system stopped writing to it, which often means a disk fault. Back up your files.</source>
+        <translation>Das System schreibt nicht mehr darauf. Oft steckt ein Defekt dahinter. Sichern Sie Ihre Dateien.</translation>
     </message>
     <message>
-        <location line="+2"/>
-        <source>Resource measurements reflect the files visible to ro-Control. Container quotas need independent evidence.</source>
-        <translation>Ressourcenmessungen beruhen auf den für ro-Control sichtbaren Dateien. Container-Kontingente benötigen einen eigenen Nachweis.</translation>
+        <location line="+1"/>
+        <source>%1 is left. Delete or move large files.</source>
+        <translation>Es sind noch %1 frei. Löschen oder verschieben Sie große Dateien.</translation>
     </message>
     <message>
-        <location line="+2"/>
-        <source>Running and next kernel evidence from Driver Center.</source>
-        <translation>Nachweise zum laufenden und nächsten Kernel aus der Treiberzentrale.</translation>
+        <location line="+1"/>
+        <location line="+5"/>
+        <source>Open disks</source>
+        <translation>Datenträger öffnen</translation>
     </message>
     <message>
-        <location line="+2"/>
-        <source>Status of configured local RPM channels. Package signatures require separate verification.</source>
-        <translation>Status der konfigurierten lokalen RPM-Kanäle. Paketsignaturen müssen gesondert geprüft werden.</translation>
+        <location line="-3"/>
+        <source>Disk health</source>
+        <translation>Datenträgerzustand</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>The disk reports that it is failing</source>
+        <translation>Der Datenträger meldet, dass er ausfällt</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>The disk reports a problem</source>
+        <translation>Der Datenträger meldet ein Problem</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Back up your files now, the disk can stop working at any time.</source>
+        <translation>Sichern Sie Ihre Dateien jetzt, der Datenträger kann jederzeit ausfallen.</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Back up your files and keep an eye on the disk.</source>
+        <translation>Sichern Sie Ihre Dateien und behalten Sie den Datenträger im Auge.</translation>
     </message>
     <message>
         <location line="+4"/>
-        <source>Timing observed by the control service.</source>
-        <translation>Zeitmessung des Steuerungsdienstes.</translation>
-    </message>
-    <message>
-        <location line="+0"/>
-        <source>Timing observed by the desktop application.</source>
-        <translation>Zeitmessung der Desktop-Anwendung.</translation>
-    </message>
-    <message>
-        <location line="+22"/>
-        <source>Open the related view to check data availability.</source>
-        <translation>Öffnen Sie die zugehörige Ansicht, um die Datenverfügbarkeit zu prüfen.</translation>
-    </message>
-    <message>
-        <location line="+2"/>
-        <source>Check the drive details and confirm that a current backup is available.</source>
-        <translation>Prüfen Sie die Laufwerksdetails und stellen Sie sicher, dass eine aktuelle Sicherung vorliegt.</translation>
-    </message>
-    <message>
-        <location line="+2"/>
-        <source>Check the control service and its journal.</source>
-        <translation>Prüfen Sie den Steuerungsdienst und sein Journal.</translation>
-    </message>
-    <message>
-        <location line="+2"/>
-        <source>Inspect the selected service and its journal.</source>
-        <translation>Prüfen Sie den ausgewählten Dienst und sein Journal.</translation>
-    </message>
-    <message>
-        <location line="+2"/>
-        <source>Review memory pressure and kernel events together.</source>
-        <translation>Prüfen Sie Speicherdruck und Kernel-Ereignisse gemeinsam.</translation>
-    </message>
-    <message>
-        <location line="+2"/>
-        <source>Review the affected filesystem and the available capacity.</source>
-        <translation>Prüfen Sie das betroffene Dateisystem und die verfügbare Kapazität.</translation>
-    </message>
-    <message>
-        <location line="+2"/>
-        <source>Inspect memory demand and swap activity.</source>
-        <translation>Prüfen Sie den Speicherbedarf und die Swap-Aktivität.</translation>
+        <source>This service stopped with an error</source>
+        <translation>Dieser Dienst wurde mit einem Fehler beendet</translation>
     </message>
     <message>
         <location line="+1"/>
-        <source>Inspect recent measurements and the related device status.</source>
-        <translation>Prüfen Sie die letzten Messwerte und den Zustand des betroffenen Geräts.</translation>
+        <source>What it does for the system is missing until it runs again.</source>
+        <translation>Was er für das System tut, fehlt, bis er wieder läuft.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Show the service</source>
+        <translation>Dienst anzeigen</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <location line="+84"/>
+        <location line="+115"/>
+        <source>Services</source>
+        <translation>Dienste</translation>
+    </message>
+    <message numerus="yes">
+        <location line="-198"/>
+        <source>%n service(s) stopped with an error</source>
+        <translation>
+            <numerusform>%n Dienst wurde mit einem Fehler beendet</numerusform>
+            <numerusform>%n Dienste wurden mit einem Fehler beendet</numerusform>
+        </translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>What they do for the system is missing until they run again.</source>
+        <translation>Was sie für das System tun, fehlt, bis sie wieder laufen.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Show the services</source>
+        <translation>Dienste anzeigen</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <location line="+99"/>
+        <location line="+103"/>
+        <source>System log</source>
+        <translation>Systemprotokoll</translation>
+    </message>
+    <message>
+        <location line="-201"/>
+        <source>A program was closed because the memory ran out</source>
+        <translation>Ein Programm wurde beendet, weil der Arbeitsspeicher voll war</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>If this happens often, keep fewer programs open at the same time.</source>
+        <translation>Kommt das oft vor, öffnen Sie weniger Programme gleichzeitig.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Open the log</source>
+        <translation>Protokoll öffnen</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <location line="+101"/>
+        <location line="+313"/>
+        <source>Control service</source>
+        <translation>Steuerungsdienst</translation>
+    </message>
+    <message>
+        <location line="-413"/>
+        <source>The connection was lost</source>
+        <translation>Die Verbindung ist abgebrochen</translation>
+    </message>
+    <message>
+        <location line="+421"/>
+        <source>Try again</source>
+        <translation>Erneut versuchen</translation>
+    </message>
+    <message>
+        <location line="-417"/>
+        <location line="+177"/>
+        <source>Power mode</source>
+        <translation>Energiemodus</translation>
+    </message>
+    <message>
+        <location line="-180"/>
+        <location line="+415"/>
+        <source>Fan and power settings cannot be changed without it. Measurements go on.</source>
+        <translation>Ohne ihn lassen sich Lüfter und Energie nicht einstellen. Gemessen wird weiter.</translation>
+    </message>
+    <message>
+        <location line="-411"/>
+        <source>The mode was not confirmed</source>
+        <translation>Der Modus wurde nicht bestätigt</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>The system did not report the mode you chose.</source>
+        <translation>Das System hat den gewählten Modus nicht gemeldet.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Open power</source>
+        <translation>Energie öffnen</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <location line="+568"/>
+        <source>Open</source>
+        <translation>Öffnen</translation>
+    </message>
+    <message>
+        <location line="-553"/>
+        <source>It cannot be read at the moment.</source>
+        <translation>Das lässt sich gerade nicht auslesen.</translation>
+    </message>
+    <message>
+        <location line="+7"/>
+        <source>Load %1, the temperature is fine.</source>
+        <translation>Auslastung %1, die Temperatur ist in Ordnung.</translation>
+    </message>
+    <message>
+        <location line="+10"/>
+        <source>Asleep</source>
+        <translation>Im Ruhezustand</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Not in use, so it saves power.</source>
+        <translation>Wird nicht benutzt und spart deshalb Strom.</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>%1 of its memory is in use, the temperature is fine.</source>
+        <translation>%1 ihres Speichers sind belegt, die Temperatur ist in Ordnung.</translation>
+    </message>
+    <message>
+        <location line="-12"/>
+        <location line="+14"/>
+        <source>The temperature is fine.</source>
+        <translation>Die Temperatur ist in Ordnung.</translation>
+    </message>
+    <message>
+        <location line="-15"/>
+        <source>Load %1, the temperature is not reported.</source>
+        <translation>Auslastung %1, die Temperatur wird nicht gemeldet.</translation>
+    </message>
+    <message>
+        <location line="+14"/>
+        <source>%1 of its memory is in use, the temperature is not reported.</source>
+        <translation>%1 ihres Speichers sind belegt, die Temperatur wird nicht gemeldet.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>The temperature is not reported.</source>
+        <translation>Die Temperatur wird nicht gemeldet.</translation>
+    </message>
+    <message>
+        <location line="+6"/>
+        <source>%1 free of %2.</source>
+        <translation>%1 von %2 frei.</translation>
+    </message>
+    <message>
+        <location line="+6"/>
+        <source>%1 is free.</source>
+        <translation>%1 frei.</translation>
+    </message>
+    <message>
+        <location line="+4"/>
+        <source>Battery</source>
+        <translation>Akku</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>It does not report how much it has aged.</source>
+        <translation>Er meldet nicht, wie stark er gealtert ist.</translation>
+    </message>
+    <message>
+        <location line="+4"/>
+        <source>Emergency cooling was not needed.</source>
+        <translation>Die Notkühlung war nicht nötig.</translation>
+    </message>
+    <message>
+        <location line="+4"/>
+        <location line="+186"/>
+        <source>No errors</source>
+        <translation>Keine Fehler</translation>
+    </message>
+    <message>
+        <location line="-185"/>
+        <source>Everything that works in the background runs as it should.</source>
+        <translation>Alles, was im Hintergrund arbeitet, läuft, wie es soll.</translation>
+    </message>
+    <message>
+        <location line="+4"/>
+        <location line="+115"/>
+        <source>Drivers</source>
+        <translation>Treiber</translation>
+    </message>
+    <message numerus="yes">
+        <location line="-113"/>
+        <location line="+180"/>
+        <source>%n missing</source>
+        <translation>
+            <numerusform>%n fehlt</numerusform>
+            <numerusform>%n fehlen</numerusform>
+        </translation>
+    </message>
+    <message>
+        <location line="-180"/>
+        <location line="+180"/>
+        <source>Complete</source>
+        <translation>Vollständig</translation>
+    </message>
+    <message>
+        <location line="-179"/>
+        <source>Some devices work without a driver of their own.</source>
+        <translation>Einige Geräte haben keinen eigenen Treiber.</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Every device that was found has its driver.</source>
+        <translation>Jedes gefundene Gerät hat seinen Treiber.</translation>
+    </message>
+    <message>
+        <location line="+4"/>
+        <source>Network</source>
+        <translation>Netzwerk</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <location line="+171"/>
+        <source>Connected</source>
+        <translation>Verbunden</translation>
+    </message>
+    <message>
+        <location line="-171"/>
+        <location line="+171"/>
+        <source>Not connected</source>
+        <translation>Nicht verbunden</translation>
+    </message>
+    <message>
+        <location line="-170"/>
+        <source>No cable or wireless network is in use.</source>
+        <translation>Es wird weder ein Netzwerkkabel noch WLAN benutzt.</translation>
+    </message>
+    <message numerus="yes">
+        <location line="+5"/>
+        <location line="+168"/>
+        <source>%n message(s)</source>
+        <translation>
+            <numerusform>%n Eintrag</numerusform>
+            <numerusform>%n Einträge</numerusform>
+        </translation>
+    </message>
+    <message>
+        <location line="-168"/>
+        <location line="+168"/>
+        <source>Clean</source>
+        <translation>Sauber</translation>
+    </message>
+    <message>
+        <location line="-166"/>
+        <source>Errors the kernel noted since the start. If the computer works well, there is nothing to do.</source>
+        <translation>Fehler, die der Kernel seit dem Start notiert hat. Läuft der Computer gut, müssen Sie nichts tun.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>The kernel noted no errors since the start.</source>
+        <translation>Der Kernel hat seit dem Start keine Fehler notiert.</translation>
+    </message>
+    <message>
+        <location line="+4"/>
+        <source>Running</source>
+        <translation>Läuft</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>It applies the fan and power settings.</source>
+        <translation>Er setzt die Lüfter- und Energieeinstellungen um.</translation>
+    </message>
+    <message>
+        <location line="+10"/>
+        <source>Graphics card</source>
+        <translation>Grafikkarte</translation>
+    </message>
+    <message>
+        <location line="+5"/>
+        <source>System disk</source>
+        <translation>Systemdatenträger</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Disk · %1</source>
+        <translation>Datenträger · %1</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Disk</source>
+        <translation>Datenträger</translation>
+    </message>
+    <message>
+        <location line="+5"/>
+        <source>Wireless network</source>
+        <translation>WLAN</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Network cable</source>
+        <translation>Netzwerkkabel</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Mobile network</source>
+        <translation>Mobilfunk</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>%1 (%2)</source>
+        <translation>%1 (%2)</translation>
     </message>
     <message>
         <location line="+12"/>
+        <source>Information</source>
+        <translation>Information</translation>
+    </message>
+    <message>
+        <location line="+9"/>
+        <source>Measured</source>
+        <translation>Gemessen</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Old measurement</source>
+        <translation>Alte Messung</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Implausible measurement</source>
+        <translation>Unglaubwürdige Messung</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>This device does not offer it</source>
+        <translation>Dieses Gerät bietet das nicht</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Device asleep</source>
+        <translation>Gerät im Ruhezustand</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Connection lost</source>
+        <translation>Verbindung verloren</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>No permission</source>
+        <translation>Keine Berechtigung</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Could not be read</source>
+        <translation>Nicht lesbar</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Not available</source>
+        <translation>Nicht vorhanden</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Not measured yet</source>
+        <translation>Noch nicht gemessen</translation>
+    </message>
+    <message>
+        <location line="+6"/>
+        <source>Still going on</source>
+        <translation>Dauert an</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Over</source>
+        <translation>Vorbei</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>The device or service is gone</source>
+        <translation>Gerät oder Dienst ist nicht mehr da</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Unknown whether it still goes on</source>
+        <translation>Unbekannt, ob es noch andauert</translation>
+    </message>
+    <message>
+        <location line="+6"/>
+        <source>Processor temperature</source>
+        <translation>Prozessortemperatur</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Processor load</source>
+        <translation>Prozessorauslastung</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Processor speed and cores</source>
+        <translation>Prozessortakt und Kerne</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Waiting for the processor</source>
+        <translation>Warten auf den Prozessor</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Slowed down by heat</source>
+        <translation>Drosselung durch Hitze</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Memory and swap</source>
+        <translation>Arbeitsspeicher und Swap</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Waiting for memory</source>
+        <translation>Warten auf Arbeitsspeicher</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Batteries and mains</source>
+        <translation>Akkus und Netzstrom</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Battery charge and age</source>
+        <translation>Ladung und Alter des Akkus</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Graphics cards found</source>
+        <translation>Gefundene Grafikkarten</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Graphics card measurements</source>
+        <translation>Messwerte der Grafikkarte</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Graphics card temperature limit</source>
+        <translation>Temperaturgrenze der Grafikkarte</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Emergency cooling</source>
+        <translation>Notkühlung</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Game mode</source>
+        <translation>Spielmodus</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Disks found</source>
+        <translation>Gefundene Datenträger</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Disk space</source>
+        <translation>Speicherplatz</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Disk health (SMART)</source>
+        <translation>Datenträgerzustand (SMART)</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Network adapters found</source>
+        <translation>Gefundene Netzwerkadapter</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Network connection</source>
+        <translation>Netzwerkverbindung</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>State of a service</source>
+        <translation>Zustand eines Dienstes</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Last service restart</source>
+        <translation>Letzter Neustart eines Dienstes</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Kind of computer</source>
+        <translation>Art des Computers</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Firmware</source>
+        <translation>Firmware</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Graphics driver module</source>
+        <translation>Modul des Grafiktreibers</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>Timing of the measurements</source>
+        <translation>Zeitablauf der Messungen</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Results of your changes</source>
+        <translation>Ergebnisse Ihrer Änderungen</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Record of changes</source>
+        <translation>Änderungsprotokoll</translation>
+    </message>
+    <message>
+        <location line="+5"/>
+        <source>Support for the maker of this computer</source>
+        <translation>Unterstützung für den Hersteller dieses Computers</translation>
+    </message>
+    <message>
+        <location line="+9"/>
+        <source>Compared with the warning limits in the settings.</source>
+        <translation>Verglichen mit den Warngrenzen in den Einstellungen.</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>How long programs had to wait because memory was short.</source>
+        <translation>Wie lange Programme warten mussten, weil Speicher fehlte.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>How long programs had to wait for the processor.</source>
+        <translation>Wie lange Programme auf den Prozessor warten mussten.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>The processor just slowed itself down because of heat.</source>
+        <translation>Der Prozessor hat sich gerade wegen Hitze gedrosselt.</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>The processor did not slow down because of heat.</source>
+        <translation>Der Prozessor wurde nicht durch Hitze gebremst.</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>A sensor reached a limit that the card itself reports.</source>
+        <translation>Ein Sensor hat eine Grenze erreicht, die die Karte selbst meldet.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>The fans run at full speed because the card is too hot.</source>
+        <translation>Die Lüfter laufen mit voller Drehzahl, weil die Karte zu heiß ist.</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>It was not needed.</source>
+        <translation>Sie war nicht nötig.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>The health value is what the battery holds today compared with when it was new.</source>
+        <translation>Der Zustandswert vergleicht, was der Akku heute hält, mit seiner Ladung im Neuzustand.</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>It became read-only while the application was running.</source>
+        <translation>Er wurde schreibgeschützt, während die Anwendung lief.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>It is almost full.</source>
+        <translation>Er ist fast voll.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>From the last time you had the disk checked.</source>
+        <translation>Aus der letzten Prüfung, die Sie gestartet haben.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Services of your own session.</source>
+        <translation>Dienste Ihrer eigenen Sitzung.</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Services of the whole system.</source>
+        <translation>Dienste des ganzen Systems.</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Only the number of messages since the start is kept.</source>
+        <translation>Nur die Zahl der Einträge seit dem Start wird festgehalten.</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Whether the package source is set up on this computer.</source>
+        <translation>Ob die Paketquelle auf diesem Computer eingerichtet ist.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Connection: %1. Fan and power settings need it.</source>
+        <translation>Verbindung: %1. Lüfter- und Energieeinstellungen brauchen sie.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Measured by the control service.</source>
+        <translation>Vom Steuerungsdienst gemessen.</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Measured by this window.</source>
+        <translation>Von diesem Fenster gemessen.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>GameMode did not answer as expected.</source>
+        <translation>GameMode hat nicht wie erwartet geantwortet.</translation>
+    </message>
+    <message numerus="yes">
+        <location line="+14"/>
+        <source>%n core(s)</source>
+        <translation>
+            <numerusform>%n Kern</numerusform>
+            <numerusform>%n Kerne</numerusform>
+        </translation>
+    </message>
+    <message>
+        <location line="+5"/>
+        <source>Plugged in</source>
+        <translation>Am Netz</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>On battery</source>
+        <translation>Akkubetrieb</translation>
+    </message>
+    <message>
+        <location line="+22"/>
         <source>Yes</source>
         <translation>Ja</translation>
     </message>
@@ -1483,32 +1894,185 @@ Es werden keine Pakete automatisch installiert.</translation>
         <translation>%1 W</translation>
     </message>
     <message>
-        <location line="+24"/>
+        <location line="+44"/>
         <source>System Health</source>
         <translation>Systemzustand</translation>
     </message>
     <message>
+        <location line="+6"/>
+        <source>Check again</source>
+        <translation>Erneut prüfen</translation>
+    </message>
+    <message>
+        <location line="+10"/>
+        <source>Summary</source>
+        <translation>Übersicht</translation>
+    </message>
+    <message>
+        <location line="+176"/>
+        <source>Nothing matches this filter.</source>
+        <translation>Nichts passt zu diesem Filter.</translation>
+    </message>
+    <message>
         <location line="+1"/>
-        <source>Hardware, system services and recent diagnostic events</source>
-        <translation>Hardware, Systemdienste und aktuelle Diagnoseereignisse</translation>
+        <source>Nothing has happened since the application was started.</source>
+        <translation>Seit dem Start der Anwendung ist nichts vorgefallen.</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Nothing has been checked yet.</source>
+        <translation>Es wurde noch nichts geprüft.</translation>
+    </message>
+    <message>
+        <location line="+33"/>
+        <source>from %1 to %2</source>
+        <translation>%1 bis %2</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>since %1</source>
+        <translation>seit %1</translation>
+    </message>
+    <message>
+        <location line="+23"/>
+        <source>Read the record of changes</source>
+        <translation>Änderungsprotokoll lesen</translation>
+    </message>
+    <message>
+        <location line="+5"/>
+        <source>I have seen it</source>
+        <translation>Gesehen</translation>
+    </message>
+    <message>
+        <location line="+32"/>
+        <source>First seen %1</source>
+        <translation>Zuerst gesehen: %1</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Last seen %1</source>
+        <translation>Zuletzt gesehen: %1</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Measured %1 · Reading no. %2</source>
+        <translation>Gemessen: %1 · Messung Nr. %2</translation>
+    </message>
+    <message>
+        <location line="+4"/>
+        <source>Concerns %1</source>
+        <translation>Betrifft: %1</translation>
+    </message>
+    <message>
+        <location line="+18"/>
+        <source>Report about this computer</source>
+        <translation>Bericht über diesen Computer</translation>
     </message>
     <message>
         <location line="+13"/>
+        <source>This is all the report contains. Names, addresses and serial numbers are left out. Save it and send the file to the person helping you.</source>
+        <translation>Mehr enthält der Bericht nicht. Namen, Adressen und Seriennummern fehlen. Speichern Sie ihn und schicken Sie die Datei der Person, die Ihnen hilft.</translation>
+    </message>
+    <message>
+        <location line="+11"/>
+        <source>Contents of the report</source>
+        <translation>Inhalt des Berichts</translation>
+    </message>
+    <message>
+        <location line="+7"/>
+        <source>Save as data (JSON)</source>
+        <translation>Als Daten speichern (JSON)</translation>
+    </message>
+    <message>
+        <location line="+4"/>
+        <source>Save as text</source>
+        <translation>Als Text speichern</translation>
+    </message>
+    <message>
+        <location line="-190"/>
         <source>%1 %2</source>
         <translation>%1 %2</translation>
     </message>
     <message>
-        <location line="+19"/>
-        <source>Health checks</source>
-        <translation>Zustandsprüfungen</translation>
+        <location line="-424"/>
+        <source>This is how much of its original charge it still holds. It drops with age.</source>
+        <translation>So viel seiner ursprünglichen Ladung hält er noch. Mit dem Alter wird es weniger.</translation>
     </message>
     <message>
-        <location line="+1"/>
+        <location line="+151"/>
+        <source>It has been almost fully used for more than 30 seconds.</source>
+        <translation>Seit mehr als 30 Sekunden fast vollständig ausgelastet.</translation>
+    </message>
+    <message>
+        <location line="+134"/>
         <source>Event history</source>
         <translation>Ereignisverlauf</translation>
     </message>
     <message>
-        <location line="+13"/>
+        <location line="+1"/>
+        <source>All checks</source>
+        <translation>Alle Prüfungen</translation>
+    </message>
+    <message>
+        <location line="+24"/>
+        <source>Overall</source>
+        <translation>Gesamt</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Checking the computer…</source>
+        <translation>Der Computer wird geprüft…</translation>
+    </message>
+    <message numerus="yes">
+        <location line="+1"/>
+        <source>%n thing(s) need your attention</source>
+        <translation>
+            <numerusform>%n Punkt braucht Ihre Aufmerksamkeit</numerusform>
+            <numerusform>%n Punkte brauchen Ihre Aufmerksamkeit</numerusform>
+        </translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Everything is fine</source>
+        <translation>Alles in Ordnung</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Last checked at %1.</source>
+        <translation>Zuletzt geprüft um %1.</translation>
+    </message>
+    <message>
+        <location line="+48"/>
+        <source>Everything else</source>
+        <translation>Alles andere</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>What was checked</source>
+        <translation>Was geprüft wurde</translation>
+    </message>
+    <message>
+        <location line="+35"/>
+        <source>Asking someone for help?</source>
+        <translation>Möchten Sie jemanden um Hilfe bitten?</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Prepare a report about this computer</source>
+        <translation>Erstellen Sie einen Bericht über diesen Computer</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>It holds the results of all checks, but no names, addresses or serial numbers. You see it before you save it.</source>
+        <translation>Er enthält die Ergebnisse aller Prüfungen, aber keine Namen, Adressen oder Seriennummern. Sie sehen ihn, bevor Sie ihn speichern.</translation>
+    </message>
+    <message>
+        <location line="+4"/>
+        <source>Prepare the report</source>
+        <translation>Bericht erstellen</translation>
+    </message>
+    <message>
+        <location line="+35"/>
         <source>Filter by severity</source>
         <translation>Nach Schweregrad filtern</translation>
     </message>
@@ -1518,57 +2082,17 @@ Es werden keine Pakete automatisch installiert.</translation>
         <translation>Alle Schweregrade</translation>
     </message>
     <message>
-        <location line="+5"/>
-        <source>Refresh checks</source>
-        <translation>Prüfungen aktualisieren</translation>
-    </message>
-    <message>
         <location line="+6"/>
-        <source>Review diagnostic report</source>
-        <translation>Diagnosebericht prüfen</translation>
-    </message>
-    <message>
-        <location line="+12"/>
         <source>Show hidden events</source>
         <translation>Ausgeblendete Ereignisse anzeigen</translation>
     </message>
     <message>
-        <location line="+11"/>
-        <source>No matching events</source>
-        <translation>Keine passenden Ereignisse</translation>
-    </message>
-    <message>
-        <location line="+0"/>
-        <source>No matching checks</source>
-        <translation>Keine passenden Prüfungen</translation>
-    </message>
-    <message>
-        <location line="+50"/>
+        <location line="+89"/>
         <source>Technical details</source>
         <translation>Technische Details</translation>
     </message>
     <message>
-        <location line="+7"/>
-        <source>Open related view</source>
-        <translation>Zugehörige Ansicht öffnen</translation>
-    </message>
-    <message>
-        <location line="+6"/>
-        <source>Read audit summary</source>
-        <translation>Audit-Zusammenfassung lesen</translation>
-    </message>
-    <message>
-        <location line="+2"/>
-        <source>Uses the existing audit authorization policy.</source>
-        <translation>Verwendet die vorhandene Audit-Autorisierungsrichtlinie.</translation>
-    </message>
-    <message>
-        <location line="+4"/>
-        <source>Mark as seen</source>
-        <translation>Als gesehen markieren</translation>
-    </message>
-    <message>
-        <location line="+5"/>
+        <location line="-8"/>
         <source>Show event</source>
         <translation>Ereignis anzeigen</translation>
     </message>
@@ -1578,7 +2102,7 @@ Es werden keine Pakete automatisch installiert.</translation>
         <translation>Ereignis ausblenden</translation>
     </message>
     <message>
-        <location line="+17"/>
+        <location line="+25"/>
         <source>Rule %1 · Source %2</source>
         <translation>Regel %1 · Quelle %2</translation>
     </message>
@@ -1588,52 +2112,7 @@ Es werden keine Pakete automatisch installiert.</translation>
         <translation>Prüfung %1 · Zugriff %2</translation>
     </message>
     <message>
-        <location line="+1"/>
-        <source>First observed %1</source>
-        <translation>Erstmals beobachtet %1</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Last observed %1</source>
-        <translation>Zuletzt beobachtet %1</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Sample %1 · Generation %2</source>
-        <translation>Messung %1 · Generation %2</translation>
-    </message>
-    <message>
-        <location line="+6"/>
-        <source>Last transition %1</source>
-        <translation>Letzter Statuswechsel %1</translation>
-    </message>
-    <message>
-        <location line="+20"/>
-        <source>Diagnostic report preview</source>
-        <translation>Vorschau des Diagnoseberichts</translation>
-    </message>
-    <message>
-        <location line="+13"/>
-        <source>Includes version, resource inventory, provider status, health checks and aggregate error counts. Identifiers are replaced with report-local aliases. Raw logs and private network data are excluded.</source>
-        <translation>Enthält Version, Ressourcenübersicht, Anbieterstatus, Zustandsprüfungen und aggregierte Fehlerzahlen. Kennungen werden durch berichtsinterne Aliasnamen ersetzt. Rohprotokolle und private Netzwerkdaten bleiben ausgeschlossen.</translation>
-    </message>
-    <message>
-        <location line="+11"/>
-        <source>Anonymized report contents</source>
-        <translation>Anonymisierter Berichtsinhalt</translation>
-    </message>
-    <message>
-        <location line="+7"/>
-        <source>Save JSON</source>
-        <translation>JSON speichern</translation>
-    </message>
-    <message>
-        <location line="+4"/>
-        <source>Save Markdown</source>
-        <translation>Markdown speichern</translation>
-    </message>
-    <message>
-        <location line="+15"/>
+        <location line="+75"/>
         <source>Save diagnostic report</source>
         <translation>Diagnosebericht speichern</translation>
     </message>
@@ -1656,76 +2135,6 @@ Es werden keine Pakete automatisch installiert.</translation>
         <location line="+0"/>
         <source>Could not save the report.</source>
         <translation>Der Bericht konnte nicht gespeichert werden.</translation>
-    </message>
-    <message>
-        <location line="-386"/>
-        <source>Temperature is evaluated against the sensor limits and the HealthGuard policy.</source>
-        <translation>Die Temperatur wird anhand der Sensorgrenzwerte und der HealthGuard-Richtlinie bewertet.</translation>
-    </message>
-    <message>
-        <location line="-22"/>
-        <source>Firmware provider</source>
-        <translation>Firmware-Anbieter</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Linux driver inventory</source>
-        <translation>Linux-Treiberinventar</translation>
-    </message>
-    <message>
-        <location line="-14"/>
-        <source>System power profile</source>
-        <translation>Systemenergieprofil</translation>
-    </message>
-    <message>
-        <location line="+76"/>
-        <source>Control1 connection: %1. Fan and power policy controls depend on this connection.</source>
-        <translation>Control1-Verbindung: %1. Lüfter- und Leistungssteuerung benötigen diese Verbindung.</translation>
-    </message>
-    <message>
-        <location line="-75"/>
-        <source>Application profile holds</source>
-        <translation>Temporäre Anwendungsprofil-Anforderungen</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>GameMode session service</source>
-        <translation>GameMode-Sitzungsdienst</translation>
-    </message>
-    <message>
-        <location line="+79"/>
-        <source>Thermal safety protection prevented or released a performance profile hold.</source>
-        <translation>Der thermische Sicherheitsschutz hat eine Leistungsprofil-Anforderung verhindert oder freigegeben.</translation>
-    </message>
-    <message>
-        <location line="+2"/>
-        <source>The active provider profile differs from the requested temporary hold priority.</source>
-        <translation>Das aktive Anbieterprofil weicht von der angeforderten temporären Priorität ab.</translation>
-    </message>
-    <message>
-        <location line="+2"/>
-        <source>The power profile provider disconnected while a temporary hold was active.</source>
-        <translation>Der Energieprofil-Anbieter wurde getrennt, während eine temporäre Anforderung aktiv war.</translation>
-    </message>
-    <message>
-        <location line="+2"/>
-        <source>Multiple temporary profile holds are active simultaneously.</source>
-        <translation>Mehrere temporäre Profilanforderungen sind gleichzeitig aktiv.</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Temporary application profile hold ownership and provider read-back.</source>
-        <translation>Eigentümerschaft temporärer Anwendungsprofil-Anforderungen und Anbieter-Rücklesung.</translation>
-    </message>
-    <message>
-        <location line="+3"/>
-        <source>GameMode reported an access or interface error on the session bus.</source>
-        <translation>GameMode meldete einen Zugriffs- oder Schnittstellenfehler auf dem Sitzungsbus.</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Read-only observation of the Feral GameMode user session service.</source>
-        <translation>Schreibgeschützte Beobachtung des Feral-GameMode-Benutzersitzungsdienstes.</translation>
     </message>
 </context>
 <context>
@@ -1809,7 +2218,7 @@ Es werden keine Pakete automatisch installiert.</translation>
     <message>
         <location filename="../src/qml/pages/AiRuntimePage.qml" line="+201"/>
         <location filename="../src/qml/pages/DriverPage.qml" line="-506"/>
-        <location filename="../src/qml/pages/SystemPage.qml" line="+2071"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="+1501"/>
         <source>Opening Ro-Store…</source>
         <translation>Ro-Store wird geöffnet…</translation>
     </message>
@@ -2619,37 +3028,17 @@ Es werden keine Pakete automatisch installiert.</translation>
 <context>
     <name>FanController</name>
     <message>
-        <location filename="../src/backend/fan/fancontroller.cpp" line="+329"/>
+        <location filename="../src/backend/fan/fancontroller.cpp" line="+331"/>
         <source>Hardware fan scan complete: %1 channel(s) detected.</source>
         <translation>Hardware-Lüftersuchlauf abgeschlossen: %1 Kanal/Kanäle erkannt.</translation>
     </message>
     <message>
-        <location line="+98"/>
+        <location line="+104"/>
         <source>ro-Control system service is unavailable.</source>
         <translation>Der Systemdienst von Hardware Center ist nicht verfügbar.</translation>
     </message>
     <message>
-        <location line="+446"/>
-        <source>Polkit (pkexec) is not available to configure Coolbits.</source>
-        <translation>Polkit (pkexec) ist zur Konfiguration von Coolbits nicht verfügbar.</translation>
-    </message>
-    <message>
-        <location line="+7"/>
-        <source>Coolbits enabled successfully! A session restart or reboot is required to activate manual fan control.</source>
-        <translation>Coolbits erfolgreich aktiviert! Ein Sitzungsneustart oder Systemneustart ist erforderlich, um die manuelle Lüftersteuerung zu aktivieren.</translation>
-    </message>
-    <message>
-        <location line="+8"/>
-        <source>Failed to enable Coolbits: %1</source>
-        <translation>Coolbits konnte nicht aktiviert werden: %1</translation>
-    </message>
-    <message>
-        <location line="+725"/>
-        <source>Automatic Mode: NVIDIA telemetry active.</source>
-        <translation>Automatischer Modus: NVIDIA-Telemetrie aktiv.</translation>
-    </message>
-    <message>
-        <location line="+147"/>
+        <location line="+1272"/>
         <source>Controllable</source>
         <translation>Steuerbar</translation>
     </message>
@@ -2664,12 +3053,7 @@ Es werden keine Pakete automatisch installiert.</translation>
         <translation>Aktiv (Automatisch)</translation>
     </message>
     <message>
-        <location line="+4"/>
-        <source>Direct hardware fan control active via NV-CONTROL.</source>
-        <translation>Direkte Hardware-Lüftersteuerung über NV-CONTROL aktiv.</translation>
-    </message>
-    <message>
-        <location line="+2"/>
+        <location line="+5"/>
         <source>GPU is in 0 RPM silent mode (temperature &lt; 50°C). Fans automatically spin up under load.</source>
         <translation>GPU befindet sich im lautlosen 0-U/min-Modus (Temperatur &lt; 50°C). Lüfter drehen unter Last automatisch hoch.</translation>
     </message>
@@ -2689,7 +3073,7 @@ Es werden keine Pakete automatisch installiert.</translation>
         <translation>Hauptplatinen-Gehäuselüftungskurve aktiv.</translation>
     </message>
     <message>
-        <location line="+55"/>
+        <location line="+60"/>
         <source>Hardware-managed</source>
         <translation>Hardware-verwaltet</translation>
     </message>
@@ -2699,7 +3083,7 @@ Es werden keine Pakete automatisch installiert.</translation>
         <translation>Live-RPM-Telemetrie ist verfügbar; dieser Kanal wird von der System-Firmware verwaltet.</translation>
     </message>
     <message>
-        <location line="+204"/>
+        <location line="+130"/>
         <source>GPU thermal safety override active at %1°C. Fan forced to 100%.</source>
         <translation>GPU-Überhitzungsschutz bei %1 °C aktiv. Der Lüfter läuft mit voller Drehzahl.</translation>
     </message>
@@ -2714,12 +3098,18 @@ Es werden keine Pakete automatisch installiert.</translation>
         <translation>Für die gesteuerte GPU ist keine Temperatur verfügbar. Automatische Kühlung wurde gewählt.</translation>
     </message>
     <message>
-        <location line="+7"/>
+        <location line="-12"/>
+        <location line="+19"/>
         <source>Automatic Mode: Managed by VBIOS and driver.</source>
         <translation>Automatischer Modus: Verwaltet durch VBIOS und Treiber.</translation>
     </message>
     <message>
-        <location line="+5"/>
+        <location line="-473"/>
+        <source>ro-Control can set the speed of this fan.</source>
+        <translation>ro-Control kann die Drehzahl dieses Lüfters einstellen.</translation>
+    </message>
+    <message>
+        <location line="+478"/>
         <source>Silent Profile Active (%1% @ %2°C).</source>
         <translation>Lautloses Profil aktiv (%1% bei %2°C).</translation>
     </message>
@@ -2744,22 +3134,27 @@ Es werden keine Pakete automatisch installiert.</translation>
         <translation>Benutzerdefinierte Kurve aktiv (%1% bei %2°C).</translation>
     </message>
     <message>
-        <location line="+48"/>
+        <location line="+37"/>
+        <source>The profile asks for less than %1% at %2°C, so the card runs its fans itself.</source>
+        <translation>Das Profil verlangt bei %2°C weniger als %1 %, daher steuert die Karte ihre Lüfter selbst.</translation>
+    </message>
+    <message>
+        <location line="+38"/>
         <source>GPU temperature unavailable. Failed to restore automatic cooling; restoration will be retried.</source>
         <translation>GPU-Temperatur nicht verfügbar. Die automatische Kühlung konnte nicht wiederhergestellt werden; es wird erneut versucht.</translation>
     </message>
     <message>
-        <location line="+80"/>
+        <location line="+103"/>
         <source>Transient hardware error while applying fan speed.</source>
         <translation>Vorübergehender Hardwarefehler beim Setzen der Lüftergeschwindigkeit.</translation>
     </message>
     <message>
-        <location line="+57"/>
-        <source>NVIDIA fan control rejected by driver: Coolbits option is required in Xorg configuration.</source>
-        <translation>NVIDIA-Lüftersteuerung vom Treiber abgelehnt: Coolbits-Option in der Xorg-Konfiguration erforderlich.</translation>
+        <location line="+17"/>
+        <source>The NVIDIA driver did not accept the fan setting: %1</source>
+        <translation>Der NVIDIA-Treiber hat die Lüftereinstellung nicht angenommen: %1</translation>
     </message>
     <message>
-        <location line="+103"/>
+        <location line="+148"/>
         <source>Direct GPU fan control is not available.</source>
         <translation>Direkte GPU-Lüftersteuerung ist nicht verfügbar.</translation>
     </message>
@@ -2772,120 +3167,60 @@ Es werden keine Pakete automatisch installiert.</translation>
 <context>
     <name>FanPage</name>
     <message>
-        <location filename="../src/qml/pages/FanPage.qml" line="+130"/>
-        <location line="+542"/>
+        <location filename="../src/qml/pages/FanPage.qml" line="+138"/>
+        <location line="+465"/>
         <source>Silent</source>
         <translation>Leise</translation>
     </message>
     <message>
-        <location line="-541"/>
-        <location line="+542"/>
-        <location line="+239"/>
+        <location line="-464"/>
+        <location line="+465"/>
+        <location line="+241"/>
         <source>Balanced</source>
         <translation>Ausgewogen</translation>
     </message>
     <message>
-        <location line="-780"/>
-        <location line="+542"/>
+        <location line="-705"/>
+        <location line="+465"/>
         <source>Performance</source>
         <translation>Leistung</translation>
     </message>
     <message>
-        <location line="-541"/>
-        <location line="+542"/>
+        <location line="-464"/>
+        <location line="+465"/>
         <source>Manual</source>
         <translation>Manuell</translation>
     </message>
     <message>
-        <location line="-541"/>
-        <location line="+542"/>
+        <location line="-464"/>
+        <location line="+465"/>
         <source>Custom</source>
         <translation>Benutzerdefiniert</translation>
     </message>
     <message>
-        <location line="-540"/>
-        <location line="+535"/>
+        <location line="-463"/>
+        <location line="+458"/>
         <source>Auto</source>
         <translation>Automatisch</translation>
     </message>
     <message>
-        <location line="-528"/>
-        <source>Acoustic priority profile. Keeps fans quiet and delays ramp-up for quiet operation.</source>
-        <translation>Akustik-Prioritätsprofil. Hält die Lüfter leise und verzögert das Hochdrehen für geräuscharmen Betrieb.</translation>
-    </message>
-    <message>
-        <location line="+8"/>
-        <source>Custom temperature-to-speed curve with hysteresis and response smoothing.</source>
-        <translation>Benutzerdefinierte Temperatur-Geschwindigkeits-Kurve mit Hysterese und Reaktionsglättung.</translation>
-    </message>
-    <message>
-        <location line="+123"/>
-        <source>Cooling Channels (%1)</source>
-        <translation>Kühlkanäle (%1)</translation>
-    </message>
-    <message>
-        <location line="+65"/>
+        <location line="-283"/>
         <location line="+75"/>
         <source>Open fan settings</source>
         <translation>Lüftereinstellungen öffnen</translation>
     </message>
     <message>
-        <location line="+17"/>
+        <location line="+18"/>
         <source>SPEED</source>
         <translation>GESCHWINDIGKEIT</translation>
     </message>
     <message>
-        <location line="+64"/>
+        <location line="+63"/>
         <source>TEMPERATURE</source>
         <translation>TEMPERATUR</translation>
     </message>
     <message>
-        <location line="+49"/>
-        <source>Only one RPM channel is exposed by Linux. CPU and chassis fans will appear automatically when the motherboard firmware or kernel sensor driver publishes their RPM telemetry.</source>
-        <translation>Unter Linux wird nur ein RPM-Kanal bereitgestellt. CPU- und Gehäuselüfter werden automatisch angezeigt, sobald die Mainboard-Firmware oder der Kernel-Sensortreiber deren Telemetrie veröffentlicht.</translation>
-    </message>
-    <message>
-        <location line="+127"/>
-        <source>Hardware dynamic</source>
-        <translation>Hardware-dynamisch</translation>
-    </message>
-    <message>
-        <location line="+2"/>
-        <source>Optimized blend</source>
-        <translation>Optimierte Balance</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Maximum airflow</source>
-        <translation>Maximaler Luftstrom</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Locked speed</source>
-        <translation>Gesperrte Drehzahl</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>User curve</source>
-        <translation>Benutzerkurve</translation>
-    </message>
-    <message>
-        <location line="+96"/>
-        <source>Custom Fan Curve Dynamics &amp; Control Points</source>
-        <translation>Benutzerdefinierte Lüfterkurvendynamik &amp; Kontrollpunkte</translation>
-    </message>
-    <message>
-        <location line="+7"/>
-        <source>Multi-point linear temperature ramp curve mapped to cooling PWM controllers.</source>
-        <translation>Lineare Mehrpunkt-Temperaturkurve, die auf Kühl-PWM-Controller abgebildet ist.</translation>
-    </message>
-    <message>
-        <location line="+13"/>
-        <source>Open Curve Studio &amp; Live Tuner ↗</source>
-        <translation>Kurven-Studio &amp; Live-Tuner öffnen ↗</translation>
-    </message>
-    <message>
-        <location line="+111"/>
+        <location line="+361"/>
         <source>Curve Presets:</source>
         <translation>Kurven-Voreinstellungen:</translation>
     </message>
@@ -2900,7 +3235,7 @@ Es werden keine Pakete automatisch installiert.</translation>
         <translation>Abgestuft</translation>
     </message>
     <message>
-        <location line="+51"/>
+        <location line="+49"/>
         <location line="+20"/>
         <source>Response Smoothing</source>
         <translation>Reaktionsglättung</translation>
@@ -2931,138 +3266,195 @@ Es werden keine Pakete automatisch installiert.</translation>
         <translation>Bereit — Wechselt zu Silent, sobald der Akkubetrieb beginnt.</translation>
     </message>
     <message>
-        <location line="-882"/>
-        <source>Optimized profile dynamically balancing thermal dissipation and acoustic comfort.</source>
-        <translation>Optimiertes Profil, das Wärmeableitung und akustischen Komfort dynamisch ausgleicht.</translation>
-    </message>
-    <message>
-        <location line="+2"/>
-        <source>Aggressive cooling profile providing maximum sustained airflow for heavy workloads.</source>
-        <translation>Aggressives Kühlprofil für maximalen kontinuierlichen Luftstrom bei hoher Belastung.</translation>
-    </message>
-    <message>
-        <location line="+2"/>
-        <source>Fixed fan speed percentage defined directly by the user slider.</source>
-        <translation>Feste Lüftergeschwindigkeit in Prozent, die direkt über den Schieberegler eingestellt wird.</translation>
-    </message>
-    <message>
-        <location line="+5"/>
-        <source>Default automatic profile managed natively by hardware VBIOS and kernel drivers.</source>
-        <translation>Standardmäßiges automatisches Profil, nativ verwaltet von VBIOS und Kerneltreibern.</translation>
-    </message>
-    <message>
-        <location line="+147"/>
+        <location line="-684"/>
         <source>Refresh fan telemetry</source>
         <translation>Lüfter-Telemetrie aktualisieren</translation>
     </message>
     <message>
-        <location line="-14"/>
+        <location line="-10"/>
         <source>Fan Setup Wizard</source>
         <translation>Lüfter-Einrichtungsassistent</translation>
     </message>
     <message>
-        <location line="+52"/>
-        <location line="+46"/>
-        <source>Fan Device</source>
-        <translation>Lüftergerät</translation>
-    </message>
-    <message>
-        <location line="+76"/>
+        <location line="+177"/>
         <source>RPM</source>
         <translation>U/min</translation>
     </message>
     <message>
-        <location line="-21"/>
-        <location line="+62"/>
+        <location line="+41"/>
         <source>--</source>
         <translation>--</translation>
     </message>
     <message>
-        <location line="+72"/>
-        <source>Optimization Profiles &amp; Control</source>
-        <translation>Optimierungsprofile &amp; Steuerung</translation>
-    </message>
-    <message>
-        <location line="+441"/>
+        <location line="+464"/>
         <location line="+22"/>
         <source>Battery Profile Sync</source>
         <translation>Akkuprofil-Synchronisierung</translation>
     </message>
     <message>
-        <location line="-829"/>
+        <location line="-770"/>
         <location line="+7"/>
         <source>%1 °C</source>
         <translation>%1 °C</translation>
     </message>
     <message>
-        <location line="+457"/>
-        <location line="+239"/>
+        <location line="-162"/>
+        <source>The control service is not answering. Fans can only be shown and set while it runs.</source>
+        <translation>Der Steuerungsdienst antwortet nicht. Lüfter können nur angezeigt und eingestellt werden, solange er läuft.</translation>
+    </message>
+    <message>
+        <location line="+4"/>
+        <source>Reading the fans…</source>
+        <translation>Lüfter werden gelesen…</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>This computer does not report any fans.</source>
+        <translation>Dieser Computer meldet keine Lüfter.</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>The graphics driver does not allow the fan speed to be changed.</source>
+        <translation>Der Grafiktreiber lässt keine Änderung der Lüfterdrehzahl zu.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>The hardware of this computer runs its fans itself, so their speeds cannot be set here.</source>
+        <translation>Die Hardware dieses Computers steuert die Lüfter selbst, daher lässt sich ihre Drehzahl hier nicht einstellen.</translation>
+    </message>
+    <message>
+        <location line="+199"/>
+        <source>Fans (%1)</source>
+        <translation>Lüfter (%1)</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Fans</source>
+        <translation>Lüfter</translation>
+    </message>
+    <message>
+        <location line="+300"/>
+        <source>Fan speed</source>
+        <translation>Lüfterdrehzahl</translation>
+    </message>
+    <message>
+        <location line="+19"/>
+        <source>Full speed</source>
+        <translation>Volle Drehzahl</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Applying…</source>
+        <translation>Wird angewendet…</translation>
+    </message>
+    <message>
+        <location line="+15"/>
+        <source>The graphics card reached %1 °C (limit: %2 °C). Its fan runs at full speed until it cools down.</source>
+        <translation>Die Grafikkarte hat %1 °C erreicht (Grenze: %2 °C). Ihr Lüfter läuft mit voller Drehzahl, bis sie abgekühlt ist.</translation>
+    </message>
+    <message>
+        <location line="+17"/>
+        <source>The card decides</source>
+        <translation>Die Karte entscheidet</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Quieter, warmer</source>
+        <translation>Leiser, wärmer</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>In between</source>
+        <translation>Dazwischen</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Cooler, louder</source>
+        <translation>Kühler, lauter</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>One fixed speed</source>
+        <translation>Eine feste Drehzahl</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Your own curve</source>
+        <translation>Ihre eigene Kurve</translation>
+    </message>
+    <message>
+        <location line="+98"/>
+        <source>Your fan curve</source>
+        <translation>Ihre Lüfterkurve</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Fixed speed: %1</source>
+        <translation>Feste Drehzahl: %1</translation>
+    </message>
+    <message>
+        <location line="+9"/>
+        <source>How fast the fan turns at each temperature.</source>
+        <translation>Wie schnell der Lüfter bei welcher Temperatur dreht.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>The fan keeps this speed at every temperature below the limit.</source>
+        <translation>Unterhalb der Temperaturgrenze behält der Lüfter diese Drehzahl bei.</translation>
+    </message>
+    <message>
+        <location line="+13"/>
+        <source>Edit curve</source>
+        <translation>Kurve bearbeiten</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Change speed</source>
+        <translation>Drehzahl ändern</translation>
+    </message>
+    <message>
+        <location line="+115"/>
         <source>Acoustic priority</source>
         <translation>Leiser Betrieb</translation>
     </message>
     <message>
-        <location line="-306"/>
+        <location line="-273"/>
         <source>Active profile: %1</source>
         <translation>Aktives Profil: %1</translation>
     </message>
     <message>
-        <location line="-357"/>
+        <location line="-347"/>
         <source>CPU</source>
         <translation>CPU</translation>
     </message>
     <message>
-        <location line="-42"/>
+        <location line="-28"/>
         <source>CPU temperature</source>
         <translation>CPU-Temperatur</translation>
     </message>
     <message>
-        <location line="+68"/>
-        <source>Cooling Channels</source>
-        <translation>Kühlkanäle</translation>
-    </message>
-    <message>
-        <location line="-80"/>
+        <location line="-12"/>
         <source>Cooling and Thermals</source>
         <translation>Kühlung und Temperaturen</translation>
     </message>
     <message>
-        <location line="+26"/>
-        <source>Fan control target</source>
-        <translation>Ziel der Lüftersteuerung</translation>
-    </message>
-    <message>
-        <location line="+29"/>
+        <location line="+41"/>
         <source>GPU</source>
         <translation>GPU</translation>
     </message>
     <message>
-        <location line="-36"/>
+        <location line="-22"/>
         <source>GPU temperature</source>
         <translation>GPU-Temperatur</translation>
     </message>
     <message>
-        <location line="+16"/>
-        <source>No supported fan channels were detected.</source>
-        <translation>Keine unterstützten Lüfterkanäle erkannt.</translation>
-    </message>
-    <message>
-        <location line="-21"/>
+        <location line="-5"/>
         <location line="+7"/>
         <source>No valid temperature sample</source>
         <translation>Kein gültiger Temperaturmesswert</translation>
     </message>
     <message>
-        <location line="+7"/>
-        <source>No verified control target</source>
-        <translation>Kein verifiziertes Steuerungsziel</translation>
-    </message>
-    <message>
-        <location line="+384"/>
-        <source>Profile not verified</source>
-        <translation>Profil nicht verifiziert</translation>
-    </message>
-    <message>
-        <location line="-364"/>
+        <location line="+13"/>
         <source>Temperature history</source>
         <translation>Temperaturverlauf</translation>
     </message>
@@ -3072,37 +3464,12 @@ Es werden keine Pakete automatisch installiert.</translation>
         <translation>Temperaturverlauf</translation>
     </message>
     <message>
-        <location line="-33"/>
+        <location line="-19"/>
         <source>Thermal monitoring</source>
         <translation>Temperaturüberwachung</translation>
     </message>
     <message>
-        <location line="+27"/>
-        <source>Waiting for a valid fan controller sample.</source>
-        <translation>Warte auf einen gültigen Messwert der Lüftersteuerung.</translation>
-    </message>
-    <message>
-        <location line="+375"/>
-        <source>APPLYING...</source>
-        <translation>WIRD ANGEWENDET …</translation>
-    </message>
-    <message>
-        <location line="-2"/>
-        <source>THERMAL OVERRIDE (100%)</source>
-        <translation>THERMISCHER SCHUTZ (100 %)</translation>
-    </message>
-    <message>
-        <location line="+38"/>
-        <source>Thermal safety override is active (%1 °C &gt;= %2 °C). Fan speed is locked at 100% until temperature recovers.</source>
-        <translation>Der thermische Schutz ist aktiv (%1 °C ≥ %2 °C). Die Lüfter laufen bei 100 %, bis die Temperatur wieder sinkt.</translation>
-    </message>
-    <message>
-        <location line="+6"/>
-        <source>Authorization denied: %1</source>
-        <translation>Autorisierung verweigert: %1</translation>
-    </message>
-    <message>
-        <location line="-174"/>
+        <location line="+260"/>
         <source>%1 RPM</source>
         <translation>%1 U/min</translation>
     </message>
@@ -3111,16 +3478,11 @@ Es werden keine Pakete automatisch installiert.</translation>
         <source>Unavailable</source>
         <translation>Nicht verfügbar</translation>
     </message>
-    <message>
-        <location line="+171"/>
-        <source>Fan policy controls require a Control1 connection. Temperature monitoring remains available where sensors are detected.</source>
-        <translation>Die Lüftersteuerung benötigt eine Control1-Verbindung. Die Temperaturüberwachung bleibt für erkannte Sensoren verfügbar.</translation>
-    </message>
 </context>
 <context>
     <name>FanRescanPopup</name>
     <message>
-        <location filename="../src/qml/components/FanRescanPopup.qml" line="+17"/>
+        <location filename="../src/qml/components/FanRescanPopup.qml" line="+18"/>
         <location line="+89"/>
         <source>Initializing Hardware Probe...</source>
         <translation>Hardware-Prüfung wird initialisiert...</translation>
@@ -3162,17 +3524,7 @@ Es werden keine Pakete automatisch installiert.</translation>
         <translation>Scannt /sys/class/thermal und Chips zur Hardwareüberwachung des Mainboards</translation>
     </message>
     <message>
-        <location line="+28"/>
-        <source>NVIDIA NV-CONTROL &amp; Fan Tachometers</source>
-        <translation>NVIDIA NV-CONTROL &amp; Lüfter-Drehzahlmesser</translation>
-    </message>
-    <message>
-        <location line="+8"/>
-        <source>Probes dedicated GPU cooling channels and PWM control registers</source>
-        <translation>Untersucht dedizierte GPU-Kühlkanäle und PWM-Steuerregister</translation>
-    </message>
-    <message>
-        <location line="+29"/>
+        <location line="+65"/>
         <source>Non-intrusive probe: Fan speeds will not be interrupted during this scan.</source>
         <translation>Nicht-intrusive Sonde: Die Lüfterdrehzahlen werden bei diesem Scan nicht unterbrochen.</translation>
     </message>
@@ -3202,7 +3554,18 @@ Es werden keine Pakete automatisch installiert.</translation>
         <translation>Kühllüfter auflisten und bereitgestellte Sensortelemetrie aktualisieren</translation>
     </message>
     <message>
-        <location line="+349"/>
+        <location line="+137"/>
+        <location line="+189"/>
+        <source>Graphics card fans</source>
+        <translation>Lüfter der Grafikkarte</translation>
+    </message>
+    <message>
+        <location line="-181"/>
+        <source>Asks the graphics driver for its fans and whether their speed can be set</source>
+        <translation>Fragt den Grafiktreiber nach seinen Lüftern und ob ihre Drehzahl eingestellt werden kann</translation>
+    </message>
+    <message>
+        <location line="+204"/>
         <source>Telemetry Refresh &amp; Sensor Sync</source>
         <translation>Telemetrie-Aktualisierung &amp; Sensorsynchronisation</translation>
     </message>
@@ -3232,12 +3595,7 @@ Es werden keine Pakete automatisch installiert.</translation>
         <translation>gefunden</translation>
     </message>
     <message>
-        <location line="+57"/>
-        <source>Fan Channel</source>
-        <translation>Lüfterkanal</translation>
-    </message>
-    <message>
-        <location line="+9"/>
+        <location line="+66"/>
         <source>%1 RPM • %2%</source>
         <translation>%1 U/min • %2%</translation>
     </message>
@@ -3282,12 +3640,7 @@ Es werden keine Pakete automatisch installiert.</translation>
         <translation>Linux HWMON- &amp; ACPI-Controller</translation>
     </message>
     <message>
-        <location line="+23"/>
-        <source>NVIDIA GPU NV-CONTROL Interfaces</source>
-        <translation>NVIDIA GPU NV-CONTROL-Schnittstellen</translation>
-    </message>
-    <message>
-        <location line="+261"/>
+        <location line="+284"/>
         <source>Done</source>
         <translation>Fertig</translation>
     </message>
@@ -3326,18 +3679,18 @@ Es werden keine Pakete automatisch installiert.</translation>
 <context>
     <name>FanSettingsPopup</name>
     <message>
-        <location filename="../src/qml/components/FanSettingsPopup.qml" line="+633"/>
+        <location filename="../src/qml/components/FanSettingsPopup.qml" line="+595"/>
         <source>Silent</source>
         <translation>Leise</translation>
     </message>
     <message>
         <location line="+1"/>
-        <location line="+271"/>
+        <location line="+272"/>
         <source>Balanced</source>
         <translation>Ausgewogen</translation>
     </message>
     <message>
-        <location line="-270"/>
+        <location line="-271"/>
         <source>Performance</source>
         <translation>Leistung</translation>
     </message>
@@ -3357,63 +3710,23 @@ Es werden keine Pakete automatisch installiert.</translation>
         <translation>Automatisch</translation>
     </message>
     <message>
-        <location line="-499"/>
-        <source>Acoustic priority profile. Minimizes fan noise and delays speed ramp-up for quiet operation.</source>
-        <translation>Akustik-Prioritätsprofil. Minimiert Lüftergeräusche und verzögert das Hochdrehen.</translation>
-    </message>
-    <message>
-        <location line="+2"/>
-        <source>Dynamically balances thermal dissipation and acoustic comfort based on workload.</source>
-        <translation>Gleicht Wärmeableitung und akustischen Komfort lastabhängig dynamisch aus.</translation>
-    </message>
-    <message>
-        <location line="+2"/>
-        <source>Aggressive cooling profile providing maximum sustained airflow for heavy loads.</source>
-        <translation>Aggressives Kühlprofil für maximalen Luftstrom bei hoher Systemlast.</translation>
-    </message>
-    <message>
-        <location line="+2"/>
-        <source>Locked fixed fan speed percentage set directly by the manual slider.</source>
-        <translation>Gesperrte feste Lüfterdrehzahl, direkt über den manuellen Schieberegler eingestellt.</translation>
-    </message>
-    <message>
-        <location line="+2"/>
-        <source>Multi-point custom temperature-to-speed fan curve with smooth interpolation.</source>
-        <translation>Benutzerdefinierte Mehrpunkt-Temperatur-Drehzahl-Kurve mit sanfter Interpolation.</translation>
-    </message>
-    <message>
-        <location line="+3"/>
-        <source>Automatic cooling curve managed natively by hardware VBIOS / BIOS thermal controllers.</source>
-        <translation>Automatische Kühlkurve, nativ von VBIOS/BIOS-Thermalcontrollern gesteuert.</translation>
-    </message>
-    <message>
-        <location line="+1083"/>
+        <location line="+602"/>
         <source>Native automatic curve dynamically controlled by hardware thermals and firmware.</source>
         <translation>Native automatische Kurve, dynamisch gesteuert durch Hardware-Temperaturen und Firmware.</translation>
     </message>
     <message>
-        <location line="+146"/>
+        <location line="+126"/>
         <source>Reset to Auto</source>
         <translation>Auf Auto zurücksetzen</translation>
     </message>
     <message>
-        <location line="-982"/>
+        <location line="-971"/>
         <location line="+26"/>
         <source>Close</source>
         <translation>Schließen</translation>
     </message>
     <message>
-        <location line="-225"/>
-        <source>The automatic fan mode could not be restored.</source>
-        <translation>Der automatische Lüftermodus konnte nicht wiederhergestellt werden.</translation>
-    </message>
-    <message>
-        <location line="+99"/>
-        <source>Fan Settings &amp; Dynamics</source>
-        <translation>Lüftereinstellungen &amp; Dynamik</translation>
-    </message>
-    <message>
-        <location line="+63"/>
+        <location line="-56"/>
         <source>Save name</source>
         <translation>Namen speichern</translation>
     </message>
@@ -3424,17 +3737,7 @@ Es werden keine Pakete automatisch installiert.</translation>
         <translation>Lüfter umbenennen</translation>
     </message>
     <message>
-        <location line="+23"/>
-        <source>Hardware Channel: %1 • Interface: %2</source>
-        <translation>Hardwarekanal: %1 • Schnittstelle: %2</translation>
-    </message>
-    <message>
-        <location line="+77"/>
-        <source>This channel provides telemetry only. Its BIOS, firmware, or driver owns fan control, so ro-Control will not present simulated settings.</source>
-        <translation>Dieser Kanal liefert nur Telemetriedaten. BIOS, Firmware oder Treiber steuern den Lüfter, daher bietet ro-Control keine simulierten Einstellungen an.</translation>
-    </message>
-    <message>
-        <location line="+32"/>
+        <location line="+125"/>
         <source>LIVE SPEED</source>
         <translation>LIVE-DREHZAHL</translation>
     </message>
@@ -3444,7 +3747,12 @@ Es werden keine Pakete automatisch installiert.</translation>
         <translation>DREHZAHLMESSER</translation>
     </message>
     <message>
-        <location line="+16"/>
+        <location line="+9"/>
+        <source>Unavailable</source>
+        <translation>Nicht verfügbar</translation>
+    </message>
+    <message>
+        <location line="+9"/>
         <source>Active Airflow Cooling</source>
         <translation>Aktive Luftkühlung</translation>
     </message>
@@ -3484,7 +3792,7 @@ Es werden keine Pakete automatisch installiert.</translation>
         <translation>Schnell-Voreinstellungen:</translation>
     </message>
     <message>
-        <location line="+11"/>
+        <location line="+12"/>
         <source>0% (Stop)</source>
         <translation>0% (Stopp)</translation>
     </message>
@@ -3524,12 +3832,17 @@ Es werden keine Pakete automatisch installiert.</translation>
         <translation>Abgestuft</translation>
     </message>
     <message>
-        <location line="+218"/>
+        <location line="+192"/>
+        <source>Below %1 this card runs its fan by itself.</source>
+        <translation>Unter %1 steuert diese Karte ihren Lüfter selbst.</translation>
+    </message>
+    <message>
+        <location line="+34"/>
         <source>Point %1 (%2°C)</source>
         <translation>Punkt %1 (%2°C)</translation>
     </message>
     <message>
-        <location line="+70"/>
+        <location line="+68"/>
         <source>Profile Cooling Dynamics</source>
         <translation>Profil-Kühldynamik</translation>
     </message>
@@ -3549,54 +3862,29 @@ Es werden keine Pakete automatisch installiert.</translation>
         <translation>Notfall-100%-Thermoschutz-Schwellenwert</translation>
     </message>
     <message>
-        <location line="+71"/>
-        <source>Testing (100%)...</source>
-        <translation>Wird getestet (100%)...</translation>
-    </message>
-    <message>
-        <location line="+0"/>
-        <source>Quick Test 100%</source>
-        <translation>Schnelltest 100%</translation>
-    </message>
-    <message>
-        <location line="+30"/>
-        <source>Direct fan control unavailable</source>
-        <translation>Direkte Lüftersteuerung nicht verfügbar</translation>
-    </message>
-    <message>
-        <location line="+10"/>
-        <source>GPU fan test could not start. Enable NVIDIA Coolbits / fan control first.</source>
-        <translation>Der GPU-Lüftertest konnte nicht gestartet werden. Aktivieren Sie zuerst NVIDIA Coolbits bzw. die Lüftersteuerung.</translation>
-    </message>
-    <message>
-        <location line="+47"/>
+        <location line="+138"/>
         <source>Apply &amp; Save Settings</source>
         <translation>Einstellungen anwenden &amp; speichern</translation>
     </message>
     <message>
-        <location line="-181"/>
+        <location line="-161"/>
         <source>Acoustic priority requests lower fan duty. The achievable speed depends on hardware and thermal limits.</source>
         <translation>Die Geräuschpriorität fordert eine niedrigere Lüfterleistung an. Die erreichbare Drehzahl hängt von Hardware und Temperaturgrenzen ab.</translation>
     </message>
     <message>
-        <location line="-661"/>
+        <location line="-668"/>
         <source>Fan stopped</source>
         <translation>Lüfter steht</translation>
     </message>
     <message>
-        <location line="-68"/>
-        <location line="+59"/>
+        <location line="-70"/>
+        <location line="+61"/>
         <location line="+38"/>
         <source>No sample</source>
         <translation>Kein Messwert</translation>
     </message>
     <message>
-        <location line="-413"/>
-        <source>Some fan settings could not be applied or verified.</source>
-        <translation>Einige Lüftereinstellungen konnten nicht angewendet oder überprüft werden.</translation>
-    </message>
-    <message>
-        <location line="+274"/>
+        <location line="-141"/>
         <source>Thermal protection is active.</source>
         <translation>Der Temperaturschutz ist aktiv.</translation>
     </message>
@@ -3606,27 +3894,32 @@ Es werden keine Pakete automatisch installiert.</translation>
         <translation>Die Lüftersteuerung ist erst verfügbar, wenn der Controller einen aktuellen Messwert liefert.</translation>
     </message>
     <message>
-        <location line="+271"/>
+        <location line="+1"/>
+        <source>The speed of this fan can no longer be set.</source>
+        <translation>Die Drehzahl dieses Lüfters kann nicht mehr eingestellt werden.</translation>
+    </message>
+    <message>
+        <location line="+272"/>
         <source>Manual fan speed (%)</source>
         <translation>Manuelle Lüfterdrehzahl (%)</translation>
     </message>
     <message>
-        <location line="+263"/>
+        <location line="+265"/>
         <source>Fan speed by temperature</source>
         <translation>Lüfterdrehzahl nach Temperatur</translation>
     </message>
     <message>
-        <location line="+172"/>
+        <location line="+179"/>
         <source>Fan speed for point %1 (%)</source>
         <translation>Lüfterdrehzahl für Punkt %1 (%)</translation>
     </message>
     <message>
-        <location line="+104"/>
+        <location line="+102"/>
         <source>Thermal limit (°C)</source>
         <translation>Temperaturgrenze (°C)</translation>
     </message>
     <message>
-        <location line="-961"/>
+        <location line="-963"/>
         <source>Fan name</source>
         <translation>Lüftername</translation>
     </message>
@@ -3636,7 +3929,17 @@ Es werden keine Pakete automatisch installiert.</translation>
         <translation>Lüfternamen speichern</translation>
     </message>
     <message>
-        <location line="+1045"/>
+        <location line="+995"/>
+        <source>Stop the test</source>
+        <translation>Test beenden</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Test at full speed</source>
+        <translation>Mit voller Drehzahl testen</translation>
+    </message>
+    <message>
+        <location line="+32"/>
         <source>The fan controller accepted the requested settings.</source>
         <translation>Die Lüftersteuerung hat die angeforderten Einstellungen angenommen.</translation>
     </message>
@@ -3652,7 +3955,7 @@ Es werden keine Pakete automatisch installiert.</translation>
 <context>
     <name>GpuMonitor</name>
     <message>
-        <location filename="../src/backend/monitor/gpumonitor.cpp" line="+1675"/>
+        <location filename="../src/backend/monitor/gpumonitor.cpp" line="+1692"/>
         <source>GPU telemetry is being read from Linux metrics.</source>
         <translation>GPU-Telemetrie wird aus Linux-Metriken gelesen.</translation>
     </message>
@@ -3662,18 +3965,18 @@ Es werden keine Pakete automatisch installiert.</translation>
         <translation>GPU-Telemetrie wird aus nvidia-smi gelesen.</translation>
     </message>
     <message>
-        <location line="-924"/>
-        <location line="+696"/>
+        <location line="-939"/>
+        <location line="+705"/>
         <source>GPU temperature measurement expired.</source>
         <translation>Die GPU-Temperaturmessung ist veraltet.</translation>
     </message>
     <message>
-        <location line="-584"/>
+        <location line="-593"/>
         <source>Waiting for the selected GPU temperature.</source>
         <translation>Warten auf die Temperatur der ausgewählten GPU.</translation>
     </message>
     <message>
-        <location line="+594"/>
+        <location line="+607"/>
         <source>GPU telemetry is unavailable for the selected device.</source>
         <translation>Für das ausgewählte Gerät sind keine GPU-Messwerte verfügbar.</translation>
     </message>
@@ -3683,7 +3986,7 @@ Es werden keine Pakete automatisch installiert.</translation>
         <translation>Für das ausgewählte Gerät ist keine GPU-Temperatur verfügbar.</translation>
     </message>
     <message>
-        <location line="+337"/>
+        <location line="+339"/>
         <source>System resumed from suspend; refreshing GPU telemetry.</source>
         <translation>System aus dem Ruhezustand aufgewacht; GPU-Messwerte werden aktualisiert.</translation>
     </message>
@@ -4102,8 +4405,8 @@ Es werden keine Pakete automatisch installiert.</translation>
 <context>
     <name>Main</name>
     <message>
-        <location filename="../src/qml/Main.qml" line="+46"/>
-        <location filename="../src/main.cpp" line="+165"/>
+        <location filename="../src/qml/Main.qml" line="+44"/>
+        <location filename="../src/main.cpp" line="+164"/>
         <source>Hardware Center</source>
         <translation>Hardware Center</translation>
     </message>
@@ -4114,7 +4417,7 @@ Es werden keine Pakete automatisch installiert.</translation>
     </message>
     <message>
         <location line="-12"/>
-        <location filename="../src/main.cpp" line="+631"/>
+        <location filename="../src/main.cpp" line="+609"/>
         <source>System Monitor</source>
         <translation>Systemmonitor</translation>
     </message>
@@ -4208,7 +4511,12 @@ Es werden keine Pakete automatisch installiert.</translation>
         <translation>RO-ASD-Ökosystem</translation>
     </message>
     <message>
-        <location line="-17"/>
+        <location line="+114"/>
+        <source>%1 settings</source>
+        <translation>%1-Einstellungen</translation>
+    </message>
+    <message>
+        <location line="-131"/>
         <location filename="../src/main.cpp" line="-6"/>
         <source>System Health</source>
         <translation>Systemzustand</translation>
@@ -5604,6 +5912,338 @@ Fahren Sie nur fort, wenn Sie diese Bedingungen akzeptieren.</translation>
     </message>
 </context>
 <context>
+    <name>PowerModeCard</name>
+    <message>
+        <location filename="../src/qml/components/PowerModeCard.qml" line="+43"/>
+        <source>Power saving is on</source>
+        <translation>Der Energiesparmodus ist an</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Balanced mode is on</source>
+        <translation>Der ausgeglichene Modus ist an</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Performance mode is on</source>
+        <translation>Der Leistungsmodus ist an</translation>
+    </message>
+    <message>
+        <location line="+7"/>
+        <source>Quieter and cooler, the battery lasts longer</source>
+        <translation>Leiser und kühler, der Akku hält länger</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Suits everyday work</source>
+        <translation>Passt für alltägliche Aufgaben</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>For games and heavy work, warmer and louder</source>
+        <translation>Für Spiele und anspruchsvolle Aufgaben, wärmer und lauter</translation>
+    </message>
+    <message>
+        <location line="+7"/>
+        <source>Performance is reduced because the computer is on a lap.</source>
+        <translation>Die Leistung ist verringert, weil der Computer auf dem Schoß steht.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Performance is reduced because the computer is hot.</source>
+        <translation>Die Leistung ist verringert, weil der Computer heiß ist.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Performance is reduced at the moment.</source>
+        <translation>Die Leistung ist zurzeit verringert.</translation>
+    </message>
+    <message>
+        <location line="+4"/>
+        <source>Power mode</source>
+        <translation>Energiemodus</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>The mode cannot be changed</source>
+        <translation>Der Modus lässt sich nicht ändern</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Checking…</source>
+        <translation>Wird geprüft…</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>The system service that switches modes is not running.</source>
+        <translation>Der Systemdienst, der die Modi umschaltet, läuft nicht.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Show the service</source>
+        <translation>Dienst anzeigen</translation>
+    </message>
+    <message>
+        <location line="+36"/>
+        <source>Permission was not given, the mode stays as it was.</source>
+        <translation>Die Erlaubnis wurde nicht erteilt, der Modus bleibt, wie er war.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>The mode was requested, but the system did not confirm it.</source>
+        <translation>Der Modus wurde angefordert, aber vom System nicht bestätigt.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>The mode could not be changed. Try again.</source>
+        <translation>Der Modus konnte nicht geändert werden. Versuchen Sie es erneut.</translation>
+    </message>
+</context>
+<context>
+    <name>PowerView</name>
+    <message>
+        <location filename="../src/qml/components/PowerView.qml" line="+43"/>
+        <source>%1 h %2 min</source>
+        <translation>%1 Std. %2 Min.</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>%1 min</source>
+        <translation>%1 Min.</translation>
+    </message>
+    <message>
+        <location line="+7"/>
+        <source>Charging, full in about %1</source>
+        <translation>Wird geladen, voll in etwa %1</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Charging</source>
+        <translation>Wird geladen</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Running on battery, about %1 left</source>
+        <translation>Akkubetrieb, reicht noch etwa %1</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Running on battery</source>
+        <translation>Akkubetrieb</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Full and plugged in</source>
+        <translation>Voll und am Netz</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Full</source>
+        <translation>Voll</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Plugged in, charging is paused</source>
+        <translation>Am Netz, das Laden pausiert</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Not charging</source>
+        <translation>Wird nicht geladen</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Plugged in</source>
+        <translation>Am Netz</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>The battery does not report its state</source>
+        <translation>Der Akku meldet seinen Zustand nicht</translation>
+    </message>
+    <message>
+        <location line="+9"/>
+        <source>The battery holds %1 of its original charge: %2 Wh instead of %3 Wh.</source>
+        <translation>Der Akku hält noch %1 seiner ursprünglichen Ladung: %2 Wh statt %3 Wh.</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>The battery holds %1 of its original charge.</source>
+        <translation>Der Akku hält noch %1 seiner ursprünglichen Ladung.</translation>
+    </message>
+    <message>
+        <location line="+7"/>
+        <source>Model</source>
+        <translation>Modell</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Charge now</source>
+        <translation>Aktuelle Ladung</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Holds when full</source>
+        <translation>Kapazität heute</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Held when new</source>
+        <translation>Kapazität im Neuzustand</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Charge cycles</source>
+        <translation>Ladezyklen</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Charging with</source>
+        <translation>Ladeleistung</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Power drawn from the battery</source>
+        <translation>Entnahme aus dem Akku</translation>
+    </message>
+    <message>
+        <location line="+27"/>
+        <location line="+90"/>
+        <source>Battery</source>
+        <translation>Akku</translation>
+    </message>
+    <message>
+        <location line="-84"/>
+        <source>From the next charge on, charging stops at %1 so that the battery ages more slowly.</source>
+        <translation>Ab dem nächsten Mal stoppt das Laden bei %1, damit der Akku langsamer altert.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Charging stops at %1 so that the battery ages more slowly.</source>
+        <translation>Das Laden stoppt bei %1, damit der Akku langsamer altert.</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Change the charge limit</source>
+        <translation>Ladegrenze ändern</translation>
+    </message>
+    <message>
+        <location line="+11"/>
+        <source>Charge</source>
+        <translation>Ladung</translation>
+    </message>
+    <message>
+        <location line="+22"/>
+        <source>Power use right now</source>
+        <translation>Aktueller Verbrauch</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>The processor draws %1, the graphics card %2</source>
+        <translation>Der Prozessor verbraucht %1, die Grafikkarte %2</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>The processor draws %1</source>
+        <translation>Der Prozessor verbraucht %1</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>The graphics card draws %1</source>
+        <translation>Die Grafikkarte verbraucht %1</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>This computer does not report its power use</source>
+        <translation>Dieser Computer meldet seinen Verbrauch nicht</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>The power use cannot be read at the moment</source>
+        <translation>Der Verbrauch lässt sich gerade nicht auslesen</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>The power use of the processor is not shown: Linux only lets the administrator read it.</source>
+        <translation>Der Verbrauch des Prozessors fehlt: Linux lässt ihn nur vom Administrator auslesen.</translation>
+    </message>
+    <message>
+        <location line="+9"/>
+        <source>Game mode</source>
+        <translation>Spielmodus</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>On, a game is using it</source>
+        <translation>An, ein Spiel benutzt ihn</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Ready</source>
+        <translation>Bereit</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>It does not respond</source>
+        <translation>Er antwortet nicht</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>The computer gives the game more of its speed until you close it.</source>
+        <translation>Der Computer gibt dem Spiel mehr Leistung, bis Sie es schließen.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Games that support GameMode switch it on when they start.</source>
+        <translation>Spiele mit GameMode-Unterstützung schalten ihn beim Start ein.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Games still run, but without the extra speed.</source>
+        <translation>Spiele laufen trotzdem, nur ohne die zusätzliche Leistung.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Check again</source>
+        <translation>Erneut prüfen</translation>
+    </message>
+    <message>
+        <location line="+10"/>
+        <source>Technical information</source>
+        <translation>Technische Informationen</translation>
+    </message>
+    <message>
+        <location line="+5"/>
+        <source>Power mode service</source>
+        <translation>Dienst für den Energiemodus</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Not running</source>
+        <translation>Läuft nicht</translation>
+    </message>
+    <message>
+        <location line="+6"/>
+        <source>Power source</source>
+        <translation>Stromquelle</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Mains</source>
+        <translation>Netzstrom</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Unknown</source>
+        <translation>Unbekannt</translation>
+    </message>
+    <message>
+        <location line="+9"/>
+        <source>Temperature sensors (%1)</source>
+        <translation>Temperatursensoren (%1)</translation>
+    </message>
+</context>
+<context>
     <name>ProcessDetails</name>
     <message>
         <location filename="../src/qml/components/ProcessDetails.qml" line="+31"/>
@@ -6143,7 +6783,7 @@ Fahren Sie nur fort, wenn Sie diese Bedingungen akzeptieren.</translation>
 <context>
     <name>RoControl::DiagnosticsCenter</name>
     <message>
-        <location filename="../src/backend/system/diagnosticscenter.cpp" line="+1297"/>
+        <location filename="../src/backend/system/diagnosticscenter.cpp" line="+1255"/>
         <source>System diagnostic report</source>
         <translation>Systemdiagnosebericht</translation>
     </message>
@@ -7066,6 +7706,14 @@ Fahren Sie nur fort, wenn Sie diese Bedingungen akzeptieren.</translation>
     </message>
 </context>
 <context>
+    <name>StatusCard</name>
+    <message>
+        <location filename="../src/qml/components/StatusCard.qml" line="+156"/>
+        <source>Details</source>
+        <translation>Details</translation>
+    </message>
+</context>
+<context>
     <name>StatusText</name>
     <message>
         <location filename="../src/qml/style/StatusText.js" line="+9"/>
@@ -7158,7 +7806,7 @@ Fahren Sie nur fort, wenn Sie diese Bedingungen akzeptieren.</translation>
         <translation>Konnte nicht geprüft werden</translation>
     </message>
     <message>
-        <location line="+6"/>
+        <location line="+35"/>
         <source>Power saver</source>
         <translation>Energiesparmodus</translation>
     </message>
@@ -7173,7 +7821,7 @@ Fahren Sie nur fort, wenn Sie diese Bedingungen akzeptieren.</translation>
         <translation>Leistung</translation>
     </message>
     <message>
-        <location line="-40"/>
+        <location line="-69"/>
         <source>Requirement met</source>
         <translation>Anforderung erfüllt</translation>
     </message>
@@ -7204,41 +7852,41 @@ Fahren Sie nur fort, wenn Sie diese Bedingungen akzeptieren.</translation>
     </message>
     <message>
         <location line="+2"/>
-        <location line="+36"/>
+        <location line="+65"/>
         <source>Disabled</source>
         <translation>Deaktiviert</translation>
     </message>
     <message>
-        <location line="-37"/>
-        <location line="+36"/>
+        <location line="-66"/>
+        <location line="+65"/>
         <source>Enabled</source>
         <translation>Aktiviert</translation>
     </message>
     <message>
-        <location line="-38"/>
+        <location line="-67"/>
         <source>Not Detected</source>
         <translation>Nicht erkannt</translation>
     </message>
     <message>
         <location line="+4"/>
-        <location line="+29"/>
+        <location line="+58"/>
         <source>Not found</source>
         <translation>Nicht gefunden</translation>
     </message>
     <message>
-        <location line="-38"/>
+        <location line="-67"/>
         <source>Supported</source>
         <translation>Unterstützt</translation>
     </message>
     <message>
         <location line="+10"/>
-        <location line="+35"/>
+        <location line="+64"/>
         <location line="+87"/>
         <source>Unknown</source>
         <translation>Unbekannt</translation>
     </message>
     <message>
-        <location line="-128"/>
+        <location line="-157"/>
         <source>Verified Ready</source>
         <translation>Einsatzbereitschaft verifiziert</translation>
     </message>
@@ -7248,7 +7896,7 @@ Fahren Sie nur fort, wenn Sie diese Bedingungen akzeptieren.</translation>
         <translation>Eingeschränkt</translation>
     </message>
     <message>
-        <location line="+62"/>
+        <location line="+91"/>
         <source>%1 %2</source>
         <translation>%1 %2</translation>
     </message>
@@ -7263,7 +7911,7 @@ Fahren Sie nur fort, wenn Sie diese Bedingungen akzeptieren.</translation>
         <translation>Leise</translation>
     </message>
     <message>
-        <location line="-47"/>
+        <location line="-76"/>
         <source>Connected</source>
         <translation>Verbunden</translation>
     </message>
@@ -7283,7 +7931,67 @@ Fahren Sie nur fort, wenn Sie diese Bedingungen akzeptieren.</translation>
         <translation>Keine Dienste gemeldet</translation>
     </message>
     <message>
-        <location line="+51"/>
+        <location line="+45"/>
+        <source>Permission was not given, so nothing was changed.</source>
+        <translation>Die Erlaubnis wurde nicht erteilt, daher wurde nichts geändert.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>The graphics card is too hot, so its fan stays at full speed.</source>
+        <translation>Die Grafikkarte ist zu heiß, daher bleibt ihr Lüfter bei voller Drehzahl.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Another change is still being made. Try again in a moment.</source>
+        <translation>Eine andere Änderung läuft noch. Versuchen Sie es gleich noch einmal.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>This hardware does not allow the change.</source>
+        <translation>Diese Hardware lässt die Änderung nicht zu.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>The hardware does not accept this value.</source>
+        <translation>Die Hardware akzeptiert diesen Wert nicht.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>The graphics card&apos;s temperature cannot be read right now, so its fan was not changed.</source>
+        <translation>Die Temperatur der Grafikkarte kann gerade nicht gelesen werden, daher wurde ihr Lüfter nicht geändert.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>The driver refused the change.</source>
+        <translation>Der Treiber hat die Änderung abgelehnt.</translation>
+    </message>
+    <message>
+        <location line="+8"/>
+        <source>Processor fan</source>
+        <translation>Prozessorlüfter</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Graphics card fan</source>
+        <translation>Grafikkartenlüfter</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Middle fan</source>
+        <translation>Mittlerer Lüfter</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Case fan</source>
+        <translation>Gehäuselüfter</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>%1 fan</source>
+        <translation>Lüfter der %1</translation>
+    </message>
+    <message>
+        <location line="+15"/>
         <source>Integrated</source>
         <translation>Integriert</translation>
     </message>
@@ -7496,7 +8204,7 @@ Fahren Sie nur fort, wenn Sie diese Bedingungen akzeptieren.</translation>
 <context>
     <name>SystemMonitorPage</name>
     <message>
-        <location filename="../src/qml/pages/SystemMonitorPage.qml" line="+405"/>
+        <location filename="../src/qml/pages/SystemMonitorPage.qml" line="+351"/>
         <source>process</source>
         <translation>Prozess</translation>
     </message>
@@ -7516,17 +8224,17 @@ Fahren Sie nur fort, wenn Sie diese Bedingungen akzeptieren.</translation>
         <translation>Aktualisieren</translation>
     </message>
     <message>
-        <location line="+1105"/>
+        <location line="+971"/>
         <source>unknown</source>
         <translation>unbekannt</translation>
     </message>
     <message>
-        <location line="-586"/>
+        <location line="-452"/>
         <source>Process telemetry is not available. The /proc filesystem is not mounted or readable.</source>
         <translation>Prozess-Telemetrie nicht verfügbar. Das /proc-Dateisystem ist nicht eingehängt oder nicht lesbar.</translation>
     </message>
     <message>
-        <location line="+307"/>
+        <location line="+173"/>
         <source>Block device I/O counters and filesystem usage</source>
         <translation>I/O-Zähler der Blockgeräte und Dateisystem-Benutzung</translation>
     </message>
@@ -7581,12 +8289,7 @@ Fahren Sie nur fort, wenn Sie diese Bedingungen akzeptieren.</translation>
         <translation>Prozess beenden</translation>
     </message>
     <message>
-        <location line="-1365"/>
-        <source>Unknown</source>
-        <translation>Unbekannt</translation>
-    </message>
-    <message>
-        <location line="+330"/>
+        <location line="-901"/>
         <source>Process identity could not be verified.</source>
         <translation>Die Prozessidentität konnte nicht überprüft werden.</translation>
     </message>
@@ -7598,7 +8301,7 @@ Fahren Sie nur fort, wenn Sie diese Bedingungen akzeptieren.</translation>
     <message>
         <location line="+272"/>
         <location line="+2"/>
-        <location line="+301"/>
+        <location line="+167"/>
         <source>Unavailable</source>
         <translation>Nicht verfügbar</translation>
     </message>
@@ -7683,13 +8386,13 @@ Fahren Sie nur fort, wenn Sie diese Bedingungen akzeptieren.</translation>
         <translation>Netzwerkadressen anzeigen</translation>
     </message>
     <message>
-        <location line="-664"/>
-        <location line="+488"/>
+        <location line="-530"/>
+        <location line="+354"/>
         <source>Storage</source>
         <translation>Datenträger</translation>
     </message>
     <message>
-        <location line="-498"/>
+        <location line="-364"/>
         <source>System Monitor</source>
         <translation>Systemmonitor</translation>
     </message>
@@ -7715,12 +8418,12 @@ Fahren Sie nur fort, wenn Sie diese Bedingungen akzeptieren.</translation>
     </message>
     <message>
         <location line="+120"/>
-        <location line="+898"/>
+        <location line="+764"/>
         <source>Read-only</source>
         <translation>Schreibgeschützt</translation>
     </message>
     <message>
-        <location line="-829"/>
+        <location line="-695"/>
         <source>Open</source>
         <translation>Öffnen</translation>
     </message>
@@ -7750,7 +8453,7 @@ Fahren Sie nur fort, wenn Sie diese Bedingungen akzeptieren.</translation>
         <translation>Erneut versuchen</translation>
     </message>
     <message>
-        <location line="+196"/>
+        <location line="+62"/>
         <source>Manage Storage</source>
         <translation>Datenträger verwalten</translation>
     </message>
@@ -7825,7 +8528,7 @@ Fahren Sie nur fort, wenn Sie diese Bedingungen akzeptieren.</translation>
         <translation>Tunnel</translation>
     </message>
     <message>
-        <location line="-1096"/>
+        <location line="-962"/>
         <source>Confirm %1</source>
         <translation>%1 bestätigen</translation>
     </message>
@@ -7912,7 +8615,7 @@ Fahren Sie nur fort, wenn Sie diese Bedingungen akzeptieren.</translation>
         <translation>Zugehörigen Dienst öffnen</translation>
     </message>
     <message>
-        <location line="+201"/>
+        <location line="+67"/>
         <source>%1 physical · %2 logical or virtual</source>
         <translation>%1 physisch · %2 logisch oder virtuell</translation>
     </message>
@@ -7952,7 +8655,7 @@ Fahren Sie nur fort, wenn Sie diese Bedingungen akzeptieren.</translation>
         <translation>Empfangen %1 • Gesendet %2</translation>
     </message>
     <message>
-        <location line="-1097"/>
+        <location line="-963"/>
         <source>%1 %2?</source>
         <translation>%1 %2?</translation>
     </message>
@@ -7962,7 +8665,7 @@ Fahren Sie nur fort, wenn Sie diese Bedingungen akzeptieren.</translation>
         <translation>SMART</translation>
     </message>
     <message>
-        <location line="+780"/>
+        <location line="+646"/>
         <source>%1 %2 °C</source>
         <translation>%1 %2 °C</translation>
     </message>
@@ -7976,43 +8679,8 @@ Fahren Sie nur fort, wenn Sie diese Bedingungen akzeptieren.</translation>
         <source>MTU: %1</source>
         <translation>MTU: %1</translation>
     </message>
-    <message>
-        <location line="-1160"/>
-        <source>Checking GameMode…</source>
-        <translation>GameMode wird geprüft…</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Process registered</source>
-        <translation>Prozess registriert</translation>
-    </message>
-    <message>
-        <location line="+2"/>
-        <source>Process not registered</source>
-        <translation>Prozess nicht registriert</translation>
-    </message>
-    <message>
-        <location line="+2"/>
-        <source>GameMode unavailable</source>
-        <translation>GameMode nicht verfügbar</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>GameMode access denied</source>
-        <translation>GameMode-Zugriff verweigert</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Process status unsupported</source>
-        <translation>Prozessstatus wird nicht unterstützt</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>GameMode query failed</source>
-        <translation>GameMode-Abfrage fehlgeschlagen</translation>
-    </message>
     <message numerus="yes">
-        <location line="+306"/>
+        <location line="-712"/>
         <source>%n process(es)</source>
         <translation>
             <numerusform>%n Prozess</numerusform>
@@ -8141,82 +8809,7 @@ Fahren Sie nur fort, wenn Sie diese Bedingungen akzeptieren.</translation>
         <translation>Priorität erhöhen</translation>
     </message>
     <message>
-        <location line="+19"/>
-        <source>Game mode and power profile</source>
-        <translation>Spielmodus und Energieprofil</translation>
-    </message>
-    <message>
-        <location line="+22"/>
-        <source>Check GameMode</source>
-        <translation>GameMode prüfen</translation>
-    </message>
-    <message>
-        <location line="+16"/>
-        <source>Application identity</source>
-        <translation>Anwendungsidentität</translation>
-    </message>
-    <message>
-        <location line="+3"/>
-        <source>Unverified process identity (read-only)</source>
-        <translation>Unbestätigte Prozessidentität (schreibgeschützt)</translation>
-    </message>
-    <message>
-        <location line="+14"/>
-        <source>System Default</source>
-        <translation>Systemstandard</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Balanced</source>
-        <translation>Ausgewogen</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Gaming</source>
-        <translation>Gaming</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Performance</source>
-        <translation>Leistung</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Development</source>
-        <translation>Entwicklung</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Power Saver</source>
-        <translation>Energiesparen</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>AI Workload</source>
-        <translation>KI-Arbeitslast</translation>
-    </message>
-    <message>
-        <location line="+5"/>
-        <source>Application profile intent</source>
-        <translation>Anwendungsprofil-Ziel</translation>
-    </message>
-    <message>
-        <location line="+10"/>
-        <source>Save profile</source>
-        <translation>Profil speichern</translation>
-    </message>
-    <message>
-        <location line="+25"/>
-        <source>Release hold</source>
-        <translation>Anforderung freigeben</translation>
-    </message>
-    <message>
-        <location line="+0"/>
-        <source>Hold profile</source>
-        <translation>Profil anfordern</translation>
-    </message>
-    <message>
-        <location line="+431"/>
+        <location line="+417"/>
         <source>End %1?</source>
         <translation>%1 beenden?</translation>
     </message>
@@ -8252,22 +8845,7 @@ Fahren Sie nur fort, wenn Sie diese Bedingungen akzeptieren.</translation>
 <context>
     <name>SystemPage</name>
     <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="-1125"/>
-        <source>Power Profiles service</source>
-        <translation>Dienst für Energieprofile</translation>
-    </message>
-    <message>
-        <location line="+37"/>
-        <source>Refresh GameMode</source>
-        <translation>GameMode aktualisieren</translation>
-    </message>
-    <message>
-        <location line="+53"/>
-        <source>Refresh power information</source>
-        <translation>Energieinformationen aktualisieren</translation>
-    </message>
-    <message>
-        <location line="+829"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="-206"/>
         <source>%1 configured · %2 enabled</source>
         <translation>%1 konfiguriert · %2 aktiviert</translation>
     </message>
@@ -8292,7 +8870,7 @@ Fahren Sie nur fort, wenn Sie diese Bedingungen akzeptieren.</translation>
         <translation>Funktionen: %1</translation>
     </message>
     <message>
-        <location line="-1594"/>
+        <location line="-1097"/>
         <source>Execution environment unknown</source>
         <translation>Ausführungsumgebung unbekannt</translation>
     </message>
@@ -8302,12 +8880,12 @@ Fahren Sie nur fort, wenn Sie diese Bedingungen akzeptieren.</translation>
         <translation>Container (%1)</translation>
     </message>
     <message>
-        <location line="+1555"/>
+        <location line="+1058"/>
         <source>Version</source>
         <translation>Version</translation>
     </message>
     <message>
-        <location line="-1590"/>
+        <location line="-1093"/>
         <source>Unsigned</source>
         <translation>Nicht signiert</translation>
     </message>
@@ -8317,12 +8895,12 @@ Fahren Sie nur fort, wenn Sie diese Bedingungen akzeptieren.</translation>
         <translation>Signiert</translation>
     </message>
     <message>
-        <location line="+1589"/>
+        <location line="+1092"/>
         <source>Operation</source>
         <translation>Betrieb</translation>
     </message>
     <message>
-        <location line="-1687"/>
+        <location line="-1190"/>
         <source>Not running</source>
         <translation>Läuft nicht</translation>
     </message>
@@ -8332,12 +8910,12 @@ Fahren Sie nur fort, wenn Sie diese Bedingungen akzeptieren.</translation>
         <translation>Gemischter Signaturstatus</translation>
     </message>
     <message>
-        <location line="+1621"/>
+        <location line="+1124"/>
         <source>Contract version</source>
         <translation>Vertragsversion</translation>
     </message>
     <message>
-        <location line="-1631"/>
+        <location line="-1134"/>
         <source>AC power</source>
         <translation>Netzstrom</translation>
     </message>
@@ -8387,19 +8965,19 @@ Fahren Sie nur fort, wenn Sie diese Bedingungen akzeptieren.</translation>
     <message>
         <location line="-49"/>
         <location line="+50"/>
-        <location line="+1072"/>
+        <location line="+575"/>
         <source>Motherboard</source>
         <translation>Hauptplatine (Mainboard)</translation>
     </message>
     <message>
-        <location line="-1121"/>
+        <location line="-624"/>
         <location line="+50"/>
-        <location line="+1072"/>
+        <location line="+575"/>
         <source>UEFI / BIOS</source>
         <translation>UEFI / BIOS</translation>
     </message>
     <message>
-        <location line="-1120"/>
+        <location line="-623"/>
         <location line="+49"/>
         <source>System Memory (RAM)</source>
         <translation>Arbeitsspeicher (RAM)</translation>
@@ -8423,24 +9001,24 @@ Fahren Sie nur fort, wenn Sie diese Bedingungen akzeptieren.</translation>
     </message>
     <message>
         <location line="+113"/>
-        <location line="+2283"/>
+        <location line="+1786"/>
         <source>Diagnostic report copied to clipboard.</source>
         <translation>Diagnosebericht in die Zwischenablage kopiert.</translation>
     </message>
     <message>
-        <location line="-2278"/>
+        <location line="-1781"/>
         <source>The report could not be copied. You can copy it manually from this preview.</source>
         <translation>Der Bericht konnte nicht kopiert werden. Sie können ihn manuell aus dieser Vorschau kopieren.</translation>
     </message>
     <message>
-        <location line="+897"/>
+        <location line="+400"/>
         <location line="+1082"/>
         <source>Refreshing…</source>
         <translation>Wird aktualisiert…</translation>
     </message>
     <message>
-        <location line="-1797"/>
-        <location line="+715"/>
+        <location line="-1300"/>
+        <location line="+218"/>
         <location line="+331"/>
         <source>Refresh</source>
         <translation>Aktualisieren</translation>
@@ -8604,18 +9182,18 @@ Fahren Sie nur fort, wenn Sie diese Bedingungen akzeptieren.</translation>
         <translation>Firmware-Neustart konnte nicht initiiert werden. Ihr System unterstützt diese Aktion möglicherweise nicht oder die Autorisierung wurde verweigert.</translation>
     </message>
     <message>
-        <location line="-2602"/>
+        <location line="-2105"/>
         <location line="+44"/>
         <source>Device &amp; Power</source>
         <translation>Gerät &amp; Stromversorgung</translation>
     </message>
     <message>
-        <location line="+1652"/>
+        <location line="+1155"/>
         <source>Operating System &amp; Software Stack</source>
         <translation>Betriebssystem &amp; Software-Stack</translation>
     </message>
     <message>
-        <location line="-1686"/>
+        <location line="-1189"/>
         <location line="+18"/>
         <source>Operating System</source>
         <translation>Betriebssystem</translation>
@@ -8686,7 +9264,7 @@ Fahren Sie nur fort, wenn Sie diese Bedingungen akzeptieren.</translation>
         <translation>Integrierte GPU</translation>
     </message>
     <message>
-        <location line="+1684"/>
+        <location line="+1187"/>
         <source>Diagnostics &amp; System Controls</source>
         <translation>Diagnose &amp; Systemsteuerung</translation>
     </message>
@@ -8696,7 +9274,7 @@ Fahren Sie nur fort, wenn Sie diese Bedingungen akzeptieren.</translation>
         <translation>Ihr System wird sofort neu gestartet und bootet direkt in das UEFI / BIOS-Setup-Dienstprogramm.</translation>
     </message>
     <message>
-        <location line="-2030"/>
+        <location line="-1533"/>
         <source>Power</source>
         <translation>Energie</translation>
     </message>
@@ -8711,12 +9289,7 @@ Fahren Sie nur fort, wenn Sie diese Bedingungen akzeptieren.</translation>
         <translation>Hardware</translation>
     </message>
     <message>
-        <location line="+15"/>
-        <source>Power information is unavailable.</source>
-        <translation>Energieinformationen sind nicht verfügbar.</translation>
-    </message>
-    <message>
-        <location line="+832"/>
+        <location line="+350"/>
         <source>Ecosystem information is unavailable.</source>
         <translation>Informationen zum Ökosystem sind nicht verfügbar.</translation>
     </message>
@@ -8726,106 +9299,34 @@ Fahren Sie nur fort, wenn Sie diese Bedingungen akzeptieren.</translation>
         <translation>%1 GiB</translation>
     </message>
     <message>
-        <location line="-221"/>
-        <location line="+10"/>
-        <source>%1 W</source>
-        <translation>%1 W</translation>
-    </message>
-    <message>
-        <location line="+75"/>
-        <source>%1 h %2 min</source>
-        <translation>%1 Std. %2 Min.</translation>
-    </message>
-    <message>
-        <location line="-419"/>
-        <location line="+43"/>
-        <source>Active profile</source>
-        <translation>Aktives Profil</translation>
-    </message>
-    <message>
-        <location line="+318"/>
-        <source>Battery information is unavailable.</source>
-        <translation>Akkuinformationen sind nicht verfügbar.</translation>
-    </message>
-    <message>
-        <location line="-8"/>
-        <source>Battery monitoring</source>
-        <translation>Akkuüberwachung</translation>
-    </message>
-    <message>
-        <location line="+61"/>
-        <source>Battery power</source>
-        <translation>Akkuleistung</translation>
-    </message>
-    <message>
-        <location line="+139"/>
+        <location line="-2"/>
         <source>CPU</source>
         <translation>CPU</translation>
     </message>
     <message>
-        <location line="-144"/>
-        <source>Capacity health</source>
-        <translation>Kapazitätszustand</translation>
-    </message>
-    <message>
-        <location line="-14"/>
-        <source>Charge</source>
-        <translation>Ladung</translation>
-    </message>
-    <message>
-        <location line="+18"/>
-        <source>Charge power</source>
-        <translation>Ladeleistung</translation>
-    </message>
-    <message>
-        <location line="-1166"/>
+        <location line="-809"/>
         <location line="+6"/>
-        <location line="+1776"/>
+        <location line="+1279"/>
         <source>Connected</source>
         <translation>Verbunden</translation>
     </message>
     <message>
-        <location line="-618"/>
-        <source>Cycles</source>
-        <translation>Zyklen</translation>
-    </message>
-    <message>
-        <location line="+139"/>
+        <location line="-479"/>
         <source>Device and power</source>
         <translation>Gerät und Stromversorgung</translation>
     </message>
     <message>
-        <location line="-136"/>
-        <source>Discharge power</source>
-        <translation>Entladeleistung</translation>
-    </message>
-    <message>
-        <location line="+3"/>
-        <source>Estimated time remaining</source>
-        <translation>Geschätzte Restlaufzeit</translation>
-    </message>
-    <message>
-        <location line="+0"/>
-        <source>Estimated time to full</source>
-        <translation>Geschätzte Zeit bis zur Vollladung</translation>
-    </message>
-    <message>
-        <location line="-1092"/>
+        <location line="-728"/>
         <source>Firmware components</source>
         <translation>Firmwarekomponenten</translation>
     </message>
     <message>
-        <location line="+1082"/>
-        <source>Full charge capacity</source>
-        <translation>Vollladekapazität</translation>
-    </message>
-    <message>
-        <location line="+198"/>
+        <location line="+783"/>
         <source>GPU Devices and Hardware Compatibility</source>
         <translation>Grafikgeräte und Hardwarekompatibilität</translation>
     </message>
     <message>
-        <location line="-1341"/>
+        <location line="-844"/>
         <location line="+35"/>
         <source>GUI running</source>
         <translation>Oberfläche läuft</translation>
@@ -8836,13 +9337,13 @@ Fahren Sie nur fort, wenn Sie diese Bedingungen akzeptieren.</translation>
         <translation>IPC verifiziert</translation>
     </message>
     <message>
-        <location line="+1257"/>
+        <location line="+760"/>
         <source>Installed RAM</source>
         <translation>Installierter RAM</translation>
     </message>
     <message>
-        <location line="-1230"/>
-        <location line="+1546"/>
+        <location line="-733"/>
+        <location line="+1049"/>
         <source>Kernel module signing</source>
         <translation>Kernelmodulsignierung</translation>
     </message>
@@ -8878,33 +9379,18 @@ Fahren Sie nur fort, wenn Sie diese Bedingungen akzeptieren.</translation>
         <translation>Öffnen Sie Lokale KI, um die Sentinel-Verbindung und ausgehandelten Funktionen zu prüfen.</translation>
     </message>
     <message>
-        <location line="-573"/>
-        <source>Open OEM battery controls</source>
-        <translation>OEM-Akkusteuerung öffnen</translation>
-    </message>
-    <message>
-        <location line="+112"/>
+        <location line="-461"/>
         <source>Platform security</source>
         <translation>Plattformsicherheit</translation>
     </message>
     <message>
-        <location line="-581"/>
-        <source>Power source</source>
-        <translation>Stromquelle</translation>
-    </message>
-    <message>
-        <location line="+583"/>
+        <location line="+2"/>
         <source>Processor</source>
         <translation>Prozessor</translation>
     </message>
     <message>
-        <location line="-193"/>
-        <source>Reading battery information…</source>
-        <translation>Akkuinformationen werden gelesen…</translation>
-    </message>
-    <message>
-        <location line="-1037"/>
-        <location line="+1236"/>
+        <location line="-733"/>
+        <location line="+739"/>
         <location line="+305"/>
         <source>Secure Boot</source>
         <translation>Secure Boot</translation>
@@ -8915,23 +9401,13 @@ Fahren Sie nur fort, wenn Sie diese Bedingungen akzeptieren.</translation>
         <translation>Systeminformationen</translation>
     </message>
     <message>
-        <location line="-591"/>
-        <source>System power profile</source>
-        <translation>Systemenergieprofil</translation>
-    </message>
-    <message>
-        <location line="+716"/>
+        <location line="+125"/>
         <location line="+90"/>
         <source>Technical evidence</source>
         <translation>Technische Nachweise</translation>
     </message>
     <message>
-        <location line="-738"/>
-        <source>The current provider exposes no selectable system profiles.</source>
-        <translation>Der aktuelle Anbieter stellt keine auswählbaren Systemprofile bereit.</translation>
-    </message>
-    <message>
-        <location line="+930"/>
+        <location line="+192"/>
         <source>ro-Control system daemon</source>
         <translation>ro-Control-Systemdaemon</translation>
     </message>
@@ -8941,22 +9417,7 @@ Fahren Sie nur fort, wenn Sie diese Bedingungen akzeptieren.</translation>
         <translation>systemd-Dienstverbindung</translation>
     </message>
     <message>
-        <location line="-706"/>
-        <source>Available power measurements</source>
-        <translation>Verfügbare Leistungsmesswerte</translation>
-    </message>
-    <message>
-        <location line="+7"/>
-        <source>CPU package power</source>
-        <translation>CPU-Paketleistung</translation>
-    </message>
-    <message>
-        <location line="+13"/>
-        <source>GPU power draw</source>
-        <translation>GPU-Leistungsaufnahme</translation>
-    </message>
-    <message>
-        <location line="+557"/>
+        <location line="-129"/>
         <location line="+51"/>
         <location line="+98"/>
         <source>Package channels</source>
@@ -8968,25 +9429,22 @@ Fahren Sie nur fort, wenn Sie diese Bedingungen akzeptieren.</translation>
         <translation>Laufender Kernel</translation>
     </message>
     <message>
-        <location line="-1587"/>
+        <location line="-1090"/>
         <source>Running</source>
         <translation>Läuft</translation>
     </message>
     <message>
-        <location line="+1686"/>
+        <location line="+1189"/>
         <source>Installed</source>
         <translation>Installiert</translation>
     </message>
     <message>
-        <location line="-1814"/>
-        <location line="+54"/>
-        <location line="+63"/>
+        <location line="-1200"/>
         <location line="+50"/>
         <location line="+31"/>
         <location line="+10"/>
         <location line="+14"/>
-        <location line="+1015"/>
-        <location line="+304"/>
+        <location line="+822"/>
         <location line="+3"/>
         <location line="+173"/>
         <location line="+1"/>
@@ -8996,7 +9454,7 @@ Fahren Sie nur fort, wenn Sie diese Bedingungen akzeptieren.</translation>
         <translation>Unbekannt</translation>
     </message>
     <message>
-        <location line="-1705"/>
+        <location line="-1208"/>
         <source>Verified RO-Kernel</source>
         <translation>Verifizierter RO-Kernel</translation>
     </message>
@@ -9080,11 +9538,7 @@ Fahren Sie nur fort, wenn Sie diese Bedingungen akzeptieren.</translation>
     <message>
         <location line="+2"/>
         <location line="+64"/>
-        <location line="+580"/>
-        <location line="+355"/>
-        <location line="+9"/>
-        <location line="+57"/>
-        <location line="+177"/>
+        <location line="+681"/>
         <location line="+90"/>
         <location line="+13"/>
         <location line="+3"/>
@@ -9092,7 +9546,7 @@ Fahren Sie nur fort, wenn Sie diese Bedingungen akzeptieren.</translation>
         <translation>Nicht verfügbar</translation>
     </message>
     <message>
-        <location line="-1346"/>
+        <location line="-849"/>
         <source>Unsupported</source>
         <translation>Nicht unterstützt</translation>
     </message>
@@ -9112,7 +9566,7 @@ Fahren Sie nur fort, wenn Sie diese Bedingungen akzeptieren.</translation>
         <translation>Virtuell</translation>
     </message>
     <message>
-        <location line="+1281"/>
+        <location line="+784"/>
         <location line="+1"/>
         <location line="+2"/>
         <source>unknown</source>
@@ -9134,7 +9588,7 @@ Fahren Sie nur fort, wenn Sie diese Bedingungen akzeptieren.</translation>
         <translation>RO-ASD-Ökosystem und Kernelkompatibilität</translation>
     </message>
     <message>
-        <location line="-1552"/>
+        <location line="-1055"/>
         <location line="+12"/>
         <location line="+5"/>
         <location line="+3"/>
@@ -9142,7 +9596,7 @@ Fahren Sie nur fort, wenn Sie diese Bedingungen akzeptieren.</translation>
         <location line="+3"/>
         <location line="+2"/>
         <location line="+72"/>
-        <location line="+1505"/>
+        <location line="+1008"/>
         <location line="+75"/>
         <source>Unverified</source>
         <translation>Nicht verifiziert</translation>
@@ -9163,13 +9617,13 @@ Fahren Sie nur fort, wenn Sie diese Bedingungen akzeptieren.</translation>
         <translation>In Ro-Store öffnen</translation>
     </message>
     <message>
-        <location line="-1446"/>
-        <location line="+835"/>
+        <location line="-949"/>
+        <location line="+338"/>
         <source>Desktop Controls</source>
         <translation>Desktopsteuerung</translation>
     </message>
     <message>
-        <location line="-813"/>
+        <location line="-316"/>
         <source>Sound</source>
         <translation>Ton</translation>
     </message>
@@ -9305,42 +9759,7 @@ Fahren Sie nur fort, wenn Sie diese Bedingungen akzeptieren.</translation>
         <translation>Transaktion in der Vorschau anzeigen</translation>
     </message>
     <message>
-        <location line="+132"/>
-        <source>Performance is limited: %1</source>
-        <translation>Leistung eingeschränkt: %1</translation>
-    </message>
-    <message>
-        <location line="+308"/>
-        <source>No battery detected.</source>
-        <translation>Kein Akku erkannt.</translation>
-    </message>
-    <message>
-        <location line="+13"/>
-        <source>Charging</source>
-        <translation>Wird geladen</translation>
-    </message>
-    <message>
-        <location line="+0"/>
-        <source>Discharging</source>
-        <translation>Wird entladen</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Full</source>
-        <translation>Voll</translation>
-    </message>
-    <message>
-        <location line="+0"/>
-        <source>Not charging</source>
-        <translation>Wird nicht geladen</translation>
-    </message>
-    <message>
-        <location line="+68"/>
-        <source>Hardware temperature sensors</source>
-        <translation>Hardware-Temperatursensoren</translation>
-    </message>
-    <message>
-        <location line="+51"/>
+        <location line="+76"/>
         <source>Hardware and Power</source>
         <translation>Hardware und Energie</translation>
     </message>
@@ -9432,7 +9851,7 @@ Fahren Sie nur fort, wenn Sie diese Bedingungen akzeptieren.</translation>
         <translation>Ein neuerer Kernel ist installiert.</translation>
     </message>
     <message>
-        <location line="-1494"/>
+        <location line="-997"/>
         <source>Enforcing</source>
         <translation>Erzwingend</translation>
     </message>
@@ -9453,7 +9872,7 @@ Fahren Sie nur fort, wenn Sie diese Bedingungen akzeptieren.</translation>
         <translation>%1 %</translation>
     </message>
     <message>
-        <location line="+882"/>
+        <location line="+385"/>
         <source>%1 [%2]%3</source>
         <translation>%1 [%2]%3</translation>
     </message>
@@ -9463,28 +9882,22 @@ Fahren Sie nur fort, wenn Sie diese Bedingungen akzeptieren.</translation>
         <translation>GPU</translation>
     </message>
     <message>
-        <location line="-1401"/>
+        <location line="-904"/>
         <source>App launch only</source>
         <translation>Nur App-Start verfügbar</translation>
     </message>
     <message>
         <location line="+106"/>
-        <location line="+1012"/>
         <source>Battery</source>
         <translation>Akku</translation>
     </message>
     <message>
-        <location line="+13"/>
-        <source>Charge unavailable</source>
-        <translation>Ladestand nicht verfügbar</translation>
-    </message>
-    <message>
-        <location line="+571"/>
+        <location line="+1099"/>
         <source>Connection</source>
         <translation>Verbindung</translation>
     </message>
     <message>
-        <location line="-1664"/>
+        <location line="-1167"/>
         <source>Contract verified</source>
         <translation>Schnittstelle verifiziert</translation>
     </message>
@@ -9495,7 +9908,7 @@ Fahren Sie nur fort, wenn Sie diese Bedingungen akzeptieren.</translation>
         <translation>Inkompatibles Protokoll</translation>
     </message>
     <message>
-        <location line="+1672"/>
+        <location line="+1175"/>
         <source>Installation</source>
         <translation>Installation</translation>
     </message>
@@ -9505,7 +9918,7 @@ Fahren Sie nur fort, wenn Sie diese Bedingungen akzeptieren.</translation>
         <translation>Zuletzt geprüft</translation>
     </message>
     <message>
-        <location line="-1734"/>
+        <location line="-1237"/>
         <location line="+4"/>
         <source>Local data only</source>
         <translation>Nur lokale Daten</translation>
@@ -9521,13 +9934,12 @@ Fahren Sie nur fort, wenn Sie diese Bedingungen akzeptieren.</translation>
         <translation>Nicht geprüft</translation>
     </message>
     <message>
-        <location line="+1707"/>
+        <location line="+1210"/>
         <source>Not installed</source>
         <translation>Nicht installiert</translation>
     </message>
     <message>
-        <location line="-968"/>
-        <location line="+991"/>
+        <location line="+23"/>
         <source>Technical details</source>
         <translation>Technische Details</translation>
     </message>
@@ -9543,372 +9955,9 @@ Fahren Sie nur fort, wenn Sie diese Bedingungen akzeptieren.</translation>
         <translation>Kompatibilität</translation>
     </message>
     <message>
-        <location line="-984"/>
-        <source>Power profile provider</source>
-        <translation>Energieprofilanbieter</translation>
-    </message>
-    <message>
-        <location line="+425"/>
-        <source>Current battery energy</source>
-        <translation>Aktuelle Akkuenergie</translation>
-    </message>
-    <message>
-        <location line="+2"/>
-        <source>Design capacity</source>
-        <translation>Auslegungskapazität</translation>
-    </message>
-    <message>
-        <location line="-343"/>
-        <source>A return to the previous profile could not be verified.</source>
-        <translation>Die Rückkehr zum vorherigen Profil konnte nicht bestätigt werden.</translation>
-    </message>
-    <message>
-        <location line="-432"/>
+        <location line="-835"/>
         <source>System information refresh requested.</source>
         <translation>Die Aktualisierung der Systeminformationen wurde angefordert.</translation>
-    </message>
-    <message>
-        <location line="-444"/>
-        <source>Checking…</source>
-        <translation>Wird geprüft…</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>GameMode installation not detected</source>
-        <translation>GameMode-Installation nicht erkannt</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>GameMode service unavailable</source>
-        <translation>GameMode-Dienst nicht verfügbar</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Available · Inactive</source>
-        <translation>Verfügbar · Inaktiv</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Active for another client</source>
-        <translation>Für einen anderen Client aktiv</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>ro-Control process registered</source>
-        <translation>ro-Control-Prozess registriert</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Access denied</source>
-        <translation>Zugriff verweigert</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Incompatible provider</source>
-        <translation>Inkompatibler Anbieter</translation>
-    </message>
-    <message>
-        <location line="-13"/>
-        <location line="+14"/>
-        <source>Provider error</source>
-        <translation>Anbieterfehler</translation>
-    </message>
-    <message>
-        <location line="-61"/>
-        <location line="+964"/>
-        <source>System Default</source>
-        <translation>Systemstandard</translation>
-    </message>
-    <message>
-        <location line="-963"/>
-        <location line="+964"/>
-        <source>Balanced</source>
-        <translation>Ausgewogen</translation>
-    </message>
-    <message>
-        <location line="-963"/>
-        <location line="+964"/>
-        <source>Gaming</source>
-        <translation>Gaming</translation>
-    </message>
-    <message>
-        <location line="-963"/>
-        <location line="+964"/>
-        <source>Performance</source>
-        <translation>Leistung</translation>
-    </message>
-    <message>
-        <location line="-963"/>
-        <location line="+964"/>
-        <source>Development</source>
-        <translation>Entwicklung</translation>
-    </message>
-    <message>
-        <location line="-963"/>
-        <location line="+964"/>
-        <source>Power Saver</source>
-        <translation>Energiesparen</translation>
-    </message>
-    <message>
-        <location line="-963"/>
-        <location line="+964"/>
-        <source>AI Workload</source>
-        <translation>KI-Arbeitslast</translation>
-    </message>
-    <message>
-        <location line="-963"/>
-        <source>Custom</source>
-        <translation>Benutzerdefiniert</translation>
-    </message>
-    <message>
-        <location line="+7"/>
-        <source>Steam App ID</source>
-        <translation>Steam-App-ID</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Steam · Proton</source>
-        <translation>Steam · Proton</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Flatpak ID</source>
-        <translation>Flatpak-ID</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Desktop application</source>
-        <translation>Desktop-Anwendung</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Unverified process</source>
-        <translation>Unbestätigter Prozess</translation>
-    </message>
-    <message>
-        <location line="+7"/>
-        <source>Application profile preference saved.</source>
-        <translation>Anwendungsprofil-Einstellung gespeichert.</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Application profile preference removed.</source>
-        <translation>Anwendungsprofil-Einstellung entfernt.</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Requesting temporary provider profile hold…</source>
-        <translation>Temporäre Anbieterprofil-Anforderung wird gesendet…</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Temporary provider profile hold is active.</source>
-        <translation>Temporäre Anbieterprofil-Anforderung ist aktiv.</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Temporary profile hold is already active for this application.</source>
-        <translation>Für diese Anwendung ist bereits eine temporäre Profilanforderung aktiv.</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Temporary profile hold released.</source>
-        <translation>Temporäre Profilanforderung freigegeben.</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Application exited; temporary profile hold released.</source>
-        <translation>Anwendung beendet; temporäre Profilanforderung freigegeben.</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Hold released after manual or external profile change.</source>
-        <translation>Anforderung nach manueller oder externer Profiländerung freigegeben.</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Performance hold released due to thermal safety protection.</source>
-        <translation>Leistungsanforderung aufgrund des thermischen Sicherheitsschutzes freigegeben.</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Thermal safety protection is active; performance holds are blocked.</source>
-        <translation>Thermischer Sicherheitsschutz ist aktiv; Leistungsanforderungen sind blockiert.</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Performance hold released on battery power.</source>
-        <translation>Leistungsanforderung im Akkubetrieb freigegeben.</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Performance hold skipped on battery power (AC-only preference).</source>
-        <translation>Leistungsanforderung im Akkubetrieb übersprungen (Nur-Netzbetrieb-Einstellung).</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Temporary profile holds released before system suspend.</source>
-        <translation>Temporäre Profilanforderungen vor dem System-Ruhezustand freigegeben.</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Power profile provider disconnected; active hold invalidated.</source>
-        <translation>Energieprofil-Anbieter getrennt; aktive Anforderung ungültig.</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Power profile provider is unavailable.</source>
-        <translation>Energieprofil-Anbieter ist nicht verfügbar.</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Current provider does not advertise temporary profile holds.</source>
-        <translation>Der aktuelle Anbieter unterstützt keine temporären Profilanforderungen.</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Target profile is not supported by the current provider.</source>
-        <translation>Das Zielprofil wird vom aktuellen Anbieter nicht unterstützt.</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Active system profile differs from requested hold priority.</source>
-        <translation>Das aktive Systemprofil weicht von der angeforderten Priorität ab.</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Provider rejected the temporary profile hold (access denied).</source>
-        <translation>Der Anbieter hat die temporäre Profilanforderung abgelehnt (Zugriff verweigert).</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Target process identity changed; request cancelled.</source>
-        <translation>Zielprozessidentität hat sich geändert; Anforderung abgebrochen.</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Discarded stale response from a previous service owner.</source>
-        <translation>Veraltete Antwort eines früheren Diensteigentümers verworfen.</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>System Default observes the system profile without placing a hold.</source>
-        <translation>Systemstandard beobachtet das Systemprofil ohne temporäre Anforderung.</translation>
-    </message>
-    <message>
-        <location line="+912"/>
-        <source>Gaming &amp; application profile holds</source>
-        <translation>Gaming- &amp; Anwendungsprofil-Anforderungen</translation>
-    </message>
-    <message>
-        <location line="+18"/>
-        <source>Temporary hold contract</source>
-        <translation>Temporärer Anforderungsvertrag</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Provider unavailable</source>
-        <translation>Anbieter nicht verfügbar</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Supported (PPD HoldProfile)</source>
-        <translation>Unterstützt (PPD HoldProfile)</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Unsupported by current provider</source>
-        <translation>Vom aktuellen Anbieter nicht unterstützt</translation>
-    </message>
-    <message>
-        <location line="+14"/>
-        <source>Thermal safety priority</source>
-        <translation>Thermische Sicherheitspriorität</translation>
-    </message>
-    <message>
-        <location line="+2"/>
-        <source>Thermal guard active · performance holds blocked</source>
-        <translation>Thermischer Schutz aktiv · Leistungsanforderungen blockiert</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Normal · HealthGuard priority enforced</source>
-        <translation>Normal · HealthGuard-Priorität aktiv</translation>
-    </message>
-    <message>
-        <location line="+7"/>
-        <source>Active profile holds</source>
-        <translation>Aktive Profilanforderungen</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>%1 owned · %2 external</source>
-        <translation>%1 eigene · %2 externe</translation>
-    </message>
-    <message>
-        <location line="+10"/>
-        <source>Automatically apply approved application profile holds</source>
-        <translation>Genehmigte Anwendungsprofil-Anforderungen automatisch anwenden</translation>
-    </message>
-    <message>
-        <location line="+11"/>
-        <source>Restrict automatic performance holds to AC power</source>
-        <translation>Automatische Leistungsanforderungen auf Netzbetrieb beschränken</translation>
-    </message>
-    <message>
-        <location line="+11"/>
-        <source>Multiple profile holds request different power targets. Provider priority determines the effective system profile.</source>
-        <translation>Mehrere Profilanforderungen verlangen unterschiedliche Energieziele. Die Anbieterpriorität bestimmt das aktive Systemprofil.</translation>
-    </message>
-    <message>
-        <location line="+26"/>
-        <source>%1 → %2</source>
-        <translation>%1 → %2</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>External hold · %1</source>
-        <translation>Externe Anforderung · %1</translation>
-    </message>
-    <message>
-        <location line="+9"/>
-        <source>Release</source>
-        <translation>Freigeben</translation>
-    </message>
-    <message>
-        <location line="+10"/>
-        <source>No verified Steam, Proton, Flatpak, or desktop-scoped applications observed yet. Select a user process in System Monitor to inspect its application identity.</source>
-        <translation>Noch keine bestätigten Steam-, Proton-, Flatpak- oder Desktop-Anwendungen beobachtet. Wählen Sie im Systemmonitor einen Benutzerprozess aus, um dessen Identität zu prüfen.</translation>
-    </message>
-    <message>
-        <location line="+23"/>
-        <source>%1 · Running (PID %2)</source>
-        <translation>%1 · Läuft (PID %2)</translation>
-    </message>
-    <message>
-        <location line="+15"/>
-        <source>Application profile intent</source>
-        <translation>Anwendungsprofil-Ziel</translation>
-    </message>
-    <message>
-        <location line="+24"/>
-        <source>Release hold</source>
-        <translation>Anforderung freigeben</translation>
-    </message>
-    <message>
-        <location line="+0"/>
-        <source>Hold now</source>
-        <translation>Jetzt anfordern</translation>
-    </message>
-    <message>
-        <location line="+30"/>
-        <source>Remove rule</source>
-        <translation>Regel entfernen</translation>
-    </message>
-    <message>
-        <location line="-187"/>
-        <source>Temporary profile changes require hardware validation.</source>
-        <translation>Vorübergehende Profiländerungen erfordern eine Hardwarevalidierung.</translation>
     </message>
 </context>
 <context>
@@ -10084,435 +10133,406 @@ Fahren Sie nur fort, wenn Sie diese Bedingungen akzeptieren.</translation>
 <context>
     <name>VendorDevicePage</name>
     <message>
-        <location filename="../src/qml/pages/VendorDevicePage.qml" line="+227"/>
-        <source>Capabilities and tools</source>
-        <translation>Funktionen und Werkzeuge</translation>
+        <location filename="../src/qml/pages/VendorDevicePage.qml" line="+78"/>
+        <source>Low</source>
+        <translation>Niedrig</translation>
     </message>
     <message>
-        <location line="-10"/>
-        <source>Device Center</source>
-        <translation>Gerätecenter</translation>
+        <location line="+0"/>
+        <source>Medium</source>
+        <translation>Mittel</translation>
     </message>
     <message>
-        <location line="+9"/>
-        <source>Device and controls</source>
-        <translation>Gerät und Steuerung</translation>
+        <location line="+0"/>
+        <source>High</source>
+        <translation>Hoch</translation>
     </message>
     <message>
-        <location line="-182"/>
-        <source>Supported</source>
-        <translation>Unterstützt</translation>
+        <location line="+5"/>
+        <source>The service that applies the ASUS settings.</source>
+        <translation>Der Dienst, der die ASUS-Einstellungen umsetzt.</translation>
     </message>
     <message>
-        <location line="+8"/>
-        <source>Limited</source>
-        <translation>Eingeschränkt</translation>
-    </message>
-    <message>
-        <location line="+4"/>
-        <location line="+388"/>
-        <location line="+237"/>
-        <location line="+9"/>
-        <source>Unavailable</source>
-        <translation>Nicht verfügbar</translation>
-    </message>
-    <message>
-        <location line="-632"/>
-        <source>Unsupported</source>
-        <translation>Nicht unterstützt</translation>
+        <location line="+2"/>
+        <source>Switches between graphics cards. It is no longer developed and not needed.</source>
+        <translation>Wechselt zwischen Grafikkarten. Es wird nicht mehr entwickelt und ist nicht nötig.</translation>
     </message>
     <message>
         <location line="+1"/>
-        <location line="+303"/>
+        <source>Fan curves and power settings for Legion computers.</source>
+        <translation>Lüfterkurven und Energieeinstellungen für Legion-Computer.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Fan and charging settings for MSI computers.</source>
+        <translation>Lüfter- und Ladeeinstellungen für MSI-Computer.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Makes the battery last longer in the background.</source>
+        <translation>Verlängert im Hintergrund die Akkulaufzeit.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Brings firmware updates from the maker.</source>
+        <translation>Bringt Firmware-Updates des Herstellers.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Reads and changes settings in the terminal.</source>
+        <translation>Liest und ändert Einstellungen im Terminal.</translation>
+    </message>
+    <message>
         <location line="+8"/>
+        <source>The fans run quietly</source>
+        <translation>Die Lüfter laufen leise</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>The fans cool as much as they can</source>
+        <translation>Die Lüfter kühlen so stark wie möglich</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>The fans run balanced</source>
+        <translation>Die Lüfter laufen ausgeglichen</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>The fans follow a fixed setting</source>
+        <translation>Die Lüfter folgen einer festen Einstellung</translation>
+    </message>
+    <message>
+        <location line="+13"/>
+        <source>It cannot be changed at the moment.</source>
+        <translation>Sie lässt sich gerade nicht ändern.</translation>
+    </message>
+    <message>
         <location line="+8"/>
-        <location line="+8"/>
-        <location line="+382"/>
+        <source>The charge limit could not be changed. Try again.</source>
+        <translation>Die Ladegrenze konnte nicht geändert werden. Versuchen Sie es erneut.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>The keyboard light could not be changed. Try again.</source>
+        <translation>Die Tastaturbeleuchtung konnte nicht geändert werden. Versuchen Sie es erneut.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>The program could not be opened.</source>
+        <translation>Das Programm konnte nicht geöffnet werden.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Ro-Store could not be opened.</source>
+        <translation>Ro-Store konnte nicht geöffnet werden.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>That did not work. Try again.</source>
+        <translation>Das hat nicht geklappt. Versuchen Sie es erneut.</translation>
+    </message>
+    <message>
+        <location line="+6"/>
+        <source>Can be changed here</source>
+        <translation>Hier änderbar</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Shown only</source>
+        <translation>Nur Anzeige</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Not on this computer</source>
+        <translation>Nicht auf diesem Computer</translation>
+    </message>
+    <message>
+        <location line="+1"/>
         <source>Unknown</source>
         <translation>Unbekannt</translation>
     </message>
     <message>
-        <location line="-505"/>
-        <source>Vendor Device Center</source>
-        <translation>Hersteller-Gerätecenter</translation>
+        <location line="+6"/>
+        <source>Power mode</source>
+        <translation>Energiemodus</translation>
     </message>
     <message>
-        <location line="+10"/>
-        <location line="+129"/>
-        <location line="+367"/>
-        <location line="+166"/>
-        <location line="+36"/>
-        <location line="+78"/>
         <location line="+1"/>
-        <location line="+29"/>
-        <location line="+2"/>
-        <source>unknown</source>
-        <translation>unbekannt</translation>
+        <location line="+104"/>
+        <source>Battery charge limit</source>
+        <translation>Akku-Ladegrenze</translation>
     </message>
     <message>
-        <location line="-779"/>
-        <source>Refreshing…</source>
-        <translation>Wird aktualisiert …</translation>
+        <location line="-103"/>
+        <source>Battery protection mode</source>
+        <translation>Akkuschutzmodus</translation>
     </message>
     <message>
-        <location line="+0"/>
-        <source>Refresh</source>
-        <translation>Aktualisieren</translation>
+        <location line="+1"/>
+        <source>Fan behavior</source>
+        <translation>Lüfterverhalten</translation>
     </message>
     <message>
-        <location line="+49"/>
-        <source>Technical evidence</source>
-        <translation>Technische Nachweise</translation>
+        <location line="+1"/>
+        <source>Temperature sensors</source>
+        <translation>Temperatursensoren</translation>
     </message>
     <message>
-        <location line="+51"/>
-        <source>unverified</source>
-        <translation>nicht verifiziert</translation>
-    </message>
-    <message>
-        <location line="+33"/>
-        <source>Performance Profile</source>
-        <translation>Leistungsprofil</translation>
-    </message>
-    <message>
-        <location line="+71"/>
-        <source>Battery Management</source>
-        <translation>Akkuverwaltung</translation>
-    </message>
-    <message>
-        <location line="+90"/>
-        <source>Keyboard Backlight</source>
+        <location line="+1"/>
+        <location line="+140"/>
+        <source>Keyboard light</source>
         <translation>Tastaturbeleuchtung</translation>
     </message>
     <message>
-        <location line="+77"/>
-        <source>Cooling &amp; Thermals</source>
-        <translation>Kühlung und Temperaturen</translation>
+        <location line="-139"/>
+        <source>Colored lighting</source>
+        <translation>Farbige Beleuchtung</translation>
     </message>
     <message>
-        <location line="+71"/>
-        <source>Graphics &amp; MUX Configuration</source>
-        <translation>Grafik- und MUX-Konfiguration</translation>
+        <location line="+1"/>
+        <source>Graphics cards</source>
+        <translation>Grafikkarten</translation>
     </message>
     <message>
-        <location line="+62"/>
-        <source>Detected Hardware Capabilities</source>
-        <translation>Erkannte Hardwarefähigkeiten</translation>
+        <location line="+1"/>
+        <source>Screen connection (MUX)</source>
+        <translation>Bildschirmanschluss (MUX)</translation>
     </message>
     <message>
-        <location line="+92"/>
-        <source>Linux Community Tools &amp; Integrations</source>
-        <translation>Linux-Community-Werkzeuge und Integrationen</translation>
+        <location line="+1"/>
+        <source>Driver of the maker</source>
+        <translation>Herstellertreiber</translation>
+    </message>
+    <message>
+        <location line="+45"/>
+        <source>Checking…</source>
+        <translation>Wird geprüft…</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Check again</source>
+        <translation>Erneut prüfen</translation>
+    </message>
+    <message>
+        <location line="+11"/>
+        <source>Settings</source>
+        <translation>Einstellungen</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Programs and technical information</source>
+        <translation>Programme und technische Informationen</translation>
+    </message>
+    <message>
+        <location line="+43"/>
+        <source>This computer has no charge limit</source>
+        <translation>Dieser Computer hat keine Ladegrenze</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>The battery is charged completely</source>
+        <translation>Der Akku wird ganz geladen</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Charging stops at %1</source>
+        <translation>Das Laden stoppt bei %1</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Charging stops early</source>
+        <translation>Das Laden stoppt früher</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>A lower limit makes the battery age more slowly.</source>
+        <translation>Mit einer niedrigeren Grenze altert der Akku langsamer.</translation>
+    </message>
+    <message>
+        <location line="-140"/>
+        <source>It cannot be changed now because the ASUS service (asusd) is not running.</source>
+        <translation>Sie lässt sich gerade nicht ändern, weil der ASUS-Dienst (asusd) nicht läuft.</translation>
+    </message>
+    <message>
+        <location line="-2"/>
+        <source>You can change it in the system settings, under Power Management.</source>
+        <translation>Sie können das in den Systemeinstellungen unter „Energieverwaltung“ ändern.</translation>
+    </message>
+    <message>
+        <location line="+153"/>
+        <source>Always plugged in</source>
+        <translation>Immer am Netz</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Everyday use</source>
+        <translation>Für den Alltag</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Before a trip</source>
+        <translation>Vor einer Reise</translation>
+    </message>
+    <message>
+        <location line="+26"/>
+        <source>The keyboard is lit</source>
+        <translation>Die Tastatur ist beleuchtet</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>The light is off</source>
+        <translation>Das Licht ist aus</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>A brighter light uses a little more battery.</source>
+        <translation>Helleres Licht braucht etwas mehr Akku.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>It can only be changed with the keyboard&apos;s own keys.</source>
+        <translation>Das geht nur mit den Tasten auf der Tastatur.</translation>
+    </message>
+    <message>
+        <location line="+32"/>
+        <source>Fans</source>
+        <translation>Lüfter</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>They follow the power mode you choose above.</source>
+        <translation>Sie folgen dem Energiemodus, den Sie oben wählen.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Open cooling</source>
+        <translation>Kühlung öffnen</translation>
+    </message>
+    <message>
+        <location line="+12"/>
+        <source>Graphics card</source>
+        <translation>Grafikkarte</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>The screen uses the fast card directly</source>
+        <translation>Der Bildschirm nutzt die schnelle Karte direkt</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>The fast card is switched off</source>
+        <translation>Die schnelle Karte ist abgeschaltet</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>The fast card only works when needed</source>
+        <translation>Die schnelle Karte arbeitet nur bei Bedarf</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Best speed in games, but the battery drains faster.</source>
+        <translation>Beste Leistung in Spielen, aber der Akku ist schneller leer.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>The battery lasts longer, but games run slower.</source>
+        <translation>Der Akku hält länger, aber Spiele laufen langsamer.</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>This saves battery in everyday work.</source>
+        <translation>Das schont im Alltag den Akku.</translation>
+    </message>
+    <message>
+        <location line="+15"/>
+        <source>Programs for %1 computers</source>
+        <translation>Programme für %1-Computer</translation>
     </message>
     <message>
         <location line="+38"/>
+        <source>Installed · %1</source>
+        <translation>Installiert · %1</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Installed</source>
+        <translation>Installiert</translation>
+    </message>
+    <message>
+        <location line="+7"/>
+        <source>Open</source>
+        <translation>Öffnen</translation>
+    </message>
+    <message>
+        <location line="+7"/>
+        <source>Find in Ro-Store</source>
+        <translation>In Ro-Store suchen</translation>
+    </message>
+    <message>
+        <location line="+13"/>
+        <source>What this computer offers</source>
+        <translation>Was dieser Computer bietet</translation>
+    </message>
+    <message>
+        <location line="+23"/>
+        <source>Technical information</source>
+        <translation>Technische Informationen</translation>
+    </message>
+    <message>
+        <location line="+4"/>
+        <source>Model</source>
+        <translation>Modell</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Mainboard</source>
+        <translation>Mainboard</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>BIOS/UEFI</source>
+        <translation>BIOS/UEFI</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Kernel driver</source>
+        <translation>Kerneltreiber</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Recognized through</source>
+        <translation>Erkannt über</translation>
+    </message>
+    <message>
+        <location line="-59"/>
         <source>Not installed</source>
         <translation>Nicht installiert</translation>
     </message>
     <message>
-        <location line="+84"/>
-        <source>Package &amp; RO-Repo Recommendations</source>
-        <translation>Paket- und RO-Repo-Empfehlungen</translation>
-    </message>
-    <message>
-        <location line="+40"/>
-        <source>View in Ro-Store</source>
-        <translation>In Ro-Store anzeigen</translation>
-    </message>
-    <message>
-        <location line="+0"/>
-        <location line="+9"/>
-        <source>Open Ro-Store</source>
-        <translation>Ro-Store öffnen</translation>
-    </message>
-    <message>
-        <location line="-1023"/>
-        <source>Read-Only</source>
-        <translation>Schreibgeschützt</translation>
-    </message>
-    <message>
-        <location line="+2"/>
-        <source>Vendor Tool</source>
-        <translation>Herstellerwerkzeug</translation>
-    </message>
-    <message>
-        <location line="+2"/>
-        <source>Controlled</source>
-        <translation>Steuerbar</translation>
-    </message>
-    <message>
-        <location line="+4"/>
-        <location line="+889"/>
-        <source>Version Mismatch</source>
-        <translation>Versionskonflikt</translation>
-    </message>
-    <message>
-        <location line="-672"/>
-        <source>Generic Linux</source>
-        <translation>Generisches Linux</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Unknown Model</source>
-        <translation>Unbekanntes Modell</translation>
-    </message>
-    <message>
-        <location line="+32"/>
-        <source>Refresh vendor hardware detection</source>
-        <translation>Hersteller-Hardwareerkennung aktualisieren</translation>
-    </message>
-    <message>
-        <location line="+7"/>
-        <source>OEM hardware detection active.</source>
-        <translation>OEM-Hardwareerkennung aktiv.</translation>
-    </message>
-    <message>
-        <location line="+26"/>
-        <source>Applying verified OEM action and reading back hardware state…</source>
-        <translation>Verifizierte OEM-Aktion wird ausgeführt und der Hardwarezustand zurückgelesen …</translation>
-    </message>
-    <message>
-        <location line="+25"/>
-        <source>System Vendor: %1</source>
-        <translation>Systemhersteller: %1</translation>
-    </message>
-    <message>
-        <location line="+8"/>
-        <source>Product Family: %1</source>
-        <translation>Produktfamilie: %1</translation>
-    </message>
-    <message>
-        <location line="+8"/>
-        <source>Motherboard: %1 %2</source>
-        <translation>Hauptplatine: %1 %2</translation>
-    </message>
-    <message>
-        <location line="+8"/>
-        <source>BIOS/UEFI: %1 %2</source>
-        <translation>BIOS/UEFI: %1 %2</translation>
-    </message>
-    <message>
-        <location line="+8"/>
-        <source>Kernel Driver: %1</source>
-        <translation>Kerneltreiber: %1</translation>
-    </message>
-    <message>
-        <location line="+0"/>
-        <source>None loaded</source>
-        <translation>Keiner geladen</translation>
-    </message>
-    <message>
-        <location line="+8"/>
-        <source>Detection: %1 (%2)</source>
-        <translation>Erkennung: %1 (%2)</translation>
-    </message>
-    <message>
-        <location line="+41"/>
-        <source>Current: %1 (%2)</source>
-        <translation>Aktuell: %1 (%2)</translation>
-    </message>
-    <message>
-        <location line="+21"/>
-        <source>Set performance profile %1</source>
-        <translation>Leistungsprofil %1 einstellen</translation>
-    </message>
-    <message>
-        <location line="+5"/>
-        <source>Confirm Performance Profile</source>
-        <translation>Leistungsprofil bestätigen</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Switch platform performance profile to &apos;%1&apos;? The setting will be verified after applying.</source>
-        <translation>Plattform-Leistungsprofil auf „%1“ umstellen? Die Einstellung wird nach der Anwendung verifiziert.</translation>
-    </message>
-    <message>
-        <location line="+45"/>
-        <source>Charge Limit: %1% (%2)</source>
-        <translation>Ladegrenze: %1 % (%2)</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Charge Limit: %1</source>
-        <translation>Ladegrenze: %1</translation>
-    </message>
-    <message>
-        <location line="+20"/>
-        <source>Set battery charge limit to %1 percent</source>
-        <translation>Akku-Ladegrenze auf %1 Prozent setzen</translation>
-    </message>
-    <message>
-        <location line="+5"/>
-        <source>Confirm Battery Charge Limit</source>
-        <translation>Akku-Ladegrenze bestätigen</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Set charge threshold on %1 to %2%? The value will be verified after applying.</source>
-        <translation>Ladeschwelle für %1 auf %2 % setzen? Der Wert wird nach der Anwendung verifiziert.</translation>
-    </message>
-    <message>
-        <location line="+13"/>
-        <location line="+1"/>
-        <source>Protection: %1</source>
-        <translation>Schutz: %1</translation>
-    </message>
-    <message>
-        <location line="+8"/>
-        <source>Read-only kernel telemetry.</source>
-        <translation>Schreibgeschützte Kernel-Telemetrie.</translation>
-    </message>
-    <message>
-        <location line="+41"/>
-        <source>Level: %1 / %2 (%3)</source>
-        <translation>Stufe: %1 / %2 (%3)</translation>
-    </message>
-    <message>
-        <location line="+21"/>
+        <location line="-320"/>
         <source>Off</source>
         <translation>Aus</translation>
     </message>
     <message>
-        <location line="+3"/>
-        <source>Set keyboard backlight level %1</source>
-        <translation>Tastaturbeleuchtung auf Stufe %1 einstellen</translation>
+        <location line="+7"/>
+        <source>A separate program for fan curves, keyboard colors and the graphics card.</source>
+        <translation>Ein eigenes Programm für Lüfterkurven, Tastaturfarben und die Grafikkarte.</translation>
     </message>
     <message>
-        <location line="+5"/>
-        <source>Confirm Keyboard Backlight</source>
-        <translation>Tastaturbeleuchtung bestätigen</translation>
+        <location line="+50"/>
+        <source>In a separate program</source>
+        <translation>In einem eigenen Programm</translation>
+    </message>
+    <message>
+        <location line="+212"/>
+        <source>Changing this needs a restart and is done in a separate program.</source>
+        <translation>Eine Änderung braucht einen Neustart und geschieht in einem eigenen Programm.</translation>
     </message>
     <message>
         <location line="+1"/>
-        <source>Set keyboard backlight level on %1 to %2?</source>
-        <translation>Tastaturbeleuchtung für %1 auf Stufe %2 setzen?</translation>
-    </message>
-    <message>
-        <location line="+45"/>
-        <source>OEM Fan Profile: %1 (%2)</source>
-        <translation>OEM-Lüfterprofil: %1 (%2)</translation>
-    </message>
-    <message>
-        <location line="+10"/>
-        <source>Temperature Sensors: %1</source>
-        <translation>Temperatursensoren: %1</translation>
-    </message>
-    <message>
-        <location line="+11"/>
-        <source>Open %1 for Fan Profiles</source>
-        <translation>%1 für Lüfterprofile öffnen</translation>
-    </message>
-    <message>
-        <location line="+4"/>
-        <location line="+256"/>
-        <source>Open Vendor Application</source>
-        <translation>Herstelleranwendung öffnen</translation>
-    </message>
-    <message>
-        <location line="-255"/>
-        <source>Launch verified vendor application &apos;%1&apos; to manage fan profiles?</source>
-        <translation>Verifizierte Herstelleranwendung „%1“ zur Verwaltung von Lüfterprofilen starten?</translation>
-    </message>
-    <message>
-        <location line="+48"/>
-        <location line="+203"/>
         <source>Open %1</source>
         <translation>%1 öffnen</translation>
-    </message>
-    <message>
-        <location line="-199"/>
-        <source>Open Vendor Graphics Tool</source>
-        <translation>Grafikwerkzeug des Herstellers öffnen</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Launch verified vendor application &apos;%1&apos; for hybrid graphics or MUX settings?</source>
-        <translation>Verifizierte Herstelleranwendung „%1“ für Hybridgrafik- oder MUX-Einstellungen starten?</translation>
-    </message>
-    <message>
-        <location line="+8"/>
-        <source>Topology: %1 • Session: %2 • MUX/Offload: %3</source>
-        <translation>Topologie: %1 • Sitzung: %2 • MUX/Auslagerung: %3</translation>
-    </message>
-    <message>
-        <location line="+100"/>
-        <source>Source: %1</source>
-        <translation>Quelle: %1</translation>
-    </message>
-    <message>
-        <location line="+68"/>
-        <source>Installed (%1)</source>
-        <translation>Installiert (%1)</translation>
-    </message>
-    <message>
-        <location line="+21"/>
-        <source>Open App</source>
-        <translation>Anwendung öffnen</translation>
-    </message>
-    <message>
-        <location line="+6"/>
-        <source>Launch verified vendor application &apos;%1&apos;?</source>
-        <translation>Verifizierte Herstelleranwendung „%1“ starten?</translation>
-    </message>
-    <message>
-        <location line="+8"/>
-        <source>Service: %1 • %2</source>
-        <translation>Dienst: %1 • %2</translation>
-    </message>
-    <message>
-        <location line="+11"/>
-        <source>Session: %1</source>
-        <translation>Sitzung: %1</translation>
-    </message>
-    <message>
-        <location line="+12"/>
-        <source>Missing dependencies: %1</source>
-        <translation>Fehlende Abhängigkeiten: %1</translation>
-    </message>
-    <message>
-        <location line="+55"/>
-        <source>%1 (Package: %2)</source>
-        <translation>%1 (Paket: %2)</translation>
-    </message>
-    <message>
-        <location line="+17"/>
-        <source>Open Ro-Store for package %1</source>
-        <translation>Ro-Store für Paket %1 öffnen</translation>
-    </message>
-    <message>
-        <location line="+5"/>
-        <source>Open Ro-Store to review package &apos;%1&apos;? Installation always requires your approval inside Ro-Store.</source>
-        <translation>Ro-Store öffnen, um das Paket „%1“ zu prüfen? Zur Installation ist Ihre Zustimmung in Ro-Store erforderlich.</translation>
-    </message>
-    <message>
-        <location line="+8"/>
-        <source>Repo: %1 • RO-Repo: %2 • License: %3</source>
-        <translation>Paketquelle: %1 • RO-Repo: %2 • Lizenz: %3</translation>
-    </message>
-    <message>
-        <location line="+2"/>
-        <source>Packaging required</source>
-        <translation>Paketierung erforderlich</translation>
-    </message>
-    <message>
-        <location line="+0"/>
-        <source>See source</source>
-        <translation>Quelle ansehen</translation>
-    </message>
-    <message>
-        <location line="+32"/>
-        <source>RO Store handoff (%1): %2</source>
-        <translation>Ro-Store-Übergabe (%1): %2</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>RO Store package handoff is not yet integrated; tools are never installed automatically.</source>
-        <translation>Die Paketübergabe an Ro-Store ist noch nicht integriert. Werkzeuge werden nicht automatisch installiert.</translation>
-    </message>
-    <message>
-        <location line="-504"/>
-        <source>Status: %1</source>
-        <translation>Status: %1</translation>
     </message>
 </context>
 </TS>

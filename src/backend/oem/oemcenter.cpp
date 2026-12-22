@@ -687,7 +687,8 @@ QString probeServiceStatusDefault(const QString &serviceName) {
   }
   CommandRunner runner;
   CommandRunner::RunOptions opts;
-  opts.timeoutMs = 1000;
+  // Nobody waits for this, and a busy computer takes its time.
+  opts.timeoutMs = 5000;
   const auto res = runner.run(QStringLiteral("systemctl"),
                               {QStringLiteral("is-active"), serviceName}, opts);
   const QString out = res.stdout.trimmed().toLower();
@@ -785,88 +786,6 @@ bool queryKbdBacklightUpowerDefault(int *currentLevel, int *maxLevel) {
   return true;
 }
 
-OemActionResult setPowerProfileViaDbus(const QString &profile) {
-  OemActionResult result;
-  result.actionId = QStringLiteral("set_performance_profile");
-  result.targetId = QStringLiteral("platform_profile");
-  result.requestedValue = profile;
-  result.userConfirmed = true;
-
-  QDBusConnection bus = QDBusConnection::systemBus();
-  if (!bus.isConnected()) {
-    result.status = QStringLiteral("failed");
-    result.message = QStringLiteral("System D-Bus is unavailable.");
-    result.errorDetail = bus.lastError().message();
-    return result;
-  }
-
-  struct PpdEndpoint {
-    const char *service;
-    const char *path;
-    const char *iface;
-  };
-  static const PpdEndpoint kEndpoints[] = {
-      {"org.freedesktop.UPower.PowerProfiles",
-       "/org/freedesktop/UPower/PowerProfiles",
-       "org.freedesktop.UPower.PowerProfiles"},
-      {"net.hadess.PowerProfiles", "/net/hadess/PowerProfiles",
-       "net.hadess.PowerProfiles"},
-  };
-
-  for (const auto &ep : kEndpoints) {
-    QDBusInterface props(
-        QString::fromLatin1(ep.service), QString::fromLatin1(ep.path),
-        QStringLiteral("org.freedesktop.DBus.Properties"), bus);
-    if (!props.isValid()) {
-      continue;
-    }
-    const QDBusMessage setReply =
-        props.call(QStringLiteral("Set"), QString::fromLatin1(ep.iface),
-                   QStringLiteral("ActiveProfile"),
-                   QVariant::fromValue(QDBusVariant(profile)));
-    if (setReply.type() == QDBusMessage::ErrorMessage) {
-      result.status = QStringLiteral("failed");
-      result.message =
-          QStringLiteral("Power profiles daemon rejected profile '%1'.")
-              .arg(profile);
-      result.errorDetail = setReply.errorMessage();
-      return result;
-    }
-
-    // Re-read ActiveProfile to verify the state transition.
-    const QDBusReply<QDBusVariant> getReply =
-        props.call(QStringLiteral("Get"), QString::fromLatin1(ep.iface),
-                   QStringLiteral("ActiveProfile"));
-    if (!getReply.isValid()) {
-      result.status = QStringLiteral("verification_failed");
-      result.message = QStringLiteral(
-          "Profile write succeeded, but re-read verification failed.");
-      result.errorDetail = getReply.error().message();
-      return result;
-    }
-
-    result.verifiedValue = getReply.value().variant().toString().trimmed();
-    if (result.verifiedValue == profile) {
-      result.success = true;
-      result.status = QStringLiteral("applied");
-      result.message =
-          QStringLiteral("Performance profile set to '%1' and verified.")
-              .arg(result.verifiedValue);
-    } else {
-      result.status = QStringLiteral("verification_failed");
-      result.message =
-          QStringLiteral("Requested '%1', but daemon reported '%2'.")
-              .arg(profile, result.verifiedValue);
-    }
-    return result;
-  }
-
-  result.status = QStringLiteral("failed");
-  result.message =
-      QStringLiteral("power-profiles-daemon D-Bus service is not reachable.");
-  return result;
-}
-
 OemActionResult setAsusBatteryChargeLimitViaDbus(const QString &batteryName,
                                                  int percent) {
   OemActionResult result;
@@ -883,8 +802,9 @@ OemActionResult setAsusBatteryChargeLimitViaDbus(const QString &batteryName,
     return result;
   }
 
-  QDBusInterface props(QStringLiteral("org.asuslinux.Daemon"),
-                       QStringLiteral("/org/asuslinux/Platform"),
+  const auto platform = QStringLiteral("xyz.ljones.Platform");
+  QDBusInterface props(QStringLiteral("xyz.ljones.Asusd"),
+                       QStringLiteral("/xyz/ljones"),
                        QStringLiteral("org.freedesktop.DBus.Properties"), bus);
   if (!props.isValid()) {
     result.status = QStringLiteral("failed");
@@ -894,10 +814,12 @@ OemActionResult setAsusBatteryChargeLimitViaDbus(const QString &batteryName,
     return result;
   }
 
-  const QDBusMessage setReply = props.call(
-      QStringLiteral("Set"), QStringLiteral("org.asuslinux.Platform"),
-      QStringLiteral("ChargeControlEndThreshold"),
-      QVariant::fromValue(QDBusVariant(static_cast<quint8>(percent))));
+  // asusd accepts only a byte. QVariant would turn a plain quint8 into an int.
+  const auto limit = QVariant::fromValue(static_cast<quint8>(percent));
+  const QDBusMessage setReply =
+      props.call(QStringLiteral("Set"), platform,
+                 QStringLiteral("ChargeControlEndThreshold"),
+                 QVariant::fromValue(QDBusVariant(limit)));
   if (setReply.type() == QDBusMessage::ErrorMessage) {
     result.status = QStringLiteral("failed");
     result.message =
@@ -906,9 +828,9 @@ OemActionResult setAsusBatteryChargeLimitViaDbus(const QString &batteryName,
     return result;
   }
 
-  const QDBusReply<QDBusVariant> getReply = props.call(
-      QStringLiteral("Get"), QStringLiteral("org.asuslinux.Platform"),
-      QStringLiteral("ChargeControlEndThreshold"));
+  const QDBusReply<QDBusVariant> getReply =
+      props.call(QStringLiteral("Get"), platform,
+                 QStringLiteral("ChargeControlEndThreshold"));
   if (!getReply.isValid()) {
     result.status = QStringLiteral("verification_failed");
     result.message = QStringLiteral(
@@ -1093,10 +1015,6 @@ QVariantMap OemCenter::roStoreBoundary() const {
   return m_snapshot.roStoreBoundary.toVariantMap();
 }
 
-QVariantMap OemCenter::performanceProfile() const {
-  return m_snapshot.performanceProfile.toVariantMap();
-}
-
 QVariantMap OemCenter::batteryManagement() const {
   return m_snapshot.batteryManagement.toVariantMap();
 }
@@ -1158,6 +1076,8 @@ void OemCenter::invalidateToolCache() {
 
 void OemCenter::recordActionResult(const OemActionResult &result) {
   m_lastActionResult = result;
+  if (result.success)
+    ++m_verifiedChanges;
   emit actionCompleted(result.toVariantMap());
 }
 
@@ -1193,7 +1113,6 @@ OemCenterSnapshot OemCenter::evaluateSnapshot(bool forceRefresh) {
     provider.displayName = vendorSpec->displayName;
     provider.supportedDeviceFamilies = vendorSpec->deviceFamilies;
     provider.isGenericFallback = false;
-    provider.dynamicTabEligible = true;
     provider.expectedKernelDrivers = vendorSpec->kernelDrivers;
 
     for (const QString &drv : vendorSpec->kernelDrivers) {
@@ -1211,7 +1130,6 @@ OemCenterSnapshot OemCenter::evaluateSnapshot(bool forceRefresh) {
     provider.displayName = QStringLiteral("Generic Linux");
     provider.supportedDeviceFamilies = {QStringLiteral("Generic Linux")};
     provider.isGenericFallback = true;
-    provider.dynamicTabEligible = false;
   }
 
   // 3. Probe community tools (with TTL cache; installed != compatible).
@@ -1244,9 +1162,11 @@ OemCenterSnapshot OemCenter::evaluateSnapshot(bool forceRefresh) {
         }
         serviceStatus = probeServiceStatusDefault(spec.serviceName);
         locker.relock();
+        // Without an answer, ask again next time.
+        const bool answered = serviceStatus != QStringLiteral("unknown");
         g_oemToolCache.insert(
             spec.id,
-            ToolCacheEntry{installed, version, serviceStatus, nowMs, true});
+            ToolCacheEntry{installed, version, serviceStatus, nowMs, answered});
       }
     } else {
       installed = m_hooks.isToolInstalled
@@ -1483,10 +1403,14 @@ OemCenterSnapshot OemCenter::evaluateSnapshot(bool forceRefresh) {
       m_hooks.analyzeHybridGraphics ? m_hooks.analyzeHybridGraphics()
                                     : ProviderRegistry::analyzeHybridGraphics();
 
+  // Fedora and Ro-ASD answer the same D-Bus interface with tuned-ppd.
+  const auto tunedPpd = QStringLiteral("tuned-ppd.service");
   const bool ppdActive =
-      probedToolsById.contains(QStringLiteral("power-profiles-daemon")) &&
       probedToolsById.value(QStringLiteral("power-profiles-daemon"))
-              .serviceStatus == QStringLiteral("active");
+              .serviceStatus == QStringLiteral("active") ||
+      (m_hooks.queryServiceStatus
+           ? m_hooks.queryServiceStatus(tunedPpd)
+           : probeServiceStatusDefault(tunedPpd)) == QStringLiteral("active");
   const bool asusctlReady =
       probedToolsById.contains(QStringLiteral("asusctl")) &&
       probedToolsById.value(QStringLiteral("asusctl")).installStatus ==
@@ -2157,6 +2081,18 @@ OemCenterSnapshot OemCenter::evaluateSnapshot(bool forceRefresh) {
     provider.capabilities.append(cap);
   }
 
+  // The power mode has a page of its own. A maker's page needs another setting:
+  // many desktop computers name a known maker only because of their board.
+  const QString &muxMode = snap.graphics.muxMode;
+  provider.dynamicTabEligible =
+      !provider.isGenericFallback &&
+      (snap.batteryManagement.chargeEndThreshold >= 0 ||
+       snap.batteryManagement.protectionMode.startsWith(
+           QStringLiteral("Conservation Mode")) ||
+       snap.keyboardBacklight.maxLevel > 0 ||
+       (!muxMode.isEmpty() &&
+        !muxMode.startsWith(QStringLiteral("Render offload"))));
+
   // 5. Compute provider health, missing dependencies, privileges & unsupported
   // reasons.
   int usableCapCount = 0;
@@ -2353,15 +2289,21 @@ void OemCenter::refreshAsync(bool forceRefresh) {
 
   const OemProbeHooks hooks = m_hooks;
   const qint64 ttlMs = m_toolCacheTtlMs;
+  const quint64 changes = m_verifiedChanges;
 
   auto *watcher = new QFutureWatcher<OemCenterSnapshot>(this);
   connect(watcher, &QFutureWatcher<OemCenterSnapshot>::finished, this,
-          [this, watcher]() {
-            m_snapshot = watcher->result();
+          [this, watcher, changes, forceRefresh]() {
+            watcher->deleteLater();
             m_busy = false;
+            if (changes != m_verifiedChanges) {
+              // May have been read before the user's change took effect.
+              refreshAsync(forceRefresh);
+              return;
+            }
+            m_snapshot = watcher->result();
             emit busyChanged();
             emit snapshotChanged();
-            watcher->deleteLater();
           });
 
   watcher->setFuture(QtConcurrent::run([hooks, ttlMs, forceRefresh]() {
@@ -2370,103 +2312,6 @@ void OemCenter::refreshAsync(bool forceRefresh) {
     worker.setToolCacheTtlMs(ttlMs);
     return worker.evaluateSnapshot(forceRefresh);
   }));
-}
-
-OemActionResult OemCenter::applyPerformanceProfileImpl(const QString &profile,
-                                                       bool userConfirmed) {
-  OemActionResult res;
-  res.actionId = QStringLiteral("set_performance_profile");
-  res.targetId = m_snapshot.performanceProfile.deviceId;
-  res.requestedValue = profile.trimmed();
-  res.userConfirmed = userConfirmed;
-
-  if (!userConfirmed) {
-    res.status = QStringLiteral("rejected");
-    res.message = QStringLiteral("Explicit user confirmation is required to "
-                                 "change performance profile.");
-    return res;
-  }
-  if (!m_snapshot.performanceProfile.canControl) {
-    res.status = QStringLiteral("rejected");
-    res.message = QStringLiteral(
-        "Performance profile control is unavailable on this provider.");
-    res.errorDetail = m_snapshot.performanceProfile.reason;
-    return res;
-  }
-  if (res.requestedValue.isEmpty() ||
-      !m_snapshot.performanceProfile.availableProfiles.contains(
-          res.requestedValue)) {
-    res.status = QStringLiteral("rejected");
-    res.message =
-        QStringLiteral("Profile '%1' is not supported by this device.")
-            .arg(res.requestedValue);
-    return res;
-  }
-
-  if (m_hooks.setPerformanceProfile) {
-    res = m_hooks.setPerformanceProfile(res.requestedValue);
-    res.actionId = QStringLiteral("set_performance_profile");
-    res.targetId = m_snapshot.performanceProfile.deviceId;
-    res.requestedValue = profile.trimmed();
-    res.userConfirmed = true;
-    return res;
-  }
-  return setPowerProfileViaDbus(res.requestedValue);
-}
-
-QVariantMap OemCenter::setPerformanceProfile(const QString &profile,
-                                             bool userConfirmed) {
-  const OemActionResult res =
-      applyPerformanceProfileImpl(profile, userConfirmed);
-  if (res.success && !res.verifiedValue.isEmpty()) {
-    m_snapshot.performanceProfile.currentProfile = res.verifiedValue;
-    for (auto &cap : m_snapshot.activeProvider.capabilities) {
-      if (cap.id == QStringLiteral("platform_performance_profile")) {
-        cap.currentValue = res.verifiedValue;
-      }
-    }
-    emit snapshotChanged();
-  }
-  recordActionResult(res);
-  return res.toVariantMap();
-}
-
-void OemCenter::setPerformanceProfileAsync(const QString &profile,
-                                           bool userConfirmed) {
-  if (m_actionBusy) {
-    return;
-  }
-  m_actionBusy = true;
-  emit actionBusyChanged();
-
-  const OemCenterSnapshot snapCopy = m_snapshot;
-  const OemProbeHooks hooks = m_hooks;
-  auto *watcher = new QFutureWatcher<OemActionResult>(this);
-  connect(watcher, &QFutureWatcher<OemActionResult>::finished, this,
-          [this, watcher]() {
-            const OemActionResult res = watcher->result();
-            m_actionBusy = false;
-            emit actionBusyChanged();
-            if (res.success && !res.verifiedValue.isEmpty()) {
-              m_snapshot.performanceProfile.currentProfile = res.verifiedValue;
-              for (auto &cap : m_snapshot.activeProvider.capabilities) {
-                if (cap.id == QStringLiteral("platform_performance_profile")) {
-                  cap.currentValue = res.verifiedValue;
-                }
-              }
-              emit snapshotChanged();
-            }
-            recordActionResult(res);
-            watcher->deleteLater();
-          });
-
-  watcher->setFuture(
-      QtConcurrent::run([snapCopy, hooks, profile, userConfirmed]() {
-        OemCenter worker;
-        worker.m_snapshot = snapCopy;
-        worker.setProbeHooks(hooks);
-        return worker.applyPerformanceProfileImpl(profile, userConfirmed);
-      }));
 }
 
 OemActionResult OemCenter::applyBatteryChargeLimitImpl(int percent,

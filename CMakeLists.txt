@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.22)
 
 project(ro-control
-    VERSION 1.4.3
+    VERSION 1.5.0
     DESCRIPTION "Linux hardware monitor, cooling controller, and NVIDIA driver manager"
     HOMEPAGE_URL "https://github.com/Project-Ro-ASD/ro-Control"
     LANGUAGES CXX
@@ -125,6 +125,7 @@ set(BACKEND_SOURCES
     src/backend/nvidia/detector.cpp
     src/backend/nvidia/drivertransaction.cpp
     src/backend/nvidia/installer.cpp
+    src/backend/nvidia/nvml.cpp
     src/backend/nvidia/nvidiasupport.cpp
     src/backend/nvidia/updater.cpp
     src/backend/nvidia/versionparser.cpp
@@ -152,7 +153,6 @@ set(BACKEND_SOURCES
     src/backend/system/systeminfoprovider.cpp
     src/backend/system/gamemodestatus.cpp
     src/backend/fan/fancontroller.cpp
-    src/backend/power/applicationprofilemanager.cpp
     src/backend/power/powercontroller.cpp
     src/backend/system/healthguard.cpp
     src/backend/system/diagnosticscenter.cpp
@@ -343,6 +343,11 @@ qt_add_qml_module(ro-control
         src/qml/components/SidebarMenu.qml
         src/qml/components/FanSettingsPopup.qml
         src/qml/components/GpuDriverCard.qml
+        src/qml/components/StatusCard.qml
+        src/qml/components/StatusTile.qml
+        src/qml/components/ChoiceTile.qml
+        src/qml/components/PowerModeCard.qml
+        src/qml/components/PowerView.qml
         src/qml/components/FanRescanPopup.qml
     RESOURCES
         ${RO_CONTROL_NAVIGATION_ICONS}
