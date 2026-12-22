@@ -210,7 +210,7 @@ ApplicationWindow {
             canToggle: !root.narrowShell
             groups: root.navigationGroups
             hasVendorPage: root.hasVendorPage
-            vendorTitle: root.oemCenter?.vendorTabTitle ?? ""
+            vendorTitle: root.hasVendorPage && root.oemCenter.identity?.canonicalVendorName ? qsTr("%1 settings").arg(root.oemCenter.identity.canonicalVendorName) : ""
             currentPageId: root.activePageId
             onPageRequested: pageId => root.navigate(pageId)
             onToggled: {
@@ -320,16 +320,20 @@ ApplicationWindow {
                     controlClient: root.controlClient
                     theme: colors
                     uiScale: root.uiScale
+                    showAdvancedInfo: root.showAdvancedInfo
                     diagnostics: root.diagnostics
                     windowVisible: root.visiblePageId === "diagnostics"
                     onOpenRelated: (route, rule, subject) => {
                         if (route === "services" && ["service.unit", "service.restart"].includes(rule) && subject)
                             root.serviceManager?.openService(subject);
+                        if (rule === "control.connection")
+                            root.serviceManager?.openService("system:ro-control.service");
                         if (route === "services" && rule === "service.inventory" && subject)
                             root.serviceManager?.openWithFilter(subject, "failed");
                         root.navigate(route);
                         if (route === "monitor" && resourcesPage.item)
-                            resourcesPage.item.currentView = rule.startsWith("storage.") ? "storage" : "network";
+                            resourcesPage.item.currentView = rule.startsWith("storage.") ? "storage"
+                                : rule.startsWith("network.") ? "network" : "processes";
                         if (route === "telemetry" && liveMonitor.item) {
                             liveMonitor.item.currentView = rule.startsWith("cpu.") ? "cpu"
                                 : rule.startsWith("memory.") ? "memory" : "gpu";
@@ -402,7 +406,6 @@ ApplicationWindow {
                 sourceComponent: Pages.SystemPage {
                     section: root.systemSection
                     gameModeStatus: root.gameModeStatus
-                    applicationProfileManager: root.applicationProfileManager
                     gameModeVisible: root.visiblePageId === "power"
                     verifiedPowerProfile: root.verifiedPowerProfile
                     controlClient: root.controlClient
@@ -411,6 +414,10 @@ ApplicationWindow {
                     oemCenter: root.oemCenter
                     onOpenAiRequested: root.navigate("local-ai")
                     onOpenOemRequested: root.navigate("oem")
+                    onOpenPowerServiceRequested: {
+                        root.serviceManager?.openService("system:tuned-ppd.service");
+                        root.navigate("services");
+                    }
                     windowVisible: root.visiblePageId === "power"
                     onOpenPowerRequested: root.navigate("power")
                     theme: colors
@@ -509,13 +516,16 @@ ApplicationWindow {
                 sourceComponent: Pages.VendorDevicePage {
                     objectName: "vendorDevicePage"
                     theme: colors
-                    darkMode: root.darkMode
                     showAdvancedInfo: root.showAdvancedInfo
                     uiScale: root.uiScale
                     active: root.visiblePageId === "oem"
+                    onOpenCoolingRequested: root.navigate("cooling")
+                    onOpenPowerServiceRequested: {
+                        root.serviceManager?.openService("system:tuned-ppd.service");
+                        root.navigate("services");
+                    }
                     oemCenter: root.oemCenter
                     deviceManagement: root.deviceManagement
-                    systemInfo: root.systemInfo
                 }
             }
 

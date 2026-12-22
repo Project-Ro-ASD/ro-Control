@@ -219,7 +219,8 @@ printf '%s\n' '{"smart_status":{"passed":true},"temperature":{"current":32}}'
       return file.open(QIODevice::WriteOnly) &&
              file.write(value) == value.size();
     };
-    for (const auto &name : {"BAT0", "BAT1", "BAT2", "BAT3", "BAT4", "mouse"})
+    for (const auto &name :
+         {"BAT0", "BAT1", "BAT2", "BAT3", "BAT4", "BAT5", "BAT6", "mouse"})
       QVERIFY(write(QString::fromLatin1(name), "type", "Battery"));
     QVERIFY(write("mouse", "scope", "Device"));
     QVERIFY(write("BAT0", "status", "Charging"));
@@ -240,6 +241,20 @@ printf '%s\n' '{"smart_status":{"passed":true},"temperature":{"current":32}}'
     QVERIFY(write("BAT3", "energy_now", "0"));
     QVERIFY(write("BAT3", "power_now", "5000000"));
     QVERIFY(write("BAT4", "status", "Unknown"));
+    // Reports charge (µAh) and current (µA), as ASUS laptops do.
+    QVERIFY(write("BAT5", "status", "Discharging"));
+    QVERIFY(write("BAT5", "charge_full_design", "4614000"));
+    QVERIFY(write("BAT5", "charge_full", "3660000"));
+    QVERIFY(write("BAT5", "charge_now", "1830000"));
+    QVERIFY(write("BAT5", "current_now", "1000000"));
+    QVERIFY(write("BAT5", "voltage_min_design", "15820000"));
+    QVERIFY(write("BAT5", "voltage_now", "16000000"));
+    // The same without a voltage: only the share that is left is known.
+    QVERIFY(write("BAT6", "status", "Discharging"));
+    QVERIFY(write("BAT6", "charge_full_design", "4000000"));
+    QVERIFY(write("BAT6", "charge_full", "3000000"));
+    QVERIFY(write("BAT6", "charge_now", "1000000"));
+    QVERIFY(write("BAT6", "current_now", "1000000"));
 
     DeviceManagement manager;
     manager.refreshPower();
@@ -247,7 +262,7 @@ printf '%s\n' '{"smart_status":{"passed":true},"temperature":{"current":32}}'
         !manager.power().value(QStringLiteral("busy")).toBool(), 12000);
     const auto batteries =
         manager.power().value(QStringLiteral("batteries")).toList();
-    QCOMPARE(batteries.size(), 5);
+    QCOMPARE(batteries.size(), 7);
     const auto charging = batteries.at(0).toMap();
     QCOMPARE(charging.value("cycles").toInt(), 12);
     QCOMPARE(charging.value("energyFullWh").toDouble(), 40.0);
@@ -262,6 +277,18 @@ printf '%s\n' '{"smart_status":{"passed":true},"temperature":{"current":32}}'
     QVERIFY(empty.contains("remainingSeconds"));
     QCOMPARE(empty.value("remainingSeconds").toDouble(), 0.0);
     QVERIFY(!batteries.at(4).toMap().contains("remainingSeconds"));
+    const auto chargeOnly = batteries.at(5).toMap();
+    QCOMPARE(chargeOnly.value("energyFullWh").toDouble(), 57.9012);
+    QCOMPARE(chargeOnly.value("energyNowWh").toDouble(), 28.9506);
+    QCOMPARE(chargeOnly.value("designMicrowattHours").toLongLong(), 72993480);
+    QCOMPARE(chargeOnly.value("microwatts").toLongLong(), 16000000);
+    QCOMPARE(chargeOnly.value("remainingSeconds").toDouble(), 6513.885);
+    QCOMPARE(qRound(chargeOnly.value("healthPercent").toDouble()), 79);
+    const auto noVoltage = batteries.at(6).toMap();
+    for (const auto &key : {"energyFullWh", "energyNowWh", "microwatts",
+                            "designMicrowattHours", "remainingSeconds"})
+      QVERIFY2(!noVoltage.contains(key), key);
+    QCOMPARE(noVoltage.value("healthPercent").toDouble(), 75.0);
   }
 
   void powerProfilesRejectUnsupportedSelection() {
