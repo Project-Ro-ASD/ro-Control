@@ -31,6 +31,17 @@ class DetectorMock : public QObject {
                  WRITE setInstalledDriverSourceLabel NOTIFY infoChanged)
   Q_PROPERTY(bool secureBootEnabled READ secureBootEnabled WRITE
                  setSecureBootEnabled NOTIFY infoChanged)
+  Q_PROPERTY(QString requiredBranch MEMBER requiredBranch NOTIFY infoChanged)
+  Q_PROPERTY(QString installedBranch MEMBER installedBranch NOTIFY infoChanged)
+  Q_PROPERTY(QString installedPackageVersion MEMBER installedPackageVersion
+                 NOTIFY infoChanged)
+  Q_PROPERTY(QString bootKernel MEMBER bootKernel NOTIFY infoChanged)
+  Q_PROPERTY(bool kernelModuleBuilt MEMBER kernelModuleBuilt NOTIFY infoChanged)
+  Q_PROPERTY(
+      bool kernelModuleBuilding MEMBER kernelModuleBuilding NOTIFY infoChanged)
+  Q_PROPERTY(bool driverStartFailed MEMBER driverStartFailed NOTIFY infoChanged)
+  Q_PROPERTY(
+      QString secureBootKeyState MEMBER secureBootKeyState NOTIFY infoChanged)
   Q_PROPERTY(bool secureBootKnown READ secureBootKnown WRITE setSecureBootKnown
                  NOTIFY infoChanged)
   Q_PROPERTY(bool waylandSession READ waylandSession WRITE setWaylandSession
@@ -174,6 +185,15 @@ public:
 
   Q_INVOKABLE void refresh() { emit infoChanged(); }
 
+  QString requiredBranch = QStringLiteral("current");
+  QString installedBranch;
+  QString installedPackageVersion;
+  QString bootKernel = QStringLiteral("7.3.10-200.fc44.x86_64");
+  bool kernelModuleBuilt = false;
+  bool kernelModuleBuilding = false;
+  bool driverStartFailed = false;
+  QString secureBootKeyState = QStringLiteral("not_needed");
+
 signals:
   void infoChanged();
 
@@ -242,13 +262,25 @@ public:
   }
 
   Q_INVOKABLE void refreshProprietaryAgreement() {}
-  Q_INVOKABLE void installProprietary(bool) {}
-  Q_INVOKABLE void installOpenSource() {}
-  Q_INVOKABLE void remove() {}
-  Q_INVOKABLE void deepClean() {}
+  Q_INVOKABLE void install(bool accepted) {
+    calls << (accepted ? QStringLiteral("install") : QStringLiteral("refused"));
+  }
+  Q_INVOKABLE void rebuildKernelModules() {
+    calls << QStringLiteral("rebuild");
+  }
+  Q_INVOKABLE void installVideoCodecs(const QString &vendor) {
+    calls << QStringLiteral("codecs ") + vendor;
+  }
+  Q_INVOKABLE QString secureBootEnrollCommand() const {
+    return QStringLiteral("mokutil");
+  }
+  Q_INVOKABLE void remove() { calls << QStringLiteral("remove"); }
+  Q_INVOKABLE void deepClean() { calls << QStringLiteral("clean"); }
   Q_INVOKABLE void cancelOperation() {
     emit progressMessage(QStringLiteral("Cancel requested."));
   }
+
+  QStringList calls;
 
 signals:
   void progressMessage(const QString &message);
@@ -355,6 +387,18 @@ private:
   QObject *m_transaction = nullptr;
 };
 
+// Repeater delegates are only reachable through the visual tree.
+QList<QQuickItem *> visualItems(QQuickItem *root, const QString &name) {
+  QList<QQuickItem *> found;
+  const auto children = root->childItems();
+  for (QQuickItem *child : children) {
+    if (child->objectName() == name)
+      found << child;
+    found << visualItems(child, name);
+  }
+  return found;
+}
+
 class TestDriverPage : public QObject {
   Q_OBJECT
 
@@ -364,8 +408,13 @@ private slots:
   void testOperationRunningStillTracksBackendBusyAfterManualStateChanges();
   void testCompletedInstallImmediatelyUpdatesDriverState();
   void testUpdateActionInvokesUpdater();
+  void testNvidiaState_data();
+  void testNvidiaState();
+  void testActionsReachTheBackend();
+  void testLicenseMustBeAccepted();
   void testWaylandRequirementIsExposedToPage();
   void testTransactionRecoveryAndRebootExposedToPage();
+  void testRemovedDriverWaitsForRestart();
   void testDialogsCloseWithEscapeAndOnPageHide();
   void testPackageSourceLabelHidesFedoraRepositoryId();
 
@@ -576,7 +625,7 @@ void TestDriverPage::testCompletedInstallImmediatelyUpdatesDriverState() {
 
   QVERIFY(QMetaObject::invokeMethod(
       page.get(), "markDriverActionStarted",
-      Q_ARG(QVariant, QVariant(QStringLiteral("closed-install")))));
+      Q_ARG(QVariant, QVariant(QStringLiteral("install")))));
   QVERIFY(QMetaObject::invokeMethod(page.get(), "markDriverActionFinished",
                                     Q_ARG(QVariant, QVariant(true))));
 
@@ -601,7 +650,169 @@ void TestDriverPage::testUpdateActionInvokesUpdater() {
       Q_ARG(QVariant, QVariant(QStringLiteral("update")))));
   QCOMPARE(updater.applyUpdateCount(), 1);
   QCOMPARE(page->property("requestedDriverAction").toString(),
-           QStringLiteral("closed-update"));
+           QStringLiteral("update"));
+}
+
+void TestDriverPage::testNvidiaState_data() {
+  QTest::addColumn<QVariantMap>("detectorState");
+  QTest::addColumn<QString>("latestVersion");
+  QTest::addColumn<QString>("key");
+  QTest::addColumn<QString>("action");
+
+  const QVariantMap working{{"driverVersion", "620.85.02"},
+                            {"installedPackageVersion", "620.85.02"},
+                            {"driverPackageInstalled", true},
+                            {"driverLoaded", true},
+                            {"installedBranch", "current"},
+                            {"kernelModuleBuilt", true}};
+  const auto with = [](QVariantMap base, const QVariantMap &changes) {
+    base.insert(changes);
+    return base;
+  };
+  const QVariantMap notLoaded =
+      with(working, {{"driverVersion", ""}, {"driverLoaded", false}});
+
+  QTest::newRow("not installed")
+      << QVariantMap{} << "620.85.02" << "not_installed" << "install";
+  QTest::newRow("working") << working << "620.85.02" << "ok" << "";
+  QTest::newRow("old card, not installed")
+      << QVariantMap{{"requiredBranch", "580xx"}} << "580.196.07"
+      << "not_installed" << "install";
+  QTest::newRow("old card with the newest driver")
+      << with(working, {{"requiredBranch", "580xx"}}) << "620.85.02"
+      << "wrong_branch" << "install";
+  QTest::newRow("card without a usable driver")
+      << QVariantMap{{"requiredBranch", "470xx"}} << "" << "too_old" << "";
+  QTest::newRow("unusable driver installed")
+      << with(notLoaded,
+              {{"requiredBranch", "470xx"}, {"installedBranch", "470xx"}})
+      << "" << "too_old_installed" << "remove";
+  QTest::newRow("unidentified card")
+      << QVariantMap{{"requiredBranch", "unknown"}} << "" << "unidentified"
+      << "";
+  QTest::newRow("mixed packages")
+      << with(working, {{"installedBranch", "mixed"}}) << "620.85.02"
+      << "mixed" << "install";
+  QTest::newRow("module not built")
+      << with(notLoaded, {{"kernelModuleBuilt", false}}) << "620.85.02"
+      << "not_built" << "rebuild";
+  QTest::newRow("new kernel without the driver")
+      << with(working, {{"kernelModuleBuilt", false}}) << "620.85.02"
+      << "not_built" << "rebuild";
+  QTest::newRow("system builds the driver")
+      << with(working,
+              {{"kernelModuleBuilt", false}, {"kernelModuleBuilding", true}})
+      << "620.85.02" << "building" << "";
+  QTest::newRow("updated, old version still running")
+      << with(working, {{"driverVersion", "620.70.06"}}) << "620.85.02"
+      << "restart" << "restart";
+  QTest::newRow("still not running after a restart")
+      << with(notLoaded, {{"driverStartFailed", true}}) << "620.85.02"
+      << "not_started" << "rebuild";
+  QTest::newRow("secure boot key missing")
+      << with(notLoaded, {{"secureBootKeyState", "not_enrolled"}})
+      << "620.85.02" << "secure_boot" << "mok";
+  QTest::newRow("secure boot key pending")
+      << with(notLoaded, {{"secureBootKeyState", "pending_restart"}})
+      << "620.85.02" << "secure_boot_pending" << "restart";
+  QTest::newRow("driver from NVIDIA's own installer")
+      << with(working,
+              {{"driverPackageInstalled", false}, {"installedBranch", ""}})
+      << "620.85.02" << "manual" << "install";
+  QTest::newRow("NVIDIA's own installer on a card without a usable driver")
+      << with(working, {{"driverPackageInstalled", false},
+                        {"installedBranch", ""},
+                        {"requiredBranch", "470xx"}})
+      << "" << "too_old_manual" << "";
+  QTest::newRow("restart pending")
+      << notLoaded << "620.85.02" << "restart" << "restart";
+}
+
+void TestDriverPage::testNvidiaState() {
+  QFETCH(QVariantMap, detectorState);
+  QFETCH(QString, latestVersion);
+  QFETCH(QString, key);
+  QFETCH(QString, action);
+
+  QQmlEngine engine;
+  DetectorMock detector;
+  InstallerMock installer;
+  UpdaterMock updater;
+  detector.setGpuFound(true);
+  detector.setSessionType(QStringLiteral("wayland"));
+  for (auto it = detectorState.cbegin(); it != detectorState.cend(); ++it)
+    QVERIFY(detector.setProperty(qPrintable(it.key()), it.value()));
+  updater.setLatestVersion(latestVersion);
+
+  QScopedPointer<QObject> page(
+      createPage(&detector, &installer, &updater, &engine));
+  const QVariantMap state = page->property("nvidiaState").toMap();
+  QCOMPARE(state.value(QStringLiteral("key")).toString(), key);
+  QCOMPARE(state.value(QStringLiteral("action")).toString(), action);
+
+  const auto cards = visualItems(qobject_cast<QQuickItem *>(page.get()),
+                                 QStringLiteral("gpuDriverCard"));
+  QCOMPARE(cards.size(), 1);
+  const QQuickItem *card = cards.first();
+  QCOMPARE(card->property("headline").toString(),
+           state.value(QStringLiteral("headline")).toString());
+  QCOMPARE(card->property("actionText").toString().isEmpty(), action.isEmpty());
+}
+
+void TestDriverPage::testActionsReachTheBackend() {
+  QQmlEngine engine;
+  DetectorMock detector;
+  InstallerMock installer;
+  UpdaterMock updater;
+  QScopedPointer<QObject> page(
+      createPage(&detector, &installer, &updater, &engine));
+
+  for (const QString &action :
+       {QStringLiteral("install"), QStringLiteral("rebuild"),
+        QStringLiteral("remove"), QStringLiteral("clean"),
+        QStringLiteral("codecs-amd")})
+    QVERIFY(QMetaObject::invokeMethod(page.get(), "executeDriverAction",
+                                      Q_ARG(QVariant, QVariant(action))));
+  QCOMPARE(installer.calls,
+           QStringList({QStringLiteral("install"), QStringLiteral("rebuild"),
+                        QStringLiteral("remove"), QStringLiteral("clean"),
+                        QStringLiteral("codecs amd")}));
+}
+
+void TestDriverPage::testLicenseMustBeAccepted() {
+  QQmlEngine engine;
+  DetectorMock detector;
+  InstallerMock installer;
+  UpdaterMock updater;
+  installer.setProprietaryAgreementRequired(true);
+  QQuickWindow window;
+  window.resize(800, 700);
+  QScopedPointer<QObject> page(
+      createPage(&detector, &installer, &updater, &engine));
+  auto *pageItem = qobject_cast<QQuickItem *>(page.get());
+  pageItem->setSize(QSizeF(window.size()));
+  pageItem->setParentItem(window.contentItem());
+  window.show();
+
+  auto *dialog =
+      page->findChild<QObject *>(QStringLiteral("driverActionModalPopup"));
+  QVERIFY(dialog);
+  QVERIFY(QMetaObject::invokeMethod(
+      dialog, "show", Q_ARG(QVariant, QVariant(QStringLiteral("install")))));
+  QTRY_VERIFY(dialog->property("opened").toBool());
+  auto *confirm =
+      page->findChild<QObject *>(QStringLiteral("confirmDriverAction"));
+  QVERIFY(confirm);
+  QVERIFY(!confirm->property("enabled").toBool());
+  dialog->setProperty("licenseAccepted", true);
+  QVERIFY(confirm->property("enabled").toBool());
+  QVERIFY(QMetaObject::invokeMethod(confirm, "clicked"));
+  QCOMPARE(installer.calls, QStringList{QStringLiteral("install")});
+
+  // Removing needs no license.
+  QVERIFY(QMetaObject::invokeMethod(
+      dialog, "show", Q_ARG(QVariant, QVariant(QStringLiteral("remove")))));
+  QVERIFY(confirm->property("enabled").toBool());
 }
 
 void TestDriverPage::testWaylandRequirementIsExposedToPage() {
@@ -631,27 +842,26 @@ void TestDriverPage::testTransactionRecoveryAndRebootExposedToPage() {
   tx.setSystemProbe(
       [](RoControl::DriverTransactionManager::Operation, const QString &) {
         RoControl::DriverTransactionManager::SystemSnapshot s;
-        s.fedoraRelease = QStringLiteral("44");
         s.distroSupported = true;
         s.gpuFound = true;
+        s.requiredBranch = QStringLiteral("current");
         s.driverPackageInstalled = true;
         s.sessionType = QStringLiteral("wayland");
-        s.runningKernel = QStringLiteral("6.14.0-200.fc44.x86_64");
+        s.bootKernel = QStringLiteral("6.14.0-200.fc44.x86_64");
         s.kernelHeadersInstalled = true;
         s.dnfAvailable = true;
         s.rpmAvailable = true;
         s.rootFreeMiB = 4096;
-        s.bootFreeMiB = 512;
         s.bootId = QStringLiteral("boot-test-1");
         return s;
       });
   tx.setActionExecutor(
       [](const QList<CommandRunner::PrivilegedAction> &,
          const RoControl::DriverTransactionManager::ExecutionCallbacks &cb) {
+        cb.onErrorLine(
+            QStringLiteral("ro-control-helper: action: nvidia-install-driver"));
         cb.onErrorLine(QStringLiteral(
-            "ro-control-helper: action: nvidia-install-proprietary"));
-        cb.onErrorLine(QStringLiteral(
-            "ro-control-helper: action-done: nvidia-install-proprietary"));
+            "ro-control-helper: action-done: nvidia-install-driver"));
         cb.onErrorLine(
             QStringLiteral("ro-control-helper: action: nvidia-build-akmods"));
         cb.onErrorLine(QStringLiteral(
@@ -663,9 +873,8 @@ void TestDriverPage::testTransactionRecoveryAndRebootExposedToPage() {
       });
 
   const auto failRes = tx.executeTransaction(
-      RoControl::DriverTransactionManager::Operation::InstallProprietary,
-      QString(),
-      {{QStringLiteral("nvidia-install-proprietary"), {}},
+      RoControl::DriverTransactionManager::Operation::InstallDriver, QString(),
+      {{QStringLiteral("nvidia-install-driver"), {}},
        {QStringLiteral("nvidia-build-akmods"), {}}},
       std::make_shared<std::atomic_bool>(false), {}, true);
   QVERIFY(!failRes.success);
@@ -690,6 +899,69 @@ void TestDriverPage::testTransactionRecoveryAndRebootExposedToPage() {
   QVERIFY(card->property("visible").toBool());
 }
 
+void TestDriverPage::testRemovedDriverWaitsForRestart() {
+  using Manager = RoControl::DriverTransactionManager;
+  QTemporaryDir stateDir;
+  QVERIFY(stateDir.isValid());
+  bool removed = false;
+  Manager tx;
+  tx.setStateDirectory(stateDir.path());
+  tx.setSystemProbe([&](Manager::Operation, const QString &) {
+    Manager::SystemSnapshot s;
+    s.distroSupported = true;
+    s.gpuFound = true;
+    s.driverPackageInstalled = !removed;
+    s.driverLoaded = true;
+    s.sessionType = QStringLiteral("wayland");
+    s.dnfAvailable = true;
+    s.rpmAvailable = true;
+    s.rootFreeMiB = 4096;
+    s.bootId = QStringLiteral("boot-test-1");
+    return s;
+  });
+  tx.setActionExecutor([&](const QList<CommandRunner::PrivilegedAction> &,
+                           const Manager::ExecutionCallbacks &) {
+    removed = true;
+    CommandRunner::Result r;
+    r.exitCode = 0;
+    return r;
+  });
+  const auto result =
+      tx.executeTransaction(Manager::Operation::RemoveDriver, QString(),
+                            {{QStringLiteral("nvidia-remove-driver"), {}}},
+                            std::make_shared<std::atomic_bool>(false));
+  QVERIFY2(result.success, qPrintable(result.message));
+  QVERIFY(result.rebootRequired);
+
+  // The packages are gone; the old driver runs until the restart.
+  QQmlEngine engine;
+  DetectorMock detector;
+  InstallerMock installer;
+  installer.setTransaction(&tx);
+  UpdaterMock updater;
+  detector.setGpuFound(true);
+  detector.setSessionType(QStringLiteral("wayland"));
+  detector.setDriverLoaded(true);
+  detector.setDriverVersion(QStringLiteral("620.85.02"));
+  QScopedPointer<QObject> page(
+      createPage(&detector, &installer, &updater, &engine));
+  const auto state = [&] {
+    return page->property("nvidiaState")
+        .toMap()
+        .value(QStringLiteral("key"))
+        .toString();
+  };
+  QCOMPARE(state(), QStringLiteral("removed"));
+  // The operation card already has the restart button.
+  const auto cards = visualItems(qobject_cast<QQuickItem *>(page.get()),
+                                 QStringLiteral("gpuDriverCard"));
+  QCOMPARE(cards.size(), 1);
+  QCOMPARE(cards.first()->property("actionText").toString(), QString());
+  detector.setDriverLoaded(false);
+  detector.setDriverVersion(QString());
+  QCOMPARE(state(), QStringLiteral("not_installed"));
+}
+
 void TestDriverPage::testDialogsCloseWithEscapeAndOnPageHide() {
   QQmlEngine engine;
   DetectorMock detector;
@@ -706,9 +978,6 @@ void TestDriverPage::testDialogsCloseWithEscapeAndOnPageHide() {
   window.show();
 
   const QStringList dialogNames{QStringLiteral("restartPopup"),
-                                QStringLiteral("currentDriverPopup"),
-                                QStringLiteral("sourceSwitchBlockedPopup"),
-                                QStringLiteral("licensePopup"),
                                 QStringLiteral("driverActionModalPopup"),
                                 QStringLiteral("mokGuidePopup")};
   for (const QString &name : dialogNames) {

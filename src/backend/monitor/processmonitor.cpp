@@ -1,5 +1,6 @@
 #include "processmonitor.h"
 
+#include "linuxmetrics.h"
 #include "services/servicetypes.h"
 #include "services/systemdprovider.h"
 #include "system/commandrunner.h"
@@ -8,8 +9,12 @@
 #include <QFile>
 #include <QFileInfo>
 #include <QFutureWatcher>
+#include <QGuiApplication>
+#include <QIcon>
+#include <QLocale>
 #include <QSet>
 #include <QTextStream>
+#include <QUrl>
 #include <QtConcurrent>
 
 #include <algorithm>
@@ -65,6 +70,113 @@ bool isAllowedProcessSignal(int signal) {
 
 bool isProtectedProcessId(int pid) {
   return pid <= 1 || static_cast<pid_t>(pid) == ::getpid();
+}
+
+// The unified cgroup of a process, or the systemd one on a hybrid layout.
+QString readCgroup(const QString &procRoot, int pid) {
+  QFile file(QStringLiteral("%1/%2/cgroup").arg(procRoot).arg(pid));
+  if (!file.open(QIODevice::ReadOnly | QIODevice::Text))
+    return {};
+  QString unified;
+  QString systemd;
+  for (const QString &line : RoControl::LinuxMetrics::lines(file)) {
+    if (line.startsWith(QStringLiteral("0::")))
+      unified = line.mid(3);
+    else if (line.contains(QStringLiteral(":name=systemd:")))
+      systemd = line.section(QLatin1Char(':'), 2);
+  }
+  return unified.size() > 1 ? unified : systemd;
+}
+
+RoControl::ProcessFacts processFacts(const ProcessMonitor::ProcessInfo &info,
+                                     const QStringList &arguments,
+                                     const QString &procRoot) {
+  RoControl::ProcessFacts facts;
+  facts.pid = info.pid;
+  facts.ppid = info.ppid;
+  facts.ownerId = info.ownerId;
+  facts.kernelThread = info.kernelThread;
+  facts.comm = info.name;
+  facts.executable = arguments.value(0);
+  if (!info.kernelThread && !facts.executable.startsWith(QLatin1Char('/'))) {
+    // Readable for the user's own processes only.
+    const QString program = QFile::symLinkTarget(
+        QStringLiteral("%1/%2/exe").arg(procRoot).arg(info.pid));
+    if (program.startsWith(QLatin1Char('/')) &&
+        !program.endsWith(QStringLiteral(" (deleted)")))
+      facts.executable = program;
+  }
+  for (qsizetype i = 1; i < arguments.size(); ++i) {
+    const QString &argument = arguments.at(i);
+    // What follows is code or a module name, not a file.
+    if (argument == QStringLiteral("-c") || argument == QStringLiteral("-m") ||
+        argument == QStringLiteral("-e"))
+      break;
+    if (!argument.startsWith(QLatin1Char('-'))) {
+      facts.argument = argument;
+      break;
+    }
+  }
+  if (!info.kernelThread)
+    facts.cgroup = readCgroup(procRoot, info.pid);
+  return facts;
+}
+
+int stateWeight(QChar state) {
+  // A group is as awake as the most awake of its processes: one paused helper
+  // does not pause the application.
+  const auto index = QStringLiteral("RDSIPTt").indexOf(state);
+  return index < 0 ? 7 : int(index);
+}
+
+// The kernel tells the state at the very moment of the scan, so a program that
+// works in short bursts nearly always looks asleep. What it did since the last
+// scan says more.
+QChar shownState(QChar state, double cpuPercent) {
+  return cpuPercent >= 1.0 && QStringLiteral("SIP").contains(state)
+             ? QLatin1Char('R')
+             : state;
+}
+
+QString processRowId(int pid, qint64 startTimeTicks) {
+  return QStringLiteral("p:%1:%2").arg(pid).arg(startTimeTicks);
+}
+
+QString processIconKind(const QString &name, bool kernelThread) {
+  static const QSet<QString> shells{
+      QStringLiteral("sh"),   QStringLiteral("bash"), QStringLiteral("dash"),
+      QStringLiteral("zsh"),  QStringLiteral("fish"), QStringLiteral("nu"),
+      QStringLiteral("tmux"), QStringLiteral("ssh"),  QStringLiteral("su"),
+      QStringLiteral("sudo")};
+  if (kernelThread)
+    return QStringLiteral("kernel");
+  return shells.contains(name) ? QStringLiteral("terminal")
+                               : QStringLiteral("program");
+}
+
+// What a helper process of a browser or an application built on one is for.
+QString helperRole(const QString &name, const QString &cmdline) {
+  if (name.startsWith(QStringLiteral("chrome_crashpad")) ||
+      name.startsWith(QStringLiteral("crash")))
+    return QStringLiteral("crash");
+  const auto has = [&](const char *text) {
+    return cmdline.contains(QLatin1StringView(text));
+  };
+  if (has("--type=renderer"))
+    return QStringLiteral("content");
+  if (has("--type=gpu-process"))
+    return QStringLiteral("graphics");
+  if (has("--type=zygote") || has("--type=broker"))
+    return QStringLiteral("starter");
+  if (has("--type=utility"))
+    return QStringLiteral("helper");
+  if (has(" -contentproc ")) {
+    if (cmdline.endsWith(QStringLiteral(" tab")))
+      return QStringLiteral("content");
+    return cmdline.endsWith(QStringLiteral(" gpu")) ? QStringLiteral("graphics")
+                                                    : QStringLiteral("helper");
+  }
+  return {};
 }
 
 } // namespace
@@ -147,6 +259,7 @@ void ProcessMonitor::setUserFilter(const QString &user) {
   m_resultPage = 0;
   emit userFilterChanged();
   rebuildFilteredProcesses();
+  rebuildGroups();
 }
 
 ProcessMonitor::ProcessMonitor(QObject *parent, bool autoStart)
@@ -154,6 +267,10 @@ ProcessMonitor::ProcessMonitor(QObject *parent, bool autoStart)
   m_timer.setInterval(2000);
   m_timer.setTimerType(Qt::CoarseTimer);
   connect(&m_timer, &QTimer::timeout, this, &ProcessMonitor::refreshAsync);
+
+  m_endTimer.setInterval(250);
+  connect(&m_endTimer, &QTimer::timeout, this,
+          &ProcessMonitor::updateEndRequest);
 
   m_sampleTimer.start();
   if (autoStart) {
@@ -301,8 +418,10 @@ void ProcessMonitor::setSearchText(const QString &text) {
   }
   m_resultPage = 0;
   m_searchText = text;
+  m_collapsedMatches.clear();
   emit searchTextChanged();
   rebuildFilteredProcesses();
+  rebuildGroups();
 }
 
 void ProcessMonitor::setSortMode(int mode) {
@@ -313,8 +432,10 @@ void ProcessMonitor::setSortMode(int mode) {
   }
   m_sortMode = clamped;
   m_resultPage = 0;
+  m_ranks.clear();
   emit sortModeChanged();
   rebuildFilteredProcesses();
+  rebuildGroups();
 }
 
 void ProcessMonitor::setListLimit(int limit) {
@@ -361,6 +482,8 @@ void ProcessMonitor::selectProcess(int pid, qint64 startTimeTicks) {
   m_selectedPid = pid;
   m_selectedStartTimeTicks = startTimeTicks;
   m_selectedProcess = selectedProcessToMap(*found);
+  m_selectedGroupKey.clear();
+  m_selectedGroup.clear();
   emit selectionChanged();
 
   if (identityChanged) {
@@ -369,8 +492,11 @@ void ProcessMonitor::selectProcess(int pid, qint64 startTimeTicks) {
 }
 
 void ProcessMonitor::clearSelection() {
-  const bool hadSelection =
-      hasSelection() || m_selectedPid > 0 || m_selectedStartTimeTicks > 0;
+  const bool hadSelection = hasSelection() || m_selectedPid > 0 ||
+                            m_selectedStartTimeTicks > 0 ||
+                            !m_selectedGroupKey.isEmpty();
+  m_selectedGroupKey.clear();
+  m_selectedGroup.clear();
   m_selectedPid = -1;
   m_selectedStartTimeTicks = 0;
   m_selectedProcess.clear();
@@ -400,8 +526,10 @@ void ProcessMonitor::refreshSelectedService() {
 ProcessMonitor::ScanSnapshot ProcessMonitor::scanSnapshot(
     const QString &procRoot,
     const QHash<QPair<int, qint64>, qint64> &prevCpuTicks,
-    qint64 prevTotalCpuTicks, qint64 elapsedMs) {
+    qint64 prevTotalCpuTicks, qint64 elapsedMs, const QString &groupLanguage) {
   ScanSnapshot snapshot;
+  const bool grouped = !groupLanguage.isNull();
+  QVector<RoControl::ProcessFacts> facts;
   const QByteArray root = QFile::encodeName(procRoot);
   if (::access(root.constData(), R_OK | X_OK) != 0) {
     snapshot.permissionDenied = errno == EACCES || errno == EPERM;
@@ -456,6 +584,9 @@ ProcessMonitor::ScanSnapshot ProcessMonitor::scanSnapshot(
     // (kernel threads).
     QString cmdline =
         readFileText(QStringLiteral("%1/%2/cmdline").arg(procRoot).arg(pid));
+    const QStringList arguments =
+        grouped ? cmdline.split(QLatin1Char('\0'), Qt::SkipEmptyParts)
+                : QStringList{};
     if (cmdline.isEmpty()) {
       cmdline = info.name;
     } else {
@@ -509,7 +640,20 @@ ProcessMonitor::ScanSnapshot ProcessMonitor::scanSnapshot(
     }
 
     snapshot.cpuTicks.insert(identityKey, info.totalCpuTicks);
+    if (grouped)
+      facts.append(processFacts(info, arguments, procRoot));
     snapshot.processes.append(std::move(info));
+  }
+
+  if (grouped) {
+    snapshot.groups = RoControl::groupProcesses(facts, groupLanguage);
+    for (qsizetype i = 0; i < facts.size(); ++i) {
+      ProcessInfo &info = snapshot.processes[i];
+      info.displayName = RoControl::processDisplayName(facts.at(i));
+      info.groupKey = facts.at(i).groupKey;
+      info.icon = facts.at(i).icon;
+      info.sessionProcess = facts.at(i).sessionProcess;
+    }
   }
 
   snapshot.totalCpuTicks = totalTicks;
@@ -533,6 +677,7 @@ void ProcessMonitor::applySnapshot(ScanSnapshot snapshot) {
   }
 
   m_processes = std::move(snapshot.processes);
+  m_groups = std::move(snapshot.groups);
   m_prevCpuTicks = std::move(snapshot.cpuTicks);
   m_prevTotalCpuTicks = snapshot.totalCpuTicks;
   m_sampleTimer.restart();
@@ -540,7 +685,9 @@ void ProcessMonitor::applySnapshot(ScanSnapshot snapshot) {
   setAvailable(true);
   setStatusMessage(tr("Process telemetry is being read from /proc."));
   rebuildFilteredProcesses();
+  rebuildGroups();
   reconcileSelection();
+  reconcileGroupSelection();
   emit processesChanged();
 }
 
@@ -548,8 +695,8 @@ void ProcessMonitor::refresh() {
   ++m_refreshGeneration;
   const qint64 elapsedMs =
       m_sampleTimer.isValid() ? m_sampleTimer.elapsed() : kMinimumSampleMs;
-  applySnapshot(
-      scanSnapshot(procPath(), m_prevCpuTicks, m_prevTotalCpuTicks, elapsedMs));
+  applySnapshot(scanSnapshot(procPath(), m_prevCpuTicks, m_prevTotalCpuTicks,
+                             elapsedMs, groupLanguage()));
 }
 
 void ProcessMonitor::refreshAsync() {
@@ -573,7 +720,8 @@ void ProcessMonitor::refreshAsync() {
               applySnapshot(std::move(snapshot));
           });
   watcher->setFuture(QtConcurrent::run(&ProcessMonitor::scanSnapshot, root,
-                                       prevTicks, prevTotal, elapsedMs));
+                                       prevTicks, prevTotal, elapsedMs,
+                                       groupLanguage()));
 }
 
 void ProcessMonitor::setUpdateInterval(int intervalMs) {
@@ -1090,6 +1238,10 @@ ProcessMonitor::selectedProcessToMap(const ProcessInfo &info) const {
   }
 #endif
   map.insert(QStringLiteral("canRaisePriority"), allowed);
+  if (m_groups.contains(info.groupKey))
+    map.insert(
+        QStringLiteral("group"),
+        groupToMap(m_groups.value(info.groupKey), groupMembers(info.groupKey)));
   return map;
 }
 
@@ -1120,11 +1272,541 @@ QVariantMap ProcessMonitor::processToMap(const ProcessInfo &info) const {
   map.insert(QStringLiteral("writeBytes"),
              QVariant::fromValue<qint64>(info.writeBytes));
   map.insert(QStringLiteral("state"), QString(info.state));
+  map.insert(QStringLiteral("shownState"),
+             QString(shownState(info.state, info.cpuPercent)));
   map.insert(QStringLiteral("priority"), info.priority);
   map.insert(QStringLiteral("nice"), info.nice);
   map.insert(QStringLiteral("threadCount"), info.threadCount);
   map.insert(QStringLiteral("cmdline"), info.cmdline);
+  if (!info.groupKey.isEmpty()) {
+    map.insert(QStringLiteral("displayName"), info.displayName);
+    map.insert(QStringLiteral("groupKey"), info.groupKey);
+    map.insert(QStringLiteral("icon"), resolveIcon(info.icon));
+    const QString kind = processIconKind(info.displayName, info.kernelThread);
+    map.insert(QStringLiteral("iconKind"), kind);
+    // The command line of a shell may quote anything.
+    map.insert(QStringLiteral("helperRole"),
+               kind == QStringLiteral("program")
+                   ? helperRole(info.displayName, info.cmdline)
+                   : QString());
+    map.insert(QStringLiteral("sessionProcess"), info.sessionProcess);
+  }
   return map;
+}
+
+// ── Groups ──────────────────────────────────────────────────────────────────
+
+QAbstractItemModel *ProcessMonitor::groupModel() {
+  if (!m_groupingEnabled) {
+    m_groupingEnabled = true;
+    if (m_scanCompleted)
+      refreshAsync();
+  }
+  return &m_groupModel;
+}
+
+QString ProcessMonitor::groupLanguage() const {
+  return m_groupingEnabled ? QLocale().name() : QString();
+}
+
+ProcessMonitor::Members ProcessMonitor::groupMembers(const QString &key) const {
+  Members members;
+  for (const ProcessInfo &info : m_processes) {
+    if (!key.isEmpty() && info.groupKey == key)
+      members.append(&info);
+  }
+  return members;
+}
+
+bool ProcessMonitor::canEndProcess(const ProcessInfo &info) {
+  return !isProtectedProcessId(info.pid) && !info.kernelThread &&
+         !info.sessionProcess && info.state != QLatin1Char('Z') &&
+         info.state != QLatin1Char('X') && info.ownerId == geteuid();
+}
+
+QString ProcessMonitor::endObstacle(const RoControl::ProcessGroup &group,
+                                    const Members &members) {
+  if (group.kind == QStringLiteral("kernel") ||
+      group.kind == QStringLiteral("session") ||
+      group.kind == QStringLiteral("service"))
+    return group.kind;
+  QSet<int> pids;
+  for (const ProcessInfo *info : members)
+    pids.insert(info->pid);
+  for (const ProcessInfo *info : members) {
+    // This application and the helpers it started.
+    if (info->pid == ::getpid() && !pids.contains(info->ppid))
+      return QStringLiteral("self");
+  }
+  bool session = false;
+  for (const ProcessInfo *info : members) {
+    if (canEndProcess(*info))
+      return QString();
+    session = session || info->sessionProcess;
+  }
+  return session ? QStringLiteral("session") : QStringLiteral("other-user");
+}
+
+QString ProcessMonitor::groupName(const RoControl::ProcessGroup &group) const {
+  if (group.kind == QStringLiteral("kernel"))
+    return tr("Linux kernel");
+  if (group.kind == QStringLiteral("session"))
+    return tr("Desktop session");
+  if (group.kind == QStringLiteral("container"))
+    return tr("Container %1").arg(group.detail);
+  if (group.detail == QStringLiteral("init.scope"))
+    return tr("System manager (systemd)");
+  return group.name;
+}
+
+QString ProcessMonitor::resolveIcon(const QString &icon) const {
+  if (icon.isEmpty() ||
+      !qobject_cast<QGuiApplication *>(QCoreApplication::instance()))
+    return {};
+  if (m_iconTheme != QIcon::themeName()) {
+    m_iconTheme = QIcon::themeName();
+    m_icons.clear();
+  }
+  const auto known = m_icons.constFind(icon);
+  if (known != m_icons.cend())
+    return *known;
+  QString resolved;
+  if (icon.startsWith(QLatin1Char('/'))) {
+    if (QFileInfo::exists(icon))
+      resolved = QUrl::fromLocalFile(icon).toString();
+  } else {
+    // Some entries name the file of an icon rather than the icon.
+    QString plain = icon;
+    for (const char *suffix : {".png", ".svg", ".xpm"}) {
+      if (plain.endsWith(QLatin1StringView(suffix)))
+        plain.chop(4);
+    }
+    for (const QString &name : {icon, plain}) {
+      if (resolved.isEmpty() && !QIcon::fromTheme(name).isNull())
+        resolved = name;
+    }
+  }
+  m_icons.insert(icon, resolved);
+  return resolved;
+}
+
+QVariantMap ProcessMonitor::groupToMap(const RoControl::ProcessGroup &group,
+                                       const Members &members) const {
+  double cpu = 0;
+  bool cpuValid = false;
+  qint64 memory = 0;
+  int endable = 0;
+  const ProcessInfo *notable = nullptr;
+  QString user;
+  QHash<QString, int> names;
+  for (const ProcessInfo *info : members) {
+    cpu += info->cpuPercent;
+    cpuValid = cpuValid || info->cpuValid;
+    memory += info->memoryBytes;
+    endable += canEndProcess(*info) ? 1 : 0;
+    if (!notable || stateWeight(info->state) < stateWeight(notable->state))
+      notable = info;
+    if (user.isNull())
+      user = info->user;
+    else if (user != info->user)
+      user = QStringLiteral("");
+    if (!info->kernelThread)
+      ++names[info->displayName];
+  }
+
+  QVariantMap map;
+  map.insert(QStringLiteral("key"), group.key);
+  map.insert(QStringLiteral("kind"), group.kind);
+  map.insert(QStringLiteral("section"), group.section);
+  map.insert(QStringLiteral("name"), groupName(group));
+  map.insert(QStringLiteral("detail"), group.detail);
+  map.insert(QStringLiteral("icon"), resolveIcon(group.icon));
+  map.insert(QStringLiteral("processCount"), int(members.size()));
+  map.insert(QStringLiteral("cpuPercent"), cpu);
+  map.insert(QStringLiteral("cpuValid"), cpuValid);
+  map.insert(QStringLiteral("memoryBytes"), QVariant::fromValue(memory));
+  map.insert(QStringLiteral("user"), user);
+  map.insert(QStringLiteral("shownState"),
+             notable ? QString(shownState(notable->state, cpu)) : QString());
+  map.insert(QStringLiteral("endObstacle"), endObstacle(group, members));
+  map.insert(QStringLiteral("endableCount"), endable);
+  if (group.kind == QStringLiteral("service"))
+    map.insert(QStringLiteral("serviceId"),
+               RoControl::makeServiceIdKey(
+                   group.userUnit ? RoControl::ServiceScope::User
+                                  : RoControl::ServiceScope::System,
+                   group.detail));
+
+  // "firefox ×12, crashhelper": what a confirmation has to name.
+  QStringList programs = names.keys();
+  std::sort(programs.begin(), programs.end(),
+            [&](const QString &left, const QString &right) {
+              return names[left] != names[right] ? names[left] > names[right]
+                                                 : left < right;
+            });
+  for (QString &program : programs) {
+    if (names[program] > 1)
+      program = QStringLiteral("%1 ×%2").arg(program).arg(names[program]);
+  }
+  map.insert(QStringLiteral("programs"), programs);
+  if (members.size() == 1)
+    map.insert(QStringLiteral("process"), processToMap(*members.constFirst()));
+  return map;
+}
+
+void ProcessMonitor::rebuildGroups() {
+  if (!m_groupingEnabled)
+    return;
+  const QString query = m_searchText.trimmed();
+  const auto matches = [&query](const QString &text) {
+    return text.contains(query, Qt::CaseInsensitive);
+  };
+
+  QHash<QString, Members> members;
+  for (const ProcessInfo &info : std::as_const(m_processes)) {
+    if (!info.groupKey.isEmpty() &&
+        (m_userFilter.isEmpty() || info.user == m_userFilter))
+      members[info.groupKey].append(&info);
+  }
+
+  QHash<QString, QPair<double, double>> ranks;
+  const auto rank = [&](const QString &id, double cpu, double memory) {
+    auto value = m_ranks.value(id, {cpu, memory});
+    if (qAbs(cpu - value.first) > qMax(1.0, value.first * 0.2))
+      value.first = cpu;
+    if (qAbs(memory - value.second) > qMax(8e6, value.second * 0.05))
+      value.second = memory;
+    ranks.insert(id, value);
+    return value;
+  };
+
+  struct Entry {
+    QString id;
+    QVariantMap data;
+    Members children;
+    QPair<double, double> rank;
+    QString name;
+    int pid = 0;
+    int section = 0;
+    bool expanded = false;
+  };
+  const auto before = [mode = m_sortMode](const Entry &left,
+                                          const Entry &right) {
+    if (left.section != right.section)
+      return left.section < right.section;
+    if (mode == SortByCpu && left.rank.first != right.rank.first)
+      return left.rank.first > right.rank.first;
+    if ((mode == SortByCpu || mode == SortByMemory) &&
+        left.rank.second != right.rank.second)
+      return left.rank.second > right.rank.second;
+    if (mode == SortByUser || mode == SortByState) {
+      const QString key = mode == SortByUser ? QStringLiteral("user")
+                                             : QStringLiteral("shownState");
+      const QString a = left.data.value(key).toString();
+      const QString b = right.data.value(key).toString();
+      if (a != b)
+        return mode == SortByUser
+                   ? a.localeAwareCompare(b) < 0
+                   : stateWeight(a.isEmpty() ? QChar() : a.at(0)) <
+                         stateWeight(b.isEmpty() ? QChar() : b.at(0));
+    }
+    if (mode != SortByPid) {
+      const int names = left.name.localeAwareCompare(right.name);
+      if (names != 0)
+        return names < 0;
+    }
+    return left.pid < right.pid;
+  };
+
+  static const QStringList sections{
+      QStringLiteral("applications"), QStringLiteral("background"),
+      QStringLiteral("services"), QStringLiteral("kernel")};
+  QVector<Entry> groups;
+  QVariantMap sectionSummary;
+  int processTotal = 0;
+  for (auto it = members.cbegin(); it != members.cend(); ++it) {
+    const RoControl::ProcessGroup group = m_groups.value(it.key());
+    Entry entry;
+    entry.id = QStringLiteral("g:") + it.key();
+    entry.name = groupName(group);
+    entry.children = it.value();
+    entry.expanded = m_expandedGroups.contains(it.key());
+    if (!query.isEmpty() && !matches(entry.name) && !matches(group.detail)) {
+      // Only some of its processes were searched for: show just those.
+      entry.children.clear();
+      for (const ProcessInfo *info : it.value()) {
+        if (matches(info->name) || matches(info->displayName) ||
+            matches(info->cmdline) || matches(QString::number(info->pid)))
+          entry.children.append(info);
+      }
+      if (entry.children.isEmpty())
+        continue;
+      entry.expanded = !m_collapsedMatches.contains(it.key());
+    }
+    entry.data = groupToMap(group, it.value());
+    entry.expanded = entry.expanded && it.value().size() > 1;
+    entry.data.insert(QStringLiteral("expanded"), entry.expanded);
+    entry.rank = rank(entry.id, entry.data["cpuPercent"].toDouble(),
+                      entry.data["memoryBytes"].toDouble());
+    entry.section = int(sections.indexOf(group.section));
+    entry.pid = (*std::min_element(it.value().cbegin(), it.value().cend(),
+                                   [](const auto *left, const auto *right) {
+                                     return left->pid < right->pid;
+                                   }))
+                    ->pid;
+    auto summary = sectionSummary.value(group.section).toMap();
+    summary["groups"] = summary.value("groups").toInt() + 1;
+    summary["processes"] =
+        summary.value("processes").toInt() + int(it.value().size());
+    sectionSummary.insert(group.section, summary);
+    processTotal += int(it.value().size());
+    groups.append(std::move(entry));
+  }
+  std::sort(groups.begin(), groups.end(), before);
+
+  QVector<ProcessGroupList::Row> rows;
+  for (const Entry &group : std::as_const(groups)) {
+    const QString section = sections.value(group.section);
+    rows.append({group.id, section, true, group.data});
+    if (!group.expanded)
+      continue;
+    QVector<Entry> children;
+    children.reserve(group.children.size());
+    for (const ProcessInfo *info : group.children) {
+      Entry entry;
+      entry.id = processRowId(info->pid, info->startTimeTicks);
+      entry.data = processToMap(*info);
+      entry.name = info->displayName;
+      entry.pid = info->pid;
+      entry.rank = rank(entry.id, info->cpuPercent, double(info->memoryBytes));
+      children.append(std::move(entry));
+    }
+    std::sort(children.begin(), children.end(), before);
+    for (const Entry &child : std::as_const(children))
+      rows.append({child.id, section, false, child.data});
+  }
+  m_ranks = std::move(ranks);
+  m_groupModel.updateRows(rows);
+
+  QStringList users;
+  for (const ProcessInfo &info : std::as_const(m_processes)) {
+    if (!users.contains(info.user))
+      users.append(info.user);
+  }
+  users.sort(Qt::CaseInsensitive);
+  const QVariantMap summary{
+      {QStringLiteral("groups"), int(groups.size())},
+      {QStringLiteral("processes"), processTotal},
+      {QStringLiteral("sections"), sectionSummary},
+      {QStringLiteral("users"), users},
+  };
+  if (summary != m_groupSummary) {
+    m_groupSummary = summary;
+    emit groupsChanged();
+  }
+}
+
+void ProcessMonitor::setGroupExpanded(const QString &key, bool expanded) {
+  if (expanded) {
+    m_expandedGroups.insert(key);
+    m_collapsedMatches.remove(key);
+  } else {
+    m_expandedGroups.remove(key);
+    if (!m_searchText.trimmed().isEmpty())
+      m_collapsedMatches.insert(key);
+  }
+  rebuildGroups();
+}
+
+void ProcessMonitor::selectGroup(const QString &key) {
+  if (groupMembers(key).isEmpty()) {
+    clearSelection();
+    return;
+  }
+  // Leaves no process selected, so that nothing acts on the previous one.
+  clearSelection();
+  m_selectedGroupKey = key;
+  reconcileGroupSelection();
+}
+
+void ProcessMonitor::reconcileGroupSelection() {
+  if (m_selectedGroupKey.isEmpty())
+    return;
+  const Members members = groupMembers(m_selectedGroupKey);
+  if (members.isEmpty()) {
+    clearSelection();
+    return;
+  }
+  const auto group = groupToMap(m_groups.value(m_selectedGroupKey), members);
+  if (group != m_selectedGroup) {
+    m_selectedGroup = group;
+    emit selectionChanged();
+  }
+}
+
+// ── Ending applications and processes ───────────────────────────────────────
+
+bool ProcessMonitor::isAlive(const Identity &process) {
+  ProcessInfo info;
+  qint64 rssBytes = 0;
+  return parseProcStat(process.first, info, rssBytes, procPath()) &&
+         info.startTimeTicks == process.second &&
+         info.state != QLatin1Char('Z') && info.state != QLatin1Char('X');
+}
+
+QVariantMap ProcessMonitor::endRequest() const {
+  return {
+      {QStringLiteral("state"), m_endRequest.state},
+      {QStringLiteral("name"), m_endRequest.name},
+      {QStringLiteral("remaining"), m_endRequest.remaining},
+      {QStringLiteral("total"), int(m_endRequest.targets.size())},
+  };
+}
+
+bool ProcessMonitor::signalAll(const QVector<Identity> &targets, int signal,
+                               QVariantMap &lastFailure) {
+  bool reached = false;
+  for (const Identity &target : targets) {
+    const auto result =
+        killProcessVerified(target.first, target.second, signal);
+    const QString status = result.value(QStringLiteral("status")).toString();
+    if (result.value(QStringLiteral("ok")).toBool() ||
+        status == actionStatusToString(ActionStatus::ProcessExited))
+      reached = true;
+    else
+      lastFailure = result;
+  }
+  return reached;
+}
+
+QVariantMap ProcessMonitor::startEndRequest(const QString &name,
+                                            const QVector<Identity> &targets,
+                                            const QVector<Identity> &first) {
+  if (targets.isEmpty())
+    return makeActionResult(
+        ActionStatus::InvalidArgument,
+        tr("%1 has no process that you can end.").arg(name));
+  QVariantMap failure;
+  if (!signalAll(first, SIGTERM, failure))
+    return failure;
+  m_endRequest = {};
+  m_endRequest.state = QStringLiteral("closing");
+  m_endRequest.name = name;
+  m_endRequest.targets = targets;
+  m_endRequest.remaining = int(targets.size());
+  m_endRequest.everyoneAsked = first.size() == targets.size();
+  m_endRequest.since.start();
+  m_endTimer.start();
+  emit endRequestChanged();
+  return makeActionResult(ActionStatus::Success,
+                          tr("Asked %1 to close.").arg(name));
+}
+
+QVariantMap ProcessMonitor::endGroup(const QString &key) {
+  const Members members = groupMembers(key);
+  if (members.isEmpty())
+    return makeActionResult(ActionStatus::ProcessExited,
+                            tr("It has already closed."));
+  const auto group = m_groups.value(key);
+  QVector<Identity> targets;
+  QVector<Identity> first;
+  if (endObstacle(group, members).isEmpty()) {
+    QSet<int> pids;
+    for (const ProcessInfo *info : members) {
+      if (canEndProcess(*info)) {
+        targets.append({info->pid, info->startTimeTicks});
+        pids.insert(info->pid);
+      }
+    }
+    // The main process gets the chance to close its helpers in order.
+    for (const ProcessInfo *info : members) {
+      if (pids.contains(info->pid) && !pids.contains(info->ppid))
+        first.append({info->pid, info->startTimeTicks});
+    }
+  }
+  return startEndRequest(groupName(group), targets, first);
+}
+
+QVariantMap ProcessMonitor::endProcess(int pid, qint64 startTimeTicks) {
+  QString name = QString::number(pid);
+  for (const ProcessInfo &info : std::as_const(m_processes)) {
+    if (info.pid == pid && info.startTimeTicks == startTimeTicks)
+      name = info.displayName.isEmpty() ? info.name : info.displayName;
+  }
+  const QVector<Identity> target{{pid, startTimeTicks}};
+  return startEndRequest(name, target, target);
+}
+
+QVariantMap ProcessMonitor::forceQuitRemaining() {
+  if (m_endRequest.state != QStringLiteral("stuck"))
+    return makeActionResult(ActionStatus::InvalidArgument,
+                            tr("Nothing is waiting to be closed by force."));
+  QVector<Identity> remaining;
+  for (const Identity &target : std::as_const(m_endRequest.targets)) {
+    if (isAlive(target))
+      remaining.append(target);
+  }
+  QVariantMap failure;
+  if (!remaining.isEmpty() && !signalAll(remaining, SIGKILL, failure))
+    return failure;
+  m_endRequest.forced = true;
+  m_endRequest.state = QStringLiteral("closing");
+  m_endRequest.since.restart();
+  m_endTimer.start();
+  emit endRequestChanged();
+  return makeActionResult(ActionStatus::Success,
+                          tr("Closing %1 by force.").arg(m_endRequest.name));
+}
+
+void ProcessMonitor::dismissEndRequest() {
+  m_endTimer.stop();
+  if (m_endRequest.state.isEmpty())
+    return;
+  m_endRequest = {};
+  emit endRequestChanged();
+}
+
+void ProcessMonitor::updateEndRequest() {
+  // How long the main process may take to close its helpers itself.
+  constexpr int helperGraceMs = 1500;
+  QVector<Identity> remaining;
+  for (const Identity &target : std::as_const(m_endRequest.targets)) {
+    if (isAlive(target))
+      remaining.append(target);
+  }
+
+  QString state = m_endRequest.state;
+  if (remaining.isEmpty()) {
+    state = QStringLiteral("closed");
+    m_endTimer.stop();
+  } else if (state == QStringLiteral("closing")) {
+    const qint64 elapsed = m_endRequest.since.elapsed();
+    if (!m_endRequest.everyoneAsked &&
+        elapsed >= qMin(helperGraceMs, m_endGraceMs / 2)) {
+      m_endRequest.everyoneAsked = true;
+      QVariantMap failure;
+      signalAll(remaining, SIGTERM, failure);
+    }
+    // A forced end that does not work leaves nothing else to try.
+    if (elapsed >= m_endGraceMs)
+      state = m_endRequest.forced ? QStringLiteral("failed")
+                                  : QStringLiteral("stuck");
+  }
+
+  if (state == m_endRequest.state && remaining.size() == m_endRequest.remaining)
+    return;
+  m_endRequest.state = state;
+  m_endRequest.remaining = int(remaining.size());
+  emit endRequestChanged();
+  if (state == QStringLiteral("closed"))
+    refreshAfterAction();
+}
+
+QVariantMap ProcessMonitor::resumeProcess(int pid, qint64 startTimeTicks) {
+  auto result = killProcessVerified(pid, startTimeTicks, SIGCONT);
+  if (result.value(QStringLiteral("ok")).toBool())
+    result.insert(QStringLiteral("message"), tr("The process was resumed."));
+  return result;
 }
 
 QVariantList ProcessMonitor::topProcesses(bool byMemory, int limit) const {
@@ -1362,8 +2044,10 @@ void ProcessMonitor::setStatusMessage(const QString &value) {
 void ProcessMonitor::clearProcesses() {
   const bool hadAny = !m_processes.isEmpty() || !m_filteredProcesses.isEmpty();
   m_processes.clear();
+  m_groups.clear();
   m_filteredProcesses.clear();
   m_processModel.updateRows({});
+  rebuildGroups();
   m_matchedProcessCount = 0;
   m_resultPage = 0;
   m_prevCpuTicks.clear();

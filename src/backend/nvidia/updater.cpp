@@ -2,13 +2,13 @@
 #include "asyncrunner.h"
 #include "detector.h"
 #include "drivertransaction.h"
+#include "nvidiasupport.h"
 #include "system/capabilityprobe.h"
 #include "system/commandrunner.h"
 #include "system/hardwareprobe.h"
 #include "system/sessionutil.h"
 #include "versionparser.h"
 
-#include <QCoreApplication>
 #include <QStandardPaths>
 #include <QThread>
 #include <QVersionNumber>
@@ -18,16 +18,14 @@ namespace {
 
 QStringList commonVersionLockedDriverPackages() { return {}; }
 
-QStringList floatingDriverPackages() {
+QStringList floatingDriverPackages(const QString &kernelPackageName) {
+  const QString suffix = kernelPackageName.mid(
+      QStringLiteral("akmod-nvidia").size()); // "" or "-580xx"
   return {
       QStringLiteral("nvidia-modprobe"),
       QStringLiteral("nvidia-persistenced"),
-      QStringLiteral("nvidia-settings"),
+      QStringLiteral("nvidia-settings") + suffix,
   };
-}
-
-QString normalizedTransactionOutput(const CommandRunner::Result &result) {
-  return (result.stdout + QLatin1Char('\n') + result.stderr).toLower();
 }
 
 QString quotedList(const QStringList &values) {
@@ -37,16 +35,6 @@ QString quotedList(const QStringList &values) {
     quoted << QStringLiteral("`%1`").arg(value);
   }
   return quoted.join(QStringLiteral(", "));
-}
-
-QList<CommandRunner::PrivilegedAction>
-buildSessionSpecificPrivilegedActions(const QString &sessionType) {
-  Q_UNUSED(sessionType);
-  QList<CommandRunner::PrivilegedAction> actions;
-  actions.append({QStringLiteral("nvidia-rebuild-initramfs"), {}});
-  actions.append({QStringLiteral("nvidia-install-wayland-support"), {}});
-  actions.append({QStringLiteral("nvidia-configure-boot-args"), {}});
-  return actions;
 }
 
 struct UpdateStatusSnapshot {
@@ -71,15 +59,18 @@ QString firstNonEmptyLine(const QString &text) {
   return {};
 }
 
+// The installed kernel package, or the one this system's GPU needs.
 QString detectInstalledKernelPackageName() {
   const auto snap = RoControl::HardwareProbe::queryRpmPackages(
-      {QStringLiteral("akmod-nvidia"), QStringLiteral("akmod-nvidia-open"),
-       QStringLiteral("xorg-x11-drv-nvidia"),
-       QStringLiteral("xorg-x11-drv-nvidia-open")});
-  if (snap.installedPackages.contains(QStringLiteral("akmod-nvidia-open"))) {
-    return QStringLiteral("akmod-nvidia-open");
+      NvidiaSupport::kernelPackages());
+  for (const QString &package : NvidiaSupport::kernelPackages()) {
+    if (package != QStringLiteral("akmod-nvidia-open") &&
+        snap.installedPackages.contains(package))
+      return package;
   }
-  return QStringLiteral("akmod-nvidia");
+  const QString needed =
+      NvidiaSupport::kernelPackage(NvidiaSupport::systemBranch());
+  return needed.isEmpty() ? QStringLiteral("akmod-nvidia") : needed;
 }
 
 QString queryLatestRemotePackageVersion(CommandRunner &runner,
@@ -88,8 +79,8 @@ QString queryLatestRemotePackageVersion(CommandRunner &runner,
       QStringLiteral("dnf"),
       {QStringLiteral("--refresh"), QStringLiteral("repoquery"),
        QStringLiteral("--latest-limit"), QStringLiteral("1"),
-       QStringLiteral("--qf"), QStringLiteral("%{epoch}:%{version}-%{release}"),
-       kernelPackageName});
+       QStringLiteral("--qf"),
+       QStringLiteral("%{epoch}:%{version}-%{release}\\n"), kernelPackageName});
 
   if (!result.success()) {
     return {};
@@ -98,53 +89,8 @@ QString queryLatestRemotePackageVersion(CommandRunner &runner,
   return firstNonEmptyLine(result.stdout);
 }
 
-QString fetchTextFromUrl(CommandRunner &runner, const QString &url) {
-  CommandRunner::RunOptions options;
-  options.timeoutMs = 10000;
-
-  const QString userAgent = QStringLiteral("ro-Control/%1")
-                                .arg(QCoreApplication::applicationVersion());
-
-  if (CapabilityProbe::isToolAvailable(QStringLiteral("curl"))) {
-    const auto result =
-        runner.run(QStringLiteral("curl"),
-                   {QStringLiteral("-fsSL"), QStringLiteral("--compressed"),
-                    QStringLiteral("-A"), userAgent, url},
-                   options);
-    if (result.success()) {
-      return result.stdout;
-    }
-  }
-
-  if (CapabilityProbe::isToolAvailable(QStringLiteral("wget"))) {
-    const auto result = runner.run(
-        QStringLiteral("wget"),
-        {QStringLiteral("-qO-"), QStringLiteral("-U"), userAgent, url},
-        options);
-    if (result.success()) {
-      return result.stdout;
-    }
-  }
-
-  return {};
-}
-
-// Each call re-downloads and re-parses the NVIDIA page. Consider adding a
-// short-lived cache (e.g. 5-minute TTL) if this function is called
-// frequently.
-QStringList queryOfficialDriverVersions(CommandRunner &runner) {
-  const QString pageText = fetchTextFromUrl(
-      runner, QStringLiteral("https://www.nvidia.com/en-us/drivers/unix/"));
-  if (pageText.isEmpty()) {
-    return {};
-  }
-
-  return NvidiaVersionParser::parseOfficialUnixDriverVersions(
-      pageText, CapabilityProbe::normalizedCpuArchitecture());
-}
-
-bool isOfficialUpdateAvailable(const QString &currentVersion,
-                               const QString &latestVersion) {
+bool isNewerDriverVersion(const QString &currentVersion,
+                          const QString &latestVersion) {
   const QString normalizedCurrent =
       NvidiaVersionParser::normalizedDriverVersion(currentVersion);
   const QString normalizedLatest =
@@ -158,11 +104,14 @@ bool isOfficialUpdateAvailable(const QString &currentVersion,
          0;
 }
 
+// "Latest" is what the package repositories offer: that is the only version
+// ro-Control can install, whatever NVIDIA lists on its website.
 UpdateStatusSnapshot collectUpdateStatus() {
   UpdateStatusSnapshot snapshot;
   NvidiaDetector detector;
   const QString kernelPackageName = detectInstalledKernelPackageName();
-  snapshot.currentVersion = detector.installedDriverVersion();
+  // Compare packages: after an update the old module runs until a restart.
+  snapshot.currentVersion = detector.detectDriverPackageVersion();
 
   const QString architectureSupportMessage =
       CapabilityProbe::roAsdNvidiaDriverFlowSupportMessage();
@@ -171,105 +120,51 @@ UpdateStatusSnapshot collectUpdateStatus() {
     return snapshot;
   }
 
-  CommandRunner runner;
-  const QStringList officialVersions = queryOfficialDriverVersions(runner);
-  if (!officialVersions.isEmpty()) {
-    snapshot.latestVersion = officialVersions.constFirst();
-    snapshot.remoteCatalogAvailable = true;
-  }
-
-  const bool hasDnf =
-      !QStandardPaths::findExecutable(QStringLiteral("dnf")).isEmpty();
-  if (hasDnf) {
-    const auto listResult =
-        runner.run(QStringLiteral("dnf"),
-                   {QStringLiteral("--refresh"), QStringLiteral("list"),
-                    QStringLiteral("--showduplicates"), kernelPackageName});
-
-    if (listResult.success()) {
-      snapshot.availableVersions =
-          NvidiaVersionParser::parseAvailablePackageVersions(listResult.stdout,
-                                                             kernelPackageName);
-      snapshot.remoteCatalogAvailable = snapshot.remoteCatalogAvailable ||
-                                        !snapshot.availableVersions.isEmpty();
-    }
-
-    snapshot.latestPackageVersion =
-        queryLatestRemotePackageVersion(runner, kernelPackageName);
-    if (snapshot.latestPackageVersion.isEmpty() &&
-        !snapshot.availableVersions.isEmpty()) {
-      snapshot.latestPackageVersion = snapshot.availableVersions.constLast();
-    }
-  }
-
-  if (snapshot.latestVersion.isEmpty()) {
-    snapshot.latestVersion = NvidiaVersionParser::normalizedDriverVersion(
-        snapshot.latestPackageVersion);
-  }
-
-  if (snapshot.currentVersion.isEmpty()) {
-    if (snapshot.remoteCatalogAvailable) {
-      snapshot.updateAvailable = true;
-      snapshot.message =
-          snapshot.latestVersion.isEmpty()
-              ? NvidiaUpdater::tr(
-                    "Official NVIDIA driver sources are reachable. "
-                    "You can install the driver now.")
-              : NvidiaUpdater::tr("Latest official NVIDIA driver version: %1")
-                    .arg(snapshot.latestVersion);
-    } else {
-      snapshot.message = hasDnf
-                             ? NvidiaUpdater::tr("No official NVIDIA driver "
-                                                 "version could be retrieved.")
-                             : NvidiaUpdater::tr("dnf not found.");
-    }
-    return snapshot;
-  }
-
-  if (!snapshot.latestVersion.isEmpty()) {
-    snapshot.updateAvailable = isOfficialUpdateAvailable(
-        snapshot.currentVersion, snapshot.latestVersion);
-    snapshot.message =
-        snapshot.updateAvailable
-            ? NvidiaUpdater::tr("Official NVIDIA update found: %1")
-                  .arg(snapshot.latestVersion)
-            : NvidiaUpdater::tr("Driver matches the latest official NVIDIA "
-                                "production branch.");
-    return snapshot;
-  }
-
-  if (!hasDnf) {
+  if (QStandardPaths::findExecutable(QStringLiteral("dnf")).isEmpty()) {
     snapshot.message = NvidiaUpdater::tr("dnf not found.");
     return snapshot;
   }
 
-  const auto checkResult =
+  CommandRunner runner;
+  const auto listResult =
       runner.run(QStringLiteral("dnf"),
-                 {QStringLiteral("check-update"), kernelPackageName});
+                 {QStringLiteral("--refresh"), QStringLiteral("list"),
+                  QStringLiteral("--showduplicates"), kernelPackageName});
+  if (listResult.success()) {
+    snapshot.availableVersions =
+        NvidiaVersionParser::parseAvailablePackageVersions(listResult.stdout,
+                                                           kernelPackageName);
+  }
+  snapshot.latestPackageVersion =
+      queryLatestRemotePackageVersion(runner, kernelPackageName);
+  if (snapshot.latestPackageVersion.isEmpty() &&
+      !snapshot.availableVersions.isEmpty()) {
+    snapshot.latestPackageVersion = snapshot.availableVersions.constLast();
+  }
+  snapshot.latestVersion = NvidiaVersionParser::normalizedDriverVersion(
+      snapshot.latestPackageVersion);
+  snapshot.remoteCatalogAvailable = !snapshot.latestVersion.isEmpty();
 
-  if (checkResult.exitCode == 100) {
-    const QString checkUpdateVersion =
-        NvidiaVersionParser::normalizedDriverVersion(
-            NvidiaVersionParser::parseCheckUpdateVersion(checkResult.stdout,
-                                                         kernelPackageName));
-    if (!checkUpdateVersion.isEmpty()) {
-      snapshot.latestVersion = checkUpdateVersion;
-    }
-    snapshot.updateAvailable = true;
+  if (snapshot.latestVersion.isEmpty()) {
     snapshot.message =
-        snapshot.latestVersion.isEmpty()
-            ? NvidiaUpdater::tr("Update found (version details unavailable).")
-            : NvidiaUpdater::tr("Update found: %1").arg(snapshot.latestVersion);
-  } else if (checkResult.exitCode == 0) {
-    snapshot.message =
-        NvidiaUpdater::tr("Driver is up to date. No new version found.");
-  } else {
-    snapshot.message = NvidiaUpdater::tr("Update check failed: %1")
-                           .arg(checkResult.stderr.trimmed().isEmpty()
-                                    ? checkResult.stdout.trimmed()
-                                    : checkResult.stderr.trimmed());
+        snapshot.currentVersion.isEmpty()
+            ? NvidiaUpdater::tr("The driver is not in the enabled package "
+                                "repositories yet. Installing it also enables "
+                                "RPM Fusion.")
+            : NvidiaUpdater::tr("The package repositories could not be "
+                                "checked. Check your internet connection.");
+    return snapshot;
   }
 
+  snapshot.updateAvailable =
+      isNewerDriverVersion(snapshot.currentVersion, snapshot.latestVersion);
+  snapshot.message = snapshot.currentVersion.isEmpty()
+                         ? NvidiaUpdater::tr("Version %1 is ready to install.")
+                               .arg(snapshot.latestVersion)
+                     : snapshot.updateAvailable
+                         ? NvidiaUpdater::tr("Version %1 is available.")
+                               .arg(snapshot.latestVersion)
+                         : NvidiaUpdater::tr("The driver is up to date.");
   return snapshot;
 }
 
@@ -349,22 +244,6 @@ void NvidiaUpdater::setAvailableVersions(const QStringList &versions) {
   emit availableVersionsChanged();
 }
 
-bool NvidiaUpdater::transactionChanged(
-    const CommandRunner::Result &result) const {
-  const QString output = normalizedTransactionOutput(result);
-
-  if (output.contains(QStringLiteral("nothing to do")) ||
-      output.contains(QStringLiteral("nothing to do.")) ||
-      output.contains(QStringLiteral("no packages marked for upgrade")) ||
-      output.contains(QStringLiteral("no packages marked for update")) ||
-      output.contains(QStringLiteral("no packages marked for reinstall")) ||
-      output.contains(QStringLiteral("package is already installed"))) {
-    return false;
-  }
-
-  return true;
-}
-
 SessionUtil::SessionInfo NvidiaUpdater::detectSessionInfo() const {
   return SessionUtil::detectSessionInfo();
 }
@@ -389,7 +268,7 @@ NvidiaUpdater::buildDriverTargets(const QString &version,
 
   QStringList targets = NvidiaVersionParser::buildVersionedPackageSpecs(
       versionLockedPackages, version);
-  const QStringList floating = floatingDriverPackages();
+  const QStringList floating = floatingDriverPackages(kernelPackageName);
   for (const QString &pkg : floating) {
     targets.append(pkg);
   }
@@ -541,9 +420,14 @@ void NvidiaUpdater::applyVersion(const QString &version) {
                          "Switching NVIDIA driver to selected version: %1")
                          .arg(trimmedVersion));
 
-    const QString targetVersion = trimmedVersion.isEmpty()
-                                      ? guard->m_latestPackageVersion.trimmed()
-                                      : trimmedVersion;
+    QString targetVersion = trimmedVersion.isEmpty()
+                                ? guard->m_latestPackageVersion.trimmed()
+                                : trimmedVersion;
+    if (targetVersion.isEmpty()) {
+      CommandRunner runner;
+      targetVersion =
+          queryLatestRemotePackageVersion(runner, kernelPackageName);
+    }
     const QString transactionMode =
         installedVersion.trimmed().isEmpty()
             ? QStringLiteral("install")
@@ -566,8 +450,7 @@ void NvidiaUpdater::applyVersion(const QString &version) {
 
     QList<CommandRunner::PrivilegedAction> actions;
     actions.append({QStringLiteral("nvidia-update-driver"), updateActionArgs});
-    actions.append({QStringLiteral("nvidia-build-akmods"), {}});
-    actions.append(buildSessionSpecificPrivilegedActions(sessionType));
+    actions.append(RoControl::DriverTransactionManager::preparationActions());
 
     const auto op =
         trimmedVersion.isEmpty()
@@ -590,8 +473,7 @@ void NvidiaUpdater::applyVersion(const QString &version) {
       return;
     }
 
-    if (txResult.noChange ||
-        !guard->transactionChanged(txResult.commandResult)) {
+    if (txResult.noChange) {
       const UpdateStatusSnapshot snapshot = collectUpdateStatus();
       const QString noChangeMessage =
           trimmedVersion.isEmpty()

@@ -31,6 +31,8 @@ Item {
     property var fanRpmHistory: []
     property var perFanHistories: ({})
     property var orderedFans: []
+    readonly property real gpuTemperature: gpuMonitor?.metrics?.meta?.valid
+        ? gpuMonitor.metrics.temperatureC ?? NaN : NaN
     readonly property bool hasDetectedFans: orderedFans.length > 0 || (fanController?.systemFans?.length ?? 0) > 0
     readonly property bool hasControllableFan: {
         for (var i = 0; i < orderedFans.length; ++i) {
@@ -209,8 +211,8 @@ Item {
                     Layout.fillWidth: true
                     theme: page.theme
                     label: qsTr("GPU temperature")
-                    value: page.gpuMonitor?.metrics?.meta?.valid && Number.isFinite(page.gpuMonitor.metrics.temperatureC)
-                        ? qsTr("%1 °C").arg(page.gpuMonitor.metrics.temperatureC) : qsTr("No valid temperature sample")
+                    value: Number.isFinite(page.gpuTemperature)
+                        ? qsTr("%1 °C").arg(page.gpuTemperature) : qsTr("No valid temperature sample")
                 }
                 Components.InfoRow {
                     Layout.fillWidth: true
@@ -321,6 +323,9 @@ Item {
                                 implicitHeight: Math.round(152 * page.uiScale)
                                 radius: Style.RoTokens.radiusMd
                                 readonly property bool selected: page.fanController?.selectedFanIndex === index
+                                // The service only has a GPU temperature for a fan that it controls.
+                                readonly property real temperature: modelData.temperatureC > 0 ? modelData.temperatureC
+                                    : modelData.type === "GPU" ? page.gpuTemperature : NaN
                                 color: selected || fanCardAction.hovered
                                     ? (page.darkMode ? theme.hover : theme.accentC) : page.bgColor
                                 border.width: selected || fanCardAction.visualFocus ? 2 : 1
@@ -494,8 +499,8 @@ Item {
                                             }
 
                                             Label {
-                                                text: fanCard.modelData.temperatureC > 0 ? (fanCard.modelData.temperatureC + " °C") : qsTr("--")
-                                                color: (fanCard.modelData && fanCard.modelData.temperatureC > 80) ? page.warningText : page.textColor
+                                                text: Number.isFinite(fanCard.temperature) ? (fanCard.temperature + " °C") : qsTr("--")
+                                                color: fanCard.temperature > 80 ? page.warningText : page.textColor
                                                 font.pixelSize: Math.round(18 * page.uiScale)
                                                 font.weight: Font.Bold
                                                 elide: Text.ElideRight

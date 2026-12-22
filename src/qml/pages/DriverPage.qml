@@ -8,7 +8,433 @@ import "../components" as Components
 Item {
     id: page
 
+    required property var nvidiaDetector
+    required property var nvidiaInstaller
+    required property var nvidiaUpdater
+    property var driverCenter: null
+    property var ecosystemCenter: null
+    property var systemInfo: null
+
+    Style.Theme { id: fallbackTheme; darkMode: page.darkMode }
+    property var theme: fallbackTheme
+    property bool darkMode: false
+    property bool showAdvancedInfo: true
+    property real uiScale: 1.0
+
+    // ─── What is in the machine ─────────────────────────────────────────────
+    readonly property var gpus: page.driverCenter && page.driverCenter.gpus ? Array.from(page.driverCenter.gpus) : []
+    readonly property bool nvidiaHardwareAvailable: page.nvidiaDetector.gpuFound
+    // The driver center reads its first inventory in the background; until then
+    // the NVIDIA card is shown from the detector alone.
+    readonly property var gpuCards: page.gpus.length > 0 ? page.gpus
+        : page.nvidiaHardwareAvailable ? [{ vendor: "NVIDIA", model: page.nvidiaDetector.gpuName }] : []
+    readonly property int firstNvidiaIndex: page.gpuCards.findIndex(gpu => gpu.vendor === "NVIDIA")
+
+    // ─── NVIDIA driver ──────────────────────────────────────────────────────
+    readonly property string installedVersionLabel: page.nvidiaDetector.driverVersion.length > 0
+        ? page.nvidiaDetector.driverVersion : page.nvidiaUpdater.currentVersion
+    readonly property bool driverInstalledLocally: page.installedVersionLabel.length > 0
+        || page.nvidiaDetector.driverPackageInstalled || page.pendingDriverStateText.length > 0
+    readonly property string requiredBranch: page.nvidiaDetector.requiredBranch || "current"
+    readonly property string installedBranch: page.nvidiaDetector.installedBranch || ""
+    // Changing the driver under an X11 session is not supported.
+    readonly property bool waylandDriverFlowSupported: page.nvidiaDetector.sessionType.toLowerCase() !== "x11"
+    readonly property bool canRunDriverMutation: page.nvidiaHardwareAvailable && page.waylandDriverFlowSupported
+    readonly property var nvidiaState: page.describeNvidiaState()
+
+    // ─── Running operation ──────────────────────────────────────────────────
+    readonly property var driverTransaction: page.nvidiaInstaller && page.nvidiaInstaller.transaction
+        ? page.nvidiaInstaller.transaction : null
+    readonly property bool transactionVisible: !!(driverTransaction && driverTransaction.hasVisibleStatus)
+    readonly property bool transactionRebootRequired: !!(driverTransaction && driverTransaction.rebootRequired)
+    // The operation card offers these; the cards below do not repeat them.
+    readonly property var offeredActions: {
+        const actions = { restart: "restart", rebuild_kernel_modules: "rebuild", approve_key: "mok", deep_clean: "remove" };
+        return page.transactionVisible && !page.driverTransaction.active
+            ? Array.from(page.driverTransaction.recoveryOptions || []).map(option => actions[option.id]) : [];
+    }
+    readonly property bool backendBusy: page.nvidiaInstaller.busy || page.nvidiaUpdater.busy
+        || !!(driverTransaction && (driverTransaction.active || driverTransaction.reconciliationPending))
+    readonly property bool operationRunning: page.operationActive || page.backendBusy
+    property bool operationActive: false
+    property string operationText: ""
+    property string resultText: ""
+    property string resultTone: "info"
+    property string requestedDriverAction: ""
+    property string pendingDriverStateText: ""
+    property bool initialized: false
+
+    // ─── Ro-Store ───────────────────────────────────────────────────────────
+    readonly property var roStoreBoundary: page.driverCenter && page.driverCenter.roStoreBoundary
+        ? page.driverCenter.roStoreBoundary : ({})
+    // Packages the cards above do not already take care of.
+    readonly property var missingPackages: {
+        const all = page.driverCenter && page.driverCenter.roStoreRecommendations
+            ? Array.from(page.driverCenter.roStoreRecommendations) : [];
+        return all.filter((rec, index) => !rec.installedVersion
+            && !/nvidia|^kernel-devel$|^mesa-va-drivers-freeworld$|^intel-media-driver$/.test(rec.packageId)
+            && all.findIndex(other => other.packageId === rec.packageId) === index);
+    }
     property bool roStoreHandoffPending: false
+    property string roStoreActionMessage: ""
+
+    function packageSourceLabel(source) {
+        if (!source)
+            return qsTr("Unknown source");
+        return source === "fedora" ? qsTr("System repository") : source;
+    }
+
+    function openInRoStore(packageId) {
+        const result = page.driverCenter.requestRoStorePackageHandoff(packageId, true, true);
+        page.roStoreHandoffPending = result.status === "pending";
+        page.roStoreActionMessage = page.roStoreHandoffPending
+            ? qsTranslate("DriverPage", "Opening Ro-Store…") : (result.message || "");
+    }
+
+    function driverMutationBlockedReason() {
+        if (!page.nvidiaHardwareAvailable)
+            return qsTr("This computer has no NVIDIA graphics card.");
+        if (!page.waylandDriverFlowSupported)
+            return qsTr("You are in an X11 session. Sign out, choose a Wayland session on the login screen, then try again.");
+        return "";
+    }
+
+    // The one sentence that matters about the NVIDIA driver, and the one thing
+    // to do about it. Checks run from "cannot work at all" to "works".
+    function describeNvidiaState() {
+        const detector = page.nvidiaDetector;
+        const installed = page.driverInstalledLocally;
+        const latest = page.nvidiaUpdater.latestVersion;
+        const legacy580 = page.requiredBranch === "580xx";
+        const seriesNote = legacy580
+            ? qsTr("This card is older than the GTX 16 and RTX 20 series. NVIDIA's open source kernel module and its newest drivers do not support it, so it needs the 580 series, which still gets security fixes.")
+            : "";
+
+        // The driver runs, but no package owns it.
+        const unpackaged = !detector.driverPackageInstalled && detector.driverLoaded;
+
+        if (unpackaged && page.transactionRebootRequired
+                && ["remove_driver", "deep_clean"].includes(page.driverTransaction.operation))
+            return { key: "removed", tone: "warning",
+                     headline: qsTr("Restart to finish removing the driver"),
+                     explanation: qsTr("The packages are gone. After the restart the card uses nouveau, the open source driver."),
+                     action: "restart", actionText: qsTr("Restart now") };
+        if (["470xx", "390xx", "unsupported"].includes(page.requiredBranch)) {
+            if (unpackaged)
+                return { key: "too_old_manual", tone: "warning",
+                         headline: qsTr("NVIDIA no longer supports this card"),
+                         explanation: qsTr("Version %1 of the driver was installed without the system's packages and will not be updated. To go back to nouveau, the open source driver that comes with the system, run this command in a terminal: %2").arg(page.installedVersionLabel).arg("sudo nvidia-uninstall") };
+            return installed
+                ? { key: "too_old_installed", tone: "warning",
+                    headline: qsTr("The installed NVIDIA driver does not work with this card"),
+                    explanation: qsTr("NVIDIA no longer makes a driver for this card that works with the Wayland desktop. Remove the installed one to go back to nouveau, the open source driver that comes with the system."),
+                    action: "remove", actionText: qsTr("Remove NVIDIA driver") }
+                : { key: "too_old", tone: "info",
+                    headline: qsTr("This card uses the open source nouveau driver"),
+                    explanation: qsTr("NVIDIA no longer makes a driver for this card that works with the Wayland desktop. The desktop and video work with nouveau, which comes with the system. Demanding games will be slow.") };
+        }
+        if (page.requiredBranch === "unknown" && !installed)
+            return { key: "unidentified", tone: "warning",
+                     headline: qsTr("This card could not be identified"),
+                     explanation: qsTr("A driver is only installed when it is clear which one the card needs. Update the system, then check again.") };
+        if (page.installedBranch === "mixed")
+            return { key: "mixed", tone: "error",
+                     headline: qsTr("Packages from different NVIDIA drivers are mixed"),
+                     explanation: qsTr("The driver cannot work reliably like this. Repairing removes them all and installs the one this card needs."),
+                     note: seriesNote, action: "install", actionText: qsTr("Repair driver") };
+        if (page.installedBranch.length > 0 && page.requiredBranch !== "unknown" && page.installedBranch !== page.requiredBranch)
+            return { key: "wrong_branch", tone: "error",
+                     headline: qsTr("The installed driver does not support this card"),
+                     explanation: qsTr("Another driver series is needed. This removes the current one and installs the right one."),
+                     note: seriesNote, action: "install", actionText: qsTr("Install the right driver") };
+        if (unpackaged)
+            return { key: "manual", tone: "info",
+                     headline: qsTr("The driver was not installed from the system's packages"),
+                     explanation: qsTr("Version %1 is working, but it is not updated with the system and can stop working after a kernel update. You can replace it with the packaged driver.").arg(page.installedVersionLabel),
+                     note: seriesNote, action: "install", actionText: qsTr("Use the packaged driver") };
+        if (!installed)
+            return { key: "not_installed", tone: "warning",
+                     headline: qsTr("The NVIDIA driver is not installed"),
+                     explanation: qsTr("The card runs on nouveau, the basic open source driver. Games, video encoding and AI tools need NVIDIA's own driver."),
+                     note: seriesNote, action: "install",
+                     actionText: latest.length > 0 ? qsTr("Install driver %1").arg(latest) : qsTr("Install driver") };
+        if (detector.kernelModuleBuilding)
+            return { key: "building", tone: "info",
+                     headline: qsTr("The driver is being prepared for kernel %1").arg(detector.bootKernel),
+                     explanation: qsTr("The system does this by itself after an update. It takes a few minutes. Do not restart until it is done.") };
+        if (detector.kernelModuleBuilt === false)
+            return { key: "not_built", tone: "error",
+                     headline: qsTr("The driver is not ready for kernel %1").arg(detector.bootKernel),
+                     explanation: detector.driverLoaded
+                         ? qsTr("The card works now, but it may not after a restart. Rebuild the driver first.")
+                         : qsTr("The packages are installed, but the driver was not built for this kernel. This can happen after a system update."),
+                     action: "rebuild", actionText: qsTr("Rebuild driver") };
+        if (detector.secureBootKeyState === "not_enrolled" && !detector.driverLoaded)
+            return { key: "secure_boot", tone: "warning",
+                     headline: qsTr("Secure Boot is blocking the driver"),
+                     explanation: qsTr("The driver is installed, but this computer does not trust its signing key yet. You approve the key once, during a restart."),
+                     action: "mok", actionText: qsTr("Show how to approve") };
+        if (detector.secureBootKeyState === "pending_restart" && !detector.driverLoaded)
+            return { key: "secure_boot_pending", tone: "warning",
+                     headline: qsTr("Restart to approve the driver key"),
+                     explanation: qsTr("A blue screen opens while the computer starts. Choose Enroll MOK there and type the password you set."),
+                     action: "restart", actionText: qsTr("Restart now"),
+                     secondary: "mok", secondaryText: qsTr("Show the steps") };
+        if (detector.driverStartFailed && !page.transactionRebootRequired)
+            return { key: "not_started", tone: "error",
+                     headline: qsTr("The driver did not start"),
+                     explanation: qsTr("It is installed and was ready when the computer started, but the card is not using it. Rebuild the driver. If that does not help, remove it."),
+                     action: "rebuild", actionText: qsTr("Rebuild driver") };
+        // An update replaces the packages; the old version runs until a restart.
+        if (page.transactionRebootRequired || page.pendingDriverStateText.length > 0 || !detector.driverLoaded
+                || (detector.installedPackageVersion && detector.installedPackageVersion !== detector.driverVersion))
+            return { key: "restart", tone: "warning",
+                     headline: qsTr("Restart to use the new driver"),
+                     explanation: page.pendingDriverStateText.length > 0 ? page.pendingDriverStateText
+                         : qsTr("The driver is ready and starts working after a restart."),
+                     action: "restart", actionText: qsTr("Restart now") };
+        if (page.nvidiaUpdater.updateAvailable)
+            return { key: "update", tone: "info",
+                     headline: qsTr("A new driver version is available: %1").arg(latest),
+                     explanation: qsTr("Version %1 is installed and working.").arg(page.installedVersionLabel),
+                     note: seriesNote, action: "update", actionText: qsTr("Update driver") };
+        return { key: "ok", tone: "success",
+                 headline: qsTr("The driver is working"),
+                 explanation: latest.length > 0
+                     ? qsTr("Version %1 is installed, the newest one for this card.").arg(page.installedVersionLabel)
+                     : qsTr("Version %1 is installed.").arg(page.installedVersionLabel),
+                 note: seriesNote };
+    }
+
+    function component(gpu, id) {
+        return Array.from(gpu.components || []).find(item => item.id === id);
+    }
+
+    // AMD, Intel and other cards: their drivers are part of the system.
+    function describeSystemDriver(gpu) {
+        const vendor = gpu.vendor === "AMD" ? "amd" : gpu.vendor === "Intel" ? "intel" : "";
+        if (vendor.length === 0)
+            return { key: "other", tone: gpu.kernelDriver ? "success" : "info",
+                     headline: gpu.kernelDriver ? qsTr("The system driver is in use") : qsTr("No driver is in use"),
+                     explanation: gpu.gpuClass === "virtual"
+                         ? qsTr("This is a virtual machine's display. Its driver comes with the system.")
+                         : qsTr("Drivers for this device cannot be managed here.") };
+        if (!gpu.kernelDriver)
+            return { key: "no_driver", tone: "error",
+                     headline: qsTr("No driver is running this card"),
+                     explanation: qsTr("The driver comes with the system but did not start. Install all system updates and restart. If that does not help, the card may be newer than this kernel.") };
+
+        const missing = ["mesa_dri", "mesa_vulkan"].map(name => page.component(gpu, vendor + "." + name))
+            .filter(item => item && item.status !== "unverified" && !item.installed).map(item => item.packageName);
+        if (missing.length > 0)
+            return { key: "missing", tone: "warning",
+                     headline: qsTr("Graphics packages are missing"),
+                     explanation: qsTr("Games and the desktop need these packages to use the card: %1").arg(missing.join(", ")) };
+
+        const codec = page.component(gpu, vendor === "amd" ? "amd.mesa_va" : "intel.media_driver");
+        const codecMissing = !!codec && codec.status !== "unverified" && !codec.installed;
+        const updates = gpu.updateStatus === "update_available";
+        return { key: "ok", tone: "success",
+                 headline: qsTr("The driver is working"),
+                 explanation: updates
+                     ? qsTr("The driver comes with the system. A newer version is waiting in Ro-Store's system updates.")
+                     : qsTr("The driver comes with the system and is updated with it. There is nothing to install."),
+                 note: codecMissing
+                     ? qsTr("Optional: add %1 so H.264 and H.265 videos play on the graphics card instead of the processor.").arg(codec.packageName) : "",
+                 secondary: codecMissing ? "codecs-" + vendor : "",
+                 secondaryText: codecMissing ? qsTr("Add video decoding") : "" };
+    }
+
+    function secureBootText() {
+        const detector = page.nvidiaDetector;
+        if (!detector.secureBootKnown)
+            return qsTr("Unknown");
+        if (!detector.secureBootEnabled)
+            return qsTr("Off");
+        switch (detector.secureBootKeyState) {
+        case "enrolled": return qsTr("On, driver key approved");
+        case "pending_restart": return qsTr("On, driver key waiting for a restart");
+        case "not_enrolled": return qsTr("On, driver key not approved");
+        default: return qsTr("On");
+        }
+    }
+
+    function gpuDetails(gpu, isNvidia) {
+        const rows = [];
+        const add = (label, value) => {
+            if (value)
+                rows.push({ label: label, value: String(value) });
+        };
+        add(qsTr("Driver in use"), gpu.kernelDriver);
+        if (isNvidia) {
+            const detector = page.nvidiaDetector;
+            add(qsTr("Driver version"), detector.driverVersion);
+            add(qsTr("Installed package"), detector.installedPackageVersion);
+            add(qsTr("Newest in repositories"), page.nvidiaUpdater.latestVersion);
+            if (page.driverInstalledLocally)
+                add(qsTr("Kernel module"), detector.installedDriverSource === "open-source" ? qsTr("Open source")
+                    : detector.installedDriverSource === "closed-source" ? qsTr("Closed source") : "");
+            add(qsTr("Secure Boot"), page.secureBootText());
+        } else {
+            for (const item of Array.from(gpu.components || []))
+                add(item.packageName, item.installed ? item.installedVersion
+                    : item.status === "unverified" ? "" : qsTr("Not installed"));
+        }
+        const kernel = page.systemInfo ? page.systemInfo.kernelVersion : "";
+        add(qsTr("Kernel"), kernel);
+        if (isNvidia && kernel && page.nvidiaDetector.bootKernel !== kernel)
+            add(qsTr("Kernel after the restart"), page.nvidiaDetector.bootKernel);
+        add(qsTr("Hardware address"), gpu.hardwareId);
+        return rows;
+    }
+
+    // ─── Actions ────────────────────────────────────────────────────────────
+    function triggerAction(action) {
+        if (action === "restart")
+            restartPopup.open();
+        else if (action === "mok")
+            mokGuidePopup.open();
+        else if (action.startsWith("codecs-"))
+            page.executeDriverAction(action);
+        else
+            driverActionModalPopup.show(action);
+    }
+
+    function executeDriverAction(action) {
+        page.markDriverActionStarted(action);
+        const source = action === "update" ? qsTr("Update") : qsTr("Driver");
+        page.setOperationState(source, qsTr("Waiting for administrator permission…"), "info", true);
+        switch (action) {
+        case "install": page.nvidiaInstaller.install(true); break;
+        case "update": page.nvidiaUpdater.applyUpdate(); break;
+        case "remove": page.nvidiaInstaller.remove(); break;
+        case "clean": page.nvidiaInstaller.deepClean(); break;
+        case "rebuild": page.nvidiaInstaller.rebuildKernelModules(); break;
+        case "codecs-amd":
+        case "codecs-intel": page.nvidiaInstaller.installVideoCodecs(action.slice("codecs-".length)); break;
+        }
+    }
+
+    function triggerRecoveryOption(optionId) {
+        const retries = { install_driver: "install", update_driver: "update", switch_version: "update",
+                          deep_clean: "clean", remove_driver: "remove", rebuild_kernel_modules: "rebuild" };
+        if (optionId === "restart")
+            restartPopup.open();
+        else if (optionId === "approve_key")
+            mokGuidePopup.open();
+        else if (optionId === "rebuild_kernel_modules")
+            driverActionModalPopup.show("rebuild");
+        else if (optionId === "deep_clean")
+            driverActionModalPopup.show("clean");
+        else if (optionId === "retry" && page.driverTransaction)
+            driverActionModalPopup.show(page.driverTransaction.partialState ? "rebuild"
+                : (retries[page.driverTransaction.operation] || "rebuild"));
+    }
+
+    function setOperationState(source, message, tone, running) {
+        page.operationText = message || "";
+        page.operationActive = !!running;
+        if (!running) {
+            page.resultText = message || "";
+            page.resultTone = tone || "info";
+        }
+    }
+
+    function finishOperation(source, success, message) {
+        page.setOperationState(source, message, success ? "success" : "error", false);
+    }
+
+    function markDriverActionStarted(action) {
+        page.requestedDriverAction = action || "";
+        page.pendingDriverStateText = "";
+        page.resultText = "";
+    }
+
+    function markDriverActionFinished(success) {
+        if (success && (page.requestedDriverAction === "install" || page.requestedDriverAction === "update")) {
+            const version = page.nvidiaUpdater.latestVersion || page.installedVersionLabel;
+            page.pendingDriverStateText = version.length > 0
+                ? qsTr("Version %1 is ready and starts working after a restart.").arg(version)
+                : qsTr("The driver is ready and starts working after a restart.");
+        }
+        page.requestedDriverAction = "";
+    }
+
+    function completeDriverAction(source, success, message) {
+        const gpuDriverAction = !page.requestedDriverAction.startsWith("codecs-");
+        page.finishOperation(source, success, message);
+        // The transaction card already tells how a driver operation ended.
+        if (gpuDriverAction && page.transactionVisible)
+            page.resultText = "";
+        page.markDriverActionFinished(success);
+        page.appendLog(source, message);
+        page.refreshDriverState();
+    }
+
+    function cancelDriverOperation() {
+        if (page.nvidiaInstaller.busy)
+            page.nvidiaInstaller.cancelOperation();
+        if (page.nvidiaUpdater.busy)
+            page.nvidiaUpdater.cancelOperation();
+        page.operationText = qsTr("Canceling. The current step has to stop safely first…");
+        page.appendLog(qsTr("Driver"), page.operationText);
+    }
+
+    function refreshDriverState() {
+        page.nvidiaDetector.refresh();
+        if (page.driverTransaction && page.driverTransaction.reconcileWithSystemAsync)
+            page.driverTransaction.reconcileWithSystemAsync();
+        if (page.nvidiaHardwareAvailable)
+            page.nvidiaUpdater.checkForUpdate();
+        if (page.driverCenter)
+            page.driverCenter.refreshInventory(true);
+    }
+
+    function checkForUpdates() {
+        page.resultText = "";
+        page.nvidiaDetector.refresh();
+        if (page.nvidiaHardwareAvailable)
+            page.nvidiaUpdater.checkForUpdate();
+        if (page.driverCenter)
+            page.driverCenter.checkForUpdates(true);
+    }
+
+    function requestSystemRestart() {
+        if (!page.systemInfo || !page.systemInfo.requestRestart())
+            page.setOperationState(qsTr("System"), qsTr("The computer could not be restarted. Restart it from the system menu."), "error", false);
+    }
+
+    function appendLog(source, message) {
+        if (!message)
+            return;
+        const line = "[" + Qt.formatTime(new Date(), "HH:mm:ss") + "] " + source + ": " + message;
+        activityLog.text = activityLog.text.length > 0 ? activityLog.text + "\n" + line : line;
+        if (activityLog.selectedText.length === 0)
+            activityLog.cursorPosition = activityLog.length;
+    }
+
+    function checkInitialDriverUpdates() {
+        if (page.initialized && page.nvidiaHardwareAvailable && page.nvidiaUpdater.latestVersion.length === 0)
+            page.nvidiaUpdater.checkForUpdate();
+    }
+
+    onNvidiaHardwareAvailableChanged: page.checkInitialDriverUpdates()
+
+    // The background build ends without telling anyone.
+    Timer {
+        interval: 10000
+        repeat: true
+        running: page.visible && page.nvidiaState.key === "building"
+        onTriggered: page.nvidiaDetector.refresh()
+    }
+
+    Component.onCompleted: {
+        page.initialized = true;
+        page.nvidiaInstaller.refreshProprietaryAgreement();
+        if (page.driverTransaction && page.driverTransaction.reconcileWithSystemAsync)
+            page.driverTransaction.reconcileWithSystemAsync();
+        page.checkInitialDriverUpdates();
+    }
 
     Connections {
         target: page.driverCenter
@@ -20,642 +446,136 @@ Item {
         }
     }
 
+    Connections {
+        target: page.nvidiaInstaller
 
-    // Package sources are repository ids; "fedora" is shown as the system repository.
-    function packageSourceLabel(source) {
-        if (!source)
-            return qsTr("Unknown source")
-        if (source === "fedora")
-            return qsTr("System repository")
-        return source
-    }
+        function onProgressMessage(message) {
+            page.setOperationState(qsTr("Driver"), message, "info", true);
+            page.appendLog(qsTr("Driver"), message);
+        }
 
-    function storeStatusMessage(status) {
-        switch (status) {
-        case "not_installed": return qsTr("Ro-Store is not installed.");
-        case "launch_app_only": return qsTr("Open Ro-Store and search by package name.");
-        case "temporarily_unavailable": return qsTr("Ro-Store navigation is temporarily unavailable.");
-        case "failed": return qsTr("Ro-Store capability discovery failed.");
-        case "incompatible_contract": return qsTr("Ro-Store navigation contract version is unsupported.");
-        case "package_handoff_supported": return qsTr("Ro-Store supports opening verified package recommendations.");
-        default: return qsTr("Unknown");
+        function onInstallFinished(success, message) {
+            page.completeDriverAction(qsTr("Driver"), success, message);
+        }
+
+        function onRemoveFinished(success, message) {
+            page.completeDriverAction(qsTr("Driver"), success, message);
         }
     }
-    Style.Theme { id: fallbackTheme; darkMode: page.darkMode }
-    required property var nvidiaDetector
-    required property var nvidiaInstaller
-    required property var nvidiaUpdater
-    property var driverCenter: null
-    property var ecosystemCenter: null
-    property var systemInfo: null
 
-    readonly property var universalGpus: page.driverCenter && page.driverCenter.gpus ? Array.from(page.driverCenter.gpus) : []
-    readonly property var driverNotifications: page.driverCenter && page.driverCenter.notifications ? Array.from(page.driverCenter.notifications) : []
-    readonly property var roStoreRecommendations: page.driverCenter && page.driverCenter.roStoreRecommendations ? Array.from(page.driverCenter.roStoreRecommendations) : []
-    property string roStoreActionMessage: ""
-    readonly property var roStoreBoundary: page.driverCenter && page.driverCenter.roStoreBoundary ? page.driverCenter.roStoreBoundary : ({})
-    readonly property bool universalRebootRequired: !!(page.driverCenter && page.driverCenter.anyRebootRequired)
+    Connections {
+        target: page.nvidiaUpdater
 
-    property var theme: fallbackTheme
-    property bool darkMode: false
-    property bool showAdvancedInfo: true
-    property real uiScale: 1.0
+        function onProgressMessage(message) {
+            // Update checks run on their own; only an update is an operation.
+            if (page.requestedDriverAction === "update")
+                page.setOperationState(qsTr("Update"), message, "info", true);
+            page.appendLog(qsTr("Update"), message);
+        }
 
-    property string bannerText: qsTr("Ready")
-    property string bannerTone: "info"
-    property string operationSource: ""
-    property string operationPhase: ""
-    property string operationDetail: ""
-    property bool operationActive: false
-    property bool showNvidiaDetails: nvidiaHardwareAvailable || driverInstalledLocally
-    property bool suppressPassiveStatus: true
-    property bool activityFollowTail: true
-    property bool activityExpanded: false
-    property string lastOperationText: ""
-    property string lastOperationTone: "info"
-    property string requestedDriverAction: ""
-    property string pendingDriverStateText: ""
-    property string pendingDriverStateTone: "info"
-    property bool postOperationRefreshPending: false
-    property bool driverPageInitialized: false
-    readonly property var driverTransaction: page.nvidiaInstaller && page.nvidiaInstaller.transaction ? page.nvidiaInstaller.transaction : null
-    readonly property bool transactionVisible: !!(driverTransaction && driverTransaction.hasVisibleStatus)
-    readonly property bool transactionRebootRequired: !!(driverTransaction && driverTransaction.rebootRequired)
-    readonly property bool backendBusy: page.nvidiaInstaller.busy || page.nvidiaUpdater.busy || !!(driverTransaction && (driverTransaction.active || driverTransaction.reconciliationPending))
-    readonly property bool operationRunning: page.operationActive || page.backendBusy
-    readonly property bool remoteDriverCatalogAvailable: page.nvidiaUpdater.latestVersion.length > 0 || page.nvidiaUpdater.availableVersions.length > 0
-    readonly property bool canInstallLatestRemoteDriver: page.nvidiaDetector.gpuFound && remoteDriverCatalogAvailable
-    readonly property bool confirmedDriverInstalledLocally: page.nvidiaDetector.driverVersion.length > 0 || page.nvidiaDetector.driverPackageInstalled || page.nvidiaUpdater.currentVersion.length > 0
-    readonly property string installedDriverSource: page.nvidiaDetector.installedDriverSource || "none"
-    readonly property bool driverInstalledLocally: page.confirmedDriverInstalledLocally || page.pendingDriverStateText.length > 0 || page.installedDriverSource !== "none"
-    readonly property bool virtualMachine: page.systemInfo && page.systemInfo.virtualMachine
-    readonly property string virtualizationType: page.virtualMachine ? page.systemInfo.virtualizationType : ""
-    readonly property bool canManageDriverStack: page.nvidiaDetector.gpuFound || page.driverInstalledLocally
-    // Driver installation and module operations only make sense when the
-    // physical NVIDIA device (or a passthrough device) is present.
-    readonly property bool nvidiaHardwareAvailable: page.nvidiaDetector.gpuFound
-    readonly property bool waylandDriverFlowSupported: page.nvidiaDetector.sessionType.toLowerCase() === "wayland"
-    readonly property bool canRunDriverMutation: page.nvidiaHardwareAvailable && page.waylandDriverFlowSupported
-    readonly property bool closedSourceDriverDetected: page.installedDriverSource === "closed-source" || page.installedDriverSource === "mixed"
-    readonly property bool openSourceDriverDetected: page.installedDriverSource === "open-source" || page.installedDriverSource === "mixed"
-    readonly property string installedVersionLabel: page.nvidiaDetector.driverVersion.length > 0 ? page.nvidiaDetector.driverVersion : page.nvidiaUpdater.currentVersion
-    readonly property bool catalogAvailable: page.nvidiaUpdater.latestVersion.length > 0 || page.nvidiaUpdater.availableVersions.length > 0
-    readonly property color driverVersionStatusColor: page.pendingDriverStateText.length > 0
-                                                      ? (page.pendingDriverStateTone === "warning"
-                                                         ? (theme && theme.warning ? theme.warning : page.softTextColor)
-                                                         : (theme && theme.success ? theme.success : page.softTextColor))
-                                                      : page.nvidiaUpdater.updateAvailable
-                                                      ? (theme && theme.warning ? theme.warning : page.softTextColor)
-                                                      : page.softTextColor
-    readonly property color bgColor: theme.card
-    readonly property color cardColor: theme.cardStrong
-    readonly property color borderColor: theme && theme.border ? theme.border : (page.darkMode ? theme.border : theme.textMuted)
-    readonly property color textColor: theme.text
-    readonly property color softTextColor: theme && theme.textSoft ? theme.textSoft : (theme.textMuted)
-    readonly property color infoBg: theme.infoBg
-    readonly property color successBg: theme.successBg
-    readonly property color warningBg: theme.warningBg
-    readonly property color dangerBg: theme.dangerBg
-    readonly property color dangerColor: theme.danger
-    readonly property color accentColor: theme.accentA
+        function onCheckFinished(success, message) {
+            if (!success)
+                page.finishOperation(qsTr("Update"), false, message);
+            page.appendLog(qsTr("Update"), message);
+        }
 
-    onOperationRunningChanged: {
-        if (operationRunning)
-            activityExpanded = true;
+        function onUpdateFinished(success, message) {
+            page.requestedDriverAction = "update";
+            page.completeDriverAction(qsTr("Update"), success, message);
+        }
     }
 
-    component DriverActionTile: AbstractButton {
-        id: tile
-        property string title: ""
-        property string subtitle: ""
-        property color accentColor: theme.success
-        property bool activeBadge: false
-        property string badgeText: ""
-        property string tooltipText: ""
-        property string disabledReason: ""
-        property bool busy: false
-
+    // ─── Shared pieces ──────────────────────────────────────────────────────
+    component BodyLabel: Label {
         Layout.fillWidth: true
-        implicitHeight: Math.round(60 * page.uiScale)
-        hoverEnabled: true
-
-        scale: !enabled ? 1.0 : (down ? 0.98 : (hovered ? 1.012 : 1.0))
-        opacity: enabled ? 1.0 : 0.45
-
-        Behavior on scale {
-            NumberAnimation { duration: Style.Motion.fastMs; easing.type: Easing.OutQuad }
-        }
-        Behavior on opacity {
-            NumberAnimation { duration: Style.Motion.fastMs }
-        }
-
-        ToolTip {
-            id: tileTip
-            visible: tile.tooltipText.length > 0 && tile.hovered
-            text: tile.tooltipText
-            delay: 300
-            timeout: 6000
-            topPadding: Math.round(Style.RoTokens.spaceSm * page.uiScale)
-            bottomPadding: Math.round(Style.RoTokens.spaceSm * page.uiScale)
-            leftPadding: Math.round(Style.RoTokens.spaceMd * page.uiScale)
-            rightPadding: Math.round(Style.RoTokens.spaceMd * page.uiScale)
-
-            contentItem: Label {
-                text: tileTip.text
-                color: page.textColor
-                font.pixelSize: Math.round(11 * page.uiScale)
-                font.weight: Font.Medium
-                wrapMode: Text.Wrap
-            }
-
-            background: Rectangle {
-                radius: Style.RoTokens.radiusSm
-                color: theme.card
-                border.width: 1
-                border.color: page.darkMode ? theme.border : theme.textMuted
-
-                Rectangle {
-                    anchors.left: parent.left
-                    anchors.top: parent.top
-                    anchors.bottom: parent.bottom
-                    anchors.margins: 3
-                    width: 3
-                    radius: Math.min(width, height) / 2
-                    color: tile.accentColor
-                }
-            }
-        }
-
-        background: Rectangle {
-            radius: Style.RoTokens.radiusSm
-            color: !tile.enabled ? page.cardColor
-                   : tile.down ? Qt.darker(page.bgColor, 1.05)
-                   : tile.hovered ? (page.darkMode ? Qt.tint(page.bgColor, Qt.rgba(tile.accentColor.r, tile.accentColor.g, tile.accentColor.b, 0.14))
-                                                   : Qt.tint(page.bgColor, Qt.rgba(tile.accentColor.r, tile.accentColor.g, tile.accentColor.b, 0.08)))
-                   : page.bgColor
-            border.width: tile.hovered && tile.enabled ? 1.5 : 1
-            border.color: tile.hovered && tile.enabled ? tile.accentColor : page.borderColor
-
-            Rectangle {
-                anchors.left: parent.left
-                anchors.top: parent.top
-                anchors.bottom: parent.bottom
-                anchors.margins: Style.RoTokens.spaceSm
-                width: 4
-                radius: Math.min(width, height) / 2
-                color: tile.accentColor
-                visible: tile.enabled
-                opacity: tile.hovered ? 1.0 : 0.7
-            }
-        }
-
-        contentItem: ColumnLayout {
-            anchors.fill: parent
-            anchors.leftMargin: Style.RoTokens.spaceLg
-            anchors.rightMargin: Style.RoTokens.spaceMd
-            anchors.topMargin: Style.RoTokens.spaceSm
-            anchors.bottomMargin: Style.RoTokens.spaceSm
-            spacing: 2
-
-            RowLayout {
-                Layout.fillWidth: true
-                spacing: Style.RoTokens.spaceSm
-
-                Label {
-                    Layout.fillWidth: true
-                    text: tile.title
-                    color: page.textColor
-                    font.pixelSize: Math.round(13 * page.uiScale)
-                    font.weight: Font.DemiBold
-                    elide: Text.ElideRight
-                }
-
-                BusyIndicator {
-                    visible: tile.busy
-                    running: tile.busy
-                    Layout.preferredWidth: Math.round(18 * page.uiScale)
-                    Layout.preferredHeight: Math.round(18 * page.uiScale)
-                }
-
-                Rectangle {
-                    visible: tile.activeBadge && !tile.busy
-                    Layout.preferredHeight: Math.round(18 * page.uiScale)
-                    Layout.preferredWidth: badgeLabel.implicitWidth + 10
-                    radius: Style.RoTokens.radiusXs
-                    color: theme.successBg
-                    border.width: 1
-                    border.color: theme.success
-
-                    Label {
-                        id: badgeLabel
-                        anchors.centerIn: parent
-                        text: tile.badgeText.length > 0 ? tile.badgeText : qsTr("ACTIVE")
-                        color: theme.success
-                        font.pixelSize: Math.round(11 * page.uiScale)
-                        font.weight: Font.Bold
-                    }
-                }
-            }
-
-            Label {
-                Layout.fillWidth: true
-                text: !tile.enabled && tile.disabledReason.length > 0
-                      ? tile.disabledReason : tile.subtitle
-                color: page.softTextColor
-                font.pixelSize: Math.round(11 * page.uiScale)
-                elide: Text.ElideRight
-            }
-        }
+        color: page.theme.text
+        font.pixelSize: Math.round(page.theme.metrics.body * page.uiScale)
+        textFormat: Text.PlainText
+        wrapMode: Text.Wrap
     }
 
-    component ModernMiniButton: Components.ActionButton {
+    component MutedLabel: BodyLabel {
+        color: page.theme.textMuted
+    }
+
+    component SmallButton: Components.ActionButton {
         theme: page.theme
         uiScale: page.uiScale
         compact: true
     }
 
-    component ModernDialogButton: Components.ActionButton {
+    component PageDialog: Components.ThemedDialog {
+        id: dialog
+        property string heading
+        default property alias body: dialogBody.data
+        property alias buttons: dialogButtons.data
+
         theme: page.theme
         uiScale: page.uiScale
+        anchors.centerIn: parent
+        modal: true
+        header: null
+        footer: null
+        width: Math.min(Math.max(0, page.width - 40), Math.round(560 * page.uiScale))
+        height: Math.min(Math.max(0, page.height - 40), dialogColumn.implicitHeight + topPadding + bottomPadding)
+        padding: Math.round(Style.RoTokens.spaceXl * page.uiScale)
+        closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
+
+        contentItem: ScrollView {
+            id: dialogScroll
+            clip: true
+            contentWidth: availableWidth
+
+            ColumnLayout {
+                id: dialogColumn
+                width: dialogScroll.availableWidth
+                spacing: Math.round(Style.RoTokens.spaceLg * page.uiScale)
+
+                Label {
+                    Layout.fillWidth: true
+                    text: dialog.heading
+                    color: page.theme.text
+                    font.pixelSize: Math.round(page.theme.metrics.sectionTitle * page.uiScale)
+                    font.weight: Font.DemiBold
+                    wrapMode: Text.Wrap
+                    Accessible.role: Accessible.Heading
+                }
+
+                ColumnLayout {
+                    id: dialogBody
+                    Layout.fillWidth: true
+                    spacing: Math.round(Style.RoTokens.spaceMd * page.uiScale)
+                }
+
+                RowLayout {
+                    id: dialogButtons
+                    Layout.fillWidth: true
+                    layoutDirection: Qt.RightToLeft
+                    spacing: Style.RoTokens.spaceSm
+                }
+            }
+        }
+    }
+
+    component NumberedStep: RowLayout {
+        id: step
+        required property int number
+        required property string text
         Layout.fillWidth: true
-    }
+        spacing: Style.RoTokens.spaceMd
 
-    function classifyOperationPhase(message) {
-        const lowered = (message || "").toLowerCase();
-        if (lowered.indexOf("update") >= 0 || lowered.indexOf("version") >= 0)
-            return qsTr("Update");
-        if (lowered.indexOf("install") >= 0 || lowered.indexOf("remove") >= 0)
-            return qsTr("Package");
-        if (lowered.indexOf("kernel") >= 0 || lowered.indexOf("akmods") >= 0)
-            return qsTr("Kernel");
-        return qsTr("General");
-    }
-
-    function setOperationState(source, message, tone, running) {
-        operationSource = source || "";
-        operationDetail = message || "";
-        operationPhase = classifyOperationPhase(operationDetail);
-        bannerText = operationDetail.length > 0 ? operationDetail : qsTr("Ready");
-        bannerTone = tone || "info";
-        operationActive = !!running;
-    }
-
-    function finishOperation(source, success, message) {
-        setOperationState(source, message, success ? "success" : "error", false);
-    }
-
-    function recordOperationResult(source, success, message) {
-        lastOperationTone = success ? "success" : "error";
-        lastOperationText = success
-                            ? qsTr("%1 completed: %2").arg(source).arg(message)
-                            : qsTr("%1 failed: %2").arg(source).arg(message);
-    }
-
-    function requestCancelDriverOperation() {
-        if (page.nvidiaInstaller.busy)
-            page.nvidiaInstaller.cancelOperation();
-        if (page.nvidiaUpdater.busy)
-            page.nvidiaUpdater.cancelOperation();
-        page.setOperationState(qsTr("System"), qsTr("Cancel requested. Waiting for the active command to stop safely..."), "warning", true);
-        page.appendLog(qsTr("System"), qsTr("Cancel requested. Waiting for the active command to stop safely..."));
-    }
-
-    function requestSystemRestart() {
-        if (!page.systemInfo || !page.systemInfo.requestRestart()) {
-            page.appendLog(qsTr("System"), qsTr("Restart request failed. Please restart the computer manually."));
-            page.setOperationState(qsTr("System"), qsTr("Restart request failed. Please restart the computer manually."), "error", false);
-            return;
+        Label {
+            Layout.alignment: Qt.AlignTop
+            text: qsTr("%1.").arg(step.number)
+            color: page.theme.accentA
+            font.pixelSize: Math.round(page.theme.metrics.body * page.uiScale)
+            font.weight: Font.DemiBold
         }
 
-        page.appendLog(qsTr("System"), qsTr("Restart requested."));
-        page.setOperationState(qsTr("System"), qsTr("Restart requested."), "success", false);
+        BodyLabel { text: step.text }
     }
 
-    function markDriverActionStarted(action) {
-        requestedDriverAction = action || "";
-        pendingDriverStateText = "";
-        pendingDriverStateTone = "info";
-        postOperationRefreshPending = false;
-    }
-
-    function markDriverActionFinished(success) {
-        if (!success)
-            return;
-
-        if (requestedDriverAction === "closed-install" || requestedDriverAction === "closed-update") {
-            const version = page.nvidiaUpdater.latestVersion.length > 0 ? page.nvidiaUpdater.latestVersion : page.installedVersionLabel;
-            pendingDriverStateText = version.length > 0
-                                     ? qsTr("NVIDIA proprietary kernel module prepared: %1. Restart required.").arg(version)
-                                     : qsTr("NVIDIA proprietary kernel module prepared. Restart required.");
-            pendingDriverStateTone = "success";
-        } else if (requestedDriverAction === "open-install") {
-            pendingDriverStateText = qsTr("NVIDIA Open Kernel Modules prepared. Restart required.");
-            pendingDriverStateTone = "success";
-        } else if (requestedDriverAction === "deep-clean") {
-            pendingDriverStateText = qsTr("NVIDIA driver cleanup completed. Restart recommended.");
-            pendingDriverStateTone = "warning";
-        }
-    }
-
-    function refreshAfterDriverAction() {
-        postOperationRefreshPending = true;
-        page.appendLog(qsTr("System"), qsTr("Refreshing driver status shown on this page..."));
-        page.nvidiaDetector.refresh();
-        if (page.driverTransaction && page.driverTransaction.reconcileWithSystemAsync)
-            page.driverTransaction.reconcileWithSystemAsync();
-        page.suppressPassiveStatus = true;
-        page.nvidiaUpdater.checkForUpdate();
-        page.nvidiaInstaller.refreshProprietaryAgreement();
-    }
-
-    function triggerRecoveryOption(optionId) {
-        if (optionId === "restart") {
-            restartPopup.open();
-            return;
-        }
-        if (optionId === "rebuild_kernel_modules") {
-            page.openDriverActionInfo("rebuild");
-            return;
-        }
-        if (optionId === "deep_clean") {
-            page.openDriverActionInfo("clean");
-            return;
-        }
-        if (optionId === "retry" && page.driverTransaction) {
-            const op = page.driverTransaction.operation || "";
-            if (page.driverTransaction.partialState) {
-                page.openDriverActionInfo("rebuild");
-                return;
-            }
-            if (op === "install_proprietary") {
-                page.continueClosedSourceInstall();
-            } else if (op === "install_open_source") {
-                page.openDriverActionInfo("open");
-            } else if (op === "update_driver" || op === "switch_version") {
-                page.openDriverActionInfo("update");
-            } else if (op === "deep_clean" || op === "remove_driver") {
-                page.openDriverActionInfo("clean");
-            } else if (op === "rebuild_kernel_modules") {
-                page.openDriverActionInfo("rebuild");
-            }
-        }
-    }
-
-    function closedSourceDriverAlreadyCurrent() {
-        return page.driverInstalledLocally && page.catalogAvailable && !page.nvidiaUpdater.updateAvailable;
-    }
-
-    function openDriverActionInfo(action) {
-        if (action === "update") {
-            driverActionModalPopup.actionKey = "update";
-            driverActionModalPopup.actionTitle = qsTr("Update NVIDIA Driver");
-            driverActionModalPopup.actionSubtitle = qsTr("Apply the latest version from configured repositories");
-            driverActionModalPopup.actionAccentColor = theme.accentA;
-            driverActionModalPopup.actionDescription = qsTr("Updates the installed NVIDIA driver package set, rebuilds its kernel module, and regenerates initramfs.");
-            driverActionModalPopup.actionPoints = [
-                qsTr("Applies the latest compatible driver package version."),
-                qsTr("Rebuilds the active NVIDIA kernel module with akmods."),
-                qsTr("A restart is required before the updated kernel module is active.")
-            ];
-            driverActionModalPopup.actionWarning = page.nvidiaDetector.secureBootEnabled
-                    ? qsTr("Secure Boot is enabled. Confirm that a MOK key is enrolled before restarting, or the NVIDIA module may not load.")
-                    : qsTr("The display session must be Wayland for this managed update flow.");
-            driverActionModalPopup.actionConfirmText = qsTr("Update Driver");
-            driverActionModalPopup.actionConfirmTone = "primary";
-            driverActionModalPopup.open();
-            return;
-        }
-        if (action === "closed") {
-            if (page.openSourceDriverDetected) {
-                sourceSwitchBlockedPopup.requestedTarget = "closed";
-                sourceSwitchBlockedPopup.open();
-                return;
-            }
-            if (page.closedSourceDriverAlreadyCurrent()) {
-                currentDriverPopup.open();
-                return;
-            }
-            driverActionModalPopup.actionKey = "closed";
-            driverActionModalPopup.actionTitle = qsTr("NVIDIA Proprietary Kernel Module (akmod-nvidia)");
-            driverActionModalPopup.actionSubtitle = qsTr("Official Package • akmod-nvidia & CUDA libraries");
-            driverActionModalPopup.actionAccentColor = theme.success;
-            driverActionModalPopup.actionDescription = qsTr("Installs NVIDIA's official proprietary binary driver stack. This stack delivers full hardware feature support including DLSS, CUDA acceleration, NVENC hardware encoding, OptiX, and Ray Tracing.");
-            driverActionModalPopup.actionPoints = [
-                qsTr("Downloads and installs akmod-nvidia, xorg-x11-drv-nvidia, and core libraries."),
-                qsTr("Compiles the proprietary kernel module against your active Linux kernel (%1).").arg(page.systemInfo ? page.systemInfo.kernelVersion : "active"),
-                qsTr("Configures kernel parameters (nvidia-drm.modeset=1) and updates initramfs.")
-            ];
-            driverActionModalPopup.actionWarning = page.nvidiaDetector.secureBootEnabled
-                    ? qsTr("Secure Boot is enabled. Enroll the akmods MOK key before restarting, or the NVIDIA module may not load.")
-                    : qsTr("A system reboot is required after installation to activate the kernel driver.");
-            driverActionModalPopup.actionConfirmText = qsTr("Install Proprietary Module");
-            driverActionModalPopup.actionConfirmTone = "primary";
-            driverActionModalPopup.open();
-        } else if (action === "open") {
-            if (page.closedSourceDriverDetected) {
-                sourceSwitchBlockedPopup.requestedTarget = "open";
-                sourceSwitchBlockedPopup.open();
-                return;
-            }
-            driverActionModalPopup.actionKey = "open";
-            driverActionModalPopup.actionTitle = qsTr("NVIDIA Open Kernel Modules (akmod-nvidia-open)");
-            driverActionModalPopup.actionSubtitle = qsTr("NVIDIA driver with open kernel modules");
-            driverActionModalPopup.actionAccentColor = theme.accentA;
-            driverActionModalPopup.actionDescription = qsTr("Installs NVIDIA Open Kernel Modules. This is not a full community graphics stack: NVIDIA userspace components remain part of the installation.");
-            driverActionModalPopup.actionPoints = [
-                qsTr("Hardware Requirement: Turing (RTX 2000 / GTX 1600) or newer GPU architecture."),
-                qsTr("Compiles akmod-nvidia-open module directly with standard Linux kernel interfaces."),
-                qsTr("Updates bootloader image (dracut initramfs) with NVIDIA Open Kernel Modules.")
-            ];
-            driverActionModalPopup.actionWarning = page.nvidiaDetector.secureBootEnabled
-                    ? qsTr("Secure Boot is enabled. Enroll the akmods MOK key before restarting, or the NVIDIA module may not load.")
-                    : qsTr("Older architectures (Pascal/Maxwell/GTX 1000 and earlier) are not supported by the open kernel module.");
-            driverActionModalPopup.actionConfirmText = qsTr("Install Open Kernel Modules");
-            driverActionModalPopup.actionConfirmTone = "primary";
-            driverActionModalPopup.open();
-        } else if (action === "clean") {
-            driverActionModalPopup.actionKey = "clean";
-            driverActionModalPopup.actionTitle = qsTr("Deep Clean & Module Purge");
-            driverActionModalPopup.actionSubtitle = qsTr("Remove NVIDIA packages and clear cached metadata");
-            driverActionModalPopup.actionAccentColor = theme.warning;
-            driverActionModalPopup.actionDescription = qsTr("Removes installed NVIDIA driver packages and clears DNF's cached metadata so a later installation starts from a clean package state.");
-            driverActionModalPopup.actionPoints = [
-                qsTr("Removes akmod-nvidia, akmod-nvidia-open, NVIDIA Xorg packages, and nvidia-settings."),
-                qsTr("Runs 'dnf clean all' to remove cached repository metadata."),
-                qsTr("Prepares system for a clean, conflict-free driver installation or stack switch.")
-            ];
-            driverActionModalPopup.actionWarning = qsTr("Does not delete personal files or desktop settings. Restart is recommended after cleanup.");
-            driverActionModalPopup.actionConfirmText = qsTr("Run Deep Clean");
-            driverActionModalPopup.actionConfirmTone = "warning";
-            driverActionModalPopup.open();
-        } else if (action === "rebuild") {
-            driverActionModalPopup.actionKey = "rebuild";
-            driverActionModalPopup.actionTitle = qsTr("Rebuild Kernel Modules & Initramfs");
-            driverActionModalPopup.actionSubtitle = qsTr("Akmods Force Recompilation & Dracut Image Regeneration");
-            driverActionModalPopup.actionAccentColor = theme.accentA;
-            driverActionModalPopup.actionDescription = qsTr("Forces a complete recompilation of NVIDIA kernel modules against the currently running Linux kernel and updates the early boot ramdisk (initramfs).");
-            driverActionModalPopup.actionPoints = [
-                qsTr("Executes 'akmods --force' to recompile the driver for kernel: %1.").arg(page.systemInfo ? page.systemInfo.kernelVersion : "Linux"),
-                qsTr("Executes 'dracut -f' to package the compiled modules into the bootloader image."),
-                qsTr("Repairs NVIDIA module build failures that can follow Linux kernel updates.")
-            ];
-            driverActionModalPopup.actionWarning = qsTr("This operation may take 30 to 90 seconds depending on system CPU speed.");
-            driverActionModalPopup.actionConfirmText = qsTr("Rebuild Modules");
-            driverActionModalPopup.actionConfirmTone = "primary";
-            driverActionModalPopup.open();
-        }
-    }
-
-    function executeDriverAction(action) {
-        if (action === "closed") {
-            page.continueClosedSourceInstall();
-        } else if (action === "open") {
-            page.markDriverActionStarted("open-install");
-            page.setOperationState(qsTr("Installer"), qsTr("Installing NVIDIA Open Kernel Modules..."), "info", true);
-            page.nvidiaInstaller.installOpenSource();
-        } else if (action === "clean") {
-            page.markDriverActionStarted("deep-clean");
-            page.setOperationState(qsTr("Installer"), qsTr("Cleaning NVIDIA artifacts..."), "info", true);
-            page.nvidiaInstaller.deepClean();
-        } else if (action === "rebuild") {
-            page.markDriverActionStarted("rebuild-modules");
-            page.setOperationState(qsTr("Installer"), qsTr("Rebuilding kernel modules & initramfs..."), "info", true);
-            page.nvidiaInstaller.rebuildKernelModules();
-        } else if (action === "update") {
-            page.markDriverActionStarted("closed-update");
-            page.setOperationState(qsTr("Updater"), qsTr("Updating NVIDIA driver..."), "info", true);
-            page.nvidiaUpdater.applyUpdate();
-        }
-    }
-
-    function beginClosedSourceInstall() {
-        page.openDriverActionInfo("closed");
-    }
-
-    function beginOpenSourceInstall() {
-        page.openDriverActionInfo("open");
-    }
-
-    function continueClosedSourceInstall() {
-        if (page.nvidiaInstaller.proprietaryAgreementRequired) {
-            licensePopup.open();
-        } else {
-            page.markDriverActionStarted("closed-install");
-            page.setOperationState(qsTr("Installer"), qsTr("Installing closed-source NVIDIA driver..."), "info", true);
-            page.nvidiaInstaller.installProprietary(false);
-        }
-    }
-
-    function deviceClassLabel(code) {
-        switch (code) {
-        case "integrated": return qsTr("Integrated");
-        case "discrete": return qsTr("Discrete");
-        case "virtual": return qsTr("Virtual");
-        default: return qsTr("Unknown");
-        }
-    }
-
-    function driverVersionMainLabel() {
-        if (page.pendingDriverStateText.length > 0)
-            return page.pendingDriverStateText;
-        if (page.installedVersionLabel.length > 0)
-            return page.installedVersionLabel;
-        if (page.nvidiaUpdater.latestVersion.length > 0)
-            return qsTr("Latest available: %1").arg(page.nvidiaUpdater.latestVersion);
-        if (page.catalogAvailable)
-            return qsTr("Driver catalog loaded");
-        return qsTr("Driver scan pending");
-    }
-
-    function gpuMainLabel() {
-        if (page.nvidiaDetector.gpuFound)
-            return page.nvidiaDetector.gpuName;
-        if (page.nvidiaDetector.displayAdapterName.length > 0)
-            return page.nvidiaDetector.displayAdapterName;
-        return qsTr("No NVIDIA GPU");
-    }
-
-    function driverVersionStatusLabel() {
-        if (!page.canManageDriverStack && page.virtualMachine)
-            return qsTr("VM detected. NVIDIA passthrough required.");
-        if (!page.canManageDriverStack)
-            return qsTr("No NVIDIA GPU or driver.");
-        if (page.postOperationRefreshPending)
-            return qsTr("Refreshing status...");
-        if (page.pendingDriverStateText.length > 0)
-            return qsTr("Restart may be required.");
-        if (page.installedVersionLabel.length > 0 && page.nvidiaUpdater.latestVersion.length > 0) {
-            if (page.nvidiaUpdater.updateAvailable)
-                return qsTr("New version available: %1").arg(page.nvidiaUpdater.latestVersion);
-            return qsTr("Up to date.");
-        }
-        if (page.installedVersionLabel.length > 0)
-            return qsTr("Installed.");
-        if (page.nvidiaUpdater.latestVersion.length > 0)
-            return qsTr("Latest: %1").arg(page.nvidiaUpdater.latestVersion);
-        if (page.catalogAvailable)
-            return qsTr("Catalog loaded.");
-        return qsTr("Checking updates...");
-    }
-
-    function closedLicenseText() {
-        const agreement = page.nvidiaInstaller.proprietaryAgreementText || "";
-        if (agreement.length > 0)
-            return agreement;
-        return qsTr("Closed-source NVIDIA driver installation requires reviewing and accepting the NVIDIA license terms before ro-Control can start the closed-source install workflow.");
-    }
-
-    function appendLog(source, message) {
-        const prefix = source && source.length > 0 ? source : qsTr("System");
-        const nextLine = "[" + Qt.formatTime(new Date(), "HH:mm:ss") + "] " + prefix + ": " + message;
-        const shouldFollow = page.activityFollowTail && activityLog.selectedText.length === 0;
-        activityLog.text = activityLog.text.length > 0 ? activityLog.text + "\n" + nextLine : nextLine;
-        if (shouldFollow)
-            activityLog.cursorPosition = activityLog.length;
-    }
-
-    function resumeActivityFollow() {
-        activityFollowTail = true;
-        activityLog.deselect();
-        activityLog.cursorPosition = activityLog.length;
-        activityLog.forceActiveFocus();
-    }
-
-    function refreshDriverState(showProgress) {
-        if (showProgress !== false)
-            page.setOperationState(qsTr("Updater"), qsTr("Checking official NVIDIA driver sources..."), "info", true);
-        page.nvidiaDetector.refresh();
-        page.nvidiaInstaller.refreshProprietaryAgreement();
-        page.suppressPassiveStatus = true;
-        page.nvidiaUpdater.checkForUpdate();
-    }
-
-    function driverSourceLabel() {
-        if (page.installedDriverSource === "closed-source")
-            return qsTr("NVIDIA Proprietary Kernel Module");
-        if (page.installedDriverSource === "open-source")
-            return qsTr("NVIDIA Open Kernel Modules");
-        if (page.installedDriverSource === "mixed")
-            return qsTr("Mixed driver state");
-        return qsTr("Not detected");
-    }
-
-    function secureBootStatusDetail() {
-        if (!page.nvidiaDetector.secureBootKnown)
-            return qsTr("State unreadable.");
-        return page.nvidiaDetector.secureBootEnabled
-               ? qsTr("Signing may be required.")
-               : qsTr("No signing required.");
-    }
-
-    function driverMutationBlockedReason() {
-        if (!page.nvidiaHardwareAvailable)
-            return qsTr("An NVIDIA GPU or NVIDIA passthrough device is required.");
-        if (!page.waylandDriverFlowSupported)
-            return qsTr("Managed NVIDIA installation and updates require a Wayland session.");
-        return "";
-    }
-
+    // ─── Page ───────────────────────────────────────────────────────────────
     ScrollView {
         id: pageScroll
         anchors.fill: parent
@@ -664,666 +584,304 @@ Item {
 
         ColumnLayout {
             width: pageScroll.availableWidth
-            spacing: Style.RoTokens.spaceMd
+            spacing: Style.RoTokens.spaceLg
 
-            Components.PageHeader {
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: Style.RoTokens.spaceMd
+
+                Components.PageHeader {
+                    Layout.fillWidth: true
+                    theme: page.theme
+                    uiScale: page.uiScale
+                    title: qsTr("Drivers")
+                    subtitle: page.driverCenter && page.driverCenter.lastUpdateCheckDisplay
+                        ? qsTr("Last checked for updates: %1").arg(page.driverCenter.lastUpdateCheckDisplay) : ""
+                }
+
+                SmallButton {
+                    readonly property bool checking: page.nvidiaUpdater.busy || !!(page.driverCenter && page.driverCenter.busy)
+                    objectName: "checkUpdatesButton"
+                    Layout.alignment: Qt.AlignTop
+                    text: checking ? qsTr("Checking…") : qsTr("Check for updates")
+                    enabled: !checking && !page.operationRunning
+                    onClicked: page.checkForUpdates()
+                }
+            }
+
+            Components.StatusBanner {
+                objectName: "operationResultBanner"
                 Layout.fillWidth: true
                 theme: page.theme
-                uiScale: page.uiScale
-                title: qsTr("Drivers")
+                tone: page.resultTone
+                text: page.resultText
             }
 
-            Rectangle {
-                visible: (page.nvidiaDetector && page.nvidiaDetector.activeDriver.indexOf("Restart Required") !== -1) || page.transactionRebootRequired || page.universalRebootRequired
+            Components.StatusBanner {
                 Layout.fillWidth: true
-                implicitHeight: 44
-                radius: Style.RoTokens.radiusSm
-                color: page.warningBg
-                border.width: 1
-                border.color: page.theme.warning
-
-                RowLayout {
-                    anchors.fill: parent
-                    anchors.leftMargin: Style.RoTokens.spaceMd
-                    anchors.rightMargin: Style.RoTokens.spaceSm
-                    spacing: Style.RoTokens.spaceSm
-
-                    Label {
-                        Layout.fillWidth: true
-                        text: page.universalRebootRequired && page.driverCenter && page.driverCenter.rebootReason
-                              ? qsTr("Restart required — %1").arg(page.driverCenter.rebootReason)
-                              : qsTr("Restart required — the prepared NVIDIA driver will be active after reboot.")
-                        color: page.textColor
-                        verticalAlignment: Text.AlignVCenter
-                        font.weight: Font.DemiBold
-                        elide: Text.ElideRight
-                    }
-
-                    ModernMiniButton {
-                        text: qsTr("Restart Now")
-                        tone: "primary"
-                        onClicked: restartPopup.open()
-                    }
-                }
+                theme: page.theme
+                tone: "warning"
+                text: page.driverCenter && page.driverCenter.updateCheckError
+                    ? qsTr("Could not check for updates. Check the internet connection and try again.") : ""
             }
 
-            // Universal Multi-Vendor GPU Driver Inventory (NVIDIA, AMD, Intel)
-            Rectangle {
-                id: universalDriverCenterCard
-                objectName: "universalDriverCenterCard"
-                visible: page.universalGpus.length > 0
+            // A restart the NVIDIA card below does not already ask for.
+            Components.StatusBanner {
                 Layout.fillWidth: true
-                implicitHeight: universalCol.implicitHeight + Math.round(28 * page.uiScale)
-                radius: Style.RoTokens.radiusMd
-                color: page.cardColor
-                border.width: 1
-                border.color: page.borderColor
-
-                ColumnLayout {
-                    id: universalCol
-                    anchors.fill: parent
-                    anchors.margins: Math.round(14 * page.uiScale)
-                    spacing: Math.round(10 * page.uiScale)
-
-                    RowLayout {
-                        Layout.fillWidth: true
-                        spacing: Style.RoTokens.spaceSm
-
-                        Label {
-                            Layout.fillWidth: true
-                            text: qsTr("Universal Driver Center (%1 GPU)").arg(page.universalGpus.length)
-                            color: page.textColor
-                            font.pixelSize: Math.round(15 * page.uiScale)
-                            font.weight: Font.Bold
-                        }
-
-                        ModernMiniButton {
-                            objectName: "universalRefreshButton"
-                            text: qsTr("Refresh")
-                            enabled: !!(page.driverCenter && !page.driverCenter.busy)
-                            onClicked: if (page.driverCenter) page.driverCenter.refreshInventory(true)
-                        }
-
-                        ModernMiniButton {
-                            objectName: "universalCheckUpdatesButton"
-                            text: page.driverCenter && page.driverCenter.busy ? qsTr("Checking...") : qsTr("Check Updates")
-                            tone: "primary"
-                            enabled: !!(page.driverCenter && !page.driverCenter.busy)
-                            onClicked: if (page.driverCenter) page.driverCenter.checkForUpdates(false)
-                        }
-                    }
-
-                    Repeater {
-                        model: page.universalGpus
-                        delegate: Rectangle {
-                            required property var modelData
-                            objectName: "universalGpuCard"
-                            Layout.fillWidth: true
-                            implicitHeight: gpuCardCol.implicitHeight + Math.round(20 * page.uiScale)
-                            radius: Style.RoTokens.radiusSm
-                            color: page.bgColor
-                            border.width: 1
-                            border.color: page.borderColor
-
-                            ColumnLayout {
-                                id: gpuCardCol
-                                anchors.fill: parent
-                                anchors.margins: Math.round(10 * page.uiScale)
-                                spacing: Math.round(6 * page.uiScale)
-
-                                RowLayout {
-                                    Layout.fillWidth: true
-                                    spacing: Style.RoTokens.spaceSm
-
-                                    Label {
-                                        Layout.fillWidth: true
-                                        text: qsTr("%1 • %2 (%3)")
-                                            .arg(modelData.vendor || qsTr("Unknown"))
-                                            .arg(modelData.model || qsTr("GPU"))
-                                            .arg(page.deviceClassLabel(modelData.gpuClass))
-                                        color: page.textColor
-                                        font.pixelSize: Math.round(13 * page.uiScale)
-                                        font.weight: Font.DemiBold
-                                        wrapMode: Text.WordWrap
-                                    }
-
-                                    Label {
-                                        text: modelData.providerStatus === "ready" ? qsTr("Provider available")
-                                            : Status.integration(modelData.providerStatus)
-                                        color: modelData.providerStatus === "ready" ? theme.success
-                                             : modelData.providerStatus === "degraded" ? theme.warning
-                                             : page.softTextColor
-                                        font.pixelSize: Math.round(11 * page.uiScale)
-                                        font.weight: Font.Bold
-                                    }
-                                }
-
-                                Components.InfoRow {
-                                    Layout.fillWidth: true
-                                    theme: page.theme
-                                    label: qsTr("Current driver version")
-                                    value: modelData.driverVersionVerified && modelData.driverVersion
-                                        ? modelData.driverVersion : qsTr("Unverified")
-                                }
-
-                                Components.InfoRow {
-                                    Layout.fillWidth: true
-                                    theme: page.theme
-                                    label: qsTr("Updates")
-                                    value: modelData.updateStatus === "update_available" ? qsTr("Package update available")
-                                        : modelData.updateStatus === "up_to_date" ? qsTr("Up to date") : qsTr("Unverified")
-                                }
-
-                                Components.InfoRow {
-                                    Layout.fillWidth: true
-                                    theme: page.theme
-                                    label: qsTr("Compatibility")
-                                    value: qsTr("Kernel: %1 · Distribution: %2")
-                                        .arg(Status.integration(modelData.kernelCompatibility))
-                                        .arg(Status.integration(modelData.distroCompatibility))
-                                }
-
-                                Components.DisclosureButton {
-                                    id: driverEvidence
-                                    theme: page.theme
-                                    caption: qsTr("Technical evidence")
-                                }
-
-                                Label {
-                                    Layout.fillWidth: true
-                                    wrapMode: Text.WordWrap
-                                    color: page.softTextColor
-                                    font.pixelSize: Math.round(11 * page.uiScale)
-                                    visible: driverEvidence.checked
-                                    text: qsTr("Hardware ID: %1  •  Kernel driver: %2 (%3)  •  Driver: %4  •  Stack: %5")
-                                        .arg(modelData.hardwareId || qsTr("Unavailable"))
-                                        .arg(modelData.kernelDriver || qsTr("None"))
-                                        .arg(modelData.kernelModuleLoaded ? qsTr("loaded") : qsTr("not loaded"))
-                                        .arg(modelData.driverVersion || qsTr("Unverified"))
-                                        .arg(modelData.graphicsStackVersion || qsTr("Unverified"))
-                                }
-
-                                Label {
-                                    Layout.fillWidth: true
-                                    wrapMode: Text.WordWrap
-                                    color: page.softTextColor
-                                    font.pixelSize: Math.round(11 * page.uiScale)
-                                    visible: driverEvidence.checked
-                                    text: qsTr("Firmware: %1%2  •  Compatibility: kernel %3 / distro %4  •  Updates: %5")
-                                        .arg(modelData.firmwareStatus || qsTr("unknown"))
-                                        .arg(modelData.firmwareDetails ? (" (" + modelData.firmwareDetails + ")") : "")
-                                        .arg(modelData.kernelCompatibility || qsTr("unknown"))
-                                        .arg(modelData.distroCompatibility || qsTr("unknown"))
-                                        .arg(modelData.updateStatus === "update_available" ? qsTr("Package update available")
-                                            : modelData.updateStatus === "up_to_date" ? qsTr("Up to date")
-                                            : qsTr("Unverified"))
-                                }
-
-                                Label {
-                                    visible: driverEvidence.checked
-                                    Layout.fillWidth: true
-                                    color: page.softTextColor
-                                    wrapMode: Text.Wrap
-                                    textFormat: Text.PlainText
-                                    text: qsTr("Module signature: %1 · Next kernel preflight: %2 · Physical verification: %3")
-                                        .arg(modelData.runningModuleEvidence?.signatureState || qsTr("Unverified"))
-                                        .arg(modelData.pendingKernelPreflight || qsTr("Unverified"))
-                                        .arg(modelData.stateAssessment?.physicalVerificationState || qsTr("Unverified"))
-                                }
-
-                                Label {
-                                    visible: Array.from(modelData.missingComponents || []).length > 0
-                                    Layout.fillWidth: true
-                                    wrapMode: Text.WordWrap
-                                    color: theme.warning
-                                    font.pixelSize: Math.round(11 * page.uiScale)
-                                    font.weight: Font.Medium
-                                    text: qsTr("Missing components: %1")
-                                        .arg(Array.from(modelData.missingComponents || []).join(", "))
-                                }
-
-                                Label {
-                                    visible: driverEvidence.checked && Array.from(modelData.compatibilityReasons || []).length > 0
-                                    Layout.fillWidth: true
-                                    wrapMode: Text.WordWrap
-                                    color: page.softTextColor
-                                    font.pixelSize: Math.round(11 * page.uiScale)
-                                    text: qsTr("Compatibility notes: %1")
-                                        .arg(Array.from(modelData.compatibilityReasons || []).join(" "))
-                                }
-
-                                Label {
-                                    visible: driverEvidence.checked && Array.from(modelData.notes || []).length > 0
-                                    Layout.fillWidth: true
-                                    wrapMode: Text.WordWrap
-                                    color: page.softTextColor
-                                    font.pixelSize: Math.round(11 * page.uiScale)
-                                    text: Array.from(modelData.notes || []).join(" ")
-                                }
-
-                                Flow {
-                                    Layout.fillWidth: true
-                                    spacing: Style.RoTokens.spaceXs
-
-                                    Repeater {
-                                        model: Array.from(modelData.supportedActions || [])
-                                        delegate: Rectangle {
-                                            required property var modelData
-                                            implicitHeight: actionRow.implicitHeight + 8
-                                            implicitWidth: Math.min(gpuCardCol.width, actionRow.implicitWidth + 14)
-                                            radius: Style.RoTokens.radiusXs
-                                            color: modelData.supported ? page.infoBg : page.cardColor
-                                            border.width: 1
-                                            border.color: modelData.supported ? page.accentColor : page.borderColor
-                                            opacity: modelData.supported ? 1.0 : 0.72
-
-                                            RowLayout {
-                                                id: actionRow
-                                                anchors.centerIn: parent
-                                                spacing: 4
-
-                                                Label {
-                                                    readonly property string actionName: modelData.id === "drivers.check_updates"
-                                                        ? qsTr("Check package updates") : modelData.label
-                                                    text: modelData.supported
-                                                          ? actionName
-                                                          : qsTr("%1 (Unsupported: %2)")
-                                                                .arg(actionName)
-                                                                .arg(modelData.unsupportedReason || qsTr("Not available"))
-                                                    color: modelData.supported ? page.textColor : page.softTextColor
-                                                    font.pixelSize: Math.round(10 * page.uiScale)
-                                                    font.weight: modelData.supported ? Font.DemiBold : Font.Normal
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
+                theme: page.theme
+                tone: "warning"
+                text: !!(page.driverCenter && page.driverCenter.anyRebootRequired)
+                      && !["restart", "removed", "secure_boot", "secure_boot_pending", "building", "not_built"].includes(page.nvidiaState.key)
+                    ? qsTr("Restart the computer to finish the last system update.") : ""
             }
 
-            // Driver Updates & RO Store Readiness Card
-            Rectangle {
-                id: driverUpdatesAndRoStoreCard
-                objectName: "driverUpdatesAndRoStoreCard"
-                visible: !!page.driverCenter && (page.driverNotifications.length > 0 || page.roStoreRecommendations.length > 0 || !!page.roStoreBoundary.reason || (page.driverCenter.updateCheckState && page.driverCenter.updateCheckState !== "idle"))
-                Layout.fillWidth: true
-                implicitHeight: updatesCol.implicitHeight + Math.round(24 * page.uiScale)
-                radius: Style.RoTokens.radiusMd
-                color: page.cardColor
-                border.width: 1
-                border.color: page.borderColor
-
-                ColumnLayout {
-                    id: updatesCol
-                    anchors.fill: parent
-                    anchors.margins: Math.round(14 * page.uiScale)
-                    spacing: Math.round(8 * page.uiScale)
-
-                    RowLayout {
-                        Layout.fillWidth: true
-                        Label {
-                            Layout.fillWidth: true
-                            text: qsTr("Driver Updates & Package Guidance")
-                            color: page.textColor
-                            font.pixelSize: Math.round(14 * page.uiScale)
-                            font.weight: Font.Bold
-                        }
-                        Label {
-                            visible: !!(page.driverCenter && page.driverCenter.lastUpdateCheckDisplay)
-                            text: qsTr("Checked: %1 (%2)")
-                                .arg(page.driverCenter ? page.driverCenter.lastUpdateCheckDisplay : "")
-                                .arg(page.driverCenter ? page.driverCenter.updateCheckSource : "")
-                            color: page.softTextColor
-                            font.pixelSize: Math.round(11 * page.uiScale)
-                        }
-                    }
-
-                    Label {
-                        visible: !!(page.driverCenter && page.driverCenter.updateCheckError)
-                        Layout.fillWidth: true
-                        wrapMode: Text.WordWrap
-                        color: theme.warning
-                        font.pixelSize: Math.round(11 * page.uiScale)
-                        text: page.driverCenter ? page.driverCenter.updateCheckError : ""
-                    }
-
-                    Repeater {
-                        model: page.driverNotifications
-                        delegate: Label {
-                            required property var modelData
-                            Layout.fillWidth: true
-                            wrapMode: Text.WordWrap
-                            color: modelData.status === "missing_package" ? theme.warning : page.textColor
-                            font.pixelSize: Math.round(12 * page.uiScale)
-                            text: qsTr("• %1 — %2").arg(modelData.summary || "").arg(modelData.guidance || "")
-                        }
-                    }
-
-                    Repeater {
-                        model: page.roStoreRecommendations.filter(rec => {
-                            return page.roStoreRecommendations.findIndex(item => item.packageId === rec.packageId)
-                                === page.roStoreRecommendations.indexOf(rec);
-                        })
-                        delegate: RowLayout {
-                            required property var modelData
-                            Layout.fillWidth: true
-
-                            Label {
-                                Layout.fillWidth: true
-                                wrapMode: Text.WordWrap
-                                color: page.textColor
-                                textFormat: Text.PlainText
-                                text: qsTr("%1 · %2 · %3")
-                                    .arg(modelData.packageId || qsTr("Unknown package"))
-                                    .arg(page.packageSourceLabel(modelData.packageSource))
-                                    .arg(modelData.canOpenPackage ? qsTr("Repository match") : qsTr("Package availability unverified"))
-                            }
-
-                            Components.ActionButton {
-                                theme: page.theme
-                                uiScale: page.uiScale
-                                compact: true
-                                Layout.maximumWidth: parent.width * 0.48
-                                visible: !!(page.driverCenter && page.driverCenter.requestRoStorePackageHandoff)
-                                enabled: page.roStoreBoundary.available === true && !page.roStoreHandoffPending
-                                text: page.roStoreBoundary.contractVerified && modelData.canOpenPackage
-                                      && page.roStoreBoundary.status === "package_handoff_supported"
-                                      ? qsTr("View in Ro-Store") : qsTr("Open Ro-Store")
-                                Accessible.name: text + " — " + modelData.packageId
-                                onClicked: {
-                                    const result = page.driverCenter.requestRoStorePackageHandoff(modelData.packageId, true, true);
-                                    page.roStoreHandoffPending = result.status === "pending";
-                                    page.roStoreActionMessage = page.roStoreHandoffPending
-                                        ? qsTranslate("DriverPage", "Opening Ro-Store…") : (result.message || "");
-                                }
-                            }
-                        }
-                    }
-
-                    Label {
-                        visible: page.roStoreActionMessage.length > 0
-                        Layout.fillWidth: true
-                        wrapMode: Text.WordWrap
-                        color: page.textColor
-                        textFormat: Text.PlainText
-                        text: page.roStoreActionMessage
-                    }
-
-                    Components.DisclosureButton {
-                        id: platformDetails
-                        theme: page.theme
-                        caption: qsTr("Kernel and repository details")
-                    }
-
-                    Label {
-                        objectName: "driverKernelCompatibilitySummary"
-                        visible: platformDetails.checked && !!page.ecosystemCenter && !!(page.ecosystemCenter.kernelInfo && page.ecosystemCenter.kernelInfo.runningKernel)
-                        Layout.fillWidth: true
-                        wrapMode: Text.WordWrap
-                        color: page.ecosystemCenter && page.ecosystemCenter.rebootRequired ? (theme && theme.warning ? theme.warning : page.softTextColor) : page.softTextColor
-                        font.pixelSize: Math.round(11 * page.uiScale)
-                        text: {
-                            const ki = (page.ecosystemCenter && page.ecosystemCenter.kernelInfo) || {};
-                            const develText = ki.kernelDevelVerified
-                                              ? (ki.kernelDevelPresent ? qsTr("Present") : qsTr("Missing"))
-                                              : qsTr("Unverified");
-                            const rebootNote = (page.ecosystemCenter && page.ecosystemCenter.rebootRequired)
-                                               ? (" • " + qsTr("Reboot required for pending kernel %1").arg(ki.latestInstalledKernel || ""))
-                                               : "";
-                            return qsTr("Kernel: %1 (%2) • RO-Kernel: %3 • kernel-devel: %4 • Secure Boot: %5%6")
-                                .arg(ki.runningKernel || qsTr("unknown"))
-                                .arg(ki.kernelProvider || qsTr("unknown"))
-                                .arg(ki.roKernelStatus || qsTr("unknown"))
-                                .arg(develText)
-                                .arg(Status.secureBoot(ki.secureBootState))
-                                .arg(rebootNote);
-                        }
-                    }
-
-                    Label {
-                        visible: !!(page.roStoreBoundary && page.roStoreBoundary.reason)
-                        Layout.fillWidth: true
-                        wrapMode: Text.WordWrap
-                        color: page.softTextColor
-                        font.pixelSize: Math.round(11 * page.uiScale)
-                        text: qsTr("RO Store handoff (%1): %2")
-                            .arg(Status.integration(page.roStoreBoundary.status ?? "unknown"))
-                            .arg(page.storeStatusMessage(page.roStoreBoundary.status))
-                    }
-                    Repeater {
-                        model: platformDetails.checked ? (page.driverCenter?.repositories ?? []) : []
-                        delegate: Label {
-                            required property var modelData
-                            Layout.fillWidth: true
-                            wrapMode: Text.WordWrap
-                            color: page.softTextColor
-                            text: qsTr("%1 · local configuration: %2, %3 · package GPG: %4 · metadata GPG: %5 · freshness: %6")
-                                .arg(modelData.id).arg(modelData.configurationStatus).arg(modelData.enabled)
-                                .arg(modelData.packageGpgCheck).arg(modelData.repositoryGpgCheck)
-                                .arg(modelData.metadataFreshness)
-                        }
-                    }
-                }
-            }
-
-            Rectangle {
+            // Operation in progress, and how the last one ended.
+            Components.SurfaceCard {
                 id: driverTransactionCard
                 objectName: "driverTransactionCard"
-                visible: page.transactionVisible
+                readonly property var transaction: page.transactionVisible ? page.driverTransaction : null
+                readonly property bool running: transaction ? transaction.active : page.operationActive
+
                 Layout.fillWidth: true
-                implicitHeight: txCol.implicitHeight + Math.round(24 * page.uiScale)
-                radius: Style.RoTokens.radiusMd
-                color: page.cardColor
-                border.width: 1
-                border.color: !page.driverTransaction ? page.borderColor
-                              : page.driverTransaction.statusTone === "error" ? theme.danger
-                              : page.driverTransaction.statusTone === "warning" ? theme.warning
-                              : page.driverTransaction.statusTone === "success" ? theme.success
-                              : page.accentColor
+                visible: page.transactionVisible || page.operationActive
+                theme: page.theme
+                uiScale: page.uiScale
+                title: transaction ? transaction.operationLabel
+                    : page.requestedDriverAction.startsWith("codecs-") ? qsTr("Adding video decoding") : qsTr("Driver")
 
-                ColumnLayout {
-                    id: txCol
-                    anchors.fill: parent
-                    anchors.margins: Math.round(Style.RoTokens.spaceMd * page.uiScale)
-                    spacing: Math.round(Style.RoTokens.spaceSm * page.uiScale)
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: Style.RoTokens.spaceSm
 
-                    RowLayout {
-                        Layout.fillWidth: true
-                        spacing: Style.RoTokens.spaceSm
+                    BusyIndicator {
+                        visible: driverTransactionCard.running
+                        running: visible
+                        Layout.preferredWidth: Math.round(24 * page.uiScale)
+                        Layout.preferredHeight: Layout.preferredWidth
+                    }
 
-                        Label {
-                            Layout.fillWidth: true
-                            text: page.driverTransaction ? page.driverTransaction.operationLabel : ""
-                            color: page.textColor
-                            font.pixelSize: Math.round(14 * page.uiScale)
-                            font.weight: Font.DemiBold
-                            elide: Text.ElideRight
-                        }
+                    BodyLabel {
+                        text: driverTransactionCard.transaction ? driverTransactionCard.transaction.stageLabel : page.operationText
+                        font.weight: Font.DemiBold
+                        color: !driverTransactionCard.transaction ? page.theme.text
+                            : driverTransactionCard.transaction.statusTone === "error" ? page.theme.danger
+                            : driverTransactionCard.transaction.statusTone === "warning" ? page.theme.warning
+                            : driverTransactionCard.transaction.statusTone === "success" ? page.theme.success : page.theme.text
+                    }
 
-                        Rectangle {
-                            implicitHeight: Math.round(22 * page.uiScale)
-                            implicitWidth: txStageLabel.implicitWidth + Math.round(14 * page.uiScale)
-                            radius: Style.RoTokens.radiusXs
-                            color: !page.driverTransaction ? page.infoBg
-                                   : page.driverTransaction.statusTone === "error" ? page.dangerBg
-                                   : page.driverTransaction.statusTone === "warning" ? page.warningBg
-                                   : page.driverTransaction.statusTone === "success" ? page.successBg
-                                   : page.infoBg
-                            border.width: 1
-                            border.color: driverTransactionCard.border.color
+                    Label {
+                        visible: !!driverTransactionCard.transaction && driverTransactionCard.running
+                        text: visible ? Status.percent(driverTransactionCard.transaction.progressPercent, 0) : ""
+                        color: page.theme.textMuted
+                    }
+                }
 
-                            Label {
-                                id: txStageLabel
-                                anchors.centerIn: parent
-                                text: page.driverTransaction ? page.driverTransaction.stageLabel : ""
-                                color: page.textColor
-                                font.pixelSize: Math.round(11 * page.uiScale)
-                                font.weight: Font.Bold
-                            }
-                        }
+                Components.ThemedProgressBar {
+                    Layout.fillWidth: true
+                    visible: !!driverTransactionCard.transaction && driverTransactionCard.running
+                    theme: page.theme
+                    Accessible.name: qsTr("Driver transaction progress")
+                    value: driverTransactionCard.transaction ? driverTransactionCard.transaction.progressPercent : 0
+                }
 
-                        Label {
-                            visible: !!(page.driverTransaction && page.driverTransaction.active)
-                            text: page.driverTransaction ? Status.percent(page.driverTransaction.progressPercent, 0) : ""
-                            color: page.softTextColor
-                            font.pixelSize: Math.round(11 * page.uiScale)
-                            font.weight: Font.DemiBold
+                MutedLabel {
+                    visible: driverTransactionCard.running
+                    text: page.requestedDriverAction === "install" || page.requestedDriverAction === "update" || page.requestedDriverAction === "rebuild"
+                        ? qsTr("Building the driver can take several minutes. Do not turn the computer off.")
+                        : qsTr("Do not turn the computer off.")
+                }
+
+                BodyLabel {
+                    visible: text.length > 0
+                    text: driverTransactionCard.transaction ? (driverTransactionCard.transaction.errorMessage || "") : ""
+                }
+
+                MutedLabel {
+                    visible: text.length > 0 && !driverTransactionCard.running
+                    text: driverTransactionCard.transaction ? (driverTransactionCard.transaction.rollbackNotice || "") : ""
+                }
+
+                Flow {
+                    Layout.fillWidth: true
+                    spacing: Style.RoTokens.spaceSm
+
+                    SmallButton {
+                        visible: driverTransactionCard.running
+                        text: qsTr("Cancel")
+                        onClicked: page.cancelDriverOperation()
+                    }
+
+                    Repeater {
+                        model: driverTransactionCard.transaction && !driverTransactionCard.running
+                            ? driverTransactionCard.transaction.recoveryOptions : []
+                        delegate: SmallButton {
+                            required property var modelData
+                            text: modelData.label || ""
+                            tone: modelData.recommended ? "primary" : "neutral"
+                            enabled: !page.operationRunning
+                            onClicked: page.triggerRecoveryOption(modelData.id)
                         }
                     }
 
-                    Components.ThemedProgressBar {
+                    SmallButton {
+                        visible: activityLog.length > 0 && !activityButton.checked
+                        text: qsTr("Show log")
+                        onClicked: activityButton.checked = true
+                    }
+
+                    SmallButton {
+                        visible: !!driverTransactionCard.transaction && !driverTransactionCard.running
+                                 && !driverTransactionCard.transaction.partialState
+                        text: qsTr("Dismiss")
+                        onClicked: page.driverTransaction.dismissStatus()
+                    }
+                }
+            }
+
+            // One card per graphics card.
+            ColumnLayout {
+                objectName: "graphicsCards"
+                Layout.fillWidth: true
+                visible: page.gpuCards.length > 0
+                spacing: Style.RoTokens.spaceMd
+
+                Repeater {
+                    model: page.gpuCards
+                    delegate: Components.GpuDriverCard {
+                        id: gpuCard
+                        required property var modelData
+                        required property int index
+                        readonly property bool isNvidia: modelData.vendor === "NVIDIA"
+                        readonly property var driverState: isNvidia ? page.nvidiaState : page.describeSystemDriver(modelData)
+                        // One driver serves every NVIDIA card, so it is managed once.
+                        readonly property bool managesDriver: !isNvidia || index === page.firstNvidiaIndex
+                        readonly property bool needsWayland: ["install", "update", "rebuild"].includes(driverState.action)
+
+                        objectName: "gpuDriverCard"
                         Layout.fillWidth: true
                         theme: page.theme
-                        Accessible.name: qsTr("Driver transaction progress")
-                        from: 0
-                        to: 100
-                        value: page.driverTransaction ? page.driverTransaction.progressPercent : 0
-                        visible: !!(page.driverTransaction && (page.driverTransaction.active || page.driverTransaction.progressPercent > 0))
-                    }
-
-                    Label {
-                        Layout.fillWidth: true
-                        visible: !!(page.driverTransaction && page.driverTransaction.completedStages && page.driverTransaction.completedStages.length > 0)
-                        text: page.driverTransaction ? qsTr("Completed stages: %1").arg(page.driverTransaction.completedStages.join(" → ")) : ""
-                        color: page.softTextColor
-                        font.pixelSize: Math.round(11 * page.uiScale)
-                        wrapMode: Text.Wrap
-                    }
-
-                    Label {
-                        Layout.fillWidth: true
-                        visible: !!(page.driverTransaction && page.driverTransaction.failedStageLabel && page.driverTransaction.failedStageLabel.length > 0)
-                        text: page.driverTransaction ? qsTr("Failed stage: %1").arg(page.driverTransaction.failedStageLabel) : ""
-                        color: theme.danger
-                        font.pixelSize: Math.round(12 * page.uiScale)
-                        font.weight: Font.DemiBold
-                        wrapMode: Text.Wrap
-                    }
-
-                    Label {
-                        Layout.fillWidth: true
-                        visible: !!(page.driverTransaction && page.driverTransaction.errorMessage && page.driverTransaction.errorMessage.length > 0)
-                        text: page.driverTransaction ? page.driverTransaction.errorMessage : ""
-                        color: page.textColor
-                        font.pixelSize: Math.round(12 * page.uiScale)
-                        wrapMode: Text.Wrap
-                    }
-
-                    Label {
-                        Layout.fillWidth: true
-                        visible: !!(page.driverTransaction && page.driverTransaction.systemStateSummary && page.driverTransaction.systemStateSummary.length > 0)
-                        text: page.driverTransaction ? qsTr("System state: %1").arg(page.driverTransaction.systemStateSummary) : ""
-                        color: page.softTextColor
-                        font.pixelSize: Math.round(11 * page.uiScale)
-                        wrapMode: Text.Wrap
-                    }
-
-                    Label {
-                        Layout.fillWidth: true
-                        visible: !!(page.driverTransaction && page.driverTransaction.rollbackNotice && page.driverTransaction.rollbackNotice.length > 0)
-                        text: page.driverTransaction ? page.driverTransaction.rollbackNotice : ""
-                        color: theme.warning
-                        font.pixelSize: Math.round(11 * page.uiScale)
-                        wrapMode: Text.Wrap
-                    }
-
-                    RowLayout {
-                        Layout.fillWidth: true
-                        visible: !!(page.driverTransaction && !page.driverTransaction.active && ((page.driverTransaction.recoveryOptions && page.driverTransaction.recoveryOptions.length > 0) || page.driverTransaction.hasVisibleStatus))
-                        spacing: Style.RoTokens.spaceSm
-
-                        Repeater {
-                            model: page.driverTransaction && page.driverTransaction.recoveryOptions ? page.driverTransaction.recoveryOptions : []
-                            delegate: ModernMiniButton {
-                                required property var modelData
-                                text: modelData.label || ""
-                                tone: modelData.recommended ? "primary" : (modelData.id === "deep_clean" ? "danger" : "neutral")
-                                enabled: !page.operationRunning
-                                onClicked: page.triggerRecoveryOption(modelData.id)
-                            }
-                        }
-
-                        Item { Layout.fillWidth: true }
-
-                        ModernMiniButton {
-                            text: qsTr("Dismiss")
-                            tone: "neutral"
-                            visible: !!(page.driverTransaction && !page.driverTransaction.active && !page.driverTransaction.partialState)
-                            onClicked: {
-                                if (page.driverTransaction && page.driverTransaction.dismissStatus)
-                                    page.driverTransaction.dismissStatus();
-                            }
-                        }
+                        uiScale: page.uiScale
+                        gpuName: isNvidia && page.gpuCards.filter(gpu => gpu.vendor === "NVIDIA").length === 1 && page.nvidiaDetector.gpuName
+                            ? page.nvidiaDetector.gpuName : (modelData.model || modelData.vendor || qsTr("Graphics card"))
+                        kind: Status.gpuClass(modelData.gpuClass)
+                        tone: driverState.tone
+                        headline: driverState.headline
+                        explanation: driverState.explanation || ""
+                        note: isNvidia && needsWayland && page.driverMutationBlockedReason().length > 0
+                            ? page.driverMutationBlockedReason() : (driverState.note || "")
+                        actionText: managesDriver && !page.offeredActions.includes(driverState.action)
+                            ? (driverState.actionText || "") : ""
+                        actionEnabled: !page.operationRunning && !(isNvidia && needsWayland && !page.canRunDriverMutation)
+                        secondaryText: managesDriver ? (driverState.secondaryText || "") : ""
+                        details: page.gpuDetails(modelData, isNvidia)
+                        onActionTriggered: page.triggerAction(driverState.action)
+                        onSecondaryTriggered: page.triggerAction(driverState.secondary)
                     }
                 }
             }
 
             Components.SurfaceCard {
+                objectName: "noGraphicsCard"
                 Layout.fillWidth: true
-                visible: !!page.driverCenter
+                visible: page.gpuCards.length === 0
                 theme: page.theme
                 uiScale: page.uiScale
-                title: qsTr("Driver evidence")
-                Components.DisclosureButton {
-                    id: driverEvidence
-                    Layout.fillWidth: true
-                    theme: page.theme
-                    caption: qsTr("Linux device inventory (%1)").arg(page.driverCenter?.deviceInventoryCount ?? 0)
+                title: page.driverCenter && page.driverCenter.busy ? qsTr("Looking for graphics cards…") : qsTr("No graphics card was found")
+
+                MutedLabel {
+                    visible: !(page.driverCenter && page.driverCenter.busy)
+                    text: page.systemInfo && page.systemInfo.virtualMachine
+                        ? qsTr("This is a virtual machine, which has no graphics card of its own. No driver is needed.")
+                        : qsTr("If this computer has one, update the system, restart, then check again.")
                 }
+            }
+
+            Components.SurfaceCard {
+                objectName: "leftoverNvidiaCard"
+                Layout.fillWidth: true
+                visible: page.nvidiaDetector.driverPackageInstalled && !page.nvidiaHardwareAvailable && page.gpuCards.length > 0
+                theme: page.theme
+                uiScale: page.uiScale
+                title: qsTr("The NVIDIA driver is installed, but there is no NVIDIA card")
+
+                MutedLabel {
+                    text: qsTr("If you removed the card, you can remove its driver too. If the card should be there, restart the computer and check that it is seated properly.")
+                }
+                SmallButton {
+                    text: qsTr("Remove NVIDIA driver")
+                    enabled: !page.operationRunning
+                    onClicked: driverActionModalPopup.show("remove")
+                }
+            }
+
+            Components.SurfaceCard {
+                objectName: "missingPackagesCard"
+                Layout.fillWidth: true
+                visible: page.missingPackages.length > 0
+                theme: page.theme
+                uiScale: page.uiScale
+                title: qsTr("Missing graphics packages")
+
                 Repeater {
-                    model: driverEvidence.checked ? (page.driverCenter?.deviceInventory ?? []) : []
-                    delegate: Label {
+                    model: page.missingPackages
+                    delegate: RowLayout {
+                        id: packageRow
                         required property var modelData
                         Layout.fillWidth: true
-                        color: page.softTextColor
-                        wrapMode: Text.Wrap
-                        textFormat: Text.PlainText
-                        text: qsTr("%1 (%2) · Driver: %3 · Module: %4 · Version: %5")
-                            .arg(modelData.model || modelData.hardwareId)
-                            .arg(modelData.hardwareClass)
-                            .arg(modelData.activeDriver || qsTr("Unverified"))
-                            .arg(modelData.kernelModule || qsTr("Unverified"))
-                            .arg(modelData.driverVersion || qsTr("Unverified"))
+                        spacing: Style.RoTokens.spaceMd
+
+                        BodyLabel {
+                            text: packageRow.modelData.packageSource
+                                ? qsTr("%1 (%2)").arg(packageRow.modelData.packageId)
+                                    .arg(page.packageSourceLabel(packageRow.modelData.packageSource))
+                                : packageRow.modelData.packageId
+                        }
+                        SmallButton {
+                            visible: page.roStoreBoundary.available === true
+                            enabled: !page.roStoreHandoffPending
+                            text: qsTr("Open in Ro-Store")
+                            Accessible.name: text + " — " + packageRow.modelData.packageId
+                            onClicked: page.openInRoStore(packageRow.modelData.packageId)
+                        }
                     }
                 }
-                Components.DisclosureButton {
-                    id: driverPlans
+
+                MutedLabel {
+                    visible: text.length > 0
+                    text: page.roStoreActionMessage
+                }
+            }
+
+            Components.SurfaceCard {
+                objectName: "driverMaintenanceCard"
+                Layout.fillWidth: true
+                // Packages of a series this card cannot use are repaired above.
+                visible: page.nvidiaDetector.driverPackageInstalled && page.nvidiaHardwareAvailable
+                         && !["too_old_installed", "building"].includes(page.nvidiaState.key)
+                         && !page.offeredActions.includes("remove")
+                theme: page.theme
+                uiScale: page.uiScale
+                title: qsTr("If the NVIDIA driver has problems")
+
+                MutedLabel {
+                    text: qsTr("Rebuild the driver if the screen or games stopped working after a system update. Remove it to go back to the open source driver.")
+                }
+
+                Flow {
                     Layout.fillWidth: true
-                    theme: page.theme
-                    caption: qsTr("Package plans and history")
-                }
-                Repeater {
-                    model: driverPlans.checked ? (page.driverCenter?.actionPlans ?? []) : []
-                    delegate: Label {
-                        required property var modelData
-                        Layout.fillWidth: true
-                        color: page.softTextColor
-                        wrapMode: Text.Wrap
-                        textFormat: Text.PlainText
-                        text: qsTr("%1 · Target: %2 · Source: %3 · Preflight: %4")
-                            .arg(modelData.targetPackage)
-                            .arg(modelData.targetVersion || qsTr("Unverified"))
-                            .arg(modelData.repositoryId || qsTr("Unverified"))
-                            .arg(modelData.preflightStatus)
-                            + [modelData.kernelRequirement, modelData.secureBootRequirement,
-                               ...Array.from(modelData.preflightNotes || []),
-                               ...Array.from(modelData.postVerificationRequirements || []),
-                               modelData.rollbackLimitations].filter(Boolean)
-                               .map(note => "\n" + note).join("")
+                    spacing: Style.RoTokens.spaceSm
+
+                    SmallButton {
+                        visible: !["mixed", "wrong_branch"].includes(page.nvidiaState.key)
+                                 && page.nvidiaState.action !== "rebuild"
+                        text: qsTr("Rebuild driver")
+                        enabled: !page.operationRunning && page.canRunDriverMutation
+                        onClicked: driverActionModalPopup.show("rebuild")
                     }
-                }
-                Repeater {
-                    model: driverPlans.checked ? (page.driverCenter?.transactionHistory ?? []) : []
-                    delegate: Label {
-                        required property var modelData
-                        Layout.fillWidth: true
-                        color: page.softTextColor
-                        wrapMode: Text.Wrap
-                        textFormat: Text.PlainText
-                        text: qsTr("%1 · %2 · %3").arg(modelData.target).arg(modelData.status).arg(modelData.summary)
+                    SmallButton {
+                        text: qsTr("Remove driver")
+                        enabled: !page.operationRunning
+                        onClicked: driverActionModalPopup.show("remove")
                     }
                 }
             }
@@ -1337,1491 +895,367 @@ Item {
                 uiScale: page.uiScale
                 title: qsTr("Device firmware")
                 readonly property var snapshot: page.driverCenter?.firmware ?? ({})
-                Label {
-                    Layout.fillWidth: true
-                    color: page.softTextColor
-                    wrapMode: Text.Wrap
-                    text: !firmwareCard.snapshot.capturedAtUtcMs ? qsTr("Firmware inventory has not been checked.")
-                        : firmwareCard.snapshot.providerStatus === "ready"
-                          ? qsTr("fwupd: %1 · Devices: %2 · Update candidates: %3")
-                              .arg(qsTr("Available"))
-                              .arg(firmwareCard.snapshot.devices?.length ?? 0)
-                              .arg(firmwareCard.snapshot.updatesAvailableCount)
-                          : Status.firmwareProvider(firmwareCard.snapshot.providerStatus)
+                readonly property var devices: Array.from(snapshot.devices ?? [])
+
+                MutedLabel {
+                    text: !firmwareCard.snapshot.capturedAtUtcMs
+                        ? qsTr("Firmware is the software inside devices such as the mainboard, SSD and dock. Check whether newer versions exist.")
+                        : firmwareCard.snapshot.providerStatus !== "ready" ? Status.firmwareProvider(firmwareCard.snapshot.providerStatus)
+                        : firmwareCard.snapshot.updatesAvailableCount > 0
+                          ? qsTr("Firmware updates are available for %1 of %2 devices. Install them on the system updates page of Ro-Store.")
+                              .arg(firmwareCard.snapshot.updatesAvailableCount).arg(firmwareCard.devices.length)
+                          : qsTr("No firmware update was found for the %1 devices checked.").arg(firmwareCard.devices.length)
                 }
-                Components.ActionButton {
+                BodyLabel {
+                    visible: !!firmwareCard.snapshot.anyRebootRequired
+                    text: qsTr("A firmware update finishes after a restart.")
+                }
+                SmallButton {
                     objectName: "refreshDriverFirmware"
-                    theme: page.theme
-                    compact: true
-                    text: page.driverCenter?.firmwareBusy ? qsTr("Checking...") : qsTr("Check firmware")
+                    text: page.driverCenter?.firmwareBusy ? qsTr("Checking…") : qsTr("Check firmware")
                     enabled: !!page.driverCenter && !page.driverCenter.firmwareBusy
                     onClicked: page.driverCenter.refreshFirmware(true)
                 }
-                Label {
-                    Layout.fillWidth: true
-                    visible: firmwareTechnicalDetails.checked && text.length > 0
-                    color: page.softTextColor
-                    wrapMode: Text.Wrap
-                    textFormat: Text.PlainText
-                    text: [firmwareCard.snapshot.providerStatus, firmwareCard.snapshot.errorMessage]
-                        .filter(value => !!value).join(" · ")
-                }
-                Label {
-                    Layout.fillWidth: true
-                    visible: !!firmwareCard.snapshot.anyRebootRequired
-                    color: page.softTextColor
-                    wrapMode: Text.Wrap
-                    text: qsTr("A staged firmware update requires a restart.")
-                }
                 Components.DisclosureButton {
                     id: firmwareDetails
-                    Layout.fillWidth: true
-                    visible: (firmwareCard.snapshot.devices?.length ?? 0) > 0
+                    visible: firmwareCard.devices.length > 0
+                    Layout.leftMargin: -leftPadding
                     theme: page.theme
-                    caption: qsTr("Firmware details")
+                    uiScale: page.uiScale
+                    caption: qsTr("Devices")
                 }
                 Repeater {
-                    model: firmwareDetails.checked ? (firmwareCard.snapshot.devices ?? []) : []
-                    delegate: Label {
+                    model: firmwareDetails.checked ? firmwareCard.devices : []
+                    delegate: ColumnLayout {
+                        id: firmwareRow
                         required property var modelData
                         Layout.fillWidth: true
-                        color: page.softTextColor
-                        wrapMode: Text.Wrap
-                        textFormat: Text.PlainText
-                        text: qsTr("%1 · Current: %2 · Candidate: %3 · Source: %4")
-                            .arg(modelData.name || modelData.deviceId)
-                            .arg(modelData.currentVersion || qsTr("Unverified"))
-                            .arg(modelData.availableVersion || qsTr("Unverified"))
-                            .arg(modelData.updateSource || qsTr("Unverified"))
-                            + "\n" + qsTr("Eligibility: %1 · AC power: %2 · Battery: %3 · Restart: %4")
-                                .arg(Status.firmwareEligibility(modelData.updateEligibility))
-                                .arg(Status.firmwarePower(modelData.acPowerState))
-                                .arg(Status.firmwarePower(modelData.batteryRequirementState))
-                                .arg(modelData.shutdownRequired ? qsTr("Shutdown required")
-                                    : modelData.rebootRequired ? qsTr("Restart required") : qsTr("Unverified"))
-                            + "\n" + Status.firmwareUpdateState(modelData.updateState)
-                    }
-                }
-                Components.DisclosureButton {
-                    id: firmwareTechnicalDetails
-                    Layout.fillWidth: true
-                    visible: !!firmwareCard.snapshot.capturedAtUtcMs
-                    theme: page.theme
-                    caption: qsTr("Firmware technical details")
-                }
-                Repeater {
-                    model: firmwareTechnicalDetails.checked ? (firmwareCard.snapshot.devices ?? []) : []
-                    delegate: Label {
-                        required property var modelData
-                        Layout.fillWidth: true
-                        color: page.softTextColor
-                        wrapMode: Text.Wrap
-                        textFormat: Text.PlainText
-                        text: [modelData.name || modelData.deviceId, modelData.updateEligibility,
-                               modelData.acPowerState, modelData.batteryRequirementState,
-                               modelData.updateState, (modelData.problems ?? []).join(", "),
-                               modelData.updateError].filter(value => !!value).join(" · ")
+                        spacing: 0
+
+                        BodyLabel { text: firmwareRow.modelData.name || firmwareRow.modelData.deviceId }
+                        MutedLabel {
+                            text: (firmwareRow.modelData.availableVersion
+                                    ? qsTr("Version %1, newer version %2").arg(firmwareRow.modelData.currentVersion || "—").arg(firmwareRow.modelData.availableVersion)
+                                    : qsTr("Version %1").arg(firmwareRow.modelData.currentVersion || "—"))
+                                + (firmwareRow.modelData.availableVersion
+                                    ? "\n" + Status.firmwareEligibility(firmwareRow.modelData.updateEligibility) : "")
+                        }
                     }
                 }
             }
 
             Components.SurfaceCard {
                 Layout.fillWidth: true
+                visible: page.showAdvancedInfo || activityLog.length > 0
                 theme: page.theme
                 uiScale: page.uiScale
-                visible: !page.nvidiaHardwareAvailable && page.universalGpus.length === 0
-                title: qsTr("Graphics devices")
-                Components.EmptyState {
-                    Layout.fillWidth: true
+                title: qsTr("Technical information")
+
+                Components.DisclosureButton {
+                    id: activityButton
+                    Layout.leftMargin: -leftPadding
                     theme: page.theme
-                    text: page.driverCenter?.busy ? qsTr("Detecting graphics devices…")
-                        : qsTr("No graphics driver provider has reported a device.")
+                    uiScale: page.uiScale
+                    caption: qsTr("Operation log")
                 }
-                Components.ActionButton {
-                    theme: page.theme
-                    compact: true
-                    text: qsTr("Refresh")
-                    enabled: !!page.driverCenter && !page.driverCenter.busy
-                    onClicked: page.driverCenter.refreshInventory(true)
+                MutedLabel {
+                    visible: activityButton.checked && activityLog.length === 0
+                    text: qsTr("Nothing has been done since the app was opened.")
                 }
-            }
-
-            Components.DisclosureButton {
-                id: nvidiaDetails
-                Layout.fillWidth: true
-                theme: page.theme
-                caption: qsTr("NVIDIA driver diagnostics")
-                visible: !page.nvidiaHardwareAvailable && !page.driverInstalledLocally
-            }
-
-            GridLayout {
-                Layout.fillWidth: true
-                visible: page.showNvidiaDetails || nvidiaDetails.checked
-                columns: width > 900 ? (page.nvidiaDetector.gpuFound ? 3 : 2) : 1
-                columnSpacing: 10
-                rowSpacing: 10
-
-                Rectangle {
+                ScrollView {
                     Layout.fillWidth: true
-                    implicitHeight: Math.max(Math.round(132 * page.uiScale), gpuInfoColumn.implicitHeight + Math.round(28 * page.uiScale))
-                    radius: Style.RoTokens.radiusMd
-                    color: page.cardColor
-                    border.width: 1
-                    border.color: page.borderColor
+                    Layout.preferredHeight: Math.min(Math.round(240 * page.uiScale), activityLog.implicitHeight)
+                    visible: activityButton.checked && activityLog.length > 0
+                    clip: true
 
-                    Column {
-                        id: gpuInfoColumn
-                        anchors.fill: parent
-                        anchors.margins: Math.round(Style.RoTokens.spaceMd * page.uiScale)
-                        spacing: Math.round(Style.RoTokens.spaceSm * page.uiScale)
-
-                        Label { text: qsTr("GPU"); color: page.softTextColor; font.weight: Font.DemiBold; font.pixelSize: Math.round(13 * page.uiScale) }
-                        Label {
-                            width: parent.width
-                            text: page.gpuMainLabel()
-                            color: page.textColor
-                            font.pixelSize: Math.round(20 * page.uiScale)
-                            font.weight: Font.Bold
-                            wrapMode: Text.Wrap
-                            maximumLineCount: 2
-                            elide: Text.ElideRight
-                        }
-                        Label {
-                            width: parent.width
-                            visible: !page.nvidiaDetector.gpuFound
-                            text: page.virtualMachine ? qsTr("VM display. Use NVIDIA passthrough.")
-                                                      : qsTr("NVIDIA hardware required.")
-                            color: page.softTextColor
-                            font.pixelSize: Math.round(12 * page.uiScale)
-                            wrapMode: Text.Wrap
-                            maximumLineCount: 2
-                        }
-                    }
-                }
-
-                Rectangle {
-                    visible: page.nvidiaDetector.gpuFound
-                    Layout.fillWidth: true
-                    implicitHeight: Math.round(132 * page.uiScale)
-                    radius: Style.RoTokens.radiusMd
-                    color: page.cardColor
-                    border.width: 1
-                    border.color: page.borderColor
-
-                    Column {
-                        anchors.fill: parent
-                        anchors.margins: Math.round(Style.RoTokens.spaceMd * page.uiScale)
-                        spacing: Math.round(Style.RoTokens.spaceSm * page.uiScale)
-
-                        RowLayout {
-                            width: parent.width
-                            spacing: Style.RoTokens.spaceSm
-
-                            Label {
-                                text: qsTr("Driver")
-                                color: page.softTextColor
-                                font.weight: Font.DemiBold
-                                font.pixelSize: Math.round(13 * page.uiScale)
-                            }
-
-                            Item { Layout.fillWidth: true }
-
-                            Rectangle {
-                                visible: page.nvidiaUpdater.updateAvailable
-                                implicitHeight: Math.round(22 * page.uiScale)
-                                implicitWidth: updateBadgeText.implicitWidth + Math.round(14 * page.uiScale)
-                                radius: Style.RoTokens.radiusXs
-                                color: theme.warningBg
-                                border.width: 1
-                                border.color: theme.warning
-
-                                Label {
-                                    id: updateBadgeText
-                                    anchors.centerIn: parent
-                                    text: qsTr("UPDATE AVAILABLE")
-                                    color: theme.warning
-                                    font.pixelSize: Math.round(11 * page.uiScale)
-                                    font.weight: Font.Bold
-                                }
-                            }
-                        }
-
-                        Label {
-                            text: page.driverVersionMainLabel()
-                            color: page.textColor
-                            font.pixelSize: Math.round(20 * page.uiScale)
-                            font.weight: Font.Bold
-                            elide: Text.ElideRight
-                            width: parent.width
-                        }
-                        Label {
-                            width: parent.width
-                            text: page.driverVersionStatusLabel()
-                            color: page.driverVersionStatusColor
-                            font.pixelSize: Math.round(12 * page.uiScale)
-                            font.weight: Font.Medium
-                            wrapMode: Text.Wrap
-                            maximumLineCount: 2
-                        }
-                    }
-                }
-
-                Rectangle {
-                    Layout.fillWidth: true
-                    implicitHeight: Math.max(Math.round(132 * page.uiScale), secureBootCol.implicitHeight + Math.round(28 * page.uiScale))
-                    radius: Style.RoTokens.radiusMd
-                    color: page.cardColor
-                    border.width: 1
-                    border.color: page.borderColor
-
-                    Column {
-                        id: secureBootCol
-                        anchors.fill: parent
-                        anchors.margins: Math.round(Style.RoTokens.spaceMd * page.uiScale)
-                        spacing: Math.round(Style.RoTokens.spaceSm * page.uiScale)
-
-                        RowLayout {
-                            width: parent.width
-                            spacing: Style.RoTokens.spaceSm
-
-                            Label {
-                                text: qsTr("Secure Boot")
-                                color: page.softTextColor
-                                font.weight: Font.DemiBold
-                                font.pixelSize: Math.round(13 * page.uiScale)
-                            }
-
-                            Item { Layout.fillWidth: true }
-
-                            Rectangle {
-                                visible: page.nvidiaDetector.secureBootEnabled
-                                implicitHeight: Math.round(22 * page.uiScale)
-                                implicitWidth: mokBadgeLayout.implicitWidth + Math.round(14 * page.uiScale)
-                                radius: Style.RoTokens.radiusXs
-                                color: mokBadgeMouse.hovered
-                                       ? (theme.accentC)
-                                       : (theme.accentC)
-                                border.width: 1
-                                border.color: mokBadgeMouse.hovered
-                                              ? (theme.accentA)
-                                              : (theme.accentA)
-
-                                MouseArea {
-                                    id: mokBadgeMouse
-                                    anchors.fill: parent
-                                    hoverEnabled: true
-                                    cursorShape: Qt.PointingHandCursor
-                                    onClicked: mokGuidePopup.open()
-                                }
-
-                                RowLayout {
-                                    id: mokBadgeLayout
-                                    anchors.centerIn: parent
-                                    spacing: Style.RoTokens.spaceXs
-
-                                    Label {
-                                        id: mokBadgeText
-                                        text: qsTr("MOK GUIDE ↗")
-                                        color: theme.accentA
-                                        font.pixelSize: Math.round(11 * page.uiScale)
-                                        font.weight: Font.Bold
-                                    }
-                                }
-                            }
-                        }
-
-                        Label {
-                            text: page.nvidiaDetector.secureBootKnown
-                                  ? (page.nvidiaDetector.secureBootEnabled ? qsTr("Enabled")
-                                                                           : qsTr("Disabled"))
-                                  : qsTr("Unknown")
-                            color: page.textColor
-                            font.weight: Font.Bold
-                            font.pixelSize: Math.round(20 * page.uiScale)
-                        }
-
-                        Label {
-                            width: parent.width
-                            text: page.nvidiaDetector.secureBootEnabled
-                                  ? qsTr("UEFI Secure Boot is active.\nThird-party akmod modules require MOK signing.")
-                                  : page.secureBootStatusDetail()
-                            color: page.softTextColor
-                            font.pixelSize: Math.round(12 * page.uiScale)
-                            wrapMode: Text.WordWrap
-                            horizontalAlignment: Text.AlignLeft
-                        }
-                    }
-                }
-            }
-
-            Rectangle {
-                Layout.fillWidth: true
-                radius: Style.RoTokens.radiusMd
-                color: page.cardColor
-                border.width: 1
-                border.color: page.borderColor
-                visible: page.showNvidiaDetails || nvidiaDetails.checked
-                implicitHeight: actionLayout.implicitHeight + 24
-
-                ColumnLayout {
-                    id: actionLayout
-                    anchors.fill: parent
-                    anchors.margins: Style.RoTokens.spaceMd
-                    spacing: Style.RoTokens.spaceMd
-
-                    RowLayout {
-                        Layout.fillWidth: true
-                        spacing: Style.RoTokens.spaceSm
-
-                        Label {
-                            Layout.fillWidth: true
-                            text: qsTr("Driver Stack")
-                            color: page.textColor
-                            font.pixelSize: Math.round(18 * page.uiScale)
-                            font.weight: Font.DemiBold
-                        }
-
-                        Components.RefreshToolButton {
-                            id: refreshButton
-                            enabled: page.canManageDriverStack && !page.nvidiaUpdater.busy && !page.nvidiaInstaller.busy
-                            busy: page.nvidiaUpdater.busy
-                            theme: page.theme
-                            darkMode: page.darkMode
-                            uiScale: page.uiScale
-                            tooltip: qsTr("Rescan and check updates")
-                            onClicked: page.refreshDriverState(true)
-                        }
-                    }
-
-                    Label {
-                        Layout.fillWidth: true
-                        text: page.nvidiaHardwareAvailable
-                              ? qsTr("Manage proprietary NVIDIA modules and NVIDIA Open Kernel Modules. Switching modules requires Deep Clean first.")
-                              : qsTr("NVIDIA driver controls are disabled because no NVIDIA GPU is detected. CPU, memory, and non-NVIDIA hardware monitoring remain available.")
-                        color: page.softTextColor
+                    TextArea {
+                        id: activityLog
+                        readOnly: true
+                        selectByMouse: true
                         wrapMode: Text.Wrap
-                    }
-
-                    Rectangle {
-                        visible: page.nvidiaHardwareAvailable && !page.waylandDriverFlowSupported
-                        Layout.fillWidth: true
-                        radius: Style.RoTokens.radiusSm
-                        color: page.warningBg
-                        border.width: 1
-                        border.color: page.theme && page.theme.warning ? page.theme.warning : page.borderColor
-                        implicitHeight: sessionWarning.implicitHeight + Math.round(16 * page.uiScale)
-
-                        Label {
-                            id: sessionWarning
-                            anchors.fill: parent
-                            anchors.margins: Math.round(Style.RoTokens.spaceSm * page.uiScale)
-                            text: qsTr("Managed installation and updates are available only in a Wayland session. Switch sessions, then refresh this page.")
-                            color: page.textColor
-                            wrapMode: Text.Wrap
-                            font.pixelSize: Math.round(11 * page.uiScale)
+                        textFormat: TextEdit.PlainText
+                        color: page.theme.text
+                        selectionColor: page.theme.accentA
+                        selectedTextColor: page.theme.onAccent
+                        font.family: "monospace"
+                        font.pixelSize: Math.round(page.theme.metrics.caption * page.uiScale)
+                        Accessible.name: qsTr("Operation log")
+                        background: Rectangle {
+                            radius: Style.RoTokens.radiusSm
+                            color: page.theme.cardStrong
                         }
-                    }
-
-                    GridLayout {
-                        Layout.fillWidth: true
-                        columns: width > 920 ? (page.pendingDriverStateText.length > 0 ? 5 : 4) : (width > 560 ? 2 : 1)
-                        columnSpacing: 10
-                        rowSpacing: 10
-
-                        DriverActionTile {
-                            title: qsTr("NVIDIA Proprietary Module")
-                            subtitle: qsTr("NVIDIA Official Release • Proprietary")
-                            accentColor: theme.success
-                            activeBadge: page.closedSourceDriverDetected
-                            badgeText: qsTr("INSTALLED")
-                            busy: page.requestedDriverAction === "closed-install" && page.operationRunning
-                            enabled: page.canRunDriverMutation && !page.openSourceDriverDetected && !page.nvidiaInstaller.busy && !page.operationRunning
-                            disabledReason: page.driverMutationBlockedReason()
-                            tooltipText: page.driverMutationBlockedReason().length > 0 ? page.driverMutationBlockedReason() : (page.openSourceDriverDetected ? qsTr("Deep Clean is required before switching from NVIDIA Open Kernel Modules to the proprietary module.") : qsTr("Install the proprietary NVIDIA kernel module (akmod-nvidia)."))
-                            onClicked: page.beginClosedSourceInstall()
-                        }
-
-                        DriverActionTile {
-                            title: qsTr("NVIDIA Open Kernel Modules")
-                            subtitle: qsTr("akmod-nvidia-open")
-                            accentColor: theme.accentA
-                            activeBadge: page.openSourceDriverDetected
-                            badgeText: qsTr("INSTALLED")
-                            busy: page.requestedDriverAction === "open-install" && page.operationRunning
-                            enabled: page.canRunDriverMutation && !page.closedSourceDriverDetected && !page.nvidiaInstaller.busy && !page.operationRunning
-                            disabledReason: page.driverMutationBlockedReason()
-                            tooltipText: page.driverMutationBlockedReason().length > 0 ? page.driverMutationBlockedReason() : (page.closedSourceDriverDetected ? qsTr("Deep Clean is required before switching from the proprietary module to NVIDIA Open Kernel Modules.") : qsTr("Install NVIDIA Open Kernel Modules (akmod-nvidia-open)."))
-                            onClicked: page.beginOpenSourceInstall()
-                        }
-
-                        DriverActionTile {
-                            title: qsTr("Deep Clean")
-                            subtitle: qsTr("Remove NVIDIA packages and clear DNF cache")
-                            accentColor: theme.warning
-                            busy: page.requestedDriverAction === "deep-clean" && page.operationRunning
-                            enabled: page.driverInstalledLocally && !page.nvidiaInstaller.busy && !page.operationRunning
-                            disabledReason: !page.driverInstalledLocally ? qsTr("An installed NVIDIA driver is required for cleanup.") : ""
-                            tooltipText: qsTr("Remove NVIDIA packages and clear cached repository metadata.")
-                            onClicked: page.openDriverActionInfo("clean")
-                        }
-
-                        DriverActionTile {
-                            title: qsTr("Rebuild Modules")
-                            subtitle: qsTr("Akmods & initramfs regeneration")
-                            accentColor: theme.accentA
-                            busy: page.requestedDriverAction === "rebuild-modules" && page.operationRunning
-                            enabled: page.driverInstalledLocally && page.waylandDriverFlowSupported && !page.nvidiaInstaller.busy && !page.operationRunning
-                            disabledReason: !page.driverInstalledLocally ? qsTr("An installed NVIDIA driver is required to rebuild modules.") : (!page.waylandDriverFlowSupported ? qsTr("Managed NVIDIA maintenance requires a Wayland session.") : "")
-                            tooltipText: qsTr("Force-rebuilds akmod kernel modules and regenerates initramfs after kernel updates.")
-                            onClicked: page.openDriverActionInfo("rebuild")
-                        }
-
-                        DriverActionTile {
-                            visible: page.nvidiaUpdater.updateAvailable
-                            title: qsTr("Update NVIDIA Driver")
-                            subtitle: qsTr("Apply the latest compatible package version")
-                            accentColor: theme.accentA
-                            busy: page.requestedDriverAction === "closed-update" && page.operationRunning
-                            enabled: visible && page.canRunDriverMutation && !page.nvidiaUpdater.busy && !page.operationRunning
-                            disabledReason: page.driverMutationBlockedReason()
-                            tooltipText: page.driverMutationBlockedReason().length > 0 ? page.driverMutationBlockedReason() : qsTr("Install the available NVIDIA driver update.")
-                            onClicked: page.openDriverActionInfo("update")
-                        }
-
-                        DriverActionTile {
-                            visible: page.pendingDriverStateText.length > 0
-                            title: qsTr("Restart System")
-                            subtitle: qsTr("Reboot to activate new driver")
-                            accentColor: theme.danger
-                            enabled: visible && !page.operationRunning
-                            tooltipText: qsTr("System restart required to load newly installed kernel driver.")
-                            onClicked: restartPopup.open()
-                        }
-
                     }
                 }
-            }
-
-            Rectangle {
-                Layout.fillWidth: true
-                radius: Style.RoTokens.radiusSm
-                color: page.cardColor
-                border.width: 1
-                border.color: page.borderColor
-                implicitHeight: Math.round((page.activityExpanded ? 320 : 78) * page.uiScale)
-                Layout.preferredHeight: implicitHeight
-                Layout.maximumHeight: Math.round(340 * page.uiScale)
-
-                ColumnLayout {
-                    id: activityLayout
-                    anchors.fill: parent
-                    anchors.margins: Style.RoTokens.spaceMd
-                    spacing: 7
-
-                    RowLayout {
-                        Layout.fillWidth: true
-                        spacing: Style.RoTokens.spaceMd
-
-                        Label {
-                            Layout.fillWidth: true
-                            text: qsTr("Activity")
-                            color: page.textColor
-                            font.pixelSize: Math.round(16 * page.uiScale)
-                            font.weight: Font.DemiBold
-                        }
-
-                        Rectangle {
-                            Layout.preferredWidth: liveStatusRow.implicitWidth + Math.round(18 * page.uiScale)
-                            Layout.preferredHeight: Math.round(26 * page.uiScale)
-                            radius: Style.RoTokens.radiusSm
-                            color: page.activityFollowTail ? page.successBg : page.bgColor
-                            border.width: 1
-                            border.color: page.activityFollowTail ? (page.theme && page.theme.success ? page.theme.success : page.borderColor)
-                                                                  : page.borderColor
-
-                            RowLayout {
-                                id: liveStatusRow
-                                anchors.centerIn: parent
-                                spacing: Style.RoTokens.spaceSm
-
-                                Rectangle {
-                                    implicitWidth: Math.round(7 * page.uiScale)
-                                    implicitHeight: Math.round(7 * page.uiScale)
-                                    radius: width / 2
-                                    color: page.activityFollowTail ? (page.theme && page.theme.success ? page.theme.success : theme.success)
-                                                                   : (page.theme && page.theme.warning ? page.theme.warning : theme.warning)
-
-                                    SequentialAnimation on opacity {
-                                        running: page.activityFollowTail && page.operationRunning && Style.Motion.factor > 0
-                                        loops: Animation.Infinite
-                                        NumberAnimation { from: 1.0; to: 0.25; duration: 550 * Style.Motion.factor; easing.type: Easing.InOutQuad }
-                                        NumberAnimation { from: 0.25; to: 1.0; duration: 550 * Style.Motion.factor; easing.type: Easing.InOutQuad }
-                                    }
-                                }
-
-                                Label {
-                                    text: page.activityFollowTail ? qsTr("Live") : qsTr("Reading")
-                                    color: page.activityFollowTail ? (page.theme && page.theme.success ? page.theme.success : page.textColor)
-                                                                   : page.softTextColor
-                                    font.pixelSize: Math.round(11 * page.uiScale)
-                                    font.weight: Font.DemiBold
-                                }
-                            }
-                        }
-
-                        ModernMiniButton {
-                            text: page.activityExpanded ? qsTr("Collapse") : qsTr("View log")
-                            tone: "neutral"
-                            onClicked: page.activityExpanded = !page.activityExpanded
-                        }
+                SmallButton {
+                    visible: activityButton.checked && activityLog.length > 0
+                    text: qsTr("Copy")
+                    onClicked: {
+                        activityLog.selectAll();
+                        activityLog.copy();
+                        activityLog.deselect();
                     }
+                }
 
-                    Label {
-                        visible: !page.activityExpanded
-                        Layout.fillWidth: true
-                        text: page.operationRunning
-                              ? qsTr("Operation is running. Open the log to follow progress.")
-                              : (activityLog.text.length > 0
-                                 ? qsTr("Latest activity is available. Open the log to review it.")
-                                 : qsTr("No active driver operation."))
-                        color: page.softTextColor
-                        font.pixelSize: Math.round(11 * page.uiScale)
-                        elide: Text.ElideRight
-                    }
-
-                    Components.StatusBanner {
-                        visible: page.activityExpanded && page.lastOperationText.length > 0
+                Components.DisclosureButton {
+                    id: devicesButton
+                    visible: page.showAdvancedInfo && (page.driverCenter?.deviceInventoryCount ?? 0) > 0
+                    Layout.leftMargin: -leftPadding
+                    theme: page.theme
+                    uiScale: page.uiScale
+                    caption: qsTr("Drivers of other devices (%1)").arg(page.driverCenter?.deviceInventoryCount ?? 0)
+                }
+                Repeater {
+                    model: devicesButton.visible && devicesButton.checked ? (page.driverCenter?.deviceInventory ?? []) : []
+                    delegate: Components.InfoRow {
+                        required property var modelData
                         Layout.fillWidth: true
                         theme: page.theme
-                        tone: page.lastOperationTone
-                        text: page.lastOperationText
-                    }
-
-                    ScrollView {
-                        visible: page.activityExpanded
-                        id: activityScroll
-                        Layout.fillWidth: true
-                        Layout.fillHeight: true
-                        clip: true
-                        ScrollBar.vertical.policy: ScrollBar.AlwaysOn
-                        ScrollBar.horizontal.policy: ScrollBar.AsNeeded
-                        background: Rectangle {
-                            radius: Style.RoTokens.radiusSm
-                            color: page.darkMode ? theme.card : theme.text
-                            border.width: 1
-                            border.color: page.borderColor
-                        }
-
-                        Label {
-                            anchors.left: parent.left
-                            anchors.top: parent.top
-                            anchors.margins: Math.round(Style.RoTokens.spaceMd * page.uiScale)
-                            visible: activityLog.text.length === 0
-                            text: qsTr("> Ready. Awaiting driver tasks, updates, or kernel operations...")
-                            color: page.softTextColor
-                            opacity: 0.65
-                            font.family: (Qt.platform.os === "osx") ? "Menlo" : (Qt.platform.os === "windows" ? "Consolas" : "Monospace")
-                            font.pixelSize: Math.round(11 * page.uiScale)
-                        }
-
-                        TextArea {
-                            id: activityLog
-                            width: activityScroll.availableWidth
-                            readOnly: true
-                            selectByMouse: true
-                            persistentSelection: true
-                            wrapMode: Text.Wrap
-                            textFormat: TextEdit.PlainText
-                            color: page.textColor
-                            selectedTextColor: page.bgColor
-                            selectionColor: page.theme && page.theme.accentA ? page.theme.accentA : theme.accentA
-                            font.family: (Qt.platform.os === "osx") ? "Menlo" : (Qt.platform.os === "windows" ? "Consolas" : "Monospace")
-                            font.pixelSize: Math.round(12 * page.uiScale)
-                            padding: Math.round(Style.RoTokens.spaceMd * page.uiScale)
-                            background: null
-
-                            Keys.onPressed: function(event) {
-                                if (event.key === Qt.Key_PageUp || event.key === Qt.Key_Up || event.key === Qt.Key_Home)
-                                    page.activityFollowTail = false;
-                            }
-
-                            TapHandler {
-                                onTapped: page.activityFollowTail = false
-                            }
-
-                            WheelHandler {
-                                onWheel: page.activityFollowTail = false
-                            }
-                        }
-                    }
-
-                    RowLayout {
-                        visible: page.activityExpanded
-                        Layout.fillWidth: true
-                        spacing: Style.RoTokens.spaceSm
-
-                        Label {
-                            Layout.fillWidth: true
-                            text: page.operationRunning
-                                  ? qsTr("Command output is being captured.")
-                                  : (page.activityFollowTail ? qsTr("Following output") : qsTr("Paused for reading"))
-                            color: page.softTextColor
-                            font.pixelSize: Math.round(11 * page.uiScale)
-                        }
-
-                        ModernMiniButton {
-                            id: copyBtn
-                            text: copiedTimer.running ? qsTr("Copied ✓") : qsTr("Copy")
-                            tone: copiedTimer.running ? "success" : "neutral"
-                            enabled: activityLog.text.length > 0
-                            onClicked: {
-                                activityLog.selectAll();
-                                activityLog.copy();
-                                activityLog.deselect();
-                                copiedTimer.restart();
-                            }
-
-                            Timer {
-                                id: copiedTimer
-                                interval: 1500
-                                repeat: false
-                            }
-                        }
-
-                        ModernMiniButton {
-                            text: qsTr("Follow")
-                            enabled: !page.activityFollowTail
-                            tone: "neutral"
-                            onClicked: page.resumeActivityFollow()
-                        }
-
-                        ModernMiniButton {
-                            text: qsTr("Cancel")
-                            enabled: page.operationRunning
-                            tone: "danger"
-                            onClicked: page.requestCancelDriverOperation()
-                        }
-
-                        ModernMiniButton {
-                            text: qsTr("Clear")
-                            tone: "neutral"
-                            onClicked: {
-                                activityLog.text = "";
-                                page.activityFollowTail = true;
-                            }
-                        }
+                        label: modelData.activeDriver || modelData.kernelModule || qsTr("No driver")
+                        value: modelData.model || modelData.hardwareId || ""
                     }
                 }
             }
         }
     }
 
-    Connections {
-        target: page.nvidiaInstaller
-
-        function onProgressMessage(message) {
-            page.setOperationState(qsTr("Installer"), message, "info", true);
-            page.appendLog(qsTr("Installer"), message);
-        }
-
-        function onInstallFinished(success, message) {
-            page.finishOperation(qsTr("Installer"), success, message);
-            page.recordOperationResult(qsTr("Installer"), success, message);
-            page.markDriverActionFinished(success);
-            page.appendLog(qsTr("Installer"), message);
-            page.refreshAfterDriverAction();
-        }
-
-        function onRemoveFinished(success, message) {
-            page.finishOperation(qsTr("Installer"), success, message);
-            page.recordOperationResult(qsTr("Installer"), success, message);
-            page.markDriverActionFinished(success);
-            page.appendLog(qsTr("Installer"), message);
-            page.refreshAfterDriverAction();
-        }
-    }
-
-    Connections {
-        target: page.nvidiaUpdater
-
-        function onProgressMessage(message) {
-            page.setOperationState(qsTr("Updater"), message, "info", true);
-            page.appendLog(qsTr("Updater"), message);
-        }
-
-        function onCheckFinished(success, message) {
-            if (success && page.suppressPassiveStatus && !page.nvidiaUpdater.updateAvailable)
-                page.setOperationState(qsTr("Updater"), qsTr("Ready"), "info", false);
-            else
-                page.finishOperation(qsTr("Updater"), success, message);
-            page.appendLog(qsTr("Updater"), message);
-            if (success && !page.nvidiaUpdater.updateAvailable && page.installedVersionLabel.length > 0)
-                page.appendLog(qsTr("Updater"), qsTr("Driver is already up to date."));
-            if (page.postOperationRefreshPending) {
-                page.postOperationRefreshPending = false;
-                page.appendLog(qsTr("System"), success ? qsTr("Driver page status refreshed.") : qsTr("Driver page status refresh failed."));
-            }
-            page.suppressPassiveStatus = false;
-        }
-
-        function onUpdateFinished(success, message) {
-            page.finishOperation(qsTr("Updater"), success, message);
-            page.recordOperationResult(qsTr("Updater"), success, message);
-            if (page.requestedDriverAction.length === 0)
-                page.requestedDriverAction = "closed-update";
-            page.markDriverActionFinished(success);
-            page.appendLog(qsTr("Updater"), message);
-            page.refreshAfterDriverAction();
-        }
-    }
-
-    function checkInitialDriverUpdates() {
-        if (page.driverPageInitialized && !page.catalogAvailable && page.nvidiaHardwareAvailable)
-            page.nvidiaUpdater.checkForUpdate();
-    }
-
-    onNvidiaHardwareAvailableChanged: page.checkInitialDriverUpdates()
-
-    Component.onCompleted: {
-        page.driverPageInitialized = true;
-        page.nvidiaInstaller.refreshProprietaryAgreement();
-        if (page.driverTransaction && page.driverTransaction.reconcileWithSystemAsync) {
-            page.driverTransaction.reconcileWithSystemAsync();
-        }
-        page.checkInitialDriverUpdates();
-    }
-
-    Components.ThemedDialog {
-        theme: page.theme
-        uiScale: page.uiScale
-        anchors.centerIn: parent
+    // ─── Dialogs ────────────────────────────────────────────────────────────
+    PageDialog {
         id: restartPopup
         objectName: "restartPopup"
-        modal: true
-        header: null
-        footer: null
-        width: Math.min(Math.max(0, page.width - 40), Math.round(520 * page.uiScale))
-        height: Math.min(Math.max(0, page.height - 40), restartContent.implicitHeight + topPadding + bottomPadding)
-        padding: Style.RoTokens.spaceMd
-        closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
+        heading: qsTr("Restart the computer?")
 
-        contentItem: ScrollView {
-            id: restartScroll
-            clip: true
-            contentWidth: availableWidth
-
-            ColumnLayout {
-                id: restartContent
-                width: restartScroll.availableWidth
-                spacing: Style.RoTokens.spaceMd
-
-            Label {
-                Layout.fillWidth: true
-                text: qsTr("Restart Computer")
-                color: page.textColor
-                font.pixelSize: Math.round(18 * page.uiScale)
-                font.weight: Font.DemiBold
-            }
-
-            Label {
-                Layout.fillWidth: true
-                text: qsTr("A driver operation has completed and the computer must restart before the new graphics stack is active.")
-                color: page.softTextColor
-                wrapMode: Text.Wrap
-            }
-
-            Rectangle {
-                visible: page.nvidiaDetector.secureBootEnabled
-                Layout.fillWidth: true
-                radius: Style.RoTokens.radiusSm
-                color: theme.accentC
-                border.width: 1
-                border.color: theme.accentA
-                implicitHeight: mokNoticeCol.implicitHeight + Math.round(14 * page.uiScale)
-
-                RowLayout {
-                    id: mokNoticeCol
-                    anchors.left: parent.left
-                    anchors.right: parent.right
-                    anchors.verticalCenter: parent.verticalCenter
-                    anchors.margins: Math.round(Style.RoTokens.spaceMd * page.uiScale)
-                    spacing: Math.round(Style.RoTokens.spaceSm * page.uiScale)
-
-                    Label {
-                        text: "🔐"
-                        font.pixelSize: Math.round(14 * page.uiScale)
-                    }
-
-                    Label {
-                        Layout.fillWidth: true
-                        text: qsTr("Secure Boot active: If prompted on restart, complete the one-time MOK enrollment to authenticate the driver.")
-                        color: theme.accentC
-                        font.pixelSize: Math.round(11 * page.uiScale)
-                        wrapMode: Text.Wrap
-                    }
-
-                    ModernMiniButton {
-                        text: qsTr("MOK Guide")
-                        tone: "neutral"
-                        onClicked: {
-                            restartPopup.close();
-                            mokGuidePopup.open();
-                        }
-                    }
-                }
-            }
-
-            RowLayout {
-                Layout.fillWidth: true
-                spacing: Style.RoTokens.spaceSm
-
-                ModernDialogButton {
-                    text: qsTr("Cancel")
-                    tone: "neutral"
-                    onClicked: restartPopup.close()
-                }
-
-                ModernDialogButton {
-                    text: qsTr("Restart Now")
-                    tone: "danger"
-                    onClicked: {
-                        restartPopup.close();
-                        page.requestSystemRestart();
-                    }
-                }
-            }
-            }
+        BodyLabel { text: qsTr("Save your work first. Open applications will be closed.") }
+        BodyLabel {
+            visible: page.nvidiaDetector.secureBootKeyState === "pending_restart"
+            text: qsTr("A blue screen opens while the computer starts. Choose Enroll MOK there and type the password you set.")
         }
+
+        buttons: [
+            Components.ActionButton {
+                theme: page.theme
+                uiScale: page.uiScale
+                tone: "primary"
+                text: qsTr("Restart now")
+                onClicked: {
+                    restartPopup.close();
+                    page.requestSystemRestart();
+                }
+            },
+            Components.ActionButton {
+                theme: page.theme
+                uiScale: page.uiScale
+                text: qsTr("Later")
+                onClicked: restartPopup.close()
+            },
+            Item { Layout.fillWidth: true }
+        ]
     }
 
-    Components.ThemedDialog {
-        theme: page.theme
-        uiScale: page.uiScale
-        anchors.centerIn: parent
-        id: currentDriverPopup
-        objectName: "currentDriverPopup"
-        modal: true
-        header: null
-        footer: null
-        width: Math.min(Math.max(0, page.width - 40), Math.round(520 * page.uiScale))
-        height: Math.min(Math.max(0, page.height - 40), currentDriverContent.implicitHeight + topPadding + bottomPadding)
-        padding: Style.RoTokens.spaceMd
-        closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
-
-        contentItem: ScrollView {
-            id: currentDriverScroll
-            clip: true
-            contentWidth: availableWidth
-
-            ColumnLayout {
-                id: currentDriverContent
-                width: currentDriverScroll.availableWidth
-                spacing: Style.RoTokens.spaceMd
-
-            Label {
-                Layout.fillWidth: true
-                text: qsTr("Driver Is Already Current")
-                color: page.textColor
-                font.pixelSize: Math.round(18 * page.uiScale)
-                font.weight: Font.DemiBold
-            }
-
-            Label {
-                Layout.fillWidth: true
-                text: qsTr("The installed NVIDIA driver already matches the latest version available from the configured driver sources. Reinstall only if you want to rebuild the driver packages and kernel module.")
-                color: page.softTextColor
-                wrapMode: Text.Wrap
-            }
-
-            RowLayout {
-                Layout.fillWidth: true
-                spacing: Style.RoTokens.spaceSm
-
-                ModernDialogButton {
-                    text: qsTr("Cancel")
-                    tone: "neutral"
-                    onClicked: currentDriverPopup.close()
-                }
-
-                ModernDialogButton {
-                    text: qsTr("Reinstall Anyway")
-                    tone: "primary"
-                    onClicked: {
-                        currentDriverPopup.close();
-                        page.continueClosedSourceInstall();
-                    }
-                }
-            }
-            }
-        }
-    }
-
-    Components.ThemedDialog {
-        theme: page.theme
-        uiScale: page.uiScale
-        anchors.centerIn: parent
-        id: sourceSwitchBlockedPopup
-        objectName: "sourceSwitchBlockedPopup"
-        property string requestedTarget: "closed"
-        modal: true
-        header: null
-        footer: null
-        width: Math.min(Math.max(0, page.width - 40), Math.round(540 * page.uiScale))
-        height: Math.min(Math.max(0, page.height - 40), sourceSwitchContent.implicitHeight + topPadding + bottomPadding)
-        padding: Style.RoTokens.spaceMd
-        closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
-
-        contentItem: ScrollView {
-            id: sourceSwitchScroll
-            clip: true
-            contentWidth: availableWidth
-
-            ColumnLayout {
-                id: sourceSwitchContent
-                width: sourceSwitchScroll.availableWidth
-                spacing: Style.RoTokens.spaceMd
-
-            Label {
-                Layout.fillWidth: true
-                text: qsTr("Deep Clean Required")
-                color: page.textColor
-                font.pixelSize: Math.round(18 * page.uiScale)
-                font.weight: Font.DemiBold
-            }
-
-            Label {
-                Layout.fillWidth: true
-                text: sourceSwitchBlockedPopup.requestedTarget === "closed"
-                      ? qsTr("NVIDIA Open Kernel Modules are currently detected. Run Deep Clean before installing the proprietary NVIDIA module.")
-                      : qsTr("The proprietary NVIDIA module is currently detected. Run Deep Clean before installing NVIDIA Open Kernel Modules.")
-                color: page.softTextColor
-                wrapMode: Text.Wrap
-            }
-
-            RowLayout {
-                Layout.fillWidth: true
-                spacing: Style.RoTokens.spaceSm
-
-                ModernDialogButton {
-                    text: qsTr("Cancel")
-                    tone: "neutral"
-                    onClicked: sourceSwitchBlockedPopup.close()
-                }
-
-                ModernDialogButton {
-                    text: qsTr("Deep Clean")
-                    tone: "primary"
-                    enabled: page.canManageDriverStack && page.driverInstalledLocally && !page.operationRunning
-                    onClicked: {
-                        sourceSwitchBlockedPopup.close();
-                        page.markDriverActionStarted("deep-clean");
-                        page.setOperationState(qsTr("Installer"), qsTr("Cleaning NVIDIA artifacts..."), "info", true);
-                        page.nvidiaInstaller.deepClean();
-                    }
-                }
-            }
-            }
-        }
-    }
-
-    Components.ThemedDialog {
-        theme: page.theme
-        uiScale: page.uiScale
-        anchors.centerIn: parent
-        id: licensePopup
-        objectName: "licensePopup"
-        modal: true
-        header: null
-        footer: null
-        width: Math.min(Math.max(0, page.width - 40), Math.round(640 * page.uiScale))
-        height: Math.min(Math.max(0, page.height - 80), Math.round(500 * page.uiScale))
-        padding: Style.RoTokens.spaceMd
-        closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
-
-        contentItem: ColumnLayout {
-            spacing: Style.RoTokens.spaceMd
-
-            RowLayout {
-                Layout.fillWidth: true
-                spacing: Style.RoTokens.spaceSm
-
-                Label {
-                    Layout.fillWidth: true
-                    text: qsTr("NVIDIA License Review")
-                    color: page.textColor
-                    font.pixelSize: Math.round(18 * page.uiScale)
-                    font.weight: Font.DemiBold
-                }
-
-                ToolButton {
-                    id: closeLicenseButton
-                    implicitWidth: Math.round(34 * page.uiScale)
-                    implicitHeight: Math.round(34 * page.uiScale)
-                    icon.name: "window-close"
-                    icon.width: Math.round(16 * page.uiScale)
-                    icon.height: Math.round(16 * page.uiScale)
-                    icon.color: page.textColor
-                    display: AbstractButton.IconOnly
-                    ToolTip {
-                        id: closeTip
-                        visible: closeLicenseButton.hovered
-                        text: qsTr("Close")
-                        delay: 300
-                        timeout: 5000
-                        topPadding: Math.round(Style.RoTokens.spaceSm * page.uiScale)
-                        bottomPadding: Math.round(Style.RoTokens.spaceSm * page.uiScale)
-                        leftPadding: Math.round(Style.RoTokens.spaceMd * page.uiScale)
-                        rightPadding: Math.round(Style.RoTokens.spaceMd * page.uiScale)
-
-                        contentItem: Label {
-                            text: closeTip.text
-                            color: page.textColor
-                            font.pixelSize: Math.round(11 * page.uiScale)
-                            font.weight: Font.Medium
-                        }
-
-                        background: Rectangle {
-                            radius: Style.RoTokens.radiusSm
-                            color: theme.card
-                            border.width: 1
-                            border.color: page.darkMode ? theme.border : theme.textMuted
-
-                            Rectangle {
-                                anchors.left: parent.left
-                                anchors.top: parent.top
-                                anchors.bottom: parent.bottom
-                                anchors.margins: 3
-                                width: 3
-                                radius: Math.min(width, height) / 2
-                                color: page.dangerColor
-                            }
-                        }
-                    }
-                    onClicked: licensePopup.close()
-
-                    background: Rectangle {
-                        radius: width / 2
-                        color: closeLicenseButton.down ? page.infoBg : page.bgColor
-                        border.width: 1
-                        border.color: page.borderColor
-                    }
-                }
-            }
-
-            TextArea {
-                Layout.fillWidth: true
-                Layout.fillHeight: true
-                readOnly: true
-                wrapMode: Text.Wrap
-                text: page.closedLicenseText()
-                color: page.textColor
-                background: Rectangle {
-                    radius: Style.RoTokens.radiusSm
-                    color: page.cardColor
-                    border.width: 1
-                    border.color: page.borderColor
-                }
-            }
-
-            RowLayout {
-                Layout.fillWidth: true
-                spacing: Style.RoTokens.spaceSm
-
-                ModernDialogButton {
-                    text: qsTr("Reject")
-                    tone: "neutral"
-                    onClicked: {
-                        licensePopup.close();
-                    }
-                }
-
-                ModernDialogButton {
-                    text: qsTr("Accept")
-                    tone: "success"
-                    onClicked: {
-                        licensePopup.close();
-                        page.markDriverActionStarted("closed-install");
-                        page.setOperationState(qsTr("Installer"), qsTr("Installing closed-source NVIDIA driver..."), "info", true);
-                        page.nvidiaInstaller.installProprietary(true);
-                    }
-                }
-            }
-        }
-    }
-
-    Components.ThemedDialog {
-        theme: page.theme
-        uiScale: page.uiScale
-        anchors.centerIn: parent
+    PageDialog {
         id: driverActionModalPopup
         objectName: "driverActionModalPopup"
         property string actionKey: ""
-        property string actionTitle: ""
-        property string actionSubtitle: ""
-        property color actionAccentColor: theme.success
-        property string actionDescription: ""
-        property var actionPoints: []
-        property string actionWarning: ""
-        property string actionConfirmText: qsTr("Proceed")
-        property string actionConfirmTone: "primary"
-        property bool secureBootAcknowledged: false
-        readonly property bool secureBootAcknowledgementRequired: page.nvidiaDetector.secureBootEnabled
-                                                            && (actionKey === "closed" || actionKey === "open" || actionKey === "update")
-
-        modal: true
-        header: null
-        footer: null
-        width: Math.min(Math.max(0, page.width - 40), Math.round(580 * page.uiScale))
-        height: Math.min(Math.max(0, page.height - 40), driverActionContent.implicitHeight + topPadding + bottomPadding)
-        padding: Math.round(Style.RoTokens.spaceLg * page.uiScale)
-        closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
-
-        onOpened: secureBootAcknowledged = false
-
-        contentItem: ScrollView {
-            id: driverActionScroll
-            clip: true
-            contentWidth: availableWidth
-
-            ColumnLayout {
-                id: driverActionContent
-                width: driverActionScroll.availableWidth
-                spacing: Math.round(Style.RoTokens.spaceMd * page.uiScale)
-
-            RowLayout {
-                Layout.fillWidth: true
-                spacing: Math.round(Style.RoTokens.spaceMd * page.uiScale)
-
-                Rectangle {
-                    width: Math.round(4 * page.uiScale)
-                    height: Math.round(28 * page.uiScale)
-                    radius: Math.min(width, height) / 2
-                    color: driverActionModalPopup.actionAccentColor
-                }
-
-                ColumnLayout {
-                    Layout.fillWidth: true
-                    spacing: 2
-
-                    Label {
-                        Layout.fillWidth: true
-                        text: driverActionModalPopup.actionTitle
-                        color: page.textColor
-                        font.pixelSize: Math.round(17 * page.uiScale)
-                        font.weight: Font.DemiBold
-                    }
-
-                    Label {
-                        Layout.fillWidth: true
-                        text: driverActionModalPopup.actionSubtitle
-                        color: page.softTextColor
-                        font.pixelSize: Math.round(11 * page.uiScale)
-                    }
-                }
+        property bool licenseAccepted: false
+        readonly property bool licenseRequired: actionKey === "install" && page.nvidiaInstaller.proprietaryAgreementRequired
+        readonly property bool removes: actionKey === "remove" || actionKey === "clean"
+        readonly property var plan: {
+            const version = page.nvidiaUpdater.latestVersion;
+            const secureBoot = page.nvidiaDetector.secureBootEnabled && page.nvidiaDetector.secureBootKeyState !== "enrolled"
+                ? [qsTr("Secure Boot is on. After this finishes, this page shows how to approve the driver's key.")] : [];
+            switch (actionKey) {
+            case "install":
+                return { title: version ? qsTr("Install NVIDIA driver %1").arg(version) : qsTr("Install NVIDIA driver"),
+                         confirm: qsTr("Install"),
+                         steps: [qsTr("The driver is downloaded from the RPM Fusion repository."),
+                                 qsTr("It is built for this computer's kernel. This can take several minutes."),
+                                 qsTr("The new driver starts working after a restart.")].concat(secureBoot) };
+            case "update":
+                return { title: qsTr("Update NVIDIA driver to %1").arg(version), confirm: qsTr("Update"),
+                         steps: [qsTr("The new version is downloaded and built for this computer's kernel. This can take several minutes."),
+                                 qsTr("The current driver keeps working until you restart.")].concat(secureBoot) };
+            case "rebuild":
+                return { title: qsTr("Rebuild the NVIDIA driver"), confirm: qsTr("Rebuild"),
+                         steps: [qsTr("The installed driver is built again for this computer's kernel. This can take several minutes."),
+                                 qsTr("The rebuilt driver starts working after a restart.")].concat(secureBoot) };
+            case "clean":
+                return { title: qsTr("Remove the NVIDIA driver and clear downloads"), confirm: qsTr("Remove"),
+                         steps: [qsTr("All NVIDIA driver packages and downloaded package files are removed, so you can install again from scratch."),
+                                 qsTr("After a restart the card uses nouveau, the open source driver.")] };
+            default:
+                return { title: qsTr("Remove the NVIDIA driver"), confirm: qsTr("Remove"),
+                         steps: [qsTr("All NVIDIA driver packages are removed. Your files and settings are kept."),
+                                 page.nvidiaHardwareAvailable
+                                     ? qsTr("After a restart the card uses nouveau, the open source driver. Games will be slower.")
+                                     : qsTr("Your other graphics card is not affected.")] };
             }
+        }
+
+        function show(action) {
+            actionKey = action;
+            licenseAccepted = false;
+            open();
+        }
+
+        heading: plan.title
+
+        Repeater {
+            model: driverActionModalPopup.plan.steps
+            delegate: NumberedStep {
+                required property int index
+                required property string modelData
+                number: index + 1
+                text: modelData
+            }
+        }
+
+        ColumnLayout {
+            Layout.fillWidth: true
+            visible: driverActionModalPopup.licenseRequired
+            spacing: Style.RoTokens.spaceSm
 
             Rectangle {
                 Layout.fillWidth: true
-                height: 1
-                color: page.borderColor
+                implicitHeight: licenseText.implicitHeight + 2 * Style.RoTokens.spaceMd
+                radius: Style.RoTokens.radiusSm
+                color: page.theme.cardStrong
+
+                Label {
+                    id: licenseText
+                    anchors.fill: parent
+                    anchors.margins: Style.RoTokens.spaceMd
+                    text: page.nvidiaInstaller.proprietaryAgreementText || ""
+                    textFormat: Text.PlainText
+                    color: page.theme.textMuted
+                    font.pixelSize: Math.round(page.theme.metrics.caption * page.uiScale)
+                    wrapMode: Text.Wrap
+                }
             }
 
             Components.ThemedCheckBox {
+                objectName: "licenseCheckBox"
+                Layout.fillWidth: true
                 theme: page.theme
-                visible: driverActionModalPopup.secureBootAcknowledgementRequired
-                Layout.fillWidth: true
-                text: qsTr("I have completed the required akmods MOK key enrollment and understand that the NVIDIA module will not load without it.")
-                checked: driverActionModalPopup.secureBootAcknowledged
-                onToggled: driverActionModalPopup.secureBootAcknowledged = checked
-            }
-
-            Label {
-                Layout.fillWidth: true
-                text: driverActionModalPopup.actionDescription
-                color: page.textColor
-                font.pixelSize: Math.round(13 * page.uiScale)
-                wrapMode: Text.Wrap
-            }
-
-            ColumnLayout {
-                Layout.fillWidth: true
-                spacing: Math.round(Style.RoTokens.spaceSm * page.uiScale)
-
-                Repeater {
-                    model: driverActionModalPopup.actionPoints
-
-                    RowLayout {
-                        Layout.fillWidth: true
-                        spacing: Math.round(Style.RoTokens.spaceSm * page.uiScale)
-
-                        Label {
-                            text: "•"
-                            color: driverActionModalPopup.actionAccentColor
-                            font.pixelSize: Math.round(14 * page.uiScale)
-                            font.weight: Font.Bold
-                            Layout.alignment: Qt.AlignTop
-                        }
-
-                        Label {
-                            Layout.fillWidth: true
-                            text: modelData
-                            color: page.softTextColor
-                            font.pixelSize: Math.round(12 * page.uiScale)
-                            wrapMode: Text.Wrap
-                        }
-                    }
-                }
-            }
-
-            Rectangle {
-                visible: driverActionModalPopup.actionWarning.length > 0
-                Layout.fillWidth: true
-                radius: Style.RoTokens.radiusSm
-                color: page.warningBg
-                border.width: 1
-                border.color: page.theme && page.theme.warning ? page.theme.warning : page.borderColor
-                implicitHeight: warningCol.implicitHeight + Math.round(20 * page.uiScale)
-
-                RowLayout {
-                    id: warningCol
-                    anchors.left: parent.left
-                    anchors.right: parent.right
-                    anchors.verticalCenter: parent.verticalCenter
-                    anchors.margins: Math.round(Style.RoTokens.spaceMd * page.uiScale)
-                    spacing: Math.round(Style.RoTokens.spaceMd * page.uiScale)
-
-                    Label {
-                        text: "⚠️"
-                        font.pixelSize: Math.round(16 * page.uiScale)
-                        Layout.alignment: Qt.AlignTop
-                    }
-
-                    Label {
-                        Layout.fillWidth: true
-                        text: driverActionModalPopup.actionWarning
-                        color: page.theme && page.theme.warning ? page.theme.warning : page.textColor
-                        font.pixelSize: Math.round(12 * page.uiScale)
-                        font.weight: Font.Medium
-                        wrapMode: Text.Wrap
-                    }
-                }
-            }
-
-            RowLayout {
-                Layout.fillWidth: true
-                spacing: Math.round(Style.RoTokens.spaceMd * page.uiScale)
-
-                ModernDialogButton {
-                    Layout.preferredWidth: 0
-                    text: qsTr("Cancel")
-                    tone: "neutral"
-                    onClicked: driverActionModalPopup.close()
-                }
-
-                ModernDialogButton {
-                    Layout.preferredWidth: 0
-                    text: driverActionModalPopup.actionConfirmText
-                    tone: driverActionModalPopup.actionConfirmTone
-                    enabled: !driverActionModalPopup.secureBootAcknowledgementRequired || driverActionModalPopup.secureBootAcknowledged
-                    onClicked: {
-                        driverActionModalPopup.close();
-                        page.executeDriverAction(driverActionModalPopup.actionKey);
-                    }
-                }
-            }
+                text: qsTr("I accept NVIDIA's license terms")
+                checked: driverActionModalPopup.licenseAccepted
+                onToggled: driverActionModalPopup.licenseAccepted = checked
             }
         }
+
+        buttons: [
+            Components.ActionButton {
+                objectName: "confirmDriverAction"
+                theme: page.theme
+                uiScale: page.uiScale
+                tone: driverActionModalPopup.removes ? "danger" : "primary"
+                text: driverActionModalPopup.plan.confirm
+                enabled: !driverActionModalPopup.licenseRequired || driverActionModalPopup.licenseAccepted
+                onClicked: {
+                    driverActionModalPopup.close();
+                    page.executeDriverAction(driverActionModalPopup.actionKey);
+                }
+            },
+            Components.ActionButton {
+                theme: page.theme
+                uiScale: page.uiScale
+                text: qsTr("Cancel")
+                onClicked: driverActionModalPopup.close()
+            },
+            Item { Layout.fillWidth: true }
+        ]
     }
 
-    Components.ThemedDialog {
-        theme: page.theme
-        uiScale: page.uiScale
-        anchors.centerIn: parent
+    PageDialog {
         id: mokGuidePopup
         objectName: "mokGuidePopup"
-        modal: true
-        header: null
-        footer: null
-        width: Math.min(Math.max(0, page.width - 40), Math.round(560 * page.uiScale))
-        height: Math.min(Math.max(0, page.height - 40), mokGuideContent.implicitHeight + topPadding + bottomPadding)
-        padding: Math.round(Style.RoTokens.spaceXl * page.uiScale)
-        closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
+        readonly property string command: page.nvidiaInstaller.secureBootEnrollCommand
+            ? page.nvidiaInstaller.secureBootEnrollCommand() : ""
+        property bool copied: false
 
-        enter: Transition {
-            ParallelAnimation {
-                NumberAnimation { property: "opacity"; from: 0.0; to: 1.0; duration: Style.Motion.fastMs; easing.type: Easing.OutCubic }
-                NumberAnimation { property: "scale"; from: 0.95; to: 1.0; duration: Style.Motion.fastMs; easing.type: Easing.OutCubic }
-            }
-        }
-        exit: Transition {
-            ParallelAnimation {
-                NumberAnimation { property: "opacity"; from: 1.0; to: 0.0; duration: Style.Motion.fastMs; easing.type: Easing.InCubic }
-                NumberAnimation { property: "scale"; from: 1.0; to: 0.96; duration: Style.Motion.fastMs }
-            }
+        heading: qsTr("Approve the driver key for Secure Boot")
+        onOpened: copied = false
+        // The key may have been registered while the guide was open.
+        onClosed: page.nvidiaDetector.refresh()
+
+        MutedLabel {
+            text: qsTr("Secure Boot only runs drivers signed with a key this computer trusts. You do this once; later driver updates use the same key.")
         }
 
-        contentItem: ScrollView {
-            id: mokGuideScroll
-            clip: true
-            contentWidth: availableWidth
+        NumberedStep {
+            number: 1
+            text: qsTr("Run this command in a terminal. It asks for your own password, then for a new one-time password. Use only digits: the blue screen in the next step has an English keyboard.")
+        }
 
-            ColumnLayout {
-                id: mokGuideContent
-                width: mokGuideScroll.availableWidth
-                spacing: Math.round(Style.RoTokens.spaceMd * page.uiScale)
+        Rectangle {
+            Layout.fillWidth: true
+            implicitHeight: commandText.implicitHeight + 2 * Style.RoTokens.spaceMd
+            radius: Style.RoTokens.radiusSm
+            color: page.theme.cardStrong
 
-            // Header
-            RowLayout {
-                Layout.fillWidth: true
-                spacing: Math.round(Style.RoTokens.spaceMd * page.uiScale)
-
-                Rectangle {
-                    implicitWidth: Math.round(38 * page.uiScale)
-                    implicitHeight: Math.round(38 * page.uiScale)
-                    radius: Math.round(Style.RoTokens.radiusSm * page.uiScale)
-                    color: theme.accentC
-                    border.width: 1
-                    border.color: theme.accentA
-
-                    Text {
-                        anchors.fill: parent
-                        text: "🔐"
-                        font.pixelSize: Math.round(18 * page.uiScale)
-                        horizontalAlignment: Text.AlignHCenter
-                        verticalAlignment: Text.AlignVCenter
-                    }
-                }
-
-                ColumnLayout {
-                    Layout.fillWidth: true
-                    spacing: 2
-
-                    Label {
-                        Layout.fillWidth: true
-                        text: qsTr("Secure Boot MOK Enrollment")
-                        color: page.textColor
-                        font.pixelSize: Math.round(16 * page.uiScale)
-                        font.weight: Font.Bold
-                    }
-
-                    Label {
-                        Layout.fillWidth: true
-                        text: qsTr("Required before restarting after an NVIDIA driver installation")
-                        color: page.softTextColor
-                        font.pixelSize: Math.round(11 * page.uiScale)
-                    }
-                }
-
-                Components.ActionButton {
-                    theme: page.theme
-                    uiScale: page.uiScale
-                    compact: true
-                    tone: "tertiary"
-                    id: closeMokBtn
-                    Accessible.name: qsTr("Close")
-                    ToolTip.visible: hovered
-                    ToolTip.text: Accessible.name
-                    onClicked: mokGuidePopup.close()
-                    text: "✕"
-                }
-            }
-
-            // 3-Step Clean Action Flow
-            ColumnLayout {
-                Layout.fillWidth: true
-                spacing: Math.round(Style.RoTokens.spaceSm * page.uiScale)
-
-                Repeater {
-                    model: [
-                        {
-                            step: "1",
-                            title: qsTr("Reboot & Intercept"),
-                            desc: qsTr("Before installation, generate and import the akmods key using your Ro-ASD Secure Boot procedure. Then restart and enter Shim UEFI Key Management when prompted.")
-                        },
-                        {
-                            step: "2",
-                            title: qsTr("Select 'Enroll MOK'"),
-                            desc: qsTr("Choose 'Enroll MOK' from the menu, select 'Continue', and confirm with 'Yes'.")
-                        },
-                        {
-                            step: "3",
-                            title: qsTr("Confirm & Reboot"),
-                            desc: qsTr("Enter your enrollment password if prompted, then select 'Reboot'. Your modules are now permanently trusted.")
-                        }
-                    ]
-
-                    delegate: Rectangle {
-                        required property var modelData
-                        Layout.fillWidth: true
-                        radius: Style.RoTokens.radiusSm
-                        color: page.cardColor
-                        border.width: 1
-                        border.color: page.borderColor
-                        implicitHeight: stepRow.implicitHeight + Math.round(18 * page.uiScale)
-
-                        RowLayout {
-                            id: stepRow
-                            anchors.fill: parent
-                            anchors.margins: Math.round(Style.RoTokens.spaceMd * page.uiScale)
-                            spacing: Math.round(Style.RoTokens.spaceMd * page.uiScale)
-
-                            Rectangle {
-                                width: Math.round(24 * page.uiScale)
-                                height: Math.round(24 * page.uiScale)
-                                radius: Math.round(Style.RoTokens.radiusMd * page.uiScale)
-                                color: theme.accentC
-                                border.width: 1
-                                border.color: theme.accentA
-                                Layout.alignment: Qt.AlignVCenter
-
-                                Label {
-                                    anchors.centerIn: parent
-                                    text: modelData.step
-                                    color: theme.accentA
-                                    font.pixelSize: Math.round(11 * page.uiScale)
-                                    font.weight: Font.Bold
-                                }
-                            }
-
-                            ColumnLayout {
-                                Layout.fillWidth: true
-                                spacing: 2
-
-                                Label {
-                                    text: modelData.title
-                                    color: page.textColor
-                                    font.pixelSize: Math.round(12 * page.uiScale)
-                                    font.weight: Font.DemiBold
-                                }
-
-                                Label {
-                                    Layout.fillWidth: true
-                                    text: modelData.desc
-                                    color: page.softTextColor
-                                    font.pixelSize: Math.round(11 * page.uiScale)
-                                    wrapMode: Text.Wrap
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-
-            // Footer
-            RowLayout {
-                Layout.fillWidth: true
-                spacing: Math.round(Style.RoTokens.spaceSm * page.uiScale)
-
-                Item { Layout.fillWidth: true }
-
-                ModernDialogButton {
-                    Layout.preferredWidth: Math.round(120 * page.uiScale)
-                    text: qsTr("Got It")
-                    tone: "primary"
-                    onClicked: mokGuidePopup.close()
-                }
-            }
+            TextEdit {
+                id: commandText
+                anchors.fill: parent
+                anchors.margins: Style.RoTokens.spaceMd
+                readOnly: true
+                selectByMouse: true
+                text: mokGuidePopup.command
+                textFormat: TextEdit.PlainText
+                color: page.theme.text
+                selectionColor: page.theme.accentA
+                selectedTextColor: page.theme.onAccent
+                font.family: "monospace"
+                font.pixelSize: Math.round(page.theme.metrics.body * page.uiScale)
+                wrapMode: TextEdit.WrapAnywhere
+                Accessible.name: qsTr("Command")
             }
         }
+
+        Flow {
+            Layout.fillWidth: true
+            spacing: Style.RoTokens.spaceSm
+
+            SmallButton {
+                text: qsTr("Open in terminal")
+                tone: "primary"
+                onClicked: {
+                    if (!page.nvidiaInstaller.openSecureBootEnrollTerminal())
+                        terminalError.visible = true;
+                }
+            }
+            SmallButton {
+                text: mokGuidePopup.copied ? qsTr("Copied") : qsTr("Copy command")
+                onClicked: {
+                    commandText.selectAll();
+                    commandText.copy();
+                    commandText.deselect();
+                    mokGuidePopup.copied = true;
+                }
+            }
+        }
+
+        BodyLabel {
+            id: terminalError
+            visible: false
+            color: page.theme.warning
+            text: qsTr("The terminal could not be opened. Copy the command and run it yourself.")
+        }
+
+        NumberedStep {
+            number: 2
+            text: qsTr("Restart the computer. On the blue screen, press any key within 10 seconds.")
+        }
+        NumberedStep {
+            number: 3
+            text: qsTr("Choose Enroll MOK, Continue, then Yes. Type the one-time password and choose Reboot.")
+        }
+
+        buttons: [
+            Components.ActionButton {
+                theme: page.theme
+                uiScale: page.uiScale
+                text: qsTr("Close")
+                onClicked: mokGuidePopup.close()
+            },
+            Item { Layout.fillWidth: true }
+        ]
     }
 }

@@ -47,6 +47,20 @@ target_link_libraries(test_updater PRIVATE
 
 ro_control_register_test(test_updater)
 
+# ─── NVIDIA GPU / Driver Branch Table Tests ─────────────────────────────────
+qt_add_executable(test_nvidia_support
+    test_nvidia_support.cpp
+)
+
+ro_control_configure_test(test_nvidia_support)
+
+target_link_libraries(test_nvidia_support PRIVATE
+    Qt6::Test
+    ro-control-backend
+)
+
+ro_control_register_test(test_nvidia_support)
+
 # ─── Driver Transaction & Recovery Tests ────────────────────────────────────
 qt_add_executable(test_driver_transaction
     test_driver_transaction.cpp
@@ -88,6 +102,20 @@ target_link_libraries(test_processmonitor PRIVATE
 )
 
 ro_control_register_test(test_processmonitor)
+
+# ─── Process Group Tests ─────────────────────────────────────────────────────
+qt_add_executable(test_processgroups
+    test_processgroups.cpp
+)
+
+ro_control_configure_test(test_processgroups)
+
+target_link_libraries(test_processgroups PRIVATE
+    Qt6::Test
+    ro-control-backend
+)
+
+ro_control_register_test(test_processgroups)
 
 # ─── Disk Monitor Tests ─────────────────────────────────────────────────────
 qt_add_executable(test_diskmonitor
@@ -151,6 +179,7 @@ if(TARGET Qt6::lrelease)
         TS_FILES
             ${CMAKE_SOURCE_DIR}/i18n/ro-control_tr.ts
             ${CMAKE_SOURCE_DIR}/i18n/ro-control_de.ts
+            ${CMAKE_SOURCE_DIR}/i18n/ro-control_en.ts
             ${CMAKE_SOURCE_DIR}/i18n/ro-control_es.ts
         QM_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}"
         RESOURCE_PREFIX "/i18n"

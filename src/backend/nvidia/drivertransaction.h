@@ -30,11 +30,8 @@ class DriverTransactionManager : public QObject {
   Q_PROPERTY(QString statusTone READ statusTone NOTIFY stateChanged)
   Q_PROPERTY(int progressPercent READ progressPercent NOTIFY stateChanged)
   Q_PROPERTY(
-      QStringList completedStages READ completedStageLabels NOTIFY stateChanged)
-  Q_PROPERTY(
       QStringList completedStageIds READ completedStageIds NOTIFY stateChanged)
   Q_PROPERTY(QString failedStage READ failedStageId NOTIFY stateChanged)
-  Q_PROPERTY(QString failedStageLabel READ failedStageLabel NOTIFY stateChanged)
   Q_PROPERTY(QString errorCategory READ errorCategoryId NOTIFY stateChanged)
   Q_PROPERTY(QString errorMessage READ errorMessage NOTIFY stateChanged)
   Q_PROPERTY(
@@ -46,15 +43,12 @@ class DriverTransactionManager : public QObject {
       bool safeRollbackAvailable READ safeRollbackAvailable NOTIFY stateChanged)
   Q_PROPERTY(QString rollbackNotice READ rollbackNotice NOTIFY stateChanged)
   Q_PROPERTY(
-      QVariantList preflightChecks READ preflightChecks NOTIFY stateChanged)
-  Q_PROPERTY(
       QVariantList recoveryOptions READ recoveryOptions NOTIFY stateChanged)
 
 public:
   enum class Operation {
     None,
-    InstallProprietary,
-    InstallOpenSource,
+    InstallDriver,
     UpdateDriver,
     SwitchVersion,
     RemoveDriver,
@@ -92,18 +86,11 @@ public:
     InitramfsFailed,
     BootConfigFailed,
     VerificationFailed,
+    SecureBootBlocked,
     ConcurrencyBlocked,
     Unknown,
   };
   Q_ENUM(ErrorCategory)
-
-  struct PreflightCheck {
-    QString id;
-    QString label;
-    bool passed = false;
-    bool warning = false;
-    QString detail;
-  };
 
   struct RecoveryOption {
     QString id;
@@ -114,31 +101,32 @@ public:
   };
 
   struct SystemSnapshot {
-    QString fedoraRelease;
     bool distroSupported = false;
     QString architectureSupportMessage;
     bool gpuFound = false;
     bool driverPackageInstalled = false;
     bool driverLoaded = false;
-    QString installedDriverSource = QStringLiteral("none");
+    // NvidiaSupport::branchId of the branch this system's GPU needs, and of
+    // the installed one (empty when no driver is installed).
+    QString requiredBranch = QStringLiteral("unknown");
+    QString installedBranch;
+    QString installedPackageVersion;
+    // The kernel that starts next. The driver is built for that one.
+    QString bootKernel;
+    bool kernelModuleBuilt = false;
+    QString secureBootKeyState = QStringLiteral("unknown");
     QString installedDriverVersion;
-    QString installedKernelPackage = QStringLiteral("akmod-nvidia");
     QString sessionType = QStringLiteral("unknown");
     QString sessionSource;
-    QString runningKernel;
-    // kernel-devel for the running kernel (kernel-devel-uname-r = uname -r).
+    // kernel-devel for that kernel: installed, or offered by the repositories.
+    // The operations that build the driver install it when it is missing.
     bool kernelHeadersInstalled = false;
-    // Install operations only: whether the configured repositories offer the
-    // running kernel's kernel-devel. The driver install pulls it in.
     bool kernelHeadersAvailable = false;
     bool kernelHeadersAvailabilityKnown = false;
     bool dnfAvailable = false;
     bool rpmAvailable = false;
-    bool packageAvailable = true;
-    bool secureBootKnown = false;
     bool secureBootEnabled = false;
     qint64 rootFreeMiB = -1;
-    qint64 bootFreeMiB = -1;
     bool packageManagerBusy = false;
     QString packageManagerBusyDetail;
     QString bootId;
@@ -193,9 +181,7 @@ public:
   QString statusTone() const;
   int progressPercent() const;
   QStringList completedStageIds() const { return m_completedStageIds; }
-  QStringList completedStageLabels() const;
   QString failedStageId() const { return m_failedStageId; }
-  QString failedStageLabel() const;
   ErrorCategory errorCategory() const { return m_errorCategory; }
   QString errorCategoryId() const;
   QString errorMessage() const { return m_errorMessage; }
@@ -206,7 +192,6 @@ public:
   bool safeRollbackAvailable() const { return m_safeRollbackAvailable; }
   QString rollbackNotice() const { return m_rollbackNotice; }
   bool lastPersistenceSucceeded() const;
-  QVariantList preflightChecks() const;
   QVariantList recoveryOptions() const;
   QString targetVersion() const { return m_targetVersion; }
 
@@ -226,16 +211,19 @@ public:
       const std::function<void(const QString &)> &onProgress = {},
       bool agreementAccepted = true, int timeoutMs = -1);
 
+  // The steps that make installed driver packages ready for the next start.
+  static QList<CommandRunner::PrivilegedAction>
+  preparationActions(bool rebuild = false);
+
   // Determine the safe retry operation and action list given the previous
   // failed/partial transaction state (taking completed stages into account).
   Operation recommendedRetryOperation() const;
   bool shouldResumeFromKernelRebuild() const;
 
-  // Evaluate preflight checks without executing any privileged mutation.
-  QList<PreflightCheck> evaluatePreflight(Operation operation,
-                                          const SystemSnapshot &snapshot,
-                                          bool agreementAccepted,
-                                          QString *blockingReason = nullptr);
+  // Why the operation cannot start on this system; empty when it can.
+  static QString preflightError(Operation operation,
+                                const SystemSnapshot &snapshot,
+                                bool agreementAccepted);
 
   // Helper converters.
   static QString operationToString(Operation op);
@@ -288,7 +276,6 @@ private:
                                              Stage failedStage);
   static bool isAuthorizationDenied(const CommandRunner::Result &res);
   static bool isAuthorizationCanceled(const CommandRunner::Result &res);
-  static bool isNoOpPackageOutput(const CommandRunner::Result &res);
   static QString readBootId();
 
   mutable QMutex m_mutex;
@@ -315,7 +302,6 @@ private:
   bool m_safeRollbackAvailable = false;
   QString m_rollbackNotice;
   bool m_lastPersistenceOk = true;
-  QList<PreflightCheck> m_preflightChecks;
   QList<RecoveryOption> m_recoveryOptions;
 };
 

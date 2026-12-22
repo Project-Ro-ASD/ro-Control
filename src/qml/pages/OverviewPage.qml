@@ -78,7 +78,6 @@ ScrollView {
 
     clip: true
     contentWidth: availableWidth
-    ScrollBar.vertical: Components.ThemedScrollBar { theme: page.theme }
 
     function sampleState(meta, maxAge) {
         if (!meta)
@@ -179,9 +178,10 @@ ScrollView {
             return Status.label("unavailable");
         if (fanController.safetyOverrideActive)
             return qsTr("Safety override active");
-        if (!fanController.supported)
-            return qsTr("Fan telemetry unavailable");
-        return qsTr("%n detected fan(s)", "", fanController.systemFanCount || fanController.fanCount);
+        // "supported" only describes GPU fan control; laptops often report their
+        // fans through the firmware without offering any control.
+        const channels = fanController.systemFanCount || (fanController.supported ? fanController.fanCount : 0);
+        return channels > 0 ? qsTr("%n detected fan(s)", "", channels) : qsTr("Fan telemetry unavailable");
     }
 
     function ecosystemLabel(id) {
@@ -284,7 +284,6 @@ ScrollView {
             columnSpacing: page.theme.tokens.spaceMd
             rowSpacing: page.theme.tokens.spaceMd
             uniformCellWidths: true
-            uniformCellHeights: true
 
             Components.MetricCard {
                 objectName: "overviewCpuCard"

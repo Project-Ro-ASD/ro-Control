@@ -136,23 +136,21 @@ private slots:
     QCOMPARE(command.action, RoControlCli::CommandAction::PrintDiagnosticsJson);
   }
 
-  void testDriverInstallDefaultsToProprietary() {
+  void testDriverInstall() {
     const auto command = RoControlCli::parseArguments(
         {QStringLiteral("ro-control"), QStringLiteral("driver"),
          QStringLiteral("install")},
         QStringLiteral("ro-control"), kAppVersion, QStringLiteral("CLI test"));
-    QCOMPARE(command.action,
-             RoControlCli::CommandAction::InstallProprietaryDriver);
+    QCOMPARE(command.action, RoControlCli::CommandAction::InstallDriver);
     QCOMPARE(command.acceptLicense, false);
   }
 
-  void testDriverInstallOpenSource() {
+  void testDriverInstallOpenSourceIsGone() {
     const auto command = RoControlCli::parseArguments(
         {QStringLiteral("ro-control"), QStringLiteral("driver"),
          QStringLiteral("install"), QStringLiteral("--open-source")},
         QStringLiteral("ro-control"), kAppVersion, QStringLiteral("CLI test"));
-    QCOMPARE(command.action,
-             RoControlCli::CommandAction::InstallOpenSourceDriver);
+    QCOMPARE(command.action, RoControlCli::CommandAction::Invalid);
   }
 
   void testDriverInstallAcceptLicense() {
@@ -161,8 +159,7 @@ private slots:
          QStringLiteral("install"), QStringLiteral("--proprietary"),
          QStringLiteral("--accept-license")},
         QStringLiteral("ro-control"), kAppVersion, QStringLiteral("CLI test"));
-    QCOMPARE(command.action,
-             RoControlCli::CommandAction::InstallProprietaryDriver);
+    QCOMPARE(command.action, RoControlCli::CommandAction::InstallDriver);
     QCOMPARE(command.acceptLicense, true);
   }
 
@@ -181,17 +178,6 @@ private slots:
         QStringLiteral("ro-control"), kAppVersion, QStringLiteral("CLI test"));
     QCOMPARE(command.action, RoControlCli::CommandAction::Invalid);
     QVERIFY(command.payload.contains(QStringLiteral("--json")));
-  }
-
-  void testDriverInstallRejectsConflictingModes() {
-    const auto command = RoControlCli::parseArguments(
-        {QStringLiteral("ro-control"), QStringLiteral("driver"),
-         QStringLiteral("install"), QStringLiteral("--proprietary"),
-         QStringLiteral("--open-source")},
-        QStringLiteral("ro-control"), kAppVersion, QStringLiteral("CLI test"));
-    QCOMPARE(command.action, RoControlCli::CommandAction::Invalid);
-    QVERIFY(
-        command.payload.contains(QStringLiteral("cannot be used together")));
   }
 
   void testRenderDiagnosticsText() {
@@ -477,12 +463,6 @@ private slots:
          QStringLiteral("unexpected")},
         QStringLiteral("ro-control"), kAppVersion, QStringLiteral("CLI test"));
     QCOMPARE(installExtra.action, RoControlCli::CommandAction::Invalid);
-
-    const auto installConflicting = RoControlCli::parseArguments(
-        {QStringLiteral("ro-control"), QStringLiteral("install-driver"),
-         QStringLiteral("--open-source"), QStringLiteral("--accept-license")},
-        QStringLiteral("ro-control"), kAppVersion, QStringLiteral("CLI test"));
-    QCOMPARE(installConflicting.action, RoControlCli::CommandAction::Invalid);
 
     const auto killJson = RoControlCli::parseArguments(
         {QStringLiteral("ro-control"), QStringLiteral("kill-process"),

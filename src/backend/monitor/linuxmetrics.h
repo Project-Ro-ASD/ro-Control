@@ -2,6 +2,7 @@
 
 #include <QFile>
 #include <QString>
+#include <QStringList>
 #include <QVariantMap>
 #include <optional>
 
@@ -15,6 +16,14 @@ inline QByteArray read(const QString &path) {
   QFile file(path);
   return file.open(QIODevice::ReadOnly) ? file.readAll().trimmed()
                                         : QByteArray{};
+}
+
+// Lines of an open procfs or sysfs file. Those files do not report their real
+// size (0 for procfs, a whole page for sysfs), so a loop on atEnd() either
+// never starts or never ends. Always read them to the end instead.
+inline QStringList lines(QIODevice &device) {
+  return QString::fromUtf8(device.readAll())
+      .split(QLatin1Char('\n'), Qt::SkipEmptyParts);
 }
 
 inline std::optional<qint64> number(const QString &path) {

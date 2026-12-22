@@ -2,6 +2,7 @@
 
 #include "commandrunner.h"
 #include "drivers/rpmversion.h"
+#include "monitor/linuxmetrics.h"
 
 #include <QDateTime>
 #include <QDir>
@@ -1472,9 +1473,7 @@ bool isKernelModuleLoaded(const QString &moduleName) {
 
   const QString underscoreName =
       QString(trimmed).replace(QLatin1Char('-'), QLatin1Char('_'));
-  QTextStream in(&file);
-  while (!in.atEnd()) {
-    const QString line = in.readLine();
+  for (const QString &line : LinuxMetrics::lines(file)) {
     if (line.startsWith(trimmed + QLatin1Char(' ')) ||
         line.startsWith(underscoreName + QLatin1Char(' '))) {
       return true;
@@ -1528,6 +1527,36 @@ QString queryModuleVersion(const QString &moduleName, bool forceRefresh) {
   entry.valid = true;
   g_modinfoCache.insert(trimmed, entry);
   return version;
+}
+
+QString bootKernelRelease() {
+  const QString overrideDir =
+      qEnvironmentVariable("RO_CONTROL_MODULES_DIR").trimmed();
+  const QDir modulesRoot(overrideDir.isEmpty() ? QStringLiteral("/lib/modules")
+                                               : overrideDir);
+  QString newest;
+  // A removed kernel can leave its directory behind, but not its image.
+  for (const QString &release :
+       modulesRoot.entryList(QDir::Dirs | QDir::NoDotAndDotDot)) {
+    if (QFileInfo::exists(
+            modulesRoot.filePath(release + QStringLiteral("/vmlinuz"))) &&
+        (newest.isEmpty() || RpmVersion::compareEvr(release, newest) > 0)) {
+      newest = release;
+    }
+  }
+  return newest.isEmpty() ? queryPlatformInfo().kernelRelease : newest;
+}
+
+bool kernelModuleBuildRunning(const QString &procRoot) {
+  const QDir proc(procRoot);
+  for (const QString &pid :
+       proc.entryList({QStringLiteral("[0-9]*")}, QDir::Dirs)) {
+    if (readTrimmedFile(proc.filePath(pid + QStringLiteral("/comm"))) ==
+        QStringLiteral("akmods")) {
+      return true;
+    }
+  }
+  return false;
 }
 
 RpmPackageSnapshot queryRpmPackages(const QStringList &packageNames,
@@ -2877,11 +2906,7 @@ void readProcModulesSummary(QStringList &loadedOut, QStringList &outOfTreeOut) {
       QStringLiteral("vboxdrv"),
   };
 
-  QTextStream in(&file);
-  while (!in.atEnd()) {
-    const QString line = in.readLine().trimmed();
-    if (line.isEmpty())
-      continue;
+  for (const QString &line : LinuxMetrics::lines(file)) {
     const QStringList parts = line.split(QLatin1Char(' '), Qt::SkipEmptyParts);
     if (parts.isEmpty())
       continue;

@@ -5,6 +5,63 @@ All notable changes to **ro-Control** will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- The process page groups processes by the application, background program or
+  service they belong to. An arrow opens the group. Every row has an icon, and
+  programs without one get a symbol for their kind.
+- Process states are explained in plain words, with what to do about them. An
+  application can be closed with all its processes, and a paused one resumed.
+- The driver page has one card per graphics card, with one sentence on its
+  state and the one thing to do about it. AMD, Intel and virtual cards get a
+  card too, including an optional button for H.264/H.265 video decoding.
+- ro-Control picks the NVIDIA driver from the card's PCI device ID. Maxwell,
+  Pascal and Volta cards get the 580 series and an explanation why; on Kepler
+  and older cards nothing is installed.
+- A guide for approving the driver's signing key when Secure Boot blocks it.
+
+### Changed
+
+- `ro-control driver install` no longer has `--open-source`. The driver's
+  packages choose the kernel module that the card supports.
+- The newest version is the one the package repositories offer, not the one on
+  NVIDIA's website, which ro-Control cannot install.
+
+### Fixed
+
+- A failed driver build was reported as a success, because `akmods` always
+  exits with 0. The installed module is checked now.
+- The driver was copied into the boot image. After an update outside ro-Control
+  the old copy was loaded at startup. Existing copies are removed.
+- On a system with an older kernel, the installation added the newest kernel
+  without its `kernel-modules` package.
+- The driver is built for the kernel that starts next, not for the running one.
+- After an update, ro-Control could report that nothing had changed and not ask
+  for a restart.
+- "Rebuild driver" did nothing when the driver had never been built.
+- Removing the driver left most of its packages and its boot options behind.
+- The GPU temperature was missing with NVIDIA 620 drivers, which write it with
+  decimals (#107).
+- Files in `/proc` and `/sys` were read as empty: disks, swap, the processor
+  model and loaded kernel modules could be missing (#108).
+- Laptop fans were not counted, had the wrong name or no temperature, and the
+  CPU fan was listed twice (#109).
+- The GPU fan could show the speed of another fan, and cards without a fan that
+  can be controlled, such as most laptops, were offered fan control.
+- A CPU that was already too hot when the service started raised no warning
+  until its temperature changed.
+- Some icons were solid squares, depending on the icon theme. The application
+  uses its own drawings now.
+- The overview had no scroll bar, and the text of the storage card did not fit.
+- The application's name was cut off in the sidebar, the AI page showed the
+  card's vendor twice, and two filters on the services page had the same name
+  in Turkish.
+- 180 texts had no German, Spanish or Turkish translation. The confirmation on
+  the AI page showed `\n` in these languages.
+- English texts said "1 process(es)" instead of "1 process".
+
 ## [v1.4.3] — 2026-12-19
 
 ### Fixed

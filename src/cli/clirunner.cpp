@@ -1012,8 +1012,7 @@ CliExecutionResult executeCliCommand(const ParsedCommand &command,
     }
   };
 
-  if (command.action == RoControlCli::CommandAction::InstallProprietaryDriver ||
-      command.action == RoControlCli::CommandAction::InstallOpenSourceDriver ||
+  if (command.action == RoControlCli::CommandAction::InstallDriver ||
       command.action == RoControlCli::CommandAction::RemoveDriver ||
       command.action == RoControlCli::CommandAction::DeepCleanDriver) {
     NvidiaInstaller installer;
@@ -1040,12 +1039,8 @@ CliExecutionResult executeCliCommand(const ParsedCommand &command,
                        loop.quit();
                      });
 
-    if (command.action ==
-        RoControlCli::CommandAction::InstallProprietaryDriver) {
-      installer.installProprietary(command.acceptLicense);
-    } else if (command.action ==
-               RoControlCli::CommandAction::InstallOpenSourceDriver) {
-      installer.installOpenSource();
+    if (command.action == RoControlCli::CommandAction::InstallDriver) {
+      installer.install(command.acceptLicense);
     } else if (command.action == RoControlCli::CommandAction::RemoveDriver) {
       installer.remove();
     } else {

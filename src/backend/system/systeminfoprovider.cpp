@@ -12,6 +12,7 @@
 
 #include "commandrunner.h"
 #include "hardwareprobe.h"
+#include "monitor/linuxmetrics.h"
 
 #include <QClipboard>
 #include <QDir>
@@ -694,9 +695,7 @@ QString SystemInfoProvider::detectCpuModel() const {
 
   QFile cpuInfo(QStringLiteral("/proc/cpuinfo"));
   if (cpuInfo.open(QIODevice::ReadOnly | QIODevice::Text)) {
-    QTextStream stream(&cpuInfo);
-    while (!stream.atEnd()) {
-      const QString line = stream.readLine();
+    for (const QString &line : RoControl::LinuxMetrics::lines(cpuInfo)) {
       if (line.startsWith(QStringLiteral("model name")) ||
           line.startsWith(QStringLiteral("Hardware")) ||
           line.startsWith(QStringLiteral("Processor"))) {

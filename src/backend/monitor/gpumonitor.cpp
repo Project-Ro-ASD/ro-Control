@@ -60,13 +60,16 @@ bool parseMetricInt(const QString &field, int *value) {
     return false;
   }
 
+  // Newer drivers print decimals for values that used to be whole numbers,
+  // such as the temperature ("46.30").
   bool ok = false;
-  const int parsedValue = normalized.toInt(&ok);
-  if (!ok) {
+  const double parsedValue = normalized.toDouble(&ok);
+  if (!ok || !std::isfinite(parsedValue) ||
+      std::abs(parsedValue) > std::numeric_limits<int>::max()) {
     return false;
   }
 
-  *value = parsedValue;
+  *value = qRound(parsedValue);
   return true;
 }
 
@@ -1503,6 +1506,9 @@ void GpuMonitor::processRefreshResult(const Sample &sample) {
 
   if (!parseMetricInt(fields.at(1), &nextTemp) || nextTemp <= 0 ||
       nextTemp > 150) {
+    // The caller publishes the remaining metrics right after this. Announcing
+    // an empty state in between would look like the GPU had disappeared.
+    m_metrics.clear();
     clearMetrics();
     setAvailable(false);
     setStatusMessage(

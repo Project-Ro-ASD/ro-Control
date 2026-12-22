@@ -1,8 +1,24 @@
+#include <QDir>
 #include <QFile>
 #include <QTemporaryDir>
 #include <QTest>
 
 #include "nvidia/detector.h"
+#include "system/hardwareprobe.h"
+
+namespace {
+bool writeFile(const QString &path, const QByteArray &content,
+               bool executable = false) {
+  QFile file(path);
+  if (!QDir().mkpath(QFileInfo(path).path()) ||
+      !file.open(QIODevice::WriteOnly | QIODevice::Text) ||
+      file.write(content) != content.size())
+    return false;
+  return !executable ||
+         file.setPermissions(QFileDevice::ReadOwner | QFileDevice::WriteOwner |
+                             QFileDevice::ExeOwner);
+}
+} // namespace
 
 class TestDetector : public QObject {
   Q_OBJECT
@@ -125,6 +141,62 @@ private slots:
     qunsetenv("RO_CONTROL_PROC_MODULES_PATH");
     qunsetenv("RO_CONTROL_NVIDIA_PROC_VERSION_PATH");
     qunsetenv("RO_CONTROL_NVIDIA_OPENRM_PATH");
+  }
+
+  void testModuleIsCheckedForTheKernelThatStartsNext() {
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const auto path = [&dir](const char *name) {
+      return dir.filePath(QString::fromLatin1(name));
+    };
+    // 6.9 is older than 6.10, and 6.11 was removed but left its folder behind.
+    QVERIFY(writeFile(path("lib/6.9.9-300.fc44.x86_64/vmlinuz"), "x"));
+    QVERIFY(writeFile(path("lib/6.10.1-200.fc44.x86_64/vmlinuz"), "x"));
+    QVERIFY(writeFile(path("lib/6.11.0-1.fc44.x86_64/modules.dep"), "x"));
+    QVERIFY(writeFile(path("modules"), "ext4 1 0 - Live 0x0\n"));
+    QVERIFY(writeFile(path("rpm"),
+                      "#!/bin/sh\n"
+                      "echo 'akmod-nvidia|3:620.85.02-1.fc44'\n"
+                      "echo 'xorg-x11-drv-nvidia|3:620.85.02-1.fc44'\n",
+                      true));
+    const auto writeModinfo = [&path](const QByteArray &version) {
+      return writeFile(path("modinfo"),
+                       "#!/bin/sh\n"
+                       "[ \"$2\" = 6.10.1-200.fc44.x86_64 ] || exit 1\n"
+                       "[ \"$4\" != version ] || echo " +
+                           version + "\n",
+                       true);
+    };
+    qputenv("RO_CONTROL_MODULES_DIR", path("lib").toUtf8());
+    qputenv("RO_CONTROL_PROC_MODULES_PATH", path("modules").toUtf8());
+    qputenv("RO_CONTROL_COMMAND_RPM", path("rpm").toUtf8());
+    qputenv("RO_CONTROL_COMMAND_MODINFO", path("modinfo").toUtf8());
+
+    QVERIFY(writeModinfo("620.85.02"));
+    const auto built = NvidiaDetector().detect();
+    // The module on disk belongs to the version before the update.
+    QVERIFY(writeModinfo("615.40"));
+    const auto stale = NvidiaDetector().detect();
+
+    for (const char *name :
+         {"RO_CONTROL_MODULES_DIR", "RO_CONTROL_PROC_MODULES_PATH",
+          "RO_CONTROL_COMMAND_RPM", "RO_CONTROL_COMMAND_MODINFO"})
+      qunsetenv(name);
+
+    QCOMPARE(built.bootKernel, QStringLiteral("6.10.1-200.fc44.x86_64"));
+    QCOMPARE(built.installedPackageVersion, QStringLiteral("620.85.02"));
+    QVERIFY(built.kernelModuleBuilt);
+    QVERIFY(!built.driverStartFailed);
+    QVERIFY(!stale.kernelModuleBuilt);
+  }
+
+  void testRunningModuleBuildIsFound() {
+    QTemporaryDir proc;
+    QVERIFY(proc.isValid());
+    QVERIFY(writeFile(proc.filePath(QStringLiteral("100/comm")), "bash\n"));
+    QVERIFY(!RoControl::HardwareProbe::kernelModuleBuildRunning(proc.path()));
+    QVERIFY(writeFile(proc.filePath(QStringLiteral("200/comm")), "akmods\n"));
+    QVERIFY(RoControl::HardwareProbe::kernelModuleBuildRunning(proc.path()));
   }
 
   void testDriverSourceClassification() {

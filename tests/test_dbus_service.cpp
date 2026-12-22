@@ -1509,7 +1509,9 @@ esac
     }
     QVERIFY(!guard.alertActive());
 
-    writeFile(temp, QStringLiteral("92"));
+    // Overheat protection must also act on the decimals that newer drivers
+    // print (issue #107).
+    writeFile(temp, QStringLiteral("91.70"));
     QTRY_VERIFY(fan.safetyOverrideActive());
     QCOMPARE(readFile(hwmon + "/pwm1"), QStringLiteral("255"));
     writeFile(temp, QStringLiteral("N/A"));

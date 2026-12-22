@@ -35,6 +35,8 @@ public:
     return m_lastExpectedStartTimeTicks;
   }
   int lastSignal() const { return m_lastSignal; }
+  // "<pid>:<signal>" of every signal, in order
+  QStringList sent;
 
 protected:
   SignalDispatchResult
@@ -45,6 +47,7 @@ protected:
     m_lastPid = pid;
     m_lastExpectedStartTimeTicks = expectedStartTimeTicks;
     m_lastSignal = signal;
+    sent.append(QStringLiteral("%1:%2").arg(pid).arg(signal));
     return m_nextDispatch;
   }
 
@@ -140,9 +143,64 @@ private:
               QByteArray("read_bytes: 1024\nwrite_bytes: 2048\n"));
   }
 
+  void addProcess(int pid, int ppid, const QByteArray &comm, int memoryPages,
+                  const QByteArray &cgroup = {}, char state = 'S') {
+    const QString dir = QString::number(pid);
+    writeFile(dir + QStringLiteral("/stat"),
+              QByteArray::number(pid) + " (" + comm + ") " + state + ' ' +
+                  QByteArray::number(ppid) +
+                  " 1 1 0 -1 4194304 1 0 0 0 5 5 0 0 20 0 1 0 " +
+                  QByteArray::number(pid * 10) + " 1000000 " +
+                  QByteArray::number(memoryPages) + " 0 0\n");
+    writeFile(dir + QStringLiteral("/cmdline"),
+              "/usr/bin/" + comm + '\0' + "--of=" + comm + '\0');
+    if (!cgroup.isEmpty())
+      writeFile(dir + QStringLiteral("/cgroup"), "0::" + cgroup + '\n');
+  }
+
+  void removeProcess(int pid) {
+    QVERIFY(QDir(m_procDir.filePath(QString::number(pid))).removeRecursively());
+  }
+
+  // Two applications with helpers, a service and the desktop session.
+  void addDesktop() {
+    const QByteArray user = "/user.slice/user-1000.slice/user@1000.service";
+    const QByteArray slice = user + "/app.slice/";
+    addProcess(1000, 1, "editor", 9000, slice + "app-org.test.Editor-1.scope");
+    addProcess(1001, 1000, "editor-helper", 800,
+               slice + "app-org.test.Editor-1.scope");
+    addProcess(2000, 1, "player", 20000, slice + "app-org.test.Player-2.scope");
+    addProcess(2001, 2000, "player-gpu", 700,
+               slice + "app-org.test.Player-2.scope");
+    addProcess(3000, 1, "daemon", 600, "/system.slice/example.service");
+    addProcess(4000, 1, "gnome-shell", 500, user + "/session.slice/x.service");
+  }
+
+  static QStringList rows(ProcessMonitor &pm) {
+    QStringList result;
+    const auto *model = pm.groupModel();
+    for (int row = 0; row < model->rowCount(); ++row) {
+      const auto data = model->data(model->index(row, 0), Qt::UserRole).toMap();
+      result.append(data.contains(QStringLiteral("key"))
+                        ? data.value(QStringLiteral("name")).toString()
+                        : QStringLiteral("- ") +
+                              data.value(QStringLiteral("name")).toString());
+    }
+    return result;
+  }
+
+  static QString endState(const ProcessMonitor &pm) {
+    return pm.endRequest().value(QStringLiteral("state")).toString();
+  }
+
 private slots:
   void initTestCase() {
     QVERIFY(m_procDir.isValid());
+    // Desktop entries of this computer must not name the fixtures.
+    QVERIFY(m_emptyDir.isValid());
+    for (const char *variable : {"XDG_DATA_HOME", "XDG_DATA_DIRS",
+                                 "XDG_CONFIG_HOME", "XDG_CONFIG_DIRS"})
+      qputenv(variable, m_emptyDir.path().toLocal8Bit());
     resetBaseFixture();
     qputenv("RO_CONTROL_PROC_PATH", m_procDir.path().toLocal8Bit());
   }
@@ -686,8 +744,271 @@ private slots:
     }
   }
 
+  void testGroupsWithTheirProcesses() {
+    addDesktop();
+    ProcessMonitor pm(nullptr, false);
+    pm.setSortMode(ProcessMonitor::SortByMemory);
+    QCOMPARE(pm.groupModel()->rowCount(), 0);
+    pm.refresh();
+
+    // Applications, background, services; the largest first in each.
+    const QStringList closed{"Player", "Editor", "fixture-a", "Desktop session",
+                             "example"};
+    QCOMPARE(rows(pm), closed);
+    const auto summary = pm.groupSummary();
+    QCOMPARE(summary.value("groups").toInt(), 5);
+    QCOMPARE(summary.value("processes").toInt(), 8);
+    const auto applications = summary.value("sections")
+                                  .toMap()
+                                  .value(QStringLiteral("applications"))
+                                  .toMap();
+    QCOMPARE(applications.value("groups").toInt(), 2);
+    QCOMPARE(applications.value("processes").toInt(), 4);
+
+    const auto *model = pm.groupModel();
+    const auto player = model->data(model->index(0, 0), Qt::UserRole).toMap();
+    QCOMPARE(player.value("processCount").toInt(), 2);
+    QCOMPARE(player.value("memoryBytes").toLongLong(),
+             qint64(20700) * sysconf(_SC_PAGESIZE));
+    QVERIFY(!player.contains("process"));
+    const auto service = model->data(model->index(4, 0), Qt::UserRole).toMap();
+    QCOMPARE(service.value("process").toMap().value("pid").toInt(), 3000);
+    QCOMPARE(service.value("serviceId").toString(),
+             RoControl::makeServiceIdKey(RoControl::ServiceScope::System,
+                                         QStringLiteral("example.service")));
+
+    const QString editor = QStringLiteral("app:1000:org.test.Editor");
+    pm.setGroupExpanded(editor, true);
+    const QStringList open{"Player",          "Editor",    "- editor",
+                           "- editor-helper", "fixture-a", "Desktop session",
+                           "example"};
+    QCOMPARE(rows(pm), open);
+    int groupRow = -1;
+    QVERIFY(QMetaObject::invokeMethod(pm.groupModel(), "groupRow",
+                                      Q_RETURN_ARG(int, groupRow),
+                                      Q_ARG(int, 3)));
+    QCOMPARE(groupRow, 1);
+
+    // The open group, its rows and the selection survive a refresh.
+    pm.selectGroup(editor);
+    QCOMPARE(pm.selectedGroup().value("name").toString(),
+             QStringLiteral("Editor"));
+    QVERIFY(!pm.hasSelection());
+    const QPersistentModelIndex helper(model->index(3, 0));
+    QSignalSpy reset(model, &QAbstractItemModel::modelReset);
+    addProcess(1000, 1, "editor", 60000,
+               "/user.slice/user-1000.slice/user@1000.service/app.slice/"
+               "app-org.test.Editor-1.scope");
+    pm.refresh();
+    const QStringList moved{"Editor", "- editor",  "- editor-helper",
+                            "Player", "fixture-a", "Desktop session",
+                            "example"};
+    QCOMPARE(rows(pm), moved);
+    QCOMPARE(helper.row(), 2);
+    QCOMPARE(reset.count(), 0);
+    QCOMPARE(pm.selectedGroup().value("memoryBytes").toLongLong(),
+             qint64(60800) * sysconf(_SC_PAGESIZE));
+
+    pm.selectProcess(1001, 10010);
+    QVERIFY(pm.selectedGroup().isEmpty());
+    QCOMPARE(
+        pm.selectedProcess().value("group").toMap().value("name").toString(),
+        QStringLiteral("Editor"));
+
+    // A closed application takes its selection along.
+    pm.selectGroup(editor);
+    removeProcess(1000);
+    removeProcess(1001);
+    pm.refresh();
+    QVERIFY(pm.selectedGroup().isEmpty());
+    QVERIFY(!rows(pm).contains(QStringLiteral("Editor")));
+  }
+
+  void testGroupOrderIsCalm() {
+    addDesktop();
+    ProcessMonitor pm(nullptr, false);
+    pm.setSortMode(ProcessMonitor::SortByMemory);
+    pm.groupModel();
+    const QByteArray scope =
+        "/user.slice/user-1000.slice/user@1000.service/app.slice/"
+        "app-org.test.Editor-1.scope";
+    addProcess(1000, 1, "editor", 19500, scope);
+    pm.refresh();
+    QCOMPARE(rows(pm).mid(0, 2), QStringList({"Player", "Editor"}));
+    // Barely more than the other application: not worth a jump.
+    addProcess(1000, 1, "editor", 20100, scope);
+    pm.refresh();
+    QCOMPARE(rows(pm).mid(0, 2), QStringList({"Player", "Editor"}));
+    addProcess(1000, 1, "editor", 40000, scope);
+    pm.refresh();
+    QCOMPARE(rows(pm).mid(0, 2), QStringList({"Editor", "Player"}));
+  }
+
+  void testGroupSearch() {
+    addDesktop();
+    ProcessMonitor pm(nullptr, false);
+    pm.setSortMode(ProcessMonitor::SortByName);
+    pm.groupModel();
+    pm.refresh();
+    const QStringList helper{"Editor", "- editor-helper"};
+    // Process name, command line and PID find the process in its application.
+    for (const char *query : {"editor-h", "--of=editor-", "1001"}) {
+      pm.setSearchText(QString::fromLatin1(query));
+      QCOMPARE(rows(pm), helper);
+    }
+    // The name of the application keeps it as it was.
+    pm.setSearchText(QStringLiteral("play"));
+    QCOMPARE(rows(pm), QStringList({"Player"}));
+    // What the user closes during a search stays closed.
+    pm.setSearchText(QStringLiteral("editor-h"));
+    pm.setGroupExpanded(QStringLiteral("app:1000:org.test.Editor"), false);
+    pm.refresh();
+    QCOMPARE(rows(pm), QStringList({"Editor"}));
+    pm.setSearchText(QStringLiteral("no such thing"));
+    QCOMPARE(rows(pm), QStringList());
+    QCOMPARE(pm.groupSummary().value("groups").toInt(), 0);
+    pm.setSearchText(QString());
+    QCOMPARE(rows(pm).size(), 5);
+  }
+
+  void testShownState() {
+    const QByteArray scope =
+        "/user.slice/user-1000.slice/user@1000.service/app.slice/"
+        "app-org.test.Editor-1.scope";
+    addProcess(1000, 1, "editor", 100, scope);
+    addProcess(1001, 1000, "editor-helper", 100, scope, 'T');
+    ProcessMonitor pm(nullptr, false);
+    pm.groupModel();
+    pm.refresh();
+    // One paused helper does not pause the application.
+    pm.selectGroup(QStringLiteral("app:1000:org.test.Editor"));
+    QCOMPARE(pm.selectedGroup().value("shownState").toString(),
+             QStringLiteral("S"));
+    pm.selectProcess(1001, 10010);
+    QCOMPARE(pm.selectedProcess().value("shownState").toString(),
+             QStringLiteral("T"));
+  }
+
+  void testEndApplication() {
+    addDesktop();
+    MockSignalProcessMonitor pm;
+    pm.stop();
+    pm.setEndGracePeriod(1200);
+    pm.groupModel();
+    pm.refresh();
+
+    // Nothing is waiting yet.
+    QVERIFY(!pm.forceQuitRemaining().value("ok").toBool());
+    const QString editor = QStringLiteral("app:1000:org.test.Editor");
+    QVERIFY(pm.endGroup(editor).value("ok").toBool());
+    // The main process may close its helpers in order.
+    QCOMPARE(pm.sent, QStringList({"1000:15"}));
+    QCOMPARE(endState(pm), QStringLiteral("closing"));
+    QCOMPARE(pm.endRequest().value("total").toInt(), 2);
+    QVERIFY(!pm.forceQuitRemaining().value("ok").toBool());
+
+    removeProcess(1000);
+    QTRY_COMPARE(pm.sent, QStringList({"1000:15", "1001:15"}));
+    QTRY_COMPARE(endState(pm), QStringLiteral("stuck"));
+    QCOMPARE(pm.endRequest().value("remaining").toInt(), 1);
+
+    // Force only what is left, and only now.
+    QVERIFY(pm.forceQuitRemaining().value("ok").toBool());
+    QCOMPARE(pm.sent, QStringList({"1000:15", "1001:15", "1001:9"}));
+    removeProcess(1001);
+    QTRY_COMPARE(endState(pm), QStringLiteral("closed"));
+    pm.dismissEndRequest();
+    QVERIFY(endState(pm).isEmpty());
+    pm.refresh();
+    QVERIFY(!rows(pm).contains(QStringLiteral("Editor")));
+  }
+
+  void testForcedEndCanFail() {
+    addDesktop();
+    MockSignalProcessMonitor pm;
+    pm.stop();
+    pm.setEndGracePeriod(300);
+    pm.groupModel();
+    pm.refresh();
+    QVERIFY(pm.endProcess(1001, 10010).value("ok").toBool());
+    QTRY_COMPARE(endState(pm), QStringLiteral("stuck"));
+    QVERIFY(pm.forceQuitRemaining().value("ok").toBool());
+    QTRY_COMPARE(endState(pm), QStringLiteral("failed"));
+    QCOMPARE(pm.sent, QStringList({"1001:15", "1001:9"}));
+  }
+
+  void testReusedPidCountsAsClosed() {
+    addDesktop();
+    MockSignalProcessMonitor pm;
+    pm.stop();
+    pm.setEndGracePeriod(300);
+    pm.groupModel();
+    pm.refresh();
+    QVERIFY(pm.endProcess(1001, 10010).value("ok").toBool());
+    // Another program got the number: it must not be taken for the old one.
+    writeFile(QStringLiteral("1001/stat"),
+              "1001 (other) S 1 1 1 0 -1 0 1 0 0 0 5 5 0 0 20 0 1 0 99999 "
+              "1000000 100 0 0\n");
+    QTRY_COMPARE(endState(pm), QStringLiteral("closed"));
+    QCOMPARE(pm.sent, QStringList({"1001:15"}));
+  }
+
+  void testGroupsThatCannotBeEnded() {
+    addDesktop();
+    // This application itself, in a group with a process it started.
+    const int self = int(QCoreApplication::applicationPid());
+    const QByteArray scope =
+        "/user.slice/user-1000.slice/user@1000.service/app.slice/"
+        "app-org.test.Self-9.scope";
+    addProcess(self, 1, "self", 100, scope);
+    addProcess(self + 100000, self, "child", 100, scope);
+    MockSignalProcessMonitor pm;
+    pm.stop();
+    pm.groupModel();
+    pm.refresh();
+    const QHash<QString, QString> obstacles{
+        {QStringLiteral("app:1000:org.test.Self"), QStringLiteral("self")},
+        {QStringLiteral("service:example.service"), QStringLiteral("service")},
+        {QStringLiteral("session:1000"), QStringLiteral("session")}};
+    for (auto it = obstacles.cbegin(); it != obstacles.cend(); ++it) {
+      pm.selectGroup(it.key());
+      QCOMPARE(pm.selectedGroup().value("endObstacle").toString(), it.value());
+      QVERIFY(!pm.endGroup(it.key()).value("ok").toBool());
+    }
+    QVERIFY(!pm.endGroup(QStringLiteral("app:1000:gone")).value("ok").toBool());
+    QVERIFY(pm.sent.isEmpty());
+    QVERIFY(endState(pm).isEmpty());
+  }
+
+  void testSessionProcessIsLeftOutOfItsApplication() {
+    addDesktop();
+    // A shell that was itself started as an application.
+    const QByteArray scope =
+        "/user.slice/user-1000.slice/user@1000.service/app.slice/"
+        "app-org.test.Shell-3.scope";
+    addProcess(5000, 1, "plasmashell", 100, scope);
+    addProcess(5001, 5000, "applet", 100, scope);
+    MockSignalProcessMonitor pm;
+    pm.stop();
+    pm.groupModel();
+    pm.refresh();
+    pm.selectProcess(5000, 50000);
+    QVERIFY(pm.selectedProcess().value("sessionProcess").toBool());
+    pm.endGroup(QStringLiteral("app:1000:org.test.Shell"));
+    QVERIFY(!pm.sent.contains(QStringLiteral("5000:15")));
+  }
+
+  void testResume() {
+    addDesktop();
+    MockSignalProcessMonitor pm;
+    pm.stop();
+    QVERIFY(pm.resumeProcess(1001, 10010).value("ok").toBool());
+    QCOMPARE(pm.sent, QStringList({"1001:18"}));
+  }
+
 private:
   QTemporaryDir m_procDir;
+  QTemporaryDir m_emptyDir;
 };
 
 QTEST_MAIN(TestProcessMonitor)

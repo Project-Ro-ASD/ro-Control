@@ -90,6 +90,63 @@ private slots:
     QVERIFY(gpu.running());
   }
 
+  // Issue #107: driver 620 prints "46.30" instead of "46".
+  void testGpuDecimalTemperature_data() {
+    QTest::addColumn<QString>("reported");
+    QTest::addColumn<int>("expected");
+    QTest::newRow("rounded down") << QStringLiteral("46.30") << 46;
+    QTest::newRow("rounded up") << QStringLiteral("89.70") << 90;
+    QTest::newRow("whole number") << QStringLiteral("61") << 61;
+    QTest::newRow("not a number") << QStringLiteral("nan") << 0;
+    QTest::newRow("out of range") << QStringLiteral("250.5") << 0;
+    QTest::newRow("missing") << QStringLiteral("[N/A]") << 0;
+  }
+
+  void testGpuDecimalTemperature() {
+    QFETCH(QString, reported);
+    QFETCH(int, expected);
+    QTemporaryDir tempDir;
+    QVERIFY(tempDir.isValid());
+    const QString scriptPath =
+        tempDir.filePath(QStringLiteral("fake-nvidia-smi.sh"));
+    QFile script(scriptPath);
+    QVERIFY(script.open(QIODevice::WriteOnly | QIODevice::Text));
+    QTextStream(&script)
+        << "#!/bin/sh\nprintf '0, NVIDIA GeForce RTX 4060, "
+           "GPU-00000000-0000-0000-0000-000000000000, 0000:01:00.0, "
+        << reported
+        << ", 4, 2048, 16384, 30, 15, 100, 315, 405, 4, 4, 8, 8, "
+           "40\\n'\n";
+    script.close();
+    QVERIFY(QFile::setPermissions(scriptPath, QFileDevice::ReadOwner |
+                                                  QFileDevice::WriteOwner |
+                                                  QFileDevice::ExeOwner));
+
+    qputenv("RO_CONTROL_COMMAND_NVIDIA_SMI", scriptPath.toUtf8());
+    GpuMonitor gpu;
+    gpu.stop();
+    // Every published state must keep the identity of the GPU: a chart treats
+    // an empty one as a gap.
+    int withoutIdentity = 0;
+    connect(&gpu, &GpuMonitor::metricsChanged, &gpu, [&] {
+      if (gpu.metrics().value("hardwareId").toString().isEmpty())
+        ++withoutIdentity;
+    });
+    gpu.refresh();
+    gpu.refresh();
+    qunsetenv("RO_CONTROL_COMMAND_NVIDIA_SMI");
+
+    QCOMPARE(withoutIdentity, 0);
+    QCOMPARE(gpu.temperatureC(), expected);
+    // Fan control takes its temperature from this sample.
+    QCOMPARE(gpu.thermalSample().isValid(), expected > 0);
+    QCOMPARE(gpu.thermalSample().temperatureC, expected);
+    const auto metrics = gpu.metrics();
+    QCOMPARE(metrics.contains("temperatureC"), expected > 0);
+    QCOMPARE(metrics.value("temperatureC").toInt(), expected);
+    QCOMPARE(metrics.value("utilizationPercent").toInt(), 4);
+  }
+
   void testGpuPartialTelemetryKeepsMonitorAvailable() {
     QTemporaryDir tempDir;
     QVERIFY(tempDir.isValid());

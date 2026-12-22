@@ -30,9 +30,7 @@ complete -c ro-control -n "__fish_seen_subcommand_from driver; and not __fish_se
 complete -c ro-control -n "__fish_seen_subcommand_from driver; and not __fish_seen_subcommand_from install remove update deep-clean" -a update -d "Update the installed NVIDIA driver"
 complete -c ro-control -n "__fish_seen_subcommand_from driver; and not __fish_seen_subcommand_from install remove update deep-clean" -a deep-clean -d "Remove legacy NVIDIA leftovers"
 
-complete -c ro-control -n "__fish_seen_subcommand_from install" -l proprietary -d "Use the proprietary NVIDIA driver install path"
-complete -c ro-control -n "__fish_seen_subcommand_from install" -l open-source -d "Use the community open-source graphics path"
-complete -c ro-control -n "__fish_seen_subcommand_from install" -l accept-license -d "Confirm NVIDIA license review for the proprietary install path"
+complete -c ro-control -n "__fish_seen_subcommand_from install" -l accept-license -d "Accept the NVIDIA driver license"
 
 complete -c ro-control -n "__fish_seen_subcommand_from fan; and not __fish_seen_subcommand_from status set-speed set-mode set-smoothing reset" -a status -d "Show fan status"
 complete -c ro-control -n "__fish_seen_subcommand_from fan; and not __fish_seen_subcommand_from status set-speed set-mode set-smoothing reset" -a set-speed -d "Set fan speed percentage"

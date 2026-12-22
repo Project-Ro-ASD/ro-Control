@@ -4,6 +4,8 @@
 #include <QTest>
 
 #include "monitor/diskmonitor.h"
+#include "monitor/linuxmetrics.h"
+#include "system/hardwareprobe.h"
 
 class TestDiskMonitor : public QObject {
   Q_OBJECT
@@ -51,6 +53,68 @@ private slots:
       QVERIFY(map.contains(QStringLiteral("usedBytes")));
       QVERIFY(map.contains(QStringLiteral("usagePercent")));
     }
+  }
+
+  // procfs reports size 0 and sysfs a whole page: an atEnd() loop reads
+  // nothing from the first and never leaves the second.
+  void testVirtualFilesAreReadToTheEnd_data() {
+    QTest::addColumn<QString>("path");
+    QTest::newRow("procfs") << QStringLiteral("/proc/self/mounts");
+    QTest::newRow("sysfs") << QStringLiteral("/sys/class/net/lo/uevent");
+  }
+
+  void testVirtualFilesAreReadToTheEnd() {
+    QFETCH(QString, path);
+    QFile file(path);
+    if (!file.open(QIODevice::ReadOnly | QIODevice::Text))
+      QSKIP("This system does not provide the file.");
+    const QStringList lines = RoControl::LinuxMetrics::lines(file);
+    QVERIFY(!lines.isEmpty());
+    QVERIFY(!lines.contains(QString()));
+  }
+
+  void testMountsAreReadFromProcfs() {
+    if (qEnvironmentVariableIsSet("RO_CONTROL_MOUNTS_PATH"))
+      QSKIP("The mount table is overridden.");
+    QFile mounts(QStringLiteral("/proc/mounts"));
+    QVERIFY(mounts.open(QIODevice::ReadOnly));
+    QVERIFY(mounts.size() == 0);
+    bool rootOnBlockDevice = false;
+    for (const auto &line : mounts.readAll().split('\n')) {
+      const auto fields = line.split(' ');
+      if (fields.value(0).startsWith("/dev/") && fields.value(1) == "/")
+        rootOnBlockDevice = true;
+    }
+    if (!rootOnBlockDevice)
+      QSKIP("The root file system is not on a block device here.");
+
+    DiskMonitor monitor;
+    monitor.stop();
+    monitor.refresh();
+    bool rootFound = false;
+    for (const auto &entry : monitor.diskStats()) {
+      const auto disk = entry.toMap();
+      if (disk.value(QStringLiteral("mountPoint")).toString() !=
+          QStringLiteral("/"))
+        continue;
+      rootFound = true;
+      QVERIFY(disk.value(QStringLiteral("capacityAvailable")).toBool());
+      QVERIFY(disk.value(QStringLiteral("totalBytes")).toULongLong() > 0);
+    }
+    QVERIFY(rootFound);
+  }
+
+  void testLoadedModulesAreReadFromProcfs() {
+    if (qEnvironmentVariableIsSet("RO_CONTROL_PROC_MODULES_PATH"))
+      QSKIP("The module list is overridden.");
+    QFile modules(QStringLiteral("/proc/modules"));
+    if (!modules.open(QIODevice::ReadOnly))
+      QSKIP("This kernel has no module list.");
+    const auto first = modules.readAll().split(' ').value(0);
+    if (first.isEmpty())
+      QSKIP("No kernel module is loaded.");
+    QVERIFY(RoControl::HardwareProbe::isKernelModuleLoaded(
+        QString::fromLatin1(first)));
   }
 
   void testPartitionCountersAndMissingCapacity() {

@@ -24,8 +24,8 @@ Print a concise system and driver status summary.
 .B diagnostics
 Print a full diagnostics snapshot.
 .TP
-.BI "driver install " [ "--proprietary" " | " "--open-source" ] " [--accept-license]"
-Install the NVIDIA driver stack. The proprietary path is the default.
+.B driver install \-\-accept-license
+Install the NVIDIA driver that matches the graphics card in this system.
 .TP
 .B driver remove
 Remove installed NVIDIA packages.
@@ -157,14 +157,8 @@ and
 .BR resources
 output as JSON.
 .TP
-.B \-\-proprietary
-Use the proprietary NVIDIA driver install path.
-.TP
-.B \-\-open-source
-Install NVIDIA Open Kernel Modules (akmod-nvidia-open).
-.TP
 .B \-\-accept-license
-Confirm that the NVIDIA license has been reviewed for the proprietary install path.
+Accept the NVIDIA driver license. Required by \fBdriver install\fR.
 .SH EXIT STATUS
 .TP
 .B 0

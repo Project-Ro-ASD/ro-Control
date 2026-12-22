@@ -1,5 +1,6 @@
 #include <QDir>
 #include <QFile>
+#include <QFileInfo>
 #include <QTemporaryDir>
 #include <QTest>
 #include <QTextStream>
@@ -376,6 +377,94 @@ private slots:
     qunsetenv("RO_CONTROL_FAN_SYSFS_ROOT");
   }
 
+  // Issue #109: an ASUS laptop reports all of its fans under one chip.
+  void testLaptopFirmwareFanNames() {
+    QTemporaryDir tempDir;
+    QVERIFY(tempDir.isValid());
+    const auto write = [&](const QString &name, const QByteArray &content) {
+      const QString path = tempDir.filePath(name);
+      QDir().mkpath(QFileInfo(path).path());
+      QFile file(path);
+      if (file.open(QIODevice::WriteOnly))
+        file.write(content);
+    };
+    write(QStringLiteral("hwmon0/name"), "acpi_fan\n");
+    write(QStringLiteral("hwmon0/fan1_input"), "4130\n");
+    write(QStringLiteral("hwmon1/name"), "asus\n");
+    write(QStringLiteral("hwmon1/fan1_label"), "cpu_fan\n");
+    write(QStringLiteral("hwmon1/fan1_input"), "4100\n");
+    write(QStringLiteral("hwmon1/fan2_label"), "gpu_fan\n");
+    write(QStringLiteral("hwmon1/fan2_input"), "4300\n");
+    write(QStringLiteral("hwmon1/fan3_label"), "mid_fan\n");
+    write(QStringLiteral("hwmon1/fan3_input"), "2600\n");
+
+    qputenv("RO_CONTROL_FAN_SYSFS_ROOT", tempDir.path().toUtf8());
+    FanController fan;
+    fan.stop();
+    fan.runHardwareSetup();
+    const QVariantList channels = fan.systemFans();
+    qunsetenv("RO_CONTROL_FAN_SYSFS_ROOT");
+
+    QStringList seen;
+    for (const QVariant &channel : channels) {
+      const auto map = channel.toMap();
+      seen.append(QStringLiteral("%1|%2|%3")
+                      .arg(map.value(QStringLiteral("type")).toString(),
+                           map.value(QStringLiteral("name")).toString(),
+                           map.value(QStringLiteral("rpm")).toString()));
+    }
+    QCOMPARE(seen, QStringList({QStringLiteral("CPU|CPU Fan|4100"),
+                                QStringLiteral("GPU|GPU Fan|4300"),
+                                QStringLiteral("SYS|Mid Fan|2600")}));
+    // The firmware's GPU fan is not a fan the GPU driver can address.
+    QCOMPARE(fan.fanCount(), 1);
+  }
+
+  void testGpuFanReadingComesFromTheGpu() {
+    QTemporaryDir tempDir;
+    QVERIFY(tempDir.isValid());
+    const auto write = [&](const QString &path, const QByteArray &value) {
+      QFile file(tempDir.filePath(path));
+      return QDir().mkpath(QFileInfo(file).path()) &&
+             file.open(QIODevice::WriteOnly) && file.write(value) > 0;
+    };
+    QVERIFY(write(QStringLiteral("hwmon0/name"), "amdgpu\n"));
+    QVERIFY(write(QStringLiteral("hwmon0/fan1_input"), "1500\n"));
+    QVERIFY(write(QStringLiteral("hwmon1/name"), "nct6799\n"));
+    QVERIFY(write(QStringLiteral("hwmon1/fan1_input"), "900\n"));
+    QVERIFY(write(QStringLiteral("hwmon1/pwm1"), "255\n"));
+
+    qputenv("RO_CONTROL_FAN_SYSFS_ROOT", tempDir.path().toUtf8());
+    FanController fan;
+    fan.stop();
+    fan.runHardwareSetup();
+    qunsetenv("RO_CONTROL_FAN_SYSFS_ROOT");
+
+    QCOMPARE(fan.currentRpm(), 1500);
+    QCOMPARE(fan.currentFanSpeedPercent(), 0);
+  }
+
+  void testNvidiaCardWithoutControllableFan() {
+    QTemporaryDir tempDir;
+    QVERIFY(tempDir.isValid());
+    QFile script(tempDir.filePath(QStringLiteral("nvidia-settings")));
+    QVERIFY(script.open(QIODevice::WriteOnly));
+    script.write("#!/bin/sh\n"
+                 "echo \"ERROR: Error while querying attribute "
+                 "'GPUFanControlState' (Operation not supported).\" >&2\n");
+    script.close();
+    QVERIFY(
+        script.setPermissions(QFileDevice::ReadOwner | QFileDevice::ExeOwner));
+
+    qputenv("RO_CONTROL_COMMAND_NVIDIA_SETTINGS", script.fileName().toUtf8());
+    FanController fan;
+    fan.stop();
+    fan.runHardwareSetup();
+    qunsetenv("RO_CONTROL_COMMAND_NVIDIA_SETTINGS");
+
+    QVERIFY(!fan.hardwareType().contains(QStringLiteral("NVIDIA")));
+  }
+
   void testMockNvidiaSettingsCommand() {
     QTemporaryDir tempDir;
     QVERIFY(tempDir.isValid());
@@ -384,7 +473,7 @@ private slots:
         tempDir.filePath(QStringLiteral("fake-nvidia-settings.sh"));
     QFile script(scriptPath);
     QVERIFY(script.open(QIODevice::WriteOnly | QIODevice::Text));
-    script.write("#!/bin/sh\nexit 0\n");
+    script.write("#!/bin/sh\necho 0\n");
     script.close();
     QVERIFY(QFile::setPermissions(scriptPath, QFileDevice::ReadOwner |
                                                   QFileDevice::WriteOwner |

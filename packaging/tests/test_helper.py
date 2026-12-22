@@ -26,6 +26,18 @@ class HelperSecurityTests(unittest.TestCase):
         for tool in ('dnf', 'akmods', 'dracut', 'grubby', 'nvidia-smi',
                      'kill', 'renice', 'systemctl', 'reboot', 'tuned-adm'):
             self._install_fake_tool(tool)
+        # What is installed: the driver package, the module built from it and
+        # the kernels whose boot image holds a copy of the driver.
+        for name, body in (
+            ('rpm', 'case "$*" in *VERSION*) echo "${FAKE_DRIVER-620.85.02}" ;;'
+                    ' *) printf "%s\\n" ${FAKE_AKMODS:-} ;; esac'),
+            ('modinfo', '[ -n "${FAKE_MODULE-620.85.02}" ] || exit 1; echo "${FAKE_MODULE-620.85.02}"'),
+            ('lsinitrd', 'echo usr/lib/modules/k/nvidia-wmi-ec-backlight.ko.xz\n'
+                         'case " ${FAKE_STALE_IMAGES:-} " in *" $2 "*) echo usr/lib/modules/k/extra/nvidia/nvidia-drm.ko.xz ;; esac'),
+        ):
+            script = self.bin_dir / name
+            script.write_text('#!/bin/sh\n' + body + '\n')
+            script.chmod(0o755)
 
         real_flock = shutil.which('flock') or '/usr/bin/flock'
         if os.path.exists(real_flock):
@@ -35,6 +47,7 @@ class HelperSecurityTests(unittest.TestCase):
         osrelease = self.test_root / 'proc' / 'sys' / 'kernel' / 'osrelease'
         osrelease.parent.mkdir(parents=True)
         osrelease.write_text('7.3.8-200.fc44.x86_64\n')
+        self._add_kernel_headers('7.3.8-200.fc44.x86_64')
 
         self.env = dict(
             os.environ,
@@ -61,6 +74,16 @@ class HelperSecurityTests(unittest.TestCase):
             'exit "${TEST_TOOL_EXIT:-0}"\n'
         )
         script.chmod(0o755)
+
+    def _add_kernel(self, release):
+        kernel = self.test_root / 'usr/lib/modules' / release
+        kernel.mkdir(parents=True)
+        (kernel / 'vmlinuz').write_text('')
+
+    def _add_kernel_headers(self, release):
+        headers = self.test_root / 'usr/src/kernels' / release
+        headers.mkdir(parents=True)
+        (headers / 'Makefile').write_text('')
 
     def _write_fake_proc_stat(self, pid, start_ticks, comm='proc'):
         proc_dir = self.test_root / 'proc' / str(pid)
@@ -115,10 +138,9 @@ class HelperSecurityTests(unittest.TestCase):
     def test_nvidia_driver_batch_and_actions(self):
         batch = '\n'.join([
             'nvidia-enable-rpmfusion\t44',
-            'nvidia-install-proprietary',
+            'nvidia-install-driver\tcurrent',
             'nvidia-build-akmods',
             'nvidia-rebuild-initramfs',
-            'nvidia-install-wayland-support',
             'nvidia-configure-boot-args',
         ]) + '\n'
         res = self.run_helper('--batch', stdin=batch)
@@ -128,38 +150,119 @@ class HelperSecurityTests(unittest.TestCase):
             res.stdout,
         )
         self.assertIn('arg=akmod-nvidia\n', res.stdout)
+        self.assertIn('arg=nvidia-settings\n', res.stdout)
         # A fresh system has no kernel-devel; akmods needs the running kernel's.
         self.assertIn('arg=kernel-devel-7.3.8-200.fc44.x86_64\n', res.stdout)
+        # Without this dnf adds the newest kernel, without its kernel-modules.
+        self.assertIn('arg=kernel-devel-matched-7.3.8-200.fc44.x86_64\n', res.stdout)
 
-        opn = self.run_helper('nvidia-install-open')
-        self.assertEqual(opn.returncode, 0, opn.stderr)
-        self.assertIn('arg=akmod-nvidia-open\n', opn.stdout)
-        self.assertIn('arg=kernel-devel-7.3.8-200.fc44.x86_64\n', opn.stdout)
+        legacy = self.run_helper('nvidia-install-driver', '580xx')
+        self.assertEqual(legacy.returncode, 0, legacy.stderr)
+        self.assertIn('arg=akmod-nvidia-580xx\n', legacy.stdout)
+        self.assertIn('arg=nvidia-settings-580xx\n', legacy.stdout)
+        self.assertIn('arg=kernel-devel-7.3.8-200.fc44.x86_64\n', legacy.stdout)
         self.assertIn('tool=akmods\n', res.stdout)
-        self.assertIn('tool=dracut\n', res.stdout)
-        self.assertIn('arg=nvidia nvidia_modeset nvidia_uvm nvidia_drm\n', res.stdout)
-        self.assertIn('arg=egl-wayland\n', res.stdout)
         self.assertIn('tool=grubby\n', res.stdout)
         self.assertIn('arg=--args=nvidia-drm.modeset=1 nvidia-drm.fbdev=1\n', res.stdout)
 
-        upd = self.run_helper('nvidia-update-driver', 'distro-sync', 'akmod-nvidia-open',
-                              '3:570.86.16-1.fc44')
+        upd = self.run_helper('nvidia-update-driver', 'distro-sync', 'akmod-nvidia-580xx',
+                              '3:580.196.07-1.fc44')
         self.assertEqual(upd.returncode, 0, upd.stderr)
         self.assertIn('arg=distro-sync\n', upd.stdout)
-        self.assertIn('arg=akmod-nvidia-open-3:570.86.16-1.fc44\n', upd.stdout)
+        self.assertIn('arg=akmod-nvidia-580xx-3:580.196.07-1.fc44\n', upd.stdout)
+        self.assertIn('arg=nvidia-settings-580xx\n', upd.stdout)
+
+        remove = self.run_helper('nvidia-remove-driver')
+        self.assertEqual(remove.returncode, 0, remove.stderr)
+        # Built modules keep the userspace driver installed if they stay.
+        for spec in ('akmod-nvidia*', 'kmod-nvidia*', 'xorg-x11-drv-nvidia*',
+                     'nvidia-settings*', 'nvidia-modprobe*', 'nvidia-persistenced*'):
+            self.assertIn(f'arg={spec}\n', remove.stdout)
+        args = self.run_helper('nvidia-configure-boot-args', '--remove')
+        self.assertEqual(args.returncode, 0, args.stderr)
+        self.assertIn('arg=--remove-args=nvidia-drm.modeset nvidia-drm.fbdev\n', args.stdout)
 
         deep = self.run_helper('nvidia-deep-clean')
         self.assertEqual(deep.returncode, 0, deep.stderr)
         self.assertIn('arg=xorg-x11-drv-nvidia*\n', deep.stdout)
         self.assertIn('arg=clean\narg=all\n', deep.stdout)
 
+    def test_nvidia_steps_use_the_kernel_that_starts_next(self):
+        for release in ('7.3.8-200.fc44.x86_64', '7.3.10-200.fc44.x86_64', '7.3.9-300.fc44.x86_64'):
+            self._add_kernel(release)
+        install = self.run_helper('nvidia-install-driver', 'current')
+        self.assertIn('arg=kernel-devel-7.3.10-200.fc44.x86_64\n', install.stdout)
+        # Its headers are missing, so the build step gets them first.
+        build = self.run_helper('nvidia-build-akmods')
+        self.assertEqual(build.returncode, 0, build.stderr)
+        self.assertLess(build.stdout.index('arg=kernel-devel-matched-7.3.10-200.fc44.x86_64\n'),
+                        build.stdout.index('tool=akmods\n'))
+        self.assertIn('arg=--kernels\narg=7.3.10-200.fc44.x86_64\n', build.stdout)
+
+    def test_nvidia_build_checks_the_module_itself(self):
+        # akmods exits with 0 whether or not the build worked.
+        for module in ('', '620.70.06'):
+            res = self.run_helper('nvidia-build-akmods', env=dict(self.env, FAKE_MODULE=module))
+            self.assertEqual(res.returncode, 1, module)
+            self.assertIn('could not be built for kernel 7.3.8-200.fc44.x86_64', res.stderr)
+            self.assertIn('ro-control-helper: action-failed: nvidia-build-akmods 1', res.stderr)
+            self.assertNotIn('action-done', res.stderr)
+        # Its log says why: the first compiler errors, not what followed.
+        log = self.test_root / 'var/cache/akmods/nvidia/620.85.02-1-for-7.3.8-200.fc44.x86_64.failed.log'
+        log.parent.mkdir(parents=True)
+        log.write_text(
+            '2026/12/22 18:11:51 akmodsbuild: nv.c:12:5: error: too few arguments\n'
+            '2026/12/22 18:11:51 akmodsbuild: make: *** [Makefile:131: modules] Error 2\n'
+            '2026/12/22 18:11:51 akmodsbuild: error: Bad exit status from /var/tmp/rpm-tmp.x (%build)\n')
+        res = self.run_helper('nvidia-build-akmods', env=dict(self.env, FAKE_MODULE=''))
+        self.assertIn('\nnv.c:12:5: error: too few arguments\nBuild log: ', res.stderr)
+        self.assertNotIn('Bad exit status', res.stderr)
+        # akmods --rebuild installs nothing when no module is installed yet.
+        for module, rebuilds in (('620.85.02', True), ('', False)):
+            res = self.run_helper('nvidia-build-akmods', '--rebuild',
+                                  env=dict(self.env, FAKE_MODULE=module))
+            self.assertEqual('arg=--rebuild\n' in res.stdout, rebuilds)
+        self.assertNotIn('tool=dnf\n', res.stdout)
+
+    def test_only_boot_images_with_a_driver_copy_are_written(self):
+        for release in ('7.3.8-200.fc44.x86_64', '7.3.10-200.fc44.x86_64'):
+            self._add_kernel(release)
+        res = self.run_helper('nvidia-rebuild-initramfs')
+        self.assertEqual(res.returncode, 0, res.stderr)
+        self.assertIn('action-done: nvidia-rebuild-initramfs', res.stderr)
+        self.assertNotIn('tool=dracut', res.stdout)
+
+        env = dict(self.env, FAKE_STALE_IMAGES='7.3.8-200.fc44.x86_64')
+        res = self.run_helper('nvidia-rebuild-initramfs', env=env)
+        self.assertEqual(res.returncode, 0, res.stderr)
+        self.assertEqual(res.stdout.count('tool=dracut\n'), 1)
+        self.assertIn('arg=--force\narg=--kver\narg=7.3.8-200.fc44.x86_64\n', res.stdout)
+        self.assertNotIn('nvidia', res.stdout)
+
+    def test_nvidia_install_replaces_another_branch_first(self):
+        for installed, removes in (('akmod-nvidia', True), ('akmod-nvidia-580xx', False),
+                                   ('', False)):
+            res = self.run_helper('nvidia-install-driver', '580xx',
+                                  env=dict(self.env, FAKE_AKMODS=installed))
+            self.assertEqual(res.returncode, 0, res.stderr)
+            self.assertEqual('arg=kmod-nvidia*\n' in res.stdout, removes, installed)
+            self.assertIn('arg=akmod-nvidia-580xx\n', res.stdout)
+
+    def test_video_codec_packages_per_vendor(self):
+        for vendor, package in (('amd', 'mesa-va-drivers-freeworld'),
+                                ('intel', 'intel-media-driver')):
+            res = self.run_helper('gpu-install-video-codecs', vendor)
+            self.assertEqual(res.returncode, 0, res.stderr)
+            self.assertIn(f'arg={package}\n', res.stdout)
+        self.assertEqual(self.run_helper('gpu-install-video-codecs', 'nvidia').returncode, 64)
+
     def test_nvidia_install_rejects_unreadable_or_unsafe_kernel_release(self):
         osrelease = self.test_root / 'proc' / 'sys' / 'kernel' / 'osrelease'
         for content in ('7.3.8 --nogpgcheck\n', '-7.3.8\n', '7.3.8;id\n', ''):
             osrelease.write_text(content)
-            res = self.run_helper('nvidia-install-proprietary')
+            res = self.run_helper('nvidia-install-driver', 'current')
             self.assertEqual(res.returncode, 70, (content, res.stderr))
-            self.assertIn('running kernel release could not be read', res.stderr)
+            self.assertIn('installed kernel release could not be read', res.stderr)
             self.assertNotIn('tool=dnf', res.stdout)
 
     def test_gpu_power_process_and_system_actions(self):
@@ -228,6 +331,10 @@ class HelperSecurityTests(unittest.TestCase):
             ('nvidia-enable-rpmfusion', '44/../../evil'),
             ('nvidia-update-driver', 'remove', 'akmod-nvidia'),
             ('nvidia-update-driver', 'install', 'bash'),
+            ('nvidia-update-driver', 'install', 'akmod-nvidia-open'),
+            ('nvidia-install-driver',),
+            ('nvidia-install-driver', '470xx'),
+            ('nvidia-install-driver', 'current --nogpgcheck'),
             ('nvidia-update-driver', 'install', 'akmod-nvidia', '--nogpgcheck'),
             ('nvidia-build-akmods', '--kernels', 'evil'),
             ('gpu-set-power-limit', '0', '0'),

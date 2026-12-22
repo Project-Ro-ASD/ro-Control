@@ -128,12 +128,8 @@ QString buildHelpText(const QString &applicationName,
   stream << "  ai [--json]                Show read-only local AI hardware "
             "capabilities and runtime status.\n\n";
   stream << "Driver install options:\n";
-  stream << "  --proprietary              Install the proprietary akmod-nvidia "
-            "stack.\n";
-  stream << "  --open-source              Install NVIDIA Open Kernel Modules "
-            "(akmod-nvidia-open).\n";
-  stream << "  --accept-license           Confirm NVIDIA license review for "
-            "the proprietary install path.\n\n";
+  stream << "  --accept-license           Accept the NVIDIA driver license "
+            "(required).\n\n";
   stream << "Global options:\n";
   stream << "  -h, --help                 Show help and exit.\n";
   stream << "  -v, --version              Show version and exit.\n";
@@ -148,8 +144,7 @@ QString buildHelpText(const QString &applicationName,
   stream << "  " << applicationName << " diagnostics --json\n";
   stream << "  " << applicationName << " power status\n";
   stream << "  " << applicationName << " power set-limit 180\n";
-  stream << "  " << applicationName
-         << " driver install --proprietary --accept-license\n";
+  stream << "  " << applicationName << " driver install --accept-license\n";
   stream << "  " << applicationName << " driver update\n";
 
   return help;
@@ -190,13 +185,13 @@ void configureParser(QCommandLineParser &parser, const QString &applicationName,
   parser.addOption(
       QCommandLineOption({QStringLiteral("session")},
                          QStringLiteral("Bind daemon to the session D-Bus.")));
-  parser.addOption(QCommandLineOption(
-      {QStringLiteral("proprietary")},
-      QStringLiteral("Use the proprietary NVIDIA driver install path.")));
-  parser.addOption(QCommandLineOption(
-      {QStringLiteral("open-source")},
-      QStringLiteral(
-          "Install NVIDIA Open Kernel Modules (akmod-nvidia-open).")));
+  // Accepted so that scripts written for 1.4 keep working: the right driver
+  // for the card is now chosen automatically.
+  QCommandLineOption proprietaryOption(
+      QStringLiteral("proprietary"),
+      QStringLiteral("Has no effect; kept for older scripts."));
+  proprietaryOption.setFlags(QCommandLineOption::HiddenFromHelp);
+  parser.addOption(proprietaryOption);
   parser.addOption(QCommandLineOption(
       {QStringLiteral("accept-license")},
       QStringLiteral("Confirm that the NVIDIA license was reviewed.")));
@@ -228,11 +223,6 @@ ParsedCommand invalidJsonOption() {
       "`network`, `resources`, `services`, or `updates`."));
 }
 
-bool hasConflictingInstallModeOptions(const QCommandLineParser &parser) {
-  return parser.isSet(QStringLiteral("proprietary")) &&
-         parser.isSet(QStringLiteral("open-source"));
-}
-
 } // namespace
 
 ParsedCommand parseArguments(const QStringList &arguments,
@@ -259,7 +249,6 @@ ParsedCommand parseArguments(const QStringList &arguments,
   const bool systemBusFlag = parser.isSet(QStringLiteral("system"));
   const bool sessionBusFlag = parser.isSet(QStringLiteral("session"));
   const bool proprietary = parser.isSet(QStringLiteral("proprietary"));
-  const bool openSource = parser.isSet(QStringLiteral("open-source"));
   const bool acceptLicense = parser.isSet(QStringLiteral("accept-license"));
   const QStringList positional = parser.positionalArguments();
 
@@ -310,11 +299,6 @@ ParsedCommand parseArguments(const QStringList &arguments,
     return command;
   }
 
-  if (hasConflictingInstallModeOptions(parser)) {
-    return invalidCommand(QStringLiteral(
-        "--proprietary and --open-source cannot be used together."));
-  }
-
   if (help) {
     if (json) {
       return invalidJsonOption();
@@ -351,14 +335,14 @@ ParsedCommand parseArguments(const QStringList &arguments,
     return invalidJsonOption();
   }
 
-  if (proprietary || openSource || acceptLicense) {
+  if (proprietary || acceptLicense) {
     const bool isDriverInstall =
         (positional.value(0) == QStringLiteral("driver") &&
          positional.value(1) == QStringLiteral("install")) ||
         positional.value(0) == QStringLiteral("install-driver");
     if (!isDriverInstall) {
       return invalidCommand(
-          QStringLiteral("--proprietary, --open-source and --accept-license "
+          QStringLiteral("--proprietary and --accept-license "
                          "can only be used with `driver install`."));
     }
   }
@@ -508,13 +492,8 @@ ParsedCommand parseArguments(const QStringList &arguments,
       return invalidCommand(QStringLiteral(
           "`install-driver` does not take positional arguments."));
     }
-    if (openSource && acceptLicense) {
-      return invalidCommand(QStringLiteral(
-          "--accept-license is only valid with the proprietary install path."));
-    }
     ParsedCommand command;
-    command.action = openSource ? CommandAction::InstallOpenSourceDriver
-                                : CommandAction::InstallProprietaryDriver;
+    command.action = CommandAction::InstallDriver;
     command.acceptLicense = acceptLicense;
     return command;
   }
@@ -899,18 +878,12 @@ ParsedCommand parseArguments(const QStringList &arguments,
 
     ParsedCommand command;
     command.acceptLicense = acceptLicense;
-    command.action = openSource ? CommandAction::InstallOpenSourceDriver
-                                : CommandAction::InstallProprietaryDriver;
-
-    if (openSource && acceptLicense) {
-      return invalidCommand(QStringLiteral(
-          "--accept-license is only valid with the proprietary install path."));
-    }
+    command.action = CommandAction::InstallDriver;
 
     return command;
   }
 
-  if (proprietary || openSource || acceptLicense) {
+  if (proprietary || acceptLicense) {
     return invalidCommand(QStringLiteral(
         "Install-specific options can only be used with `driver install`."));
   }

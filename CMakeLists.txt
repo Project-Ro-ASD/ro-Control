@@ -125,11 +125,14 @@ set(BACKEND_SOURCES
     src/backend/nvidia/detector.cpp
     src/backend/nvidia/drivertransaction.cpp
     src/backend/nvidia/installer.cpp
+    src/backend/nvidia/nvidiasupport.cpp
     src/backend/nvidia/updater.cpp
     src/backend/nvidia/versionparser.cpp
     src/backend/monitor/gpumonitor.cpp
     src/backend/monitor/cpumonitor.cpp
     src/backend/monitor/rammonitor.cpp
+    src/backend/monitor/processgroups.cpp
+    src/backend/monitor/processgrouplist.cpp
     src/backend/monitor/processmonitor.cpp
     src/backend/monitor/diskmonitor.cpp
     src/backend/monitor/networkmonitor.cpp
@@ -276,6 +279,10 @@ set(RO_CONTROL_NAVIGATION_ICONS
     src/qml/assets/navigation/system-shutdown.svg
     src/qml/assets/navigation/office-chart-line.svg
     src/qml/assets/navigation/view-processes.svg
+    src/qml/assets/navigation/process-application.svg
+    src/qml/assets/navigation/process-program.svg
+    src/qml/assets/navigation/process-service.svg
+    src/qml/assets/navigation/process-terminal.svg
 )
 qt_add_qml_module(ro-control
     URI "rocontrol"
@@ -325,6 +332,9 @@ qt_add_qml_module(ro-control
         src/qml/components/RefreshToolButton.qml
         src/qml/components/ActionButton.qml
         src/qml/components/ThemedDialog.qml
+        src/qml/components/ProcessIcon.qml
+        src/qml/components/ProcessTable.qml
+        src/qml/components/ProcessDetails.qml
         src/qml/components/DetailRow.qml
         src/qml/components/SectionPanel.qml
         src/qml/components/StatusBanner.qml
@@ -332,6 +342,7 @@ qt_add_qml_module(ro-control
         src/qml/components/TelemetryHistory.qml
         src/qml/components/SidebarMenu.qml
         src/qml/components/FanSettingsPopup.qml
+        src/qml/components/GpuDriverCard.qml
         src/qml/components/FanRescanPopup.qml
     RESOURCES
         ${RO_CONTROL_NAVIGATION_ICONS}
@@ -350,16 +361,19 @@ set_target_properties(ro-control PROPERTIES
 )
 
 if(Qt6LinguistTools_FOUND)
-    # English strings ship directly from source code. Keep the English TS file
-    # for catalog maintenance, but only compile non-source locales into .qm.
+    # English texts come from the source code. The English file supplies their
+    # plural forms ("1 process", "2 processes"), so only what differs from the
+    # source is compiled.
     set(TS_FILES
         i18n/ro-control_de.ts
+        i18n/ro-control_en.ts
         i18n/ro-control_es.ts
         i18n/ro-control_tr.ts
     )
 
     qt_add_translations(ro-control
         TS_FILES ${TS_FILES}
+        LRELEASE_OPTIONS -removeidentical
         RESOURCE_PREFIX "/i18n"
     )
 endif()
