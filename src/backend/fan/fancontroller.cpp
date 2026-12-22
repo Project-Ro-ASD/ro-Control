@@ -1614,7 +1614,11 @@ void FanController::detectHardwareCapabilities(bool force) {
         return;
       }
 
-      if (testRes.success() && !hasPermissionError) {
+      // On a card without a controllable fan, as in most laptops, the tool
+      // prints an error but still exits with 0. Only a value counts.
+      bool hasControlState = false;
+      testRes.stdout.trimmed().toInt(&hasControlState);
+      if (testRes.success() && hasControlState) {
         const auto uuid =
             runner.run(QStringLiteral("nvidia-settings"),
                        {QStringLiteral("-q"), QStringLiteral("[gpu:0]/GPUUUID"),
@@ -1832,6 +1836,11 @@ void FanController::updateSystemFansTelemetry() {
       const QString basePath = entry.absoluteFilePath();
       const QString chipName = readTextFile(basePath + QStringLiteral("/name"));
       const bool gpuHwmon = isGpuHwmon(chipName);
+      // On laptops this is the CPU fan, which the laptop's own driver reports.
+      if (chipName == QStringLiteral("acpi_fan") &&
+          !s_cachedCpuFanRpmInput.isEmpty()) {
+        continue;
+      }
 
       const QFileInfoList fanInputs = QDir(basePath).entryInfoList(
           {QStringLiteral("fan*_input")}, QDir::Files, QDir::Name);
@@ -2217,6 +2226,11 @@ void FanController::readCurrentFanTelemetry() {
 
   for (const QFileInfo &entry : hwmonEntries) {
     const QString path = entry.absoluteFilePath();
+    // Mainboard chips have a fan1 and a pwm1 as well.
+    if (hwmonEntries.size() > 1 &&
+        !isGpuHwmon(readTextFile(path + QStringLiteral("/name")))) {
+      continue;
+    }
     const QString fanInputPath = path + QStringLiteral("/fan1_input");
     if (QFile::exists(fanInputPath)) {
       bool ok = false;

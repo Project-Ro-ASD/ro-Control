@@ -254,13 +254,12 @@ int main(int argc, char *argv[]) {
     diskMonitor.stop();
     networkMonitor.stop();
 
-    QObject::connect(
-        &cpuMonitor, &CpuMonitor::temperatureCChanged, &fanController, [&]() {
-          fanController.updateCpuTemperature(cpuMonitor.temperatureC());
-        });
-    QObject::connect(
-        &cpuMonitor, &CpuMonitor::temperatureCChanged, &healthGuard,
-        [&]() { healthGuard.updateCpuTemperature(cpuMonitor.temperatureC()); });
+    const auto updateCpuTemperature = [&] {
+      fanController.updateCpuTemperature(cpuMonitor.temperatureC());
+      healthGuard.updateCpuTemperature(cpuMonitor.temperatureC());
+    };
+    QObject::connect(&cpuMonitor, &CpuMonitor::temperatureCChanged,
+                     &fanController, updateCpuTemperature);
     QObject::connect(
         &gpuMonitor, &GpuMonitor::powerDrawWChanged, &powerController,
         [&]() { powerController.updatePowerDraw(gpuMonitor.powerDrawW()); });
@@ -277,6 +276,9 @@ int main(int argc, char *argv[]) {
           << Qt::endl;
       return 1;
     }
+
+    // The monitor took its first sample before it was connected.
+    updateCpuTemperature();
 
     out << "ro-Control daemon active. D-Bus service: "
         << dbusService.serviceName() << " (Control1 + legacy compatibility)"
