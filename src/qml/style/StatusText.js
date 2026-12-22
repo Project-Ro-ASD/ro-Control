@@ -211,6 +211,42 @@ function processStateHelp(code) {
     }
 }
 
+// What a service is doing: ActiveState and SubState of systemd in plain words.
+function serviceState(active, sub, bootState) {
+    if ((sub ?? "").startsWith("auto-restart"))
+        return qsTr("Keeps restarting");
+    switch (active) {
+    case "failed": return qsTr("Stopped with an error");
+    case "active": return sub === "exited" ? qsTr("Finished its work") : qsTr("Running");
+    case "reloading":
+    case "refreshing": return qsTr("Running");
+    case "activating": return qsTr("Starting");
+    case "deactivating": return qsTr("Stopping");
+    default: return (bootState ?? "").startsWith("masked") ? qsTr("Blocked") : qsTr("Off");
+    }
+}
+
+// Why an action on a service did not lead to what was asked for.
+function serviceProblem(action) {
+    switch (action?.result) {
+    case "crashed": return qsTr("It started, but then stopped with an error. Its log says why.");
+    case "access_denied": return qsTr("Nothing was changed, because permission was not given.");
+    case "job_failed":
+        if (action.jobResult === "dependency")
+            return qsTr("It could not be started, because another service it needs did not start.");
+        return action.action === "stop" ? qsTr("It could not be stopped. Its log says why.")
+                                        : qsTr("It could not be started. Its log says why.");
+    case "not_found": return qsTr("This service is no longer installed.");
+    case "disconnected":
+    case "timeout": return qsTr("The system did not answer, so nothing was changed. Try again.");
+    case "outcome_unknown": return qsTr("The system did not say whether it worked. The state shown is the current one.");
+    case "unsupported_state": return qsTr("The system does not let this setting be changed.");
+    case "verification_failed": return qsTr("The setting did not stay as you chose it. Try again.");
+    case "provider_error": return qsTr("The system refused the request.");
+    default: return "";
+    }
+}
+
 // What the helper processes of a browser or a similar application do.
 function processHelperRole(code) {
     switch (code) {

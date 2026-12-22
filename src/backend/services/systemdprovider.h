@@ -5,6 +5,7 @@
 #include <QHash>
 #include <QObject>
 #include <QTimer>
+#include <functional>
 #include <memory>
 
 #include "services/servicetypes.h"
@@ -22,8 +23,8 @@ public:
   virtual void fetchServiceDetail(const ServiceId &serviceId,
                                   quint64 requestId);
   virtual void resolveServiceByPid(quint32 pid, quint64 requestId);
-  bool runServiceAction(const ServiceId &id, const QString &action,
-                        bool interactive);
+  virtual bool runServiceAction(const ServiceId &id, const QString &action,
+                                bool interactive);
   static bool canManage(const ServiceId &id);
   virtual bool isConnected(ServiceScope scope) const;
 
@@ -67,6 +68,9 @@ private:
   QDBusConnection busForScope(ServiceScope scope) const;
   void markDisconnected(ServiceScope scope);
   void checkReconnect();
+  // Reports whether one of the sockets, timers or paths is waiting.
+  void checkTriggers(const QDBusConnection &bus, const QStringList &units,
+                     const std::function<void(bool)> &done);
 
   QDBusServiceWatcher *m_systemWatcher = nullptr;
   QDBusServiceWatcher *m_userWatcher = nullptr;

@@ -7,9 +7,12 @@
 #include <QDBusPendingReply>
 #include <QDBusReply>
 #include <QDateTime>
+#include <QFile>
 #include <QPointer>
 #include <QRegularExpression>
+#include <QStandardPaths>
 #include <QVariantMap>
+#include <algorithm>
 #include <memory>
 
 namespace RoControl {
@@ -40,16 +43,30 @@ QString actionErrorCode(const QDBusError &error, bool submitted) {
   }
 }
 
-QString formatTimestampUsec(quint64 usec) {
-  if (usec == 0) {
-    return QString();
-  }
-  const QDateTime dt =
-      QDateTime::fromMSecsSinceEpoch(static_cast<qint64>(usec / 1000));
-  if (!dt.isValid()) {
-    return QString();
-  }
-  return dt.toLocalTime().toString(QStringLiteral("yyyy-MM-dd HH:mm:ss"));
+QDateTime timestampFromUsec(quint64 usec) {
+  return usec == 0 ? QDateTime()
+                   : QDateTime::fromMSecsSinceEpoch(qint64(usec / 1000));
+}
+
+// Whether a program that asks for the bus name gets the service started. Many
+// services register for that under a second name, which exists only while they
+// are enabled, so the name in the file has to be that of the unit itself.
+bool isStartedByBus(ServiceScope scope, const QString &busName,
+                    const QString &unitName) {
+  if (busName.isEmpty())
+    return false;
+  const QString folder = scope == ServiceScope::System
+                             ? QStringLiteral("dbus-1/system-services/")
+                             : QStringLiteral("dbus-1/services/");
+  const QString path =
+      QStandardPaths::locate(QStandardPaths::GenericDataLocation,
+                             folder + busName + QStringLiteral(".service"));
+  if (path.isEmpty())
+    return false;
+  QFile file(path);
+  return file.open(QIODevice::ReadOnly) &&
+         file.read(4096).split('\n').contains("SystemdService=" +
+                                              unitName.toUtf8());
 }
 
 } // namespace
@@ -660,20 +677,21 @@ void SystemdProvider::fetchServiceDetail(const ServiceId &serviceId,
         }
 
         struct PendingDetailState {
-          bool unitDone = false;
-          bool serviceDone = false;
+          int pending = 3;
           bool unitOk = false;
           bool serviceOk = false;
           ProviderErrorKind unitErrorKind = ProviderErrorKind::None;
           QString unitErrorMessage;
           QVariantMap unitProps;
           QVariantMap serviceProps;
+          QString unitFileState;
+          bool triggerActive = false;
         };
 
         auto state = std::make_shared<PendingDetailState>();
 
         auto finalizeDetail = [guard, serviceId, requestId, unitPath, state]() {
-          if (!guard || !state->unitDone || !state->serviceDone) {
+          if (!guard || --state->pending > 0) {
             return;
           }
 
@@ -693,9 +711,15 @@ void SystemdProvider::fetchServiceDetail(const ServiceId &serviceId,
 
           const QString loadState =
               state->unitProps.value(QStringLiteral("LoadState")).toString();
+          // The unit keeps the state it was loaded with. After a change only
+          // the manager knows the new one. A second name of the unit has a
+          // state of its own there, which says nothing about the service.
           const QString unitFileState =
-              state->unitProps.value(QStringLiteral("UnitFileState"))
-                  .toString();
+              state->unitFileState.isEmpty() ||
+                      state->unitFileState == QStringLiteral("alias")
+                  ? state->unitProps.value(QStringLiteral("UnitFileState"))
+                        .toString()
+                  : state->unitFileState;
 
           if (loadState == QStringLiteral("not-found") &&
               unitFileState.isEmpty()) {
@@ -734,9 +758,29 @@ void SystemdProvider::fetchServiceDetail(const ServiceId &serviceId,
                   .toString();
           detail.fragmentPath =
               state->unitProps.value(QStringLiteral("FragmentPath")).toString();
-          detail.activeEnterTime = formatTimestampUsec(
+          detail.activeSince = timestampFromUsec(
               state->unitProps.value(QStringLiteral("ActiveEnterTimestamp"))
                   .toULongLong());
+          detail.activeEnterTime = detail.activeSince.toString(
+              QStringLiteral("yyyy-MM-dd HH:mm:ss"));
+          detail.canStart =
+              state->unitProps.value(QStringLiteral("CanStart")).toBool();
+          detail.canStop =
+              state->unitProps.value(QStringLiteral("CanStop")).toBool();
+          detail.skipped =
+              state->unitProps.value(QStringLiteral("ConditionTimestamp"))
+                      .toULongLong() > 0 &&
+              !state->unitProps.value(QStringLiteral("ConditionResult"))
+                   .toBool();
+          detail.startsOnDemand =
+              state->triggerActive ||
+              unitFileState == QStringLiteral("static") ||
+              unitFileState == QStringLiteral("indirect") ||
+              isStartedByBus(
+                  serviceId.scope,
+                  state->serviceProps.value(QStringLiteral("BusName"))
+                      .toString(),
+                  detail.summary.name);
 
           if (state->serviceOk) {
             detail.result =
@@ -763,10 +807,9 @@ void SystemdProvider::fetchServiceDetail(const ServiceId &serviceId,
         auto *unitPropsWatcher = new QDBusPendingCallWatcher(
             bus.asyncCall(unitPropsMsg, 10000), guard);
         connect(unitPropsWatcher, &QDBusPendingCallWatcher::finished, guard,
-                [state, unitPropsWatcher, finalizeDetail]() {
+                [guard, bus, state, unitPropsWatcher, finalizeDetail]() {
                   QDBusPendingReply<QVariantMap> propsReply = *unitPropsWatcher;
                   unitPropsWatcher->deleteLater();
-                  state->unitDone = true;
                   if (propsReply.isError()) {
                     state->unitOk = false;
                     const QDBusError err = propsReply.error();
@@ -777,6 +820,17 @@ void SystemdProvider::fetchServiceDetail(const ServiceId &serviceId,
                   } else {
                     state->unitOk = true;
                     state->unitProps = propsReply.value();
+                    const QStringList triggers =
+                        state->unitProps.value(QStringLiteral("TriggeredBy"))
+                            .toStringList();
+                    if (!triggers.isEmpty()) {
+                      ++state->pending;
+                      guard->checkTriggers(
+                          bus, triggers, [state, finalizeDetail](bool active) {
+                            state->triggerActive = active;
+                            finalizeDetail();
+                          });
+                    }
                   }
                   finalizeDetail();
                 });
@@ -793,14 +847,52 @@ void SystemdProvider::fetchServiceDetail(const ServiceId &serviceId,
                 [state, svcPropsWatcher, finalizeDetail]() {
                   QDBusPendingReply<QVariantMap> propsReply = *svcPropsWatcher;
                   svcPropsWatcher->deleteLater();
-                  state->serviceDone = true;
                   if (!propsReply.isError()) {
                     state->serviceOk = true;
                     state->serviceProps = propsReply.value();
                   }
                   finalizeDetail();
                 });
+
+        QDBusMessage fileStateMsg = QDBusMessage::createMethodCall(
+            QString::fromLatin1(kSystemdService),
+            QString::fromLatin1(kSystemdPath),
+            QString::fromLatin1(kManagerInterface),
+            QStringLiteral("GetUnitFileState"));
+        fileStateMsg << serviceId.unitName;
+        auto *fileStateWatcher = new QDBusPendingCallWatcher(
+            bus.asyncCall(fileStateMsg, 10000), guard);
+        connect(fileStateWatcher, &QDBusPendingCallWatcher::finished, guard,
+                [state, fileStateWatcher, finalizeDetail]() {
+                  const QDBusPendingReply<QString> reply = *fileStateWatcher;
+                  fileStateWatcher->deleteLater();
+                  // Units without a file have no such state.
+                  if (!reply.isError())
+                    state->unitFileState = reply.value();
+                  finalizeDetail();
+                });
       });
+}
+
+void SystemdProvider::checkTriggers(const QDBusConnection &bus,
+                                    const QStringList &units,
+                                    const std::function<void(bool)> &done) {
+  auto request = QDBusMessage::createMethodCall(
+      QString::fromLatin1(kSystemdService), QString::fromLatin1(kSystemdPath),
+      QString::fromLatin1(kManagerInterface),
+      QStringLiteral("ListUnitsByNames"));
+  request << units;
+  auto *watcher =
+      new QDBusPendingCallWatcher(bus.asyncCall(request, 10000), this);
+  connect(watcher, &QDBusPendingCallWatcher::finished, this, [watcher, done] {
+    const QDBusPendingReply<QVector<SystemdUnitRecord>> reply = *watcher;
+    watcher->deleteLater();
+    const auto found =
+        reply.isError() ? QVector<SystemdUnitRecord>() : reply.value();
+    done(std::any_of(found.cbegin(), found.cend(), [](const auto &unit) {
+      return unit.activeState == QStringLiteral("active");
+    }));
+  });
 }
 
 void SystemdProvider::resolveServiceByPid(quint32 pid, quint64 requestId) {

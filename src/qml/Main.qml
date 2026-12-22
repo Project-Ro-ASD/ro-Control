@@ -470,6 +470,7 @@ ApplicationWindow {
                     showAdvancedInfo: root.showAdvancedInfo
                     uiScale: root.uiScale
                     serviceManager: root.serviceManager
+                    windowVisible: root.visiblePageId === "services"
                     onOpenLogsRequested: (serviceId) => {
                         if (root.logManager)
                             root.logManager.openForService(serviceId);
