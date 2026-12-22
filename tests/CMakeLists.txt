@@ -179,6 +179,7 @@ if(TARGET Qt6::lrelease)
         TS_FILES
             ${CMAKE_SOURCE_DIR}/i18n/ro-control_tr.ts
             ${CMAKE_SOURCE_DIR}/i18n/ro-control_de.ts
+            ${CMAKE_SOURCE_DIR}/i18n/ro-control_en.ts
             ${CMAKE_SOURCE_DIR}/i18n/ro-control_es.ts
         QM_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}"
         RESOURCE_PREFIX "/i18n"

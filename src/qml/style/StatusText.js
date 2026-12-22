@@ -56,6 +56,15 @@ function profile(code) {
     }
 }
 
+function gpuClass(code) {
+    switch (code) {
+    case "integrated": return qsTr("Integrated");
+    case "discrete": return qsTr("Dedicated");
+    case "virtual": return qsTr("Virtual");
+    default: return "";
+    }
+}
+
 function integration(code) {
     return code === "missing" ? qsTr("Not found") : label(code);
 }

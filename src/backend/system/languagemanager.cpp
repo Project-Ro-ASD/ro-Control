@@ -248,13 +248,8 @@ bool LanguageManager::loadLanguage(const QString &languageCode) {
 
   m_application->removeTranslator(m_translator);
 
-  bool loaded = false;
-  if (effectiveLanguage != QStringLiteral("en")) {
-    loaded = m_translator->load(
-        QStringLiteral(":/i18n/ro-control_%1.qm").arg(effectiveLanguage));
-  }
-
-  if (loaded) {
+  if (m_translator->load(
+          QStringLiteral(":/i18n/ro-control_%1.qm").arg(effectiveLanguage))) {
     m_application->installTranslator(m_translator);
   }
 

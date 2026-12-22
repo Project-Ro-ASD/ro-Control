@@ -335,7 +335,11 @@ Flickable {
                         RowLayout {
                             Layout.fillWidth: true
                             Label {
-                                text: (gpuCard.modelData.vendor || "") + " " + (gpuCard.modelData.model || gpuCard.modelData.hardwareId || qsTr("GPU"))
+                                text: {
+                                    const vendor = gpuCard.modelData.vendor || "";
+                                    const model = gpuCard.modelData.model || gpuCard.modelData.hardwareId || qsTr("GPU");
+                                    return model.startsWith(vendor) ? model : vendor + " " + model;
+                                }
                                 font.weight: Font.DemiBold
                                 color: page.theme.text
                                 Layout.fillWidth: true
@@ -343,7 +347,8 @@ Flickable {
                             }
                             InfoBadge {
                                 theme: page.theme
-                                text: gpuCard.modelData.gpuClass || "unknown"
+                                text: Status.gpuClass(gpuCard.modelData.gpuClass)
+                                visible: text.length > 0
                                 backgroundColor: page.theme.cardStrong
                                 foregroundColor: page.theme.textSoft
                             }

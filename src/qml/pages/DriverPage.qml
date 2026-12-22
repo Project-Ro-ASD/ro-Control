@@ -107,7 +107,7 @@ Item {
         const latest = page.nvidiaUpdater.latestVersion;
         const legacy580 = page.requiredBranch === "580xx";
         const seriesNote = legacy580
-            ? qsTr("This card is older than the GTX 16 and RTX 20 series. NVIDIA's open source kernel module and its newest drivers do not support it, so ro-Control uses the 580 series, which still gets security fixes.")
+            ? qsTr("This card is older than the GTX 16 and RTX 20 series. NVIDIA's open source kernel module and its newest drivers do not support it, so it needs the 580 series, which still gets security fixes.")
             : "";
 
         // The driver runs, but no package owns it.
@@ -136,7 +136,7 @@ Item {
         if (page.requiredBranch === "unknown" && !installed)
             return { key: "unidentified", tone: "warning",
                      headline: qsTr("This card could not be identified"),
-                     explanation: qsTr("ro-Control will not install a driver without knowing which one the card needs. Update the system, then check again.") };
+                     explanation: qsTr("A driver is only installed when it is clear which one the card needs. Update the system, then check again.") };
         if (page.installedBranch === "mixed")
             return { key: "mixed", tone: "error",
                      headline: qsTr("Packages from different NVIDIA drivers are mixed"),
@@ -145,12 +145,12 @@ Item {
         if (page.installedBranch.length > 0 && page.requiredBranch !== "unknown" && page.installedBranch !== page.requiredBranch)
             return { key: "wrong_branch", tone: "error",
                      headline: qsTr("The installed driver does not support this card"),
-                     explanation: qsTr("Another driver series is needed. ro-Control removes the current one and installs the right one."),
+                     explanation: qsTr("Another driver series is needed. This removes the current one and installs the right one."),
                      note: seriesNote, action: "install", actionText: qsTr("Install the right driver") };
         if (unpackaged)
             return { key: "manual", tone: "info",
                      headline: qsTr("The driver was not installed from the system's packages"),
-                     explanation: qsTr("Version %1 is working, but it is not updated with the system and can stop working after a kernel update. ro-Control can replace it with the packaged driver.").arg(page.installedVersionLabel),
+                     explanation: qsTr("Version %1 is working, but it is not updated with the system and can stop working after a kernel update. You can replace it with the packaged driver.").arg(page.installedVersionLabel),
                      note: seriesNote, action: "install", actionText: qsTr("Use the packaged driver") };
         if (!installed)
             return { key: "not_installed", tone: "warning",
@@ -218,7 +218,7 @@ Item {
                      headline: gpu.kernelDriver ? qsTr("The system driver is in use") : qsTr("No driver is in use"),
                      explanation: gpu.gpuClass === "virtual"
                          ? qsTr("This is a virtual machine's display. Its driver comes with the system.")
-                         : qsTr("ro-Control does not manage drivers for this device.") };
+                         : qsTr("Drivers for this device cannot be managed here.") };
         if (!gpu.kernelDriver)
             return { key: "no_driver", tone: "error",
                      headline: qsTr("No driver is running this card"),
@@ -243,15 +243,6 @@ Item {
                      ? qsTr("Optional: add %1 so H.264 and H.265 videos play on the graphics card instead of the processor.").arg(codec.packageName) : "",
                  secondary: codecMissing ? "codecs-" + vendor : "",
                  secondaryText: codecMissing ? qsTr("Add video decoding") : "" };
-    }
-
-    function gpuClassLabel(code) {
-        switch (code) {
-        case "integrated": return qsTr("Integrated");
-        case "discrete": return qsTr("Dedicated");
-        case "virtual": return qsTr("Virtual");
-        default: return "";
-        }
     }
 
     function secureBootText() {
@@ -772,7 +763,7 @@ Item {
                         uiScale: page.uiScale
                         gpuName: isNvidia && page.gpuCards.filter(gpu => gpu.vendor === "NVIDIA").length === 1 && page.nvidiaDetector.gpuName
                             ? page.nvidiaDetector.gpuName : (modelData.model || modelData.vendor || qsTr("Graphics card"))
-                        kind: page.gpuClassLabel(modelData.gpuClass)
+                        kind: Status.gpuClass(modelData.gpuClass)
                         tone: driverState.tone
                         headline: driverState.headline
                         explanation: driverState.explanation || ""
@@ -969,7 +960,7 @@ Item {
                 }
                 MutedLabel {
                     visible: activityButton.checked && activityLog.length === 0
-                    text: qsTr("Nothing has been done since ro-Control was opened.")
+                    text: qsTr("Nothing has been done since the app was opened.")
                 }
                 ScrollView {
                     Layout.fillWidth: true
@@ -1070,7 +1061,7 @@ Item {
         readonly property var plan: {
             const version = page.nvidiaUpdater.latestVersion;
             const secureBoot = page.nvidiaDetector.secureBootEnabled && page.nvidiaDetector.secureBootKeyState !== "enrolled"
-                ? [qsTr("Secure Boot is on. After this finishes, ro-Control shows how to approve the driver's key.")] : [];
+                ? [qsTr("Secure Boot is on. After this finishes, this page shows how to approve the driver's key.")] : [];
             switch (actionKey) {
             case "install":
                 return { title: version ? qsTr("Install NVIDIA driver %1").arg(version) : qsTr("Install NVIDIA driver"),

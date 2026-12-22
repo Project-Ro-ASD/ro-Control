@@ -361,16 +361,19 @@ set_target_properties(ro-control PROPERTIES
 )
 
 if(Qt6LinguistTools_FOUND)
-    # English strings ship directly from source code. Keep the English TS file
-    # for catalog maintenance, but only compile non-source locales into .qm.
+    # English texts come from the source code. The English file supplies their
+    # plural forms ("1 process", "2 processes"), so only what differs from the
+    # source is compiled.
     set(TS_FILES
         i18n/ro-control_de.ts
+        i18n/ro-control_en.ts
         i18n/ro-control_es.ts
         i18n/ro-control_tr.ts
     )
 
     qt_add_translations(ro-control
         TS_FILES ${TS_FILES}
+        LRELEASE_OPTIONS -removeidentical
         RESOURCE_PREFIX "/i18n"
     )
 endif()

@@ -156,6 +156,15 @@ void TestPreferences::testLanguageManagerDynamicLocaleChange() {
   const auto percentTemplate = QCoreApplication::translate("StatusText", "%1%");
   QCOMPARE(percentTemplate.arg(QLocale().toString(37.4, 'f', 1)),
            QString::fromUtf8("%37,4"));
+
+  // English has no catalogue of its own except for plural forms.
+  manager.setCurrentLanguage(QStringLiteral("en"));
+  const auto processes = [](int count) {
+    return QCoreApplication::translate("ProcessTable", "%n process(es)",
+                                       nullptr, count);
+  };
+  QCOMPARE(processes(1), QStringLiteral("1 process"));
+  QCOMPARE(processes(3), QStringLiteral("3 processes"));
 #endif
 
   // Setting back to system
@@ -180,14 +189,14 @@ void TestPreferences::testTranslatorNotificationsDoNotReloadSystemLanguage() {
   if (!translator.load(QStringLiteral(":/i18n/ro-control_tr.qm")))
     QSKIP(
         "Qt Linguist translation fixtures are unavailable in this local build");
-  const QString translated = translator.translate("Main", "Driver");
+  const QString translated = translator.translate("Main", "Drivers");
   QVERIFY(!translated.isEmpty());
-  QVERIFY(translated != QStringLiteral("Driver"));
+  QVERIFY(translated != QStringLiteral("Drivers"));
   QVERIFY(QCoreApplication::installTranslator(&translator));
-  QCOMPARE(QCoreApplication::translate("Main", "Driver"), translated);
+  QCOMPARE(QCoreApplication::translate("Main", "Drivers"), translated);
   QEvent event(QEvent::LanguageChange);
   QCoreApplication::sendEvent(QCoreApplication::instance(), &event);
-  QCOMPARE(QCoreApplication::translate("Main", "Driver"), translated);
+  QCOMPARE(QCoreApplication::translate("Main", "Drivers"), translated);
   QCoreApplication::removeTranslator(&translator);
 }
 
