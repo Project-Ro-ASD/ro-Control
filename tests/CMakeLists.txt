@@ -89,6 +89,20 @@ target_link_libraries(test_processmonitor PRIVATE
 
 ro_control_register_test(test_processmonitor)
 
+# ─── Process Group Tests ─────────────────────────────────────────────────────
+qt_add_executable(test_processgroups
+    test_processgroups.cpp
+)
+
+ro_control_configure_test(test_processgroups)
+
+target_link_libraries(test_processgroups PRIVATE
+    Qt6::Test
+    ro-control-backend
+)
+
+ro_control_register_test(test_processgroups)
+
 # ─── Disk Monitor Tests ─────────────────────────────────────────────────────
 qt_add_executable(test_diskmonitor
     test_diskmonitor.cpp

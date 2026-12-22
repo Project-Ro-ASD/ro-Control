@@ -130,6 +130,8 @@ set(BACKEND_SOURCES
     src/backend/monitor/gpumonitor.cpp
     src/backend/monitor/cpumonitor.cpp
     src/backend/monitor/rammonitor.cpp
+    src/backend/monitor/processgroups.cpp
+    src/backend/monitor/processgrouplist.cpp
     src/backend/monitor/processmonitor.cpp
     src/backend/monitor/diskmonitor.cpp
     src/backend/monitor/networkmonitor.cpp
