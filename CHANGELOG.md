@@ -28,9 +28,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   packages choose the kernel module that the card supports.
 - The newest version is the one the package repositories offer, not the one on
   NVIDIA's website, which ro-Control cannot install.
+- `ro-control power set-clocks` accepts what the card reports as its range,
+  instead of fixed limits, and refuses other values instead of changing them.
+- The fan page only shows the wizard and the profiles when a fan can be set, and
+  says why when none can.
+
+### Removed
+
+- The Coolbits setting, which only `nvidia-settings` needed.
 
 ### Fixed
 
+- The fan speed and the clock offsets of NVIDIA cards could not be set. The
+  service used `nvidia-settings`, which needs the desktop session of the user.
+  It uses the driver's own library (NVML) now, so the temperature protection
+  works on these cards too.
+- After a crash of the service, or when the application was closed during a fan
+  test, a fan stayed at the speed that ro-Control had set.
 - A failed driver build was reported as a success, because `akmods` always
   exits with 0. The installed module is checked now.
 - The driver was copied into the boot image. After an update outside ro-Control

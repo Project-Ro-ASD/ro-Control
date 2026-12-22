@@ -3,6 +3,7 @@
 #include <QSignalSpy>
 #include <QTest>
 
+#include "fakenvidiadriver.h"
 #include "power/powercontroller.h"
 
 class TestPowerController : public QObject {
@@ -72,6 +73,38 @@ private slots:
     QCOMPARE(controller.memoryClockOffsetMHz(), 0);
 
     qunsetenv("RO_CONTROL_MOCK_POWER_CONTROL");
+  }
+
+  void testClockOffsetsOfTheCard() {
+    FakeNvidiaDriver driver;
+    driver.set("card0/coreOffset", 50);
+    PowerController controller;
+    QVERIFY(controller.clockOffsetSupported());
+    QCOMPARE(controller.coreClockOffsetMHz(), 50);
+
+    // The limits are those of the card, whether tighter or wider than usual.
+    QCOMPARE(controller.maxCoreOffsetMHz(), 300);
+    QCOMPARE(controller.maxMemoryOffsetMHz(), 3000);
+    QVERIFY(!controller.setClockOffsets(301, 400));
+    QVERIFY(controller.statusMessage().contains(QStringLiteral("-300 to 300")));
+    QCOMPARE(driver.get("card0/coreOffset"), 50);
+    QVERIFY(controller.setClockOffsets(300, 2500));
+    QCOMPARE(driver.get("card0/coreOffset"), 300);
+    QCOMPARE(controller.coreClockOffsetMHz(), 300);
+    QCOMPARE(controller.memoryClockOffsetMHz(), 2500);
+
+    driver.set("errors/nvmlDeviceSetClockOffsets", 4);
+    QVERIFY(!controller.resetClockOffsets());
+    QVERIFY(controller.statusMessage().contains(
+        QStringLiteral("Insufficient Permissions")));
+    QCOMPARE(controller.coreClockOffsetMHz(), 300);
+  }
+
+  void testClockOffsetsWithoutADriver() {
+    PowerController controller;
+    QVERIFY(!controller.clockOffsetSupported());
+    QVERIFY(!controller.setClockOffsets(100, 400));
+    QCOMPARE(controller.coreClockOffsetMHz(), 0);
   }
 
   void testPersistenceModeToggle() {

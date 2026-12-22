@@ -288,6 +288,13 @@ int main(int argc, char *argv[]) {
     return exitCode;
   }
 
+  if (command.action == RoControlCli::CommandAction::RestoreFans) {
+    QCoreApplication app(argc, argv);
+    app.setApplicationName(QString::fromLatin1(kApplicationName));
+    FanController::restoreFansOfEndedService();
+    return 0;
+  }
+
   if (command.action == RoControlCli::CommandAction::RunSessionBridge) {
     QCoreApplication bridgeApp(argc, argv);
     bridgeApp.setApplicationName(QString::fromLatin1(kApplicationName));
@@ -396,6 +403,10 @@ int main(int argc, char *argv[]) {
   RoControl::ControlClient controlClient(
       &app, false, false, RoControl::ControlClient::ConnectionMode::Managed);
   FanController fanController(nullptr, &controlClient);
+  // Quitting during a fan test must not leave the fan at the test speed.
+  QObject::connect(&app, &QCoreApplication::aboutToQuit, &fanController, [&] {
+    fanController.restoreFanControlForFan(fanController.primaryDeviceId());
+  });
   PowerController powerController(nullptr, &controlClient);
   HealthGuard healthGuard;
   SystemInfoProvider systemInfo(nullptr, true);

@@ -42,6 +42,7 @@ enum class CommandAction {
   FanSetSmoothing,
   RunDaemon,
   RunSessionBridge,
+  RestoreFans,
   PrintProcessListText,
   PrintProcessListJson,
   PrintDiskStatsText,

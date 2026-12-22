@@ -34,14 +34,23 @@ Item {
     readonly property real gpuTemperature: gpuMonitor?.metrics?.meta?.valid
         ? gpuMonitor.metrics.temperatureC ?? NaN : NaN
     readonly property bool hasDetectedFans: orderedFans.length > 0 || (fanController?.systemFans?.length ?? 0) > 0
-    readonly property bool hasControllableFan: {
-        for (var i = 0; i < orderedFans.length; ++i) {
-            if (orderedFans[i].controllable)
-                return true;
-        }
-        return false;
+    // There is never more than one: the fan of the graphics card.
+    readonly property var settableFan: policyVerified && fanController.controlSupported
+        ? orderedFans.find(fan => fan.controllable) ?? null : null
+    // The one sentence that says why no fan can be set; empty when one can.
+    readonly property string readOnlyReason: {
+        if (!fanController?.serviceAvailable)
+            return qsTr("The control service is not answering. Fans can only be shown and set while it runs.");
+        if (settableFan)
+            return "";
+        if (!hasDetectedFans)
+            return fanController.lastOperationCode === "" ? qsTr("Reading the fans…")
+                : qsTr("This computer does not report any fans.");
+        return fanController.capability === "permission_denied"
+            ? qsTr("The graphics driver does not allow the fan speed to be changed.")
+            : qsTr("The hardware of this computer runs its fans itself, so their speeds cannot be set here.");
     }
-    readonly property bool supportsBatteryFanSync: hasControllableFan
+    readonly property bool supportsBatteryFanSync: settableFan
                                                    && (systemInfo?.onBattery || systemInfo?.deviceType === "Laptop")
 
     readonly property color bgColor: theme.card
@@ -50,7 +59,6 @@ Item {
     readonly property color textColor: theme.text
     readonly property color softTextColor: theme && theme.textSoft ? theme.textSoft : (theme.textMuted)
     readonly property color accentColor: theme.accentA
-    readonly property color infoBg: theme.infoBg
     readonly property color warningBg: theme.warningBg
     readonly property color warningText: theme.warning
     readonly property color successBg: theme.successBg
@@ -137,24 +145,6 @@ Item {
         }
     }
 
-    function modeDescription(mode) {
-        switch (mode) {
-        case "silent":
-            return qsTr("Acoustic priority profile. Keeps fans quiet and delays ramp-up for quiet operation.");
-        case "balanced":
-            return qsTr("Optimized profile dynamically balancing thermal dissipation and acoustic comfort.");
-        case "performance":
-            return qsTr("Aggressive cooling profile providing maximum sustained airflow for heavy workloads.");
-        case "manual":
-            return qsTr("Fixed fan speed percentage defined directly by the user slider.");
-        case "custom":
-            return qsTr("Custom temperature-to-speed curve with hysteresis and response smoothing.");
-        case "auto":
-        default:
-            return qsTr("Default automatic profile managed natively by hardware VBIOS and kernel drivers.");
-        }
-    }
-
     function refreshAll() {
         if (page.refreshAnimating)
             return;
@@ -214,20 +204,6 @@ Item {
                     value: Number.isFinite(page.gpuTemperature)
                         ? qsTr("%1 °C").arg(page.gpuTemperature) : qsTr("No valid temperature sample")
                 }
-                Components.InfoRow {
-                    Layout.fillWidth: true
-                    theme: page.theme
-                    label: qsTr("Fan control target")
-                    value: page.policyVerified && page.fanController.controlSupported
-                        ? page.fanController.primaryDeviceId : qsTr("No verified control target")
-                }
-                Components.EmptyState {
-                    Layout.fillWidth: true
-                    theme: page.theme
-                    visible: page.policyVerified && (!page.fanController.sampleAvailable || !page.hasDetectedFans)
-                    text: !page.fanController?.sampleAvailable ? qsTr("Waiting for a valid fan controller sample.")
-                        : qsTr("No supported fan channels were detected.")
-                }
                 Components.DisclosureButton {
                     id: thermalHistory
                     theme: page.theme
@@ -271,25 +247,22 @@ Item {
 
                         Label {
                             Layout.fillWidth: true
-                            text: page.hasDetectedFans ? qsTr("Cooling Channels (%1)").arg(page.orderedFans.length) : qsTr("Cooling Channels")
+                            text: page.hasDetectedFans ? qsTr("Fans (%1)").arg(page.orderedFans.length) : qsTr("Fans")
                             color: page.textColor
                             font.pixelSize: Math.round(15 * page.uiScale)
                             font.weight: Font.DemiBold
                         }
 
                         Components.ActionButton {
+                            objectName: "fanWizardButton"
+                            // The wizard tests a fan, so it needs one that can be set.
+                            visible: !!page.settableFan
                             theme: page.theme
                             uiScale: page.uiScale
                             compact: true
                             tone: "primary"
-                            id: rescanBtn
-                            visible: true
                             text: qsTr("Fan Setup Wizard")
-
-
-                            onClicked: {
-                                fanRescanPopup.openWizard();
-                            }
+                            onClicked: fanRescanPopup.openWizard()
                         }
 
                         Components.RefreshToolButton {
@@ -308,7 +281,9 @@ Item {
                         Layout.fillWidth: true
                         // Match the Monitor summary-card breakpoints: CPU first,
                         // GPU second, then the remaining discovered channels.
-                        columns: width > 900 ? 3 : (width > 560 ? 2 : 1)
+                        // The fan that can be set also shows its speed in percent.
+                        readonly property real cardWidth: Math.round((page.settableFan ? 360 : 275) * page.uiScale)
+                        columns: Math.max(1, Math.min(3, Math.floor((width + columnSpacing) / (cardWidth + columnSpacing))))
                         columnSpacing: Math.round(10 * page.uiScale)
                         rowSpacing: Math.round(10 * page.uiScale)
 
@@ -320,33 +295,36 @@ Item {
                                 required property var modelData
                                 required property int index
                                 Layout.fillWidth: true
-                                implicitHeight: Math.round(152 * page.uiScale)
+                                Layout.fillHeight: true
+                                implicitHeight: fanCardContent.implicitHeight + 2 * fanCardContent.anchors.margins
                                 radius: Style.RoTokens.radiusMd
-                                readonly property bool selected: page.fanController?.selectedFanIndex === index
+                                // Most fans only report how fast they turn.
+                                readonly property bool percentKnown: modelData.speedAvailable === true
+                                    && Number.isFinite(modelData.speedPercent)
+                                readonly property bool settable: page.settableFan?.id === modelData.id
                                 // The service only has a GPU temperature for a fan that it controls.
                                 readonly property real temperature: modelData.temperatureC > 0 ? modelData.temperatureC
                                     : modelData.type === "GPU" ? page.gpuTemperature : NaN
-                                color: selected || fanCardAction.hovered
+                                color: fanCardAction.hovered
                                     ? (page.darkMode ? theme.hover : theme.accentC) : page.bgColor
-                                border.width: selected || fanCardAction.visualFocus ? 2 : 1
-                                border.color: selected || fanCardAction.visualFocus ? page.accentColor : page.borderColor
+                                border.width: fanCardAction.visualFocus ? 2 : 1
+                                border.color: fanCardAction.visualFocus ? page.accentColor : page.borderColor
 
                                 AbstractButton {
                                     id: fanCardAction
                                     anchors.fill: parent
+                                    visible: fanCard.settable
                                     hoverEnabled: true
                                     activeFocusOnTab: true
-                                    Accessible.name: (fanCard.modelData.name || qsTr("Fan Device")) + " — " + qsTr("Open fan settings")
-                                    Accessible.selected: fanCard.selected
-                                    onClicked: {
-                                        if (page.fanController)
-                                            page.fanController.selectFan(fanCard.index);
-                                        fanSettingsPopup.openForFan(fanCard.modelData);
-                                    }
+                                    Accessible.name: Status.fanName(fanCard.modelData) + " — " + qsTr("Open fan settings")
+                                    onClicked: fanSettingsPopup.openForFan(fanCard.modelData)
                                 }
 
                                 ColumnLayout {
-                                    anchors.fill: parent
+                                    id: fanCardContent
+                                    anchors.left: parent.left
+                                    anchors.right: parent.right
+                                    anchors.top: parent.top
                                     anchors.margins: Math.round(Style.RoTokens.spaceMd * page.uiScale)
                                     spacing: Math.round(Style.RoTokens.spaceSm * page.uiScale)
 
@@ -382,7 +360,7 @@ Item {
                                         }
 
                                         Label {
-                                            text: fanCard.modelData.name || qsTr("Fan Device")
+                                            text: Status.fanName(fanCard.modelData)
                                             textFormat: Text.PlainText
                                             color: page.textColor
                                             font.pixelSize: Math.round(14 * page.uiScale)
@@ -393,6 +371,8 @@ Item {
 
                                         ToolButton {
                                             id: fanSettingsButton
+                                            objectName: "fanSettingsButton"
+                                            visible: fanCard.settable
                                             text: "⚙"
                                             implicitWidth: Math.round(28 * page.uiScale)
                                             implicitHeight: Math.round(28 * page.uiScale)
@@ -424,6 +404,7 @@ Item {
 
                                         // Speed Metric
                                         ColumnLayout {
+                                            visible: fanCard.percentKnown
                                             Layout.fillWidth: true
                                             spacing: 2
 
@@ -435,9 +416,7 @@ Item {
                                             }
 
                                             Label {
-                                                text: fanCard.modelData.speedAvailable === true && Number.isFinite(fanCard.modelData.speedPercent)
-                                                      ? Status.percent(fanCard.modelData.speedPercent, 0)
-                                                      : qsTr("--")
+                                                text: Status.percent(fanCard.modelData.speedPercent, 0)
                                                 color: page.textColor
                                                 font.pixelSize: Math.round(18 * page.uiScale)
                                                 font.weight: Font.Bold
@@ -446,8 +425,9 @@ Item {
 
                                         // Vertical divider
                                         Rectangle {
+                                            visible: fanCard.percentKnown
                                             implicitWidth: 1
-                                             implicitHeight: Math.round(28 * page.uiScale)
+                                            implicitHeight: Math.round(28 * page.uiScale)
                                             color: page.borderColor
                                             opacity: 0.6
                                         }
@@ -510,17 +490,15 @@ Item {
 
                                     // Real-time sparkline telemetry (per-fan live stream)
                                     Components.TelemetrySparkline {
-                            theme: page.theme
+                                        theme: page.theme
                                         active: page.visible
-                                        visible: page.visible
+                                        visible: fanCard.percentKnown
                                         Layout.fillWidth: true
                                         Layout.preferredHeight: Math.round(28 * page.uiScale)
                                         values: (page.perFanHistories && fanCard.modelData && page.perFanHistories[fanCard.modelData.id])
                                                 ? page.perFanHistories[fanCard.modelData.id]
                                                 : []
-                                        lineColor: (page.fanController && page.fanController.selectedFanIndex === fanCard.index)
-                                                   ? page.accentColor
-                                                   : (theme.accentA)
+                                        lineColor: theme.accentA
                                     }
 
                                 }
@@ -528,31 +506,29 @@ Item {
                         }
                     }
 
-                    Rectangle {
+                    Components.EmptyState {
+                        objectName: "fansReadOnlyReason"
                         Layout.fillWidth: true
-                        visible: page.hasDetectedFans && page.orderedFans.length === 1
-                        implicitHeight: singleChannelInfo.implicitHeight + Math.round(20 * page.uiScale)
-                        radius: Style.RoTokens.radiusSm
-                        color: page.infoBg
-                        border.width: 1
-                        border.color: page.borderColor
+                        theme: page.theme
+                        visible: text.length > 0
+                        text: page.readOnlyReason
+                    }
 
-                        Label {
-                            id: singleChannelInfo
-                            anchors.fill: parent
-                            anchors.margins: Math.round(Style.RoTokens.spaceMd * page.uiScale)
-                            text: qsTr("Only one RPM channel is exposed by Linux. CPU and chassis fans will appear automatically when the motherboard firmware or kernel sensor driver publishes their RPM telemetry.")
-                            color: page.softTextColor
-                            wrapMode: Text.WordWrap
-                            font.pixelSize: Math.round(11 * page.uiScale)
-                        }
+                    Components.ControlServiceStatus {
+                        Layout.fillWidth: true
+                        visible: !!page.controlClient && !page.fanController?.serviceAvailable
+                        theme: page.theme
+                        uiScale: page.uiScale
+                        client: page.controlClient
                     }
                 }
             }
 
             // Section 2: Fan Control & Profile Settings Section
             Rectangle {
+                objectName: "fanProfiles"
                 Layout.fillWidth: true
+                visible: !!page.settableFan
                 radius: Style.RoTokens.radiusMd
                 color: page.cardColor
                 border.width: 1
@@ -571,7 +547,7 @@ Item {
 
                         Label {
                             wrapMode: Text.Wrap
-                            text: qsTr("Optimization Profiles & Control")
+                            text: qsTr("Fan speed")
                             color: page.textColor
                             font.pixelSize: Math.round(16 * page.uiScale)
                             font.weight: Font.DemiBold
@@ -579,81 +555,36 @@ Item {
                         }
 
                         Rectangle {
-                            visible: page.policyVerified || page.fanController?.safetyOverrideActive === true
+                            readonly property bool overheated: page.fanController?.safetyOverrideActive === true
                             implicitWidth: statusBadgeText.implicitWidth + 18
                             implicitHeight: Math.round(28 * page.uiScale)
                             radius: Style.RoTokens.radiusSm
-                            color: (page.fanController && !page.fanController.serviceAvailable)
-                                   ? page.warningBg
-                                   : (page.fanController && page.fanController.safetyOverrideActive
-                                      ? page.warningBg
-                                      : (page.fanController && page.fanController.controlSupported ? page.successBg : page.infoBg))
+                            color: overheated ? page.warningBg : page.successBg
                             border.width: 1
-                            border.color: (page.fanController && (!page.fanController.serviceAvailable || page.fanController.safetyOverrideActive))
-                                          ? page.warningText
-                                          : (page.fanController && page.fanController.controlSupported ? page.successText : (page.darkMode ? theme.border : theme.accentA))
+                            border.color: statusBadgeText.color
 
                             Label {
                                 id: statusBadgeText
                                 anchors.centerIn: parent
-                                text: {
-                                    if (page.fanController?.safetyOverrideActive)
-                                        return qsTr("THERMAL OVERRIDE (100%)");
-                                    if (page.fanController?.requestInFlight)
-                                        return qsTr("APPLYING...");
-                                    if (page.policyVerified && page.fanController.controlSupported)
-                                        return qsTr("Active profile: %1").arg(page.modeTitle(page.fanController.appliedMode));
-                                    return qsTr("Profile not verified");
-                                }
-                                color: (page.fanController && (!page.fanController.serviceAvailable || page.fanController.safetyOverrideActive))
-                                       ? page.warningText
-                                       : (page.fanController && page.fanController.controlSupported ? page.successText : page.accentColor)
+                                text: parent.overheated ? qsTr("Full speed")
+                                    : page.fanController?.requestInFlight ? qsTr("Applying…")
+                                    : qsTr("Active profile: %1").arg(page.modeTitle(page.fanController?.appliedMode))
+                                color: parent.overheated ? page.warningText : page.successText
                                 font.pixelSize: Math.round(11 * page.uiScale)
                                 font.weight: Font.DemiBold
                             }
                         }
                     }
 
-                    Rectangle {
+                    Components.StatusBanner {
+                        objectName: "fanChangeResult"
                         Layout.fillWidth: true
-                        visible: page.fanController && (!page.fanController.serviceAvailable
-                                                        || page.fanController.safetyOverrideActive
-                                                        || (page.fanController.lastOperationCode !== "" && page.fanController.lastOperationCode !== "ok"))
-                        implicitHeight: serviceStatusLabel.implicitHeight + Math.round(18 * page.uiScale)
-                        radius: Style.RoTokens.radiusSm
-                        color: page.warningBg
-                        border.width: 1
-                        border.color: page.warningText
-
-                        Label {
-                            id: serviceStatusLabel
-                            anchors.fill: parent
-                            anchors.margins: Math.round(Style.RoTokens.spaceSm * page.uiScale)
-                            color: page.warningText
-                            wrapMode: Text.WordWrap
-                            font.pixelSize: Math.round(12 * page.uiScale)
-                            text: {
-                                if (!page.fanController)
-                                    return "";
-                                if (page.fanController.safetyOverrideActive)
-                                    return qsTr("Thermal safety override is active (%1 °C >= %2 °C). Fan speed is locked at 100% until temperature recovers.")
-                                           .arg(page.fanController.gpuTemperatureC)
-                                           .arg(page.fanController.thermalThresholdC);
-                                if (!page.fanController.serviceAvailable)
-                                    return qsTr("Fan policy controls require a Control1 connection. Temperature monitoring remains available where sensors are detected.");
-                                if (page.fanController.lastOperationCode === "unauthorized")
-                                    return qsTr("Authorization denied: %1").arg(page.fanController.statusMessage);
-                                return page.fanController.statusMessage;
-                            }
-                        }
-                    }
-
-                    Components.ControlServiceStatus {
-                        Layout.fillWidth: true
-                        visible: !!page.controlClient && !page.fanController?.serviceAvailable
                         theme: page.theme
-                        uiScale: page.uiScale
-                        client: page.controlClient
+                        tone: "warning"
+                        text: page.fanController?.safetyOverrideActive
+                            ? qsTr("The graphics card reached %1 °C (limit: %2 °C). Its fan runs at full speed until it cools down.")
+                                .arg(page.fanController.gpuTemperatureC).arg(page.fanController.thermalThresholdC)
+                            : Status.fanChangeFailure(page.fanController?.lastOperationCode)
                     }
 
                     // Profile Selector Buttons
@@ -668,12 +599,12 @@ Item {
 
                         Repeater {
                             model: [
-                                { mode: "auto", icon: "configure", label: qsTr("Auto"), desc: qsTr("Hardware dynamic") },
-                                { mode: "silent", icon: "weather-windy", label: qsTr("Silent"), desc: qsTr("Acoustic priority") },
-                                { mode: "balanced", icon: "preferences-system", label: qsTr("Balanced"), desc: qsTr("Optimized blend") },
-                                { mode: "performance", icon: "office-chart-line", label: qsTr("Performance"), desc: qsTr("Maximum airflow") },
-                                { mode: "manual", icon: "system-run", label: qsTr("Manual"), desc: qsTr("Locked speed") },
-                                { mode: "custom", icon: "applications-science", label: qsTr("Custom"), desc: qsTr("User curve") }
+                                { mode: "auto", icon: "configure", label: qsTr("Auto"), desc: qsTr("The card decides") },
+                                { mode: "silent", icon: "weather-windy", label: qsTr("Silent"), desc: qsTr("Quieter, warmer") },
+                                { mode: "balanced", icon: "preferences-system", label: qsTr("Balanced"), desc: qsTr("In between") },
+                                { mode: "performance", icon: "office-chart-line", label: qsTr("Performance"), desc: qsTr("Cooler, louder") },
+                                { mode: "manual", icon: "system-run", label: qsTr("Manual"), desc: qsTr("One fixed speed") },
+                                { mode: "custom", icon: "applications-science", label: qsTr("Custom"), desc: qsTr("Your own curve") }
                             ]
 
                             delegate: AbstractButton {
@@ -744,15 +675,17 @@ Item {
                         }
                     }
 
-                    // Modern Custom Curve Studio (when Custom mode selected)
+                    // What the manual speed or the custom curve is set to
                     Rectangle {
+                        id: ownSettings
+                        readonly property bool curve: page.fanController?.fanMode === "custom"
                         Layout.fillWidth: true
                         radius: Style.RoTokens.radiusMd
                         color: page.bgColor
                         border.width: 1
                         border.color: page.borderColor
                         implicitHeight: customSummaryLayout.implicitHeight + Math.round(24 * page.uiScale)
-                        visible: page.fanController && page.fanController.fanMode === "custom"
+                        visible: curve || page.fanController?.fanMode === "manual"
 
                         ColumnLayout {
                             id: customSummaryLayout
@@ -769,14 +702,18 @@ Item {
                                     spacing: 1
 
                                     Label {
-                                        text: qsTr("Custom Fan Curve Dynamics & Control Points")
+                                        text: ownSettings.curve ? qsTr("Your fan curve")
+                                            : qsTr("Fixed speed: %1").arg(Status.percent(page.fanController?.manualFanSpeedPercent, 0))
                                         color: page.textColor
                                         font.pixelSize: Math.round(14 * page.uiScale)
                                         font.weight: Font.DemiBold
                                     }
 
                                     Label {
-                                        text: qsTr("Multi-point linear temperature ramp curve mapped to cooling PWM controllers.")
+                                        Layout.fillWidth: true
+                                        wrapMode: Text.Wrap
+                                        text: ownSettings.curve ? qsTr("How fast the fan turns at each temperature.")
+                                            : qsTr("The fan keeps this speed at every temperature below the limit.")
                                         color: page.softTextColor
                                         font.pixelSize: Math.round(11 * page.uiScale)
                                     }
@@ -787,21 +724,16 @@ Item {
                                     uiScale: page.uiScale
                                     compact: true
                                     tone: "primary"
-                                    id: configureStudioBtn
+                                    objectName: "editOwnFanSettings"
                                     enabled: page.canChangePolicy
-                                    text: qsTr("Open Curve Studio & Live Tuner ↗")
-
-
-                                    onClicked: {
-                                        var fans = page.fanController ? page.fanController.systemFans : [];
-                                        if (fans.length > 0)
-                                            fanSettingsPopup.openForFan(fans[0]);
-                                    }
+                                    text: ownSettings.curve ? qsTr("Edit curve") : qsTr("Change speed")
+                                    onClicked: fanSettingsPopup.openForFan(page.settableFan)
                                 }
                             }
 
                             // 4 Equal Sized Control Point Cards
                             GridLayout {
+                                visible: ownSettings.curve
                                 Layout.fillWidth: true
                                 columns: width > 640 ? 4 : 2
                                 columnSpacing: Math.round(8 * page.uiScale)
@@ -896,6 +828,7 @@ Item {
 
                             // Preset Pills Row
                             RowLayout {
+                                visible: ownSettings.curve
                                 Layout.fillWidth: true
                                 spacing: Math.round(Style.RoTokens.spaceSm * page.uiScale)
 
@@ -940,12 +873,10 @@ Item {
                     RowLayout {
                         Layout.fillWidth: true
                         spacing: Math.round(Style.RoTokens.spaceMd * page.uiScale)
-                        visible: page.hasControllableFan || page.supportsBatteryFanSync
 
                         Rectangle {
                             Layout.fillWidth: true
                             Layout.preferredWidth: 1
-                            visible: page.hasControllableFan
                             implicitHeight: Math.round(58 * page.uiScale)
                             radius: Style.RoTokens.radiusSm
                             color: page.bgColor
@@ -1051,6 +982,7 @@ Item {
 
     Components.FanSettingsPopup {
         id: fanSettingsPopup
+        objectName: "fanSettingsPopup"
         fanController: page.fanController
         theme: page.theme
         darkMode: page.darkMode

@@ -395,6 +395,18 @@ private slots:
     QCOMPARE(command.action, RoControlCli::CommandAction::RunDaemon);
   }
 
+  void testRestoreFansIsForTheServiceManagerOnly() {
+    const auto parse = [](const QString &option) {
+      return RoControlCli::parseArguments(
+          {QStringLiteral("ro-control"), option}, QStringLiteral("ro-control"),
+          kAppVersion, QStringLiteral("CLI test"));
+    };
+    QCOMPARE(parse(QStringLiteral("--restore-fans")).action,
+             RoControlCli::CommandAction::RestoreFans);
+    QVERIFY(!parse(QStringLiteral("--help"))
+                 .payload.contains(QStringLiteral("restore-fans")));
+  }
+
   void testProcessesAndGpusCliCommands() {
     const auto procText = RoControlCli::parseArguments(
         {QStringLiteral("ro-control"), QStringLiteral("processes")},

@@ -1,9 +1,8 @@
 #include "fancontroller.h"
 #include "nvidia/detector.h"
-#include "system/commandrunner.h"
+#include "nvidia/nvml.h"
 #include "system/controlclient.h"
 #include "system/policystore.h"
-#include "system/polkit.h"
 
 #include <QDir>
 #include <QFile>
@@ -19,6 +18,10 @@
 #include <memory>
 
 namespace {
+
+const QString kOwnFanNamesGroup = QStringLiteral("FanNames");
+// Longer than the refresh interval, so that a reading is always at hand.
+constexpr int kNvidiaTemperatureValidMs = 3000;
 
 QString fanSysfsRoot() {
   const QString overridePath =
@@ -41,6 +44,16 @@ QString readTextFile(const QString &path) {
     return {};
   }
   return QString::fromUtf8(file.readAll()).trimmed();
+}
+
+// Exists while a fan is held at a fixed speed. The hardware keeps such a speed
+// after this process has ended, so a start after a crash has to find out. The
+// service manager keeps the folder until the computer restarts, which resets
+// the fans as well.
+QString fixedFanSpeedMarker() {
+  const QString directory = qEnvironmentVariable("RUNTIME_DIRECTORY");
+  return directory.isEmpty() ? QString()
+                             : directory + QStringLiteral("/fan-speed-fixed");
 }
 
 std::unique_ptr<QSettings> openFanPolicySettings() {
@@ -133,12 +146,27 @@ FanController::FanController(QObject *parent, RoControl::ControlClient *client)
     return;
   }
   loadSettings();
+  const QString marker = fixedFanSpeedMarker();
+  m_manualWriteAttempted = !marker.isEmpty() && QFile::exists(marker);
   detectHardwareCapabilities();
   refresh();
   if (!m_hardwareSetupComplete) {
     runHardwareSetup();
   }
   start();
+}
+
+FanController::FanController(FansOfEndedService)
+    : m_manualWriteAttempted(true) {
+  detectHardwareCapabilities();
+}
+
+void FanController::restoreFansOfEndedService() {
+  const QString marker = fixedFanSpeedMarker();
+  if (!marker.isEmpty() && QFile::exists(marker)) {
+    // The destructor hands the fans back.
+    const FanController fans{FansOfEndedService{}};
+  }
 }
 
 FanController::~FanController() {
@@ -257,43 +285,6 @@ void FanController::updateCpuTemperature(int tempC) {
 QVariantList FanController::systemFans() const { return m_systemFans; }
 
 int FanController::systemFanCount() const { return m_systemFans.size(); }
-
-int FanController::selectedFanIndex() const { return m_selectedFanIndex; }
-
-QString FanController::selectedFanId() const { return m_selectedFanId; }
-
-void FanController::setSelectedFanIndex(int index) {
-  if (index >= 0 && index < m_systemFans.size() &&
-      m_selectedFanIndex != index) {
-    m_selectedFanIndex = index;
-    const QVariantMap fan = m_systemFans.at(index).toMap();
-    m_selectedFanId = fan.value(QStringLiteral("id")).toString();
-    emit selectedFanIndexChanged();
-    emit selectedFanIdChanged();
-  }
-}
-
-void FanController::setSelectedFanId(const QString &id) {
-  if (m_selectedFanId == id) {
-    return;
-  }
-  m_selectedFanId = id;
-  for (int i = 0; i < m_systemFans.size(); ++i) {
-    if (m_systemFans.at(i).toMap().value(QStringLiteral("id")).toString() ==
-        id) {
-      if (m_selectedFanIndex != i) {
-        m_selectedFanIndex = i;
-        emit selectedFanIndexChanged();
-      }
-      break;
-    }
-  }
-  emit selectedFanIdChanged();
-}
-
-void FanController::selectFan(int index) { setSelectedFanIndex(index); }
-
-void FanController::selectFanById(const QString &id) { setSelectedFanId(id); }
 
 bool FanController::smoothingEnabled() const { return m_smoothingEnabled; }
 
@@ -414,6 +405,12 @@ void FanController::attachControlClient(RoControl::ControlClient *client) {
   stop();
   m_lastAppliedModeWasAuto = true;
 
+  QSettings settings;
+  settings.beginGroup(kOwnFanNamesGroup);
+  for (const QString &fanId : settings.childKeys()) {
+    m_ownFanNames.insert(fanId, settings.value(fanId).toString());
+  }
+
   connect(m_controlClient, &RoControl::ControlClient::serviceAvailableChanged,
           this, [this](bool available) {
             if (m_serviceAvailable != available) {
@@ -489,20 +486,13 @@ void FanController::applyRemoteState(const QJsonObject &state) {
     setAppliedMode(modeStr);
   }
 
-  const int nextSpeed =
+  setCurrentFanSpeedPercent(
       state.value(QStringLiteral("currentFanSpeedPercent"))
           .toInt(state.value(QStringLiteral("gpuFanSpeedPercent"))
-                     .toInt(m_currentFanSpeedPercent));
-  if (m_currentFanSpeedPercent != nextSpeed) {
-    m_currentFanSpeedPercent = nextSpeed;
-    emit currentFanSpeedPercentChanged();
-  }
-
-  const int nextRpm = state.value(QStringLiteral("fanRpm")).toInt(m_currentRpm);
-  if (m_currentRpm != nextRpm) {
-    m_currentRpm = nextRpm;
-    emit currentRpmChanged();
-  }
+                     .toInt(m_currentFanSpeedPercent)));
+  setCurrentRpm(state.value(QStringLiteral("fanRpm")).toInt(m_currentRpm));
+  setMinFanSpeedPercent(state.value(QStringLiteral("minFanSpeedPercent"))
+                            .toInt(m_minFanSpeedPercent));
 
   const int nextTarget = state.value(QStringLiteral("targetFanSpeedPercent"))
                              .toInt(m_targetFanSpeedPercent);
@@ -581,16 +571,28 @@ void FanController::applyRemoteState(const QJsonObject &state) {
   }
 
   if (state.value(QStringLiteral("systemFans")).isArray()) {
-    const QVariantList fans =
-        state.value(QStringLiteral("systemFans")).toArray().toVariantList();
-    if (fans != m_systemFans) {
-      m_systemFans = fans;
-      emit systemFansChanged();
-    }
+    setSystemFansOfService(
+        state.value(QStringLiteral("systemFans")).toArray().toVariantList());
   }
 
   if (state.contains(QStringLiteral("statusMessage"))) {
     setStatusMessage(state.value(QStringLiteral("statusMessage")).toString());
+  }
+}
+
+void FanController::setSystemFansOfService(QVariantList fans) {
+  for (QVariant &item : fans) {
+    QVariantMap fan = item.toMap();
+    const QVariant name =
+        m_ownFanNames.value(fan.value(QStringLiteral("id")).toString());
+    if (name.isValid()) {
+      fan.insert(QStringLiteral("name"), name);
+      item = fan;
+    }
+  }
+  if (fans != m_systemFans) {
+    m_systemFans = fans;
+    emit systemFansChanged();
   }
 }
 
@@ -651,6 +653,7 @@ QJsonObject FanController::toStateJson() const {
   obj.insert(QStringLiteral("targetFanSpeedPercent"), m_targetFanSpeedPercent);
   obj.insert(QStringLiteral("appliedSpeedPercent"), m_appliedSpeedPercent);
   obj.insert(QStringLiteral("manualFanSpeedPercent"), m_manualFanSpeedPercent);
+  obj.insert(QStringLiteral("minFanSpeedPercent"), m_minFanSpeedPercent);
   obj.insert(QStringLiteral("fanRpm"), m_currentRpm);
   obj.insert(QStringLiteral("gpuTemperatureC"), gpuTemperatureC());
   obj.insert(QStringLiteral("gpuTemperatureValid"), gpuTemperatureValid());
@@ -687,8 +690,7 @@ QJsonObject FanController::toCapabilitiesJson() const {
   obj.insert(QStringLiteral("capability"), capabilityString());
   obj.insert(QStringLiteral("hardwareType"), m_hardwareType);
   obj.insert(QStringLiteral("sampleAvailable"), m_sampleAvailable);
-  obj.insert(QStringLiteral("sessionRequired"),
-             m_hardwareType.contains(QStringLiteral("NV-CONTROL")));
+  obj.insert(QStringLiteral("sessionRequired"), false);
   obj.insert(QStringLiteral("supportedModes"),
              QJsonArray::fromStringList(availableModes()));
   obj.insert(QStringLiteral("devices"),
@@ -846,48 +848,6 @@ void FanController::setHysteresisTempC(int degrees) {
   m_hysteresisTempC = clamped;
   saveSettings();
   emit hysteresisTempCChanged();
-}
-
-bool FanController::coolbitsEnabled() const {
-  const QString confPath =
-      QStringLiteral("/etc/X11/xorg.conf.d/99-nvidia-coolbits.conf");
-  if (QFile::exists(confPath)) {
-    return true;
-  }
-
-  const QFileInfoList entries =
-      QDir(QStringLiteral("/etc/X11/xorg.conf.d")).entryInfoList(QDir::Files);
-  for (const auto &e : entries) {
-    if (readTextFile(e.absoluteFilePath())
-            .contains(QStringLiteral("Coolbits"), Qt::CaseInsensitive)) {
-      return true;
-    }
-  }
-  return false;
-}
-
-bool FanController::enableNvidiaCoolbits() {
-  PolkitHelper polkit;
-  if (!polkit.isPkexecAvailable()) {
-    setStatusMessage(
-        tr("Polkit (pkexec) is not available to configure Coolbits."));
-    return false;
-  }
-
-  const auto result =
-      polkit.runPrivilegedAction(QStringLiteral("nvidia-enable-coolbits"));
-  if (result.success()) {
-    setStatusMessage(tr("Coolbits enabled successfully! A session restart or "
-                        "reboot is required to activate manual fan control."));
-    emit coolbitsEnabledChanged();
-    refresh();
-    return true;
-  }
-
-  setStatusMessage(
-      tr("Failed to enable Coolbits: %1")
-          .arg(result.stderr.isEmpty() ? result.stdout : result.stderr));
-  return false;
 }
 
 QString FanController::modeToString(FanMode mode) {
@@ -1052,6 +1012,10 @@ void FanController::refresh() {
   }
   detectHardwareCapabilities();
   readCurrentFanTelemetry();
+  if (m_nvidiaGpu) {
+    updateTemperature(m_gpuTemperatureC, m_gpuTemperatureDeadline,
+                      m_deviceThermalLimitC);
+  }
   evaluateAndApplyFanSpeed(false);
 }
 
@@ -1061,15 +1025,24 @@ void FanController::updateTemperature(int tempC, QDeadlineTimer deadline,
   if (m_controlClient) {
     return;
   }
-  const int nextTemp = tempC > 0 && !deadline.hasExpired() ? tempC : 0;
+  const bool sampled = tempC > 0 && !deadline.hasExpired();
+  int nextTemp = sampled ? tempC : 0;
+  // nvidia-smi can take longer than its answer stays valid, which would throw
+  // the fans out of their profile. The driver itself answers at once.
+  if (const auto ownTemp =
+          m_nvidiaGpu ? m_nvidiaGpu->temperatureC() : std::nullopt) {
+    nextTemp = *ownTemp;
+    deadline = QDeadlineTimer(kNvidiaTemperatureValidMs);
+  }
   const bool changed = m_gpuTemperatureC != nextTemp;
   const int oldThreshold = thermalThresholdC();
   const bool oldOverride = m_externalThermalOverride;
   m_gpuTemperatureC = nextTemp;
   m_gpuTemperatureDeadline = deadline;
-  m_deviceThermalLimitC =
-      nextTemp > 0 && deviceLimitC >= 60 && deviceLimitC <= 110 ? deviceLimitC
-                                                                : 0;
+  if (sampled || nextTemp == 0) {
+    m_deviceThermalLimitC =
+        sampled && deviceLimitC >= 60 && deviceLimitC <= 110 ? deviceLimitC : 0;
+  }
   if (nextTemp > 0) {
     setSampleAvailable(true);
     m_externalThermalOverride =
@@ -1088,20 +1061,6 @@ void FanController::updateTemperature(int tempC, QDeadlineTimer deadline,
   if (oldThreshold != thermalThresholdC()) {
     emit thermalThresholdCChanged();
   }
-}
-
-void FanController::updateGpuFanSpeed(int percent) {
-  if (m_controlClient) {
-    return;
-  }
-  if (percent < 0 || percent > 100 || m_currentFanSpeedPercent == percent) {
-    return;
-  }
-  m_currentFanSpeedPercent = percent;
-  setSampleAvailable(true);
-  emit currentFanSpeedPercentChanged();
-  setSupported(true);
-  updateSystemFansTelemetry();
 }
 
 void FanController::setFanMode(const QString &mode) {
@@ -1530,7 +1489,10 @@ bool FanController::saveSettings() {
 }
 
 void FanController::detectHardwareCapabilities(bool force) {
-  if (m_capabilitiesDetected && !force) {
+  // The driver can become ready, and the card awake, after the first try.
+  const bool retryNvidia =
+      !m_nvidiaAnswered && m_nvidiaRetry.hasExpired() && NvmlGpu::reachable();
+  if (m_capabilitiesDetected && !force && !retryNvidia) {
     return;
   }
 
@@ -1544,7 +1506,7 @@ void FanController::detectHardwareCapabilities(bool force) {
       setSupported(true);
       setControlSupported(true);
       setCapability(ControlCapability::Controllable);
-      setHardwareType(QStringLiteral("NVIDIA (NV-CONTROL)"));
+      setHardwareType(QStringLiteral("NVIDIA (NVML)"));
       return;
     }
     if (mockCap == QStringLiteral("telemetry_only")) {
@@ -1578,69 +1540,34 @@ void FanController::detectHardwareCapabilities(bool force) {
   const bool hasSysfsOverride =
       !qEnvironmentVariable("RO_CONTROL_FAN_SYSFS_ROOT").trimmed().isEmpty();
 
+  m_nvidiaGpu.reset();
+  m_controlGpuUuid.clear();
+  m_gpuHwmonPath.clear();
+  m_verifiedHwmonPwmPath.clear();
+  m_verifiedHwmonPwmEnablePath.clear();
+  setMinFanSpeedPercent(0);
+
+  // 1. NVIDIA cards: their fans are only reachable through the driver.
   if (!hasSysfsOverride) {
-    // 1. Query NVIDIA's control endpoint. Hardware discovery must never
-    // change the current fan-control mode, so do not use a mutating `-a`
-    // command here. Writes are attempted only when the user explicitly
-    // changes a fan profile or starts the acoustic test.
-    const QString nvidiaSettingsProg =
-        CommandRunner::resolveProgramPath(QStringLiteral("nvidia-settings"));
-    if (!nvidiaSettingsProg.isEmpty()) {
-      CommandRunner runner;
-      CommandRunner::RunOptions testOpts;
-      testOpts.timeoutMs = 1500;
-      const auto testRes = runner.run(
-          QStringLiteral("nvidia-settings"),
-          {QStringLiteral("-q"), QStringLiteral("[gpu:0]/GPUFanControlState"),
-           QStringLiteral("-t")},
-          testOpts);
-
-      const bool hasPermissionError =
-          testRes.stdout.contains(QStringLiteral("permission"),
-                                  Qt::CaseInsensitive) ||
-          testRes.stderr.contains(QStringLiteral("permission"),
-                                  Qt::CaseInsensitive) ||
-          testRes.stdout.contains(QStringLiteral("Operation not permitted"),
-                                  Qt::CaseInsensitive) ||
-          testRes.stderr.contains(QStringLiteral("Operation not permitted"),
-                                  Qt::CaseInsensitive);
-
-      if (hasPermissionError) {
-        setSupported(true);
-        setControlSupported(false);
-        setCapability(ControlCapability::TelemetryOnly);
-        setHardwareType(QStringLiteral("NVIDIA (Telemetry Only)"));
-        setStatusMessage(tr("Automatic Mode: NVIDIA telemetry active."));
-        return;
-      }
-
-      // On a card without a controllable fan, as in most laptops, the tool
-      // prints an error but still exits with 0. Only a value counts.
-      bool hasControlState = false;
-      testRes.stdout.trimmed().toInt(&hasControlState);
-      if (testRes.success() && hasControlState) {
-        const auto uuid =
-            runner.run(QStringLiteral("nvidia-settings"),
-                       {QStringLiteral("-q"), QStringLiteral("[gpu:0]/GPUUUID"),
-                        QStringLiteral("-t")},
-                       testOpts);
-        if (uuid.success()) {
-          m_controlGpuUuid = uuid.stdout.trimmed();
-        }
-        setPrimaryDeviceId(QStringLiteral("nvidia:gpu0"));
-        setSupported(true);
-        setControlSupported(true);
-        setCapability(ControlCapability::Controllable);
-        setHardwareType(QStringLiteral("NVIDIA (NV-CONTROL)"));
-        return;
-      }
+    constexpr qint64 kNvidiaRetryIntervalMs = 30000;
+    if (NvmlGpu::reachable()) {
+      m_nvidiaRetry.setRemainingTime(kNvidiaRetryIntervalMs);
     }
+    m_nvidiaGpu = NvmlGpu::withSettableFans(&m_nvidiaAnswered);
+  }
+  if (m_nvidiaGpu) {
+    m_controlGpuUuid = m_nvidiaGpu->uuid();
+    setMinFanSpeedPercent(m_nvidiaGpu->fanSpeedRange().min);
+    setPrimaryDeviceId(
+        QStringLiteral("nvidia:gpu%1").arg(m_nvidiaGpu->index()));
+    setSupported(true);
+    setControlSupported(true);
+    setCapability(ControlCapability::Controllable);
+    setHardwareType(QStringLiteral("NVIDIA (NVML)"));
+    return;
   }
 
   // 2. Check Sysfs HWMON for GPU fan PWM controls
-  m_verifiedHwmonPwmPath.clear();
-  m_verifiedHwmonPwmEnablePath.clear();
-
   const QFileInfoList hwmonEntries =
       QDir(fanSysfsRoot())
           .entryInfoList({QStringLiteral("hwmon*")},
@@ -1665,6 +1592,7 @@ void FanController::detectHardwareCapabilities(bool force) {
       if (detectedHwmonStableId.isEmpty()) {
         detectedHwmonStableId =
             buildStableHwmonId(basePath, chipName, QStringLiteral("fan1"));
+        m_gpuHwmonPath = basePath;
       }
     }
 
@@ -1676,6 +1604,7 @@ void FanController::detectHardwareCapabilities(bool force) {
       foundPwm = true;
       detectedHwmonStableId =
           buildStableHwmonId(basePath, chipName, QStringLiteral("pwm1"));
+      m_gpuHwmonPath = basePath;
       QFileInfo pwmInfo(pwmPath);
       if (pwmInfo.isWritable() && QFileInfo(pwmEnablePath).isWritable()) {
         pwmWritable = true;
@@ -1727,14 +1656,13 @@ void FanController::updateSystemFansTelemetry() {
   // is present. Other vendors remain visible through their actual hwmon fan.
   if (m_supported) {
     const bool isZeroRpm = (m_currentRpm == 0 && m_currentFanSpeedPercent == 0);
-    static const QString s_detectedGpuName = []() {
-      const QString name = NvidiaDetector::detectGpuNameFromProc();
-      return name.isEmpty() ? QStringLiteral("NVIDIA GeForce GPU") : name;
-    }();
+    static const QString s_nvidiaName = NvidiaDetector::detectGpuNameFromProc();
     const QString fanDisplayName =
-        s_detectedGpuName.endsWith(QStringLiteral("Fan"), Qt::CaseInsensitive)
-            ? s_detectedGpuName
-            : (s_detectedGpuName + QStringLiteral(" Fan"));
+        (s_nvidiaName.isEmpty() ||
+                 !m_hardwareType.contains(QStringLiteral("NVIDIA"))
+             ? QStringLiteral("GPU")
+             : s_nvidiaName) +
+        QStringLiteral(" Fan");
     QVariantMap gpuFan;
     gpuFan.insert(QStringLiteral("id"), QStringLiteral("gpu_0"));
     gpuFan.insert(QStringLiteral("stableId"), m_primaryDeviceId);
@@ -1743,7 +1671,9 @@ void FanController::updateSystemFansTelemetry() {
                                               : m_gpuDisplayName);
     gpuFan.insert(QStringLiteral("type"), QStringLiteral("GPU"));
     gpuFan.insert(QStringLiteral("speedPercent"), m_currentFanSpeedPercent);
-    gpuFan.insert(QStringLiteral("rpm"), m_currentRpm);
+    // Not every driver reports the rotation of a turning fan.
+    gpuFan.insert(QStringLiteral("rpm"),
+                  m_currentRpm == 0 && !isZeroRpm ? -1 : m_currentRpm);
     gpuFan.insert(QStringLiteral("isZeroRpm"), isZeroRpm);
     gpuFan.insert(QStringLiteral("temperatureC"), m_gpuTemperatureC);
     gpuFan.insert(QStringLiteral("targetSpeedPercent"),
@@ -1761,13 +1691,12 @@ void FanController::updateSystemFansTelemetry() {
                   : isZeroRpm        ? tr("0 RPM (Silent)")
                                      : tr("Active (Auto)"));
     gpuFan.insert(QStringLiteral("capability"), capabilityString());
-    gpuFan.insert(QStringLiteral("capabilityReason"),
-                  m_controlSupported
-                      ? tr("Direct hardware fan control active via NV-CONTROL.")
-                  : isZeroRpm
-                      ? tr("GPU is in 0 RPM silent mode (temperature < 50°C). "
-                           "Fans automatically spin up under load.")
-                      : tr("Automatic VBIOS cooling curve active."));
+    gpuFan.insert(
+        QStringLiteral("capabilityReason"),
+        m_controlSupported ? tr("ro-Control can set the speed of this fan.")
+        : isZeroRpm ? tr("GPU is in 0 RPM silent mode (temperature < 50°C). "
+                         "Fans automatically spin up under load.")
+                    : tr("Automatic VBIOS cooling curve active."));
     gpuFan.insert(QStringLiteral("mode"), fanMode());
     fanList.append(gpuFan);
   }
@@ -2034,12 +1963,17 @@ void FanController::updateSystemFansTelemetry() {
     fanList.append(chassisFan);
   }
 
-  int gpuFanCount = m_supported ? 1 : 0;
+  int gpuFanCount = m_nvidiaGpu ? m_nvidiaGpu->fanCount() : m_supported ? 1 : 0;
 
   // Retain every live RPM channel. Motherboard firmware frequently uses labels
   // such as AUXFAN or omits labels entirely, so filtering only CPU/SYS names
   // would hide real cooling hardware.
   for (const ExtraFanChannel &channel : std::as_const(s_extraFanChannels)) {
+    // Already the first fan in the list.
+    if (channel.basePath == m_gpuHwmonPath &&
+        channel.inputName == QStringLiteral("fan1")) {
+      continue;
+    }
     bool ok = false;
     const int rpm = readTextFile(channel.basePath + QLatin1Char('/') +
                                  channel.inputName + QStringLiteral("_input"))
@@ -2110,29 +2044,8 @@ void FanController::updateSystemFansTelemetry() {
   const bool fansChanged = fanList != m_systemFans;
   m_systemFans = fanList;
 
-  // Selection must always point to a detected channel, never a stale card.
-  int selectedIndex = -1;
-  for (int i = 0; i < m_systemFans.size(); ++i) {
-    if (m_systemFans.at(i).toMap().value(QStringLiteral("id")).toString() ==
-        m_selectedFanId) {
-      selectedIndex = i;
-      break;
-    }
-  }
-  if (selectedIndex < 0 && !m_systemFans.isEmpty()) {
-    m_selectedFanId =
-        m_systemFans.first().toMap().value(QStringLiteral("id")).toString();
-    selectedIndex = 0;
-    emit selectedFanIdChanged();
-  }
-  if (m_selectedFanIndex != selectedIndex) {
-    m_selectedFanIndex = selectedIndex;
-    emit selectedFanIndexChanged();
-  }
-
-  // Keep m_fanCount in sync with the number of fans the GPU itself reports so
-  // that executeSetFanSpeed can correctly address [fan:1] on dual-fan cards.
-  // A GPU fan that only the laptop firmware reports is not addressable there.
+  // The number of fans that the GPU itself reports. A GPU fan that only the
+  // laptop firmware reports does not count.
   if (gpuFanCount > 0 && m_fanCount != gpuFanCount) {
     m_fanCount = gpuFanCount;
     emit fanCountChanged();
@@ -2150,10 +2063,7 @@ void FanController::readCurrentFanTelemetry() {
     bool ok = false;
     const int rpm = mockRpm.toInt(&ok);
     if (ok && rpm >= 0) {
-      if (m_currentRpm != rpm) {
-        m_currentRpm = rpm;
-        emit currentRpmChanged();
-      }
+      setCurrentRpm(rpm);
       setSampleAvailable(true);
       setSupported(true);
       updateSystemFansTelemetry();
@@ -2166,103 +2076,41 @@ void FanController::readCurrentFanTelemetry() {
     return;
   }
 
-  CommandRunner runner;
-  CommandRunner::RunOptions options;
-  options.timeoutMs = 500;
-
-  // 1. Live telemetry queries via nvidia-settings (when available).
-  // A missing display/NV-CONTROL endpoint can otherwise make two timed-out
-  // subprocesses run on every two-second fan tick. Keep sysfs telemetry live
-  // while retrying that optional source at a conservative cadence.
-  const QString nvidiaSettingsProg =
-      CommandRunner::resolveProgramPath(QStringLiteral("nvidia-settings"));
-  constexpr qint64 kNvidiaTelemetrySuccessIntervalMs = 5000;
-  constexpr qint64 kNvidiaTelemetryFailureIntervalMs = 30000;
-  const qint64 retryIntervalMs = m_nvidiaTelemetryAvailable
-                                     ? kNvidiaTelemetrySuccessIntervalMs
-                                     : kNvidiaTelemetryFailureIntervalMs;
-  const bool shouldQueryNvidiaTelemetry =
-      !nvidiaSettingsProg.isEmpty() &&
-      (!m_nvidiaTelemetryQueryTimer.isValid() ||
-       m_nvidiaTelemetryQueryTimer.elapsed() >= retryIntervalMs);
-  if (shouldQueryNvidiaTelemetry) {
-    m_nvidiaTelemetryQueryTimer.restart();
-    // Query live RPM
-    auto rpmRes = runner.run(QStringLiteral("nvidia-settings"),
-                             {QStringLiteral("-q"),
-                              QStringLiteral("[fan:0]/GPUCurrentFanSpeedRPM"),
-                              QStringLiteral("-t")},
-                             options);
-    if (!rpmRes.success()) {
-      rpmRes = runner.run(QStringLiteral("nvidia-settings"),
-                          {QStringLiteral("-q"),
-                           QStringLiteral("GPUCurrentFanSpeedRPM"),
-                           QStringLiteral("-t")},
-                          options);
-    }
-    if (rpmRes.success()) {
-      bool ok = false;
-      const int rpm = rpmRes.stdout.trimmed()
-                          .split(QLatin1Char('\n'))
-                          .value(0)
-                          .trimmed()
-                          .toInt(&ok);
-      if (ok && rpm >= 0) {
-        if (m_currentRpm != rpm) {
-          m_currentRpm = rpm;
-          emit currentRpmChanged();
-        }
-        setSupported(true);
-      }
-    }
-    m_nvidiaTelemetryAvailable = rpmRes.success();
+  if (m_nvidiaGpu) {
+    readNvidiaFanTelemetry();
+    updateSystemFansTelemetry();
+    return;
   }
 
-  // 2. Try sysfs hwmon fan input fallback
-  const QFileInfoList hwmonEntries =
-      QDir(fanSysfsRoot())
-          .entryInfoList({QStringLiteral("hwmon*")},
-                         QDir::Dirs | QDir::NoDotAndDotDot, QDir::Name);
-
-  for (const QFileInfo &entry : hwmonEntries) {
-    const QString path = entry.absoluteFilePath();
-    // Mainboard chips have a fan1 and a pwm1 as well.
-    if (hwmonEntries.size() > 1 &&
-        !isGpuHwmon(readTextFile(path + QStringLiteral("/name")))) {
-      continue;
-    }
-    const QString fanInputPath = path + QStringLiteral("/fan1_input");
-    if (QFile::exists(fanInputPath)) {
-      bool ok = false;
-      const int rpm = readTextFile(fanInputPath).toInt(&ok);
-      if (ok && rpm >= 0) {
-        if (m_currentRpm != rpm) {
-          m_currentRpm = rpm;
-          emit currentRpmChanged();
-        }
-        setSampleAvailable(true);
-        setSupported(true);
-      }
-    }
-
-    const QString pwmPath = path + QStringLiteral("/pwm1");
-    if (QFile::exists(pwmPath) && m_currentFanSpeedPercent == 0) {
-      bool ok = false;
-      const int rawPwm = readTextFile(pwmPath).toInt(&ok);
-      if (ok && rawPwm >= 0) {
-        const int pct =
-            std::clamp(static_cast<int>((rawPwm * 100) / 255), 0, 100);
-        if (m_currentFanSpeedPercent != pct) {
-          m_currentFanSpeedPercent = pct;
-          emit currentFanSpeedPercentChanged();
-        }
-        setSampleAvailable(true);
-        setSupported(true);
-      }
-    }
+  bool ok = false;
+  const int rpm =
+      readTextFile(m_gpuHwmonPath + QStringLiteral("/fan1_input")).toInt(&ok);
+  if (ok && rpm >= 0) {
+    setCurrentRpm(rpm);
+    setSampleAvailable(true);
   }
-
+  const int pwm =
+      readTextFile(m_gpuHwmonPath + QStringLiteral("/pwm1")).toInt(&ok);
+  if (ok && pwm >= 0) {
+    setCurrentFanSpeedPercent(pwm * 100 / 255);
+    setSampleAvailable(true);
+  }
   updateSystemFansTelemetry();
+}
+
+void FanController::readNvidiaFanTelemetry() {
+  const auto percent = m_nvidiaGpu->fanSpeedPercent();
+  setSampleAvailable(percent.has_value());
+  if (!percent) {
+    return;
+  }
+  setCurrentFanSpeedPercent(*percent);
+  setCurrentRpm(m_nvidiaGpu->fanSpeedRpm().value_or(0));
+  // The driver can return to its own curve, for example after a suspend. The
+  // next evaluation then writes the chosen speed again.
+  if (m_manualWriteAttempted && m_nvidiaGpu->hasFixedFanSpeed() == false) {
+    m_lastWriteSucceeded = false;
+  }
 }
 
 void FanController::evaluateAndApplyFanSpeed(bool force) {
@@ -2287,6 +2135,7 @@ void FanController::evaluateAndApplyFanSpeed(bool force) {
 
   int calculatedSpeed = 0;
   bool isAuto = false;
+  bool speedHeld = false;
 
   if (m_safetyOverrideActive) {
     calculatedSpeed = 100;
@@ -2346,11 +2195,12 @@ void FanController::evaluateAndApplyFanSpeed(bool force) {
     // Directional Hysteresis:
     // When temperature rises, increase fan speed immediately.
     // When temperature falls, prevent fan hunting if temperature hasn't dropped
-    // by at least m_hysteresisTempC.
+    // by at least m_hysteresisTempC since the speed was chosen.
     if (!isAuto && !force && m_lastEvaluatedTempC > 0 &&
         m_gpuTemperatureC < m_lastEvaluatedTempC) {
       if (m_gpuTemperatureC > (m_lastEvaluatedTempC - m_hysteresisTempC) &&
           !m_lastAppliedModeWasAuto && m_lastAppliedPercent > 0) {
+        speedHeld = calculatedSpeed < m_lastAppliedPercent;
         calculatedSpeed = std::max(calculatedSpeed, m_lastAppliedPercent);
       }
     }
@@ -2366,9 +2216,23 @@ void FanController::evaluateAndApplyFanSpeed(bool force) {
                                                         m_rampDownRatePercent);
       }
     }
+
+    // Below the lowest speed that can be set, only the card itself can run its
+    // fans more quietly. Many cards stop them.
+    if (!isAuto && calculatedSpeed < m_minFanSpeedPercent) {
+      isAuto = true;
+      calculatedSpeed = 0;
+      setStatusMessage(
+          tr("The profile asks for less than %1% at %2°C, so the card runs its "
+             "fans itself.")
+              .arg(m_minFanSpeedPercent)
+              .arg(m_gpuTemperatureC));
+    }
   }
 
-  m_lastEvaluatedTempC = gpuTemperatureC();
+  if (!speedHeld) {
+    m_lastEvaluatedTempC = gpuTemperatureC();
+  }
 
   if (m_targetFanSpeedPercent != calculatedSpeed) {
     m_targetFanSpeedPercent = calculatedSpeed;
@@ -2380,6 +2244,9 @@ void FanController::evaluateAndApplyFanSpeed(bool force) {
       ((isAuto && !m_manualWriteAttempted) ||
        (!isAuto && m_lastWriteSucceeded && !m_lastAppliedModeWasAuto &&
         calculatedSpeed == m_lastAppliedPercent));
+  if (skipHardwareWrite && isAuto) {
+    setAppliedMode(automaticModeName());
+  }
 
   if (!skipHardwareWrite &&
       (m_controlSupported || (isAuto && m_manualWriteAttempted)) &&
@@ -2388,6 +2255,11 @@ void FanController::evaluateAndApplyFanSpeed(bool force) {
     setStatusMessage(tr("GPU temperature unavailable. Failed to restore "
                         "automatic cooling; restoration will be retried."));
   }
+}
+
+QString FanController::automaticModeName() const {
+  // A profile that leaves low speeds to the card is still the active one.
+  return gpuTemperatureValid() ? fanMode() : modeToString(FanMode::Auto);
 }
 
 bool FanController::readBackHardwareState(QString *appliedModeOut,
@@ -2402,6 +2274,24 @@ bool FanController::readBackHardwareState(QString *appliedModeOut,
     }
     if (appliedSpeedOut) {
       *appliedSpeedOut = m_targetFanSpeedPercent;
+    }
+    return true;
+  }
+
+  if (m_nvidiaGpu) {
+    const auto fixedSpeed = m_nvidiaGpu->hasFixedFanSpeed();
+    if (!fixedSpeed) {
+      return false;
+    }
+    if (appliedModeOut) {
+      *appliedModeOut = !*fixedSpeed ? automaticModeName()
+                        : m_safetyOverrideActive
+                            ? QStringLiteral("safety_override")
+                            : fanMode();
+    }
+    if (appliedSpeedOut && *fixedSpeed) {
+      *appliedSpeedOut =
+          m_nvidiaGpu->targetFanSpeedPercent().value_or(*appliedSpeedOut);
     }
     return true;
   }
@@ -2459,7 +2349,7 @@ bool FanController::executeSetFanSpeed(int percent, bool isAutoMode) {
       return false;
     }
     // A provider can enter manual mode before reporting a write failure.
-    m_manualWriteAttempted = true;
+    setManualWriteAttempted(true);
   }
 
   if (qEnvironmentVariable("RO_CONTROL_MOCK_FAN_WRITE_ERROR").trimmed() ==
@@ -2470,64 +2360,31 @@ bool FanController::executeSetFanSpeed(int percent, bool isAutoMode) {
     return false;
   }
 
-  CommandRunner runner;
-  CommandRunner::RunOptions options;
-  options.timeoutMs = 2000;
-
   bool success = false;
 
   const QString mockCap = qEnvironmentVariable("RO_CONTROL_MOCK_FAN_CAPABILITY")
                               .trimmed()
                               .toLower();
-  const QString nvidiaSettingsProg =
-      CommandRunner::resolveProgramPath(QStringLiteral("nvidia-settings"));
 
   if (mockCap == QStringLiteral("controllable")) {
     success = true;
-  } else if (!nvidiaSettingsProg.isEmpty() &&
-             m_hardwareType.contains(QStringLiteral("NVIDIA"))) {
-    QStringList args;
-    if (isAutoMode) {
-      args << QStringLiteral("-a")
-           << QStringLiteral("[gpu:0]/GPUFanControlState=0");
-    } else {
-      args << QStringLiteral("-a")
-           << QStringLiteral("[gpu:0]/GPUFanControlState=1")
-           << QStringLiteral("-a")
-           << QStringLiteral("[fan:0]/GPUTargetFanSpeed=%1").arg(percent);
-      // Address every fan exposed by NV-CONTROL. Multi-fan cards are common,
-      // and leaving channels after fan:1 in automatic mode defeats a manual
-      // cooling profile.
-      for (int fanIndex = 1; fanIndex < m_fanCount; ++fanIndex) {
-        args << QStringLiteral("-a")
-             << QStringLiteral("[fan:%1]/GPUTargetFanSpeed=%2")
-                    .arg(fanIndex)
-                    .arg(percent);
+  } else if (m_nvidiaGpu) {
+    success = isAutoMode ? m_nvidiaGpu->restoreAutomaticFans()
+                         : m_nvidiaGpu->setFanSpeed(percent);
+    if (!success) {
+      setStatusMessage(tr("The NVIDIA driver did not accept the fan setting: "
+                          "%1")
+                           .arg(m_nvidiaGpu->errorText()));
+      if (m_nvidiaGpu->hasFixedFanSpeed() == false) {
+        setManualWriteAttempted(false);
       }
-    }
-
-    const auto result =
-        runner.run(QStringLiteral("nvidia-settings"), args, options);
-    const bool hasPermissionError =
-        result.stdout.contains(QStringLiteral("permission"),
-                               Qt::CaseInsensitive) ||
-        result.stderr.contains(QStringLiteral("permission"),
-                               Qt::CaseInsensitive) ||
-        result.stdout.contains(QStringLiteral("Operation not permitted"),
-                               Qt::CaseInsensitive) ||
-        result.stderr.contains(QStringLiteral("Operation not permitted"),
-                               Qt::CaseInsensitive) ||
-        result.stdout.contains(QStringLiteral("ERROR:"), Qt::CaseInsensitive) ||
-        result.stderr.contains(QStringLiteral("ERROR:"), Qt::CaseInsensitive);
-
-    if (hasPermissionError) {
-      success = false;
-      setStatusMessage(tr("NVIDIA fan control rejected by driver: Coolbits "
-                          "option is required in Xorg configuration."));
-      setControlSupported(false);
-      setCapability(ControlCapability::TelemetryOnly);
-    } else {
-      success = result.success();
+      // These answers do not change, so the controls are withdrawn.
+      if (m_nvidiaGpu->accessDenied() || m_nvidiaGpu->notSupported()) {
+        setControlSupported(false);
+        setCapability(m_nvidiaGpu->accessDenied()
+                          ? ControlCapability::PermissionDenied
+                          : ControlCapability::TelemetryOnly);
+      }
     }
   } else if (!m_verifiedHwmonPwmPath.isEmpty()) {
     const bool enableOk =
@@ -2548,11 +2405,11 @@ bool FanController::executeSetFanSpeed(int percent, bool isAutoMode) {
 
   m_lastWriteSucceeded = success;
   if (success) {
-    m_manualWriteAttempted = !isAutoMode;
+    setManualWriteAttempted(!isAutoMode);
     m_lastAppliedPercent = percent;
     m_lastAppliedModeWasAuto = isAutoMode;
     QString readBackMode =
-        isAutoMode ? QStringLiteral("auto")
+        isAutoMode ? automaticModeName()
                    : (m_safetyOverrideActive ? QStringLiteral("safety_override")
                                              : fanMode());
     int readBackSpeed = percent;
@@ -2567,6 +2424,42 @@ bool FanController::executeSetFanSpeed(int percent, bool isAutoMode) {
 
   emit fanSpeedApplied(percent, success);
   return success;
+}
+
+void FanController::setManualWriteAttempted(bool attempted) {
+  if (m_manualWriteAttempted == attempted) {
+    return;
+  }
+  m_manualWriteAttempted = attempted;
+  const QString marker = fixedFanSpeedMarker();
+  if (marker.isEmpty()) {
+    return;
+  }
+  if (attempted ? !writeTextFile(marker, QString()) : !QFile::remove(marker)) {
+    qWarning("Could not update %s", qUtf8Printable(marker));
+  }
+}
+
+void FanController::setCurrentFanSpeedPercent(int percent) {
+  const int bounded = std::clamp(percent, 0, 100);
+  if (m_currentFanSpeedPercent != bounded) {
+    m_currentFanSpeedPercent = bounded;
+    emit currentFanSpeedPercentChanged();
+  }
+}
+
+void FanController::setCurrentRpm(int rpm) {
+  if (m_currentRpm != rpm) {
+    m_currentRpm = rpm;
+    emit currentRpmChanged();
+  }
+}
+
+void FanController::setMinFanSpeedPercent(int percent) {
+  if (m_minFanSpeedPercent != percent) {
+    m_minFanSpeedPercent = percent;
+    emit minFanSpeedPercentChanged();
+  }
 }
 
 void FanController::setSupported(bool value) {
@@ -2654,14 +2547,26 @@ bool FanController::setManualSpeedForFan(const QString &fanId, int percent) {
   return false;
 }
 
-bool FanController::setCustomCurvePointForFan(const QString &fanId, int index,
-                                              int tempC, int speedPercent) {
-  if (isPrimaryControlTarget(fanId)) {
-    if (!m_controlSupported)
-      return false;
-    return setCustomCurvePoint(index, tempC, speedPercent);
+bool FanController::setCustomCurveForFan(const QString &fanId,
+                                         const QVariantList &points) {
+  if (m_controlClient) {
+    setRequestInFlight(true);
+    const auto res = m_controlClient->setFanCurve(
+        fanId, QJsonArray::fromVariantList(points));
+    setRequestInFlight(false);
+    applyRemoteResult(res);
+    return res.isOk();
   }
-  return false;
+  if (!isPrimaryControlTarget(fanId) || !m_controlSupported) {
+    return false;
+  }
+  QVector<FanCurvePoint> curve;
+  for (const QVariant &item : points) {
+    const QVariantMap point = item.toMap();
+    curve.append({point.value(QStringLiteral("temp"), -1).toInt(),
+                  point.value(QStringLiteral("speed"), -1).toInt()});
+  }
+  return setCustomCurvePoints(curve);
 }
 
 bool FanController::applyCurvePresetForFan(const QString &fanId,
@@ -2727,25 +2632,23 @@ bool FanController::resetFanToAuto(const QString &fanId) {
   return setFanModeForFan(fanId, QStringLiteral("auto"));
 }
 
-bool FanController::applyFanConfiguration(const QString &fanId) {
-  if (m_controlClient) {
-    refresh();
-    return m_serviceAvailable && m_lastOperationCode == QStringLiteral("ok");
-  }
-  if (isPrimaryControlTarget(fanId)) {
-    if (!m_controlSupported)
-      return false;
-    evaluateAndApplyFanSpeed(true);
-    return m_controlSupported && m_lastWriteSucceeded;
-  }
-  return false;
-}
-
 bool FanController::setFanDisplayName(const QString &fanId,
                                       const QString &displayName) {
   const QString name = displayName.trimmed().left(64);
   if (name.isEmpty()) {
     return false;
+  }
+
+  if (m_controlClient) {
+    if (getFanConfig(fanId).isEmpty()) {
+      return false;
+    }
+    m_ownFanNames.insert(fanId, name);
+    QSettings settings;
+    settings.beginGroup(kOwnFanNamesGroup);
+    settings.setValue(fanId, name);
+    setSystemFansOfService(m_systemFans);
+    return true;
   }
 
   if (fanId == QStringLiteral("gpu_0")) {
@@ -2765,7 +2668,15 @@ bool FanController::setFanDisplayName(const QString &fanId,
 
 bool FanController::testFanSpeedForFan(const QString &fanId, int percent) {
   if (m_controlClient) {
-    return setManualSpeedForFan(fanId, percent);
+    // The service saves every speed that it is asked for.
+    if (!m_policyBeforeTest) {
+      m_policyBeforeTest = {fanMode(), m_manualFanSpeedPercent};
+    }
+    if (setManualSpeedForFan(fanId, percent)) {
+      return true;
+    }
+    m_policyBeforeTest.reset();
+    return false;
   }
   if (!isPrimaryControlTarget(fanId) || !m_controlSupported ||
       !gpuTemperatureValid() || m_safetyOverrideActive) {
@@ -2776,7 +2687,19 @@ bool FanController::testFanSpeedForFan(const QString &fanId, int percent) {
 
 bool FanController::restoreFanControlForFan(const QString &fanId) {
   if (m_controlClient) {
-    return resetFanToAuto(fanId);
+    if (!m_policyBeforeTest) {
+      return true;
+    }
+    const auto [mode, manualSpeed] = *m_policyBeforeTest;
+    const bool restored =
+        setManualSpeedForFan(fanId,
+                             std::max(manualSpeed, m_minFanSpeedPercent)) &&
+        (mode == modeToString(FanMode::Manual) ||
+         setFanModeForFan(fanId, mode));
+    if (restored) {
+      m_policyBeforeTest.reset();
+    }
+    return restored;
   }
   if (!isPrimaryControlTarget(fanId)) {
     return false;

@@ -9,7 +9,6 @@
 #include <QSettings>
 #include <QThreadPool>
 #include <QtConcurrentRun>
-#include <algorithm>
 #include <cmath>
 #include <memory>
 #include <unistd.h>
@@ -133,7 +132,7 @@ int PowerController::memoryClockOffsetMHz() const {
   return m_memoryClockOffsetMHz;
 }
 bool PowerController::clockOffsetSupported() const {
-  return m_controlSupported;
+  return m_clockOffsetSupported;
 }
 
 QString PowerController::powerPreset() const { return m_powerPreset; }
@@ -251,8 +250,13 @@ QJsonObject PowerController::toStateJson() const {
   obj.insert(QStringLiteral("systemPowerProfile"), m_systemPowerProfile);
   obj.insert(QStringLiteral("systemPowerProfileSupported"),
              m_systemPowerProfileSupported);
+  obj.insert(QStringLiteral("clockOffsetSupported"), m_clockOffsetSupported);
   obj.insert(QStringLiteral("coreClockOffsetMHz"), m_coreClockOffsetMHz);
   obj.insert(QStringLiteral("memoryClockOffsetMHz"), m_memoryClockOffsetMHz);
+  obj.insert(QStringLiteral("minCoreOffsetMHz"), m_coreOffsetRange.min);
+  obj.insert(QStringLiteral("maxCoreOffsetMHz"), m_coreOffsetRange.max);
+  obj.insert(QStringLiteral("minMemoryOffsetMHz"), m_memoryOffsetRange.min);
+  obj.insert(QStringLiteral("maxMemoryOffsetMHz"), m_memoryOffsetRange.max);
   obj.insert(QStringLiteral("statusMessage"), m_statusMessage);
   return obj;
 }
@@ -290,8 +294,9 @@ void PowerController::applyRemoteState(const QJsonObject &state) {
   if (m_controlSupported != nextControl) {
     m_controlSupported = nextControl;
     emit controlSupportedChanged();
-    emit clockOffsetSupportedChanged();
   }
+  setClockOffsetSupported(state.value(QStringLiteral("clockOffsetSupported"))
+                              .toBool(m_clockOffsetSupported));
 
   updatePowerDraw(
       state.value(QStringLiteral("powerDrawW")).toDouble(m_currentPowerDrawW));
@@ -359,13 +364,24 @@ void PowerController::applyRemoteState(const QJsonObject &state) {
     emit activePresetChanged();
   }
 
-  const int nextCore = state.value(QStringLiteral("coreClockOffsetMHz"))
-                           .toInt(m_coreClockOffsetMHz);
-  const int nextMem = state.value(QStringLiteral("memoryClockOffsetMHz"))
-                          .toInt(m_memoryClockOffsetMHz);
-  if (m_coreClockOffsetMHz != nextCore || m_memoryClockOffsetMHz != nextMem) {
+  const auto reported = [&state](const char *key, int current) {
+    return state.value(QLatin1String(key)).toInt(current);
+  };
+  const int nextCore = reported("coreClockOffsetMHz", m_coreClockOffsetMHz);
+  const int nextMem = reported("memoryClockOffsetMHz", m_memoryClockOffsetMHz);
+  const NvmlGpu::Range nextCoreRange{
+      reported("minCoreOffsetMHz", m_coreOffsetRange.min),
+      reported("maxCoreOffsetMHz", m_coreOffsetRange.max)};
+  const NvmlGpu::Range nextMemRange{
+      reported("minMemoryOffsetMHz", m_memoryOffsetRange.min),
+      reported("maxMemoryOffsetMHz", m_memoryOffsetRange.max)};
+  if (m_coreClockOffsetMHz != nextCore || m_memoryClockOffsetMHz != nextMem ||
+      m_coreOffsetRange != nextCoreRange ||
+      m_memoryOffsetRange != nextMemRange) {
     m_coreClockOffsetMHz = nextCore;
     m_memoryClockOffsetMHz = nextMem;
+    m_coreOffsetRange = nextCoreRange;
+    m_memoryOffsetRange = nextMemRange;
     emit clockOffsetsChanged();
   }
 
@@ -405,10 +421,6 @@ void PowerController::loadSettings() {
           .toString();
   m_persistenceModeEnabled =
       settings.value(QString::fromLatin1(kKeyPersistenceMode), false).toBool();
-  m_coreClockOffsetMHz =
-      settings.value(QStringLiteral("CoreClockOffset"), 0).toInt();
-  m_memoryClockOffsetMHz =
-      settings.value(QStringLiteral("MemoryClockOffset"), 0).toInt();
   settings.endGroup();
 }
 
@@ -423,8 +435,6 @@ QMap<QString, QVariantMap> PowerController::capturePolicySnapshot() const {
   power.insert(QString::fromLatin1(kKeyPersistenceMode),
                m_persistenceModeEnabled);
   power.insert(QString::fromLatin1(kKeyLastTargetWatts), m_powerLimitW);
-  power.insert(QStringLiteral("CoreClockOffset"), m_coreClockOffsetMHz);
-  power.insert(QStringLiteral("MemoryClockOffset"), m_memoryClockOffsetMHz);
   groups.insert(QString::fromLatin1(kSettingsGroup), power);
   return groups;
 }
@@ -462,6 +472,7 @@ void PowerController::detectCapabilities() {
 
   // Probe whether nvidia-smi power limit queries succeed
   queryPowerMetrics();
+  readClockOffsets();
 
   const bool nextControl =
       m_supported && (m_minPowerLimitW > 0.0 || m_powerLimitW > 0.0);
@@ -469,6 +480,42 @@ void PowerController::detectCapabilities() {
     m_controlSupported = nextControl;
     emit controlSupportedChanged();
   }
+}
+
+void PowerController::setClockOffsetSupported(bool supported) {
+  if (m_clockOffsetSupported != supported) {
+    m_clockOffsetSupported = supported;
+    emit clockOffsetSupportedChanged();
+  }
+}
+
+void PowerController::readClockOffsets(bool wakeCard) {
+  const auto gpu = NvmlGpu::at(0, wakeCard);
+  const auto offsets = gpu ? gpu->clockOffsets() : std::nullopt;
+  setClockOffsetSupported(offsets.has_value());
+  if (offsets) {
+    m_coreClockOffsetMHz = offsets->coreMHz;
+    m_memoryClockOffsetMHz = offsets->memoryMHz;
+    m_coreOffsetRange = offsets->coreRange;
+    m_memoryOffsetRange = offsets->memoryRange;
+    emit clockOffsetsChanged();
+  }
+}
+
+QString PowerController::clockOffsetRefusal(int coreOffsetMHz,
+                                            int memoryOffsetMHz) const {
+  if (coreOffsetMHz >= minCoreOffsetMHz() &&
+      coreOffsetMHz <= maxCoreOffsetMHz() &&
+      memoryOffsetMHz >= minMemoryOffsetMHz() &&
+      memoryOffsetMHz <= maxMemoryOffsetMHz()) {
+    return {};
+  }
+  return QStringLiteral("The core offset can be %1 to %2 MHz and the memory "
+                        "offset %3 to %4 MHz.")
+      .arg(minCoreOffsetMHz())
+      .arg(maxCoreOffsetMHz())
+      .arg(minMemoryOffsetMHz())
+      .arg(maxMemoryOffsetMHz());
 }
 
 static QString readGpuPowerMetrics() {
@@ -887,57 +934,49 @@ bool PowerController::setClockOffsets(int coreOffsetMHz, int memoryOffsetMHz) {
     emit clockOffsetsApplied(coreOffsetMHz, memoryOffsetMHz, res.isOk());
     return res.isOk();
   }
-  const int clampedCore =
-      std::clamp(coreOffsetMHz, minCoreOffsetMHz(), maxCoreOffsetMHz());
-  const int clampedMem =
-      std::clamp(memoryOffsetMHz, minMemoryOffsetMHz(), maxMemoryOffsetMHz());
-
-  CommandRunner runner;
-  CommandRunner::RunOptions options;
-  options.timeoutMs = 2000;
-
-  const QString nvidiaSettingsProg =
-      CommandRunner::resolveProgramPath(QStringLiteral("nvidia-settings"));
-
-  bool success = false;
-  if (!nvidiaSettingsProg.isEmpty()) {
-    const auto result =
-        runner.run(QStringLiteral("nvidia-settings"),
-                   {QStringLiteral("-a"),
-                    QStringLiteral("[gpu:0]/GPUGraphicsClockOffset[3]=%1")
-                        .arg(clampedCore),
-                    QStringLiteral("-a"),
-                    QStringLiteral("[gpu:0]/GPUMemoryTransferRateOffset[3]=%1")
-                        .arg(clampedMem)},
-                   options);
-    success = result.success();
+  if (const QString refusal =
+          clockOffsetRefusal(coreOffsetMHz, memoryOffsetMHz);
+      !refusal.isEmpty()) {
+    setStatusMessage(refusal);
+    emit clockOffsetsApplied(coreOffsetMHz, memoryOffsetMHz, false);
+    return false;
   }
 
-  if (qEnvironmentVariableIsSet("RO_CONTROL_MOCK_POWER_CONTROL") ||
-      qEnvironmentVariableIsSet("RO_CONTROL_MOCK_FAN_CAPABILITY")) {
-    success = true;
-  }
+  const auto gpu = NvmlGpu::at(0, true);
+  const bool success =
+      qEnvironmentVariableIsSet("RO_CONTROL_MOCK_POWER_CONTROL") ||
+      qEnvironmentVariableIsSet("RO_CONTROL_MOCK_FAN_CAPABILITY") ||
+      (gpu && gpu->setClockOffsets(
+                  {.coreMHz = coreOffsetMHz, .memoryMHz = memoryOffsetMHz}));
 
   if (success) {
-    m_coreClockOffsetMHz = clampedCore;
-    m_memoryClockOffsetMHz = clampedMem;
+    // The card may round what was asked for.
+    if (const auto applied = gpu ? gpu->clockOffsets() : std::nullopt) {
+      coreOffsetMHz = applied->coreMHz;
+      memoryOffsetMHz = applied->memoryMHz;
+    }
+    m_coreClockOffsetMHz = coreOffsetMHz;
+    m_memoryClockOffsetMHz = memoryOffsetMHz;
     emit clockOffsetsChanged();
-    const QString coreSign = clampedCore >= 0 ? QStringLiteral("+") : QString();
-    const QString memSign = clampedMem >= 0 ? QStringLiteral("+") : QString();
+    const QString coreSign =
+        coreOffsetMHz >= 0 ? QStringLiteral("+") : QString();
+    const QString memSign =
+        memoryOffsetMHz >= 0 ? QStringLiteral("+") : QString();
     setStatusMessage(
         QStringLiteral("Clock offsets set to Core: %1%2 MHz, Memory: %3%4 MHz.")
             .arg(coreSign)
-            .arg(clampedCore)
+            .arg(coreOffsetMHz)
             .arg(memSign)
-            .arg(clampedMem));
-    saveSettings();
-    emit clockOffsetsApplied(clampedCore, clampedMem, true);
+            .arg(memoryOffsetMHz));
+    emit clockOffsetsApplied(coreOffsetMHz, memoryOffsetMHz, true);
     return true;
   }
 
-  setStatusMessage(QStringLiteral(
-      "Failed to set clock offsets. Ensure Coolbits 8/28 is active."));
-  emit clockOffsetsApplied(clampedCore, clampedMem, false);
+  setStatusMessage(
+      QStringLiteral("The NVIDIA driver did not accept the clock offsets: %1")
+          .arg(gpu ? gpu->errorText()
+                   : QStringLiteral("no NVIDIA driver is running.")));
+  emit clockOffsetsApplied(coreOffsetMHz, memoryOffsetMHz, false);
   return false;
 }
 

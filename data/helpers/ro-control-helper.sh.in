@@ -264,9 +264,6 @@ verify_process_identity() {
 
 polkit_action_for_helper_action() {
   case "$1" in
-    nvidia-enable-coolbits)
-      printf '%s\n' "io.github.ProjectRoASD.rocontrol.manage-fan"
-      ;;
     gpu-set-power-limit|gpu-set-persistence-mode|power-set-tuned-profile)
       printf '%s\n' "io.github.ProjectRoASD.rocontrol.manage-power"
       ;;
@@ -561,67 +558,6 @@ clean_boot_images() {
   return 0
 }
 
-enable_nvidia_coolbits() {
-  target_root=""
-  if [ "${TEST_MODE}" -eq 1 ] && [ -n "${TEST_ROOT}" ]; then
-    if [ ! -d "${TEST_ROOT}" ] || [ -L "${TEST_ROOT}" ]; then
-      fail_usage "invalid test root"
-    fi
-    target_root="${TEST_ROOT}"
-  fi
-
-  etc_dir="${target_root}/etc"
-  x11_dir="${etc_dir}/X11"
-  conf_dir="${x11_dir}/xorg.conf.d"
-  conf_file="${conf_dir}/99-nvidia-coolbits.conf"
-
-  for check_path in "${etc_dir}" "${x11_dir}" "${conf_dir}" "${conf_file}"; do
-    if [ -L "${check_path}" ]; then
-      echo "ro-control-helper: refusing symlink path during coolbits configuration" >&2
-      exit 73
-    fi
-  done
-
-  echo "ro-control-helper: action: nvidia-enable-coolbits" >&2
-  mkdir -p "${conf_dir}"
-
-  if [ -L "${conf_dir}" ] || [ ! -d "${conf_dir}" ]; then
-    echo "ro-control-helper: invalid configuration directory" >&2
-    exit 73
-  fi
-
-  tmp_file="$(mktemp "${conf_dir}/.99-nvidia-coolbits.conf.XXXXXX")"
-  cleanup_tmp() {
-    rm -f "${tmp_file}" 2>/dev/null || true
-  }
-  trap cleanup_tmp EXIT INT TERM
-
-  cat << 'EOF' > "${tmp_file}"
-Section "OutputClass"
-    Identifier "nvidia"
-    MatchDriver "nvidia-drm"
-    Driver "nvidia"
-    Option "Coolbits" "28"
-EndSection
-
-Section "Device"
-    Identifier "NvidiaCard"
-    Driver "nvidia"
-    Option "Coolbits" "28"
-EndSection
-EOF
-
-  chmod 0644 "${tmp_file}"
-  if [ -L "${conf_file}" ]; then
-    echo "ro-control-helper: refusing to overwrite symlink" >&2
-    exit 73
-  fi
-  mv -f "${tmp_file}" "${conf_file}"
-  trap - EXIT INT TERM
-  echo "ro-control-helper: action-done: nvidia-enable-coolbits" >&2
-  return 0
-}
-
 is_batch_allowed_action() {
   case "$1" in
     dnf-clean-all|\
@@ -828,13 +764,6 @@ run_action() {
         *) fail_usage "invalid vendor for action: gpu-install-video-codecs" ;;
       esac
       run_dnf "gpu-install-video-codecs" install -y --allowerasing "${codec_package}"
-      return "$?"
-      ;;
-
-    nvidia-enable-coolbits)
-      [ "$#" -eq 0 ] || fail_usage "invalid arguments for action: nvidia-enable-coolbits"
-      enforce_category_policy "nvidia-enable-coolbits"
-      enable_nvidia_coolbits
       return "$?"
       ;;
 

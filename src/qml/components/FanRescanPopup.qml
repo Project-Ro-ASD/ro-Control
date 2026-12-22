@@ -1,5 +1,6 @@
 import QtQuick
 import "../style" as Style
+import "../style/StatusText.js" as Status
 import QtQuick.Controls
 import QtQuick.Layouts
 
@@ -375,7 +376,7 @@ Popup {
                             Label {
                                 Layout.fillWidth: true
                                 wrapMode: Text.Wrap
-                                text: qsTr("NVIDIA NV-CONTROL & Fan Tachometers")
+                                text: qsTr("Graphics card fans")
                                 color: popup.textColor
                                 font.pixelSize: Math.round(11 * popup.uiScale)
                                 font.weight: Font.DemiBold
@@ -383,7 +384,7 @@ Popup {
                             Label {
                                 Layout.fillWidth: true
                                 wrapMode: Text.Wrap
-                                text: qsTr("Probes dedicated GPU cooling channels and PWM control registers")
+                                text: qsTr("Asks the graphics driver for its fans and whether their speed can be set")
                                 color: popup.softTextColor
                                 font.pixelSize: Math.round(11 * popup.uiScale)
                             }
@@ -564,7 +565,7 @@ Popup {
                                 }
                             }
                             Label {
-                                text: qsTr("NVIDIA GPU NV-CONTROL Interfaces")
+                                text: qsTr("Graphics card fans")
                                 color: popup.phase2Done ? popup.textColor : popup.softTextColor
                                 font.pixelSize: Math.round(11 * popup.uiScale)
                                 font.weight: popup.phase2Done ? Font.DemiBold : Font.Normal
@@ -724,7 +725,7 @@ Popup {
                             spacing: 1
 
                             Label {
-                                text: modelData.name || qsTr("Fan Channel")
+                                text: Status.fanName(modelData)
                                 color: popup.textColor
                                 font.pixelSize: Math.round(12 * popup.uiScale)
                                 font.weight: Font.DemiBold
@@ -794,7 +795,7 @@ Popup {
                 ActionButton {
                     id: testPulseBtn
                     objectName: "fanWizardTest"
-                    visible: popup.channelsFound
+                    visible: popup.channelsFound && popup.controllableFanCount > 0
                     Layout.row: parent.columns === 1 ? 2 : 1
                     Layout.column: 0
                     Layout.columnSpan: parent.columns

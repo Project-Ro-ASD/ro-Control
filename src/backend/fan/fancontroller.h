@@ -1,9 +1,9 @@
 #pragma once
 
 #include <QDeadlineTimer>
+#include <memory>
 #include <optional>
 
-#include <QElapsedTimer>
 #include <QJsonObject>
 #include <QObject>
 #include <QSettings>
@@ -13,6 +13,8 @@
 #include <QVariantList>
 #include <QVariantMap>
 #include <QVector>
+
+class NvmlGpu;
 
 namespace RoControl {
 class ControlClient;
@@ -64,12 +66,8 @@ class FanController : public QObject {
       int cpuTemperatureC READ cpuTemperatureC NOTIFY cpuTemperatureCChanged)
   Q_PROPERTY(QVariantList systemFans READ systemFans NOTIFY systemFansChanged)
   Q_PROPERTY(int systemFanCount READ systemFanCount NOTIFY systemFansChanged)
-  Q_PROPERTY(int selectedFanIndex READ selectedFanIndex WRITE
-                 setSelectedFanIndex NOTIFY selectedFanIndexChanged)
-  Q_PROPERTY(QString selectedFanId READ selectedFanId WRITE setSelectedFanId
-                 NOTIFY selectedFanIdChanged)
-  Q_PROPERTY(
-      bool coolbitsEnabled READ coolbitsEnabled NOTIFY coolbitsEnabledChanged)
+  Q_PROPERTY(int minFanSpeedPercent READ minFanSpeedPercent NOTIFY
+                 minFanSpeedPercentChanged)
   Q_PROPERTY(
       bool batteryProfileSyncEnabled READ batteryProfileSyncEnabled WRITE
           setBatteryProfileSyncEnabled NOTIFY batteryProfileSyncEnabledChanged)
@@ -147,9 +145,8 @@ public:
   int cpuTemperatureC() const;
   QVariantList systemFans() const;
   int systemFanCount() const;
-  int selectedFanIndex() const;
-  QString selectedFanId() const;
-  bool coolbitsEnabled() const;
+  // The lowest speed that the card lets anyone set; often 30% on NVIDIA.
+  int minFanSpeedPercent() const { return m_minFanSpeedPercent; }
   bool batteryProfileSyncEnabled() const;
   void setBatteryProfileSyncEnabled(bool enabled);
   bool smoothingEnabled() const;
@@ -211,12 +208,6 @@ public:
                          int deviceLimitC = 0,
                          std::optional<bool> criticalOverride = std::nullopt);
   Q_INVOKABLE void updateCpuTemperature(int tempC);
-  Q_INVOKABLE void updateGpuFanSpeed(int percent);
-  Q_INVOKABLE void selectFan(int index);
-  Q_INVOKABLE void selectFanById(const QString &id);
-  Q_INVOKABLE void setSelectedFanIndex(int index);
-  Q_INVOKABLE void setSelectedFanId(const QString &id);
-  Q_INVOKABLE bool enableNvidiaCoolbits();
   Q_INVOKABLE void syncPowerSource(bool onBattery);
   Q_INVOKABLE void setSmoothingEnabled(bool enabled);
   Q_INVOKABLE void setRampUpRatePercent(int percent);
@@ -227,6 +218,9 @@ public:
   void setDeferredSettingsPersistence(bool defer);
   bool lastPersistenceSucceeded() const { return m_lastPersistenceOk; }
   QMap<QString, QVariantMap> capturePolicySnapshot() const;
+  // Hands fans that an ended service left at a fixed speed back to the
+  // hardware. Without such fans nothing is asked of it.
+  static void restoreFansOfEndedService();
 
   // Profile JSON export / import API
   Q_INVOKABLE bool exportProfile(const QString &profileName,
@@ -238,17 +232,18 @@ public:
   Q_INVOKABLE QVariantMap getFanConfig(const QString &fanId);
   Q_INVOKABLE bool setFanModeForFan(const QString &fanId, const QString &mode);
   Q_INVOKABLE bool setManualSpeedForFan(const QString &fanId, int percent);
-  Q_INVOKABLE bool setCustomCurvePointForFan(const QString &fanId, int index,
-                                             int tempC, int speedPercent);
+  // Every point is a map with "temp" and "speed".
+  Q_INVOKABLE bool setCustomCurveForFan(const QString &fanId,
+                                        const QVariantList &points);
   Q_INVOKABLE bool applyCurvePresetForFan(const QString &fanId,
                                           const QString &presetName);
   Q_INVOKABLE bool resetCustomCurveForFan(const QString &fanId);
   Q_INVOKABLE bool setThermalThresholdForFan(const QString &fanId, int tempC);
   Q_INVOKABLE bool resetFanToAuto(const QString &fanId);
-  Q_INVOKABLE bool applyFanConfiguration(const QString &fanId);
   Q_INVOKABLE bool setFanDisplayName(const QString &fanId,
                                      const QString &displayName);
-  // Runs a non-persistent hardware test. This never changes the saved profile.
+  // Runs the fan at this speed until restoreFanControlForFan() is called, which
+  // brings back the profile that was active before.
   Q_INVOKABLE bool testFanSpeedForFan(const QString &fanId, int percent = 100);
   Q_INVOKABLE bool restoreFanControlForFan(const QString &fanId);
 
@@ -272,9 +267,7 @@ signals:
   void cpuTemperatureCChanged();
   void fanSpeedApplied(int targetPercent, bool success);
   void systemFansChanged();
-  void selectedFanIndexChanged();
-  void selectedFanIdChanged();
-  void coolbitsEnabledChanged();
+  void minFanSpeedPercentChanged();
   void batteryProfileSyncEnabledChanged();
   void smoothingEnabledChanged();
   void hardwareSetupCompleteChanged();
@@ -290,12 +283,21 @@ signals:
   void primaryDeviceIdChanged();
 
 private:
+  // Takes over the fans of an ended service without loading its profile.
+  struct FansOfEndedService {};
+  explicit FanController(FansOfEndedService);
+
   void loadSettings();
   bool saveSettings();
   void detectHardwareCapabilities(bool force = false);
   void evaluateAndApplyFanSpeed(bool force = false);
   bool executeSetFanSpeed(int percent, bool isAutoMode);
   void readCurrentFanTelemetry();
+  void readNvidiaFanTelemetry();
+  void setCurrentFanSpeedPercent(int percent);
+  void setCurrentRpm(int rpm);
+  void setMinFanSpeedPercent(int percent);
+  void setManualWriteAttempted(bool attempted);
   void updateSystemFansTelemetry();
   void setSupported(bool value);
   void setControlSupported(bool value);
@@ -304,11 +306,13 @@ private:
   void setStatusMessage(const QString &msg);
   void applyRemoteState(const QJsonObject &state);
   void applyRemoteResult(const RoControl::ControlResult &result);
+  void setSystemFansOfService(QVariantList fans);
   void setRequestInFlight(bool inFlight);
   void setLastOperationCode(const QString &code);
   void setAppliedMode(const QString &mode);
   void setSampleAvailable(bool available);
   void setPrimaryDeviceId(const QString &deviceId);
+  QString automaticModeName() const;
   bool readBackHardwareState(QString *appliedModeOut,
                              int *appliedSpeedOut) const;
 
@@ -354,10 +358,22 @@ private:
   int m_cpuTemperatureC = 0;
   int m_lastAppliedPercent = -1;
   bool m_lastAppliedModeWasAuto = true;
-  QElapsedTimer m_nvidiaTelemetryQueryTimer;
-  bool m_nvidiaTelemetryAvailable = true;
+  std::unique_ptr<NvmlGpu> m_nvidiaGpu;
+  bool m_nvidiaAnswered = true;
+  QDeadlineTimer m_nvidiaRetry;
+  int m_minFanSpeedPercent = 0;
+  // Where the kernel reports the fan of a card that is not run by NVML.
+  QString m_gpuHwmonPath;
   QString m_verifiedHwmonPwmPath;
   QString m_verifiedHwmonPwmEnablePath;
+  struct PolicyBeforeTest {
+    QString mode;
+    int manualSpeedPercent = 0;
+  };
+  std::optional<PolicyBeforeTest> m_policyBeforeTest;
+  // The names that this user gave to the fans of the service.
+  QVariantMap m_ownFanNames;
+
   struct SystemFanProfile {
     QString id;
     QString name;
@@ -372,8 +388,6 @@ private:
   SystemFanProfile m_sysProfile;
   QString m_gpuDisplayName;
   QVariantList m_systemFans;
-  int m_selectedFanIndex = 0;
-  QString m_selectedFanId = QStringLiteral("gpu_0");
   bool m_batteryProfileSyncEnabled = false;
   bool m_hardwareSetupComplete = false;
   QString m_preBatteryFanMode;

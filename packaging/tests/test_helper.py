@@ -293,24 +293,6 @@ class HelperSecurityTests(unittest.TestCase):
         self.assertEqual(reb_fb.returncode, 0, reb_fb.stderr)
         self.assertIn('tool=reboot\n', reb_fb.stdout)
 
-    def test_enable_coolbits_writes_config_and_blocks_symlinks(self):
-        res = self.run_helper('nvidia-enable-coolbits')
-        self.assertEqual(res.returncode, 0, res.stderr)
-        conf = self.test_root / 'etc/X11/xorg.conf.d/99-nvidia-coolbits.conf'
-        self.assertTrue(conf.is_file())
-        self.assertEqual(stat.S_IMODE(conf.stat().st_mode), 0o644)
-        content = conf.read_text()
-        self.assertIn('Option "Coolbits" "28"', content)
-
-        # Replace config with a symlink pointing to a sentinel file and verify refusal.
-        sentinel = self.root / 'sentinel.txt'
-        sentinel.write_text('untouched')
-        conf.unlink()
-        conf.symlink_to(sentinel)
-        sym_res = self.run_helper('nvidia-enable-coolbits')
-        self.assertEqual(sym_res.returncode, 73)
-        self.assertEqual(sentinel.read_text(), 'untouched')
-
     def test_legacy_raw_commands_and_invalid_arguments_are_rejected(self):
         rejected_cases = [
             ('env', 'LANG=C', 'dnf', '--version'),
@@ -454,7 +436,6 @@ class HelperSecurityTests(unittest.TestCase):
             (('system-reboot',), 'io.github.ProjectRoASD.rocontrol.system-reboot'),
             (('process-signal', '15', '1234', '987654'), 'io.github.ProjectRoASD.rocontrol.manage-processes'),
             (('gpu-set-power-limit', '0', '250'), 'io.github.ProjectRoASD.rocontrol.manage-power'),
-            (('nvidia-enable-coolbits',), 'io.github.ProjectRoASD.rocontrol.manage-fan'),
         ]:
             with self.subTest(args=args):
                 res = self.run_helper(*args, env=deny_env)

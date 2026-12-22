@@ -1,8 +1,19 @@
 find_package(Qt6 REQUIRED COMPONENTS Test Qml Quick QuickControls2)
 
+# No test may reach the driver, and with it the fans, of this computer.
 set(RO_CONTROL_TEST_ENV
-    "QT_QPA_PLATFORM=offscreen;QT_QUICK_CONTROLS_STYLE=Basic"
+    "QT_QPA_PLATFORM=offscreen;QT_QUICK_CONTROLS_STYLE=Basic;RO_CONTROL_NVML_LIBRARY=/nonexistent"
 )
+
+add_library(fake_nvml MODULE fakenvml.cpp)
+target_link_libraries(fake_nvml PRIVATE Qt6::Core)
+
+function(ro_control_use_fake_nvml target_name)
+    add_dependencies(${target_name} fake_nvml)
+    target_compile_definitions(${target_name} PRIVATE
+        FAKE_NVML_LIBRARY="$<TARGET_FILE:fake_nvml>"
+    )
+endfunction()
 
 function(ro_control_configure_test target_name)
     target_include_directories(${target_name} PRIVATE
@@ -46,6 +57,21 @@ target_link_libraries(test_updater PRIVATE
 )
 
 ro_control_register_test(test_updater)
+
+# ─── NVIDIA Library Tests ────────────────────────────────────────────────────
+qt_add_executable(test_nvml
+    test_nvml.cpp
+)
+
+ro_control_configure_test(test_nvml)
+ro_control_use_fake_nvml(test_nvml)
+
+target_link_libraries(test_nvml PRIVATE
+    Qt6::Test
+    ro-control-backend
+)
+
+ro_control_register_test(test_nvml)
 
 # ─── NVIDIA GPU / Driver Branch Table Tests ─────────────────────────────────
 qt_add_executable(test_nvidia_support
@@ -151,6 +177,7 @@ qt_add_executable(test_fan_controller
 )
 
 ro_control_configure_test(test_fan_controller)
+ro_control_use_fake_nvml(test_fan_controller)
 
 target_link_libraries(test_fan_controller PRIVATE
     Qt6::Test
@@ -261,6 +288,7 @@ qt_add_executable(test_power_controller
 )
 
 ro_control_configure_test(test_power_controller)
+ro_control_use_fake_nvml(test_power_controller)
 
 target_link_libraries(test_power_controller PRIVATE
     Qt6::Test
@@ -317,6 +345,7 @@ qt_add_executable(test_dbus_service
 )
 
 ro_control_configure_test(test_dbus_service)
+ro_control_use_fake_nvml(test_dbus_service)
 
 target_link_libraries(test_dbus_service PRIVATE
     Qt6::DBus
