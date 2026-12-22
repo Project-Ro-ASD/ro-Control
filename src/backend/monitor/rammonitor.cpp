@@ -5,7 +5,6 @@
 #include <QDir>
 #include <QFile>
 #include <QRegularExpression>
-#include <QTextStream>
 
 #include <algorithm>
 #include <limits>
@@ -206,10 +205,9 @@ void RamMonitor::refreshCompressionTelemetry() {
       QStringLiteral("^/dev/zram[0-9]+$"));
   QFile swaps(swapsPath());
   if (swaps.open(QIODevice::ReadOnly | QIODevice::Text)) {
-    QTextStream stream(&swaps);
-    while (!stream.atEnd()) {
-      const QStringList fields = stream.readLine().simplified().split(
-          QLatin1Char(' '), Qt::SkipEmptyParts);
+    for (const QString &line : RoControl::LinuxMetrics::lines(swaps)) {
+      const QStringList fields =
+          line.simplified().split(QLatin1Char(' '), Qt::SkipEmptyParts);
       if (fields.size() < 5 || !zramSwapName.match(fields.at(0)).hasMatch()) {
         continue;
       }

@@ -93,6 +93,17 @@ TestCase {
         }
     }
 
+    // Issue #109: "supported" is about GPU fan control, not about the fans.
+    function test_overviewCountsDetectedFans() {
+        const page = createTemporaryObject(overview, testCase.parent);
+        page.fanController = {supported: false, systemFanCount: 3, fanCount: 1, safetyOverrideActive: false};
+        verify(page.fanLabel().includes("3"));
+        page.fanController = {supported: false, systemFanCount: 0, fanCount: 1, safetyOverrideActive: false};
+        compare(page.fanLabel(), "Fan telemetry unavailable");
+        page.fanController = {supported: true, systemFanCount: 0, fanCount: 2, safetyOverrideActive: false};
+        verify(page.fanLabel().includes("2"));
+    }
+
     function test_diagnosticReportExportKeyboardSelection() {
         reportFixture.diagnosticReportFormat = "markdown";
         reportFixture.diagnosticReportDestination = "preview";

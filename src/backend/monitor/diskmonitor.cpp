@@ -6,7 +6,6 @@
 #include <QFileInfo>
 #include <QFutureWatcher>
 #include <QRegularExpression>
-#include <QTextStream>
 #include <QtConcurrent>
 #include <limits>
 
@@ -183,13 +182,14 @@ DiskMonitor::collect(const QHash<QString, IoCounters> &previousIo,
   if (!mountsFile.open(QIODevice::ReadOnly | QIODevice::Text))
     snapshot.error = QStringLiteral("Cannot read /proc/mounts");
 
-  QTextStream mstream(&mountsFile);
   QList<DiskStats> fresh;
   fresh.reserve(16);
 
-  while (mountsFile.isOpen() && !mstream.atEnd()) {
-    const QString line = mstream.readLine();
-    if (line.isEmpty() || line.startsWith('#')) {
+  const QStringList mountLines =
+      mountsFile.isOpen() ? RoControl::LinuxMetrics::lines(mountsFile)
+                          : QStringList{};
+  for (const QString &line : mountLines) {
+    if (line.startsWith('#')) {
       continue;
     }
 

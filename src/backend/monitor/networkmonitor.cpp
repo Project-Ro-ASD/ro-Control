@@ -7,7 +7,6 @@
 
 #include <QFile>
 #include <QNetworkInterface>
-#include <QTextStream>
 
 namespace {
 
@@ -170,7 +169,6 @@ void NetworkMonitor::parseNetDev() {
   }
 
   setStatusMessage(QString());
-  QTextStream stream(&file);
   QList<NetworkInterfaceStats> fresh;
 
   // /proc/net/dev format:
@@ -181,15 +179,8 @@ void NetworkMonitor::parseNetDev() {
   //   0    0    0    0
 
   // skip the two header lines
-  stream.readLine();
-  stream.readLine();
-
-  while (!stream.atEnd()) {
-    QString line = stream.readLine();
-    if (line.isEmpty()) {
-      continue;
-    }
-
+  const QStringList rows = RoControl::LinuxMetrics::lines(file).mid(2);
+  for (const QString &line : rows) {
     const int colonPos = line.indexOf(':');
     if (colonPos < 0) {
       continue;

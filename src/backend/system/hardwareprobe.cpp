@@ -2,6 +2,7 @@
 
 #include "commandrunner.h"
 #include "drivers/rpmversion.h"
+#include "monitor/linuxmetrics.h"
 
 #include <QDateTime>
 #include <QDir>
@@ -1472,9 +1473,7 @@ bool isKernelModuleLoaded(const QString &moduleName) {
 
   const QString underscoreName =
       QString(trimmed).replace(QLatin1Char('-'), QLatin1Char('_'));
-  QTextStream in(&file);
-  while (!in.atEnd()) {
-    const QString line = in.readLine();
+  for (const QString &line : LinuxMetrics::lines(file)) {
     if (line.startsWith(trimmed + QLatin1Char(' ')) ||
         line.startsWith(underscoreName + QLatin1Char(' '))) {
       return true;
@@ -2907,11 +2906,7 @@ void readProcModulesSummary(QStringList &loadedOut, QStringList &outOfTreeOut) {
       QStringLiteral("vboxdrv"),
   };
 
-  QTextStream in(&file);
-  while (!in.atEnd()) {
-    const QString line = in.readLine().trimmed();
-    if (line.isEmpty())
-      continue;
+  for (const QString &line : LinuxMetrics::lines(file)) {
     const QStringList parts = line.split(QLatin1Char(' '), Qt::SkipEmptyParts);
     if (parts.isEmpty())
       continue;

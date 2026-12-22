@@ -5,12 +5,16 @@
 #include <QHash>
 #include <QObject>
 #include <QPair>
+#include <QSet>
 #include <QString>
 #include <QStringList>
 #include <QTimer>
 #include <QVariantList>
 #include <QVariantMap>
 #include <QVector>
+
+#include "processgrouplist.h"
+#include "processgroups.h"
 
 namespace RoControl {
 class SystemdProvider;
@@ -66,6 +70,21 @@ class ProcessMonitor : public QObject {
                  NOTIFY updateIntervalChanged)
   Q_PROPERTY(
       QString statusMessage READ statusMessage NOTIFY statusMessageChanged)
+
+  // The same processes collected into applications, background programs,
+  // services and the kernel. Grouping starts when a view first asks for it.
+  Q_PROPERTY(QAbstractItemModel *groupModel READ groupModel CONSTANT)
+  // {groups, processes, sections: {<section>: {groups, processes}}} of what the
+  // current search and user filter leave visible, and all users that have
+  // processes
+  Q_PROPERTY(QVariantMap groupSummary READ groupSummary NOTIFY groupsChanged)
+  // The selected group; empty while a single process or nothing is selected.
+  Q_PROPERTY(
+      QVariantMap selectedGroup READ selectedGroup NOTIFY selectionChanged)
+  // Progress of the last request to end an application or process:
+  // {state, name, remaining, total}. The state is "closing", "closed",
+  // "stuck" (force quit is possible), "failed" or "" when there is none.
+  Q_PROPERTY(QVariantMap endRequest READ endRequest NOTIFY endRequestChanged)
 
   // Persistent process selection (PID + /proc/<pid>/stat startTimeTicks)
   Q_PROPERTY(bool hasSelection READ hasSelection NOTIFY selectionChanged)
@@ -129,6 +148,11 @@ public:
     int nice = 0;
     int threadCount = 0;
     QString cmdline;
+    // Filled in only while grouping is on.
+    QString displayName;
+    QString groupKey;
+    QString icon;
+    bool sessionProcess = false;
   };
 
   explicit ProcessMonitor(QObject *parent = nullptr, bool autoStart = true);
@@ -207,6 +231,27 @@ public:
 
   static QString actionStatusToString(ActionStatus status);
 
+  QAbstractItemModel *groupModel();
+  QVariantMap groupSummary() const { return m_groupSummary; }
+  QVariantMap selectedGroup() const { return m_selectedGroup; }
+  QVariantMap endRequest() const;
+
+  Q_INVOKABLE void setGroupExpanded(const QString &key, bool expanded);
+  Q_INVOKABLE void selectGroup(const QString &key);
+
+  // Asks every process of a group that belongs to this user to end, starting
+  // with the ones the others depend on. Processes of the desktop session, of
+  // other users and this application are never included.
+  Q_INVOKABLE QVariantMap endGroup(const QString &key);
+  Q_INVOKABLE QVariantMap endProcess(int pid, qint64 startTimeTicks);
+  // Ends what ignored the request. Refused until the request has had time.
+  Q_INVOKABLE QVariantMap forceQuitRemaining();
+  Q_INVOKABLE void dismissEndRequest();
+  // Continues a process that was paused, e.g. with Ctrl+Z.
+  Q_INVOKABLE QVariantMap resumeProcess(int pid, qint64 startTimeTicks);
+
+  void setEndGracePeriod(int milliseconds) { m_endGraceMs = milliseconds; }
+
 protected:
   enum class SignalDispatchOutcome {
     Delivered,
@@ -240,6 +285,8 @@ signals:
   void statusMessageChanged();
   void selectionChanged();
   void selectedServiceChanged();
+  void groupsChanged();
+  void endRequestChanged();
 
 private:
   static QString procPath();
@@ -273,12 +320,42 @@ private:
     QVector<ProcessInfo> processes;
     QHash<QPair<int, qint64>, qint64> cpuTicks;
     qint64 totalCpuTicks = 0;
+    QHash<QString, RoControl::ProcessGroup> groups;
   };
+  // The language of group names, or a null string to leave grouping out.
+  QString groupLanguage() const;
   static ScanSnapshot
   scanSnapshot(const QString &procRoot,
                const QHash<QPair<int, qint64>, qint64> &prevCpuTicks,
-               qint64 prevTotalCpuTicks, qint64 elapsedMs);
+               qint64 prevTotalCpuTicks, qint64 elapsedMs,
+               const QString &groupLanguage);
   void applySnapshot(ScanSnapshot snapshot);
+
+  using Members = QVector<const ProcessInfo *>;
+  Members groupMembers(const QString &key) const;
+  // Why a group cannot be ended as a whole: "service", "session", "kernel",
+  // "self", "other-user" or "" when it can.
+  static QString endObstacle(const RoControl::ProcessGroup &group,
+                             const Members &members);
+  static bool canEndProcess(const ProcessInfo &info);
+  QString groupName(const RoControl::ProcessGroup &group) const;
+  QVariantMap groupToMap(const RoControl::ProcessGroup &group,
+                         const Members &members) const;
+  void rebuildGroups();
+  void reconcileGroupSelection();
+  // The name of the icon if the theme has it, a file URL, or an empty string.
+  QString resolveIcon(const QString &icon) const;
+
+  using Identity = QPair<int, qint64>;
+  static bool isAlive(const Identity &process);
+  QVariantMap startEndRequest(const QString &name,
+                              const QVector<Identity> &targets,
+                              const QVector<Identity> &first);
+  // Sends the signal to every target; true if at least one was reached or had
+  // already ended.
+  bool signalAll(const QVector<Identity> &targets, int signal,
+                 QVariantMap &lastFailure);
+  void updateEndRequest();
 
   QTimer m_timer;
   bool m_asyncRefreshInFlight = false;
@@ -286,6 +363,34 @@ private:
   bool m_available = false;
   QString m_statusMessage;
   QVector<ProcessInfo> m_processes;
+
+  bool m_groupingEnabled = false;
+  QHash<QString, RoControl::ProcessGroup> m_groups;
+  ProcessGroupList m_groupModel;
+  QVariantMap m_groupSummary;
+  QSet<QString> m_expandedGroups;
+  // Groups a search opened by itself and the user closed again.
+  QSet<QString> m_collapsedMatches;
+  // The values rows are ordered by. They follow the measured values only after
+  // a noticeable change, so that rows do not trade places on every refresh.
+  QHash<QString, QPair<double, double>> m_ranks;
+  QString m_selectedGroupKey;
+  QVariantMap m_selectedGroup;
+  mutable QHash<QString, QString> m_icons;
+  mutable QString m_iconTheme;
+
+  struct EndRequest {
+    QString state;
+    QString name;
+    QVector<Identity> targets;
+    int remaining = 0;
+    bool everyoneAsked = false;
+    bool forced = false;
+    QElapsedTimer since;
+  };
+  EndRequest m_endRequest;
+  QTimer m_endTimer;
+  int m_endGraceMs = 5000;
 
   ProcessListModel m_processModel;
   QString m_userFilter;

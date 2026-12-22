@@ -82,6 +82,25 @@ bool isGpuHwmon(const QString &name) {
          lower.contains(QStringLiteral("gpu"));
 }
 
+// Laptop firmware drivers such as "asus" report every fan of the machine under
+// one chip name, so only the label tells the GPU fan apart.
+bool isGpuFanLabel(const QString &label) {
+  return label.contains(QStringLiteral("gpu"), Qt::CaseInsensitive);
+}
+
+// "mid_fan" -> "Mid Fan"; labels that already read well are kept.
+QString readableFanLabel(const QString &label) {
+  if (label != label.toLower()) {
+    return label;
+  }
+  QStringList words = label.split(QRegularExpression(QStringLiteral("[_\\s]+")),
+                                  Qt::SkipEmptyParts);
+  for (QString &word : words) {
+    word[0] = word.at(0).toUpper();
+  }
+  return words.join(QLatin1Char(' '));
+}
+
 QString s_cachedCoretempInput;
 QString s_cachedAcpitzInput;
 QString s_cachedCpuFanRpmInput;
@@ -1749,7 +1768,7 @@ void FanController::updateSystemFansTelemetry() {
     fanList.append(gpuFan);
   }
 
-  // 2. CPU Fan (Intel CPU Cooler)
+  // 2. CPU fan
   int cpuTemp = m_cpuTemperatureC;
   int cpuRpm = -1;
 
@@ -1894,10 +1913,9 @@ void FanController::updateSystemFansTelemetry() {
 
   QVariantMap cpuFan;
   cpuFan.insert(QStringLiteral("id"), QStringLiteral("cpu_fan_0"));
-  cpuFan.insert(QStringLiteral("name"),
-                m_cpuProfile.name.isEmpty()
-                    ? QStringLiteral("Intel CPU Cooler Fan")
-                    : m_cpuProfile.name);
+  cpuFan.insert(QStringLiteral("name"), m_cpuProfile.name.isEmpty()
+                                            ? QStringLiteral("CPU Fan")
+                                            : m_cpuProfile.name);
   cpuFan.insert(QStringLiteral("type"), QStringLiteral("CPU"));
   cpuFan.insert(QStringLiteral("speedPercent"), cpuSpeedPct);
   cpuFan.insert(QStringLiteral("rpm"), cpuRpm);
@@ -2007,6 +2025,8 @@ void FanController::updateSystemFansTelemetry() {
     fanList.append(chassisFan);
   }
 
+  int gpuFanCount = m_supported ? 1 : 0;
+
   // Retain every live RPM channel. Motherboard firmware frequently uses labels
   // such as AUXFAN or omits labels entirely, so filtering only CPU/SYS names
   // would hide real cooling hardware.
@@ -2020,7 +2040,11 @@ void FanController::updateSystemFansTelemetry() {
     }
 
     const QString normalizedLabel = channel.label.toLower();
-    const QString type = channel.gpuHwmon ? QStringLiteral("GPU")
+    if (channel.gpuHwmon) {
+      ++gpuFanCount;
+    }
+    const QString type = channel.gpuHwmon || isGpuFanLabel(channel.label)
+                             ? QStringLiteral("GPU")
                          : normalizedLabel.contains(QStringLiteral("cpu"))
                              ? QStringLiteral("CPU")
                              : QStringLiteral("SYS");
@@ -2031,7 +2055,10 @@ void FanController::updateSystemFansTelemetry() {
     QVariantMap detectedFan;
     detectedFan.insert(QStringLiteral("id"), channel.id);
     detectedFan.insert(QStringLiteral("name"),
-                       channel.label.isEmpty() ? fallbackName : channel.label);
+                       channel.label.isEmpty() || (!channel.gpuHwmon &&
+                                                   isGpuFanLabel(channel.label))
+                           ? fallbackName
+                           : readableFanLabel(channel.label));
     detectedFan.insert(QStringLiteral("type"), type);
     detectedFan.insert(QStringLiteral("speedPercent"), 0);
     detectedFan.insert(QStringLiteral("rpm"), rpm);
@@ -2094,14 +2121,9 @@ void FanController::updateSystemFansTelemetry() {
     emit selectedFanIndexChanged();
   }
 
-  // Keep m_fanCount in sync with the number of GPU fans in the topology so
+  // Keep m_fanCount in sync with the number of fans the GPU itself reports so
   // that executeSetFanSpeed can correctly address [fan:1] on dual-fan cards.
-  int gpuFanCount = 0;
-  for (const QVariant &item : std::as_const(m_systemFans)) {
-    const QVariantMap fan = item.toMap();
-    if (fan.value(QStringLiteral("type")).toString() == QStringLiteral("GPU"))
-      ++gpuFanCount;
-  }
+  // A GPU fan that only the laptop firmware reports is not addressable there.
   if (gpuFanCount > 0 && m_fanCount != gpuFanCount) {
     m_fanCount = gpuFanCount;
     emit fanCountChanged();

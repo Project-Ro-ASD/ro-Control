@@ -106,8 +106,11 @@ private slots:
     QSignalSpy overviewReady(&gpu, &GpuMonitor::hardwareOverviewChanged);
     QVERIFY(gpu.hardwareCompatibilityForView().isEmpty());
     QVERIFY(gpu.hybridGraphicsForView().isEmpty());
-    QTRY_VERIFY_WITH_TIMEOUT(!overviewReady.isEmpty(), 5000);
-    QVERIFY(!gpu.hardwareCompatibilityForView().isEmpty());
+    // The signal also announces new GPU samples, so it can come before the
+    // overview is ready.
+    QTRY_VERIFY_WITH_TIMEOUT(!gpu.hardwareCompatibilityForView().isEmpty(),
+                             5000);
+    QVERIFY(!overviewReady.isEmpty());
     QVERIFY(!gpu.hybridGraphicsForView().isEmpty());
     QVERIFY(calls() > syncCalls);
   }
