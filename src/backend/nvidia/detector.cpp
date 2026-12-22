@@ -1,5 +1,6 @@
 #include "detector.h"
 
+#include "monitor/linuxmetrics.h"
 #include "nvidiasupport.h"
 
 #include "system/capabilityprobe.h"
@@ -15,7 +16,6 @@
 #include <QFileInfo>
 #include <QMutex>
 #include <QRegularExpression>
-#include <QTextStream>
 #include <QtGlobal>
 
 #include <optional>
@@ -336,9 +336,7 @@ QString NvidiaDetector::detectGpuNameFromProc() {
           nvidiaGpusDir.filePath(dir) + QStringLiteral("/information");
       QFile file(infoPath);
       if (file.open(QIODevice::ReadOnly | QIODevice::Text)) {
-        QTextStream in(&file);
-        while (!in.atEnd()) {
-          const QString line = in.readLine().trimmed();
+        for (const QString &line : RoControl::LinuxMetrics::lines(file)) {
           if (line.startsWith(QStringLiteral("Model:"), Qt::CaseInsensitive)) {
             const QString model = line.mid(6).trimmed();
             if (!model.isEmpty()) {
