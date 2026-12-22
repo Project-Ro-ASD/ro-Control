@@ -344,7 +344,6 @@ Item {
         case "gpu.policy": return qsTr("Graphics card temperature limit");
         case "gpu.safety": return qsTr("Emergency cooling");
         case "power.profile": return qsTr("Power mode");
-        case "power.application_profiles": return qsTr("Power mode per application");
         case "power.gamemode": return qsTr("Game mode");
         case "storage.inventory": return qsTr("Disks found");
         case "storage.filesystem": return qsTr("Disk space");
@@ -398,11 +397,6 @@ Item {
         case "ecosystem.ro-repo": return qsTr("Whether the package source is set up on this computer.");
         case "control.connection": return qsTr("Connection: %1. Fan and power settings need it.").arg(Status.label(m.connectionState ?? "unknown"));
         case "control.sampling": return m.daemon ? qsTr("Measured by the control service.") : qsTr("Measured by this window.");
-        case "power.application_profiles":
-            return m.thermalSafetyOverride ? qsTr("The computer was too hot for the requested mode.")
-                 : m.readbackMismatch ? qsTr("The active mode differs from the requested one.")
-                 : m.unexpectedRelease ? qsTr("The connection was lost while a mode was requested.")
-                 : m.conflictActive ? qsTr("Several programs ask for different modes.") : "";
         case "power.gamemode": return m.accessIssue ? qsTr("GameMode did not answer as expected.") : "";
         default: return "";
         }

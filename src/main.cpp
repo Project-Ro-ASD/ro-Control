@@ -51,7 +51,6 @@
 #include "backend/nvidia/installer.h"
 #include "backend/nvidia/updater.h"
 #include "backend/oem/oemcenter.h"
-#include "backend/power/applicationprofilemanager.h"
 #include "backend/power/powercontroller.h"
 #include "backend/services/servicemanager.h"
 #include "backend/system/controlclient.h"
@@ -400,8 +399,6 @@ int main(int argc, char *argv[]) {
   HealthGuard healthGuard;
   SystemInfoProvider systemInfo(nullptr, true);
   RoControl::GameModeStatus gameModeStatus;
-  RoControl::GameModeStatus processGameModeStatus;
-  RoControl::ApplicationProfileManager appProfileManager;
 
   QObject::connect(
       &gpuMonitor, &GpuMonitor::thermalSampleChanged, &healthGuard, [&]() {
@@ -477,44 +474,9 @@ int main(int argc, char *argv[]) {
   QObject::connect(&deviceManagement, &DeviceManagement::powerChanged,
                    &diagnostics,
                    [&] { diagnostics.powerProfile(deviceManagement.power()); });
-  const auto updatePerformanceDiagnostics = [&] {
-    diagnostics.performanceManagement(appProfileManager.diagnosticSnapshot(),
-                                      gameModeStatus.state());
-  };
-  QObject::connect(&appProfileManager,
-                   &RoControl::ApplicationProfileManager::diagnosticsUpdated,
-                   &diagnostics, updatePerformanceDiagnostics);
   QObject::connect(&gameModeStatus, &RoControl::GameModeStatus::stateChanged,
-                   &diagnostics, updatePerformanceDiagnostics);
-  const auto syncThermalSafetyToProfiles = [&] {
-    const auto gpuSample = gpuMonitor.thermalSample();
-    const bool gpuCritical =
-        gpuSample.isValid() &&
-        gpuSample.temperatureC >= healthGuard.gpuCriticalThresholdC();
-    const bool cpuCritical =
-        cpuMonitor.temperatureC() > 0 &&
-        cpuMonitor.temperatureC() >= healthGuard.cpuCriticalThresholdC();
-    appProfileManager.setThermalSafetyActive(
-        fanController.safetyOverrideActive() || gpuCritical || cpuCritical);
-  };
-  QObject::connect(&fanController, &FanController::safetyOverrideActiveChanged,
-                   &appProfileManager, syncThermalSafetyToProfiles);
-  QObject::connect(&gpuMonitor, &GpuMonitor::thermalSampleChanged,
-                   &appProfileManager, syncThermalSafetyToProfiles);
-  QObject::connect(&cpuMonitor, &CpuMonitor::temperatureCChanged,
-                   &appProfileManager, syncThermalSafetyToProfiles);
-  QObject::connect(&healthGuard, &HealthGuard::thresholdsChanged,
-                   &appProfileManager, syncThermalSafetyToProfiles);
-  QObject::connect(
-      &systemInfo, &SystemInfoProvider::infoChanged, &appProfileManager,
-      [&] { appProfileManager.setOnBattery(systemInfo.onBattery()); });
-  appProfileManager.setOnBattery(systemInfo.onBattery());
-  QObject::connect(&processMonitor, &ProcessMonitor::processesChanged,
-                   &appProfileManager, [&] {
-                     if (processMonitor.scanCompleted())
-                       appProfileManager.updateProcessInventory(
-                           processMonitor.allProcesses());
-                   });
+                   &diagnostics,
+                   [&] { diagnostics.gameMode(gameModeStatus.state()); });
   QObject::connect(&deviceManagement, &DeviceManagement::storageChanged,
                    &diagnostics,
                    [&] { diagnostics.smart(deviceManagement.storage()); });
@@ -897,10 +859,6 @@ int main(int argc, char *argv[]) {
                            QVariant::fromValue(&diagnostics));
   initialProperties.insert(QStringLiteral("gameModeStatus"),
                            QVariant::fromValue(&gameModeStatus));
-  initialProperties.insert(QStringLiteral("processGameModeStatus"),
-                           QVariant::fromValue(&processGameModeStatus));
-  initialProperties.insert(QStringLiteral("applicationProfileManager"),
-                           QVariant::fromValue(&appProfileManager));
   engine.setInitialProperties(initialProperties);
 
   QObject::connect(
@@ -944,14 +902,9 @@ int main(int argc, char *argv[]) {
                (page == "monitor" &&
                 window->property("monitorView") == "network");
       };
-      const auto usesProcesses = [window,
-                                  &appProfileManager](const QString &page) {
-        return page == "power" ||
-               (page == "monitor" &&
-                window->property("monitorView") == "processes") ||
-               (appProfileManager.holdActionsEnabled() &&
-                (appProfileManager.autoApplyEnabled() ||
-                 !appProfileManager.activeHolds().isEmpty()));
+      const auto usesProcesses = [window](const QString &page) {
+        return page == "monitor" &&
+               window->property("monitorView") == "processes";
       };
       auto syncMonitorScheduling = [&, window, visiblePage, usesRam, usesDisk,
                                     usesNetwork,
@@ -1068,14 +1021,6 @@ int main(int argc, char *argv[]) {
       QObject::connect(
           &uiPreferencesManager,
           &UiPreferencesManager::processRefreshIntervalChanged, window,
-          [syncMonitorScheduling]() { syncMonitorScheduling(false); });
-      QObject::connect(
-          &appProfileManager,
-          &RoControl::ApplicationProfileManager::preferencesChanged, window,
-          [syncMonitorScheduling]() { syncMonitorScheduling(false); });
-      QObject::connect(
-          &appProfileManager,
-          &RoControl::ApplicationProfileManager::stateChanged, window,
           [syncMonitorScheduling]() { syncMonitorScheduling(false); });
 
       syncMonitorScheduling(true);
