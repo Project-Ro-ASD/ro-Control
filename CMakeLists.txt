@@ -152,7 +152,6 @@ set(BACKEND_SOURCES
     src/backend/system/systeminfoprovider.cpp
     src/backend/system/gamemodestatus.cpp
     src/backend/fan/fancontroller.cpp
-    src/backend/power/applicationprofilemanager.cpp
     src/backend/power/powercontroller.cpp
     src/backend/system/healthguard.cpp
     src/backend/system/diagnosticscenter.cpp

@@ -32,8 +32,6 @@ ApplicationWindow {
     required property var healthGuard
     required property var systemInfo
     property var gameModeStatus: null
-    property var processGameModeStatus: null
-    property var applicationProfileManager: null
     required property var languageManager
     required property var uiPreferences
     property var controlClient: null
@@ -440,9 +438,6 @@ ApplicationWindow {
                 id: resourcesPage
                 pageKey: "monitor"
                 sourceComponent: Pages.SystemMonitorPage {
-                    gameModeStatus: root.processGameModeStatus
-                    applicationProfileManager: root.applicationProfileManager
-                    gameModeVisible: root.visiblePageId === "monitor"
                     theme: colors
                     darkMode: root.darkMode
                     showAdvancedInfo: root.showAdvancedInfo

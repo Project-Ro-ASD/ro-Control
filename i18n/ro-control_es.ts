@@ -1028,12 +1028,12 @@ No se instalarán paquetes automáticamente.</translation>
     </message>
     <message>
         <location line="+1"/>
-        <location line="+137"/>
+        <location line="+131"/>
         <source>Unknown</source>
         <translation>Desconocido</translation>
     </message>
     <message>
-        <location line="-82"/>
+        <location line="-77"/>
         <source>Kernel and Secure Boot</source>
         <translation>Kernel y Secure Boot</translation>
     </message>
@@ -1043,7 +1043,7 @@ No se instalarán paquetes automáticamente.</translation>
         <translation>Conexión con el servicio de control</translation>
     </message>
     <message>
-        <location line="-256"/>
+        <location line="-255"/>
         <source>The warning limit is %1.</source>
         <translation>El límite de aviso es de %1.</translation>
     </message>
@@ -1123,12 +1123,12 @@ No se instalarán paquetes automáticamente.</translation>
         <location line="+2"/>
         <location line="+79"/>
         <location line="+6"/>
-        <location line="+201"/>
+        <location line="+195"/>
         <source>%1 full</source>
         <translation>%1 en uso</translation>
     </message>
     <message>
-        <location line="-285"/>
+        <location line="-279"/>
         <source>The disk can no longer be written to</source>
         <translation>Ya no se puede escribir en el disco</translation>
     </message>
@@ -1196,12 +1196,12 @@ No se instalarán paquetes automáticamente.</translation>
     <message>
         <location line="+2"/>
         <location line="+84"/>
-        <location line="+116"/>
+        <location line="+115"/>
         <source>Services</source>
         <translation>Servicios</translation>
     </message>
     <message numerus="yes">
-        <location line="-199"/>
+        <location line="-198"/>
         <source>%n service(s) stopped with an error</source>
         <translation>
             <numerusform>%n servicio se detuvo con un error</numerusform>
@@ -1221,12 +1221,12 @@ No se instalarán paquetes automáticamente.</translation>
     <message>
         <location line="+2"/>
         <location line="+99"/>
-        <location line="+104"/>
+        <location line="+103"/>
         <source>System log</source>
         <translation>Registro del sistema</translation>
     </message>
     <message>
-        <location line="-202"/>
+        <location line="-201"/>
         <source>A program was closed because the memory ran out</source>
         <translation>Se cerró un programa porque se agotó la memoria</translation>
     </message>
@@ -1243,34 +1243,34 @@ No se instalarán paquetes automáticamente.</translation>
     <message>
         <location line="+2"/>
         <location line="+101"/>
-        <location line="+319"/>
+        <location line="+313"/>
         <source>Control service</source>
         <translation>Servicio de control</translation>
     </message>
     <message>
-        <location line="-419"/>
+        <location line="-413"/>
         <source>The connection was lost</source>
         <translation>Se perdió la conexión</translation>
     </message>
     <message>
-        <location line="+427"/>
+        <location line="+421"/>
         <source>Try again</source>
         <translation>Reintentar</translation>
     </message>
     <message>
-        <location line="-423"/>
+        <location line="-417"/>
         <location line="+177"/>
         <source>Power mode</source>
         <translation>Modo de energía</translation>
     </message>
     <message>
         <location line="-180"/>
-        <location line="+421"/>
+        <location line="+415"/>
         <source>Fan and power settings cannot be changed without it. Measurements go on.</source>
         <translation>Sin él no se pueden cambiar los ajustes de ventiladores y energía. Las mediciones continúan.</translation>
     </message>
     <message>
-        <location line="-417"/>
+        <location line="-411"/>
         <source>The mode was not confirmed</source>
         <translation>No se confirmó el modo</translation>
     </message>
@@ -1286,12 +1286,12 @@ No se instalarán paquetes automáticamente.</translation>
     </message>
     <message>
         <location line="+3"/>
-        <location line="+574"/>
+        <location line="+568"/>
         <source>Open</source>
         <translation>Abrir</translation>
     </message>
     <message>
-        <location line="-559"/>
+        <location line="-553"/>
         <source>It cannot be read at the moment.</source>
         <translation>Ahora mismo no se puede leer.</translation>
     </message>
@@ -1363,24 +1363,24 @@ No se instalarán paquetes automáticamente.</translation>
     </message>
     <message>
         <location line="+4"/>
-        <location line="+192"/>
+        <location line="+186"/>
         <source>No errors</source>
         <translation>Sin errores</translation>
     </message>
     <message>
-        <location line="-191"/>
+        <location line="-185"/>
         <source>Everything that works in the background runs as it should.</source>
         <translation>Todo lo que trabaja en segundo plano funciona como debe.</translation>
     </message>
     <message>
         <location line="+4"/>
-        <location line="+116"/>
+        <location line="+115"/>
         <source>Drivers</source>
         <translation>Controladores</translation>
     </message>
     <message numerus="yes">
-        <location line="-114"/>
-        <location line="+186"/>
+        <location line="-113"/>
+        <location line="+180"/>
         <source>%n missing</source>
         <translation>
             <numerusform>Falta %n</numerusform>
@@ -1388,13 +1388,13 @@ No se instalarán paquetes automáticamente.</translation>
         </translation>
     </message>
     <message>
-        <location line="-186"/>
-        <location line="+186"/>
+        <location line="-180"/>
+        <location line="+180"/>
         <source>Complete</source>
         <translation>Completo</translation>
     </message>
     <message>
-        <location line="-185"/>
+        <location line="-179"/>
         <source>Some devices work without a driver of their own.</source>
         <translation>Algunos dispositivos no tienen controlador propio.</translation>
     </message>
@@ -1410,24 +1410,24 @@ No se instalarán paquetes automáticamente.</translation>
     </message>
     <message>
         <location line="+2"/>
-        <location line="+177"/>
+        <location line="+171"/>
         <source>Connected</source>
         <translation>Conectado</translation>
     </message>
     <message>
-        <location line="-177"/>
-        <location line="+177"/>
+        <location line="-171"/>
+        <location line="+171"/>
         <source>Not connected</source>
         <translation>Sin conexión</translation>
     </message>
     <message>
-        <location line="-176"/>
+        <location line="-170"/>
         <source>No cable or wireless network is in use.</source>
         <translation>No se usa ninguna red por cable ni inalámbrica.</translation>
     </message>
     <message numerus="yes">
         <location line="+5"/>
-        <location line="+174"/>
+        <location line="+168"/>
         <source>%n message(s)</source>
         <translation>
             <numerusform>%n mensaje</numerusform>
@@ -1435,13 +1435,13 @@ No se instalarán paquetes automáticamente.</translation>
         </translation>
     </message>
     <message>
-        <location line="-174"/>
-        <location line="+174"/>
+        <location line="-168"/>
+        <location line="+168"/>
         <source>Clean</source>
         <translation>Limpio</translation>
     </message>
     <message>
-        <location line="-172"/>
+        <location line="-166"/>
         <source>Errors the kernel noted since the start. If the computer works well, there is nothing to do.</source>
         <translation>Errores que anotó el kernel desde el arranque. Si el equipo funciona bien, no hay que hacer nada.</translation>
     </message>
@@ -1642,11 +1642,6 @@ No se instalarán paquetes automáticamente.</translation>
     </message>
     <message>
         <location line="+2"/>
-        <source>Power mode per application</source>
-        <translation>Modo de energía por aplicación</translation>
-    </message>
-    <message>
-        <location line="+1"/>
         <source>Game mode</source>
         <translation>Modo de juego</translation>
     </message>
@@ -1814,26 +1809,6 @@ No se instalarán paquetes automáticamente.</translation>
         <location line="+0"/>
         <source>Measured by this window.</source>
         <translation>Medido por esta ventana.</translation>
-    </message>
-    <message>
-        <location line="+2"/>
-        <source>The computer was too hot for the requested mode.</source>
-        <translation>El equipo estaba demasiado caliente para el modo pedido.</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>The active mode differs from the requested one.</source>
-        <translation>El modo activo no es el pedido.</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>The connection was lost while a mode was requested.</source>
-        <translation>Se perdió la conexión mientras se pedía un modo.</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Several programs ask for different modes.</source>
-        <translation>Varios programas piden modos distintos.</translation>
     </message>
     <message>
         <location line="+1"/>
@@ -2019,17 +1994,17 @@ No se instalarán paquetes automáticamente.</translation>
         <translation>%1 %2</translation>
     </message>
     <message>
-        <location line="-430"/>
+        <location line="-424"/>
         <source>This is how much of its original charge it still holds. It drops with age.</source>
         <translation>Es la parte de su carga original que aún conserva. Baja con la edad.</translation>
     </message>
     <message>
-        <location line="+152"/>
+        <location line="+151"/>
         <source>It has been almost fully used for more than 30 seconds.</source>
         <translation>Lleva más de 30 segundos casi al máximo.</translation>
     </message>
     <message>
-        <location line="+139"/>
+        <location line="+134"/>
         <source>Event history</source>
         <translation>Historial de eventos</translation>
     </message>
@@ -4536,8 +4511,8 @@ No se instalarán paquetes automáticamente.</translation>
 <context>
     <name>Main</name>
     <message>
-        <location filename="../src/qml/Main.qml" line="+46"/>
-        <location filename="../src/main.cpp" line="+165"/>
+        <location filename="../src/qml/Main.qml" line="+44"/>
+        <location filename="../src/main.cpp" line="+164"/>
         <source>Hardware Center</source>
         <translation>Hardware Center</translation>
     </message>
@@ -4548,7 +4523,7 @@ No se instalarán paquetes automáticamente.</translation>
     </message>
     <message>
         <location line="-12"/>
-        <location filename="../src/main.cpp" line="+631"/>
+        <location filename="../src/main.cpp" line="+594"/>
         <source>System Monitor</source>
         <translation>Monitor del sistema</translation>
     </message>
@@ -6914,7 +6889,7 @@ Continúe solo si acepta estos términos.</translation>
 <context>
     <name>RoControl::DiagnosticsCenter</name>
     <message>
-        <location filename="../src/backend/system/diagnosticscenter.cpp" line="+1297"/>
+        <location filename="../src/backend/system/diagnosticscenter.cpp" line="+1256"/>
         <source>System diagnostic report</source>
         <translation>Informe de diagnóstico del sistema</translation>
     </message>
@@ -8275,7 +8250,7 @@ Continúe solo si acepta estos términos.</translation>
 <context>
     <name>SystemMonitorPage</name>
     <message>
-        <location filename="../src/qml/pages/SystemMonitorPage.qml" line="+405"/>
+        <location filename="../src/qml/pages/SystemMonitorPage.qml" line="+351"/>
         <source>process</source>
         <translation>proceso</translation>
     </message>
@@ -8295,17 +8270,17 @@ Continúe solo si acepta estos términos.</translation>
         <translation>Actualizar</translation>
     </message>
     <message>
-        <location line="+1105"/>
+        <location line="+971"/>
         <source>unknown</source>
         <translation>desconocido</translation>
     </message>
     <message>
-        <location line="-586"/>
+        <location line="-452"/>
         <source>Process telemetry is not available. The /proc filesystem is not mounted or readable.</source>
         <translation>La telemetría de procesos no está disponible. El sistema de archivos /proc no está montado o no es legible.</translation>
     </message>
     <message>
-        <location line="+307"/>
+        <location line="+173"/>
         <source>Block device I/O counters and filesystem usage</source>
         <translation>Contadores de E/S de dispositivos de bloque y uso del sistema de archivos</translation>
     </message>
@@ -8360,12 +8335,7 @@ Continúe solo si acepta estos términos.</translation>
         <translation>Finalizar proceso</translation>
     </message>
     <message>
-        <location line="-1365"/>
-        <source>Unknown</source>
-        <translation>Desconocido</translation>
-    </message>
-    <message>
-        <location line="+330"/>
+        <location line="-901"/>
         <source>Process identity could not be verified.</source>
         <translation>No se pudo verificar la identidad del proceso.</translation>
     </message>
@@ -8377,7 +8347,7 @@ Continúe solo si acepta estos términos.</translation>
     <message>
         <location line="+272"/>
         <location line="+2"/>
-        <location line="+301"/>
+        <location line="+167"/>
         <source>Unavailable</source>
         <translation>No disponible</translation>
     </message>
@@ -8462,13 +8432,13 @@ Continúe solo si acepta estos términos.</translation>
         <translation>Mostrar direcciones de red</translation>
     </message>
     <message>
-        <location line="-664"/>
-        <location line="+488"/>
+        <location line="-530"/>
+        <location line="+354"/>
         <source>Storage</source>
         <translation>Almacenamiento</translation>
     </message>
     <message>
-        <location line="-498"/>
+        <location line="-364"/>
         <source>System Monitor</source>
         <translation>Monitor del sistema</translation>
     </message>
@@ -8494,12 +8464,12 @@ Continúe solo si acepta estos términos.</translation>
     </message>
     <message>
         <location line="+120"/>
-        <location line="+898"/>
+        <location line="+764"/>
         <source>Read-only</source>
         <translation>Solo lectura</translation>
     </message>
     <message>
-        <location line="-829"/>
+        <location line="-695"/>
         <source>Open</source>
         <translation>Abrir</translation>
     </message>
@@ -8529,7 +8499,7 @@ Continúe solo si acepta estos términos.</translation>
         <translation>Reintentar</translation>
     </message>
     <message>
-        <location line="+196"/>
+        <location line="+62"/>
         <source>Manage Storage</source>
         <translation>Gestionar almacenamiento</translation>
     </message>
@@ -8604,7 +8574,7 @@ Continúe solo si acepta estos términos.</translation>
         <translation>Túnel</translation>
     </message>
     <message>
-        <location line="-1096"/>
+        <location line="-962"/>
         <source>Confirm %1</source>
         <translation>Confirmar %1</translation>
     </message>
@@ -8691,7 +8661,7 @@ Continúe solo si acepta estos términos.</translation>
         <translation>Abrir servicio relacionado</translation>
     </message>
     <message>
-        <location line="+201"/>
+        <location line="+67"/>
         <source>%1 physical · %2 logical or virtual</source>
         <translation>%1 físicos · %2 lógicos o virtuales</translation>
     </message>
@@ -8731,7 +8701,7 @@ Continúe solo si acepta estos términos.</translation>
         <translation>Recibido %1 • Enviado %2</translation>
     </message>
     <message>
-        <location line="-1097"/>
+        <location line="-963"/>
         <source>%1 %2?</source>
         <translation>¿%1 %2?</translation>
     </message>
@@ -8741,7 +8711,7 @@ Continúe solo si acepta estos términos.</translation>
         <translation>SMART</translation>
     </message>
     <message>
-        <location line="+780"/>
+        <location line="+646"/>
         <source>%1 %2 °C</source>
         <translation>%1 %2 °C</translation>
     </message>
@@ -8755,43 +8725,8 @@ Continúe solo si acepta estos términos.</translation>
         <source>MTU: %1</source>
         <translation>MTU: %1</translation>
     </message>
-    <message>
-        <location line="-1160"/>
-        <source>Checking GameMode…</source>
-        <translation>Comprobando GameMode…</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Process registered</source>
-        <translation>Proceso registrado</translation>
-    </message>
-    <message>
-        <location line="+2"/>
-        <source>Process not registered</source>
-        <translation>Proceso sin registrar</translation>
-    </message>
-    <message>
-        <location line="+2"/>
-        <source>GameMode unavailable</source>
-        <translation>GameMode no disponible</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>GameMode access denied</source>
-        <translation>Acceso a GameMode denegado</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Process status unsupported</source>
-        <translation>Estado del proceso no compatible</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>GameMode query failed</source>
-        <translation>Falló la consulta de GameMode</translation>
-    </message>
     <message numerus="yes">
-        <location line="+306"/>
+        <location line="-712"/>
         <source>%n process(es)</source>
         <translation>
             <numerusform>%n proceso</numerusform>
@@ -8920,82 +8855,7 @@ Continúe solo si acepta estos términos.</translation>
         <translation>Subir prioridad</translation>
     </message>
     <message>
-        <location line="+19"/>
-        <source>Game mode and power profile</source>
-        <translation>Modo de juego y perfil de energía</translation>
-    </message>
-    <message>
-        <location line="+22"/>
-        <source>Check GameMode</source>
-        <translation>Comprobar GameMode</translation>
-    </message>
-    <message>
-        <location line="+16"/>
-        <source>Application identity</source>
-        <translation>Identidad de la aplicación</translation>
-    </message>
-    <message>
-        <location line="+3"/>
-        <source>Unverified process identity (read-only)</source>
-        <translation>Identidad de proceso no verificada (solo lectura)</translation>
-    </message>
-    <message>
-        <location line="+14"/>
-        <source>System Default</source>
-        <translation>Predeterminado del sistema</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Balanced</source>
-        <translation>Equilibrado</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Gaming</source>
-        <translation>Juegos</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Performance</source>
-        <translation>Rendimiento</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Development</source>
-        <translation>Desarrollo</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Power Saver</source>
-        <translation>Ahorro de energía</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>AI Workload</source>
-        <translation>Carga de trabajo de IA</translation>
-    </message>
-    <message>
-        <location line="+5"/>
-        <source>Application profile intent</source>
-        <translation>Propósito del perfil de aplicación</translation>
-    </message>
-    <message>
-        <location line="+10"/>
-        <source>Save profile</source>
-        <translation>Guardar perfil</translation>
-    </message>
-    <message>
-        <location line="+25"/>
-        <source>Release hold</source>
-        <translation>Liberar retención</translation>
-    </message>
-    <message>
-        <location line="+0"/>
-        <source>Hold profile</source>
-        <translation>Retener perfil</translation>
-    </message>
-    <message>
-        <location line="+431"/>
+        <location line="+417"/>
         <source>End %1?</source>
         <translation>¿Finalizar %1?</translation>
     </message>

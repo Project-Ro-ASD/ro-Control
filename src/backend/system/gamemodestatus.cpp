@@ -1,37 +1,16 @@
 #include "gamemodestatus.h"
 
-#include "monitor/processmonitor.h"
-
 #include <QCoreApplication>
 #include <QDBusError>
 #include <QDBusPendingCallWatcher>
 #include <QDBusPendingReply>
-#include <QDBusUnixFileDescriptor>
-#include <QFileInfo>
 #include <QStandardPaths>
-
-#if defined(Q_OS_LINUX)
-#include <sys/syscall.h>
-#include <unistd.h>
-#endif
 
 namespace RoControl {
 namespace {
 const auto service = QStringLiteral("com.feralinteractive.GameMode");
 const auto path = QStringLiteral("/com/feralinteractive/GameMode");
 constexpr int timeoutMs = 2000;
-
-QDBusUnixFileDescriptor processDescriptor(int pid) {
-  QDBusUnixFileDescriptor result;
-#if defined(Q_OS_LINUX) && defined(SYS_pidfd_open)
-  const auto fd = static_cast<int>(syscall(SYS_pidfd_open, pid, 0U));
-  if (fd >= 0)
-    result.giveFileDescriptor(fd);
-#else
-  Q_UNUSED(pid);
-#endif
-  return result;
-}
 
 QString serviceError(QDBusError::ErrorType error) {
   if (error == QDBusError::AccessDenied)
@@ -70,37 +49,6 @@ void GameModeStatus::setState(const QString &state) {
 }
 
 void GameModeStatus::refresh() {
-  m_targetPid = 0;
-  m_targetStartTime = 0;
-  requestStatus();
-}
-
-void GameModeStatus::inspectProcess(int pid, qint64 startTimeTicks) {
-  if (pid <= 0 || !ProcessMonitor::verifyIdentity(pid, startTimeTicks)) {
-    clear();
-    return;
-  }
-#if defined(Q_OS_LINUX)
-  const QFileInfo procEntry(QStringLiteral("/proc/%1").arg(pid));
-  if (procEntry.ownerId() != geteuid()) {
-    clear();
-    setState(QStringLiteral("denied"));
-    return;
-  }
-#endif
-  m_targetPid = pid;
-  m_targetStartTime = startTimeTicks;
-  requestStatus();
-}
-
-void GameModeStatus::clear() {
-  ++m_request;
-  m_targetPid = 0;
-  m_targetStartTime = 0;
-  setState(QStringLiteral("unknown"));
-}
-
-void GameModeStatus::requestStatus() {
   if (m_watcher.watchedServices().isEmpty())
     m_watcher.addWatchedService(service);
   const auto request = ++m_request;
@@ -140,44 +88,18 @@ void GameModeStatus::requestStatus() {
 }
 
 void GameModeStatus::queryOwner(const QString &owner, quint64 request) {
-  const auto self = static_cast<int>(QCoreApplication::applicationPid());
-  const auto targetPid = m_targetPid;
-  const auto targetStartTime = m_targetStartTime;
-  auto call = QDBusMessage::createMethodCall(
-      owner, path, service,
-      targetPid ? QStringLiteral("QueryStatusByPIDFd")
-                : QStringLiteral("QueryStatus"));
+  auto call = QDBusMessage::createMethodCall(owner, path, service,
+                                             QStringLiteral("QueryStatus"));
   call.setAutoStartService(false);
-  if (targetPid) {
-    const auto caller = processDescriptor(self);
-    const auto target = processDescriptor(targetPid);
-    if (!ProcessMonitor::verifyIdentity(targetPid, targetStartTime)) {
-      clear();
-      return;
-    }
-    if (!caller.isValid() || !target.isValid() ||
-        !m_bus.connectionCapabilities().testFlag(
-            QDBusConnection::UnixFileDescriptorPassing)) {
-      setState(QStringLiteral("incompatible"));
-      return;
-    }
-    call << QVariant::fromValue(caller) << QVariant::fromValue(target);
-  } else {
-    call << self;
-  }
+  call << static_cast<int>(QCoreApplication::applicationPid());
   auto *watcher =
       new QDBusPendingCallWatcher(m_bus.asyncCall(call, timeoutMs), this);
   connect(watcher, &QDBusPendingCallWatcher::finished, this,
-          [this, watcher, request, targetPid, targetStartTime] {
+          [this, watcher, request] {
             const QDBusPendingReply<int> reply = *watcher;
             watcher->deleteLater();
             if (request != m_request)
               return;
-            if (targetPid &&
-                !ProcessMonitor::verifyIdentity(targetPid, targetStartTime)) {
-              clear();
-              return;
-            }
             if (reply.isError()) {
               setState(serviceError(reply.error().type()));
               return;

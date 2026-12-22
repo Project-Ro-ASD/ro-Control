@@ -1028,12 +1028,12 @@ Paketler otomatik kurulmaz.</translation>
     </message>
     <message>
         <location line="+1"/>
-        <location line="+137"/>
+        <location line="+131"/>
         <source>Unknown</source>
         <translation>Bilinmiyor</translation>
     </message>
     <message>
-        <location line="-82"/>
+        <location line="-77"/>
         <source>Kernel and Secure Boot</source>
         <translation>Çekirdek ve Secure Boot</translation>
     </message>
@@ -1043,7 +1043,7 @@ Paketler otomatik kurulmaz.</translation>
         <translation>Kontrol hizmeti bağlantısı</translation>
     </message>
     <message>
-        <location line="-256"/>
+        <location line="-255"/>
         <source>The warning limit is %1.</source>
         <translation>Uyarı sınırı %1.</translation>
     </message>
@@ -1123,12 +1123,12 @@ Paketler otomatik kurulmaz.</translation>
         <location line="+2"/>
         <location line="+79"/>
         <location line="+6"/>
-        <location line="+201"/>
+        <location line="+195"/>
         <source>%1 full</source>
         <translation>%1 dolu</translation>
     </message>
     <message>
-        <location line="-285"/>
+        <location line="-279"/>
         <source>The disk can no longer be written to</source>
         <translation>Diske artık yazılamıyor</translation>
     </message>
@@ -1196,12 +1196,12 @@ Paketler otomatik kurulmaz.</translation>
     <message>
         <location line="+2"/>
         <location line="+84"/>
-        <location line="+116"/>
+        <location line="+115"/>
         <source>Services</source>
         <translation>Hizmetler</translation>
     </message>
     <message numerus="yes">
-        <location line="-199"/>
+        <location line="-198"/>
         <source>%n service(s) stopped with an error</source>
         <translation>
             <numerusform>%n hizmet hata verip durdu</numerusform>
@@ -1220,12 +1220,12 @@ Paketler otomatik kurulmaz.</translation>
     <message>
         <location line="+2"/>
         <location line="+99"/>
-        <location line="+104"/>
+        <location line="+103"/>
         <source>System log</source>
         <translation>Sistem günlüğü</translation>
     </message>
     <message>
-        <location line="-202"/>
+        <location line="-201"/>
         <source>A program was closed because the memory ran out</source>
         <translation>Bellek bittiği için bir program kapatıldı</translation>
     </message>
@@ -1242,34 +1242,34 @@ Paketler otomatik kurulmaz.</translation>
     <message>
         <location line="+2"/>
         <location line="+101"/>
-        <location line="+319"/>
+        <location line="+313"/>
         <source>Control service</source>
         <translation>Kontrol hizmeti</translation>
     </message>
     <message>
-        <location line="-419"/>
+        <location line="-413"/>
         <source>The connection was lost</source>
         <translation>Bağlantı koptu</translation>
     </message>
     <message>
-        <location line="+427"/>
+        <location line="+421"/>
         <source>Try again</source>
         <translation>Yeniden dene</translation>
     </message>
     <message>
-        <location line="-423"/>
+        <location line="-417"/>
         <location line="+177"/>
         <source>Power mode</source>
         <translation>Çalışma modu</translation>
     </message>
     <message>
         <location line="-180"/>
-        <location line="+421"/>
+        <location line="+415"/>
         <source>Fan and power settings cannot be changed without it. Measurements go on.</source>
         <translation>Bu hizmet olmadan fan ve güç ayarları değiştirilemez. Ölçümler sürer.</translation>
     </message>
     <message>
-        <location line="-417"/>
+        <location line="-411"/>
         <source>The mode was not confirmed</source>
         <translation>Mod doğrulanamadı</translation>
     </message>
@@ -1285,12 +1285,12 @@ Paketler otomatik kurulmaz.</translation>
     </message>
     <message>
         <location line="+3"/>
-        <location line="+574"/>
+        <location line="+568"/>
         <source>Open</source>
         <translation>Aç</translation>
     </message>
     <message>
-        <location line="-559"/>
+        <location line="-553"/>
         <source>It cannot be read at the moment.</source>
         <translation>Şu an okunamıyor.</translation>
     </message>
@@ -1362,37 +1362,37 @@ Paketler otomatik kurulmaz.</translation>
     </message>
     <message>
         <location line="+4"/>
-        <location line="+192"/>
+        <location line="+186"/>
         <source>No errors</source>
         <translation>Hata yok</translation>
     </message>
     <message>
-        <location line="-191"/>
+        <location line="-185"/>
         <source>Everything that works in the background runs as it should.</source>
         <translation>Arka planda çalışan her şey yolunda.</translation>
     </message>
     <message>
         <location line="+4"/>
-        <location line="+116"/>
+        <location line="+115"/>
         <source>Drivers</source>
         <translation>Sürücüler</translation>
     </message>
     <message numerus="yes">
-        <location line="-114"/>
-        <location line="+186"/>
+        <location line="-113"/>
+        <location line="+180"/>
         <source>%n missing</source>
         <translation>
             <numerusform>%n eksik</numerusform>
         </translation>
     </message>
     <message>
-        <location line="-186"/>
-        <location line="+186"/>
+        <location line="-180"/>
+        <location line="+180"/>
         <source>Complete</source>
         <translation>Tam</translation>
     </message>
     <message>
-        <location line="-185"/>
+        <location line="-179"/>
         <source>Some devices work without a driver of their own.</source>
         <translation>Bazı aygıtların kendi sürücüsü yok.</translation>
     </message>
@@ -1408,37 +1408,37 @@ Paketler otomatik kurulmaz.</translation>
     </message>
     <message>
         <location line="+2"/>
-        <location line="+177"/>
+        <location line="+171"/>
         <source>Connected</source>
         <translation>Bağlı</translation>
     </message>
     <message>
-        <location line="-177"/>
-        <location line="+177"/>
+        <location line="-171"/>
+        <location line="+171"/>
         <source>Not connected</source>
         <translation>Bağlı değil</translation>
     </message>
     <message>
-        <location line="-176"/>
+        <location line="-170"/>
         <source>No cable or wireless network is in use.</source>
         <translation>Kablolu ya da kablosuz bir ağ kullanılmıyor.</translation>
     </message>
     <message numerus="yes">
         <location line="+5"/>
-        <location line="+174"/>
+        <location line="+168"/>
         <source>%n message(s)</source>
         <translation>
             <numerusform>%n kayıt</numerusform>
         </translation>
     </message>
     <message>
-        <location line="-174"/>
-        <location line="+174"/>
+        <location line="-168"/>
+        <location line="+168"/>
         <source>Clean</source>
         <translation>Temiz</translation>
     </message>
     <message>
-        <location line="-172"/>
+        <location line="-166"/>
         <source>Errors the kernel noted since the start. If the computer works well, there is nothing to do.</source>
         <translation>Çekirdeğin açılıştan beri yazdığı hatalar. Bilgisayar düzgün çalışıyorsa bir şey yapmanız gerekmez.</translation>
     </message>
@@ -1639,11 +1639,6 @@ Paketler otomatik kurulmaz.</translation>
     </message>
     <message>
         <location line="+2"/>
-        <source>Power mode per application</source>
-        <translation>Uygulamaya göre çalışma modu</translation>
-    </message>
-    <message>
-        <location line="+1"/>
         <source>Game mode</source>
         <translation>Oyun modu</translation>
     </message>
@@ -1811,26 +1806,6 @@ Paketler otomatik kurulmaz.</translation>
         <location line="+0"/>
         <source>Measured by this window.</source>
         <translation>Bu pencere ölçtü.</translation>
-    </message>
-    <message>
-        <location line="+2"/>
-        <source>The computer was too hot for the requested mode.</source>
-        <translation>Bilgisayar istenen mod için çok sıcaktı.</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>The active mode differs from the requested one.</source>
-        <translation>Etkin mod istenenden farklı.</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>The connection was lost while a mode was requested.</source>
-        <translation>Mod istenirken bağlantı koptu.</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Several programs ask for different modes.</source>
-        <translation>Birkaç program farklı mod istiyor.</translation>
     </message>
     <message>
         <location line="+1"/>
@@ -2015,17 +1990,17 @@ Paketler otomatik kurulmaz.</translation>
         <translation>%1 %2</translation>
     </message>
     <message>
-        <location line="-430"/>
+        <location line="-424"/>
         <source>This is how much of its original charge it still holds. It drops with age.</source>
         <translation>İlk günkü kapasitesinden kalan bu kadar. Pil yaşlandıkça azalır.</translation>
     </message>
     <message>
-        <location line="+152"/>
+        <location line="+151"/>
         <source>It has been almost fully used for more than 30 seconds.</source>
         <translation>30 saniyeden uzun süredir neredeyse tamamı kullanılıyor.</translation>
     </message>
     <message>
-        <location line="+139"/>
+        <location line="+134"/>
         <source>Event history</source>
         <translation>Olay geçmişi</translation>
     </message>
@@ -4531,8 +4506,8 @@ Paketler otomatik kurulmaz.</translation>
 <context>
     <name>Main</name>
     <message>
-        <location filename="../src/qml/Main.qml" line="+46"/>
-        <location filename="../src/main.cpp" line="+165"/>
+        <location filename="../src/qml/Main.qml" line="+44"/>
+        <location filename="../src/main.cpp" line="+164"/>
         <source>Hardware Center</source>
         <translation>Donanım Merkezi</translation>
     </message>
@@ -4543,7 +4518,7 @@ Paketler otomatik kurulmaz.</translation>
     </message>
     <message>
         <location line="-12"/>
-        <location filename="../src/main.cpp" line="+631"/>
+        <location filename="../src/main.cpp" line="+594"/>
         <source>System Monitor</source>
         <translation>Sistem Monitörü</translation>
     </message>
@@ -6903,7 +6878,7 @@ Yalnız bu koşulları kabul ediyorsanız devam edin.</translation>
 <context>
     <name>RoControl::DiagnosticsCenter</name>
     <message>
-        <location filename="../src/backend/system/diagnosticscenter.cpp" line="+1297"/>
+        <location filename="../src/backend/system/diagnosticscenter.cpp" line="+1256"/>
         <source>System diagnostic report</source>
         <translation>Sistem teşhis raporu</translation>
     </message>
@@ -8264,7 +8239,7 @@ Yalnız bu koşulları kabul ediyorsanız devam edin.</translation>
 <context>
     <name>SystemMonitorPage</name>
     <message>
-        <location filename="../src/qml/pages/SystemMonitorPage.qml" line="+405"/>
+        <location filename="../src/qml/pages/SystemMonitorPage.qml" line="+351"/>
         <source>process</source>
         <translation>süreç</translation>
     </message>
@@ -8284,17 +8259,17 @@ Yalnız bu koşulları kabul ediyorsanız devam edin.</translation>
         <translation>Yenile</translation>
     </message>
     <message>
-        <location line="+1105"/>
+        <location line="+971"/>
         <source>unknown</source>
         <translation>bilinmiyor</translation>
     </message>
     <message>
-        <location line="-586"/>
+        <location line="-452"/>
         <source>Process telemetry is not available. The /proc filesystem is not mounted or readable.</source>
         <translation>Süreç telemetrisi kullanılamıyor. /proc dosya sistemi bağlanmamış veya okunamıyor.</translation>
     </message>
     <message>
-        <location line="+307"/>
+        <location line="+173"/>
         <source>Block device I/O counters and filesystem usage</source>
         <translation>Blok aygıt G/Ç sayaçları ve dosya sistemi kullanımı</translation>
     </message>
@@ -8349,12 +8324,7 @@ Yalnız bu koşulları kabul ediyorsanız devam edin.</translation>
         <translation>Süreci sonlandır</translation>
     </message>
     <message>
-        <location line="-1365"/>
-        <source>Unknown</source>
-        <translation>Bilinmiyor</translation>
-    </message>
-    <message>
-        <location line="+330"/>
+        <location line="-901"/>
         <source>Process identity could not be verified.</source>
         <translation>Süreç kimliği doğrulanamadı.</translation>
     </message>
@@ -8366,7 +8336,7 @@ Yalnız bu koşulları kabul ediyorsanız devam edin.</translation>
     <message>
         <location line="+272"/>
         <location line="+2"/>
-        <location line="+301"/>
+        <location line="+167"/>
         <source>Unavailable</source>
         <translation>Kullanılamıyor</translation>
     </message>
@@ -8450,13 +8420,13 @@ Yalnız bu koşulları kabul ediyorsanız devam edin.</translation>
         <translation>Ağ adreslerini göster</translation>
     </message>
     <message>
-        <location line="-664"/>
-        <location line="+488"/>
+        <location line="-530"/>
+        <location line="+354"/>
         <source>Storage</source>
         <translation>Depolama</translation>
     </message>
     <message>
-        <location line="-498"/>
+        <location line="-364"/>
         <source>System Monitor</source>
         <translation>Sistem Monitörü</translation>
     </message>
@@ -8482,12 +8452,12 @@ Yalnız bu koşulları kabul ediyorsanız devam edin.</translation>
     </message>
     <message>
         <location line="+120"/>
-        <location line="+898"/>
+        <location line="+764"/>
         <source>Read-only</source>
         <translation>Salt okunur</translation>
     </message>
     <message>
-        <location line="-829"/>
+        <location line="-695"/>
         <source>Open</source>
         <translation>Aç</translation>
     </message>
@@ -8517,7 +8487,7 @@ Yalnız bu koşulları kabul ediyorsanız devam edin.</translation>
         <translation>Yeniden dene</translation>
     </message>
     <message>
-        <location line="+196"/>
+        <location line="+62"/>
         <source>Manage Storage</source>
         <translation>Depolamayı yönet</translation>
     </message>
@@ -8592,7 +8562,7 @@ Yalnız bu koşulları kabul ediyorsanız devam edin.</translation>
         <translation>Tünel</translation>
     </message>
     <message>
-        <location line="-1096"/>
+        <location line="-962"/>
         <source>Confirm %1</source>
         <translation>%1 işlemini onayla</translation>
     </message>
@@ -8679,7 +8649,7 @@ Yalnız bu koşulları kabul ediyorsanız devam edin.</translation>
         <translation>İlgili hizmeti aç</translation>
     </message>
     <message>
-        <location line="+201"/>
+        <location line="+67"/>
         <source>%1 physical · %2 logical or virtual</source>
         <translation>%1 fiziksel · %2 mantıksal veya sanal</translation>
     </message>
@@ -8719,7 +8689,7 @@ Yalnız bu koşulları kabul ediyorsanız devam edin.</translation>
         <translation>Alınan %1 • Gönderilen %2</translation>
     </message>
     <message>
-        <location line="-1097"/>
+        <location line="-963"/>
         <source>%1 %2?</source>
         <translation>%1 %2?</translation>
     </message>
@@ -8729,7 +8699,7 @@ Yalnız bu koşulları kabul ediyorsanız devam edin.</translation>
         <translation>SMART</translation>
     </message>
     <message>
-        <location line="+780"/>
+        <location line="+646"/>
         <source>%1 %2 °C</source>
         <translation>%1 %2 °C</translation>
     </message>
@@ -8743,43 +8713,8 @@ Yalnız bu koşulları kabul ediyorsanız devam edin.</translation>
         <source>MTU: %1</source>
         <translation>MTU: %1</translation>
     </message>
-    <message>
-        <location line="-1160"/>
-        <source>Checking GameMode…</source>
-        <translation>GameMode denetleniyor…</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Process registered</source>
-        <translation>Süreç kayıtlı</translation>
-    </message>
-    <message>
-        <location line="+2"/>
-        <source>Process not registered</source>
-        <translation>Süreç kayıtlı değil</translation>
-    </message>
-    <message>
-        <location line="+2"/>
-        <source>GameMode unavailable</source>
-        <translation>GameMode kullanılamıyor</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>GameMode access denied</source>
-        <translation>GameMode erişimi reddedildi</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Process status unsupported</source>
-        <translation>Süreç durumu desteklenmiyor</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>GameMode query failed</source>
-        <translation>GameMode sorgusu başarısız</translation>
-    </message>
     <message numerus="yes">
-        <location line="+306"/>
+        <location line="-712"/>
         <source>%n process(es)</source>
         <translation>
             <numerusform>%n süreç</numerusform>
@@ -8905,82 +8840,7 @@ Yalnız bu koşulları kabul ediyorsanız devam edin.</translation>
         <translation>Önceliği yükselt</translation>
     </message>
     <message>
-        <location line="+19"/>
-        <source>Game mode and power profile</source>
-        <translation>Oyun modu ve güç profili</translation>
-    </message>
-    <message>
-        <location line="+22"/>
-        <source>Check GameMode</source>
-        <translation>GameMode’u denetle</translation>
-    </message>
-    <message>
-        <location line="+16"/>
-        <source>Application identity</source>
-        <translation>Uygulama kimliği</translation>
-    </message>
-    <message>
-        <location line="+3"/>
-        <source>Unverified process identity (read-only)</source>
-        <translation>Doğrulanmamış süreç kimliği (salt okunur)</translation>
-    </message>
-    <message>
-        <location line="+14"/>
-        <source>System Default</source>
-        <translation>Sistem Varsayılanı</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Balanced</source>
-        <translation>Dengeli</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Gaming</source>
-        <translation>Oyun</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Performance</source>
-        <translation>Performans</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Development</source>
-        <translation>Geliştirme</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Power Saver</source>
-        <translation>Güç Tasarrufu</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>AI Workload</source>
-        <translation>Yapay Zekâ İş Yükü</translation>
-    </message>
-    <message>
-        <location line="+5"/>
-        <source>Application profile intent</source>
-        <translation>Uygulama profili amacı</translation>
-    </message>
-    <message>
-        <location line="+10"/>
-        <source>Save profile</source>
-        <translation>Profili kaydet</translation>
-    </message>
-    <message>
-        <location line="+25"/>
-        <source>Release hold</source>
-        <translation>Talebi bırak</translation>
-    </message>
-    <message>
-        <location line="+0"/>
-        <source>Hold profile</source>
-        <translation>Profil talep et</translation>
-    </message>
-    <message>
-        <location line="+431"/>
+        <location line="+417"/>
         <source>End %1?</source>
         <translation>%1 sonlandırılsın mı?</translation>
     </message>

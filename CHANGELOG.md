@@ -43,7 +43,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Removed
 
 - The list of power mode requests by games and applications on the Power page.
-  Its buttons were always disabled.
+  Its buttons were always disabled. The page no longer scans all processes.
+- "Game mode and power profile" in the details of a process, and its row in
+  System Health. A mode saved there for an application was never applied. The
+  Power page still shows whether GameMode is on.
 
 ### Fixed
 

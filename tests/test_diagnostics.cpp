@@ -374,9 +374,8 @@ private slots:
     QVERIFY(!center.reportPreview().contains("private-owner"));
   }
 
-  void performanceDiagnosticsPreservePrivacyAndAvoidHighLoadFalseFault() {
+  void highLoadAndGameModeRaiseNoFalseFault() {
     DiagnosticsCenter center;
-    const qint64 now = QDateTime::currentMSecsSinceEpoch();
 
     // Normal high gaming/inference CPU load on a single sample must not be
     // reported as a warning or critical hardware fault.
@@ -390,52 +389,21 @@ private slots:
     QCOMPARE(row(center, "cpu.temperature").value("severity").toString(),
              QStringLiteral("normal"));
 
-    // Uninstalled or inactive GameMode and clean provider holds are Normal.
-    center.performanceManagement({{"sampledAtUtcMs", now},
-                                  {"generation", 1},
-                                  {"providerAvailable", true},
-                                  {"holdSupported", true},
-                                  {"ownedHoldCount", 0},
-                                  {"externalHoldCount", 0},
-                                  {"conflictActive", false},
-                                  {"readbackMismatch", false},
-                                  {"thermalSafetyActive", false},
-                                  {"unexpectedRelease", false},
-                                  {"lastOperationCode", "idle"}},
-                                 QStringLiteral("not_detected"));
-    QCOMPARE(
-        row(center, "power.application_profiles").value("severity").toString(),
-        QStringLiteral("normal"));
-    QCOMPARE(row(center, "power.gamemode").value("severity").toString(),
-             QStringLiteral("normal"));
-
-    // Thermal safety override blocking a performance hold + GameMode access
-    // denial raise Warnings without leaking private app details in exports.
-    center.performanceManagement(
-        {{"sampledAtUtcMs", now},
-         {"generation", 2},
-         {"providerAvailable", true},
-         {"holdSupported", true},
-         {"ownedHoldCount", 0},
-         {"externalHoldCount", 1},
-         {"conflictActive", true},
-         {"readbackMismatch", false},
-         {"thermalSafetyActive", true},
-         {"unexpectedRelease", false},
-         {"lastOperationCode", "thermal_safety_blocked"},
-         {"privateAppPath", "/home/secret-user/games/private.exe"}},
-        QStringLiteral("denied"));
-    QCOMPARE(
-        row(center, "power.application_profiles").value("severity").toString(),
-        QStringLiteral("warning"));
-    QCOMPARE(row(center, "power.gamemode").value("severity").toString(),
-             QStringLiteral("warning"));
-
-    const QString preview = center.reportPreview();
-    QVERIFY(!preview.contains(QStringLiteral("secret-user")));
-    QVERIFY(!preview.contains(QStringLiteral("private.exe")));
-    QVERIFY(preview.contains(QStringLiteral("power.application_profiles")));
-    QVERIFY(preview.contains(QStringLiteral("power.gamemode")));
+    // GameMode is optional: only a service that does not answer as expected is
+    // worth a warning, and without an answer there is no row.
+    const QList<QPair<QString, QString>> states{
+        {QStringLiteral("not_detected"), QStringLiteral("normal")},
+        {QStringLiteral("available"), QStringLiteral("normal")},
+        {QStringLiteral("external"), QStringLiteral("informational")},
+        {QStringLiteral("denied"), QStringLiteral("warning")}};
+    for (const auto &[state, severity] : states) {
+      center.gameMode(state);
+      QCOMPARE(row(center, "power.gamemode").value("severity").toString(),
+               severity);
+    }
+    QVERIFY(center.reportPreview().contains(QStringLiteral("power.gamemode")));
+    center.gameMode(QStringLiteral("unknown"));
+    QVERIFY(row(center, "power.gamemode").isEmpty());
   }
 };
 
