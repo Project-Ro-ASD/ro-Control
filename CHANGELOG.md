@@ -28,6 +28,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   packages choose the kernel module that the card supports.
 - The newest version is the one the package repositories offer, not the one on
   NVIDIA's website, which ro-Control cannot install.
+- System Health starts with what needs attention and what to do about it. Below
+  that, every part of the computer shows its measured value. The long list of
+  checks moved to "All checks".
+- The Power page starts with the power mode, then shows how full and how worn
+  the battery is and how much power the computer draws, in plain words.
+- The page for the computer's maker is called "ASUS settings", or by the name
+  of another maker, and has one card per setting. The charge limit and the
+  keyboard light change with one click, without a confirmation window. What
+  cannot be changed says why.
+- A system service has the same name everywhere in Turkish.
+
+### Removed
+
+- The list of power mode requests by games and applications on the Power page.
+  Its buttons were always disabled.
 
 ### Fixed
 
@@ -58,6 +73,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The application's name was cut off in the sidebar, the AI page showed the
   card's vendor twice, and two filters on the services page had the same name
   in Turkish.
+- The battery charge limit of ASUS laptops could not be changed. ro-Control used
+  an old name of the ASUS service (`asusd`) and sent the limit as the wrong type
+  of number.
+- The Power page had no capacity and no power draw for batteries that report
+  their charge instead of their energy, as ASUS laptops do.
+- The power modes on the ASUS page were always disabled on Fedora and Ro-ASD,
+  which use `tuned-ppd`.
+- On a busy computer, the charge limit could stay disabled for a minute, and the
+  ASUS page said that the ASUS service was not running. The service manager had
+  only one second to answer.
+- The ASUS page was partly in English in every language.
 - 180 texts had no German, Spanish or Turkish translation. The confirmation on
   the AI page showed `\n` in these languages.
 - English texts said "1 process(es)" instead of "1 process".

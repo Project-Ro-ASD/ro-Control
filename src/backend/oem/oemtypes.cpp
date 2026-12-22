@@ -147,10 +147,6 @@ QJsonObject OemPerformanceProfileSnapshot::toJson() const {
   };
 }
 
-QVariantMap OemPerformanceProfileSnapshot::toVariantMap() const {
-  return toJson().toVariantMap();
-}
-
 QJsonObject OemBatteryManagementSnapshot::toJson() const {
   return QJsonObject{
       {QStringLiteral("batteryPresent"), batteryPresent},

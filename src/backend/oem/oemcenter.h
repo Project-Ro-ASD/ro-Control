@@ -32,7 +32,6 @@ struct OemProbeHooks {
   std::function<bool(const QString &desktopId)> hasDesktopEntry;
   std::function<bool()> isRoStoreAvailable;
   std::function<bool(int *currentLevel, int *maxLevel)> queryKbdBacklightUpower;
-  std::function<OemActionResult(const QString &profile)> setPerformanceProfile;
   std::function<OemActionResult(const QString &batteryName, int percent)>
       setBatteryChargeLimit;
   std::function<OemActionResult(const QString &deviceId, int level)>
@@ -60,8 +59,6 @@ class OemCenter : public QObject {
                  NOTIFY snapshotChanged)
   Q_PROPERTY(
       QVariantMap roStoreBoundary READ roStoreBoundary NOTIFY snapshotChanged)
-  Q_PROPERTY(QVariantMap performanceProfile READ performanceProfile NOTIFY
-                 snapshotChanged)
   Q_PROPERTY(QVariantMap batteryManagement READ batteryManagement NOTIFY
                  snapshotChanged)
   Q_PROPERTY(QVariantMap keyboardBacklight READ keyboardBacklight NOTIFY
@@ -71,7 +68,6 @@ class OemCenter : public QObject {
   Q_PROPERTY(
       QVariantMap lastActionResult READ lastActionResult NOTIFY actionCompleted)
   Q_PROPERTY(bool showVendorTab READ showVendorTab NOTIFY snapshotChanged)
-  Q_PROPERTY(QString vendorTabTitle READ vendorTabTitle NOTIFY snapshotChanged)
   Q_PROPERTY(QString vendorId READ vendorId NOTIFY snapshotChanged)
   Q_PROPERTY(bool busy READ busy NOTIFY busyChanged)
   Q_PROPERTY(bool actionBusy READ actionBusy NOTIFY actionBusyChanged)
@@ -90,7 +86,6 @@ public:
   QVariantList tools() const;
   QVariantList packageRecommendations() const;
   QVariantMap roStoreBoundary() const;
-  QVariantMap performanceProfile() const;
   QVariantMap batteryManagement() const;
   QVariantMap keyboardBacklight() const;
   QVariantMap cooling() const;
@@ -98,9 +93,6 @@ public:
   QVariantMap lastActionResult() const;
   bool showVendorTab() const {
     return m_snapshot.activeProvider.dynamicTabEligible;
-  }
-  QString vendorTabTitle() const {
-    return m_snapshot.activeProvider.displayName;
   }
   QString vendorId() const { return m_snapshot.activeProvider.vendorId; }
   bool busy() const { return m_busy; }
@@ -117,11 +109,6 @@ public:
 
   // Safe, low-risk, user-confirmed OEM controls with post-write re-read
   // verification (no generic sysfs writer, no arbitrary command execution).
-  Q_INVOKABLE QVariantMap setPerformanceProfile(const QString &profile,
-                                                bool userConfirmed);
-  Q_INVOKABLE void setPerformanceProfileAsync(const QString &profile,
-                                              bool userConfirmed);
-
   Q_INVOKABLE QVariantMap setBatteryChargeLimit(int percent,
                                                 bool userConfirmed);
   Q_INVOKABLE void setBatteryChargeLimitAsync(int percent, bool userConfirmed);
@@ -161,8 +148,6 @@ signals:
   void actionCompleted(const QVariantMap &result);
 
 private:
-  OemActionResult applyPerformanceProfileImpl(const QString &profile,
-                                              bool userConfirmed);
   OemActionResult applyBatteryChargeLimitImpl(int percent, bool userConfirmed);
   OemActionResult applyKeyboardBacklightImpl(int level, bool userConfirmed);
   void recordActionResult(const OemActionResult &result);
@@ -175,6 +160,7 @@ private:
   qint64 m_toolCacheTtlMs = 60000;
   bool m_busy = false;
   bool m_actionBusy = false;
+  quint64 m_verifiedChanges = 0;
 };
 
 // Matches the running distribution against an OEM catalog entry's

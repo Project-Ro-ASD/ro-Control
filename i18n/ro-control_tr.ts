@@ -274,7 +274,7 @@
     <message>
         <location line="+1"/>
         <source>Local Service Reachable</source>
-        <translation>Yerel servise erişilebiliyor</translation>
+        <translation>Yerel hizmete erişilebiliyor</translation>
     </message>
     <message>
         <location line="+1"/>
@@ -755,7 +755,7 @@ Paketler otomatik kurulmaz.</translation>
     <message>
         <location line="+16"/>
         <source>Daemon activity unavailable</source>
-        <translation>Servis etkinliği bilgisi alınamadı</translation>
+        <translation>Hizmet etkinliği bilgisi alınamadı</translation>
     </message>
     <message>
         <location line="+13"/>
@@ -873,7 +873,7 @@ Paketler otomatik kurulmaz.</translation>
         <translation>Disk listesi okunamadı.</translation>
     </message>
     <message>
-        <location line="+384"/>
+        <location line="+411"/>
         <source>The selected power profile is unavailable.</source>
         <translation>Seçilen güç profili kullanılamıyor.</translation>
     </message>
@@ -1011,22 +1011,13 @@ Paketler otomatik kurulmaz.</translation>
 <context>
     <name>DiagnosticsPage</name>
     <message>
-        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="+432"/>
-        <source>Subject: %1</source>
-        <translation>Konu: %1</translation>
-    </message>
-    <message>
-        <location line="-390"/>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="+235"/>
+        <location line="+64"/>
         <source>Normal</source>
         <translation>Normal</translation>
     </message>
     <message>
-        <location line="+1"/>
-        <source>Informational</source>
-        <translation>Bilgilendirme</translation>
-    </message>
-    <message>
-        <location line="+1"/>
+        <location line="+2"/>
         <source>Warning</source>
         <translation>Uyarı</translation>
     </message>
@@ -1037,393 +1028,834 @@ Paketler otomatik kurulmaz.</translation>
     </message>
     <message>
         <location line="+1"/>
-        <location line="+161"/>
+        <location line="+137"/>
         <source>Unknown</source>
         <translation>Bilinmiyor</translation>
     </message>
     <message>
-        <location line="-155"/>
-        <source>Valid evidence</source>
-        <translation>Geçerli kanıt</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Stale sample</source>
-        <translation>Bayat örnek</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Invalid measurement</source>
-        <translation>Geçersiz ölçüm</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Measurement not supported</source>
-        <translation>Ölçüm desteklenmiyor</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Device suspended</source>
-        <translation>Aygıt askıda</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Provider disconnected</source>
-        <translation>Sağlayıcı bağlantısı kesildi</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Access denied</source>
-        <translation>Erişim reddedildi</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Provider error</source>
-        <translation>Sağlayıcı hatası</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Measurement unavailable</source>
-        <translation>Ölçüm kullanılamıyor</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Awaiting evidence</source>
-        <translation>Kanıt bekleniyor</translation>
-    </message>
-    <message>
-        <location line="+6"/>
-        <source>Ongoing</source>
-        <translation>Devam ediyor</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Resolved</source>
-        <translation>Çözüldü</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Subject removed</source>
-        <translation>İlgili hedef kaldırıldı</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Current status unverified</source>
-        <translation>Güncel durum doğrulanamadı</translation>
-    </message>
-    <message>
-        <location line="+6"/>
-        <source>CPU temperature</source>
-        <translation>CPU sıcaklığı</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>CPU utilization</source>
-        <translation>CPU kullanımı</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>CPU frequency and topology</source>
-        <translation>CPU frekansı ve topolojisi</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>CPU pressure</source>
-        <translation>CPU baskısı</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>CPU thermal throttling counters</source>
-        <translation>CPU termal kısıtlama sayaçları</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Memory, swap and compression</source>
-        <translation>Bellek, takas ve sıkıştırma</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Memory pressure</source>
-        <translation>Bellek baskısı</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Battery and AC inventory</source>
-        <translation>Batarya ve şebeke gücü envanteri</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Battery capacity and charge</source>
-        <translation>Batarya kapasitesi ve şarjı</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Graphics inventory</source>
-        <translation>Grafik aygıtı envanteri</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Graphics telemetry</source>
-        <translation>Grafik telemetrisi</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>GPU temperature policy</source>
-        <translation>GPU sıcaklık politikası</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Fan safety override</source>
-        <translation>Fan güvenlik müdahalesi</translation>
-    </message>
-    <message>
-        <location line="+4"/>
-        <source>Storage inventory</source>
-        <translation>Depolama envanteri</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Filesystem capacity and access</source>
-        <translation>Dosya sistemi kapasitesi ve erişimi</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Drive SMART status</source>
-        <translation>Sürücü SMART durumu</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Local network inventory</source>
-        <translation>Yerel ağ envanteri</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Local link and counters</source>
-        <translation>Yerel bağlantı ve sayaçlar</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Service inventory</source>
-        <translation>Hizmet envanteri</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Service runtime state</source>
-        <translation>Hizmet çalışma durumu</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Latest restart result</source>
-        <translation>Son yeniden başlatma sonucu</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Resource observation scope</source>
-        <translation>Kaynak gözlem kapsamı</translation>
-    </message>
-    <message>
-        <location line="+1"/>
+        <location line="-82"/>
         <source>Kernel and Secure Boot</source>
         <translation>Çekirdek ve Secure Boot</translation>
     </message>
     <message>
-        <location line="+3"/>
-        <source>Graphics kernel module</source>
-        <translation>Grafik çekirdek modülü</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Kernel journal and OOM kills</source>
-        <translation>Çekirdek günlüğü ve OOM sonlandırmaları</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Control service connection</source>
-        <translation>Denetim hizmeti bağlantısı</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>GPU sampling and timing</source>
-        <translation>GPU örnekleme ve zamanlama</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Control operation results</source>
-        <translation>Denetim işlemi sonuçları</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Authorized audit summary</source>
-        <translation>Yetkilendirmeli denetim özeti</translation>
-    </message>
-    <message>
         <location line="+5"/>
-        <source>OEM provider</source>
-        <translation>OEM sağlayıcısı</translation>
+        <source>Control service connection</source>
+        <translation>Kontrol hizmeti bağlantısı</translation>
     </message>
     <message>
-        <location line="+11"/>
-        <location line="+2"/>
-        <source>Temperature is evaluated against the configured HealthGuard policy.</source>
-        <translation>Sıcaklık yapılandırılmış HealthGuard politikasına göre değerlendirilir.</translation>
+        <location line="-256"/>
+        <source>The warning limit is %1.</source>
+        <translation>Uyarı sınırı %1.</translation>
+    </message>
+    <message>
+        <location line="+10"/>
+        <location line="+78"/>
+        <source>Processor</source>
+        <translation>İşlemci</translation>
+    </message>
+    <message>
+        <location line="-77"/>
+        <location line="+6"/>
+        <source>Far too hot</source>
+        <translation>Aşırı sıcak</translation>
+    </message>
+    <message>
+        <location line="-6"/>
+        <location line="+6"/>
+        <source>Running hot</source>
+        <translation>Sıcak çalışıyor</translation>
+    </message>
+    <message>
+        <location line="-5"/>
+        <source>Heavy work can cause this. If it stays like this, keep the air vents clear and check the fans.</source>
+        <translation>Ağır işler sırasında olabilir. Sürekli böyle kalıyorsa havalandırma deliklerini açık tutun ve fanlara bakın.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <location line="+6"/>
+        <location line="+5"/>
+        <source>Open cooling</source>
+        <translation>Soğutmayı aç</translation>
+    </message>
+    <message>
+        <location line="-6"/>
+        <source>Close games and other heavy programs, keep the air vents clear and check the fans.</source>
+        <translation>Oyunları ve ağır programları kapatın, havalandırma deliklerini açık tutun ve fanlara bakın.</translation>
     </message>
     <message>
         <location line="+3"/>
-        <source>High utilization persisted for at least 30 seconds.</source>
-        <translation>Yüksek kullanım en az 30 saniye sürdü.</translation>
+        <location line="+106"/>
+        <source>Cooling</source>
+        <translation>Soğutma</translation>
+    </message>
+    <message>
+        <location line="-105"/>
+        <source>Emergency cooling is on</source>
+        <translation>Acil soğutma devrede</translation>
     </message>
     <message>
         <location line="+1"/>
-        <source>Observed utilization and capacity.</source>
-        <translation>Gözlenen kullanım ve kapasite.</translation>
-    </message>
-    <message>
-        <location line="+2"/>
-        <source>The kernel reported sustained time stalled on memory.</source>
-        <translation>Çekirdek bellek kaynaklı sürekli bekleme süresi bildirdi.</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Kernel pressure-stall measurements.</source>
-        <translation>Çekirdeğin kaynak baskısı kaynaklı bekleme ölçümleri.</translation>
-    </message>
-    <message>
-        <location line="+2"/>
-        <source>A CPU thermal throttle counter increased between samples.</source>
-        <translation>Örnekler arasında bir CPU termal kısıtlama sayacı arttı.</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Counters record thermal events when the CPU exposes them.</source>
-        <translation>CPU termal olayları sunduğunda sayaçlar bunları kaydeder.</translation>
+        <source>The graphics card became too hot, so the fans run at full speed until it has cooled down.</source>
+        <translation>Ekran kartı çok ısındığı için fanlar, kart soğuyana kadar en yüksek hızda çalışıyor.</translation>
     </message>
     <message>
         <location line="+3"/>
-        <source>One or more GPU sensors reached a limit reported by the device.</source>
-        <translation>Bir veya daha fazla GPU sensörü aygıtın bildirdiği sınıra ulaştı.</translation>
+        <location line="+83"/>
+        <source>Memory</source>
+        <translation>Bellek</translation>
+    </message>
+    <message>
+        <location line="-82"/>
+        <source>There is too little free memory</source>
+        <translation>Boş bellek yetmiyor</translation>
     </message>
     <message>
         <location line="+1"/>
-        <source>Measurements and provider status for this graphics device.</source>
-        <translation>Bu grafik aygıtına ait ölçümler ve sağlayıcı durumu.</translation>
-    </message>
-    <message>
-        <location line="+2"/>
-        <source>The control service reports an active fan safety override.</source>
-        <translation>Denetim hizmeti fan güvenlik müdahalesinin etkin olduğunu bildiriyor.</translation>
+        <source>Programs are waiting for memory, which slows the computer down. Close what you do not need.</source>
+        <translation>Programlar bellek beklediği için bilgisayar yavaşlıyor. Kullanmadıklarınızı kapatın.</translation>
     </message>
     <message>
         <location line="+1"/>
-        <source>The control service reports cooling status. Physical control needs hardware verification.</source>
-        <translation>Denetim hizmeti soğutma durumunu bildirir. Fiziksel kontrol donanım doğrulaması gerektirir.</translation>
+        <source>Show programs</source>
+        <translation>Programları göster</translation>
     </message>
     <message>
         <location line="+2"/>
-        <source>The capacity ratio describes battery aging. It is calculated from comparable full and design values.</source>
-        <translation>Kapasite oranı batarya yaşlanmasını gösterir. Birbiriyle karşılaştırılabilir tam şarj ve tasarım değerlerinden hesaplanır.</translation>
+        <location line="+79"/>
+        <location line="+6"/>
+        <location line="+201"/>
+        <source>%1 full</source>
+        <translation>%1 dolu</translation>
     </message>
     <message>
-        <location line="+3"/>
-        <source>This mount changed to read-only during observation.</source>
-        <translation>Bu bağlama noktası gözlem sırasında salt okunur duruma geçti.</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>This filesystem is approaching its available capacity.</source>
-        <translation>Bu dosya sistemi kullanılabilir kapasitesinin sınırına yaklaşıyor.</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Capacity and mount permissions observed by the system.</source>
-        <translation>Sistemin gözlemlediği kapasite ve bağlama izinleri.</translation>
-    </message>
-    <message>
-        <location line="+2"/>
-        <source>Latest explicit SMART read for this drive.</source>
-        <translation>Bu sürücü için isteğe bağlı son SMART ölçümü.</translation>
-    </message>
-    <message>
-        <location line="+2"/>
-        <source>Units in the user service manager.</source>
-        <translation>Kullanıcı hizmeti yöneticisindeki birimler.</translation>
+        <location line="-285"/>
+        <source>The disk can no longer be written to</source>
+        <translation>Diske artık yazılamıyor</translation>
     </message>
     <message>
         <location line="+0"/>
-        <source>Units in the system service manager.</source>
-        <translation>Sistem hizmeti yöneticisindeki birimler.</translation>
+        <source>The disk is almost full</source>
+        <translation>Disk dolmak üzere</translation>
     </message>
     <message>
-        <location line="+2"/>
-        <source>Bounded sample from the current boot. Only aggregate counts are retained.</source>
-        <translation>Geçerli açılıştan sınırlı örnek. Yalnızca toplam sayılar saklanır.</translation>
+        <location line="+1"/>
+        <source>The system stopped writing to it, which often means a disk fault. Back up your files.</source>
+        <translation>Sistem diske yazmayı bıraktı; bu çoğu zaman disk arızasıdır. Dosyalarınızı yedekleyin.</translation>
     </message>
     <message>
-        <location line="+2"/>
-        <source>Resource measurements reflect the files visible to ro-Control. Container quotas need independent evidence.</source>
-        <translation>Kaynak ölçümleri ro-Control&apos;un erişebildiği dosyaları yansıtır. Konteyner kotaları ayrı kanıt gerektirir.</translation>
+        <location line="+1"/>
+        <source>%1 is left. Delete or move large files.</source>
+        <translation>%1 yer kaldı. Büyük dosyaları silin ya da taşıyın.</translation>
     </message>
     <message>
-        <location line="+2"/>
-        <source>Running and next kernel evidence from Driver Center.</source>
-        <translation>Sürücü Merkezi&apos;nin çalışan ve sonraki çekirdek için sunduğu kanıt.</translation>
+        <location line="+1"/>
+        <location line="+5"/>
+        <source>Open disks</source>
+        <translation>Diskleri aç</translation>
     </message>
     <message>
-        <location line="+2"/>
-        <source>Status of configured local RPM channels. Package signatures require separate verification.</source>
-        <translation>Yapılandırılmış yerel RPM kanallarının durumu. Paket imzaları ayrı doğrulama gerektirir.</translation>
+        <location line="-3"/>
+        <source>Disk health</source>
+        <translation>Disk sağlığı</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>The disk reports that it is failing</source>
+        <translation>Disk arızalandığını bildiriyor</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>The disk reports a problem</source>
+        <translation>Disk bir sorun bildiriyor</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Back up your files now, the disk can stop working at any time.</source>
+        <translation>Dosyalarınızı hemen yedekleyin, disk her an bozulabilir.</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Back up your files and keep an eye on the disk.</source>
+        <translation>Dosyalarınızı yedekleyin ve diski izleyin.</translation>
     </message>
     <message>
         <location line="+4"/>
-        <source>Timing observed by the control service.</source>
-        <translation>Denetim hizmetinin gözlemlediği zamanlama.</translation>
-    </message>
-    <message>
-        <location line="+0"/>
-        <source>Timing observed by the desktop application.</source>
-        <translation>Masaüstü uygulamasının gözlemlediği zamanlama.</translation>
-    </message>
-    <message>
-        <location line="+22"/>
-        <source>Open the related view to check data availability.</source>
-        <translation>Verinin kullanılabilirliğini kontrol etmek için ilgili görünümü açın.</translation>
-    </message>
-    <message>
-        <location line="+2"/>
-        <source>Check the drive details and confirm that a current backup is available.</source>
-        <translation>Sürücü ayrıntılarını inceleyin ve güncel bir yedek olduğunu doğrulayın.</translation>
-    </message>
-    <message>
-        <location line="+2"/>
-        <source>Check the control service and its journal.</source>
-        <translation>Denetim hizmetini ve günlüğünü inceleyin.</translation>
-    </message>
-    <message>
-        <location line="+2"/>
-        <source>Inspect the selected service and its journal.</source>
-        <translation>Seçili hizmeti ve günlüğünü inceleyin.</translation>
-    </message>
-    <message>
-        <location line="+2"/>
-        <source>Review memory pressure and kernel events together.</source>
-        <translation>Bellek baskısını ve çekirdek olaylarını birlikte inceleyin.</translation>
-    </message>
-    <message>
-        <location line="+2"/>
-        <source>Review the affected filesystem and the available capacity.</source>
-        <translation>Etkilenen dosya sistemini ve kullanılabilir kapasiteyi inceleyin.</translation>
-    </message>
-    <message>
-        <location line="+2"/>
-        <source>Inspect memory demand and swap activity.</source>
-        <translation>Bellek talebini ve takas etkinliğini inceleyin.</translation>
+        <source>This service stopped with an error</source>
+        <translation>Bu hizmet hata verip durdu</translation>
     </message>
     <message>
         <location line="+1"/>
-        <source>Inspect recent measurements and the related device status.</source>
-        <translation>Son ölçümleri ve ilgili aygıtın durumunu inceleyin.</translation>
+        <source>What it does for the system is missing until it runs again.</source>
+        <translation>Yeniden çalışana kadar sistemde yaptığı iş eksik kalır.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Show the service</source>
+        <translation>Hizmeti göster</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <location line="+84"/>
+        <location line="+116"/>
+        <source>Services</source>
+        <translation>Hizmetler</translation>
+    </message>
+    <message numerus="yes">
+        <location line="-199"/>
+        <source>%n service(s) stopped with an error</source>
+        <translation>
+            <numerusform>%n hizmet hata verip durdu</numerusform>
+        </translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>What they do for the system is missing until they run again.</source>
+        <translation>Yeniden çalışana kadar sistemde yaptıkları iş eksik kalır.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Show the services</source>
+        <translation>Hizmetleri göster</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <location line="+99"/>
+        <location line="+104"/>
+        <source>System log</source>
+        <translation>Sistem günlüğü</translation>
+    </message>
+    <message>
+        <location line="-202"/>
+        <source>A program was closed because the memory ran out</source>
+        <translation>Bellek bittiği için bir program kapatıldı</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>If this happens often, keep fewer programs open at the same time.</source>
+        <translation>Sık oluyorsa aynı anda daha az program açık tutun.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Open the log</source>
+        <translation>Günlüğü aç</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <location line="+101"/>
+        <location line="+319"/>
+        <source>Control service</source>
+        <translation>Kontrol hizmeti</translation>
+    </message>
+    <message>
+        <location line="-419"/>
+        <source>The connection was lost</source>
+        <translation>Bağlantı koptu</translation>
+    </message>
+    <message>
+        <location line="+427"/>
+        <source>Try again</source>
+        <translation>Yeniden dene</translation>
+    </message>
+    <message>
+        <location line="-423"/>
+        <location line="+177"/>
+        <source>Power mode</source>
+        <translation>Çalışma modu</translation>
+    </message>
+    <message>
+        <location line="-180"/>
+        <location line="+421"/>
+        <source>Fan and power settings cannot be changed without it. Measurements go on.</source>
+        <translation>Bu hizmet olmadan fan ve güç ayarları değiştirilemez. Ölçümler sürer.</translation>
+    </message>
+    <message>
+        <location line="-417"/>
+        <source>The mode was not confirmed</source>
+        <translation>Mod doğrulanamadı</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>The system did not report the mode you chose.</source>
+        <translation>Sistem, seçtiğiniz modu bildirmedi.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Open power</source>
+        <translation>Gücü aç</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <location line="+574"/>
+        <source>Open</source>
+        <translation>Aç</translation>
+    </message>
+    <message>
+        <location line="-559"/>
+        <source>It cannot be read at the moment.</source>
+        <translation>Şu an okunamıyor.</translation>
+    </message>
+    <message>
+        <location line="+7"/>
+        <source>Load %1, the temperature is fine.</source>
+        <translation>Yük %1, sıcaklığı iyi.</translation>
+    </message>
+    <message>
+        <location line="+10"/>
+        <source>Asleep</source>
+        <translation>Uykuda</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Not in use, so it saves power.</source>
+        <translation>Kullanılmıyor, güç harcamamak için uyuyor.</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>%1 of its memory is in use, the temperature is fine.</source>
+        <translation>Belleğinin %1 kadarı dolu, sıcaklığı iyi.</translation>
+    </message>
+    <message>
+        <location line="-12"/>
+        <location line="+14"/>
+        <source>The temperature is fine.</source>
+        <translation>Sıcaklığı iyi.</translation>
+    </message>
+    <message>
+        <location line="-15"/>
+        <source>Load %1, the temperature is not reported.</source>
+        <translation>Yük %1, sıcaklığı bildirilmiyor.</translation>
+    </message>
+    <message>
+        <location line="+14"/>
+        <source>%1 of its memory is in use, the temperature is not reported.</source>
+        <translation>Belleğinin %1 kadarı dolu, sıcaklığı bildirilmiyor.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>The temperature is not reported.</source>
+        <translation>Sıcaklığı bildirilmiyor.</translation>
+    </message>
+    <message>
+        <location line="+6"/>
+        <source>%1 free of %2.</source>
+        <translation>%1 boş, toplam %2.</translation>
+    </message>
+    <message>
+        <location line="+6"/>
+        <source>%1 is free.</source>
+        <translation>%1 boş yer var.</translation>
+    </message>
+    <message>
+        <location line="+4"/>
+        <source>Battery</source>
+        <translation>Pil</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>It does not report how much it has aged.</source>
+        <translation>Ne kadar yaşlandığını bildirmiyor.</translation>
+    </message>
+    <message>
+        <location line="+4"/>
+        <source>Emergency cooling was not needed.</source>
+        <translation>Acil soğutma gerekmedi.</translation>
+    </message>
+    <message>
+        <location line="+4"/>
+        <location line="+192"/>
+        <source>No errors</source>
+        <translation>Hata yok</translation>
+    </message>
+    <message>
+        <location line="-191"/>
+        <source>Everything that works in the background runs as it should.</source>
+        <translation>Arka planda çalışan her şey yolunda.</translation>
+    </message>
+    <message>
+        <location line="+4"/>
+        <location line="+116"/>
+        <source>Drivers</source>
+        <translation>Sürücüler</translation>
+    </message>
+    <message numerus="yes">
+        <location line="-114"/>
+        <location line="+186"/>
+        <source>%n missing</source>
+        <translation>
+            <numerusform>%n eksik</numerusform>
+        </translation>
+    </message>
+    <message>
+        <location line="-186"/>
+        <location line="+186"/>
+        <source>Complete</source>
+        <translation>Tam</translation>
+    </message>
+    <message>
+        <location line="-185"/>
+        <source>Some devices work without a driver of their own.</source>
+        <translation>Bazı aygıtların kendi sürücüsü yok.</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Every device that was found has its driver.</source>
+        <translation>Bulunan her aygıtın sürücüsü var.</translation>
+    </message>
+    <message>
+        <location line="+4"/>
+        <source>Network</source>
+        <translation>Ağ</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <location line="+177"/>
+        <source>Connected</source>
+        <translation>Bağlı</translation>
+    </message>
+    <message>
+        <location line="-177"/>
+        <location line="+177"/>
+        <source>Not connected</source>
+        <translation>Bağlı değil</translation>
+    </message>
+    <message>
+        <location line="-176"/>
+        <source>No cable or wireless network is in use.</source>
+        <translation>Kablolu ya da kablosuz bir ağ kullanılmıyor.</translation>
+    </message>
+    <message numerus="yes">
+        <location line="+5"/>
+        <location line="+174"/>
+        <source>%n message(s)</source>
+        <translation>
+            <numerusform>%n kayıt</numerusform>
+        </translation>
+    </message>
+    <message>
+        <location line="-174"/>
+        <location line="+174"/>
+        <source>Clean</source>
+        <translation>Temiz</translation>
+    </message>
+    <message>
+        <location line="-172"/>
+        <source>Errors the kernel noted since the start. If the computer works well, there is nothing to do.</source>
+        <translation>Çekirdeğin açılıştan beri yazdığı hatalar. Bilgisayar düzgün çalışıyorsa bir şey yapmanız gerekmez.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>The kernel noted no errors since the start.</source>
+        <translation>Çekirdek açılıştan beri hata yazmadı.</translation>
+    </message>
+    <message>
+        <location line="+4"/>
+        <source>Running</source>
+        <translation>Çalışıyor</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>It applies the fan and power settings.</source>
+        <translation>Fan ve güç ayarlarını uygular.</translation>
+    </message>
+    <message>
+        <location line="+10"/>
+        <source>Graphics card</source>
+        <translation>Ekran kartı</translation>
+    </message>
+    <message>
+        <location line="+5"/>
+        <source>System disk</source>
+        <translation>Sistem diski</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Disk · %1</source>
+        <translation>Disk · %1</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Disk</source>
+        <translation>Disk</translation>
+    </message>
+    <message>
+        <location line="+5"/>
+        <source>Wireless network</source>
+        <translation>Kablosuz ağ</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Network cable</source>
+        <translation>Ağ kablosu</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Mobile network</source>
+        <translation>Mobil ağ</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>%1 (%2)</source>
+        <translation>%1 (%2)</translation>
     </message>
     <message>
         <location line="+12"/>
+        <source>Information</source>
+        <translation>Bilgi</translation>
+    </message>
+    <message>
+        <location line="+9"/>
+        <source>Measured</source>
+        <translation>Ölçüldü</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Old measurement</source>
+        <translation>Eski ölçüm</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Implausible measurement</source>
+        <translation>Hatalı ölçüm</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>This device does not offer it</source>
+        <translation>Bu aygıtta yok</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Device asleep</source>
+        <translation>Aygıt uyku modunda</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Connection lost</source>
+        <translation>Bağlantı kesildi</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>No permission</source>
+        <translation>İzin yok</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Could not be read</source>
+        <translation>Okunamadı</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Not available</source>
+        <translation>Yok</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Not measured yet</source>
+        <translation>Henüz ölçülmedi</translation>
+    </message>
+    <message>
+        <location line="+6"/>
+        <source>Still going on</source>
+        <translation>Sürüyor</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Over</source>
+        <translation>Bitti</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>The device or service is gone</source>
+        <translation>Aygıt ya da hizmet artık yok</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Unknown whether it still goes on</source>
+        <translation>Sürüp sürmediği bilinmiyor</translation>
+    </message>
+    <message>
+        <location line="+6"/>
+        <source>Processor temperature</source>
+        <translation>İşlemci sıcaklığı</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Processor load</source>
+        <translation>İşlemci yükü</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Processor speed and cores</source>
+        <translation>İşlemci hızı ve çekirdekleri</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Waiting for the processor</source>
+        <translation>İşlemciyi bekleme</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Slowed down by heat</source>
+        <translation>Isı yüzünden yavaşlama</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Memory and swap</source>
+        <translation>Bellek ve takas alanı</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Waiting for memory</source>
+        <translation>Belleği bekleme</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Batteries and mains</source>
+        <translation>Piller ve priz</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Battery charge and age</source>
+        <translation>Pil şarjı ve yaşı</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Graphics cards found</source>
+        <translation>Bulunan ekran kartları</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Graphics card measurements</source>
+        <translation>Ekran kartı ölçümleri</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Graphics card temperature limit</source>
+        <translation>Ekran kartı sıcaklık sınırı</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Emergency cooling</source>
+        <translation>Acil soğutma</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Power mode per application</source>
+        <translation>Uygulamaya göre çalışma modu</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Game mode</source>
+        <translation>Oyun modu</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Disks found</source>
+        <translation>Bulunan diskler</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Disk space</source>
+        <translation>Disk alanı</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Disk health (SMART)</source>
+        <translation>Disk sağlığı (SMART)</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Network adapters found</source>
+        <translation>Bulunan ağ kartları</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Network connection</source>
+        <translation>Ağ bağlantısı</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>State of a service</source>
+        <translation>Hizmetin durumu</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Last service restart</source>
+        <translation>Hizmetin son yeniden başlatılması</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Kind of computer</source>
+        <translation>Bilgisayar türü</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Firmware</source>
+        <translation>Donanım yazılımı</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Graphics driver module</source>
+        <translation>Ekran kartı sürücü modülü</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>Timing of the measurements</source>
+        <translation>Ölçüm zamanlaması</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Results of your changes</source>
+        <translation>Yaptığınız değişikliklerin sonucu</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Record of changes</source>
+        <translation>Değişiklik kaydı</translation>
+    </message>
+    <message>
+        <location line="+5"/>
+        <source>Support for the maker of this computer</source>
+        <translation>Bilgisayar üreticisi desteği</translation>
+    </message>
+    <message>
+        <location line="+9"/>
+        <source>Compared with the warning limits in the settings.</source>
+        <translation>Ayarlardaki uyarı sınırlarıyla karşılaştırıldı.</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>How long programs had to wait because memory was short.</source>
+        <translation>Programların bellek yetmediği için beklediği süre.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>How long programs had to wait for the processor.</source>
+        <translation>Programların işlemciyi beklediği süre.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>The processor just slowed itself down because of heat.</source>
+        <translation>İşlemci az önce ısındığı için kendini yavaşlattı.</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>The processor did not slow down because of heat.</source>
+        <translation>İşlemci ısı yüzünden yavaşlamadı.</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>A sensor reached a limit that the card itself reports.</source>
+        <translation>Bir algılayıcı, kartın kendi bildirdiği sınıra ulaştı.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>The fans run at full speed because the card is too hot.</source>
+        <translation>Kart çok sıcak olduğu için fanlar en yüksek hızda çalışıyor.</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>It was not needed.</source>
+        <translation>Gerekmedi.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>The health value is what the battery holds today compared with when it was new.</source>
+        <translation>Sağlık değeri, pilin bugün tuttuğu şarjın ilk günküne oranıdır.</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>It became read-only while the application was running.</source>
+        <translation>Uygulama açıkken salt okunur oldu.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>It is almost full.</source>
+        <translation>Neredeyse dolu.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>From the last time you had the disk checked.</source>
+        <translation>Diski en son denetlettiğiniz zamandan.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Services of your own session.</source>
+        <translation>Kendi oturumunuzun hizmetleri.</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Services of the whole system.</source>
+        <translation>Bütün sistemin hizmetleri.</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Only the number of messages since the start is kept.</source>
+        <translation>Yalnız açılıştan beri yazılan kayıtların sayısı tutulur.</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Whether the package source is set up on this computer.</source>
+        <translation>Paket kaynağının bu bilgisayarda kurulu olup olmadığı.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Connection: %1. Fan and power settings need it.</source>
+        <translation>Bağlantı: %1. Fan ve güç ayarları buna bağlı.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Measured by the control service.</source>
+        <translation>Kontrol hizmeti ölçtü.</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Measured by this window.</source>
+        <translation>Bu pencere ölçtü.</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>The computer was too hot for the requested mode.</source>
+        <translation>Bilgisayar istenen mod için çok sıcaktı.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>The active mode differs from the requested one.</source>
+        <translation>Etkin mod istenenden farklı.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>The connection was lost while a mode was requested.</source>
+        <translation>Mod istenirken bağlantı koptu.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Several programs ask for different modes.</source>
+        <translation>Birkaç program farklı mod istiyor.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>GameMode did not answer as expected.</source>
+        <translation>GameMode beklenen yanıtı vermedi.</translation>
+    </message>
+    <message numerus="yes">
+        <location line="+14"/>
+        <source>%n core(s)</source>
+        <translation>
+            <numerusform>%n çekirdek</numerusform>
+        </translation>
+    </message>
+    <message>
+        <location line="+5"/>
+        <source>Plugged in</source>
+        <translation>Prize takılı</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>On battery</source>
+        <translation>Pilden çalışıyor</translation>
+    </message>
+    <message>
+        <location line="+22"/>
         <source>Yes</source>
         <translation>Evet</translation>
     </message>
@@ -1483,32 +1915,184 @@ Paketler otomatik kurulmaz.</translation>
         <translation>%1 W</translation>
     </message>
     <message>
-        <location line="+24"/>
+        <location line="+44"/>
         <source>System Health</source>
         <translation>Sistem Sağlığı</translation>
     </message>
     <message>
+        <location line="+6"/>
+        <source>Check again</source>
+        <translation>Yeniden denetle</translation>
+    </message>
+    <message>
+        <location line="+10"/>
+        <source>Summary</source>
+        <translation>Özet</translation>
+    </message>
+    <message>
+        <location line="+176"/>
+        <source>Nothing matches this filter.</source>
+        <translation>Bu süzgece uyan bir şey yok.</translation>
+    </message>
+    <message>
         <location line="+1"/>
-        <source>Hardware, system services and recent diagnostic events</source>
-        <translation>Donanım, sistem hizmetleri ve son teşhis olayları</translation>
+        <source>Nothing has happened since the application was started.</source>
+        <translation>Uygulama açıldığından beri bir şey olmadı.</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Nothing has been checked yet.</source>
+        <translation>Henüz bir şey denetlenmedi.</translation>
+    </message>
+    <message>
+        <location line="+33"/>
+        <source>from %1 to %2</source>
+        <translation>%1 – %2</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>since %1</source>
+        <translation>başlangıç: %1</translation>
+    </message>
+    <message>
+        <location line="+23"/>
+        <source>Read the record of changes</source>
+        <translation>Değişiklik kaydını oku</translation>
+    </message>
+    <message>
+        <location line="+5"/>
+        <source>I have seen it</source>
+        <translation>Gördüm</translation>
+    </message>
+    <message>
+        <location line="+32"/>
+        <source>First seen %1</source>
+        <translation>İlk görülme: %1</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Last seen %1</source>
+        <translation>Son görülme: %1</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Measured %1 · Reading no. %2</source>
+        <translation>Ölçüm: %1 · Ölçüm no: %2</translation>
+    </message>
+    <message>
+        <location line="+4"/>
+        <source>Concerns %1</source>
+        <translation>İlgili: %1</translation>
+    </message>
+    <message>
+        <location line="+18"/>
+        <source>Report about this computer</source>
+        <translation>Bilgisayar raporu</translation>
     </message>
     <message>
         <location line="+13"/>
+        <source>This is all the report contains. Names, addresses and serial numbers are left out. Save it and send the file to the person helping you.</source>
+        <translation>Raporda yalnız bunlar var; ad, adres ve seri numarası yok. Kaydedip dosyayı size yardım eden kişiye gönderin.</translation>
+    </message>
+    <message>
+        <location line="+11"/>
+        <source>Contents of the report</source>
+        <translation>Raporun içeriği</translation>
+    </message>
+    <message>
+        <location line="+7"/>
+        <source>Save as data (JSON)</source>
+        <translation>Veri olarak kaydet (JSON)</translation>
+    </message>
+    <message>
+        <location line="+4"/>
+        <source>Save as text</source>
+        <translation>Metin olarak kaydet</translation>
+    </message>
+    <message>
+        <location line="-190"/>
         <source>%1 %2</source>
         <translation>%1 %2</translation>
     </message>
     <message>
-        <location line="+19"/>
-        <source>Health checks</source>
-        <translation>Sağlık kontrolleri</translation>
+        <location line="-430"/>
+        <source>This is how much of its original charge it still holds. It drops with age.</source>
+        <translation>İlk günkü kapasitesinden kalan bu kadar. Pil yaşlandıkça azalır.</translation>
     </message>
     <message>
-        <location line="+1"/>
+        <location line="+152"/>
+        <source>It has been almost fully used for more than 30 seconds.</source>
+        <translation>30 saniyeden uzun süredir neredeyse tamamı kullanılıyor.</translation>
+    </message>
+    <message>
+        <location line="+139"/>
         <source>Event history</source>
         <translation>Olay geçmişi</translation>
     </message>
     <message>
-        <location line="+13"/>
+        <location line="+1"/>
+        <source>All checks</source>
+        <translation>Tüm denetimler</translation>
+    </message>
+    <message>
+        <location line="+24"/>
+        <source>Overall</source>
+        <translation>Genel durum</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Checking the computer…</source>
+        <translation>Bilgisayar denetleniyor…</translation>
+    </message>
+    <message numerus="yes">
+        <location line="+1"/>
+        <source>%n thing(s) need your attention</source>
+        <translation>
+            <numerusform>Bakmanız gereken %n konu var</numerusform>
+        </translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Everything is fine</source>
+        <translation>Her şey yolunda</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Last checked at %1.</source>
+        <translation>Son denetim: %1</translation>
+    </message>
+    <message>
+        <location line="+48"/>
+        <source>Everything else</source>
+        <translation>Diğer her şey</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>What was checked</source>
+        <translation>Denetlenenler</translation>
+    </message>
+    <message>
+        <location line="+35"/>
+        <source>Asking someone for help?</source>
+        <translation>Birinden yardım mı isteyeceksiniz?</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Prepare a report about this computer</source>
+        <translation>Bu bilgisayar için bir rapor hazırlayın</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>It holds the results of all checks, but no names, addresses or serial numbers. You see it before you save it.</source>
+        <translation>Bütün denetimlerin sonucu içinde olur; ad, adres ve seri numarası olmaz. Kaydetmeden önce görürsünüz.</translation>
+    </message>
+    <message>
+        <location line="+4"/>
+        <source>Prepare the report</source>
+        <translation>Rapor hazırla</translation>
+    </message>
+    <message>
+        <location line="+35"/>
         <source>Filter by severity</source>
         <translation>Önem düzeyine göre filtrele</translation>
     </message>
@@ -1518,57 +2102,17 @@ Paketler otomatik kurulmaz.</translation>
         <translation>Tüm önem düzeyleri</translation>
     </message>
     <message>
-        <location line="+5"/>
-        <source>Refresh checks</source>
-        <translation>Kontrolleri yenile</translation>
-    </message>
-    <message>
         <location line="+6"/>
-        <source>Review diagnostic report</source>
-        <translation>Teşhis raporunu incele</translation>
-    </message>
-    <message>
-        <location line="+12"/>
         <source>Show hidden events</source>
         <translation>Gizli olayları göster</translation>
     </message>
     <message>
-        <location line="+11"/>
-        <source>No matching events</source>
-        <translation>Eşleşen olay yok</translation>
-    </message>
-    <message>
-        <location line="+0"/>
-        <source>No matching checks</source>
-        <translation>Eşleşen kontrol yok</translation>
-    </message>
-    <message>
-        <location line="+50"/>
+        <location line="+89"/>
         <source>Technical details</source>
         <translation>Teknik ayrıntılar</translation>
     </message>
     <message>
-        <location line="+7"/>
-        <source>Open related view</source>
-        <translation>İlgili görünümü aç</translation>
-    </message>
-    <message>
-        <location line="+6"/>
-        <source>Read audit summary</source>
-        <translation>Denetim özetini oku</translation>
-    </message>
-    <message>
-        <location line="+2"/>
-        <source>Uses the existing audit authorization policy.</source>
-        <translation>Mevcut denetim yetkilendirme politikasını kullanır.</translation>
-    </message>
-    <message>
-        <location line="+4"/>
-        <source>Mark as seen</source>
-        <translation>Görüldü olarak işaretle</translation>
-    </message>
-    <message>
-        <location line="+5"/>
+        <location line="-8"/>
         <source>Show event</source>
         <translation>Olayı göster</translation>
     </message>
@@ -1578,7 +2122,7 @@ Paketler otomatik kurulmaz.</translation>
         <translation>Olayı gizle</translation>
     </message>
     <message>
-        <location line="+17"/>
+        <location line="+25"/>
         <source>Rule %1 · Source %2</source>
         <translation>Kural %1 · Kaynak %2</translation>
     </message>
@@ -1588,52 +2132,7 @@ Paketler otomatik kurulmaz.</translation>
         <translation>Doğrulama %1 · Erişim %2</translation>
     </message>
     <message>
-        <location line="+1"/>
-        <source>First observed %1</source>
-        <translation>İlk gözlem %1</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Last observed %1</source>
-        <translation>Son gözlem %1</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Sample %1 · Generation %2</source>
-        <translation>Örnek %1 · Nesil %2</translation>
-    </message>
-    <message>
-        <location line="+6"/>
-        <source>Last transition %1</source>
-        <translation>Son durum değişikliği %1</translation>
-    </message>
-    <message>
-        <location line="+20"/>
-        <source>Diagnostic report preview</source>
-        <translation>Teşhis raporu önizlemesi</translation>
-    </message>
-    <message>
-        <location line="+13"/>
-        <source>Includes version, resource inventory, provider status, health checks and aggregate error counts. Identifiers are replaced with report-local aliases. Raw logs and private network data are excluded.</source>
-        <translation>Sürüm, kaynak envanteri, sağlayıcı durumu, sağlık kontrolleri ve toplam hata sayılarını içerir. Kimlikler rapora özgü takma adlarla değiştirilir. Ham günlükler ve özel ağ verileri dışarıda bırakılır.</translation>
-    </message>
-    <message>
-        <location line="+11"/>
-        <source>Anonymized report contents</source>
-        <translation>Anonimleştirilmiş rapor içeriği</translation>
-    </message>
-    <message>
-        <location line="+7"/>
-        <source>Save JSON</source>
-        <translation>JSON kaydet</translation>
-    </message>
-    <message>
-        <location line="+4"/>
-        <source>Save Markdown</source>
-        <translation>Markdown kaydet</translation>
-    </message>
-    <message>
-        <location line="+15"/>
+        <location line="+75"/>
         <source>Save diagnostic report</source>
         <translation>Teşhis raporunu kaydet</translation>
     </message>
@@ -1656,76 +2155,6 @@ Paketler otomatik kurulmaz.</translation>
         <location line="+0"/>
         <source>Could not save the report.</source>
         <translation>Rapor kaydedilemedi.</translation>
-    </message>
-    <message>
-        <location line="-386"/>
-        <source>Temperature is evaluated against the sensor limits and the HealthGuard policy.</source>
-        <translation>Sıcaklık, sensör sınırları ve HealthGuard politikasıyla karşılaştırılır.</translation>
-    </message>
-    <message>
-        <location line="-22"/>
-        <source>Firmware provider</source>
-        <translation>Firmware sağlayıcısı</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Linux driver inventory</source>
-        <translation>Linux sürücü envanteri</translation>
-    </message>
-    <message>
-        <location line="-14"/>
-        <source>System power profile</source>
-        <translation>Sistem güç profili</translation>
-    </message>
-    <message>
-        <location line="+76"/>
-        <source>Control1 connection: %1. Fan and power policy controls depend on this connection.</source>
-        <translation>Control1 bağlantısı: %1. Fan ve güç politikası kontrolleri bu bağlantıya bağlıdır.</translation>
-    </message>
-    <message>
-        <location line="-75"/>
-        <source>Application profile holds</source>
-        <translation>Uygulama profili geçici talepleri</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>GameMode session service</source>
-        <translation>GameMode oturum hizmeti</translation>
-    </message>
-    <message>
-        <location line="+79"/>
-        <source>Thermal safety protection prevented or released a performance profile hold.</source>
-        <translation>Termal güvenlik koruması bir performans profili talebini engelledi veya serbest bıraktı.</translation>
-    </message>
-    <message>
-        <location line="+2"/>
-        <source>The active provider profile differs from the requested temporary hold priority.</source>
-        <translation>Etkin sağlayıcı profili, talep edilen geçici profil önceliğinden farklı.</translation>
-    </message>
-    <message>
-        <location line="+2"/>
-        <source>The power profile provider disconnected while a temporary hold was active.</source>
-        <translation>Geçici bir talep etkinken güç profili sağlayıcısının bağlantısı kesildi.</translation>
-    </message>
-    <message>
-        <location line="+2"/>
-        <source>Multiple temporary profile holds are active simultaneously.</source>
-        <translation>Birden fazla geçici profil talebi aynı anda etkin.</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Temporary application profile hold ownership and provider read-back.</source>
-        <translation>Geçici uygulama profili talep sahipliği ve sağlayıcı geri okuması.</translation>
-    </message>
-    <message>
-        <location line="+3"/>
-        <source>GameMode reported an access or interface error on the session bus.</source>
-        <translation>GameMode oturum veri yolunda bir erişim veya arayüz hatası bildirdi.</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Read-only observation of the Feral GameMode user session service.</source>
-        <translation>Feral GameMode kullanıcı oturumu hizmetinin salt okunur gözlemi.</translation>
     </message>
 </context>
 <context>
@@ -1809,7 +2238,7 @@ Paketler otomatik kurulmaz.</translation>
     <message>
         <location filename="../src/qml/pages/AiRuntimePage.qml" line="+201"/>
         <location filename="../src/qml/pages/DriverPage.qml" line="-506"/>
-        <location filename="../src/qml/pages/SystemPage.qml" line="+2071"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="+1501"/>
         <source>Opening Ro-Store…</source>
         <translation>Ro-Store açılıyor…</translation>
     </message>
@@ -3880,12 +4309,12 @@ Paketler otomatik kurulmaz.</translation>
     <message>
         <location line="+1"/>
         <source>Service Logs</source>
-        <translation>Servis günlükleri</translation>
+        <translation>Hizmet günlükleri</translation>
     </message>
     <message>
         <location line="+3"/>
         <source>Inspect systemd journal entries for a selected service (read-only)</source>
-        <translation>Seçili servisin systemd günlüklerini inceleyin (salt okunur)</translation>
+        <translation>Seçili hizmetin systemd günlüklerini inceleyin (salt okunur)</translation>
     </message>
     <message>
         <location line="+12"/>
@@ -3945,7 +4374,7 @@ Paketler otomatik kurulmaz.</translation>
     <message>
         <location line="+26"/>
         <source>No service selected</source>
-        <translation>Servis seçilmedi</translation>
+        <translation>Hizmet seçilmedi</translation>
     </message>
     <message>
         <location line="+2"/>
@@ -3970,7 +4399,7 @@ Paketler otomatik kurulmaz.</translation>
     <message>
         <location line="+10"/>
         <source>Go to Services</source>
-        <translation>Servislere git</translation>
+        <translation>Hizmetlere git</translation>
     </message>
     <message>
         <location line="+10"/>
@@ -4071,7 +4500,7 @@ Paketler otomatik kurulmaz.</translation>
     <message>
         <location line="+14"/>
         <source>Select a service in the Services tab and choose Open Logs to inspect its journal entries.</source>
-        <translation>Servisler sekmesinde bir servis seçip kayıtlarını incelemek için Günlükleri aç’a basın.</translation>
+        <translation>Hizmetler sekmesinde bir hizmet seçip kayıtlarını incelemek için Günlükleri aç’a basın.</translation>
     </message>
     <message>
         <location line="+2"/>
@@ -4208,7 +4637,12 @@ Paketler otomatik kurulmaz.</translation>
         <translation>RO-ASD Ekosistemi</translation>
     </message>
     <message>
-        <location line="-17"/>
+        <location line="+114"/>
+        <source>%1 settings</source>
+        <translation>%1 ayarları</translation>
+    </message>
+    <message>
+        <location line="-131"/>
         <location filename="../src/main.cpp" line="-6"/>
         <source>System Health</source>
         <translation>Sistem Sağlığı</translation>
@@ -5602,6 +6036,338 @@ Yalnız bu koşulları kabul ediyorsanız devam edin.</translation>
     </message>
 </context>
 <context>
+    <name>PowerModeCard</name>
+    <message>
+        <location filename="../src/qml/components/PowerModeCard.qml" line="+43"/>
+        <source>Power saving is on</source>
+        <translation>Güç tasarrufu açık</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Balanced mode is on</source>
+        <translation>Dengeli mod açık</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Performance mode is on</source>
+        <translation>Performans modu açık</translation>
+    </message>
+    <message>
+        <location line="+7"/>
+        <source>Quieter and cooler, the battery lasts longer</source>
+        <translation>Daha sessiz ve serin, pil daha uzun gider</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Suits everyday work</source>
+        <translation>Günlük işler için uygun</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>For games and heavy work, warmer and louder</source>
+        <translation>Oyun ve ağır işler için, daha sıcak ve sesli</translation>
+    </message>
+    <message>
+        <location line="+7"/>
+        <source>Performance is reduced because the computer is on a lap.</source>
+        <translation>Bilgisayar kucakta kullanıldığı için performans düşürüldü.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Performance is reduced because the computer is hot.</source>
+        <translation>Bilgisayar ısındığı için performans düşürüldü.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Performance is reduced at the moment.</source>
+        <translation>Performans şu an düşürülmüş durumda.</translation>
+    </message>
+    <message>
+        <location line="+4"/>
+        <source>Power mode</source>
+        <translation>Çalışma modu</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>The mode cannot be changed</source>
+        <translation>Mod değiştirilemiyor</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Checking…</source>
+        <translation>Denetleniyor…</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>The system service that switches modes is not running.</source>
+        <translation>Modları değiştiren sistem hizmeti çalışmıyor.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Show the service</source>
+        <translation>Hizmeti göster</translation>
+    </message>
+    <message>
+        <location line="+36"/>
+        <source>Permission was not given, the mode stays as it was.</source>
+        <translation>İzin verilmedi, mod olduğu gibi kaldı.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>The mode was requested, but the system did not confirm it.</source>
+        <translation>Mod istendi ama sistem değişikliği doğrulamadı.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>The mode could not be changed. Try again.</source>
+        <translation>Mod değiştirilemedi. Yeniden deneyin.</translation>
+    </message>
+</context>
+<context>
+    <name>PowerView</name>
+    <message>
+        <location filename="../src/qml/components/PowerView.qml" line="+43"/>
+        <source>%1 h %2 min</source>
+        <translation>%1 sa %2 dk</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>%1 min</source>
+        <translation>%1 dakika</translation>
+    </message>
+    <message>
+        <location line="+7"/>
+        <source>Charging, full in about %1</source>
+        <translation>Şarj oluyor, yaklaşık %1 sonra dolar</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Charging</source>
+        <translation>Şarj oluyor</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Running on battery, about %1 left</source>
+        <translation>Pilden çalışıyor, yaklaşık %1 yeter</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Running on battery</source>
+        <translation>Pilden çalışıyor</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Full and plugged in</source>
+        <translation>Dolu, prize takılı</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Full</source>
+        <translation>Dolu</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Plugged in, charging is paused</source>
+        <translation>Prize takılı, şarj bekletiliyor</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Not charging</source>
+        <translation>Şarj olmuyor</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Plugged in</source>
+        <translation>Prize takılı</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>The battery does not report its state</source>
+        <translation>Pil durumunu bildirmiyor</translation>
+    </message>
+    <message>
+        <location line="+9"/>
+        <source>The battery holds %1 of its original charge: %2 Wh instead of %3 Wh.</source>
+        <translation>Pil, ilk günkü kapasitesinin %1 kadarını tutuyor: %3 Wh yerine %2 Wh.</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>The battery holds %1 of its original charge.</source>
+        <translation>Pil, ilk günkü kapasitesinin %1 kadarını tutuyor.</translation>
+    </message>
+    <message>
+        <location line="+7"/>
+        <source>Model</source>
+        <translation>Model</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Charge now</source>
+        <translation>Şu anki şarj</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Holds when full</source>
+        <translation>Dolunca tuttuğu</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Held when new</source>
+        <translation>Yeniyken tuttuğu</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Charge cycles</source>
+        <translation>Şarj döngüsü</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Charging with</source>
+        <translation>Şarj gücü</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Power drawn from the battery</source>
+        <translation>Pilden çekilen güç</translation>
+    </message>
+    <message>
+        <location line="+27"/>
+        <location line="+90"/>
+        <source>Battery</source>
+        <translation>Pil</translation>
+    </message>
+    <message>
+        <location line="-84"/>
+        <source>From the next charge on, charging stops at %1 so that the battery ages more slowly.</source>
+        <translation>Pil daha geç yaşlansın diye bundan sonraki şarjlar %1 olunca duracak.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Charging stops at %1 so that the battery ages more slowly.</source>
+        <translation>Pil daha geç yaşlansın diye şarj %1 olunca duruyor.</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Change the charge limit</source>
+        <translation>Şarj sınırını değiştir</translation>
+    </message>
+    <message>
+        <location line="+11"/>
+        <source>Charge</source>
+        <translation>Şarj</translation>
+    </message>
+    <message>
+        <location line="+22"/>
+        <source>Power use right now</source>
+        <translation>Şu an harcanan güç</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>The processor draws %1, the graphics card %2</source>
+        <translation>İşlemci %1, ekran kartı %2 harcıyor</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>The processor draws %1</source>
+        <translation>İşlemci %1 harcıyor</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>The graphics card draws %1</source>
+        <translation>Ekran kartı %1 harcıyor</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>This computer does not report its power use</source>
+        <translation>Bu bilgisayar harcadığı gücü bildirmiyor</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>The power use cannot be read at the moment</source>
+        <translation>Harcanan güç şu an okunamıyor</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>The power use of the processor is not shown: Linux only lets the administrator read it.</source>
+        <translation>İşlemcinin harcadığı güç gösterilemiyor: Linux bu ölçümü yalnız yöneticiye açıyor.</translation>
+    </message>
+    <message>
+        <location line="+9"/>
+        <source>Game mode</source>
+        <translation>Oyun modu</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>On, a game is using it</source>
+        <translation>Açık, bir oyun kullanıyor</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Ready</source>
+        <translation>Hazır</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>It does not respond</source>
+        <translation>Yanıt vermiyor</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>The computer gives the game more of its speed until you close it.</source>
+        <translation>Bilgisayar, siz kapatana kadar hızının çoğunu oyuna ayırıyor.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Games that support GameMode switch it on when they start.</source>
+        <translation>GameMode destekleyen oyunlar açılırken bunu kendiliğinden açar.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Games still run, but without the extra speed.</source>
+        <translation>Oyunlar yine çalışır ama ek hız olmadan.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Check again</source>
+        <translation>Yeniden denetle</translation>
+    </message>
+    <message>
+        <location line="+10"/>
+        <source>Technical information</source>
+        <translation>Teknik bilgi</translation>
+    </message>
+    <message>
+        <location line="+5"/>
+        <source>Power mode service</source>
+        <translation>Çalışma modu hizmeti</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Not running</source>
+        <translation>Çalışmıyor</translation>
+    </message>
+    <message>
+        <location line="+6"/>
+        <source>Power source</source>
+        <translation>Güç kaynağı</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Mains</source>
+        <translation>Priz</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Unknown</source>
+        <translation>Bilinmiyor</translation>
+    </message>
+    <message>
+        <location line="+9"/>
+        <source>Temperature sensors (%1)</source>
+        <translation>Sıcaklık algılayıcıları (%1)</translation>
+    </message>
+</context>
+<context>
     <name>ProcessDetails</name>
     <message>
         <location filename="../src/qml/components/ProcessDetails.qml" line="+31"/>
@@ -6611,7 +7377,7 @@ Yalnız bu koşulları kabul ediyorsanız devam edin.</translation>
     <message>
         <location line="+15"/>
         <source>Refresh services</source>
-        <translation>Servisleri yenile</translation>
+        <translation>Hizmetleri yenile</translation>
     </message>
     <message>
         <location line="+15"/>
@@ -6636,7 +7402,7 @@ Yalnız bu koşulları kabul ediyorsanız devam edin.</translation>
     <message>
         <location line="+21"/>
         <source>Search by service name or description...</source>
-        <translation>Servis adı veya açıklamasıyla ara…</translation>
+        <translation>Hizmet adı veya açıklamasıyla ara…</translation>
     </message>
     <message>
         <location line="+13"/>
@@ -6646,7 +7412,7 @@ Yalnız bu koşulları kabul ediyorsanız devam edin.</translation>
     <message>
         <location line="+67"/>
         <source>Showing %1 of %2 services</source>
-        <translation>%2 servisten %1 tanesi gösteriliyor</translation>
+        <translation>%2 hizmetten %1 tanesi gösteriliyor</translation>
     </message>
     <message>
         <location line="+10"/>
@@ -6661,12 +7427,12 @@ Yalnız bu koşulları kabul ediyorsanız devam edin.</translation>
     <message>
         <location line="+73"/>
         <source>No services reported</source>
-        <translation>Servis bildirilmedi</translation>
+        <translation>Hizmet bildirilmedi</translation>
     </message>
     <message>
         <location line="+0"/>
         <source>No matching services</source>
-        <translation>Eşleşen servis yok</translation>
+        <translation>Eşleşen hizmet yok</translation>
     </message>
     <message>
         <location line="+22"/>
@@ -6676,7 +7442,7 @@ Yalnız bu koşulları kabul ediyorsanız devam edin.</translation>
     <message>
         <location line="+35"/>
         <source>Service Details</source>
-        <translation>Servis ayrıntıları</translation>
+        <translation>Hizmet ayrıntıları</translation>
     </message>
     <message>
         <location line="+13"/>
@@ -6731,12 +7497,12 @@ Yalnız bu koşulları kabul ediyorsanız devam edin.</translation>
     <message>
         <location line="+5"/>
         <source>Unable to load services: %1</source>
-        <translation>Servisler yüklenemedi: %1</translation>
+        <translation>Hizmetler yüklenemedi: %1</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>Unable to load services from systemd.</source>
-        <translation>Servisler systemd’den yüklenemedi.</translation>
+        <translation>Hizmetler systemd’den yüklenemedi.</translation>
     </message>
     <message>
         <location line="+7"/>
@@ -6761,12 +7527,12 @@ Yalnız bu koşulları kabul ediyorsanız devam edin.</translation>
     <message>
         <location line="+1"/>
         <source>The target service was not found.</source>
-        <translation>Hedef servis bulunamadı.</translation>
+        <translation>Hedef hizmet bulunamadı.</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>The job outcome is unknown. Check the current service status.</source>
-        <translation>Görevin sonucu bilinmiyor. Servisin geçerli durumunu kontrol edin.</translation>
+        <translation>Görevin sonucu bilinmiyor. Hizmetin geçerli durumunu kontrol edin.</translation>
     </message>
     <message>
         <location line="+1"/>
@@ -6802,32 +7568,32 @@ Yalnız bu koşulları kabul ediyorsanız devam edin.</translation>
     <message>
         <location line="+20"/>
         <source>Stop %1? This interrupts the running service.</source>
-        <translation>%1 durdurulsun mu? Çalışan servis kesintiye uğrar.</translation>
+        <translation>%1 durdurulsun mu? Çalışan hizmet kesintiye uğrar.</translation>
     </message>
     <message>
         <location line="+9"/>
         <source>The selected service unit could not be found.</source>
-        <translation>Seçili servis birimi bulunamadı.</translation>
+        <translation>Seçili hizmet birimi bulunamadı.</translation>
     </message>
     <message>
         <location line="+2"/>
         <source>Access denied while reading service details.</source>
-        <translation>Servis ayrıntılarını okuma izni reddedildi.</translation>
+        <translation>Hizmet ayrıntılarını okuma izni reddedildi.</translation>
     </message>
     <message>
         <location line="+3"/>
         <source>Connection to systemd was lost while loading service details.</source>
-        <translation>Servis ayrıntıları yüklenirken systemd bağlantısı kesildi.</translation>
+        <translation>Hizmet ayrıntıları yüklenirken systemd bağlantısı kesildi.</translation>
     </message>
     <message>
         <location line="+4"/>
         <source>Failed to load service details: %1</source>
-        <translation>Servis ayrıntıları yüklenemedi: %1</translation>
+        <translation>Hizmet ayrıntıları yüklenemedi: %1</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>Failed to load service details.</source>
-        <translation>Servis ayrıntıları yüklenemedi.</translation>
+        <translation>Hizmet ayrıntıları yüklenemedi.</translation>
     </message>
     <message>
         <location line="+291"/>
@@ -6837,7 +7603,7 @@ Yalnız bu koşulları kabul ediyorsanız devam edin.</translation>
     <message>
         <location line="+84"/>
         <source>systemd returned an empty service list for this scope.</source>
-        <translation>systemd bu kapsam için boş servis listesi döndürdü.</translation>
+        <translation>systemd bu kapsam için boş hizmet listesi döndürdü.</translation>
     </message>
     <message>
         <location line="+1"/>
@@ -6857,7 +7623,7 @@ Yalnız bu koşulları kabul ediyorsanız devam edin.</translation>
     <message>
         <location line="+21"/>
         <source>Select a service from the list to inspect its runtime state, boot configuration, last execution result, and main PID.</source>
-        <translation>Çalışma durumunu, başlangıç ayarlarını, son çalıştırma sonucunu ve ana PID’yi görmek için listeden bir servis seçin.</translation>
+        <translation>Çalışma durumunu, başlangıç ayarlarını, son çalıştırma sonucunu ve ana PID’yi görmek için listeden bir hizmet seçin.</translation>
     </message>
     <message>
         <location line="+8"/>
@@ -6938,7 +7704,7 @@ Yalnız bu koşulları kabul ediyorsanız devam edin.</translation>
     <message>
         <location line="-9"/>
         <source>User services</source>
-        <translation>Kullanıcı servisleri</translation>
+        <translation>Kullanıcı hizmetleri</translation>
     </message>
     <message>
         <location line="+0"/>
@@ -7057,6 +7823,14 @@ Yalnız bu koşulları kabul ediyorsanız devam edin.</translation>
         <location line="+0"/>
         <source>Collapse sidebar</source>
         <translation>Kenar çubuğunu daralt</translation>
+    </message>
+</context>
+<context>
+    <name>StatusCard</name>
+    <message>
+        <location filename="../src/qml/components/StatusCard.qml" line="+156"/>
+        <source>Details</source>
+        <translation>Ayrıntılar</translation>
     </message>
 </context>
 <context>
@@ -7274,7 +8048,7 @@ Yalnız bu koşulları kabul ediyorsanız devam edin.</translation>
     <message>
         <location line="+3"/>
         <source>No services reported</source>
-        <translation>Servis bildirilmedi</translation>
+        <translation>Hizmet bildirilmedi</translation>
     </message>
     <message>
         <location line="+51"/>
@@ -7897,12 +8671,12 @@ Yalnız bu koşulları kabul ediyorsanız devam edin.</translation>
     <message>
         <location line="+2"/>
         <source>No related systemd service found.</source>
-        <translation>İlgili systemd servisi bulunamadı.</translation>
+        <translation>İlgili systemd hizmeti bulunamadı.</translation>
     </message>
     <message>
         <location line="+25"/>
         <source>Open related service</source>
-        <translation>İlgili servisi aç</translation>
+        <translation>İlgili hizmeti aç</translation>
     </message>
     <message>
         <location line="+201"/>
@@ -8241,22 +9015,7 @@ Yalnız bu koşulları kabul ediyorsanız devam edin.</translation>
 <context>
     <name>SystemPage</name>
     <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="-1125"/>
-        <source>Power Profiles service</source>
-        <translation>Güç Profilleri hizmeti</translation>
-    </message>
-    <message>
-        <location line="+37"/>
-        <source>Refresh GameMode</source>
-        <translation>GameMode durumunu yenile</translation>
-    </message>
-    <message>
-        <location line="+53"/>
-        <source>Refresh power information</source>
-        <translation>Güç bilgilerini yenile</translation>
-    </message>
-    <message>
-        <location line="+829"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="-206"/>
         <source>%1 configured · %2 enabled</source>
         <translation>%1 yapılandırılmış · %2 etkin</translation>
     </message>
@@ -8281,7 +9040,7 @@ Yalnız bu koşulları kabul ediyorsanız devam edin.</translation>
         <translation>Yetenekler: %1</translation>
     </message>
     <message>
-        <location line="-1594"/>
+        <location line="-1097"/>
         <source>Execution environment unknown</source>
         <translation>Çalışma ortamı bilinmiyor</translation>
     </message>
@@ -8291,12 +9050,12 @@ Yalnız bu koşulları kabul ediyorsanız devam edin.</translation>
         <translation>Konteyner (%1)</translation>
     </message>
     <message>
-        <location line="+1555"/>
+        <location line="+1058"/>
         <source>Version</source>
         <translation>Sürüm</translation>
     </message>
     <message>
-        <location line="-1590"/>
+        <location line="-1093"/>
         <source>Unsigned</source>
         <translation>İmzasız</translation>
     </message>
@@ -8306,12 +9065,12 @@ Yalnız bu koşulları kabul ediyorsanız devam edin.</translation>
         <translation>İmzalı</translation>
     </message>
     <message>
-        <location line="+1589"/>
+        <location line="+1092"/>
         <source>Operation</source>
         <translation>Çalışma durumu</translation>
     </message>
     <message>
-        <location line="-1687"/>
+        <location line="-1190"/>
         <source>Not running</source>
         <translation>Çalışmıyor</translation>
     </message>
@@ -8321,12 +9080,12 @@ Yalnız bu koşulları kabul ediyorsanız devam edin.</translation>
         <translation>Karma imza durumu</translation>
     </message>
     <message>
-        <location line="+1621"/>
+        <location line="+1124"/>
         <source>Contract version</source>
         <translation>Sözleşme sürümü</translation>
     </message>
     <message>
-        <location line="-1631"/>
+        <location line="-1134"/>
         <source>AC power</source>
         <translation>Şebeke gücü</translation>
     </message>
@@ -8376,19 +9135,19 @@ Yalnız bu koşulları kabul ediyorsanız devam edin.</translation>
     <message>
         <location line="-49"/>
         <location line="+50"/>
-        <location line="+1072"/>
+        <location line="+575"/>
         <source>Motherboard</source>
         <translation>Anakart</translation>
     </message>
     <message>
-        <location line="-1121"/>
+        <location line="-624"/>
         <location line="+50"/>
-        <location line="+1072"/>
+        <location line="+575"/>
         <source>UEFI / BIOS</source>
         <translation>UEFI / BIOS</translation>
     </message>
     <message>
-        <location line="-1120"/>
+        <location line="-623"/>
         <location line="+49"/>
         <source>System Memory (RAM)</source>
         <translation>Sistem Belleği (RAM)</translation>
@@ -8412,24 +9171,24 @@ Yalnız bu koşulları kabul ediyorsanız devam edin.</translation>
     </message>
     <message>
         <location line="+113"/>
-        <location line="+2283"/>
+        <location line="+1786"/>
         <source>Diagnostic report copied to clipboard.</source>
         <translation>Tanılama raporu panoya kopyalandı.</translation>
     </message>
     <message>
-        <location line="-2278"/>
+        <location line="-1781"/>
         <source>The report could not be copied. You can copy it manually from this preview.</source>
         <translation>Rapor kopyalanamadı. Bu önizlemeden manuel olarak kopyalayabilirsiniz.</translation>
     </message>
     <message>
-        <location line="+897"/>
+        <location line="+400"/>
         <location line="+1082"/>
         <source>Refreshing…</source>
         <translation>Yenileniyor…</translation>
     </message>
     <message>
-        <location line="-1797"/>
-        <location line="+715"/>
+        <location line="-1300"/>
+        <location line="+218"/>
         <location line="+331"/>
         <source>Refresh</source>
         <translation>Yenile</translation>
@@ -8593,18 +9352,18 @@ Yalnız bu koşulları kabul ediyorsanız devam edin.</translation>
         <translation>Donanım yazılımı (firmware) yeniden başlatması başlatılamadı. Sisteminiz bu eylemi desteklemiyor olabilir veya yetkilendirme reddedildi.</translation>
     </message>
     <message>
-        <location line="-2602"/>
+        <location line="-2105"/>
         <location line="+44"/>
         <source>Device &amp; Power</source>
         <translation>Cihaz &amp; Güç</translation>
     </message>
     <message>
-        <location line="+1652"/>
+        <location line="+1155"/>
         <source>Operating System &amp; Software Stack</source>
         <translation>İşletim Sistemi &amp; Yazılım Yığını</translation>
     </message>
     <message>
-        <location line="-1686"/>
+        <location line="-1189"/>
         <location line="+18"/>
         <source>Operating System</source>
         <translation>İşletim Sistemi</translation>
@@ -8675,7 +9434,7 @@ Yalnız bu koşulları kabul ediyorsanız devam edin.</translation>
         <translation>Dahili GPU</translation>
     </message>
     <message>
-        <location line="+1684"/>
+        <location line="+1187"/>
         <source>Diagnostics &amp; System Controls</source>
         <translation>Tanılama &amp; Sistem Kontrolleri</translation>
     </message>
@@ -8685,7 +9444,7 @@ Yalnız bu koşulları kabul ediyorsanız devam edin.</translation>
         <translation>Sisteminiz hemen yeniden başlatılacak ve doğrudan UEFI / BIOS ayar menüsüne açılacaktır.</translation>
     </message>
     <message>
-        <location line="-2030"/>
+        <location line="-1533"/>
         <source>Power</source>
         <translation>Güç</translation>
     </message>
@@ -8700,12 +9459,7 @@ Yalnız bu koşulları kabul ediyorsanız devam edin.</translation>
         <translation>Donanım</translation>
     </message>
     <message>
-        <location line="+15"/>
-        <source>Power information is unavailable.</source>
-        <translation>Güç bilgileri kullanılamıyor.</translation>
-    </message>
-    <message>
-        <location line="+832"/>
+        <location line="+350"/>
         <source>Ecosystem information is unavailable.</source>
         <translation>Ekosistem bilgileri kullanılamıyor.</translation>
     </message>
@@ -8715,106 +9469,34 @@ Yalnız bu koşulları kabul ediyorsanız devam edin.</translation>
         <translation>%1 GiB</translation>
     </message>
     <message>
-        <location line="-221"/>
-        <location line="+10"/>
-        <source>%1 W</source>
-        <translation>%1 W</translation>
-    </message>
-    <message>
-        <location line="+75"/>
-        <source>%1 h %2 min</source>
-        <translation>%1 sa %2 dk</translation>
-    </message>
-    <message>
-        <location line="-419"/>
-        <location line="+43"/>
-        <source>Active profile</source>
-        <translation>Etkin profil</translation>
-    </message>
-    <message>
-        <location line="+318"/>
-        <source>Battery information is unavailable.</source>
-        <translation>Batarya bilgisi kullanılamıyor.</translation>
-    </message>
-    <message>
-        <location line="-8"/>
-        <source>Battery monitoring</source>
-        <translation>Batarya izleme</translation>
-    </message>
-    <message>
-        <location line="+61"/>
-        <source>Battery power</source>
-        <translation>Batarya gücü</translation>
-    </message>
-    <message>
-        <location line="+139"/>
+        <location line="-2"/>
         <source>CPU</source>
         <translation>CPU</translation>
     </message>
     <message>
-        <location line="-144"/>
-        <source>Capacity health</source>
-        <translation>Kapasite sağlığı</translation>
-    </message>
-    <message>
-        <location line="-14"/>
-        <source>Charge</source>
-        <translation>Şarj</translation>
-    </message>
-    <message>
-        <location line="+18"/>
-        <source>Charge power</source>
-        <translation>Şarj gücü</translation>
-    </message>
-    <message>
-        <location line="-1166"/>
+        <location line="-809"/>
         <location line="+6"/>
-        <location line="+1776"/>
+        <location line="+1279"/>
         <source>Connected</source>
         <translation>Bağlı</translation>
     </message>
     <message>
-        <location line="-618"/>
-        <source>Cycles</source>
-        <translation>Döngü sayısı</translation>
-    </message>
-    <message>
-        <location line="+139"/>
+        <location line="-479"/>
         <source>Device and power</source>
         <translation>Cihaz ve güç</translation>
     </message>
     <message>
-        <location line="-136"/>
-        <source>Discharge power</source>
-        <translation>Deşarj gücü</translation>
-    </message>
-    <message>
-        <location line="+3"/>
-        <source>Estimated time remaining</source>
-        <translation>Tahmini kalan süre</translation>
-    </message>
-    <message>
-        <location line="+0"/>
-        <source>Estimated time to full</source>
-        <translation>Tam doluma kalan tahmini süre</translation>
-    </message>
-    <message>
-        <location line="-1092"/>
+        <location line="-728"/>
         <source>Firmware components</source>
         <translation>Ürün yazılımı bileşenleri</translation>
     </message>
     <message>
-        <location line="+1082"/>
-        <source>Full charge capacity</source>
-        <translation>Tam şarj kapasitesi</translation>
-    </message>
-    <message>
-        <location line="+198"/>
+        <location line="+783"/>
         <source>GPU Devices and Hardware Compatibility</source>
         <translation>GPU aygıtları ve donanım uyumluluğu</translation>
     </message>
     <message>
-        <location line="-1341"/>
+        <location line="-844"/>
         <location line="+35"/>
         <source>GUI running</source>
         <translation>Grafik arayüz çalışıyor</translation>
@@ -8825,13 +9507,13 @@ Yalnız bu koşulları kabul ediyorsanız devam edin.</translation>
         <translation>IPC doğrulandı</translation>
     </message>
     <message>
-        <location line="+1257"/>
+        <location line="+760"/>
         <source>Installed RAM</source>
         <translation>Takılı RAM</translation>
     </message>
     <message>
-        <location line="-1230"/>
-        <location line="+1546"/>
+        <location line="-733"/>
+        <location line="+1049"/>
         <source>Kernel module signing</source>
         <translation>Çekirdek modülü imzalama</translation>
     </message>
@@ -8867,33 +9549,18 @@ Yalnız bu koşulları kabul ediyorsanız devam edin.</translation>
         <translation>Sentinel bağlantısını ve anlaşılmış yetenekleri denetlemek için Yerel Yapay Zekâyı açın.</translation>
     </message>
     <message>
-        <location line="-573"/>
-        <source>Open OEM battery controls</source>
-        <translation>OEM batarya kontrollerini aç</translation>
-    </message>
-    <message>
-        <location line="+112"/>
+        <location line="-461"/>
         <source>Platform security</source>
         <translation>Platform güvenliği</translation>
     </message>
     <message>
-        <location line="-581"/>
-        <source>Power source</source>
-        <translation>Güç kaynağı</translation>
-    </message>
-    <message>
-        <location line="+583"/>
+        <location line="+2"/>
         <source>Processor</source>
         <translation>İşlemci</translation>
     </message>
     <message>
-        <location line="-193"/>
-        <source>Reading battery information…</source>
-        <translation>Batarya bilgileri okunuyor…</translation>
-    </message>
-    <message>
-        <location line="-1037"/>
-        <location line="+1236"/>
+        <location line="-733"/>
+        <location line="+739"/>
         <location line="+305"/>
         <source>Secure Boot</source>
         <translation>Secure Boot</translation>
@@ -8904,48 +9571,23 @@ Yalnız bu koşulları kabul ediyorsanız devam edin.</translation>
         <translation>Sistem Bilgileri</translation>
     </message>
     <message>
-        <location line="-591"/>
-        <source>System power profile</source>
-        <translation>Sistem güç profili</translation>
-    </message>
-    <message>
-        <location line="+716"/>
+        <location line="+125"/>
         <location line="+90"/>
         <source>Technical evidence</source>
         <translation>Teknik kanıt</translation>
     </message>
     <message>
-        <location line="-738"/>
-        <source>The current provider exposes no selectable system profiles.</source>
-        <translation>Mevcut sağlayıcı seçilebilir sistem profili sunmuyor.</translation>
-    </message>
-    <message>
-        <location line="+930"/>
+        <location line="+192"/>
         <source>ro-Control system daemon</source>
         <translation>ro-Control sistem daemon’u</translation>
     </message>
     <message>
         <location line="+71"/>
         <source>systemd service connection</source>
-        <translation>systemd servis bağlantısı</translation>
+        <translation>systemd hizmet bağlantısı</translation>
     </message>
     <message>
-        <location line="-706"/>
-        <source>Available power measurements</source>
-        <translation>Kullanılabilir güç ölçümleri</translation>
-    </message>
-    <message>
-        <location line="+7"/>
-        <source>CPU package power</source>
-        <translation>CPU paket gücü</translation>
-    </message>
-    <message>
-        <location line="+13"/>
-        <source>GPU power draw</source>
-        <translation>GPU güç tüketimi</translation>
-    </message>
-    <message>
-        <location line="+557"/>
+        <location line="-129"/>
         <location line="+51"/>
         <location line="+98"/>
         <source>Package channels</source>
@@ -8957,25 +9599,22 @@ Yalnız bu koşulları kabul ediyorsanız devam edin.</translation>
         <translation>Çalışan çekirdek</translation>
     </message>
     <message>
-        <location line="-1587"/>
+        <location line="-1090"/>
         <source>Running</source>
         <translation>Çalışıyor</translation>
     </message>
     <message>
-        <location line="+1686"/>
+        <location line="+1189"/>
         <source>Installed</source>
         <translation>Kurulu</translation>
     </message>
     <message>
-        <location line="-1814"/>
-        <location line="+54"/>
-        <location line="+63"/>
+        <location line="-1200"/>
         <location line="+50"/>
         <location line="+31"/>
         <location line="+10"/>
         <location line="+14"/>
-        <location line="+1015"/>
-        <location line="+304"/>
+        <location line="+822"/>
         <location line="+3"/>
         <location line="+173"/>
         <location line="+1"/>
@@ -8985,7 +9624,7 @@ Yalnız bu koşulları kabul ediyorsanız devam edin.</translation>
         <translation>Bilinmiyor</translation>
     </message>
     <message>
-        <location line="-1705"/>
+        <location line="-1208"/>
         <source>Verified RO-Kernel</source>
         <translation>Doğrulanmış RO-Kernel</translation>
     </message>
@@ -9069,11 +9708,7 @@ Yalnız bu koşulları kabul ediyorsanız devam edin.</translation>
     <message>
         <location line="+2"/>
         <location line="+64"/>
-        <location line="+580"/>
-        <location line="+355"/>
-        <location line="+9"/>
-        <location line="+57"/>
-        <location line="+177"/>
+        <location line="+681"/>
         <location line="+90"/>
         <location line="+13"/>
         <location line="+3"/>
@@ -9081,7 +9716,7 @@ Yalnız bu koşulları kabul ediyorsanız devam edin.</translation>
         <translation>Kullanılamıyor</translation>
     </message>
     <message>
-        <location line="-1346"/>
+        <location line="-849"/>
         <source>Unsupported</source>
         <translation>Desteklenmiyor</translation>
     </message>
@@ -9101,7 +9736,7 @@ Yalnız bu koşulları kabul ediyorsanız devam edin.</translation>
         <translation>Sanal</translation>
     </message>
     <message>
-        <location line="+1281"/>
+        <location line="+784"/>
         <location line="+1"/>
         <location line="+2"/>
         <source>unknown</source>
@@ -9123,7 +9758,7 @@ Yalnız bu koşulları kabul ediyorsanız devam edin.</translation>
         <translation>RO-ASD ekosistemi ve çekirdek uyumluluğu</translation>
     </message>
     <message>
-        <location line="-1552"/>
+        <location line="-1055"/>
         <location line="+12"/>
         <location line="+5"/>
         <location line="+3"/>
@@ -9131,7 +9766,7 @@ Yalnız bu koşulları kabul ediyorsanız devam edin.</translation>
         <location line="+3"/>
         <location line="+2"/>
         <location line="+72"/>
-        <location line="+1505"/>
+        <location line="+1008"/>
         <location line="+75"/>
         <source>Unverified</source>
         <translation>Doğrulanmadı</translation>
@@ -9152,13 +9787,13 @@ Yalnız bu koşulları kabul ediyorsanız devam edin.</translation>
         <translation>Ro-Store&apos;da aç</translation>
     </message>
     <message>
-        <location line="-1446"/>
-        <location line="+835"/>
+        <location line="-949"/>
+        <location line="+338"/>
         <source>Desktop Controls</source>
         <translation>Masaüstü denetimleri</translation>
     </message>
     <message>
-        <location line="-813"/>
+        <location line="-316"/>
         <source>Sound</source>
         <translation>Ses</translation>
     </message>
@@ -9294,42 +9929,7 @@ Yalnız bu koşulları kabul ediyorsanız devam edin.</translation>
         <translation>İşlemi önizle</translation>
     </message>
     <message>
-        <location line="+132"/>
-        <source>Performance is limited: %1</source>
-        <translation>Performans sınırlı: %1</translation>
-    </message>
-    <message>
-        <location line="+308"/>
-        <source>No battery detected.</source>
-        <translation>Pil algılanmadı.</translation>
-    </message>
-    <message>
-        <location line="+13"/>
-        <source>Charging</source>
-        <translation>Şarj oluyor</translation>
-    </message>
-    <message>
-        <location line="+0"/>
-        <source>Discharging</source>
-        <translation>Şarj azalıyor</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Full</source>
-        <translation>Dolu</translation>
-    </message>
-    <message>
-        <location line="+0"/>
-        <source>Not charging</source>
-        <translation>Şarj olmuyor</translation>
-    </message>
-    <message>
-        <location line="+68"/>
-        <source>Hardware temperature sensors</source>
-        <translation>Donanım sıcaklık algılayıcıları</translation>
-    </message>
-    <message>
-        <location line="+51"/>
+        <location line="+76"/>
         <source>Hardware and Power</source>
         <translation>Donanım ve güç</translation>
     </message>
@@ -9421,7 +10021,7 @@ Yalnız bu koşulları kabul ediyorsanız devam edin.</translation>
         <translation>Daha yeni bir çekirdek kurulu.</translation>
     </message>
     <message>
-        <location line="-1494"/>
+        <location line="-997"/>
         <source>Enforcing</source>
         <translation>Zorunlu</translation>
     </message>
@@ -9442,7 +10042,7 @@ Yalnız bu koşulları kabul ediyorsanız devam edin.</translation>
         <translation>%%1</translation>
     </message>
     <message>
-        <location line="+882"/>
+        <location line="+385"/>
         <source>%1 [%2]%3</source>
         <translation>%1 [%2]%3</translation>
     </message>
@@ -9452,28 +10052,22 @@ Yalnız bu koşulları kabul ediyorsanız devam edin.</translation>
         <translation>GPU</translation>
     </message>
     <message>
-        <location line="-1401"/>
+        <location line="-904"/>
         <source>App launch only</source>
         <translation>Yalnızca uygulama açılabilir</translation>
     </message>
     <message>
         <location line="+106"/>
-        <location line="+1012"/>
         <source>Battery</source>
         <translation>Pil</translation>
     </message>
     <message>
-        <location line="+13"/>
-        <source>Charge unavailable</source>
-        <translation>Doluluk bilgisi kullanılamıyor</translation>
-    </message>
-    <message>
-        <location line="+571"/>
+        <location line="+1099"/>
         <source>Connection</source>
         <translation>Bağlantı</translation>
     </message>
     <message>
-        <location line="-1664"/>
+        <location line="-1167"/>
         <source>Contract verified</source>
         <translation>Sözleşme doğrulandı</translation>
     </message>
@@ -9484,7 +10078,7 @@ Yalnız bu koşulları kabul ediyorsanız devam edin.</translation>
         <translation>Uyumsuz protokol</translation>
     </message>
     <message>
-        <location line="+1672"/>
+        <location line="+1175"/>
         <source>Installation</source>
         <translation>Kurulum</translation>
     </message>
@@ -9494,7 +10088,7 @@ Yalnız bu koşulları kabul ediyorsanız devam edin.</translation>
         <translation>Son kontrol</translation>
     </message>
     <message>
-        <location line="-1734"/>
+        <location line="-1237"/>
         <location line="+4"/>
         <source>Local data only</source>
         <translation>Yalnızca yerel veri</translation>
@@ -9510,13 +10104,12 @@ Yalnız bu koşulları kabul ediyorsanız devam edin.</translation>
         <translation>Kontrol edilmedi</translation>
     </message>
     <message>
-        <location line="+1707"/>
+        <location line="+1210"/>
         <source>Not installed</source>
         <translation>Kurulu değil</translation>
     </message>
     <message>
-        <location line="-968"/>
-        <location line="+991"/>
+        <location line="+23"/>
         <source>Technical details</source>
         <translation>Teknik ayrıntılar</translation>
     </message>
@@ -9532,372 +10125,9 @@ Yalnız bu koşulları kabul ediyorsanız devam edin.</translation>
         <translation>Uyumluluk</translation>
     </message>
     <message>
-        <location line="-984"/>
-        <source>Power profile provider</source>
-        <translation>Güç profili sağlayıcısı</translation>
-    </message>
-    <message>
-        <location line="+425"/>
-        <source>Current battery energy</source>
-        <translation>Mevcut batarya enerjisi</translation>
-    </message>
-    <message>
-        <location line="+2"/>
-        <source>Design capacity</source>
-        <translation>Tasarım kapasitesi</translation>
-    </message>
-    <message>
-        <location line="-343"/>
-        <source>A return to the previous profile could not be verified.</source>
-        <translation>Önceki profile dönüş doğrulanamadı.</translation>
-    </message>
-    <message>
-        <location line="-432"/>
+        <location line="-835"/>
         <source>System information refresh requested.</source>
         <translation>Sistem bilgilerinin yenilenmesi istendi.</translation>
-    </message>
-    <message>
-        <location line="-444"/>
-        <source>Checking…</source>
-        <translation>Denetleniyor…</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>GameMode installation not detected</source>
-        <translation>GameMode kurulumu algılanmadı</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>GameMode service unavailable</source>
-        <translation>GameMode hizmetine erişilemiyor</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Available · Inactive</source>
-        <translation>Kullanılabilir · Etkin değil</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Active for another client</source>
-        <translation>Başka bir istemci için etkin</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>ro-Control process registered</source>
-        <translation>ro-Control süreci kayıtlı</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Access denied</source>
-        <translation>Erişim reddedildi</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Incompatible provider</source>
-        <translation>Uyumsuz sağlayıcı</translation>
-    </message>
-    <message>
-        <location line="-13"/>
-        <location line="+14"/>
-        <source>Provider error</source>
-        <translation>Sağlayıcı hatası</translation>
-    </message>
-    <message>
-        <location line="-61"/>
-        <location line="+964"/>
-        <source>System Default</source>
-        <translation>Sistem Varsayılanı</translation>
-    </message>
-    <message>
-        <location line="-963"/>
-        <location line="+964"/>
-        <source>Balanced</source>
-        <translation>Dengeli</translation>
-    </message>
-    <message>
-        <location line="-963"/>
-        <location line="+964"/>
-        <source>Gaming</source>
-        <translation>Oyun</translation>
-    </message>
-    <message>
-        <location line="-963"/>
-        <location line="+964"/>
-        <source>Performance</source>
-        <translation>Performans</translation>
-    </message>
-    <message>
-        <location line="-963"/>
-        <location line="+964"/>
-        <source>Development</source>
-        <translation>Geliştirme</translation>
-    </message>
-    <message>
-        <location line="-963"/>
-        <location line="+964"/>
-        <source>Power Saver</source>
-        <translation>Güç Tasarrufu</translation>
-    </message>
-    <message>
-        <location line="-963"/>
-        <location line="+964"/>
-        <source>AI Workload</source>
-        <translation>Yapay Zekâ İş Yükü</translation>
-    </message>
-    <message>
-        <location line="-963"/>
-        <source>Custom</source>
-        <translation>Özel</translation>
-    </message>
-    <message>
-        <location line="+7"/>
-        <source>Steam App ID</source>
-        <translation>Steam Uygulama Kimliği</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Steam · Proton</source>
-        <translation>Steam · Proton</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Flatpak ID</source>
-        <translation>Flatpak Kimliği</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Desktop application</source>
-        <translation>Masaüstü uygulaması</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Unverified process</source>
-        <translation>Doğrulanmamış süreç</translation>
-    </message>
-    <message>
-        <location line="+7"/>
-        <source>Application profile preference saved.</source>
-        <translation>Uygulama profili tercihi kaydedildi.</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Application profile preference removed.</source>
-        <translation>Uygulama profili tercihi kaldırıldı.</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Requesting temporary provider profile hold…</source>
-        <translation>Geçici sağlayıcı profili talebi gönderiliyor…</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Temporary provider profile hold is active.</source>
-        <translation>Geçici sağlayıcı profili talebi etkin.</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Temporary profile hold is already active for this application.</source>
-        <translation>Bu uygulama için geçici profil talebi zaten etkin.</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Temporary profile hold released.</source>
-        <translation>Geçici profil talebi serbest bırakıldı.</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Application exited; temporary profile hold released.</source>
-        <translation>Uygulama kapandı; geçici profil talebi serbest bırakıldı.</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Hold released after manual or external profile change.</source>
-        <translation>Manuel veya harici profil değişikliği sonrasında talep serbest bırakıldı.</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Performance hold released due to thermal safety protection.</source>
-        <translation>Termal güvenlik koruması nedeniyle performans talebi serbest bırakıldı.</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Thermal safety protection is active; performance holds are blocked.</source>
-        <translation>Termal güvenlik koruması devrede; performans talepleri engellendi.</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Performance hold released on battery power.</source>
-        <translation>Batarya gücüne geçildiğinde performans talebi serbest bırakıldı.</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Performance hold skipped on battery power (AC-only preference).</source>
-        <translation>Batarya gücünde performans talebi atlandı (yalnız AC tercihi).</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Temporary profile holds released before system suspend.</source>
-        <translation>Sistem uykuya geçmeden önce geçici profil talepleri serbest bırakıldı.</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Power profile provider disconnected; active hold invalidated.</source>
-        <translation>Güç profili sağlayıcısının bağlantısı kesildi; etkin talep geçersiz kılındı.</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Power profile provider is unavailable.</source>
-        <translation>Güç profili sağlayıcısı kullanılamıyor.</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Current provider does not advertise temporary profile holds.</source>
-        <translation>Mevcut sağlayıcı geçici profil taleplerini desteklemiyor.</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Target profile is not supported by the current provider.</source>
-        <translation>Hedef profil mevcut sağlayıcı tarafından desteklenmiyor.</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Active system profile differs from requested hold priority.</source>
-        <translation>Etkin sistem profili, talep edilen öncelikten farklı.</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Provider rejected the temporary profile hold (access denied).</source>
-        <translation>Sağlayıcı geçici profil talebini reddetti (erişim engellendi).</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Target process identity changed; request cancelled.</source>
-        <translation>Hedef süreç kimliği değişti; istek iptal edildi.</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Discarded stale response from a previous service owner.</source>
-        <translation>Önceki servis sahibinden gelen eski yanıt yok sayıldı.</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>System Default observes the system profile without placing a hold.</source>
-        <translation>Sistem Varsayılanı, geçici talep oluşturmadan sistem profilini izler.</translation>
-    </message>
-    <message>
-        <location line="+912"/>
-        <source>Gaming &amp; application profile holds</source>
-        <translation>Oyun ve uygulama profili talepleri</translation>
-    </message>
-    <message>
-        <location line="+18"/>
-        <source>Temporary hold contract</source>
-        <translation>Geçici talep sözleşmesi</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Provider unavailable</source>
-        <translation>Sağlayıcı kullanılamıyor</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Supported (PPD HoldProfile)</source>
-        <translation>Destekleniyor (PPD HoldProfile)</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Unsupported by current provider</source>
-        <translation>Mevcut sağlayıcı tarafından desteklenmiyor</translation>
-    </message>
-    <message>
-        <location line="+14"/>
-        <source>Thermal safety priority</source>
-        <translation>Termal güvenlik önceliği</translation>
-    </message>
-    <message>
-        <location line="+2"/>
-        <source>Thermal guard active · performance holds blocked</source>
-        <translation>Termal koruma devrede · performans talepleri engellendi</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Normal · HealthGuard priority enforced</source>
-        <translation>Normal · HealthGuard önceliği etkin</translation>
-    </message>
-    <message>
-        <location line="+7"/>
-        <source>Active profile holds</source>
-        <translation>Etkin profil talepleri</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>%1 owned · %2 external</source>
-        <translation>%1 ro-Control · %2 harici</translation>
-    </message>
-    <message>
-        <location line="+10"/>
-        <source>Automatically apply approved application profile holds</source>
-        <translation>Onaylı uygulama profili taleplerini otomatik uygula</translation>
-    </message>
-    <message>
-        <location line="+11"/>
-        <source>Restrict automatic performance holds to AC power</source>
-        <translation>Otomatik performans taleplerini AC gücüyle sınırla</translation>
-    </message>
-    <message>
-        <location line="+11"/>
-        <source>Multiple profile holds request different power targets. Provider priority determines the effective system profile.</source>
-        <translation>Birden fazla profil talebi farklı güç hedefleri istiyor. Etkin sistem profilini sağlayıcı önceliği belirler.</translation>
-    </message>
-    <message>
-        <location line="+26"/>
-        <source>%1 → %2</source>
-        <translation>%1 → %2</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>External hold · %1</source>
-        <translation>Harici talep · %1</translation>
-    </message>
-    <message>
-        <location line="+9"/>
-        <source>Release</source>
-        <translation>Bırak</translation>
-    </message>
-    <message>
-        <location line="+10"/>
-        <source>No verified Steam, Proton, Flatpak, or desktop-scoped applications observed yet. Select a user process in System Monitor to inspect its application identity.</source>
-        <translation>Henüz doğrulanmış bir Steam, Proton, Flatpak veya masaüstü kapsamlı uygulama gözlenmedi. Uygulama kimliğini incelemek için Sistem İzleyici’de kullanıcıya ait bir süreç seçin.</translation>
-    </message>
-    <message>
-        <location line="+23"/>
-        <source>%1 · Running (PID %2)</source>
-        <translation>%1 · Çalışıyor (PID %2)</translation>
-    </message>
-    <message>
-        <location line="+15"/>
-        <source>Application profile intent</source>
-        <translation>Uygulama profili amacı</translation>
-    </message>
-    <message>
-        <location line="+24"/>
-        <source>Release hold</source>
-        <translation>Talebi bırak</translation>
-    </message>
-    <message>
-        <location line="+0"/>
-        <source>Hold now</source>
-        <translation>Şimdi talep et</translation>
-    </message>
-    <message>
-        <location line="+30"/>
-        <source>Remove rule</source>
-        <translation>Kuralı kaldır</translation>
-    </message>
-    <message>
-        <location line="-187"/>
-        <source>Temporary profile changes require hardware validation.</source>
-        <translation>Geçici profil değişiklikleri için donanım doğrulaması gerekiyor.</translation>
     </message>
 </context>
 <context>
@@ -10073,435 +10303,406 @@ Yalnız bu koşulları kabul ediyorsanız devam edin.</translation>
 <context>
     <name>VendorDevicePage</name>
     <message>
-        <location filename="../src/qml/pages/VendorDevicePage.qml" line="+227"/>
-        <source>Capabilities and tools</source>
-        <translation>Yetenekler ve araçlar</translation>
+        <location filename="../src/qml/pages/VendorDevicePage.qml" line="+78"/>
+        <source>Low</source>
+        <translation>Düşük</translation>
     </message>
     <message>
-        <location line="-10"/>
-        <source>Device Center</source>
-        <translation>Aygıt Merkezi</translation>
+        <location line="+0"/>
+        <source>Medium</source>
+        <translation>Orta</translation>
     </message>
     <message>
-        <location line="+9"/>
-        <source>Device and controls</source>
-        <translation>Cihaz ve kontroller</translation>
+        <location line="+0"/>
+        <source>High</source>
+        <translation>Yüksek</translation>
     </message>
     <message>
-        <location line="-182"/>
-        <source>Supported</source>
-        <translation>Destekleniyor</translation>
+        <location line="+5"/>
+        <source>The service that applies the ASUS settings.</source>
+        <translation>ASUS ayarlarını uygulayan hizmet.</translation>
     </message>
     <message>
-        <location line="+8"/>
-        <source>Limited</source>
-        <translation>Sınırlı</translation>
-    </message>
-    <message>
-        <location line="+4"/>
-        <location line="+388"/>
-        <location line="+237"/>
-        <location line="+9"/>
-        <source>Unavailable</source>
-        <translation>Kullanılamıyor</translation>
-    </message>
-    <message>
-        <location line="-632"/>
-        <source>Unsupported</source>
-        <translation>Desteklenmiyor</translation>
+        <location line="+2"/>
+        <source>Switches between graphics cards. It is no longer developed and not needed.</source>
+        <translation>Ekran kartları arasında geçiş yapar. Artık geliştirilmiyor, kurmanız gerekmez.</translation>
     </message>
     <message>
         <location line="+1"/>
-        <location line="+303"/>
+        <source>Fan curves and power settings for Legion computers.</source>
+        <translation>Legion bilgisayarlar için fan eğrileri ve güç ayarları.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Fan and charging settings for MSI computers.</source>
+        <translation>MSI bilgisayarlar için fan ve şarj ayarları.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Makes the battery last longer in the background.</source>
+        <translation>Arka planda çalışarak pilin daha uzun gitmesini sağlar.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Brings firmware updates from the maker.</source>
+        <translation>Üreticinin donanım yazılımı güncellemelerini getirir.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Reads and changes settings in the terminal.</source>
+        <translation>Ayarları terminalde okur ve değiştirir.</translation>
+    </message>
+    <message>
         <location line="+8"/>
+        <source>The fans run quietly</source>
+        <translation>Fanlar sessiz çalışıyor</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>The fans cool as much as they can</source>
+        <translation>Fanlar en yüksek soğutmada</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>The fans run balanced</source>
+        <translation>Fanlar dengeli çalışıyor</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>The fans follow a fixed setting</source>
+        <translation>Fanlar sabit bir ayarla çalışıyor</translation>
+    </message>
+    <message>
+        <location line="+13"/>
+        <source>It cannot be changed at the moment.</source>
+        <translation>Şu an değiştirilemiyor.</translation>
+    </message>
+    <message>
         <location line="+8"/>
-        <location line="+8"/>
-        <location line="+382"/>
+        <source>The charge limit could not be changed. Try again.</source>
+        <translation>Şarj sınırı değiştirilemedi. Yeniden deneyin.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>The keyboard light could not be changed. Try again.</source>
+        <translation>Klavye ışığı değiştirilemedi. Yeniden deneyin.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>The program could not be opened.</source>
+        <translation>Program açılamadı.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Ro-Store could not be opened.</source>
+        <translation>Ro-Store açılamadı.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>That did not work. Try again.</source>
+        <translation>Olmadı. Yeniden deneyin.</translation>
+    </message>
+    <message>
+        <location line="+6"/>
+        <source>Can be changed here</source>
+        <translation>Buradan değiştirilebilir</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Shown only</source>
+        <translation>Yalnız gösterilir</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Not on this computer</source>
+        <translation>Bu bilgisayarda yok</translation>
+    </message>
+    <message>
+        <location line="+1"/>
         <source>Unknown</source>
         <translation>Bilinmiyor</translation>
     </message>
     <message>
-        <location line="-505"/>
-        <source>Vendor Device Center</source>
-        <translation>Üretici aygıt merkezi</translation>
+        <location line="+6"/>
+        <source>Power mode</source>
+        <translation>Çalışma modu</translation>
     </message>
     <message>
-        <location line="+10"/>
-        <location line="+129"/>
-        <location line="+367"/>
-        <location line="+166"/>
-        <location line="+36"/>
-        <location line="+78"/>
         <location line="+1"/>
-        <location line="+29"/>
-        <location line="+2"/>
-        <source>unknown</source>
-        <translation>bilinmiyor</translation>
+        <location line="+104"/>
+        <source>Battery charge limit</source>
+        <translation>Pil şarj sınırı</translation>
     </message>
     <message>
-        <location line="-779"/>
-        <source>Refreshing…</source>
-        <translation>Yenileniyor…</translation>
+        <location line="-103"/>
+        <source>Battery protection mode</source>
+        <translation>Pil koruma modu</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Fan behavior</source>
+        <translation>Fan davranışı</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Temperature sensors</source>
+        <translation>Sıcaklık algılayıcıları</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <location line="+140"/>
+        <source>Keyboard light</source>
+        <translation>Klavye ışığı</translation>
+    </message>
+    <message>
+        <location line="-139"/>
+        <source>Colored lighting</source>
+        <translation>Renkli aydınlatma</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Graphics cards</source>
+        <translation>Ekran kartları</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Screen connection (MUX)</source>
+        <translation>Ekran bağlantısı (MUX)</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Driver of the maker</source>
+        <translation>Üretici sürücüsü</translation>
+    </message>
+    <message>
+        <location line="+45"/>
+        <source>Checking…</source>
+        <translation>Denetleniyor…</translation>
     </message>
     <message>
         <location line="+0"/>
-        <source>Refresh</source>
-        <translation>Yenile</translation>
+        <source>Check again</source>
+        <translation>Yeniden denetle</translation>
     </message>
     <message>
-        <location line="+49"/>
-        <source>Technical evidence</source>
-        <translation>Teknik kanıt</translation>
+        <location line="+11"/>
+        <source>Settings</source>
+        <translation>Ayarlar</translation>
     </message>
     <message>
-        <location line="+51"/>
-        <source>unverified</source>
-        <translation>doğrulanmadı</translation>
+        <location line="+0"/>
+        <source>Programs and technical information</source>
+        <translation>Programlar ve teknik bilgi</translation>
     </message>
     <message>
-        <location line="+33"/>
-        <source>Performance Profile</source>
-        <translation>Performans profili</translation>
+        <location line="+43"/>
+        <source>This computer has no charge limit</source>
+        <translation>Bu bilgisayarda şarj sınırı yok</translation>
     </message>
     <message>
-        <location line="+71"/>
-        <source>Battery Management</source>
-        <translation>Pil yönetimi</translation>
+        <location line="+1"/>
+        <source>The battery is charged completely</source>
+        <translation>Pil sonuna kadar doluyor</translation>
     </message>
     <message>
-        <location line="+90"/>
-        <source>Keyboard Backlight</source>
-        <translation>Klavye aydınlatması</translation>
+        <location line="+1"/>
+        <source>Charging stops at %1</source>
+        <translation>Şarj %1 olunca duruyor</translation>
     </message>
     <message>
-        <location line="+13"/>
-        <source>Status: %1</source>
-        <translation>Durum: %1</translation>
+        <location line="+0"/>
+        <source>Charging stops early</source>
+        <translation>Şarj erken duruyor</translation>
     </message>
     <message>
-        <location line="+64"/>
-        <source>Cooling &amp; Thermals</source>
-        <translation>Soğutma ve sıcaklıklar</translation>
+        <location line="+1"/>
+        <source>A lower limit makes the battery age more slowly.</source>
+        <translation>Düşük sınır, pilin daha geç yaşlanmasını sağlar.</translation>
     </message>
     <message>
-        <location line="+71"/>
-        <source>Graphics &amp; MUX Configuration</source>
-        <translation>Grafik ve MUX yapılandırması</translation>
+        <location line="-140"/>
+        <source>It cannot be changed now because the ASUS service (asusd) is not running.</source>
+        <translation>ASUS hizmeti (asusd) çalışmadığı için şu an değiştirilemiyor.</translation>
     </message>
     <message>
-        <location line="+62"/>
-        <source>Detected Hardware Capabilities</source>
-        <translation>Algılanan donanım yetenekleri</translation>
+        <location line="-2"/>
+        <source>You can change it in the system settings, under Power Management.</source>
+        <translation>Sistem Ayarları&apos;ndaki Güç Yönetimi bölümünden değiştirebilirsiniz.</translation>
     </message>
     <message>
-        <location line="+92"/>
-        <source>Linux Community Tools &amp; Integrations</source>
-        <translation>Linux topluluk araçları ve entegrasyonları</translation>
+        <location line="+153"/>
+        <source>Always plugged in</source>
+        <translation>Hep prizde</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Everyday use</source>
+        <translation>Günlük kullanım</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Before a trip</source>
+        <translation>Yola çıkmadan</translation>
+    </message>
+    <message>
+        <location line="+26"/>
+        <source>The keyboard is lit</source>
+        <translation>Klavye aydınlatılıyor</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>The light is off</source>
+        <translation>Işık kapalı</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>A brighter light uses a little more battery.</source>
+        <translation>Parlak ışık pili biraz daha çok harcar.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>It can only be changed with the keyboard&apos;s own keys.</source>
+        <translation>Yalnız klavyedeki tuşlarla değiştirilebilir.</translation>
+    </message>
+    <message>
+        <location line="+32"/>
+        <source>Fans</source>
+        <translation>Fanlar</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>They follow the power mode you choose above.</source>
+        <translation>Yukarıda seçtiğiniz çalışma modunu izlerler.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Open cooling</source>
+        <translation>Soğutmayı aç</translation>
+    </message>
+    <message>
+        <location line="+12"/>
+        <source>Graphics card</source>
+        <translation>Ekran kartı</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>The screen uses the fast card directly</source>
+        <translation>Ekran doğrudan güçlü karta bağlı</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>The fast card is switched off</source>
+        <translation>Güçlü kart kapalı</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>The fast card only works when needed</source>
+        <translation>Güçlü kart yalnız gerektiğinde çalışıyor</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Best speed in games, but the battery drains faster.</source>
+        <translation>Oyunlarda en yüksek hızı verir ama pili daha çabuk bitirir.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>The battery lasts longer, but games run slower.</source>
+        <translation>Pil daha uzun gider ama oyunlar yavaşlar.</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>This saves battery in everyday work.</source>
+        <translation>Günlük işlerde pili korur.</translation>
+    </message>
+    <message>
+        <location line="+15"/>
+        <source>Programs for %1 computers</source>
+        <translation>%1 bilgisayarlar için programlar</translation>
     </message>
     <message>
         <location line="+38"/>
+        <source>Installed · %1</source>
+        <translation>Kurulu · %1</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Installed</source>
+        <translation>Kurulu</translation>
+    </message>
+    <message>
+        <location line="+7"/>
+        <source>Open</source>
+        <translation>Aç</translation>
+    </message>
+    <message>
+        <location line="+7"/>
+        <source>Find in Ro-Store</source>
+        <translation>Ro-Store&apos;da bul</translation>
+    </message>
+    <message>
+        <location line="+13"/>
+        <source>What this computer offers</source>
+        <translation>Bu bilgisayarın sundukları</translation>
+    </message>
+    <message>
+        <location line="+23"/>
+        <source>Technical information</source>
+        <translation>Teknik bilgi</translation>
+    </message>
+    <message>
+        <location line="+4"/>
+        <source>Model</source>
+        <translation>Model</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Mainboard</source>
+        <translation>Anakart</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>BIOS/UEFI</source>
+        <translation>BIOS/UEFI</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Kernel driver</source>
+        <translation>Çekirdek sürücüsü</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Recognized through</source>
+        <translation>Tanıma yolu</translation>
+    </message>
+    <message>
+        <location line="-59"/>
         <source>Not installed</source>
         <translation>Kurulu değil</translation>
     </message>
     <message>
-        <location line="+84"/>
-        <source>Package &amp; RO-Repo Recommendations</source>
-        <translation>Paket ve RO-Repo önerileri</translation>
-    </message>
-    <message>
-        <location line="+40"/>
-        <source>View in Ro-Store</source>
-        <translation>Ro-Store’da görüntüle</translation>
-    </message>
-    <message>
-        <location line="+0"/>
-        <location line="+9"/>
-        <source>Open Ro-Store</source>
-        <translation>Ro-Store’u aç</translation>
-    </message>
-    <message>
-        <location line="-1023"/>
-        <source>Read-Only</source>
-        <translation>Salt okunur</translation>
-    </message>
-    <message>
-        <location line="+2"/>
-        <source>Vendor Tool</source>
-        <translation>Üretici aracı</translation>
-    </message>
-    <message>
-        <location line="+2"/>
-        <source>Controlled</source>
-        <translation>Denetlenebilir</translation>
-    </message>
-    <message>
-        <location line="+4"/>
-        <location line="+889"/>
-        <source>Version Mismatch</source>
-        <translation>Sürüm uyuşmazlığı</translation>
-    </message>
-    <message>
-        <location line="-672"/>
-        <source>Generic Linux</source>
-        <translation>Genel Linux</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Unknown Model</source>
-        <translation>Bilinmeyen model</translation>
-    </message>
-    <message>
-        <location line="+32"/>
-        <source>Refresh vendor hardware detection</source>
-        <translation>Üretici donanım algılamasını yenile</translation>
-    </message>
-    <message>
-        <location line="+7"/>
-        <source>OEM hardware detection active.</source>
-        <translation>OEM donanım algılaması etkin.</translation>
-    </message>
-    <message>
-        <location line="+26"/>
-        <source>Applying verified OEM action and reading back hardware state…</source>
-        <translation>Doğrulanmış OEM işlemi uygulanıyor ve donanım durumu yeniden okunuyor…</translation>
-    </message>
-    <message>
-        <location line="+25"/>
-        <source>System Vendor: %1</source>
-        <translation>Sistem üreticisi: %1</translation>
-    </message>
-    <message>
-        <location line="+8"/>
-        <source>Product Family: %1</source>
-        <translation>Ürün ailesi: %1</translation>
-    </message>
-    <message>
-        <location line="+8"/>
-        <source>Motherboard: %1 %2</source>
-        <translation>Anakart: %1 %2</translation>
-    </message>
-    <message>
-        <location line="+8"/>
-        <source>BIOS/UEFI: %1 %2</source>
-        <translation>BIOS/UEFI: %1 %2</translation>
-    </message>
-    <message>
-        <location line="+8"/>
-        <source>Kernel Driver: %1</source>
-        <translation>Çekirdek sürücüsü: %1</translation>
-    </message>
-    <message>
-        <location line="+0"/>
-        <source>None loaded</source>
-        <translation>Yüklü sürücü yok</translation>
-    </message>
-    <message>
-        <location line="+8"/>
-        <source>Detection: %1 (%2)</source>
-        <translation>Algılama: %1 (%2)</translation>
-    </message>
-    <message>
-        <location line="+41"/>
-        <source>Current: %1 (%2)</source>
-        <translation>Geçerli: %1 (%2)</translation>
-    </message>
-    <message>
-        <location line="+21"/>
-        <source>Set performance profile %1</source>
-        <translation>%1 performans profilini ayarla</translation>
-    </message>
-    <message>
-        <location line="+5"/>
-        <source>Confirm Performance Profile</source>
-        <translation>Performans profilini onayla</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Switch platform performance profile to &apos;%1&apos;? The setting will be verified after applying.</source>
-        <translation>Platform performans profili &apos;%1&apos; olarak değiştirilsin mi? Ayar uygulandıktan sonra doğrulanacak.</translation>
-    </message>
-    <message>
-        <location line="+45"/>
-        <source>Charge Limit: %1% (%2)</source>
-        <translation>Şarj sınırı: %%1 (%2)</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Charge Limit: %1</source>
-        <translation>Şarj sınırı: %1</translation>
-    </message>
-    <message>
-        <location line="+20"/>
-        <source>Set battery charge limit to %1 percent</source>
-        <translation>Pil şarj sınırını yüzde %1 yap</translation>
-    </message>
-    <message>
-        <location line="+5"/>
-        <source>Confirm Battery Charge Limit</source>
-        <translation>Pil şarj sınırını onayla</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Set charge threshold on %1 to %2%? The value will be verified after applying.</source>
-        <translation>%1 şarj sınırı yüzde %2 olsun mu? Değer uygulandıktan sonra doğrulanacak.</translation>
-    </message>
-    <message>
-        <location line="+13"/>
-        <location line="+1"/>
-        <source>Protection: %1</source>
-        <translation>Koruma: %1</translation>
-    </message>
-    <message>
-        <location line="+8"/>
-        <source>Read-only kernel telemetry.</source>
-        <translation>Salt okunur çekirdek telemetrisi.</translation>
-    </message>
-    <message>
-        <location line="+41"/>
-        <source>Level: %1 / %2 (%3)</source>
-        <translation>Düzey: %1 / %2 (%3)</translation>
-    </message>
-    <message>
-        <location line="+21"/>
+        <location line="-320"/>
         <source>Off</source>
         <translation>Kapalı</translation>
     </message>
     <message>
-        <location line="+3"/>
-        <source>Set keyboard backlight level %1</source>
-        <translation>Klavye aydınlatmasını %1 düzeyine ayarla</translation>
+        <location line="+7"/>
+        <source>A separate program for fan curves, keyboard colors and the graphics card.</source>
+        <translation>Fan eğrileri, klavye renkleri ve ekran kartı seçimi için ayrı bir program.</translation>
     </message>
     <message>
-        <location line="+5"/>
-        <source>Confirm Keyboard Backlight</source>
-        <translation>Klavye aydınlatmasını onayla</translation>
+        <location line="+50"/>
+        <source>In a separate program</source>
+        <translation>Ayrı bir programda</translation>
+    </message>
+    <message>
+        <location line="+212"/>
+        <source>Changing this needs a restart and is done in a separate program.</source>
+        <translation>Değiştirmek yeniden başlatma ister ve ayrı bir programdan yapılır.</translation>
     </message>
     <message>
         <location line="+1"/>
-        <source>Set keyboard backlight level on %1 to %2?</source>
-        <translation>%1 klavye aydınlatması %2 düzeyine ayarlansın mı?</translation>
-    </message>
-    <message>
-        <location line="+45"/>
-        <source>OEM Fan Profile: %1 (%2)</source>
-        <translation>OEM fan profili: %1 (%2)</translation>
-    </message>
-    <message>
-        <location line="+10"/>
-        <source>Temperature Sensors: %1</source>
-        <translation>Sıcaklık algılayıcıları: %1</translation>
-    </message>
-    <message>
-        <location line="+11"/>
-        <source>Open %1 for Fan Profiles</source>
-        <translation>Fan profilleri için %1 uygulamasını aç</translation>
-    </message>
-    <message>
-        <location line="+4"/>
-        <location line="+256"/>
-        <source>Open Vendor Application</source>
-        <translation>Üretici uygulamasını aç</translation>
-    </message>
-    <message>
-        <location line="-255"/>
-        <source>Launch verified vendor application &apos;%1&apos; to manage fan profiles?</source>
-        <translation>Fan profillerini yönetmek için doğrulanmış &apos;%1&apos; üretici uygulaması açılsın mı?</translation>
-    </message>
-    <message>
-        <location line="+48"/>
-        <location line="+203"/>
         <source>Open %1</source>
         <translation>%1 uygulamasını aç</translation>
-    </message>
-    <message>
-        <location line="-199"/>
-        <source>Open Vendor Graphics Tool</source>
-        <translation>Üreticinin grafik aracını aç</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Launch verified vendor application &apos;%1&apos; for hybrid graphics or MUX settings?</source>
-        <translation>Hibrit grafik veya MUX ayarları için doğrulanmış &apos;%1&apos; üretici uygulaması açılsın mı?</translation>
-    </message>
-    <message>
-        <location line="+8"/>
-        <source>Topology: %1 • Session: %2 • MUX/Offload: %3</source>
-        <translation>Topoloji: %1 • Oturum: %2 • MUX/grafik aktarımı: %3</translation>
-    </message>
-    <message>
-        <location line="+100"/>
-        <source>Source: %1</source>
-        <translation>Kaynak: %1</translation>
-    </message>
-    <message>
-        <location line="+68"/>
-        <source>Installed (%1)</source>
-        <translation>Kurulu (%1)</translation>
-    </message>
-    <message>
-        <location line="+21"/>
-        <source>Open App</source>
-        <translation>Uygulamayı aç</translation>
-    </message>
-    <message>
-        <location line="+6"/>
-        <source>Launch verified vendor application &apos;%1&apos;?</source>
-        <translation>Doğrulanmış &apos;%1&apos; üretici uygulaması açılsın mı?</translation>
-    </message>
-    <message>
-        <location line="+8"/>
-        <source>Service: %1 • %2</source>
-        <translation>Servis: %1 • %2</translation>
-    </message>
-    <message>
-        <location line="+11"/>
-        <source>Session: %1</source>
-        <translation>Oturum: %1</translation>
-    </message>
-    <message>
-        <location line="+12"/>
-        <source>Missing dependencies: %1</source>
-        <translation>Eksik bağımlılıklar: %1</translation>
-    </message>
-    <message>
-        <location line="+55"/>
-        <source>%1 (Package: %2)</source>
-        <translation>%1 (Paket: %2)</translation>
-    </message>
-    <message>
-        <location line="+17"/>
-        <source>Open Ro-Store for package %1</source>
-        <translation>%1 paketi için Ro-Store’u aç</translation>
-    </message>
-    <message>
-        <location line="+5"/>
-        <source>Open Ro-Store to review package &apos;%1&apos;? Installation always requires your approval inside Ro-Store.</source>
-        <translation>&apos;%1&apos; paketini incelemek için Ro-Store açılsın mı? Kurulum için Ro-Store’da onay vermeniz gerekir.</translation>
-    </message>
-    <message>
-        <location line="+8"/>
-        <source>Repo: %1 • RO-Repo: %2 • License: %3</source>
-        <translation>Depo: %1 • RO-Repo: %2 • Lisans: %3</translation>
-    </message>
-    <message>
-        <location line="+2"/>
-        <source>Packaging required</source>
-        <translation>Paketleme gerekli</translation>
-    </message>
-    <message>
-        <location line="+0"/>
-        <source>See source</source>
-        <translation>Kaynağa bak</translation>
-    </message>
-    <message>
-        <location line="+32"/>
-        <source>RO Store handoff (%1): %2</source>
-        <translation>Ro-Store aktarımı (%1): %2</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>RO Store package handoff is not yet integrated; tools are never installed automatically.</source>
-        <translation>Ro-Store paket aktarımı henüz entegre değil. Araçlar otomatik kurulmaz.</translation>
     </message>
 </context>
 </TS>

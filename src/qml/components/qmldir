@@ -33,3 +33,8 @@ GpuDriverCard 1.0 GpuDriverCard.qml
 ProcessDetails 1.0 ProcessDetails.qml
 ProcessIcon 1.0 ProcessIcon.qml
 ProcessTable 1.0 ProcessTable.qml
+StatusCard 1.0 StatusCard.qml
+StatusTile 1.0 StatusTile.qml
+ChoiceTile 1.0 ChoiceTile.qml
+PowerModeCard 1.0 PowerModeCard.qml
+PowerView 1.0 PowerView.qml

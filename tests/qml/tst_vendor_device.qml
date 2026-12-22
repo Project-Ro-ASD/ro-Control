@@ -16,143 +16,75 @@ TestCase {
     QtObject {
         id: mockOemCenter
         property bool showVendorTab: true
-        property string vendorTabTitle: "ASUS Device Center"
         property string vendorId: "asus"
         property bool busy: false
         property int refreshCalls: 0
-        property var identity: ({
-            canonicalVendorId: "asus",
-            canonicalVendorName: "ASUS",
-            sysVendorNormalized: "ASUS",
-            productModel: "ROG Zephyrus G14",
-            productFamily: "ROG",
-            boardVendorNormalized: "ASUS",
-            boardName: "GA402XV",
-            biosVendor: "American Megatrends",
-            biosVersion: "316",
-            deviceClass: "laptop",
-            detectionSource: "dmi_sysfs",
-            detectionConfidence: "high"
-        })
-        property var activeProvider: ({
-            providerId: "oem.asus",
-            vendorId: "asus",
-            displayName: "ASUS Device Center",
-            status: "ready",
-            activeKernelDriver: "asus_nb_wmi",
-            statusSummary: "ASUS provider active via asus_nb_wmi.",
-            missingDependencies: ["Optional community tool: supergfxctl"]
-        })
-        property var performanceProfile: ({
-            status: "read_only",
-            currentProfile: "balanced",
-            availableProfiles: ["quiet", "balanced", "performance"],
-            canControl: false,
-            reason: "Read-only; power-profiles-daemon inactive."
-        })
-        property var batteryManagement: ({
-            batteryPresent: true,
-            chargeLimitStatus: "read_only",
-            chargeEndThreshold: 80,
-            protectionStatus: "unsupported",
-            protectionMode: "",
-            reason: "Read-only kernel threshold."
-        })
+        property var identity
+        property var activeProvider: ({vendorName: "ASUS", activeKernelDriver: "asus_nb_wmi"})
+        property var batteryManagement
+        property var keyboardBacklight
+        property var cooling
+        property var graphics
         property var capabilities: [
-            {
-                id: "platform_performance_profile",
-                label: "Platform Performance Profile",
-                status: "read_only",
-                currentValue: "balanced",
-                source: "sysfs:/sys/firmware/acpi/platform_profile",
-                reason: ""
-            },
-            {
-                id: "rgb_lighting",
-                label: "RGB / Aura Lighting",
-                status: "unsupported",
-                currentValue: "",
-                source: "",
-                reason: "No RGB sysfs interface detected."
-            }
+            {id: "platform_performance_profile", status: "supported", controlMode: "native_control"},
+            {id: "rgb_lighting", status: "unsupported", controlMode: "unsupported"}
         ]
-        property var tools: [
-            {
-                id: "asusctl",
-                displayName: "asusctl (asus-linux)",
-                installStatus: "installed",
-                version: "6.0.12",
-                serviceStatus: "active",
-                compatibilityStatus: "compatible",
-                compatibilityReason: "Vendor identity and kernel driver match."
-            }
-        ]
-        property var packageRecommendations: []
-        property var keyboardBacklight: ({
-            status: "read_only",
-            deviceId: "asus::kbd_backlight",
-            currentLevel: 2,
-            maxLevel: 3,
-            canControl: false,
-            reason: "Read-only LED detection."
-        })
-        property var cooling: ({
-            fanProfileStatus: "read_only",
-            currentFanProfile: "Balanced",
-            recommendedToolId: "rog-control-center",
-            sensorCount: 4,
-            sensorSummary: "4 sensor(s)",
-            fanControllerBoundaryNote: "Managed separately from FanController."
-        })
-        property var graphics: ({
-            modeStatus: "read_only",
-            topology: "hybrid_igpu_dgpu",
-            sessionType: "wayland",
-            muxStatus: "read_only",
-            muxMode: "Hybrid / Optimus",
-            recommendedToolId: "rog-control-center",
-            controlBoundaryNote: "GPU monitoring selection never changes control target."
-        })
-        property var lastActionResult: ({})
-        property bool actionBusy: false
-        property string lastProfileSet: ""
-        property int lastBatteryLimitSet: -1
-        property int lastKbdLevelSet: -1
-        property string lastLaunchedTool: ""
-        property string lastRoStorePackage: ""
-        property var roStoreBoundary: ({
-            available: false,
-            status: "not_integrated",
-            reason: "RO Store IPC contract is not yet integrated."
-        })
-        function refreshAsync(force) {
-            ++refreshCalls;
+        property var tools
+        property var packageRecommendations
+        property var roStoreBoundary
+        property var lastActionResult
+        property bool actionBusy
+        property var requests: []
+
+        function request(what, confirmed) {
+            verify(confirmed);
+            requests = requests.concat([what]);
         }
-        function setPerformanceProfileAsync(profile, confirmed) {
-            if (confirmed) lastProfileSet = profile;
-        }
-        function setBatteryChargeLimitAsync(percent, confirmed) {
-            if (confirmed) lastBatteryLimitSet = percent;
-        }
-        function setKeyboardBacklightLevelAsync(level, confirmed) {
-            if (confirmed) lastKbdLevelSet = level;
-        }
-        function launchVendorTool(toolId, confirmed) {
-            if (confirmed) lastLaunchedTool = toolId;
-            return ({ success: confirmed, status: confirmed ? "launched" : "rejected" });
-        }
-        function requestRoStorePackageHandoff(pkgId, confirmed) {
-            if (confirmed) lastRoStorePackage = pkgId;
-            return ({ success: confirmed, status: confirmed ? "launched" : "rejected" });
-        }
+        function refreshAsync(force) { ++refreshCalls; }
+        function setBatteryChargeLimitAsync(percent, confirmed) { request("battery " + percent, confirmed); }
+        function setKeyboardBacklightLevelAsync(level, confirmed) { request("keyboard " + level, confirmed); }
+        function launchVendorTool(toolId, confirmed) { request("open " + toolId, confirmed); }
+        function requestRoStorePackageHandoff(packageId, confirmed) { request("store " + packageId, confirmed); }
     }
 
     QtObject {
         id: mockDeviceManagement
+        property var power
+        property int refreshes: 0
         property string lastRequestedProfile: ""
-        function setPowerProfile(profile) {
-            lastRequestedProfile = profile;
-        }
+        function refreshPower() { ++refreshes; }
+        function setPowerProfile(profile) { lastRequestedProfile = profile; }
+    }
+
+    // An ASUS laptop on which every setting can be changed.
+    function init() {
+        mockOemCenter.showVendorTab = true;
+        mockOemCenter.vendorId = "asus";
+        mockOemCenter.identity = {
+            canonicalVendorName: "ASUS", productModel: "ROG Zephyrus G14", boardVendorNormalized: "ASUS",
+            boardName: "GA402XV", biosVersion: "316", detectionSource: "dmi_sysfs"
+        };
+        mockOemCenter.batteryManagement = {batteryPresent: true, chargeEndThreshold: 80, canControlChargeLimit: true, protectionMode: ""};
+        mockOemCenter.keyboardBacklight = {currentLevel: 1, maxLevel: 3, canControl: true};
+        mockOemCenter.cooling = {currentFanProfile: "Balanced"};
+        mockOemCenter.graphics = {muxMode: "Hybrid / Optimus", recommendedToolId: "rog-control-center"};
+        mockOemCenter.tools = [
+            tool("asusctl", {displayName: "asusctl (asus-linux)", version: "6.0.12"}),
+            tool("rog-control-center", {displayName: "ROG Control Center", desktopId: "rog-control-center.desktop", canLaunch: true}),
+            tool("mcontrolcenter", {vendorId: "msi", hardwareCompatible: false})
+        ];
+        mockOemCenter.packageRecommendations = [];
+        mockOemCenter.roStoreBoundary = {available: true, status: "launch_app_only"};
+        mockOemCenter.lastActionResult = {};
+        mockOemCenter.actionBusy = false;
+        mockOemCenter.requests = [];
+        mockDeviceManagement.power = {sampledAtUtcMs: 1, activeProfile: "balanced", profiles: ["power-saver", "balanced", "performance"]};
+        mockDeviceManagement.lastRequestedProfile = "";
+    }
+
+    function tool(id, more) {
+        return Object.assign({id, displayName: id, vendorId: "asus", hardwareCompatible: true, installStatus: "installed",
+                              version: "", canLaunch: false}, more ?? {});
     }
 
     Component {
@@ -277,7 +209,8 @@ TestCase {
     }
 
     function test_mainNavigationOnNarrowWindowWithDynamicVendor() {
-        mockOemCenter.vendorTabTitle = "ASUS Republic of Gamers – Advanced Device Center";
+        const maker = "ASUS Republic of Gamers – Advanced Device Center";
+        mockOemCenter.identity = Object.assign({}, mockOemCenter.identity, {canonicalVendorName: maker});
         const window = createTemporaryObject(mainWindowComponent, null);
         verify(window);
         const sidebar = findChild(window, "navigationSidebar");
@@ -290,7 +223,7 @@ TestCase {
         verify(vendor, "OEM entry");
         verify(overview, "Overview");
         verify(history, "shared history");
-        compare(vendor.title, mockOemCenter.vendorTabTitle);
+        compare(vendor.title, maker + " settings");
 
         const pages = ["overview", "hardware", "monitor", "telemetry", "drivers",
                        "cooling", "power", "oem", "local-ai", "services", "logs",
@@ -305,12 +238,12 @@ TestCase {
         }
         window.navigate("oem");
         const vendorPage = findChild(window, "vendorDevicePage");
-        const vendorHeader = findChild(vendorPage, "vendorHeaderCard");
+        const programs = findChild(vendorPage, "vendorToolsCard");
         const capabilities = findChild(vendorPage, "vendorCapabilitiesCard");
-        verify(vendorHeader && capabilities);
+        verify(programs && capabilities);
         vendorPage.currentView = "capabilities";
-        tryVerify(() => capabilities.visible && capabilities.y >= vendorHeader.y + vendorHeader.height
-                      && capabilities.y - vendorHeader.y - vendorHeader.height <= testTheme.tokens.spaceMd);
+        tryVerify(() => capabilities.visible && capabilities.y >= programs.y + programs.height
+                      && capabilities.y - programs.y - programs.height <= testTheme.tokens.spaceMd);
         mockOemCenter.showVendorTab = false;
         compare(window.activePageId, "overview");
         tryVerify(() => !vendor.visible);
@@ -384,262 +317,195 @@ TestCase {
         const preferences = createTemporaryQmlObject(
             'import QtQuick; QtObject { property bool reducedMotion: true; property real animationDurationFactor: 1 }',
             testCase);
-        const window = createTemporaryObject(mainWindowComponent, null, {uiPreferences: preferences});
+        const diagnostics = createTemporaryQmlObject(
+            'import QtQuick; QtObject { property string thermalState: "normal"; property var checks: []; property var events: [];' +
+            ' property var counts: ({}); function refresh() {} function reportPreview() { return "{}"; } }', testCase);
+        const window = createTemporaryObject(mainWindowComponent, null, {uiPreferences: preferences, diagnostics: diagnostics});
         window.requestActivate();
         tryCompare(window, "active", true);
         tryCompare(Style.Motion, "fastMs", 0);
-        window.navigate("oem");
-        const page = findChild(window, "vendorDevicePage");
+        window.navigate("diagnostics");
+        const page = findChild(window, "diagnosticsPage");
         verify(page);
-        const dialog = findChild(page, "vendorActionConfirmDialog");
+        const dialog = findChild(page, "diagnosticsReportDialog");
         verify(dialog);
-        mockOemCenter.lastBatteryLimitSet = -1;
 
-        page.requestConfirmation("battery_limit", "Confirmation", "Fixture action", 60);
+        page.openReport();
         tryVerify(() => dialog.opened && dialog.activeFocus);
         keyClick(Qt.Key_Escape);
         tryVerify(() => !dialog.visible);
-        compare(mockOemCenter.lastBatteryLimitSet, -1);
 
-        page.requestConfirmation("battery_limit", "Confirmation", "Fixture action", 60);
-        tryVerify(() => dialog.opened);
+        page.openReport();
+        tryVerify(() => dialog.opened && dialog.opacity === 1);
         window.navigate("settings");
         tryVerify(() => !dialog.visible);
-        compare(mockOemCenter.lastBatteryLimitSet, -1);
-
-        window.navigate("oem");
-        page.requestConfirmation("battery_limit", "Confirmation", "Fixture action", 60);
-        tryVerify(() => dialog.opened && dialog.opacity === 1);
-        dialog.accept();
-        compare(mockOemCenter.lastBatteryLimitSet, 60);
         window.close();
     }
 
-    function init() {
-        mockOemCenter.showVendorTab = true;
-        mockOemCenter.vendorTabTitle = "ASUS Device Center";
-        mockOemCenter.performanceProfile = {
-            status: "read_only",
-            currentProfile: "balanced",
-            availableProfiles: ["quiet", "balanced", "performance"],
-            canControl: false,
-            reason: "Read-only; power-profiles-daemon inactive."
-        };
-        mockOemCenter.batteryManagement = {
-            batteryPresent: true,
-            batteryName: "BAT0",
-            chargeLimitStatus: "read_only",
-            chargeEndThreshold: 80,
-            canControlChargeLimit: false,
-            protectionStatus: "unsupported",
-            protectionMode: "",
-            reason: "Read-only kernel threshold."
-        };
-        mockOemCenter.roStoreBoundary = {
-            available: false,
-            status: "not_integrated",
-            reason: "RO Store IPC contract is not yet integrated."
-        };
-        mockOemCenter.packageRecommendations = [];
-        mockOemCenter.lastActionResult = ({});
-        mockOemCenter.actionBusy = false;
+    function test_pagesOpenTheServiceTheyName() {
+        const services = createTemporaryQmlObject(
+            'import QtQuick; QtObject { property string providerState: "idle"; property bool loading: false;' +
+            ' property var selectedAction: ({}); property var detail: null; property string opened;' +
+            ' function refresh() {} function openService(id) { opened = id; } }', testCase);
+        const window = createTemporaryObject(mainWindowComponent, null, {serviceManager: services});
+        window.navigate("diagnostics");
+        findChild(window, "diagnosticsPage").openRelated("services", "control.connection", "");
+        compare(services.opened, "system:ro-control.service");
+        compare(window.activePageId, "services");
+        window.navigate("oem");
+        findChild(window, "vendorDevicePage").openPowerServiceRequested();
+        compare(services.opened, "system:tuned-ppd.service");
+        compare(window.activePageId, "services");
+        window.close();
     }
 
-    function test_rendersVendorIdentityAndDisablesReadOnlyProfileControls() {
-        const page = createTemporaryObject(vendorPageComp, testCase);
+    function test_everySettingIsReadableAtAGlance() {
+        const openings = [mockOemCenter.refreshCalls, mockDeviceManagement.refreshes];
+        const page = createTemporaryObject(vendorPageComp, testCase.parent);
         verify(page);
+        // Keys and other programs change these settings too.
+        verify(mockOemCenter.refreshCalls > openings[0] && mockDeviceManagement.refreshes > openings[1]);
 
-        const title = findChild(page, "vendorPageTitle");
-        verify(title);
-        compare(title.text, "ASUS Device Center");
+        compare(findChild(page, "vendorPageTitle").title, "ASUS ROG Zephyrus G14");
+        verify(findChild(page, "profileOption-balanced").selected);
+        compare(findChild(page, "vendorBatteryCard").headline, "Charging stops at 80%");
+        compare(findChild(page, "vendorBatteryCard").note, "");
+        verify(findChild(page, "batteryLimitButton_80").selected);
+        compare(findChild(page, "vendorKeyboardCard").reading, "Low");
+        verify(findChild(page, "kbdLevelButton_1").selected);
+        compare(findChild(page, "vendorCoolingCard").headline, "The fans run balanced");
+        compare(findChild(page, "vendorGraphicsCard").headline, "The fast card only works when needed");
+        verify(!findChild(page, "vendorActionFeedbackBanner").visible);
 
-        const profileLabel = findChild(page, "vendorCurrentProfileLabel");
-        verify(profileLabel);
-        verify(profileLabel.text.includes("balanced"));
-
-        // Performance profile is read_only (canControl === false), so control is disabled.
-        verify(!page.canControlPerformanceProfile());
-
-        // Switching to controllable mode enables safe existing control path.
-        mockOemCenter.performanceProfile = {
-            status: "supported",
-            currentProfile: "balanced",
-            availableProfiles: ["quiet", "balanced", "performance"],
-            canControl: true,
-            reason: "Managed via power-profiles-daemon."
-        };
-        verify(page.canControlPerformanceProfile());
-
-        const batLabel = findChild(page, "vendorBatteryChargeLimitLabel");
-        verify(batLabel);
-        verify(batLabel.text.includes("80%"));
-
-        const roNote = findChild(page, "vendorRoStoreNote");
-        verify(roNote);
-        verify(roNote.text.includes("not_integrated"));
-
-        // Verify refresh button triggers async refresh without polling timers.
-        waitForRendering(page);
-        const refreshBtn = findChild(page, "vendorRefreshButton");
-        verify(refreshBtn);
-        const before = mockOemCenter.refreshCalls;
-        refreshBtn.clicked();
-        compare(mockOemCenter.refreshCalls, before + 1);
+        const refreshes = mockOemCenter.refreshCalls;
+        findChild(page, "vendorRefreshButton").clicked();
+        compare(mockOemCenter.refreshCalls, refreshes + 1);
     }
 
-    function test_unsupportedCapabilitiesAreNeverEnabledButtons() {
-        const page = createTemporaryObject(vendorPageComp, testCase);
-        verify(page);
+    function test_oneClickChangesASetting() {
+        const page = createTemporaryObject(vendorPageComp, testCase.parent);
+        const battery = findChild(page, "batteryLimitButton_60");
+        const keyboard = findChild(page, "kbdLevelButton_3");
+        verify(battery.enabled && keyboard.enabled);
+        battery.clicked();
+        keyboard.clicked();
+        findChild(findChild(page, "vendorGraphicsCard"), "statusCardAction").clicked();
+        findChild(page, "launchToolButton_rog-control-center").clicked();
+        compare(mockOemCenter.requests, ["battery 60", "keyboard 3", "open rog-control-center", "open rog-control-center"]);
+        findChild(page, "profileOption-performance").clicked();
+        compare(mockDeviceManagement.lastRequestedProfile, "performance");
 
-        // With canControl === false, status labels reflect read_only / unsupported honestly.
-        mockOemCenter.performanceProfile = {
-            status: "unsupported",
-            currentProfile: "",
-            availableProfiles: [],
-            canControl: false,
-            reason: "Not supported on this platform."
-        };
-        verify(!page.canControlPerformanceProfile());
-        compare(page.statusLabel("unsupported"), "Unsupported");
-        compare(page.statusLabel("unavailable"), "Unavailable");
+        // What already applies is not requested again.
+        mockOemCenter.requests = [];
+        findChild(page, "batteryLimitButton_80").clicked();
+        findChild(page, "kbdLevelButton_1").clicked();
+        compare(mockOemCenter.requests, []);
+        // One change at a time.
+        mockOemCenter.actionBusy = true;
+        verify(!battery.enabled && !keyboard.enabled);
+    }
+
+    function test_fansAreReadAgainAfterAModeChange() {
+        const page = createTemporaryObject(vendorPageComp, testCase.parent);
+        const readings = mockOemCenter.refreshCalls;
+        mockDeviceManagement.power = Object.assign({}, mockDeviceManagement.power, {activeProfile: "performance"});
+        // They take on the new mode a moment later.
+        compare(mockOemCenter.refreshCalls, readings);
+        tryCompare(mockOemCenter, "refreshCalls", readings + 1, 3000);
+    }
+
+    function test_whatCannotBeChangedSaysWhy() {
+        mockOemCenter.batteryManagement = {batteryPresent: true, chargeEndThreshold: 80, canControlChargeLimit: false};
+        mockOemCenter.keyboardBacklight = {currentLevel: 0, maxLevel: 3, canControl: false};
+        mockDeviceManagement.power = {sampledAtUtcMs: 1, profiles: []};
+        const page = createTemporaryObject(vendorPageComp, testCase.parent);
+        const battery = findChild(page, "vendorBatteryCard");
+        verify(!findChild(page, "batteryLimitButton_60").enabled);
+        mockOemCenter.tools = [tool("asusctl", {serviceStatus: "inactive"})];
+        verify(battery.note.includes("asusd"));
+        // A service that did not answer in time may well be running.
+        mockOemCenter.tools = [tool("asusctl", {serviceStatus: "unknown"})];
+        compare(battery.note, "It cannot be changed at the moment.");
+        // Without it, the desktop's own setting remains.
+        mockOemCenter.tools = [tool("asusctl", {serviceStatus: "inactive", installStatus: "not_installed"})];
+        verify(battery.note.includes("system settings"));
+        const keyboard = findChild(page, "vendorKeyboardCard");
+        verify(!findChild(page, "kbdLevelButton_3").enabled);
+        compare(keyboard.headline, "The light is off");
+        verify(keyboard.note.length > 0);
+        verify(!findChild(page, "profileOption-balanced"));
+
+        mockOemCenter.batteryManagement = {batteryPresent: true, chargeEndThreshold: -1};
+        compare(battery.headline, "This computer has no charge limit");
+        verify(!findChild(page, "batteryLimitButton_60").visible);
+        mockOemCenter.batteryManagement = {batteryPresent: false};
+        verify(!battery.visible);
+        compare(page.statusLabel("read_only"), "Shown only");
+        compare(page.statusLabel("unsupported"), "Not on this computer");
         compare(page.statusLabel("unknown"), "Unknown");
-        compare(page.statusLabel("read_only"), "Read-Only");
-
     }
 
-    function test_controlsToolLaunchAndRoStoreRequireExplicitConfirmation() {
-        mockOemCenter.lastProfileSet = "";
-        mockOemCenter.lastBatteryLimitSet = -1;
-        mockOemCenter.lastKbdLevelSet = -1;
-        mockOemCenter.lastLaunchedTool = "";
-        mockOemCenter.lastRoStorePackage = "";
-        mockOemCenter.batteryManagement = {
-            batteryPresent: true,
-            batteryName: "BAT0",
-            chargeLimitStatus: "supported",
-            chargeEndThreshold: 80,
-            canControlChargeLimit: true,
-            protectionStatus: "unsupported",
-            protectionMode: "",
-            reason: "Controlled via asusd D-Bus."
-        };
-        mockOemCenter.keyboardBacklight = {
-            status: "supported",
-            deviceId: "asus::kbd_backlight",
-            currentLevel: 1,
-            maxLevel: 3,
-            canControl: true,
-            reason: "Controlled via UPower KbdBacklight."
-        };
-        mockOemCenter.tools = [
-            {
-                id: "rog-control-center",
-                displayName: "ROG Control Center",
-                installStatus: "installed",
-                version: "6.0.12",
-                serviceStatus: "active",
-                compatibilityStatus: "compatible",
-                compatibilityReason: "Compatible",
-                canLaunch: true,
-                versionMismatch: false,
-                sessionAvailabilityReason: "Ready in Wayland session."
-            }
-        ];
-        mockOemCenter.roStoreBoundary = {
-            available: true,
-            status: "launch_app_only",
-            reason: "Ro-Store installed; app launch only."
-        };
+    function test_otherMakersUseTheirOwnWords() {
+        mockOemCenter.vendorId = "lenovo";
+        mockOemCenter.identity = {canonicalVendorName: "Lenovo", productModel: "Lenovo Yoga Slim 7"};
+        mockOemCenter.batteryManagement = {batteryPresent: true, chargeEndThreshold: -1, canControlChargeLimit: false,
+                                           protectionMode: "Conservation Mode On"};
+        mockOemCenter.graphics = {muxMode: "Render offload: supported"};
+        const page = createTemporaryObject(vendorPageComp, testCase.parent);
+        // The model already carries the maker's name.
+        compare(findChild(page, "vendorPageTitle").title, "Lenovo Yoga Slim 7");
+        const battery = findChild(page, "vendorBatteryCard");
+        compare(battery.headline, "Charging stops early");
+        verify(battery.note.length > 0 && !battery.note.includes("asusd"));
+        mockOemCenter.batteryManagement = Object.assign({}, mockOemCenter.batteryManagement, {protectionMode: "Conservation Mode Off"});
+        compare(battery.headline, "The battery is charged completely");
+        // Nothing can be chosen here, so nothing is offered.
+        const graphics = findChild(page, "vendorGraphicsCard");
+        compare(graphics.note, "");
+        compare(graphics.actionText, "");
+        mockOemCenter.graphics = {muxMode: "dGPU Disabled (Eco)"};
+        compare(graphics.headline, "The fast card is switched off");
+        compare(page.fanSentence("silent"), "The fans run quietly");
+        compare(page.fanSentence("full-speed"), "The fans cool as much as they can");
+        compare(page.fanSentence("3"), "The fans follow a fixed setting");
+
+        mockOemCenter.identity = {canonicalVendorName: "ASUS", productModel: "ROG Zephyrus G14 GA403UV_GA403UV"};
+        compare(findChild(page, "vendorPageTitle").title, "ASUS ROG Zephyrus G14 GA403UV");
+    }
+
+    function test_missingProgramsAreOfferedInRoStore() {
+        mockOemCenter.tools = [tool("asusctl", {installStatus: "not_installed"}), tool("rog-control-center", {installStatus: "not_installed"}),
+                               tool("mcontrolcenter", {vendorId: "msi", hardwareCompatible: false})];
         mockOemCenter.packageRecommendations = [
-            {
-                toolId: "asusctl",
-                packageId: "asusctl",
-                packageIdValid: true,
-                distroRepoAvailability: "third_party_copr",
-                roRepoRequired: true,
-                license: "MPL-2.0",
-                handoffReason: "Opens Ro-Store."
-            },
-            {
-                toolId: "fw-ectool",
-                packageId: "unknown",
-                packageIdValid: false,
-                distroRepoAvailability: "upstream_only",
-                roRepoRequired: true,
-                license: "BSD-3-Clause",
-                handoffReason: "Unknown package ID."
-            }
+            {toolId: "asusctl", packageId: "asusctl", packageIdValid: true},
+            {toolId: "rog-control-center", packageId: "unknown", packageIdValid: false}
         ];
-
-        const page = createTemporaryObject(vendorPageComp, testCase);
-        verify(page);
-        waitForRendering(page);
-
-        verify(page.canControlBatteryLimit());
-        verify(page.canControlKeyboardBacklight());
-        verify(page.canLaunchToolId("rog-control-center"));
-
-        // Clicking battery 60% opens confirmation dialog; does NOT apply until accepted
-        const batBtn = findChild(page, "batteryLimitButton_60");
-        verify(batBtn);
-        verify(batBtn.enabled);
-        batBtn.clicked();
-        compare(mockOemCenter.lastBatteryLimitSet, -1);
-        const dialog = findChild(page, "vendorActionConfirmDialog");
-        verify(dialog);
-        tryVerify(() => dialog.opened);
-        dialog.accept();
-        compare(mockOemCenter.lastBatteryLimitSet, 60);
-
-        // Clicking keyboard level 3 requires confirmation
-        const kbdBtn = findChild(page, "kbdLevelButton_3");
-        verify(kbdBtn);
-        verify(kbdBtn.enabled);
-        kbdBtn.clicked();
-        compare(mockOemCenter.lastKbdLevelSet, -1);
-        dialog.accept();
-        compare(mockOemCenter.lastKbdLevelSet, 3);
-
-        // Launching verified vendor tool requires confirmation
-        const launchBtn = findChild(page, "launchToolButton_rog-control-center");
-        verify(launchBtn);
-        verify(launchBtn.enabled);
-        launchBtn.clicked();
-        compare(mockOemCenter.lastLaunchedTool, "");
-        dialog.accept();
-        compare(mockOemCenter.lastLaunchedTool, "rog-control-center");
-
-        // Ro-Store handoff enabled for valid packageId, disabled for unknown packageId
-        const validRoBtn = findChild(page, "roStoreHandoffButton_asusctl");
-        verify(validRoBtn);
-        verify(validRoBtn.enabled);
-        validRoBtn.clicked();
-        compare(mockOemCenter.lastRoStorePackage, "");
-        dialog.accept();
-        compare(mockOemCenter.lastRoStorePackage, "asusctl");
-
-        const invalidRoBtn = findChild(page, "roStoreHandoffButton_fw-ectool");
-        verify(invalidRoBtn);
-        verify(!invalidRoBtn.enabled);
+        const page = createTemporaryObject(vendorPageComp, testCase.parent);
+        page.currentView = "capabilities";
+        const offered = findChild(page, "roStoreHandoffButton_asusctl");
+        tryVerify(() => offered.visible && offered.enabled);
+        verify(!findChild(page, "launchToolButton_asusctl").visible);
+        verify(!findChild(page, "roStoreHandoffButton_rog-control-center").visible);
+        // Programs for other makers' computers are of no use here.
+        verify(!findChild(page, "roStoreHandoffButton_mcontrolcenter"));
+        offered.clicked();
+        compare(mockOemCenter.requests, ["store asusctl"]);
+        mockOemCenter.roStoreBoundary = {available: false, status: "not_installed"};
+        verify(!offered.enabled);
     }
 
-    function test_actionFeedbackBannerShowsVerificationErrors() {
-        mockOemCenter.lastActionResult = {
-            success: false,
-            status: "verification_failed",
-            message: "Requested 'performance', but daemon reported 'balanced'.",
-            errorDetail: "D-Bus state mismatch"
-        };
-        const page = createTemporaryObject(vendorPageComp, testCase);
-        verify(page);
-        waitForRendering(page);
-
+    function test_failedChangeIsReported() {
+        const page = createTemporaryObject(vendorPageComp, testCase.parent);
         const banner = findChild(page, "vendorActionFeedbackBanner");
-        verify(banner);
-        verify(page.hasActionFeedback);
-        const label = findChild(page, "vendorActionFeedbackLabel");
-        verify(label);
-        verify(label.text.includes("balanced"));
-        verify(label.text.includes("D-Bus state mismatch"));
+        mockOemCenter.lastActionResult = {actionId: "set_battery_charge_limit", success: false, status: "verification_failed",
+                                          message: "Requested 60%, but asusd reported 80%."};
+        verify(banner.visible);
+        compare(banner.text, "The charge limit could not be changed. Try again.");
+        // The next attempt takes the message away.
+        mockOemCenter.actionBusy = true;
+        verify(!banner.visible);
+        mockOemCenter.lastActionResult = {actionId: "set_battery_charge_limit", success: true, status: "applied"};
+        mockOemCenter.actionBusy = false;
+        verify(!banner.visible);
     }
 }

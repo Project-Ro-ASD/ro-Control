@@ -46,7 +46,17 @@ TestCase {
                 {model: "Test pack", name: "BAT1", status: "Full", energyFullWh: 42}
             ]
         })
+        property var requestedProfiles: []
         function refreshPower() {}
+        function setPowerProfile(profile) {
+            requestedProfiles = requestedProfiles.concat([profile]);
+            power = Object.assign({}, power, {busy: true});
+        }
+    }
+
+    QtObject {
+        id: gpuFixture
+        property var metrics: ({})
     }
 
     QtObject {
@@ -166,28 +176,53 @@ TestCase {
         tryCompare(dialog, "visible", false);
     }
 
+    function batteryCards(page) {
+        return Array.from(findChild(page, "powerView").children).filter(item => item.objectName === "batteryMonitoring");
+    }
+
     function test_powerKeepsBatteryValiditySeparate() {
         const page = createTemporaryObject(system, testCase.parent, {section: "power"});
-        const batteryPanel = findChild(page, "batteryMonitoring");
-        verify(batteryPanel);
-        const cards = batteryPanel.contentItem.children.reduce((children, item) => children.concat(Array.from(item.children)), [])
-            .filter(item => item.title === "Test pack · BAT0" || item.title === "Test pack · BAT1");
+        const cards = batteryCards(page);
         compare(cards.length, 2);
-        const batteryReadings = card => card.contentItem.children.reduce((children, item) => children.concat(Array.from(item.children)), [])
-            .filter(item => item.value !== undefined && typeof item.value === "string");
-        compare(batteryReadings(cards[0]).find(row => row.label === "Discharging").value, "0.0%");
-        compare(batteryReadings(cards[0]).find(row => row.label === "Cycles").value, "0");
-        compare(batteryReadings(cards[1]).find(row => row.label === "Full").value, "Charge unavailable");
-        compare(batteryReadings(cards[1]).find(row => row.label === "Cycles").value, "Unavailable");
+        compare(cards[0].headline, "Running on battery");
+        compare(cards[0].reading, "0%");
+        compare(cards[0].tone, "warning");
+        // A battery without a charge reading is not an empty one.
+        compare(cards[1].headline, "Full");
+        compare(cards[1].reading, "");
+        compare(cards[1].tone, "success");
+        verify(cards[1].details.find(row => row.label === "Holds when full").value.includes("42"));
+        verify(!cards[0].details.some(row => row.label === "Holds when full"));
+    }
+
+    function test_openedBatteryDetailsSurviveNewValues() {
+        const original = powerFixture.power;
+        try {
+            const page = createTemporaryObject(system, testCase.parent, {section: "power"});
+            const card = batteryCards(page)[0];
+            const details = findChild(card, "statusCardDetails");
+            details.toggle();
+            verify(details.checked);
+            powerFixture.power = {batteries: [
+                {model: "Test pack", name: "BAT0", percent: 7, status: "Charging", remainingSeconds: 5400}, original.batteries[1]
+            ]};
+            compare(card.reading, "7%");
+            compare(card.headline, "Charging, full in about 1 h 30 min");
+            verify(details.checked);
+            compare(batteryCards(page)[0], card);
+        } finally {
+            powerFixture.power = original;
+        }
     }
 
     function test_profileControlsUseObservedState() {
         const original = powerFixture.power;
         try {
             powerFixture.power = {
+                sampledAtUtcMs: 1,
                 activeProfile: "balanced",
                 profiles: ["balanced", "power-saver"],
-                operation: {requestedProfile: "power-saver", rollback: "unverified"}
+                operation: {requestedProfile: "power-saver", result: "unconfirmed", rollback: "unverified"}
             };
             const page = createTemporaryObject(system, testCase.parent, {section: "power"});
             const saver = findChild(page, "profileOption-power-saver");
@@ -197,12 +232,68 @@ TestCase {
             compare(saver.Accessible.name, "Power saver");
             verify(saver.activeFocusOnTab);
             verify(saver.enabled);
-            verify(!balanced.enabled);
+            verify(balanced.selected && !saver.selected);
             verify(!findChild(page, "profileOption-performance"));
             verify(findChild(page, "profileRollbackStatus").visible);
         } finally {
             powerFixture.power = original;
         }
+    }
+
+    function test_choiceWaitsForValuesThatAreBeingRead() {
+        const original = powerFixture.power;
+        const state = more => Object.assign({sampledAtUtcMs: 1, activeProfile: "balanced", profiles: ["balanced", "power-saver"]}, more);
+        try {
+            powerFixture.requestedProfiles = [];
+            powerFixture.power = state({busy: true});
+            const page = createTemporaryObject(system, testCase.parent, {section: "power"});
+            const saver = findChild(page, "profileOption-power-saver");
+            const balanced = findChild(page, "profileOption-balanced");
+            // The regular refresh does not get in the way.
+            verify(saver.enabled);
+            saver.clicked();
+            verify(!saver.enabled && !balanced.enabled);
+            compare(powerFixture.requestedProfiles, []);
+            powerFixture.power = state();
+            tryCompare(powerFixture, "requestedProfiles", ["power-saver"]);
+            verify(!saver.enabled);
+            powerFixture.power = state({activeProfile: "power-saver", operation: {result: "confirmed"}});
+            tryVerify(() => saver.enabled && saver.selected);
+            compare(powerFixture.requestedProfiles, ["power-saver"]);
+            // The active mode is not requested again.
+            saver.clicked();
+            compare(powerFixture.requestedProfiles, ["power-saver"]);
+        } finally {
+            powerFixture.power = original;
+        }
+    }
+
+    function test_missingModeServiceIsExplained() {
+        const original = powerFixture.power;
+        try {
+            powerFixture.power = {sampledAtUtcMs: 1, profiles: [], batteries: []};
+            const page = createTemporaryObject(system, testCase.parent, {section: "power"});
+            let opened = 0;
+            page.openPowerServiceRequested.connect(() => ++opened);
+            const card = Array.from(findChild(page, "powerView").children).find(item => item.subject === "Power mode");
+            compare(card.headline, "The mode cannot be changed");
+            verify(card.explanation.length > 0);
+            findChild(card, "statusCardAction").clicked();
+            compare(opened, 1);
+        } finally {
+            powerFixture.power = original;
+        }
+    }
+
+    function test_missingReadingIsNotAMissingSensor() {
+        const page = createTemporaryObject(system, testCase.parent, {section: "power", gpuMonitor: gpuFixture});
+        const card = Array.from(findChild(page, "powerView").children).find(item => item.subject === "Power use right now");
+        gpuFixture.metrics = {meta: {valid: true}, powerDrawW: 24};
+        compare(card.headline, "The graphics card draws 24.0 W");
+        gpuFixture.metrics = {meta: {valid: true}};
+        compare(card.headline, "This computer does not report its power use");
+        gpuFixture.metrics = {meta: {valid: false, status: "unavailable"}};
+        compare(card.headline, "The power use cannot be read at the moment");
     }
 
     function test_platformRequiresEnvironmentEvidence() {
@@ -276,56 +367,21 @@ TestCase {
         compare(page.networkValueText(), "—");
     }
 
-    function test_powerGamingAndApplicationProfileControls() {
-        const gmMock = Qt.createQmlObject(
+    function test_gameModeSaysWhatItDoes() {
+        const status = createTemporaryQmlObject(
             'import QtQuick; QtObject { property string state: "external"; property int refreshes: 0; function refresh() { refreshes++; } }',
             testCase);
-        const profileMock = Qt.createQmlObject(
-            'import QtQuick; QtObject {' +
-            ' property bool providerAvailable: true;' +
-            ' property bool holdSupported: true;' +
-            ' property bool holdActionsEnabled: true;' +
-            ' property bool thermalSafetyActive: false;' +
-            ' property bool autoApplyEnabled: false;' +
-            ' property bool acOnlyPerformance: true;' +
-            ' property bool conflictActive: true;' +
-            ' property bool requestInFlight: false;' +
-            ' property int externalHoldCount: 1;' +
-            ' property string lastOperationCode: "hold_active";' +
-            ' property var activeHolds: [' +
-            '   {cookie: 101, appId: "steam:app:1091500", displayName: "Cyber Fixture", intent: "gaming", profile: "performance", ownedByRoControl: true},' +
-            '   {cookie: 0, appId: "org.external.Session", displayName: "org.external.Session", intent: "external", profile: "power-saver", ownedByRoControl: false}' +
-            ' ];' +
-            ' property var runningApplications: [{appId: "steam:app:1091500", pid: 4100, startTimeTicks: 91000}];' +
-            ' property var discoveredApplications: [' +
-            '   {appId: "steam:app:1091500", displayName: "Cyber Fixture", sourceKind: "proton_game", hasRule: true, rule: {intent: "gaming", allowOnBattery: false}}' +
-            ' ];' +
-            ' property string releasedId: "";' +
-            ' function refreshProvider() {}' +
-            ' function releaseHoldForApplication(id) { releasedId = id; }' +
-            ' function setApplicationRule() { return true; }' +
-            ' function removeApplicationRule() { return true; }' +
-            ' function requestHoldForApplication() {}' +
-            '}',
-            testCase);
         const page = createTemporaryObject(system, testCase.parent, {
-            section: "power",
-            gameModeVisible: true,
-            gameModeStatus: gmMock,
-            applicationProfileManager: profileMock
+            section: "power", gameModeVisible: true, gameModeStatus: status
         });
         verify(page);
-        compare(page.gameModeLabel(gmMock.state), "Active for another client");
-        const card = findChild(page, "applicationProfilesCard");
-        verify(card && card.visible);
-        const summary = findChild(card, "activeProfileHoldsSummary");
-        verify(summary);
-        compare(summary.value, "1 owned · 1 external");
-        const autoSwitch = findChild(card, "autoApplyProfilesSwitch");
-        const acSwitch = findChild(card, "acOnlyProfilesSwitch");
-        verify(autoSwitch && !autoSwitch.checked);
-        verify(acSwitch && acSwitch.checked);
-        gmMock.destroy();
-        profileMock.destroy();
+        verify(status.refreshes > 0);
+        const card = Array.from(findChild(page, "powerView").children).find(item => item.subject === "Game mode");
+        verify(card.visible);
+        compare(card.headline, "On, a game is using it");
+        status.state = "error";
+        compare(card.headline, "It does not respond");
+        status.state = "not_detected";
+        verify(!card.visible);
     }
 }

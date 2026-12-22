@@ -443,6 +443,7 @@ ro_control_register_test(test_driver_center)
 qt_add_executable(test_oem_providers test_oem_providers.cpp)
 ro_control_configure_test(test_oem_providers)
 target_link_libraries(test_oem_providers PRIVATE
+    Qt6::DBus
     Qt6::Test
     ro-control-backend
 )

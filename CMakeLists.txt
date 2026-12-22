@@ -343,6 +343,11 @@ qt_add_qml_module(ro-control
         src/qml/components/SidebarMenu.qml
         src/qml/components/FanSettingsPopup.qml
         src/qml/components/GpuDriverCard.qml
+        src/qml/components/StatusCard.qml
+        src/qml/components/StatusTile.qml
+        src/qml/components/ChoiceTile.qml
+        src/qml/components/PowerModeCard.qml
+        src/qml/components/PowerView.qml
         src/qml/components/FanRescanPopup.qml
     RESOURCES
         ${RO_CONTROL_NAVIGATION_ICONS}

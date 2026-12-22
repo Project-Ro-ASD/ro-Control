@@ -1,10 +1,21 @@
+#include <QDBusConnection>
+#include <QDBusError>
+#include <QDBusMessage>
+#include <QDBusVariant>
+#include <QDBusVirtualObject>
 #include <QDir>
 #include <QFile>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QProcess>
+#include <QScopeGuard>
+#include <QSemaphore>
 #include <QSignalSpy>
 #include <QTemporaryDir>
 #include <QTest>
+#include <QThreadPool>
+
+#include <atomic>
 
 #include "oem/oemcenter.h"
 #include "system/hardwareprobe.h"
@@ -24,12 +35,121 @@ bool writeFile(const QString &path, const QString &content) {
   return true;
 }
 
+// An ASUS laptop with a battery that stops charging at 80%, asusd and the
+// service that switches power modes on Fedora.
+OemProbeHooks asusLaptop(const QTemporaryDir &sysfs) {
+  const auto battery =
+      sysfs.filePath(QStringLiteral("class/power_supply/BAT0/"));
+  writeFile(battery + QStringLiteral("type"), QStringLiteral("Battery\n"));
+  writeFile(battery + QStringLiteral("charge_control_end_threshold"),
+            QStringLiteral("80\n"));
+  writeFile(sysfs.filePath(QStringLiteral("firmware/acpi/platform_profile")),
+            QStringLiteral("balanced\n"));
+
+  OemProbeHooks hooks;
+  hooks.sysfsRoot = sysfs.path();
+  hooks.queryIdentity = [](bool) {
+    HardwareProbe::DmiInfo dmi;
+    dmi.sysVendor = QStringLiteral("ASUSTeK COMPUTER INC.");
+    dmi.productName = QStringLiteral("ROG Zephyrus G14");
+    dmi.chassisType = QStringLiteral("10");
+    return HardwareProbe::buildVendorHardwareIdentity(dmi,
+                                                      QStringLiteral("x86_64"));
+  };
+  hooks.isModuleLoaded = [](const QString &module) {
+    return module == QStringLiteral("asus_nb_wmi");
+  };
+  hooks.isToolInstalled = [](const QString &bin) {
+    return bin == QStringLiteral("asusctl");
+  };
+  hooks.queryToolVersion = [](const QString &) {
+    return QStringLiteral("6.0.12");
+  };
+  hooks.queryServiceStatus = [](const QString &service) {
+    return service == QStringLiteral("asusd.service") ||
+                   service == QStringLiteral("tuned-ppd.service")
+               ? QStringLiteral("active")
+               : QStringLiteral("not_found");
+  };
+  hooks.analyzeHybridGraphics = []() { return HybridGraphicsInfo{}; };
+  return hooks;
+}
+
 } // namespace
+
+// Stands in for asusd, which owns the charge limit of ASUS batteries. Like the
+// real service, and unlike an exported Qt property, it accepts only a byte.
+class AsusdPlatform : public QDBusVirtualObject {
+  Q_OBJECT
+
+public:
+  int limit = 80;
+  bool ignoresWrites = false;
+
+  QString introspect(const QString &) const override {
+    return QStringLiteral("<interface name=\"xyz.ljones.Platform\">"
+                          "<property name=\"ChargeControlEndThreshold\" "
+                          "type=\"y\" access=\"readwrite\"/></interface>");
+  }
+
+  bool handleMessage(const QDBusMessage &message,
+                     const QDBusConnection &bus) override {
+    const auto arguments = message.arguments();
+    if (message.interface() !=
+            QStringLiteral("org.freedesktop.DBus.Properties") ||
+        arguments.value(0) != QStringLiteral("xyz.ljones.Platform") ||
+        arguments.value(1) != QStringLiteral("ChargeControlEndThreshold"))
+      return false;
+    if (message.member() == QStringLiteral("Get"))
+      return bus.send(message.createReply(QVariant::fromValue(
+          QDBusVariant(QVariant::fromValue(static_cast<uchar>(limit))))));
+    const auto value = arguments.value(2).value<QDBusVariant>().variant();
+    if (value.typeId() != QMetaType::UChar)
+      return bus.send(message.createErrorReply(
+          QDBusError::InvalidArgs, QStringLiteral("incorrect type")));
+    if (!ignoresWrites)
+      limit = value.toInt();
+    return bus.send(message.createReply());
+  }
+};
 
 class TestOemProviders : public QObject {
   Q_OBJECT
 
+  QTemporaryDir m_busDir;
+  QProcess m_bus;
+  QString m_busAddress;
+
 private slots:
+  // No test may reach the services of the computer it runs on.
+  void initTestCase() {
+    QVERIFY(m_busDir.isValid());
+    const auto config = m_busDir.filePath(QStringLiteral("bus.conf"));
+    QVERIFY(writeFile(
+        config,
+        QStringLiteral("<busconfig><type>session</type>"
+                       "<listen>unix:tmpdir=%1</listen>"
+                       "<policy context='default'><allow send_destination='*'/>"
+                       "<allow receive_sender='*'/><allow own='*'/>"
+                       "</policy></busconfig>")
+            .arg(m_busDir.path())));
+    m_bus.start(QStringLiteral("dbus-daemon"),
+                {QStringLiteral("--nofork"),
+                 QStringLiteral("--print-address=1"),
+                 QStringLiteral("--config-file=") + config});
+    if (m_bus.waitForStarted() && m_bus.waitForReadyRead(10000))
+      m_busAddress = QString::fromUtf8(m_bus.readLine().trimmed());
+    qputenv("DBUS_SYSTEM_BUS_ADDRESS",
+            m_busAddress.isEmpty() ? "unix:path=/nonexistent/ro-control-test"
+                                   : m_busAddress.toUtf8());
+  }
+
+  void cleanupTestCase() {
+    QDBusConnection::disconnectFromBus(QStringLiteral("asusd"));
+    m_bus.terminate();
+    m_bus.waitForFinished(3000);
+  }
+
   void init() {
     qunsetenv("RO_CONTROL_DMI_DIR");
     qunsetenv("RO_CONTROL_DEVICETREE_MODEL_PATH");
@@ -593,23 +713,15 @@ private slots:
     hooks.analyzeHybridGraphics = []() { return HybridGraphicsInfo{}; };
 
     bool simulateVerifyMismatch = false;
-    hooks.setPerformanceProfile = [&](const QString &profile) {
+    hooks.setBatteryChargeLimit = [&](const QString &bat, int percent) {
       OemActionResult r;
       if (simulateVerifyMismatch) {
         r.success = false;
         r.status = QStringLiteral("verification_failed");
-        r.verifiedValue = QStringLiteral("balanced");
+        r.verifiedValue = QStringLiteral("80");
         r.message = QStringLiteral("Read-back mismatch.");
         return r;
       }
-      r.success = true;
-      r.status = QStringLiteral("applied");
-      r.verifiedValue = profile;
-      r.message = QStringLiteral("Applied and verified.");
-      return r;
-    };
-    hooks.setBatteryChargeLimit = [](const QString &bat, int percent) {
-      OemActionResult r;
       r.success = (bat == QStringLiteral("BAT0"));
       r.status =
           r.success ? QStringLiteral("applied") : QStringLiteral("failed");
@@ -635,10 +747,6 @@ private slots:
     QCOMPARE(snap.keyboardBacklight.maxLevel, 3);
 
     // 1. Unconfirmed control attempts must be rejected.
-    QCOMPARE(center.setPerformanceProfile(QStringLiteral("performance"), false)
-                 .value(QStringLiteral("status"))
-                 .toString(),
-             QStringLiteral("rejected"));
     QCOMPARE(center.setBatteryChargeLimit(60, false)
                  .value(QStringLiteral("status"))
                  .toString(),
@@ -649,10 +757,6 @@ private slots:
              QStringLiteral("rejected"));
 
     // 2. Unsupported values must be rejected.
-    QCOMPARE(center.setPerformanceProfile(QStringLiteral("overclock-max"), true)
-                 .value(QStringLiteral("status"))
-                 .toString(),
-             QStringLiteral("rejected"));
     QCOMPARE(center.setBatteryChargeLimit(15, true)
                  .value(QStringLiteral("status"))
                  .toString(),
@@ -664,23 +768,15 @@ private slots:
 
     // 3. Verification mismatch surfaces honestly and preserves prior state.
     simulateVerifyMismatch = true;
-    const QVariantMap mismatchRes =
-        center.setPerformanceProfile(QStringLiteral("performance"), true);
+    const QVariantMap mismatchRes = center.setBatteryChargeLimit(60, true);
     QVERIFY(!mismatchRes.value(QStringLiteral("success")).toBool());
     QCOMPARE(mismatchRes.value(QStringLiteral("status")).toString(),
              QStringLiteral("verification_failed"));
-    QCOMPARE(center.snapshot().performanceProfile.currentProfile,
-             QStringLiteral("balanced"));
+    QCOMPARE(center.snapshot().batteryManagement.chargeEndThreshold, 80);
 
     // 4. Valid confirmed actions succeed and update snapshot with verified
     // values.
     simulateVerifyMismatch = false;
-    QVERIFY(center.setPerformanceProfile(QStringLiteral("performance"), true)
-                .value(QStringLiteral("success"))
-                .toBool());
-    QCOMPARE(center.snapshot().performanceProfile.currentProfile,
-             QStringLiteral("performance"));
-
     QVERIFY(center.setBatteryChargeLimit(60, true)
                 .value(QStringLiteral("success"))
                 .toBool());
@@ -690,6 +786,151 @@ private slots:
                 .value(QStringLiteral("success"))
                 .toBool());
     QCOMPARE(center.snapshot().keyboardBacklight.currentLevel, 3);
+  }
+
+  void testPowerModesAreControllableThroughTunedPpd() {
+    QTemporaryDir sysfs;
+    QVERIFY(sysfs.isValid());
+    auto hooks = asusLaptop(sysfs);
+    OemCenter center;
+    center.setProbeHooks(hooks);
+    QVERIFY(center.evaluateSnapshot(true).performanceProfile.canControl);
+
+    hooks.queryServiceStatus = [](const QString &) {
+      return QStringLiteral("inactive");
+    };
+    center.setProbeHooks(hooks);
+    QVERIFY(!center.evaluateSnapshot(true).performanceProfile.canControl);
+  }
+
+  // On a busy computer systemctl may not answer in time.
+  void testUnansweredServiceQueryIsAskedAgain() {
+    QTemporaryDir sysfs;
+    QTemporaryDir programs;
+    QVERIFY(sysfs.isValid() && programs.isValid());
+    const auto program = [&programs](const char *name, const char *script) {
+      const auto path = programs.filePath(QString::fromLatin1(name));
+      return writeFile(path, QStringLiteral("#!/bin/sh\n") +
+                                 QString::fromLatin1(script)) &&
+             QFile::setPermissions(path, QFile::ReadOwner | QFile::ExeOwner);
+    };
+    QVERIFY(program("asusctl", "echo asusctl 6.0.12\n"));
+    QVERIFY(program("systemctl", "[ -e \"$0.answers\" ] && echo active\n"));
+    const auto path = qgetenv("PATH");
+    const auto restore = qScopeGuard([&path] { qputenv("PATH", path); });
+    qputenv("PATH", programs.path().toLocal8Bit());
+
+    auto hooks = asusLaptop(sysfs);
+    hooks.isToolInstalled = {};
+    hooks.queryToolVersion = {};
+    hooks.queryServiceStatus = {};
+    OemCenter center;
+    center.setProbeHooks(hooks);
+    const auto changeable = [&center] {
+      return center.evaluateSnapshot(false)
+          .batteryManagement.canControlChargeLimit;
+    };
+    QVERIFY(!changeable());
+    QVERIFY(writeFile(programs.filePath(QStringLiteral("systemctl.answers")),
+                      QString()));
+    QVERIFY(changeable());
+    // What it did answer is not asked again right away.
+    QVERIFY(
+        QFile::remove(programs.filePath(QStringLiteral("systemctl.answers"))));
+    QVERIFY(changeable());
+  }
+
+  void testChargeLimitIsSetThroughAsusd() {
+    if (m_busAddress.isEmpty())
+      QSKIP("dbus-daemon is not available");
+    QTemporaryDir sysfs;
+    QVERIFY(sysfs.isValid());
+    OemCenter center;
+    center.setProbeHooks(asusLaptop(sysfs));
+    QVERIFY(
+        center.evaluateSnapshot(true).batteryManagement.canControlChargeLimit);
+    QSignalSpy completed(&center, &OemCenter::actionCompleted);
+    const auto limit = [&center] {
+      return center.snapshot().batteryManagement.chargeEndThreshold;
+    };
+    const auto status = [&center] {
+      return center.lastActionResult().value(QStringLiteral("status"));
+    };
+
+    // Nobody answers for the battery.
+    center.setBatteryChargeLimitAsync(60, true);
+    QTRY_COMPARE(completed.size(), 1);
+    QCOMPARE(status(), QStringLiteral("failed"));
+    QCOMPARE(limit(), 80);
+
+    auto bus =
+        QDBusConnection::connectToBus(m_busAddress, QStringLiteral("asusd"));
+    AsusdPlatform asusd;
+    QVERIFY(bus.registerVirtualObject(QStringLiteral("/xyz/ljones"), &asusd));
+    QVERIFY(bus.registerService(QStringLiteral("xyz.ljones.Asusd")));
+    center.setBatteryChargeLimitAsync(60, true);
+    QTRY_COMPARE(completed.size(), 2);
+    QCOMPARE(status(), QStringLiteral("applied"));
+    QCOMPARE(asusd.limit, 60);
+    QCOMPARE(limit(), 60);
+
+    // The page only shows what asusd confirms.
+    asusd.ignoresWrites = true;
+    center.setBatteryChargeLimitAsync(100, true);
+    QTRY_COMPARE(completed.size(), 3);
+    QCOMPARE(status(), QStringLiteral("verification_failed"));
+    QCOMPARE(limit(), 60);
+  }
+
+  void testRefreshDoesNotUndoAChangeMadeMeanwhile() {
+    QTemporaryDir sysfs;
+    QVERIFY(sysfs.isValid());
+    auto hooks = asusLaptop(sysfs);
+    std::atomic<bool> hold = false;
+    QSemaphore limitRead;
+    QSemaphore goOn;
+    // The keyboard is asked after the battery.
+    hooks.queryKbdBacklightUpower = [&](int *current, int *maximum) {
+      if (hold.exchange(false)) {
+        limitRead.release();
+        goOn.acquire();
+      }
+      *current = 1;
+      *maximum = 3;
+      return true;
+    };
+    hooks.setBatteryChargeLimit = [&](const QString &, int percent) {
+      writeFile(sysfs.filePath(QStringLiteral(
+                    "class/power_supply/BAT0/charge_control_end_threshold")),
+                QString::number(percent));
+      OemActionResult result;
+      result.success = true;
+      result.status = QStringLiteral("applied");
+      result.verifiedValue = QString::number(percent);
+      return result;
+    };
+    OemCenter center;
+    center.setProbeHooks(hooks);
+    center.evaluateSnapshot(true);
+
+    // A failed check must not leave the reader waiting for ever.
+    const auto cleanup = qScopeGuard([&goOn] {
+      goOn.release();
+      QThreadPool::globalInstance()->waitForDone();
+    });
+    hold = true;
+    center.refreshAsync(true);
+    QVERIFY(limitRead.tryAcquire(1, 10000));
+    QVERIFY(center.setBatteryChargeLimit(60, true)
+                .value(QStringLiteral("success"))
+                .toBool());
+    QList<int> shown;
+    connect(&center, &OemCenter::snapshotChanged, this, [&] {
+      shown.append(center.snapshot().batteryManagement.chargeEndThreshold);
+    });
+    goOn.release();
+    QTRY_VERIFY(!center.busy());
+    QCOMPARE(shown, QList<int>{60});
   }
 
   void testRoStoreHandoffPresentAbsentAndInvalidPackageIdRejection() {

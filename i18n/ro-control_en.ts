@@ -873,137 +873,137 @@ No packages will be installed automatically.</translation>
         <translation>Invalid block device inventory.</translation>
     </message>
     <message>
-        <location filename="../src/backend/monitor/devicemanagement.cpp" line="546"/>
+        <location filename="../src/backend/monitor/devicemanagement.cpp" line="573"/>
         <source>The selected power profile is unavailable.</source>
         <translation>The selected power profile is unavailable.</translation>
     </message>
     <message>
-        <location filename="../src/backend/monitor/devicemanagement.cpp" line="583"/>
+        <location filename="../src/backend/monitor/devicemanagement.cpp" line="610"/>
         <source>The new power profile could not be confirmed.</source>
         <translation>The new power profile could not be confirmed.</translation>
     </message>
     <message>
-        <location filename="../src/backend/monitor/devicemanagement.cpp" line="587"/>
+        <location filename="../src/backend/monitor/devicemanagement.cpp" line="614"/>
         <source>Power profile applied.</source>
         <translation>Power profile applied.</translation>
     </message>
     <message>
-        <location filename="../src/backend/monitor/devicemanagement.cpp" line="608"/>
+        <location filename="../src/backend/monitor/devicemanagement.cpp" line="635"/>
         <source>The selected device is no longer available.</source>
         <translation>The selected device is no longer available.</translation>
     </message>
     <message>
-        <location filename="../src/backend/monitor/devicemanagement.cpp" line="617"/>
+        <location filename="../src/backend/monitor/devicemanagement.cpp" line="644"/>
         <source>SMART is unavailable for this device.</source>
         <translation>SMART is unavailable for this device.</translation>
     </message>
     <message>
-        <location filename="../src/backend/monitor/devicemanagement.cpp" line="631"/>
+        <location filename="../src/backend/monitor/devicemanagement.cpp" line="658"/>
         <source>SMART data could not be read. %1</source>
         <translation>SMART data could not be read. %1</translation>
     </message>
     <message>
-        <location filename="../src/backend/monitor/devicemanagement.cpp" line="634"/>
+        <location filename="../src/backend/monitor/devicemanagement.cpp" line="661"/>
         <source>SMART health check passed.</source>
         <translation>SMART health check passed.</translation>
     </message>
     <message>
-        <location filename="../src/backend/monitor/devicemanagement.cpp" line="635"/>
+        <location filename="../src/backend/monitor/devicemanagement.cpp" line="662"/>
         <source>SMART reports a failing drive.</source>
         <translation>SMART reports a failing drive.</translation>
     </message>
     <message>
-        <location filename="../src/backend/monitor/devicemanagement.cpp" line="641"/>
+        <location filename="../src/backend/monitor/devicemanagement.cpp" line="668"/>
         <source>Temperature %1 °C.</source>
         <translation>Temperature %1 °C.</translation>
     </message>
     <message>
-        <location filename="../src/backend/monitor/devicemanagement.cpp" line="650"/>
+        <location filename="../src/backend/monitor/devicemanagement.cpp" line="677"/>
         <source>NVMe endurance used: %1%.</source>
         <translation>NVMe endurance used: %1%.</translation>
     </message>
     <message>
-        <location filename="../src/backend/monitor/devicemanagement.cpp" line="654"/>
+        <location filename="../src/backend/monitor/devicemanagement.cpp" line="681"/>
         <source>NVMe media errors: %1.</source>
         <translation>NVMe media errors: %1.</translation>
     </message>
     <message>
-        <location filename="../src/backend/monitor/devicemanagement.cpp" line="660"/>
+        <location filename="../src/backend/monitor/devicemanagement.cpp" line="687"/>
         <source>Power-on hours: %1.</source>
         <translation>Power-on hours: %1.</translation>
     </message>
     <message>
-        <location filename="../src/backend/monitor/devicemanagement.cpp" line="664"/>
+        <location filename="../src/backend/monitor/devicemanagement.cpp" line="691"/>
         <source>SMART also reported historical errors or warning thresholds.</source>
         <translation>SMART also reported historical errors or warning thresholds.</translation>
     </message>
     <message>
-        <location filename="../src/backend/monitor/devicemanagement.cpp" line="690"/>
+        <location filename="../src/backend/monitor/devicemanagement.cpp" line="717"/>
         <source>Unmount all filesystems and close active mappings before removing the drive.</source>
         <translation>Unmount all filesystems and close active mappings before removing the drive.</translation>
     </message>
     <message>
-        <location filename="../src/backend/monitor/devicemanagement.cpp" line="704"/>
+        <location filename="../src/backend/monitor/devicemanagement.cpp" line="731"/>
         <source>Drive removal could not be confirmed.</source>
         <translation>Drive removal could not be confirmed.</translation>
     </message>
     <message>
-        <location filename="../src/backend/monitor/devicemanagement.cpp" line="707"/>
+        <location filename="../src/backend/monitor/devicemanagement.cpp" line="734"/>
         <source>Drive powered off. It is safe to remove.</source>
         <translation>Drive powered off. It is safe to remove.</translation>
     </message>
     <message>
-        <location filename="../src/backend/monitor/devicemanagement.cpp" line="717"/>
+        <location filename="../src/backend/monitor/devicemanagement.cpp" line="744"/>
         <source>This action is unavailable for the selected filesystem.</source>
         <translation>This action is unavailable for the selected filesystem.</translation>
     </message>
     <message>
-        <location filename="../src/backend/monitor/devicemanagement.cpp" line="732"/>
+        <location filename="../src/backend/monitor/devicemanagement.cpp" line="759"/>
         <source>The resulting mount state could not be confirmed.</source>
         <translation>The resulting mount state could not be confirmed.</translation>
     </message>
     <message>
-        <location filename="../src/backend/monitor/devicemanagement.cpp" line="735"/>
+        <location filename="../src/backend/monitor/devicemanagement.cpp" line="762"/>
         <source>Filesystem mounted.</source>
         <translation>Filesystem mounted.</translation>
     </message>
     <message>
-        <location filename="../src/backend/monitor/devicemanagement.cpp" line="736"/>
+        <location filename="../src/backend/monitor/devicemanagement.cpp" line="763"/>
         <source>Filesystem unmounted.</source>
         <translation>Filesystem unmounted.</translation>
     </message>
     <message>
-        <location filename="../src/backend/monitor/devicemanagement.cpp" line="760"/>
+        <location filename="../src/backend/monitor/devicemanagement.cpp" line="787"/>
         <source>The selected open network is no longer available.</source>
         <translation>The selected open network is no longer available.</translation>
     </message>
     <message>
-        <location filename="../src/backend/monitor/devicemanagement.cpp" line="781"/>
+        <location filename="../src/backend/monitor/devicemanagement.cpp" line="808"/>
         <source>The resulting Wi-Fi connection could not be confirmed.</source>
         <translation>The resulting Wi-Fi connection could not be confirmed.</translation>
     </message>
     <message>
-        <location filename="../src/backend/monitor/devicemanagement.cpp" line="784"/>
+        <location filename="../src/backend/monitor/devicemanagement.cpp" line="811"/>
         <source>Wi-Fi network connected.</source>
         <translation>Wi-Fi network connected.</translation>
     </message>
     <message>
-        <location filename="../src/backend/monitor/devicemanagement.cpp" line="800"/>
+        <location filename="../src/backend/monitor/devicemanagement.cpp" line="827"/>
         <source>The selected connection profile is no longer available.</source>
         <translation>The selected connection profile is no longer available.</translation>
     </message>
     <message>
-        <location filename="../src/backend/monitor/devicemanagement.cpp" line="819"/>
+        <location filename="../src/backend/monitor/devicemanagement.cpp" line="846"/>
         <source>The resulting connection state could not be confirmed.</source>
         <translation>The resulting connection state could not be confirmed.</translation>
     </message>
     <message>
-        <location filename="../src/backend/monitor/devicemanagement.cpp" line="822"/>
+        <location filename="../src/backend/monitor/devicemanagement.cpp" line="849"/>
         <source>Profile connected.</source>
         <translation>Profile connected.</translation>
     </message>
     <message>
-        <location filename="../src/backend/monitor/devicemanagement.cpp" line="823"/>
+        <location filename="../src/backend/monitor/devicemanagement.cpp" line="850"/>
         <source>Profile disconnected.</source>
         <translation>Profile disconnected.</translation>
     </message>
@@ -1011,721 +1011,1155 @@ No packages will be installed automatically.</translation>
 <context>
     <name>DiagnosticsPage</name>
     <message>
-        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="432"/>
-        <source>Subject: %1</source>
-        <translation>Subject: %1</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="42"/>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="235"/>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="299"/>
         <source>Normal</source>
         <translation>Normal</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="43"/>
-        <source>Informational</source>
-        <translation>Informational</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="44"/>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="301"/>
         <source>Warning</source>
         <translation>Warning</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="45"/>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="302"/>
         <source>Critical</source>
         <translation>Critical</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="46"/>
-        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="207"/>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="303"/>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="440"/>
         <source>Unknown</source>
         <translation>Unknown</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="52"/>
-        <source>Valid evidence</source>
-        <translation>Valid evidence</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="53"/>
-        <source>Stale sample</source>
-        <translation>Stale sample</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="54"/>
-        <source>Invalid measurement</source>
-        <translation>Invalid measurement</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="55"/>
-        <source>Measurement not supported</source>
-        <translation>Measurement not supported</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="56"/>
-        <source>Device suspended</source>
-        <translation>Device suspended</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="57"/>
-        <source>Provider disconnected</source>
-        <translation>Provider disconnected</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="58"/>
-        <source>Access denied</source>
-        <translation>Access denied</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="59"/>
-        <source>Provider error</source>
-        <translation>Provider error</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="60"/>
-        <source>Measurement unavailable</source>
-        <translation>Measurement unavailable</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="61"/>
-        <source>Awaiting evidence</source>
-        <translation>Awaiting evidence</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="67"/>
-        <source>Ongoing</source>
-        <translation>Ongoing</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="68"/>
-        <source>Resolved</source>
-        <translation>Resolved</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="69"/>
-        <source>Subject removed</source>
-        <translation>Subject removed</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="70"/>
-        <source>Current status unverified</source>
-        <translation>Current status unverified</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="76"/>
-        <source>CPU temperature</source>
-        <translation>CPU temperature</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="77"/>
-        <source>CPU utilization</source>
-        <translation>CPU utilization</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="78"/>
-        <source>CPU frequency and topology</source>
-        <translation>CPU frequency and topology</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="79"/>
-        <source>CPU pressure</source>
-        <translation>CPU pressure</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="80"/>
-        <source>CPU thermal throttling counters</source>
-        <translation>CPU thermal throttling counters</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="81"/>
-        <source>Memory, swap and compression</source>
-        <translation>Memory, swap and compression</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="82"/>
-        <source>Memory pressure</source>
-        <translation>Memory pressure</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="83"/>
-        <source>Battery and AC inventory</source>
-        <translation>Battery and AC inventory</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="84"/>
-        <source>Battery capacity and charge</source>
-        <translation>Battery capacity and charge</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="85"/>
-        <source>Graphics inventory</source>
-        <translation>Graphics inventory</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="86"/>
-        <source>Graphics telemetry</source>
-        <translation>Graphics telemetry</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="87"/>
-        <source>GPU temperature policy</source>
-        <translation>GPU temperature policy</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="88"/>
-        <source>Fan safety override</source>
-        <translation>Fan safety override</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="92"/>
-        <source>Storage inventory</source>
-        <translation>Storage inventory</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="93"/>
-        <source>Filesystem capacity and access</source>
-        <translation>Filesystem capacity and access</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="94"/>
-        <source>Drive SMART status</source>
-        <translation>Drive SMART status</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="95"/>
-        <source>Local network inventory</source>
-        <translation>Local network inventory</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="96"/>
-        <source>Local link and counters</source>
-        <translation>Local link and counters</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="97"/>
-        <source>Service inventory</source>
-        <translation>Service inventory</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="98"/>
-        <source>Service runtime state</source>
-        <translation>Service runtime state</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="99"/>
-        <source>Latest restart result</source>
-        <translation>Latest restart result</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="100"/>
-        <source>Resource observation scope</source>
-        <translation>Resource observation scope</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="101"/>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="358"/>
         <source>Kernel and Secure Boot</source>
         <translation>Kernel and Secure Boot</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="104"/>
-        <source>Graphics kernel module</source>
-        <translation>Graphics kernel module</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="105"/>
-        <source>Kernel journal and OOM kills</source>
-        <translation>Kernel journal and OOM kills</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="106"/>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="363"/>
         <source>Control service connection</source>
         <translation>Control service connection</translation>
     </message>
     <message>
         <location filename="../src/qml/pages/DiagnosticsPage.qml" line="107"/>
-        <source>GPU sampling and timing</source>
-        <translation>GPU sampling and timing</translation>
+        <source>The warning limit is %1.</source>
+        <translation>The warning limit is %1.</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="108"/>
-        <source>Control operation results</source>
-        <translation>Control operation results</translation>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="117"/>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="195"/>
+        <source>Processor</source>
+        <translation>Processor</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="109"/>
-        <source>Authorized audit summary</source>
-        <translation>Authorized audit summary</translation>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="118"/>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="124"/>
+        <source>Far too hot</source>
+        <translation>Far too hot</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="114"/>
-        <source>OEM provider</source>
-        <translation>OEM provider</translation>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="118"/>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="124"/>
+        <source>Running hot</source>
+        <translation>Running hot</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="119"/>
+        <source>Heavy work can cause this. If it stays like this, keep the air vents clear and check the fans.</source>
+        <translation>Heavy work can cause this. If it stays like this, keep the air vents clear and check the fans.</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="120"/>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="126"/>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="131"/>
+        <source>Open cooling</source>
+        <translation>Open cooling</translation>
     </message>
     <message>
         <location filename="../src/qml/pages/DiagnosticsPage.qml" line="125"/>
-        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="127"/>
-        <source>Temperature is evaluated against the configured HealthGuard policy.</source>
-        <translation>Temperature is evaluated against the configured HealthGuard policy.</translation>
+        <source>Close games and other heavy programs, keep the air vents clear and check the fans.</source>
+        <translation>Close games and other heavy programs, keep the air vents clear and check the fans.</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="128"/>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="234"/>
+        <source>Cooling</source>
+        <translation>Cooling</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="129"/>
+        <source>Emergency cooling is on</source>
+        <translation>Emergency cooling is on</translation>
     </message>
     <message>
         <location filename="../src/qml/pages/DiagnosticsPage.qml" line="130"/>
-        <source>High utilization persisted for at least 30 seconds.</source>
-        <translation>High utilization persisted for at least 30 seconds.</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="131"/>
-        <source>Observed utilization and capacity.</source>
-        <translation>Observed utilization and capacity.</translation>
+        <source>The graphics card became too hot, so the fans run at full speed until it has cooled down.</source>
+        <translation>The graphics card became too hot, so the fans run at full speed until it has cooled down.</translation>
     </message>
     <message>
         <location filename="../src/qml/pages/DiagnosticsPage.qml" line="133"/>
-        <source>The kernel reported sustained time stalled on memory.</source>
-        <translation>The kernel reported sustained time stalled on memory.</translation>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="216"/>
+        <source>Memory</source>
+        <translation>Memory</translation>
     </message>
     <message>
         <location filename="../src/qml/pages/DiagnosticsPage.qml" line="134"/>
-        <source>Kernel pressure-stall measurements.</source>
-        <translation>Kernel pressure-stall measurements.</translation>
+        <source>There is too little free memory</source>
+        <translation>There is too little free memory</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="135"/>
+        <source>Programs are waiting for memory, which slows the computer down. Close what you do not need.</source>
+        <translation>Programs are waiting for memory, which slows the computer down. Close what you do not need.</translation>
     </message>
     <message>
         <location filename="../src/qml/pages/DiagnosticsPage.qml" line="136"/>
-        <source>A CPU thermal throttle counter increased between samples.</source>
-        <translation>A CPU thermal throttle counter increased between samples.</translation>
+        <source>Show programs</source>
+        <translation>Show programs</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="137"/>
-        <source>Counters record thermal events when the CPU exposes them.</source>
-        <translation>Counters record thermal events when the CPU exposes them.</translation>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="138"/>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="217"/>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="223"/>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="424"/>
+        <source>%1 full</source>
+        <translation>%1 full</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="139"/>
+        <source>The disk can no longer be written to</source>
+        <translation>The disk can no longer be written to</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="139"/>
+        <source>The disk is almost full</source>
+        <translation>The disk is almost full</translation>
     </message>
     <message>
         <location filename="../src/qml/pages/DiagnosticsPage.qml" line="140"/>
-        <source>One or more GPU sensors reached a limit reported by the device.</source>
-        <translation>One or more GPU sensors reached a limit reported by the device.</translation>
+        <source>The system stopped writing to it, which often means a disk fault. Back up your files.</source>
+        <translation>The system stopped writing to it, which often means a disk fault. Back up your files.</translation>
     </message>
     <message>
         <location filename="../src/qml/pages/DiagnosticsPage.qml" line="141"/>
-        <source>Measurements and provider status for this graphics device.</source>
-        <translation>Measurements and provider status for this graphics device.</translation>
+        <source>%1 is left. Delete or move large files.</source>
+        <translation>%1 is left. Delete or move large files.</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="143"/>
-        <source>The control service reports an active fan safety override.</source>
-        <translation>The control service reports an active fan safety override.</translation>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="142"/>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="147"/>
+        <source>Open disks</source>
+        <translation>Open disks</translation>
     </message>
     <message>
         <location filename="../src/qml/pages/DiagnosticsPage.qml" line="144"/>
-        <source>The control service reports cooling status. Physical control needs hardware verification.</source>
-        <translation>The control service reports cooling status. Physical control needs hardware verification.</translation>
+        <source>Disk health</source>
+        <translation>Disk health</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="145"/>
+        <source>The disk reports that it is failing</source>
+        <translation>The disk reports that it is failing</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="145"/>
+        <source>The disk reports a problem</source>
+        <translation>The disk reports a problem</translation>
     </message>
     <message>
         <location filename="../src/qml/pages/DiagnosticsPage.qml" line="146"/>
-        <source>The capacity ratio describes battery aging. It is calculated from comparable full and design values.</source>
-        <translation>The capacity ratio describes battery aging. It is calculated from comparable full and design values.</translation>
+        <source>Back up your files now, the disk can stop working at any time.</source>
+        <translation>Back up your files now, the disk can stop working at any time.</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="149"/>
-        <source>This mount changed to read-only during observation.</source>
-        <translation>This mount changed to read-only during observation.</translation>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="146"/>
+        <source>Back up your files and keep an eye on the disk.</source>
+        <translation>Back up your files and keep an eye on the disk.</translation>
     </message>
     <message>
         <location filename="../src/qml/pages/DiagnosticsPage.qml" line="150"/>
-        <source>This filesystem is approaching its available capacity.</source>
-        <translation>This filesystem is approaching its available capacity.</translation>
+        <source>This service stopped with an error</source>
+        <translation>This service stopped with an error</translation>
     </message>
     <message>
         <location filename="../src/qml/pages/DiagnosticsPage.qml" line="151"/>
-        <source>Capacity and mount permissions observed by the system.</source>
-        <translation>Capacity and mount permissions observed by the system.</translation>
+        <source>What it does for the system is missing until it runs again.</source>
+        <translation>What it does for the system is missing until it runs again.</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="153"/>
-        <source>Latest explicit SMART read for this drive.</source>
-        <translation>Latest explicit SMART read for this drive.</translation>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="152"/>
+        <source>Show the service</source>
+        <translation>Show the service</translation>
     </message>
     <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="154"/>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="238"/>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="354"/>
+        <source>Services</source>
+        <translation>Services</translation>
+    </message>
+    <message numerus="yes">
         <location filename="../src/qml/pages/DiagnosticsPage.qml" line="155"/>
-        <source>Units in the user service manager.</source>
-        <translation>Units in the user service manager.</translation>
+        <source>%n service(s) stopped with an error</source>
+        <translation>
+            <numerusform>%n service stopped with an error</numerusform>
+            <numerusform>%n services stopped with an error</numerusform>
+        </translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="155"/>
-        <source>Units in the system service manager.</source>
-        <translation>Units in the system service manager.</translation>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="156"/>
+        <source>What they do for the system is missing until they run again.</source>
+        <translation>What they do for the system is missing until they run again.</translation>
     </message>
     <message>
         <location filename="../src/qml/pages/DiagnosticsPage.qml" line="157"/>
-        <source>Bounded sample from the current boot. Only aggregate counts are retained.</source>
-        <translation>Bounded sample from the current boot. Only aggregate counts are retained.</translation>
+        <source>Show the services</source>
+        <translation>Show the services</translation>
     </message>
     <message>
         <location filename="../src/qml/pages/DiagnosticsPage.qml" line="159"/>
-        <source>Resource measurements reflect the files visible to ro-Control. Container quotas need independent evidence.</source>
-        <translation>Resource measurements reflect the files visible to ro-Control. Container quotas need independent evidence.</translation>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="258"/>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="362"/>
+        <source>System log</source>
+        <translation>System log</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="160"/>
+        <source>A program was closed because the memory ran out</source>
+        <translation>A program was closed because the memory ran out</translation>
     </message>
     <message>
         <location filename="../src/qml/pages/DiagnosticsPage.qml" line="161"/>
-        <source>Running and next kernel evidence from Driver Center.</source>
-        <translation>Running and next kernel evidence from Driver Center.</translation>
+        <source>If this happens often, keep fewer programs open at the same time.</source>
+        <translation>If this happens often, keep fewer programs open at the same time.</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="163"/>
-        <source>Status of configured local RPM channels. Package signatures require separate verification.</source>
-        <translation>Status of configured local RPM channels. Package signatures require separate verification.</translation>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="162"/>
+        <source>Open the log</source>
+        <translation>Open the log</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="167"/>
-        <source>Timing observed by the control service.</source>
-        <translation>Timing observed by the control service.</translation>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="164"/>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="265"/>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="584"/>
+        <source>Control service</source>
+        <translation>Control service</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="167"/>
-        <source>Timing observed by the desktop application.</source>
-        <translation>Timing observed by the desktop application.</translation>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="165"/>
+        <source>The connection was lost</source>
+        <translation>The connection was lost</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="189"/>
-        <source>Open the related view to check data availability.</source>
-        <translation>Open the related view to check data availability.</translation>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="592"/>
+        <source>Try again</source>
+        <translation>Try again</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="191"/>
-        <source>Check the drive details and confirm that a current backup is available.</source>
-        <translation>Check the drive details and confirm that a current backup is available.</translation>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="169"/>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="346"/>
+        <source>Power mode</source>
+        <translation>Power mode</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="193"/>
-        <source>Check the control service and its journal.</source>
-        <translation>Check the control service and its journal.</translation>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="166"/>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="587"/>
+        <source>Fan and power settings cannot be changed without it. Measurements go on.</source>
+        <translation>Fan and power settings cannot be changed without it. Measurements go on.</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="195"/>
-        <source>Inspect the selected service and its journal.</source>
-        <translation>Inspect the selected service and its journal.</translation>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="170"/>
+        <source>The mode was not confirmed</source>
+        <translation>The mode was not confirmed</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="171"/>
+        <source>The system did not report the mode you chose.</source>
+        <translation>The system did not report the mode you chose.</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="172"/>
+        <source>Open power</source>
+        <translation>Open power</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="175"/>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="749"/>
+        <source>Open</source>
+        <translation>Open</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="190"/>
+        <source>It cannot be read at the moment.</source>
+        <translation>It cannot be read at the moment.</translation>
     </message>
     <message>
         <location filename="../src/qml/pages/DiagnosticsPage.qml" line="197"/>
-        <source>Review memory pressure and kernel events together.</source>
-        <translation>Review memory pressure and kernel events together.</translation>
+        <source>Load %1, the temperature is fine.</source>
+        <translation>Load %1, the temperature is fine.</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="199"/>
-        <source>Review the affected filesystem and the available capacity.</source>
-        <translation>Review the affected filesystem and the available capacity.</translation>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="207"/>
+        <source>Asleep</source>
+        <translation>Asleep</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="201"/>
-        <source>Inspect memory demand and swap activity.</source>
-        <translation>Inspect memory demand and swap activity.</translation>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="208"/>
+        <source>Not in use, so it saves power.</source>
+        <translation>Not in use, so it saves power.</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="202"/>
-        <source>Inspect recent measurements and the related device status.</source>
-        <translation>Inspect recent measurements and the related device status.</translation>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="210"/>
+        <source>%1 of its memory is in use, the temperature is fine.</source>
+        <translation>%1 of its memory is in use, the temperature is fine.</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="214"/>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="198"/>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="212"/>
+        <source>The temperature is fine.</source>
+        <translation>The temperature is fine.</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="197"/>
+        <source>Load %1, the temperature is not reported.</source>
+        <translation>Load %1, the temperature is not reported.</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="211"/>
+        <source>%1 of its memory is in use, the temperature is not reported.</source>
+        <translation>%1 of its memory is in use, the temperature is not reported.</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="212"/>
+        <source>The temperature is not reported.</source>
+        <translation>The temperature is not reported.</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="218"/>
+        <source>%1 free of %2.</source>
+        <translation>%1 free of %2.</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="224"/>
+        <source>%1 is free.</source>
+        <translation>%1 is free.</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="228"/>
+        <source>Battery</source>
+        <translation>Battery</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="231"/>
+        <source>It does not report how much it has aged.</source>
+        <translation>It does not report how much it has aged.</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="235"/>
+        <source>Emergency cooling was not needed.</source>
+        <translation>Emergency cooling was not needed.</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="239"/>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="431"/>
+        <source>No errors</source>
+        <translation>No errors</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="240"/>
+        <source>Everything that works in the background runs as it should.</source>
+        <translation>Everything that works in the background runs as it should.</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="244"/>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="360"/>
+        <source>Drivers</source>
+        <translation>Drivers</translation>
+    </message>
+    <message numerus="yes">
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="246"/>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="432"/>
+        <source>%n missing</source>
+        <translation>
+            <numerusform>%n missing</numerusform>
+            <numerusform>%n missing</numerusform>
+        </translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="246"/>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="432"/>
+        <source>Complete</source>
+        <translation>Complete</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="247"/>
+        <source>Some devices work without a driver of their own.</source>
+        <translation>Some devices work without a driver of their own.</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="247"/>
+        <source>Every device that was found has its driver.</source>
+        <translation>Every device that was found has its driver.</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="251"/>
+        <source>Network</source>
+        <translation>Network</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="253"/>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="430"/>
+        <source>Connected</source>
+        <translation>Connected</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="253"/>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="430"/>
+        <source>Not connected</source>
+        <translation>Not connected</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="254"/>
+        <source>No cable or wireless network is in use.</source>
+        <translation>No cable or wireless network is in use.</translation>
+    </message>
+    <message numerus="yes">
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="259"/>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="433"/>
+        <source>%n message(s)</source>
+        <translation>
+            <numerusform>%n message</numerusform>
+            <numerusform>%n messages</numerusform>
+        </translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="259"/>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="433"/>
+        <source>Clean</source>
+        <translation>Clean</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="261"/>
+        <source>Errors the kernel noted since the start. If the computer works well, there is nothing to do.</source>
+        <translation>Errors the kernel noted since the start. If the computer works well, there is nothing to do.</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="262"/>
+        <source>The kernel noted no errors since the start.</source>
+        <translation>The kernel noted no errors since the start.</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="266"/>
+        <source>Running</source>
+        <translation>Running</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="266"/>
+        <source>It applies the fan and power settings.</source>
+        <translation>It applies the fan and power settings.</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="276"/>
+        <source>Graphics card</source>
+        <translation>Graphics card</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="281"/>
+        <source>System disk</source>
+        <translation>System disk</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="281"/>
+        <source>Disk · %1</source>
+        <translation>Disk · %1</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="281"/>
+        <source>Disk</source>
+        <translation>Disk</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="286"/>
+        <source>Wireless network</source>
+        <translation>Wireless network</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="286"/>
+        <source>Network cable</source>
+        <translation>Network cable</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="287"/>
+        <source>Mobile network</source>
+        <translation>Mobile network</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="288"/>
+        <source>%1 (%2)</source>
+        <translation>%1 (%2)</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="300"/>
+        <source>Information</source>
+        <translation>Information</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="309"/>
+        <source>Measured</source>
+        <translation>Measured</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="310"/>
+        <source>Old measurement</source>
+        <translation>Old measurement</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="311"/>
+        <source>Implausible measurement</source>
+        <translation>Implausible measurement</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="312"/>
+        <source>This device does not offer it</source>
+        <translation>This device does not offer it</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="313"/>
+        <source>Device asleep</source>
+        <translation>Device asleep</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="314"/>
+        <source>Connection lost</source>
+        <translation>Connection lost</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="315"/>
+        <source>No permission</source>
+        <translation>No permission</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="316"/>
+        <source>Could not be read</source>
+        <translation>Could not be read</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="317"/>
+        <source>Not available</source>
+        <translation>Not available</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="318"/>
+        <source>Not measured yet</source>
+        <translation>Not measured yet</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="324"/>
+        <source>Still going on</source>
+        <translation>Still going on</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="325"/>
+        <source>Over</source>
+        <translation>Over</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="326"/>
+        <source>The device or service is gone</source>
+        <translation>The device or service is gone</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="327"/>
+        <source>Unknown whether it still goes on</source>
+        <translation>Unknown whether it still goes on</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="333"/>
+        <source>Processor temperature</source>
+        <translation>Processor temperature</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="334"/>
+        <source>Processor load</source>
+        <translation>Processor load</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="335"/>
+        <source>Processor speed and cores</source>
+        <translation>Processor speed and cores</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="336"/>
+        <source>Waiting for the processor</source>
+        <translation>Waiting for the processor</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="337"/>
+        <source>Slowed down by heat</source>
+        <translation>Slowed down by heat</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="338"/>
+        <source>Memory and swap</source>
+        <translation>Memory and swap</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="339"/>
+        <source>Waiting for memory</source>
+        <translation>Waiting for memory</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="340"/>
+        <source>Batteries and mains</source>
+        <translation>Batteries and mains</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="341"/>
+        <source>Battery charge and age</source>
+        <translation>Battery charge and age</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="342"/>
+        <source>Graphics cards found</source>
+        <translation>Graphics cards found</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="343"/>
+        <source>Graphics card measurements</source>
+        <translation>Graphics card measurements</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="344"/>
+        <source>Graphics card temperature limit</source>
+        <translation>Graphics card temperature limit</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="345"/>
+        <source>Emergency cooling</source>
+        <translation>Emergency cooling</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="347"/>
+        <source>Power mode per application</source>
+        <translation>Power mode per application</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="348"/>
+        <source>Game mode</source>
+        <translation>Game mode</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="349"/>
+        <source>Disks found</source>
+        <translation>Disks found</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="350"/>
+        <source>Disk space</source>
+        <translation>Disk space</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="351"/>
+        <source>Disk health (SMART)</source>
+        <translation>Disk health (SMART)</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="352"/>
+        <source>Network adapters found</source>
+        <translation>Network adapters found</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="353"/>
+        <source>Network connection</source>
+        <translation>Network connection</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="355"/>
+        <source>State of a service</source>
+        <translation>State of a service</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="356"/>
+        <source>Last service restart</source>
+        <translation>Last service restart</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="357"/>
+        <source>Kind of computer</source>
+        <translation>Kind of computer</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="359"/>
+        <source>Firmware</source>
+        <translation>Firmware</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="361"/>
+        <source>Graphics driver module</source>
+        <translation>Graphics driver module</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="364"/>
+        <source>Timing of the measurements</source>
+        <translation>Timing of the measurements</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="365"/>
+        <source>Results of your changes</source>
+        <translation>Results of your changes</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="366"/>
+        <source>Record of changes</source>
+        <translation>Record of changes</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="371"/>
+        <source>Support for the maker of this computer</source>
+        <translation>Support for the maker of this computer</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="380"/>
+        <source>Compared with the warning limits in the settings.</source>
+        <translation>Compared with the warning limits in the settings.</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="383"/>
+        <source>How long programs had to wait because memory was short.</source>
+        <translation>How long programs had to wait because memory was short.</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="384"/>
+        <source>How long programs had to wait for the processor.</source>
+        <translation>How long programs had to wait for the processor.</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="385"/>
+        <source>The processor just slowed itself down because of heat.</source>
+        <translation>The processor just slowed itself down because of heat.</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="385"/>
+        <source>The processor did not slow down because of heat.</source>
+        <translation>The processor did not slow down because of heat.</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="387"/>
+        <source>A sensor reached a limit that the card itself reports.</source>
+        <translation>A sensor reached a limit that the card itself reports.</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="388"/>
+        <source>The fans run at full speed because the card is too hot.</source>
+        <translation>The fans run at full speed because the card is too hot.</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="388"/>
+        <source>It was not needed.</source>
+        <translation>It was not needed.</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="389"/>
+        <source>The health value is what the battery holds today compared with when it was new.</source>
+        <translation>The health value is what the battery holds today compared with when it was new.</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="391"/>
+        <source>It became read-only while the application was running.</source>
+        <translation>It became read-only while the application was running.</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="392"/>
+        <source>It is almost full.</source>
+        <translation>It is almost full.</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="393"/>
+        <source>From the last time you had the disk checked.</source>
+        <translation>From the last time you had the disk checked.</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="394"/>
+        <source>Services of your own session.</source>
+        <translation>Services of your own session.</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="394"/>
+        <source>Services of the whole system.</source>
+        <translation>Services of the whole system.</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="396"/>
+        <source>Only the number of messages since the start is kept.</source>
+        <translation>Only the number of messages since the start is kept.</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="398"/>
+        <source>Whether the package source is set up on this computer.</source>
+        <translation>Whether the package source is set up on this computer.</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="399"/>
+        <source>Connection: %1. Fan and power settings need it.</source>
+        <translation>Connection: %1. Fan and power settings need it.</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="400"/>
+        <source>Measured by the control service.</source>
+        <translation>Measured by the control service.</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="400"/>
+        <source>Measured by this window.</source>
+        <translation>Measured by this window.</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="402"/>
+        <source>The computer was too hot for the requested mode.</source>
+        <translation>The computer was too hot for the requested mode.</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="403"/>
+        <source>The active mode differs from the requested one.</source>
+        <translation>The active mode differs from the requested one.</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="404"/>
+        <source>The connection was lost while a mode was requested.</source>
+        <translation>The connection was lost while a mode was requested.</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="405"/>
+        <source>Several programs ask for different modes.</source>
+        <translation>Several programs ask for different modes.</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="406"/>
+        <source>GameMode did not answer as expected.</source>
+        <translation>GameMode did not answer as expected.</translation>
+    </message>
+    <message numerus="yes">
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="420"/>
+        <source>%n core(s)</source>
+        <translation>
+            <numerusform>%n core</numerusform>
+            <numerusform>%n cores</numerusform>
+        </translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="425"/>
+        <source>Plugged in</source>
+        <translation>Plugged in</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="425"/>
+        <source>On battery</source>
+        <translation>On battery</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="447"/>
         <source>Yes</source>
         <translation>Yes</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="214"/>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="447"/>
         <source>No</source>
         <translation>No</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="218"/>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="451"/>
         <source>%1 %</source>
         <translation>%1 %</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="219"/>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="452"/>
         <source>%1 °C</source>
         <translation>%1 °C</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="220"/>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="453"/>
         <source>%1 ms</source>
         <translation>%1 ms</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="221"/>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="454"/>
         <source>%1 MiB</source>
         <translation>%1 MiB</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="222"/>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="455"/>
         <source>%1 MHz</source>
         <translation>%1 MHz</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="223"/>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="456"/>
         <source>%1 Wh</source>
         <translation>%1 Wh</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="224"/>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="457"/>
         <source>%1 B/s</source>
         <translation>%1 B/s</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="225"/>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="458"/>
         <source>%1 B</source>
         <translation>%1 B</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="226"/>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="459"/>
         <source>%1 RPM</source>
         <translation>%1 RPM</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="227"/>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="460"/>
         <source>%1 W</source>
         <translation>%1 W</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="251"/>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="504"/>
         <source>System Health</source>
         <translation>System Health</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="252"/>
-        <source>Hardware, system services and recent diagnostic events</source>
-        <translation>Hardware, system services and recent diagnostic events</translation>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="510"/>
+        <source>Check again</source>
+        <translation>Check again</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="265"/>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="520"/>
+        <source>Summary</source>
+        <translation>Summary</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="696"/>
+        <source>Nothing matches this filter.</source>
+        <translation>Nothing matches this filter.</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="697"/>
+        <source>Nothing has happened since the application was started.</source>
+        <translation>Nothing has happened since the application was started.</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="697"/>
+        <source>Nothing has been checked yet.</source>
+        <translation>Nothing has been checked yet.</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="730"/>
+        <source>from %1 to %2</source>
+        <translation>from %1 to %2</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="731"/>
+        <source>since %1</source>
+        <translation>since %1</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="754"/>
+        <source>Read the record of changes</source>
+        <translation>Read the record of changes</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="759"/>
+        <source>I have seen it</source>
+        <translation>I have seen it</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="791"/>
+        <source>First seen %1</source>
+        <translation>First seen %1</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="792"/>
+        <source>Last seen %1</source>
+        <translation>Last seen %1</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="793"/>
+        <source>Measured %1 · Reading no. %2</source>
+        <translation>Measured %1 · Reading no. %2</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="797"/>
+        <source>Concerns %1</source>
+        <translation>Concerns %1</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="815"/>
+        <source>Report about this computer</source>
+        <translation>Report about this computer</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="828"/>
+        <source>This is all the report contains. Names, addresses and serial numbers are left out. Save it and send the file to the person helping you.</source>
+        <translation>This is all the report contains. Names, addresses and serial numbers are left out. Save it and send the file to the person helping you.</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="839"/>
+        <source>Contents of the report</source>
+        <translation>Contents of the report</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="846"/>
+        <source>Save as data (JSON)</source>
+        <translation>Save as data (JSON)</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="850"/>
+        <source>Save as text</source>
+        <translation>Save as text</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="660"/>
         <source>%1 %2</source>
         <translation>%1 %2</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="284"/>
-        <source>Health checks</source>
-        <translation>Health checks</translation>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="230"/>
+        <source>This is how much of its original charge it still holds. It drops with age.</source>
+        <translation>This is how much of its original charge it still holds. It drops with age.</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="285"/>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="382"/>
+        <source>It has been almost fully used for more than 30 seconds.</source>
+        <translation>It has been almost fully used for more than 30 seconds.</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="521"/>
         <source>Event history</source>
         <translation>Event history</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="298"/>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="522"/>
+        <source>All checks</source>
+        <translation>All checks</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="546"/>
+        <source>Overall</source>
+        <translation>Overall</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="548"/>
+        <source>Checking the computer…</source>
+        <translation>Checking the computer…</translation>
+    </message>
+    <message numerus="yes">
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="549"/>
+        <source>%n thing(s) need your attention</source>
+        <translation>
+            <numerusform>%n thing needs your attention</numerusform>
+            <numerusform>%n things need your attention</numerusform>
+        </translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="550"/>
+        <source>Everything is fine</source>
+        <translation>Everything is fine</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="551"/>
+        <source>Last checked at %1.</source>
+        <translation>Last checked at %1.</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="599"/>
+        <source>Everything else</source>
+        <translation>Everything else</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="599"/>
+        <source>What was checked</source>
+        <translation>What was checked</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="634"/>
+        <source>Asking someone for help?</source>
+        <translation>Asking someone for help?</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="636"/>
+        <source>Prepare a report about this computer</source>
+        <translation>Prepare a report about this computer</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="637"/>
+        <source>It holds the results of all checks, but no names, addresses or serial numbers. You see it before you save it.</source>
+        <translation>It holds the results of all checks, but no names, addresses or serial numbers. You see it before you save it.</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="641"/>
+        <source>Prepare the report</source>
+        <translation>Prepare the report</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="676"/>
         <source>Filter by severity</source>
         <translation>Filter by severity</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="299"/>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="677"/>
         <source>All severities</source>
         <translation>All severities</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="304"/>
-        <source>Refresh checks</source>
-        <translation>Refresh checks</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="310"/>
-        <source>Review diagnostic report</source>
-        <translation>Review diagnostic report</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="322"/>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="683"/>
         <source>Show hidden events</source>
         <translation>Show hidden events</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="333"/>
-        <source>No matching events</source>
-        <translation>No matching events</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="333"/>
-        <source>No matching checks</source>
-        <translation>No matching checks</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="383"/>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="772"/>
         <source>Technical details</source>
         <translation>Technical details</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="390"/>
-        <source>Open related view</source>
-        <translation>Open related view</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="396"/>
-        <source>Read audit summary</source>
-        <translation>Read audit summary</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="398"/>
-        <source>Uses the existing audit authorization policy.</source>
-        <translation>Uses the existing audit authorization policy.</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="402"/>
-        <source>Mark as seen</source>
-        <translation>Mark as seen</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="407"/>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="764"/>
         <source>Show event</source>
         <translation>Show event</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="407"/>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="764"/>
         <source>Hide event</source>
         <translation>Hide event</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="424"/>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="789"/>
         <source>Rule %1 · Source %2</source>
         <translation>Rule %1 · Source %2</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="425"/>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="790"/>
         <source>Verification %1 · Access %2</source>
         <translation>Verification %1 · Access %2</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="426"/>
-        <source>First observed %1</source>
-        <translation>First observed %1</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="427"/>
-        <source>Last observed %1</source>
-        <translation>Last observed %1</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="428"/>
-        <source>Sample %1 · Generation %2</source>
-        <translation>Sample %1 · Generation %2</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="434"/>
-        <source>Last transition %1</source>
-        <translation>Last transition %1</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="454"/>
-        <source>Diagnostic report preview</source>
-        <translation>Diagnostic report preview</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="467"/>
-        <source>Includes version, resource inventory, provider status, health checks and aggregate error counts. Identifiers are replaced with report-local aliases. Raw logs and private network data are excluded.</source>
-        <translation>Includes version, resource inventory, provider status, health checks and aggregate error counts. Identifiers are replaced with report-local aliases. Raw logs and private network data are excluded.</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="478"/>
-        <source>Anonymized report contents</source>
-        <translation>Anonymized report contents</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="485"/>
-        <source>Save JSON</source>
-        <translation>Save JSON</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="489"/>
-        <source>Save Markdown</source>
-        <translation>Save Markdown</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="504"/>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="865"/>
         <source>Save diagnostic report</source>
         <translation>Save diagnostic report</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="507"/>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="868"/>
         <source>JSON files (*.json)</source>
         <translation>JSON files (*.json)</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="507"/>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="868"/>
         <source>Markdown files (*.md)</source>
         <translation>Markdown files (*.md)</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="510"/>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="871"/>
         <source>Report saved.</source>
         <translation>Report saved.</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="510"/>
+        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="871"/>
         <source>Could not save the report.</source>
         <translation>Could not save the report.</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="124"/>
-        <source>Temperature is evaluated against the sensor limits and the HealthGuard policy.</source>
-        <translation>Temperature is evaluated against the sensor limits and the HealthGuard policy.</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="102"/>
-        <source>Firmware provider</source>
-        <translation>Firmware provider</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="103"/>
-        <source>Linux driver inventory</source>
-        <translation>Linux driver inventory</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="89"/>
-        <source>System power profile</source>
-        <translation>System power profile</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="165"/>
-        <source>Control1 connection: %1. Fan and power policy controls depend on this connection.</source>
-        <translation>Control1 connection: %1. Fan and power policy controls depend on this connection.</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="90"/>
-        <source>Application profile holds</source>
-        <translation>Application profile holds</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="91"/>
-        <source>GameMode session service</source>
-        <translation>GameMode session service</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="170"/>
-        <source>Thermal safety protection prevented or released a performance profile hold.</source>
-        <translation>Thermal safety protection prevented or released a performance profile hold.</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="172"/>
-        <source>The active provider profile differs from the requested temporary hold priority.</source>
-        <translation>The active provider profile differs from the requested temporary hold priority.</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="174"/>
-        <source>The power profile provider disconnected while a temporary hold was active.</source>
-        <translation>The power profile provider disconnected while a temporary hold was active.</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="176"/>
-        <source>Multiple temporary profile holds are active simultaneously.</source>
-        <translation>Multiple temporary profile holds are active simultaneously.</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="177"/>
-        <source>Temporary application profile hold ownership and provider read-back.</source>
-        <translation>Temporary application profile hold ownership and provider read-back.</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="180"/>
-        <source>GameMode reported an access or interface error on the session bus.</source>
-        <translation>GameMode reported an access or interface error on the session bus.</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/pages/DiagnosticsPage.qml" line="181"/>
-        <source>Read-only observation of the Feral GameMode user session service.</source>
-        <translation>Read-only observation of the Feral GameMode user session service.</translation>
     </message>
 </context>
 <context>
@@ -2591,7 +3025,7 @@ No packages will be installed automatically.</translation>
     <message>
         <location filename="../src/qml/pages/AiRuntimePage.qml" line="1110"/>
         <location filename="../src/qml/pages/DriverPage.qml" line="91"/>
-        <location filename="../src/qml/pages/SystemPage.qml" line="2071"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="1501"/>
         <source>Opening Ro-Store…</source>
         <translation>Opening Ro-Store…</translation>
     </message>
@@ -4208,6 +4642,11 @@ No packages will be installed automatically.</translation>
         <translation>RO-ASD Ecosystem</translation>
     </message>
     <message>
+        <location filename="../src/qml/Main.qml" line="213"/>
+        <source>%1 settings</source>
+        <translation>%1 settings</translation>
+    </message>
+    <message>
         <location filename="../src/qml/Main.qml" line="82"/>
         <location filename="../src/main.cpp" line="794"/>
         <source>System Health</source>
@@ -5601,6 +6040,338 @@ Continue only if you accept these terms.</translation>
         <location filename="../src/qml/pages/OverviewPage.qml" line="465"/>
         <source>Open System Health</source>
         <translation>Open System Health</translation>
+    </message>
+</context>
+<context>
+    <name>PowerModeCard</name>
+    <message>
+        <location filename="../src/qml/components/PowerModeCard.qml" line="43"/>
+        <source>Power saving is on</source>
+        <translation>Power saving is on</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/components/PowerModeCard.qml" line="44"/>
+        <source>Balanced mode is on</source>
+        <translation>Balanced mode is on</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/components/PowerModeCard.qml" line="45"/>
+        <source>Performance mode is on</source>
+        <translation>Performance mode is on</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/components/PowerModeCard.qml" line="52"/>
+        <source>Quieter and cooler, the battery lasts longer</source>
+        <translation>Quieter and cooler, the battery lasts longer</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/components/PowerModeCard.qml" line="53"/>
+        <source>Suits everyday work</source>
+        <translation>Suits everyday work</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/components/PowerModeCard.qml" line="54"/>
+        <source>For games and heavy work, warmer and louder</source>
+        <translation>For games and heavy work, warmer and louder</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/components/PowerModeCard.qml" line="61"/>
+        <source>Performance is reduced because the computer is on a lap.</source>
+        <translation>Performance is reduced because the computer is on a lap.</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/components/PowerModeCard.qml" line="62"/>
+        <source>Performance is reduced because the computer is hot.</source>
+        <translation>Performance is reduced because the computer is hot.</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/components/PowerModeCard.qml" line="63"/>
+        <source>Performance is reduced at the moment.</source>
+        <translation>Performance is reduced at the moment.</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/components/PowerModeCard.qml" line="67"/>
+        <source>Power mode</source>
+        <translation>Power mode</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/components/PowerModeCard.qml" line="70"/>
+        <source>The mode cannot be changed</source>
+        <translation>The mode cannot be changed</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/components/PowerModeCard.qml" line="70"/>
+        <source>Checking…</source>
+        <translation>Checking…</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/components/PowerModeCard.qml" line="72"/>
+        <source>The system service that switches modes is not running.</source>
+        <translation>The system service that switches modes is not running.</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/components/PowerModeCard.qml" line="73"/>
+        <source>Show the service</source>
+        <translation>Show the service</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/components/PowerModeCard.qml" line="109"/>
+        <source>Permission was not given, the mode stays as it was.</source>
+        <translation>Permission was not given, the mode stays as it was.</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/components/PowerModeCard.qml" line="110"/>
+        <source>The mode was requested, but the system did not confirm it.</source>
+        <translation>The mode was requested, but the system did not confirm it.</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/components/PowerModeCard.qml" line="111"/>
+        <source>The mode could not be changed. Try again.</source>
+        <translation>The mode could not be changed. Try again.</translation>
+    </message>
+</context>
+<context>
+    <name>PowerView</name>
+    <message>
+        <location filename="../src/qml/components/PowerView.qml" line="43"/>
+        <source>%1 h %2 min</source>
+        <translation>%1 h %2 min</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/components/PowerView.qml" line="43"/>
+        <source>%1 min</source>
+        <translation>%1 min</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/components/PowerView.qml" line="50"/>
+        <source>Charging, full in about %1</source>
+        <translation>Charging, full in about %1</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/components/PowerView.qml" line="50"/>
+        <source>Charging</source>
+        <translation>Charging</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/components/PowerView.qml" line="51"/>
+        <source>Running on battery, about %1 left</source>
+        <translation>Running on battery, about %1 left</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/components/PowerView.qml" line="51"/>
+        <source>Running on battery</source>
+        <translation>Running on battery</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/components/PowerView.qml" line="52"/>
+        <source>Full and plugged in</source>
+        <translation>Full and plugged in</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/components/PowerView.qml" line="52"/>
+        <source>Full</source>
+        <translation>Full</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/components/PowerView.qml" line="53"/>
+        <source>Plugged in, charging is paused</source>
+        <translation>Plugged in, charging is paused</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/components/PowerView.qml" line="53"/>
+        <source>Not charging</source>
+        <translation>Not charging</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/components/PowerView.qml" line="54"/>
+        <source>Plugged in</source>
+        <translation>Plugged in</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/components/PowerView.qml" line="54"/>
+        <source>The battery does not report its state</source>
+        <translation>The battery does not report its state</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/components/PowerView.qml" line="63"/>
+        <source>The battery holds %1 of its original charge: %2 Wh instead of %3 Wh.</source>
+        <translation>The battery holds %1 of its original charge: %2 Wh instead of %3 Wh.</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/components/PowerView.qml" line="65"/>
+        <source>The battery holds %1 of its original charge.</source>
+        <translation>The battery holds %1 of its original charge.</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/components/PowerView.qml" line="72"/>
+        <source>Model</source>
+        <translation>Model</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/components/PowerView.qml" line="73"/>
+        <source>Charge now</source>
+        <translation>Charge now</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/components/PowerView.qml" line="74"/>
+        <source>Holds when full</source>
+        <translation>Holds when full</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/components/PowerView.qml" line="75"/>
+        <source>Held when new</source>
+        <translation>Held when new</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/components/PowerView.qml" line="77"/>
+        <source>Charge cycles</source>
+        <translation>Charge cycles</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/components/PowerView.qml" line="78"/>
+        <source>Charging with</source>
+        <translation>Charging with</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/components/PowerView.qml" line="78"/>
+        <source>Power drawn from the battery</source>
+        <translation>Power drawn from the battery</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/components/PowerView.qml" line="105"/>
+        <location filename="../src/qml/components/PowerView.qml" line="195"/>
+        <source>Battery</source>
+        <translation>Battery</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/components/PowerView.qml" line="111"/>
+        <source>From the next charge on, charging stops at %1 so that the battery ages more slowly.</source>
+        <translation>From the next charge on, charging stops at %1 so that the battery ages more slowly.</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/components/PowerView.qml" line="112"/>
+        <source>Charging stops at %1 so that the battery ages more slowly.</source>
+        <translation>Charging stops at %1 so that the battery ages more slowly.</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/components/PowerView.qml" line="114"/>
+        <source>Change the charge limit</source>
+        <translation>Change the charge limit</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/components/PowerView.qml" line="125"/>
+        <source>Charge</source>
+        <translation>Charge</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/components/PowerView.qml" line="147"/>
+        <source>Power use right now</source>
+        <translation>Power use right now</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/components/PowerView.qml" line="150"/>
+        <source>The processor draws %1, the graphics card %2</source>
+        <translation>The processor draws %1, the graphics card %2</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/components/PowerView.qml" line="151"/>
+        <source>The processor draws %1</source>
+        <translation>The processor draws %1</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/components/PowerView.qml" line="152"/>
+        <source>The graphics card draws %1</source>
+        <translation>The graphics card draws %1</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/components/PowerView.qml" line="153"/>
+        <source>This computer does not report its power use</source>
+        <translation>This computer does not report its power use</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/components/PowerView.qml" line="154"/>
+        <source>The power use cannot be read at the moment</source>
+        <translation>The power use cannot be read at the moment</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/components/PowerView.qml" line="156"/>
+        <source>The power use of the processor is not shown: Linux only lets the administrator read it.</source>
+        <translation>The power use of the processor is not shown: Linux only lets the administrator read it.</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/components/PowerView.qml" line="165"/>
+        <source>Game mode</source>
+        <translation>Game mode</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/components/PowerView.qml" line="167"/>
+        <source>On, a game is using it</source>
+        <translation>On, a game is using it</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/components/PowerView.qml" line="168"/>
+        <source>Ready</source>
+        <translation>Ready</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/components/PowerView.qml" line="168"/>
+        <source>It does not respond</source>
+        <translation>It does not respond</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/components/PowerView.qml" line="169"/>
+        <source>The computer gives the game more of its speed until you close it.</source>
+        <translation>The computer gives the game more of its speed until you close it.</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/components/PowerView.qml" line="170"/>
+        <source>Games that support GameMode switch it on when they start.</source>
+        <translation>Games that support GameMode switch it on when they start.</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/components/PowerView.qml" line="171"/>
+        <source>Games still run, but without the extra speed.</source>
+        <translation>Games still run, but without the extra speed.</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/components/PowerView.qml" line="172"/>
+        <source>Check again</source>
+        <translation>Check again</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/components/PowerView.qml" line="182"/>
+        <source>Technical information</source>
+        <translation>Technical information</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/components/PowerView.qml" line="187"/>
+        <source>Power mode service</source>
+        <translation>Power mode service</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/components/PowerView.qml" line="188"/>
+        <source>Not running</source>
+        <translation>Not running</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/components/PowerView.qml" line="194"/>
+        <source>Power source</source>
+        <translation>Power source</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/components/PowerView.qml" line="195"/>
+        <source>Mains</source>
+        <translation>Mains</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/components/PowerView.qml" line="195"/>
+        <source>Unknown</source>
+        <translation>Unknown</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/components/PowerView.qml" line="204"/>
+        <source>Temperature sensors (%1)</source>
+        <translation>Temperature sensors (%1)</translation>
     </message>
 </context>
 <context>
@@ -7066,6 +7837,14 @@ Continue only if you accept these terms.</translation>
     </message>
 </context>
 <context>
+    <name>StatusCard</name>
+    <message>
+        <location filename="../src/qml/components/StatusCard.qml" line="156"/>
+        <source>Details</source>
+        <translation>Details</translation>
+    </message>
+</context>
+<context>
     <name>StatusText</name>
     <message>
         <location filename="../src/qml/style/StatusText.js" line="9"/>
@@ -8252,1663 +9031,1119 @@ Continue only if you accept these terms.</translation>
 <context>
     <name>SystemPage</name>
     <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="946"/>
-        <source>Power Profiles service</source>
-        <translation>Power Profiles service</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="983"/>
-        <source>Refresh GameMode</source>
-        <translation>Refresh GameMode</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="1036"/>
-        <source>Refresh power information</source>
-        <translation>Refresh power information</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="1865"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="1295"/>
         <source>%1 configured · %2 enabled</source>
         <translation>%1 configured · %2 enabled</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="1920"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="1350"/>
         <source>RPM installation</source>
         <translation>RPM installation</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="1916"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="1346"/>
         <source>Ambiguous configuration</source>
         <translation>Ambiguous configuration</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="1918"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="1348"/>
         <source>Distribution verification</source>
         <translation>Distribution verification</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="1967"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="1397"/>
         <source>Capabilities: %1</source>
         <translation>Capabilities: %1</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="373"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="300"/>
         <source>Execution environment unknown</source>
         <translation>Execution environment unknown</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="371"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="298"/>
         <source>Container (%1)</source>
         <translation>Container (%1)</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="1926"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="1356"/>
         <source>Version</source>
         <translation>Version</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="336"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="263"/>
         <source>Unsigned</source>
         <translation>Unsigned</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="335"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="262"/>
         <source>Signed</source>
         <translation>Signed</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="1924"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="1354"/>
         <source>Operation</source>
         <translation>Operation</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="237"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="164"/>
         <source>Not running</source>
         <translation>Not running</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="337"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="264"/>
         <source>Mixed signatures</source>
         <translation>Mixed signatures</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="1958"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="1388"/>
         <source>Contract version</source>
         <translation>Contract version</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="327"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="254"/>
         <source>AC power</source>
         <translation>AC power</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="328"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="255"/>
         <source>AC / Desktop</source>
         <translation>AC / Desktop</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="357"/>
-        <location filename="../src/qml/pages/SystemPage.qml" line="375"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="284"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="302"/>
         <source>Secure Boot: On</source>
         <translation>Secure Boot: On</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="357"/>
-        <location filename="../src/qml/pages/SystemPage.qml" line="375"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="284"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="302"/>
         <source>Secure Boot: Off</source>
         <translation>Secure Boot: Off</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="399"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="326"/>
         <source>Graphics Card (GPU)</source>
         <translation>Graphics Card (GPU)</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="353"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="280"/>
         <source>Driver: %1</source>
         <translation>Driver: %1</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="355"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="282"/>
         <source>GPU telemetry: Available</source>
         <translation>GPU telemetry: Available</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="358"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="285"/>
         <source>Live system information</source>
         <translation>Live system information</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="400"/>
-        <location filename="../src/qml/pages/SystemPage.qml" line="450"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="327"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="377"/>
         <source>Processor (CPU)</source>
         <translation>Processor (CPU)</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="401"/>
-        <location filename="../src/qml/pages/SystemPage.qml" line="451"/>
-        <location filename="../src/qml/pages/SystemPage.qml" line="1523"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="328"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="378"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="953"/>
         <source>Motherboard</source>
         <translation>Motherboard</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="402"/>
-        <location filename="../src/qml/pages/SystemPage.qml" line="452"/>
-        <location filename="../src/qml/pages/SystemPage.qml" line="1524"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="329"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="379"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="954"/>
         <source>UEFI / BIOS</source>
         <translation>UEFI / BIOS</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="404"/>
-        <location filename="../src/qml/pages/SystemPage.qml" line="453"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="331"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="380"/>
         <source>System Memory (RAM)</source>
         <translation>System Memory (RAM)</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="406"/>
-        <location filename="../src/qml/pages/SystemPage.qml" line="463"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="333"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="390"/>
         <source>Video Memory (VRAM)</source>
         <translation>Video Memory (VRAM)</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="408"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="335"/>
         <source>Integrated Graphics Memory</source>
         <translation>Integrated Graphics Memory</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="409"/>
-        <location filename="../src/qml/pages/SystemPage.qml" line="464"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="336"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="391"/>
         <source>PCIe Link Interface</source>
         <translation>PCIe Link Interface</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="577"/>
-        <location filename="../src/qml/pages/SystemPage.qml" line="2860"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="504"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="2290"/>
         <source>Diagnostic report copied to clipboard.</source>
         <translation>Diagnostic report copied to clipboard.</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="582"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="509"/>
         <source>The report could not be copied. You can copy it manually from this preview.</source>
         <translation>The report could not be copied. You can copy it manually from this preview.</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="1479"/>
-        <location filename="../src/qml/pages/SystemPage.qml" line="2561"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="909"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="1991"/>
         <source>Refreshing…</source>
         <translation>Refreshing…</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="764"/>
-        <location filename="../src/qml/pages/SystemPage.qml" line="1479"/>
-        <location filename="../src/qml/pages/SystemPage.qml" line="1810"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="691"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="909"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="1240"/>
         <source>Refresh</source>
         <translation>Refresh</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="2125"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="1555"/>
         <source>Software and platform details are temporarily unavailable.</source>
         <translation>Software and platform details are temporarily unavailable.</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="2157"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="1587"/>
         <source>Generate a shareable system report or restart directly into firmware setup.</source>
         <translation>Generate a shareable system report or restart directly into firmware setup.</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="2172"/>
-        <location filename="../src/qml/pages/SystemPage.qml" line="2212"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="1602"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="1642"/>
         <source>Diagnostic Report</source>
         <translation>Diagnostic Report</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="2219"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="1649"/>
         <source>Preview, format, and share live system details</source>
         <translation>Preview, format, and share live system details</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="2242"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="1672"/>
         <source>Open</source>
         <translation>Open</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="2263"/>
-        <location filename="../src/qml/pages/SystemPage.qml" line="2303"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="1693"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="1733"/>
         <source>UEFI / BIOS Firmware</source>
         <translation>UEFI / BIOS Firmware</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="2310"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="1740"/>
         <source>Restart directly into firmware setup</source>
         <translation>Restart directly into firmware setup</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="2333"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="1763"/>
         <source>Restart</source>
         <translation>Restart</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="2428"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="1858"/>
         <source>System Diagnostic Report</source>
         <translation>System Diagnostic Report</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="2434"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="1864"/>
         <source>System hardware, kernel, driver and security telemetry snapshot</source>
         <translation>System hardware, kernel, driver and security telemetry snapshot</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="2476"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="1906"/>
         <source>Overview Cards</source>
         <translation>Overview Cards</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="2477"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="1907"/>
         <source>Code / Export</source>
         <translation>Code / Export</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="2489"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="1919"/>
         <source>Filter properties...</source>
         <translation>Filter properties...</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="2502"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="1932"/>
         <source>Format:</source>
         <translation>Format:</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="2516"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="1946"/>
         <source>Plain Text</source>
         <translation>Plain Text</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="2529"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="1959"/>
         <source>Action:</source>
         <translation>Action:</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="2543"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="1973"/>
         <source>Copy on Open</source>
         <translation>Copy on Open</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="2542"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="1972"/>
         <source>Preview</source>
         <translation>Preview</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="2623"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="2053"/>
         <source>items</source>
         <translation>items</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="2723"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="2153"/>
         <source>No matching properties found</source>
         <translation>No matching properties found</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="2731"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="2161"/>
         <source>Try a different search term or clear the filter.</source>
         <translation>Try a different search term or clear the filter.</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="2741"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="2171"/>
         <source>Clear Filter</source>
         <translation>Clear Filter</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="2823"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="2253"/>
         <source>Copied to clipboard!</source>
         <translation>Copied to clipboard!</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="2442"/>
-        <location filename="../src/qml/pages/SystemPage.qml" line="2839"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="1872"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="2269"/>
         <source>Close</source>
         <translation>Close</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="2852"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="2282"/>
         <source>Copy Full Report</source>
         <translation>Copy Full Report</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="2864"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="2294"/>
         <source>The report could not be copied. Select and copy the text manually.</source>
         <translation>The report could not be copied. Select and copy the text manually.</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="2928"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="2358"/>
         <source>Reboot to UEFI / BIOS</source>
         <translation>Reboot to UEFI / BIOS</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="2952"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="2382"/>
         <source>Make sure any unsaved work in other applications is saved before continuing.</source>
         <translation>Make sure any unsaved work in other applications is saved before continuing.</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="2989"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="2419"/>
         <source>Cancel</source>
         <translation>Cancel</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="3002"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="2432"/>
         <source>Restart Now ↻</source>
         <translation>Restart Now ↻</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="3012"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="2442"/>
         <source>Could not start a firmware reboot. Your system may not support this action or authorization was denied.</source>
         <translation>Could not start a firmware reboot. Your system may not support this action or authorization was denied.</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="410"/>
-        <location filename="../src/qml/pages/SystemPage.qml" line="454"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="337"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="381"/>
         <source>Device &amp; Power</source>
         <translation>Device &amp; Power</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="2106"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="1536"/>
         <source>Operating System &amp; Software Stack</source>
         <translation>Operating System &amp; Software Stack</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="420"/>
-        <location filename="../src/qml/pages/SystemPage.qml" line="438"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="347"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="365"/>
         <source>Operating System</source>
         <translation>Operating System</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="421"/>
-        <location filename="../src/qml/pages/SystemPage.qml" line="440"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="348"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="367"/>
         <source>Desktop Environment</source>
         <translation>Desktop Environment</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="422"/>
-        <location filename="../src/qml/pages/SystemPage.qml" line="439"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="349"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="366"/>
         <source>Linux Kernel</source>
         <translation>Linux Kernel</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="424"/>
-        <location filename="../src/qml/pages/SystemPage.qml" line="441"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="351"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="368"/>
         <source>Display Server / Session</source>
         <translation>Display Server / Session</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="426"/>
-        <location filename="../src/qml/pages/SystemPage.qml" line="462"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="353"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="389"/>
         <source>NVIDIA Driver</source>
         <translation>NVIDIA Driver</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="427"/>
-        <location filename="../src/qml/pages/SystemPage.qml" line="466"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="354"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="393"/>
         <source>Graphics &amp; Compute APIs</source>
         <translation>Graphics &amp; Compute APIs</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="428"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="355"/>
         <source>Platform &amp; Security</source>
         <translation>Platform &amp; Security</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="435"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="362"/>
         <source>Operating System &amp; Platform</source>
         <translation>Operating System &amp; Platform</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="442"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="369"/>
         <source>Platform Security</source>
         <translation>Platform Security</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="447"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="374"/>
         <source>Processor &amp; Hardware</source>
         <translation>Processor &amp; Hardware</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="458"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="385"/>
         <source>Graphics &amp; Accelerators</source>
         <translation>Graphics &amp; Accelerators</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="461"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="388"/>
         <source>Dedicated GPU</source>
         <translation>Dedicated GPU</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="465"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="392"/>
         <source>Integrated GPU</source>
         <translation>Integrated GPU</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="2149"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="1579"/>
         <source>Diagnostics &amp; System Controls</source>
         <translation>Diagnostics &amp; System Controls</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="2944"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="2374"/>
         <source>Your system will restart immediately and boot directly into the UEFI / BIOS firmware setup utility.</source>
         <translation>Your system will restart immediately and boot directly into the UEFI / BIOS firmware setup utility.</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="235"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="162"/>
         <source>Running</source>
         <translation>Running</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="1921"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="1351"/>
         <source>Installed</source>
         <translation>Installed</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="107"/>
-        <location filename="../src/qml/pages/SystemPage.qml" line="161"/>
-        <location filename="../src/qml/pages/SystemPage.qml" line="224"/>
-        <location filename="../src/qml/pages/SystemPage.qml" line="274"/>
-        <location filename="../src/qml/pages/SystemPage.qml" line="305"/>
-        <location filename="../src/qml/pages/SystemPage.qml" line="315"/>
-        <location filename="../src/qml/pages/SystemPage.qml" line="329"/>
-        <location filename="../src/qml/pages/SystemPage.qml" line="1344"/>
-        <location filename="../src/qml/pages/SystemPage.qml" line="1648"/>
-        <location filename="../src/qml/pages/SystemPage.qml" line="1651"/>
-        <location filename="../src/qml/pages/SystemPage.qml" line="1824"/>
-        <location filename="../src/qml/pages/SystemPage.qml" line="1825"/>
-        <location filename="../src/qml/pages/SystemPage.qml" line="1927"/>
-        <location filename="../src/qml/pages/SystemPage.qml" line="1976"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="151"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="201"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="232"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="242"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="256"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="1078"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="1081"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="1254"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="1255"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="1357"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="1406"/>
         <source>Unknown</source>
         <translation>Unknown</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="271"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="198"/>
         <source>Verified RO-Kernel</source>
         <translation>Verified RO-Kernel</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="272"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="199"/>
         <source>Unverified RO-Kernel Hint</source>
         <translation>Unverified RO-Kernel Hint</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="273"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="200"/>
         <source>Standard Linux Kernel</source>
         <translation>Standard Linux Kernel</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="279"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="206"/>
         <source>Graphics driver matching</source>
         <translation>Graphics driver matching</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="280"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="207"/>
         <source>Kernel modules</source>
         <translation>Kernel modules</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="281"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="208"/>
         <source>Platform compatibility</source>
         <translation>Platform compatibility</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="282"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="209"/>
         <source>Telemetry support</source>
         <translation>Telemetry support</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="283"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="210"/>
         <source>Hardware control support</source>
         <translation>Hardware control support</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="284"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="211"/>
         <source>Hybrid graphics</source>
         <translation>Hybrid graphics</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="285"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="212"/>
         <source>Kernel development files</source>
         <translation>Kernel development files</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="286"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="213"/>
         <source>Kernel update readiness</source>
         <translation>Kernel update readiness</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="287"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="214"/>
         <source>OEM platform drivers</source>
         <translation>OEM platform drivers</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="288"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="215"/>
         <source>External kernel modules</source>
         <translation>External kernel modules</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="289"/>
-        <location filename="../src/qml/pages/SystemPage.qml" line="1525"/>
-        <location filename="../src/qml/pages/SystemPage.qml" line="1830"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="216"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="955"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="1260"/>
         <source>Secure Boot</source>
         <translation>Secure Boot</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="290"/>
-        <location filename="../src/qml/pages/SystemPage.qml" line="1836"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="217"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="1266"/>
         <source>Kernel module signing</source>
         <translation>Kernel module signing</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="291"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="218"/>
         <source>Firmware components</source>
         <translation>Firmware components</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="292"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="219"/>
         <source>Hardware check</source>
         <translation>Hardware check</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="243"/>
-        <location filename="../src/qml/pages/SystemPage.qml" line="246"/>
-        <location filename="../src/qml/pages/SystemPage.qml" line="298"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="170"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="173"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="225"/>
         <source>Supported</source>
         <translation>Supported</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="300"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="227"/>
         <source>Limited</source>
         <translation>Limited</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="302"/>
-        <location filename="../src/qml/pages/SystemPage.qml" line="366"/>
-        <location filename="../src/qml/pages/SystemPage.qml" line="946"/>
-        <location filename="../src/qml/pages/SystemPage.qml" line="1301"/>
-        <location filename="../src/qml/pages/SystemPage.qml" line="1310"/>
-        <location filename="../src/qml/pages/SystemPage.qml" line="1367"/>
-        <location filename="../src/qml/pages/SystemPage.qml" line="1544"/>
-        <location filename="../src/qml/pages/SystemPage.qml" line="1634"/>
-        <location filename="../src/qml/pages/SystemPage.qml" line="1647"/>
-        <location filename="../src/qml/pages/SystemPage.qml" line="1650"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="229"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="293"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="974"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="1064"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="1077"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="1080"/>
         <source>Unavailable</source>
         <translation>Unavailable</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="304"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="231"/>
         <source>Unsupported</source>
         <translation>Unsupported</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="310"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="237"/>
         <source>Integrated</source>
         <translation>Integrated</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="312"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="239"/>
         <source>Discrete</source>
         <translation>Discrete</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="314"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="241"/>
         <source>Virtual</source>
         <translation>Virtual</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="363"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="290"/>
         <source>Enforcing</source>
         <translation>Enforcing</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="365"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="292"/>
         <source>Permissive</source>
         <translation>Permissive</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="443"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="370"/>
         <source>SELinux</source>
         <translation>SELinux</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="618"/>
-        <location filename="../src/qml/pages/SystemPage.qml" line="1453"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="545"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="883"/>
         <source>Desktop Controls</source>
         <translation>Desktop Controls</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="640"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="567"/>
         <source>Sound</source>
         <translation>Sound</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="647"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="574"/>
         <source>No audio outputs found.</source>
         <translation>No audio outputs found.</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="664"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="591"/>
         <source>Default audio output</source>
         <translation>Default audio output</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="673"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="600"/>
         <source>Volume</source>
         <translation>Volume</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="683"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="610"/>
         <source>Output volume</source>
         <translation>Output volume</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="686"/>
-        <location filename="../src/qml/pages/SystemPage.qml" line="738"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="613"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="665"/>
         <source>%1%</source>
         <translation>%1%</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="691"/>
-        <location filename="../src/qml/pages/SystemPage.qml" line="743"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="618"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="670"/>
         <source>Apply</source>
         <translation>Apply</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="699"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="626"/>
         <source>Unmute</source>
         <translation>Unmute</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="699"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="626"/>
         <source>Mute</source>
         <translation>Mute</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="707"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="634"/>
         <source>Display Brightness</source>
         <translation>Display Brightness</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="714"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="641"/>
         <source>No hardware backlight found.</source>
         <translation>No hardware backlight found.</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="736"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="663"/>
         <source>Brightness for %1</source>
         <translation>Brightness for %1</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="781"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="708"/>
         <source>Update Transaction Preview</source>
         <translation>Update Transaction Preview</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="795"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="722"/>
         <source>Resolving the transaction with DNF5…</source>
         <translation>Resolving the transaction with DNF5…</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="796"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="723"/>
         <source>The preview declines the DNF5 confirmation. No packages are applied.</source>
         <translation>The preview declines the DNF5 confirmation. No packages are applied.</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="817"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="744"/>
         <source>System Updates</source>
         <translation>System Updates</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="835"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="762"/>
         <source>Refreshing package repository metadata…</source>
         <translation>Refreshing package repository metadata…</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="835"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="762"/>
         <source>Reading the local DNF5 cache…</source>
         <translation>Reading the local DNF5 cache…</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="837"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="764"/>
         <source>Update candidates from refreshed repositories: %1</source>
         <translation>Update candidates from refreshed repositories: %1</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="838"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="765"/>
         <source>Update candidates in the local cache: %1</source>
         <translation>Update candidates in the local cache: %1</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="839"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="766"/>
         <source>Results may be incomplete (%1 candidates).</source>
         <translation>Results may be incomplete (%1 candidates).</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="840"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="767"/>
         <source>DNF5 is unavailable.</source>
         <translation>DNF5 is unavailable.</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="841"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="768"/>
         <source>The package cache returned an unreadable result.</source>
         <translation>The package cache returned an unreadable result.</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="843"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="770"/>
         <source>Could not refresh package repositories.</source>
         <translation>Could not refresh package repositories.</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="843"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="770"/>
         <source>The local package cache is unavailable.</source>
         <translation>The local package cache is unavailable.</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="874"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="801"/>
         <source>Read Cache</source>
         <translation>Read Cache</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="881"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="808"/>
         <source>Refresh Repositories</source>
         <translation>Refresh Repositories</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="888"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="815"/>
         <source>Preview Transaction</source>
         <translation>Preview Transaction</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="914"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="841"/>
         <source>Power</source>
         <translation>Power</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="915"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="842"/>
         <source>RO-ASD Ecosystem</source>
         <translation>RO-ASD Ecosystem</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="915"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="842"/>
         <source>Hardware</source>
         <translation>Hardware</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="924"/>
-        <source>System power profile</source>
-        <translation>System power profile</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="930"/>
-        <source>Power information is unavailable.</source>
-        <translation>Power information is unavailable.</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="936"/>
-        <source>Power source</source>
-        <translation>Power source</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="966"/>
-        <location filename="../src/qml/pages/SystemPage.qml" line="1009"/>
-        <source>Active profile</source>
-        <translation>Active profile</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="992"/>
-        <source>The current provider exposes no selectable system profiles.</source>
-        <translation>The current provider exposes no selectable system profiles.</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="1020"/>
-        <source>Performance is limited: %1</source>
-        <translation>Performance is limited: %1</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="1287"/>
-        <source>Available power measurements</source>
-        <translation>Available power measurements</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="1294"/>
-        <source>CPU package power</source>
-        <translation>CPU package power</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="1300"/>
-        <location filename="../src/qml/pages/SystemPage.qml" line="1310"/>
-        <source>%1 W</source>
-        <translation>%1 W</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="1307"/>
-        <source>GPU power draw</source>
-        <translation>GPU power draw</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="1319"/>
-        <source>Battery monitoring</source>
-        <translation>Battery monitoring</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="1326"/>
-        <source>Reading battery information…</source>
-        <translation>Reading battery information…</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="1327"/>
-        <source>Battery information is unavailable.</source>
-        <translation>Battery information is unavailable.</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="1328"/>
-        <source>No battery detected.</source>
-        <translation>No battery detected.</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="1361"/>
-        <source>Charge</source>
-        <translation>Charge</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="1341"/>
-        <source>Charging</source>
-        <translation>Charging</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="1341"/>
-        <source>Discharging</source>
-        <translation>Discharging</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="1342"/>
-        <source>Full</source>
-        <translation>Full</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="1342"/>
-        <source>Not charging</source>
-        <translation>Not charging</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="1373"/>
-        <source>Full charge capacity</source>
-        <translation>Full charge capacity</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="1375"/>
-        <source>Capacity health</source>
-        <translation>Capacity health</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="1377"/>
-        <source>Cycles</source>
-        <translation>Cycles</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="1379"/>
-        <source>Charge power</source>
-        <translation>Charge power</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="1380"/>
-        <source>Discharge power</source>
-        <translation>Discharge power</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="1380"/>
-        <source>Battery power</source>
-        <translation>Battery power</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="1383"/>
-        <source>Estimated time to full</source>
-        <translation>Estimated time to full</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="1383"/>
-        <source>Estimated time remaining</source>
-        <translation>Estimated time remaining</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="1385"/>
-        <source>%1 h %2 min</source>
-        <translation>%1 h %2 min</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="1405"/>
-        <source>Open OEM battery controls</source>
-        <translation>Open OEM battery controls</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="1410"/>
-        <source>Hardware temperature sensors</source>
-        <translation>Hardware temperature sensors</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="1461"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="891"/>
         <source>Hardware and Power</source>
         <translation>Hardware and Power</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="1468"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="898"/>
         <source>Updates</source>
         <translation>Updates</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="1515"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="945"/>
         <source>System Information</source>
         <translation>System Information</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="1516"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="946"/>
         <source>Device and power</source>
         <translation>Device and power</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="1517"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="947"/>
         <source>Platform security</source>
         <translation>Platform security</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="1519"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="949"/>
         <source>CPU</source>
         <translation>CPU</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="1519"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="949"/>
         <source>Processor</source>
         <translation>Processor</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="1520"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="950"/>
         <source>Memory</source>
         <translation>Memory</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="1520"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="950"/>
         <source>Installed RAM</source>
         <translation>Installed RAM</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="1521"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="951"/>
         <source>%1 GiB</source>
         <translation>%1 GiB</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="1522"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="952"/>
         <source>Motherboard and Firmware</source>
         <translation>Motherboard and Firmware</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="1571"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="1001"/>
         <source>GPU Devices and Hardware Compatibility</source>
         <translation>GPU Devices and Hardware Compatibility</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="1594"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="1024"/>
         <source>Topology: %1  •  Session: %2  •  Render offload: %3  •  MUX switch: %4</source>
         <translation>Topology: %1  •  Session: %2  •  Render offload: %3  •  MUX switch: %4</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="1595"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="1025"/>
         <source>Hybrid (iGPU + dGPU)</source>
         <translation>Hybrid (iGPU + dGPU)</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="1595"/>
-        <location filename="../src/qml/pages/SystemPage.qml" line="1596"/>
-        <location filename="../src/qml/pages/SystemPage.qml" line="1598"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="1025"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="1026"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="1028"/>
         <source>unknown</source>
         <translation>unknown</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="1620"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="1050"/>
         <source>%1 [%2]%3</source>
         <translation>%1 [%2]%3</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="1621"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="1051"/>
         <source>GPU</source>
         <translation>GPU</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="1623"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="1053"/>
         <source> • Control Target</source>
         <translation> • Control Target</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="1633"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="1063"/>
         <source>Kernel driver</source>
         <translation>Kernel driver</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="1640"/>
-        <location filename="../src/qml/pages/SystemPage.qml" line="1730"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="1070"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="1160"/>
         <source>Technical evidence</source>
         <translation>Technical evidence</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="1646"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="1076"/>
         <source>ID: %1  •  Vendor: %2  •  Driver: %3  •  Provider: %4  •  Power: %5</source>
         <translation>ID: %1  •  Vendor: %2  •  Driver: %3  •  Provider: %4  •  Power: %5</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="1649"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="1079"/>
         <source>None</source>
         <translation>None</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="1667"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="1097"/>
         <source>Reboot required: %1</source>
         <translation>Reboot required: %1</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="1668"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="1098"/>
         <source>Kernel or driver changes require a restart.</source>
         <translation>Kernel or driver changes require a restart.</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="1681"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="1111"/>
         <source>Secure Boot: %1  •  kernel-devel: %2  •  Firmware dir: %3  •  Module signing: %4 signed / %5 unsigned / %6 unverified</source>
         <translation>Secure Boot: %1  •  kernel-devel: %2  •  Firmware dir: %3  •  Module signing: %4 signed / %5 unsigned / %6 unverified</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="1683"/>
-        <location filename="../src/qml/pages/SystemPage.qml" line="1684"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="1113"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="1114"/>
         <source>present</source>
         <translation>present</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="1683"/>
-        <location filename="../src/qml/pages/SystemPage.qml" line="1684"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="1113"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="1114"/>
         <source>missing</source>
         <translation>missing</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="1683"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="1113"/>
         <source>unverified</source>
         <translation>unverified</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="1753"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="1183"/>
         <source>Uncertainties: %1</source>
         <translation>Uncertainties: %1</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="1762"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="1192"/>
         <source>Ecosystem information is unavailable.</source>
         <translation>Ecosystem information is unavailable.</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="1790"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="1220"/>
         <source>RO-ASD Ecosystem &amp; Kernel Compatibility</source>
         <translation>RO-ASD Ecosystem &amp; Kernel Compatibility</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="1810"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="1240"/>
         <source>Checking...</source>
         <translation>Checking...</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="1822"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="1252"/>
         <source>Running kernel</source>
         <translation>Running kernel</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="238"/>
-        <location filename="../src/qml/pages/SystemPage.qml" line="250"/>
-        <location filename="../src/qml/pages/SystemPage.qml" line="255"/>
-        <location filename="../src/qml/pages/SystemPage.qml" line="258"/>
-        <location filename="../src/qml/pages/SystemPage.qml" line="261"/>
-        <location filename="../src/qml/pages/SystemPage.qml" line="264"/>
-        <location filename="../src/qml/pages/SystemPage.qml" line="266"/>
-        <location filename="../src/qml/pages/SystemPage.qml" line="338"/>
-        <location filename="../src/qml/pages/SystemPage.qml" line="1843"/>
-        <location filename="../src/qml/pages/SystemPage.qml" line="1918"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="165"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="177"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="182"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="185"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="188"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="191"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="193"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="265"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="1273"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="1348"/>
         <source>Unverified</source>
         <translation>Unverified</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="1844"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="1274"/>
         <source>Present</source>
         <translation>Present</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="1844"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="1274"/>
         <source>Missing</source>
         <translation>Missing</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="1856"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="1286"/>
         <source>Reboot Required: %1</source>
         <translation>Reboot Required: %1</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="1857"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="1287"/>
         <source>A newer kernel is installed.</source>
         <translation>A newer kernel is installed.</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="1873"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="1303"/>
         <source>Ecosystem Components</source>
         <translation>Ecosystem Components</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="230"/>
-        <location filename="../src/qml/pages/SystemPage.qml" line="265"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="157"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="192"/>
         <source>GUI running</source>
         <translation>GUI running</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="263"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="190"/>
         <source>IPC verified</source>
         <translation>IPC verified</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="1976"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="1406"/>
         <source>Local IPC v%1 · Capabilities: %2</source>
         <translation>Local IPC v%1 · Capabilities: %2</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="1967"/>
-        <location filename="../src/qml/pages/SystemPage.qml" line="1977"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="1397"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="1407"/>
         <source>None negotiated</source>
         <translation>None negotiated</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="1978"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="1408"/>
         <source>Open Local AI to check the Sentinel connection and negotiated capabilities.</source>
         <translation>Open Local AI to check the Sentinel connection and negotiated capabilities.</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="1922"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="1352"/>
         <source>ro-Control system daemon</source>
         <translation>ro-Control system daemon</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="213"/>
-        <location filename="../src/qml/pages/SystemPage.qml" line="219"/>
-        <location filename="../src/qml/pages/SystemPage.qml" line="1995"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="140"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="146"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="1425"/>
         <source>Connected</source>
         <translation>Connected</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="1993"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="1423"/>
         <source>systemd service connection</source>
         <translation>systemd service connection</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="2002"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="1432"/>
         <source>Open Local AI</source>
         <translation>Open Local AI</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="1864"/>
-        <location filename="../src/qml/pages/SystemPage.qml" line="1915"/>
-        <location filename="../src/qml/pages/SystemPage.qml" line="2013"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="1294"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="1345"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="1443"/>
         <source>Package channels</source>
         <translation>Package channels</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="2031"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="1461"/>
         <source>System Requirements &amp; Guidance</source>
         <translation>System Requirements &amp; Guidance</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="2064"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="1494"/>
         <source>Open in Ro-Store</source>
         <translation>Open in Ro-Store</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="220"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="147"/>
         <source>App launch only</source>
         <translation>App launch only</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="326"/>
-        <location filename="../src/qml/pages/SystemPage.qml" line="1338"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="253"/>
         <source>Battery</source>
         <translation>Battery</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="1351"/>
-        <source>Charge unavailable</source>
-        <translation>Charge unavailable</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="1922"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="1352"/>
         <source>Connection</source>
         <translation>Connection</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="258"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="185"/>
         <source>Contract verified</source>
         <translation>Contract verified</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="243"/>
-        <location filename="../src/qml/pages/SystemPage.qml" line="248"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="170"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="175"/>
         <source>Incompatible protocol</source>
         <translation>Incompatible protocol</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="1920"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="1350"/>
         <source>Installation</source>
         <translation>Installation</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="1951"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="1381"/>
         <source>Last checked</source>
         <translation>Last checked</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="217"/>
-        <location filename="../src/qml/pages/SystemPage.qml" line="221"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="144"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="148"/>
         <source>Local data only</source>
         <translation>Local data only</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="255"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="182"/>
         <source>Local repository configuration</source>
         <translation>Local repository configuration</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="214"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="141"/>
         <source>Not checked</source>
         <translation>Not checked</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="1921"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="1351"/>
         <source>Not installed</source>
         <translation>Not installed</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="953"/>
-        <location filename="../src/qml/pages/SystemPage.qml" line="1944"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="1374"/>
         <source>Technical details</source>
         <translation>Technical details</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="1917"/>
-        <location filename="../src/qml/pages/SystemPage.qml" line="1925"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="1347"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="1355"/>
         <source>Verification</source>
         <translation>Verification</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="1928"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="1358"/>
         <source>Compatibility</source>
         <translation>Compatibility</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="944"/>
-        <source>Power profile provider</source>
-        <translation>Power profile provider</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="1369"/>
-        <source>Current battery energy</source>
-        <translation>Current battery energy</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="1371"/>
-        <source>Design capacity</source>
-        <translation>Design capacity</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="1028"/>
-        <source>A return to the previous profile could not be verified.</source>
-        <translation>A return to the previous profile could not be verified.</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="596"/>
+        <location filename="../src/qml/pages/SystemPage.qml" line="523"/>
         <source>System information refresh requested.</source>
         <translation>System information refresh requested.</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="152"/>
-        <source>Checking…</source>
-        <translation>Checking…</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="153"/>
-        <source>GameMode installation not detected</source>
-        <translation>GameMode installation not detected</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="154"/>
-        <source>GameMode service unavailable</source>
-        <translation>GameMode service unavailable</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="155"/>
-        <source>Available · Inactive</source>
-        <translation>Available · Inactive</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="156"/>
-        <source>Active for another client</source>
-        <translation>Active for another client</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="157"/>
-        <source>ro-Control process registered</source>
-        <translation>ro-Control process registered</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="158"/>
-        <source>Access denied</source>
-        <translation>Access denied</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="159"/>
-        <source>Incompatible provider</source>
-        <translation>Incompatible provider</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="146"/>
-        <location filename="../src/qml/pages/SystemPage.qml" line="160"/>
-        <source>Provider error</source>
-        <translation>Provider error</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="99"/>
-        <location filename="../src/qml/pages/SystemPage.qml" line="1063"/>
-        <source>System Default</source>
-        <translation>System Default</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="100"/>
-        <location filename="../src/qml/pages/SystemPage.qml" line="1064"/>
-        <source>Balanced</source>
-        <translation>Balanced</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="101"/>
-        <location filename="../src/qml/pages/SystemPage.qml" line="1065"/>
-        <source>Gaming</source>
-        <translation>Gaming</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="102"/>
-        <location filename="../src/qml/pages/SystemPage.qml" line="1066"/>
-        <source>Performance</source>
-        <translation>Performance</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="103"/>
-        <location filename="../src/qml/pages/SystemPage.qml" line="1067"/>
-        <source>Development</source>
-        <translation>Development</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="104"/>
-        <location filename="../src/qml/pages/SystemPage.qml" line="1068"/>
-        <source>Power Saver</source>
-        <translation>Power Saver</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="105"/>
-        <location filename="../src/qml/pages/SystemPage.qml" line="1069"/>
-        <source>AI Workload</source>
-        <translation>AI Workload</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="106"/>
-        <source>Custom</source>
-        <translation>Custom</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="113"/>
-        <source>Steam App ID</source>
-        <translation>Steam App ID</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="114"/>
-        <source>Steam · Proton</source>
-        <translation>Steam · Proton</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="115"/>
-        <source>Flatpak ID</source>
-        <translation>Flatpak ID</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="116"/>
-        <source>Desktop application</source>
-        <translation>Desktop application</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="117"/>
-        <source>Unverified process</source>
-        <translation>Unverified process</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="124"/>
-        <source>Application profile preference saved.</source>
-        <translation>Application profile preference saved.</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="125"/>
-        <source>Application profile preference removed.</source>
-        <translation>Application profile preference removed.</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="126"/>
-        <source>Requesting temporary provider profile hold…</source>
-        <translation>Requesting temporary provider profile hold…</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="127"/>
-        <source>Temporary provider profile hold is active.</source>
-        <translation>Temporary provider profile hold is active.</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="128"/>
-        <source>Temporary profile hold is already active for this application.</source>
-        <translation>Temporary profile hold is already active for this application.</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="129"/>
-        <source>Temporary profile hold released.</source>
-        <translation>Temporary profile hold released.</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="130"/>
-        <source>Application exited; temporary profile hold released.</source>
-        <translation>Application exited; temporary profile hold released.</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="131"/>
-        <source>Hold released after manual or external profile change.</source>
-        <translation>Hold released after manual or external profile change.</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="132"/>
-        <source>Performance hold released due to thermal safety protection.</source>
-        <translation>Performance hold released due to thermal safety protection.</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="133"/>
-        <source>Thermal safety protection is active; performance holds are blocked.</source>
-        <translation>Thermal safety protection is active; performance holds are blocked.</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="134"/>
-        <source>Performance hold released on battery power.</source>
-        <translation>Performance hold released on battery power.</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="135"/>
-        <source>Performance hold skipped on battery power (AC-only preference).</source>
-        <translation>Performance hold skipped on battery power (AC-only preference).</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="136"/>
-        <source>Temporary profile holds released before system suspend.</source>
-        <translation>Temporary profile holds released before system suspend.</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="137"/>
-        <source>Power profile provider disconnected; active hold invalidated.</source>
-        <translation>Power profile provider disconnected; active hold invalidated.</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="138"/>
-        <source>Power profile provider is unavailable.</source>
-        <translation>Power profile provider is unavailable.</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="139"/>
-        <source>Current provider does not advertise temporary profile holds.</source>
-        <translation>Current provider does not advertise temporary profile holds.</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="140"/>
-        <source>Target profile is not supported by the current provider.</source>
-        <translation>Target profile is not supported by the current provider.</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="141"/>
-        <source>Active system profile differs from requested hold priority.</source>
-        <translation>Active system profile differs from requested hold priority.</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="142"/>
-        <source>Provider rejected the temporary profile hold (access denied).</source>
-        <translation>Provider rejected the temporary profile hold (access denied).</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="143"/>
-        <source>Target process identity changed; request cancelled.</source>
-        <translation>Target process identity changed; request cancelled.</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="144"/>
-        <source>Discarded stale response from a previous service owner.</source>
-        <translation>Discarded stale response from a previous service owner.</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="145"/>
-        <source>System Default observes the system profile without placing a hold.</source>
-        <translation>System Default observes the system profile without placing a hold.</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="1057"/>
-        <source>Gaming &amp; application profile holds</source>
-        <translation>Gaming &amp; application profile holds</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="1075"/>
-        <source>Temporary hold contract</source>
-        <translation>Temporary hold contract</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="1076"/>
-        <source>Provider unavailable</source>
-        <translation>Provider unavailable</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="1077"/>
-        <source>Supported (PPD HoldProfile)</source>
-        <translation>Supported (PPD HoldProfile)</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="1078"/>
-        <source>Unsupported by current provider</source>
-        <translation>Unsupported by current provider</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="1092"/>
-        <source>Thermal safety priority</source>
-        <translation>Thermal safety priority</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="1094"/>
-        <source>Thermal guard active · performance holds blocked</source>
-        <translation>Thermal guard active · performance holds blocked</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="1095"/>
-        <source>Normal · HealthGuard priority enforced</source>
-        <translation>Normal · HealthGuard priority enforced</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="1102"/>
-        <source>Active profile holds</source>
-        <translation>Active profile holds</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="1103"/>
-        <source>%1 owned · %2 external</source>
-        <translation>%1 owned · %2 external</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="1113"/>
-        <source>Automatically apply approved application profile holds</source>
-        <translation>Automatically apply approved application profile holds</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="1124"/>
-        <source>Restrict automatic performance holds to AC power</source>
-        <translation>Restrict automatic performance holds to AC power</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="1135"/>
-        <source>Multiple profile holds request different power targets. Provider priority determines the effective system profile.</source>
-        <translation>Multiple profile holds request different power targets. Provider priority determines the effective system profile.</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="1161"/>
-        <source>%1 → %2</source>
-        <translation>%1 → %2</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="1162"/>
-        <source>External hold · %1</source>
-        <translation>External hold · %1</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="1171"/>
-        <source>Release</source>
-        <translation>Release</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="1181"/>
-        <source>No verified Steam, Proton, Flatpak, or desktop-scoped applications observed yet. Select a user process in System Monitor to inspect its application identity.</source>
-        <translation>No verified Steam, Proton, Flatpak, or desktop-scoped applications observed yet. Select a user process in System Monitor to inspect its application identity.</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="1204"/>
-        <source>%1 · Running (PID %2)</source>
-        <translation>%1 · Running (PID %2)</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="1219"/>
-        <source>Application profile intent</source>
-        <translation>Application profile intent</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="1243"/>
-        <source>Release hold</source>
-        <translation>Release hold</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="1243"/>
-        <source>Hold now</source>
-        <translation>Hold now</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="1273"/>
-        <source>Remove rule</source>
-        <translation>Remove rule</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/pages/SystemPage.qml" line="1086"/>
-        <source>Temporary profile changes require hardware validation.</source>
-        <translation>Temporary profile changes require hardware validation.</translation>
     </message>
 </context>
 <context>
@@ -10084,435 +10319,406 @@ Continue only if you accept these terms.</translation>
 <context>
     <name>VendorDevicePage</name>
     <message>
-        <location filename="../src/qml/pages/VendorDevicePage.qml" line="44"/>
-        <source>Supported</source>
-        <translation>Supported</translation>
+        <location filename="../src/qml/pages/VendorDevicePage.qml" line="78"/>
+        <source>Low</source>
+        <translation>Low</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/VendorDevicePage.qml" line="46"/>
-        <source>Read-Only</source>
-        <translation>Read-Only</translation>
+        <location filename="../src/qml/pages/VendorDevicePage.qml" line="78"/>
+        <source>Medium</source>
+        <translation>Medium</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/VendorDevicePage.qml" line="48"/>
-        <source>Vendor Tool</source>
-        <translation>Vendor Tool</translation>
+        <location filename="../src/qml/pages/VendorDevicePage.qml" line="78"/>
+        <source>High</source>
+        <translation>High</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/VendorDevicePage.qml" line="50"/>
-        <source>Controlled</source>
-        <translation>Controlled</translation>
+        <location filename="../src/qml/pages/VendorDevicePage.qml" line="83"/>
+        <source>The service that applies the ASUS settings.</source>
+        <translation>The service that applies the ASUS settings.</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/VendorDevicePage.qml" line="52"/>
-        <source>Limited</source>
-        <translation>Limited</translation>
+        <location filename="../src/qml/pages/VendorDevicePage.qml" line="85"/>
+        <source>Switches between graphics cards. It is no longer developed and not needed.</source>
+        <translation>Switches between graphics cards. It is no longer developed and not needed.</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/VendorDevicePage.qml" line="54"/>
-        <location filename="../src/qml/pages/VendorDevicePage.qml" line="943"/>
-        <source>Version Mismatch</source>
-        <translation>Version Mismatch</translation>
+        <location filename="../src/qml/pages/VendorDevicePage.qml" line="86"/>
+        <source>Fan curves and power settings for Legion computers.</source>
+        <translation>Fan curves and power settings for Legion computers.</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/VendorDevicePage.qml" line="56"/>
-        <location filename="../src/qml/pages/VendorDevicePage.qml" line="444"/>
-        <location filename="../src/qml/pages/VendorDevicePage.qml" line="681"/>
-        <location filename="../src/qml/pages/VendorDevicePage.qml" line="690"/>
-        <source>Unavailable</source>
-        <translation>Unavailable</translation>
+        <location filename="../src/qml/pages/VendorDevicePage.qml" line="87"/>
+        <source>Fan and charging settings for MSI computers.</source>
+        <translation>Fan and charging settings for MSI computers.</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/VendorDevicePage.qml" line="58"/>
-        <source>Unsupported</source>
-        <translation>Unsupported</translation>
+        <location filename="../src/qml/pages/VendorDevicePage.qml" line="88"/>
+        <source>Makes the battery last longer in the background.</source>
+        <translation>Makes the battery last longer in the background.</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/VendorDevicePage.qml" line="59"/>
-        <location filename="../src/qml/pages/VendorDevicePage.qml" line="362"/>
-        <location filename="../src/qml/pages/VendorDevicePage.qml" line="370"/>
-        <location filename="../src/qml/pages/VendorDevicePage.qml" line="378"/>
-        <location filename="../src/qml/pages/VendorDevicePage.qml" line="386"/>
-        <location filename="../src/qml/pages/VendorDevicePage.qml" line="768"/>
+        <location filename="../src/qml/pages/VendorDevicePage.qml" line="89"/>
+        <source>Brings firmware updates from the maker.</source>
+        <translation>Brings firmware updates from the maker.</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/VendorDevicePage.qml" line="90"/>
+        <source>Reads and changes settings in the terminal.</source>
+        <translation>Reads and changes settings in the terminal.</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/VendorDevicePage.qml" line="98"/>
+        <source>The fans run quietly</source>
+        <translation>The fans run quietly</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/VendorDevicePage.qml" line="100"/>
+        <source>The fans cool as much as they can</source>
+        <translation>The fans cool as much as they can</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/VendorDevicePage.qml" line="101"/>
+        <source>The fans run balanced</source>
+        <translation>The fans run balanced</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/VendorDevicePage.qml" line="101"/>
+        <source>The fans follow a fixed setting</source>
+        <translation>The fans follow a fixed setting</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/VendorDevicePage.qml" line="114"/>
+        <source>It cannot be changed at the moment.</source>
+        <translation>It cannot be changed at the moment.</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/VendorDevicePage.qml" line="122"/>
+        <source>The charge limit could not be changed. Try again.</source>
+        <translation>The charge limit could not be changed. Try again.</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/VendorDevicePage.qml" line="123"/>
+        <source>The keyboard light could not be changed. Try again.</source>
+        <translation>The keyboard light could not be changed. Try again.</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/VendorDevicePage.qml" line="124"/>
+        <source>The program could not be opened.</source>
+        <translation>The program could not be opened.</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/VendorDevicePage.qml" line="125"/>
+        <source>Ro-Store could not be opened.</source>
+        <translation>Ro-Store could not be opened.</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/VendorDevicePage.qml" line="126"/>
+        <source>That did not work. Try again.</source>
+        <translation>That did not work. Try again.</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/VendorDevicePage.qml" line="132"/>
+        <source>Can be changed here</source>
+        <translation>Can be changed here</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/VendorDevicePage.qml" line="133"/>
+        <source>Shown only</source>
+        <translation>Shown only</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/VendorDevicePage.qml" line="135"/>
+        <source>Not on this computer</source>
+        <translation>Not on this computer</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/VendorDevicePage.qml" line="136"/>
         <source>Unknown</source>
         <translation>Unknown</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/VendorDevicePage.qml" line="217"/>
-        <source>Device Center</source>
-        <translation>Device Center</translation>
+        <location filename="../src/qml/pages/VendorDevicePage.qml" line="142"/>
+        <source>Power mode</source>
+        <translation>Power mode</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/VendorDevicePage.qml" line="226"/>
-        <source>Device and controls</source>
-        <translation>Device and controls</translation>
+        <location filename="../src/qml/pages/VendorDevicePage.qml" line="143"/>
+        <location filename="../src/qml/pages/VendorDevicePage.qml" line="247"/>
+        <source>Battery charge limit</source>
+        <translation>Battery charge limit</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/VendorDevicePage.qml" line="227"/>
-        <source>Capabilities and tools</source>
-        <translation>Capabilities and tools</translation>
+        <location filename="../src/qml/pages/VendorDevicePage.qml" line="144"/>
+        <source>Battery protection mode</source>
+        <translation>Battery protection mode</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/VendorDevicePage.qml" line="263"/>
-        <source>Vendor Device Center</source>
-        <translation>Vendor Device Center</translation>
+        <location filename="../src/qml/pages/VendorDevicePage.qml" line="145"/>
+        <source>Fan behavior</source>
+        <translation>Fan behavior</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/VendorDevicePage.qml" line="271"/>
-        <source>Generic Linux</source>
-        <translation>Generic Linux</translation>
+        <location filename="../src/qml/pages/VendorDevicePage.qml" line="146"/>
+        <source>Temperature sensors</source>
+        <translation>Temperature sensors</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/VendorDevicePage.qml" line="272"/>
-        <source>Unknown Model</source>
-        <translation>Unknown Model</translation>
+        <location filename="../src/qml/pages/VendorDevicePage.qml" line="147"/>
+        <location filename="../src/qml/pages/VendorDevicePage.qml" line="287"/>
+        <source>Keyboard light</source>
+        <translation>Keyboard light</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/VendorDevicePage.qml" line="273"/>
-        <location filename="../src/qml/pages/VendorDevicePage.qml" line="402"/>
-        <location filename="../src/qml/pages/VendorDevicePage.qml" line="769"/>
-        <location filename="../src/qml/pages/VendorDevicePage.qml" line="935"/>
-        <location filename="../src/qml/pages/VendorDevicePage.qml" line="971"/>
-        <location filename="../src/qml/pages/VendorDevicePage.qml" line="1049"/>
-        <location filename="../src/qml/pages/VendorDevicePage.qml" line="1050"/>
-        <location filename="../src/qml/pages/VendorDevicePage.qml" line="1079"/>
-        <location filename="../src/qml/pages/VendorDevicePage.qml" line="1081"/>
-        <source>unknown</source>
-        <translation>unknown</translation>
+        <location filename="../src/qml/pages/VendorDevicePage.qml" line="148"/>
+        <source>Colored lighting</source>
+        <translation>Colored lighting</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/VendorDevicePage.qml" line="302"/>
-        <source>Refreshing…</source>
-        <translation>Refreshing…</translation>
+        <location filename="../src/qml/pages/VendorDevicePage.qml" line="149"/>
+        <source>Graphics cards</source>
+        <translation>Graphics cards</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/VendorDevicePage.qml" line="302"/>
-        <source>Refresh</source>
-        <translation>Refresh</translation>
+        <location filename="../src/qml/pages/VendorDevicePage.qml" line="150"/>
+        <source>Screen connection (MUX)</source>
+        <translation>Screen connection (MUX)</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/VendorDevicePage.qml" line="304"/>
-        <source>Refresh vendor hardware detection</source>
-        <translation>Refresh vendor hardware detection</translation>
+        <location filename="../src/qml/pages/VendorDevicePage.qml" line="151"/>
+        <source>Driver of the maker</source>
+        <translation>Driver of the maker</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/VendorDevicePage.qml" line="311"/>
-        <source>OEM hardware detection active.</source>
-        <translation>OEM hardware detection active.</translation>
+        <location filename="../src/qml/pages/VendorDevicePage.qml" line="196"/>
+        <source>Checking…</source>
+        <translation>Checking…</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/VendorDevicePage.qml" line="337"/>
-        <source>Applying verified OEM action and reading back hardware state…</source>
-        <translation>Applying verified OEM action and reading back hardware state…</translation>
+        <location filename="../src/qml/pages/VendorDevicePage.qml" line="196"/>
+        <source>Check again</source>
+        <translation>Check again</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/VendorDevicePage.qml" line="351"/>
-        <source>Technical evidence</source>
-        <translation>Technical evidence</translation>
+        <location filename="../src/qml/pages/VendorDevicePage.qml" line="207"/>
+        <source>Settings</source>
+        <translation>Settings</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/VendorDevicePage.qml" line="362"/>
-        <source>System Vendor: %1</source>
-        <translation>System Vendor: %1</translation>
+        <location filename="../src/qml/pages/VendorDevicePage.qml" line="207"/>
+        <source>Programs and technical information</source>
+        <translation>Programs and technical information</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/VendorDevicePage.qml" line="370"/>
-        <source>Product Family: %1</source>
-        <translation>Product Family: %1</translation>
+        <location filename="../src/qml/pages/VendorDevicePage.qml" line="250"/>
+        <source>This computer has no charge limit</source>
+        <translation>This computer has no charge limit</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/VendorDevicePage.qml" line="378"/>
-        <source>Motherboard: %1 %2</source>
-        <translation>Motherboard: %1 %2</translation>
+        <location filename="../src/qml/pages/VendorDevicePage.qml" line="251"/>
+        <source>The battery is charged completely</source>
+        <translation>The battery is charged completely</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/VendorDevicePage.qml" line="386"/>
-        <source>BIOS/UEFI: %1 %2</source>
-        <translation>BIOS/UEFI: %1 %2</translation>
+        <location filename="../src/qml/pages/VendorDevicePage.qml" line="252"/>
+        <source>Charging stops at %1</source>
+        <translation>Charging stops at %1</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/VendorDevicePage.qml" line="394"/>
-        <source>Kernel Driver: %1</source>
-        <translation>Kernel Driver: %1</translation>
+        <location filename="../src/qml/pages/VendorDevicePage.qml" line="252"/>
+        <source>Charging stops early</source>
+        <translation>Charging stops early</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/VendorDevicePage.qml" line="394"/>
-        <source>None loaded</source>
-        <translation>None loaded</translation>
+        <location filename="../src/qml/pages/VendorDevicePage.qml" line="253"/>
+        <source>A lower limit makes the battery age more slowly.</source>
+        <translation>A lower limit makes the battery age more slowly.</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/VendorDevicePage.qml" line="402"/>
-        <source>Detection: %1 (%2)</source>
-        <translation>Detection: %1 (%2)</translation>
+        <location filename="../src/qml/pages/VendorDevicePage.qml" line="113"/>
+        <source>It cannot be changed now because the ASUS service (asusd) is not running.</source>
+        <translation>It cannot be changed now because the ASUS service (asusd) is not running.</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/VendorDevicePage.qml" line="402"/>
-        <source>unverified</source>
-        <translation>unverified</translation>
+        <location filename="../src/qml/pages/VendorDevicePage.qml" line="111"/>
+        <source>You can change it in the system settings, under Power Management.</source>
+        <translation>You can change it in the system settings, under Power Management.</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/VendorDevicePage.qml" line="435"/>
-        <source>Performance Profile</source>
-        <translation>Performance Profile</translation>
+        <location filename="../src/qml/pages/VendorDevicePage.qml" line="264"/>
+        <source>Always plugged in</source>
+        <translation>Always plugged in</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/VendorDevicePage.qml" line="443"/>
-        <source>Current: %1 (%2)</source>
-        <translation>Current: %1 (%2)</translation>
+        <location filename="../src/qml/pages/VendorDevicePage.qml" line="264"/>
+        <source>Everyday use</source>
+        <translation>Everyday use</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/VendorDevicePage.qml" line="464"/>
-        <source>Set performance profile %1</source>
-        <translation>Set performance profile %1</translation>
+        <location filename="../src/qml/pages/VendorDevicePage.qml" line="264"/>
+        <source>Before a trip</source>
+        <translation>Before a trip</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/VendorDevicePage.qml" line="469"/>
-        <source>Confirm Performance Profile</source>
-        <translation>Confirm Performance Profile</translation>
+        <location filename="../src/qml/pages/VendorDevicePage.qml" line="290"/>
+        <source>The keyboard is lit</source>
+        <translation>The keyboard is lit</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/VendorDevicePage.qml" line="470"/>
-        <source>Switch platform performance profile to &apos;%1&apos;? The setting will be verified after applying.</source>
-        <translation>Switch platform performance profile to &apos;%1&apos;? The setting will be verified after applying.</translation>
+        <location filename="../src/qml/pages/VendorDevicePage.qml" line="290"/>
+        <source>The light is off</source>
+        <translation>The light is off</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/VendorDevicePage.qml" line="506"/>
-        <source>Battery Management</source>
-        <translation>Battery Management</translation>
+        <location filename="../src/qml/pages/VendorDevicePage.qml" line="291"/>
+        <source>A brighter light uses a little more battery.</source>
+        <translation>A brighter light uses a little more battery.</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/VendorDevicePage.qml" line="515"/>
-        <source>Charge Limit: %1% (%2)</source>
-        <translation>Charge Limit: %1% (%2)</translation>
+        <location filename="../src/qml/pages/VendorDevicePage.qml" line="292"/>
+        <source>It can only be changed with the keyboard&apos;s own keys.</source>
+        <translation>It can only be changed with the keyboard&apos;s own keys.</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/VendorDevicePage.qml" line="516"/>
-        <source>Charge Limit: %1</source>
-        <translation>Charge Limit: %1</translation>
+        <location filename="../src/qml/pages/VendorDevicePage.qml" line="324"/>
+        <source>Fans</source>
+        <translation>Fans</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/VendorDevicePage.qml" line="536"/>
-        <source>Set battery charge limit to %1 percent</source>
-        <translation>Set battery charge limit to %1 percent</translation>
+        <location filename="../src/qml/pages/VendorDevicePage.qml" line="327"/>
+        <source>They follow the power mode you choose above.</source>
+        <translation>They follow the power mode you choose above.</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/VendorDevicePage.qml" line="541"/>
-        <source>Confirm Battery Charge Limit</source>
-        <translation>Confirm Battery Charge Limit</translation>
+        <location filename="../src/qml/pages/VendorDevicePage.qml" line="328"/>
+        <source>Open cooling</source>
+        <translation>Open cooling</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/VendorDevicePage.qml" line="542"/>
-        <source>Set charge threshold on %1 to %2%? The value will be verified after applying.</source>
-        <translation>Set charge threshold on %1 to %2%? The value will be verified after applying.</translation>
+        <location filename="../src/qml/pages/VendorDevicePage.qml" line="340"/>
+        <source>Graphics card</source>
+        <translation>Graphics card</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/VendorDevicePage.qml" line="555"/>
-        <location filename="../src/qml/pages/VendorDevicePage.qml" line="556"/>
-        <source>Protection: %1</source>
-        <translation>Protection: %1</translation>
+        <location filename="../src/qml/pages/VendorDevicePage.qml" line="342"/>
+        <source>The screen uses the fast card directly</source>
+        <translation>The screen uses the fast card directly</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/VendorDevicePage.qml" line="564"/>
-        <source>Read-only kernel telemetry.</source>
-        <translation>Read-only kernel telemetry.</translation>
+        <location filename="../src/qml/pages/VendorDevicePage.qml" line="343"/>
+        <source>The fast card is switched off</source>
+        <translation>The fast card is switched off</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/VendorDevicePage.qml" line="596"/>
-        <source>Keyboard Backlight</source>
-        <translation>Keyboard Backlight</translation>
+        <location filename="../src/qml/pages/VendorDevicePage.qml" line="343"/>
+        <source>The fast card only works when needed</source>
+        <translation>The fast card only works when needed</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/VendorDevicePage.qml" line="605"/>
-        <source>Level: %1 / %2 (%3)</source>
-        <translation>Level: %1 / %2 (%3)</translation>
+        <location filename="../src/qml/pages/VendorDevicePage.qml" line="344"/>
+        <source>Best speed in games, but the battery drains faster.</source>
+        <translation>Best speed in games, but the battery drains faster.</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/VendorDevicePage.qml" line="609"/>
-        <source>Status: %1</source>
-        <translation>Status: %1</translation>
+        <location filename="../src/qml/pages/VendorDevicePage.qml" line="345"/>
+        <source>The battery lasts longer, but games run slower.</source>
+        <translation>The battery lasts longer, but games run slower.</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/VendorDevicePage.qml" line="626"/>
+        <location filename="../src/qml/pages/VendorDevicePage.qml" line="345"/>
+        <source>This saves battery in everyday work.</source>
+        <translation>This saves battery in everyday work.</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/VendorDevicePage.qml" line="360"/>
+        <source>Programs for %1 computers</source>
+        <translation>Programs for %1 computers</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/VendorDevicePage.qml" line="398"/>
+        <source>Installed · %1</source>
+        <translation>Installed · %1</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/VendorDevicePage.qml" line="398"/>
+        <source>Installed</source>
+        <translation>Installed</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/VendorDevicePage.qml" line="405"/>
+        <source>Open</source>
+        <translation>Open</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/VendorDevicePage.qml" line="412"/>
+        <source>Find in Ro-Store</source>
+        <translation>Find in Ro-Store</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/VendorDevicePage.qml" line="425"/>
+        <source>What this computer offers</source>
+        <translation>What this computer offers</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/VendorDevicePage.qml" line="448"/>
+        <source>Technical information</source>
+        <translation>Technical information</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/VendorDevicePage.qml" line="452"/>
+        <source>Model</source>
+        <translation>Model</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/VendorDevicePage.qml" line="453"/>
+        <source>Mainboard</source>
+        <translation>Mainboard</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/VendorDevicePage.qml" line="454"/>
+        <source>BIOS/UEFI</source>
+        <translation>BIOS/UEFI</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/VendorDevicePage.qml" line="455"/>
+        <source>Kernel driver</source>
+        <translation>Kernel driver</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/VendorDevicePage.qml" line="456"/>
+        <source>Recognized through</source>
+        <translation>Recognized through</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/VendorDevicePage.qml" line="77"/>
         <source>Off</source>
         <translation>Off</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/VendorDevicePage.qml" line="629"/>
-        <source>Set keyboard backlight level %1</source>
-        <translation>Set keyboard backlight level %1</translation>
+        <location filename="../src/qml/pages/VendorDevicePage.qml" line="84"/>
+        <source>A separate program for fan curves, keyboard colors and the graphics card.</source>
+        <translation>A separate program for fan curves, keyboard colors and the graphics card.</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/VendorDevicePage.qml" line="634"/>
-        <source>Confirm Keyboard Backlight</source>
-        <translation>Confirm Keyboard Backlight</translation>
+        <location filename="../src/qml/pages/VendorDevicePage.qml" line="134"/>
+        <source>In a separate program</source>
+        <translation>In a separate program</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/VendorDevicePage.qml" line="635"/>
-        <source>Set keyboard backlight level on %1 to %2?</source>
-        <translation>Set keyboard backlight level on %1 to %2?</translation>
+        <location filename="../src/qml/pages/VendorDevicePage.qml" line="346"/>
+        <source>Changing this needs a restart and is done in a separate program.</source>
+        <translation>Changing this needs a restart and is done in a separate program.</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/VendorDevicePage.qml" line="673"/>
-        <source>Cooling &amp; Thermals</source>
-        <translation>Cooling &amp; Thermals</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/pages/VendorDevicePage.qml" line="680"/>
-        <source>OEM Fan Profile: %1 (%2)</source>
-        <translation>OEM Fan Profile: %1 (%2)</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/pages/VendorDevicePage.qml" line="690"/>
-        <source>Temperature Sensors: %1</source>
-        <translation>Temperature Sensors: %1</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/pages/VendorDevicePage.qml" line="701"/>
-        <source>Open %1 for Fan Profiles</source>
-        <translation>Open %1 for Fan Profiles</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/pages/VendorDevicePage.qml" line="705"/>
-        <location filename="../src/qml/pages/VendorDevicePage.qml" line="961"/>
-        <source>Open Vendor Application</source>
-        <translation>Open Vendor Application</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/pages/VendorDevicePage.qml" line="706"/>
-        <source>Launch verified vendor application &apos;%1&apos; to manage fan profiles?</source>
-        <translation>Launch verified vendor application &apos;%1&apos; to manage fan profiles?</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/pages/VendorDevicePage.qml" line="744"/>
-        <source>Graphics &amp; MUX Configuration</source>
-        <translation>Graphics &amp; MUX Configuration</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/pages/VendorDevicePage.qml" line="754"/>
-        <location filename="../src/qml/pages/VendorDevicePage.qml" line="957"/>
+        <location filename="../src/qml/pages/VendorDevicePage.qml" line="347"/>
         <source>Open %1</source>
         <translation>Open %1</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/VendorDevicePage.qml" line="758"/>
-        <source>Open Vendor Graphics Tool</source>
-        <translation>Open Vendor Graphics Tool</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/pages/VendorDevicePage.qml" line="759"/>
-        <source>Launch verified vendor application &apos;%1&apos; for hybrid graphics or MUX settings?</source>
-        <translation>Launch verified vendor application &apos;%1&apos; for hybrid graphics or MUX settings?</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/pages/VendorDevicePage.qml" line="767"/>
-        <source>Topology: %1 • Session: %2 • MUX/Offload: %3</source>
-        <translation>Topology: %1 • Session: %2 • MUX/Offload: %3</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/pages/VendorDevicePage.qml" line="806"/>
-        <source>Detected Hardware Capabilities</source>
-        <translation>Detected Hardware Capabilities</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/pages/VendorDevicePage.qml" line="867"/>
-        <source>Source: %1</source>
-        <translation>Source: %1</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/pages/VendorDevicePage.qml" line="898"/>
-        <source>Linux Community Tools &amp; Integrations</source>
-        <translation>Linux Community Tools &amp; Integrations</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/pages/VendorDevicePage.qml" line="935"/>
-        <source>Installed (%1)</source>
-        <translation>Installed (%1)</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/pages/VendorDevicePage.qml" line="936"/>
+        <location filename="../src/qml/pages/VendorDevicePage.qml" line="397"/>
         <source>Not installed</source>
         <translation>Not installed</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/pages/VendorDevicePage.qml" line="956"/>
-        <source>Open App</source>
-        <translation>Open App</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/pages/VendorDevicePage.qml" line="962"/>
-        <source>Launch verified vendor application &apos;%1&apos;?</source>
-        <translation>Launch verified vendor application &apos;%1&apos;?</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/pages/VendorDevicePage.qml" line="970"/>
-        <source>Service: %1 • %2</source>
-        <translation>Service: %1 • %2</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/pages/VendorDevicePage.qml" line="981"/>
-        <source>Session: %1</source>
-        <translation>Session: %1</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/pages/VendorDevicePage.qml" line="993"/>
-        <source>Missing dependencies: %1</source>
-        <translation>Missing dependencies: %1</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/pages/VendorDevicePage.qml" line="1020"/>
-        <source>Package &amp; RO-Repo Recommendations</source>
-        <translation>Package &amp; RO-Repo Recommendations</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/pages/VendorDevicePage.qml" line="1048"/>
-        <source>%1 (Package: %2)</source>
-        <translation>%1 (Package: %2)</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/pages/VendorDevicePage.qml" line="1060"/>
-        <source>View in Ro-Store</source>
-        <translation>View in Ro-Store</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/pages/VendorDevicePage.qml" line="1060"/>
-        <location filename="../src/qml/pages/VendorDevicePage.qml" line="1069"/>
-        <source>Open Ro-Store</source>
-        <translation>Open Ro-Store</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/pages/VendorDevicePage.qml" line="1065"/>
-        <source>Open Ro-Store for package %1</source>
-        <translation>Open Ro-Store for package %1</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/pages/VendorDevicePage.qml" line="1070"/>
-        <source>Open Ro-Store to review package &apos;%1&apos;? Installation always requires your approval inside Ro-Store.</source>
-        <translation>Open Ro-Store to review package &apos;%1&apos;? Installation always requires your approval inside Ro-Store.</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/pages/VendorDevicePage.qml" line="1078"/>
-        <source>Repo: %1 • RO-Repo: %2 • License: %3</source>
-        <translation>Repo: %1 • RO-Repo: %2 • License: %3</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/pages/VendorDevicePage.qml" line="1080"/>
-        <source>Packaging required</source>
-        <translation>Packaging required</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/pages/VendorDevicePage.qml" line="1080"/>
-        <source>See source</source>
-        <translation>See source</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/pages/VendorDevicePage.qml" line="1112"/>
-        <source>RO Store handoff (%1): %2</source>
-        <translation>RO Store handoff (%1): %2</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/pages/VendorDevicePage.qml" line="1113"/>
-        <source>RO Store package handoff is not yet integrated; tools are never installed automatically.</source>
-        <translation>RO Store package handoff is not yet integrated; tools are never installed automatically.</translation>
     </message>
 </context>
 </TS>
