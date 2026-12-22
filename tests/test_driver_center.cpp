@@ -3,6 +3,7 @@
 #include <QGuiApplication>
 #include <QQmlComponent>
 #include <QQmlEngine>
+#include <QQuickItem>
 #include <QScopedPointer>
 #include <QSignalSpy>
 #include <QTemporaryDir>
@@ -75,6 +76,18 @@ const DriverActionDescriptor *findAction(const UniversalGpuDriverInfo &info,
 }
 
 } // namespace
+
+// Repeater delegates are only reachable through the visual tree.
+QList<QQuickItem *> visualItems(QQuickItem *root, const QString &name) {
+  QList<QQuickItem *> found;
+  const auto children = root->childItems();
+  for (QQuickItem *child : children) {
+    if (child->objectName() == name)
+      found << child;
+    found << visualItems(child, name);
+  }
+  return found;
+}
 
 class TestDriverCenter : public QObject {
   Q_OBJECT
@@ -323,8 +336,7 @@ private slots:
     QCOMPARE(nv.kernelCompatibility, QStringLiteral("limited"));
     QVERIFY(nv.missingComponents.contains(QStringLiteral("kernel-devel")));
 
-    const auto *propAction =
-        findAction(nv, QStringLiteral("nvidia.install_proprietary"));
+    const auto *propAction = findAction(nv, QStringLiteral("nvidia.install"));
     QVERIFY(propAction != nullptr);
     QVERIFY(propAction->supported);
     QVERIFY(propAction->requiresConfirmation);
@@ -377,8 +389,8 @@ private slots:
     QCOMPARE(roAsd.gpus.size(), 1);
     QCOMPARE(roAsd.gpus.first().distroCompatibility,
              QStringLiteral("supported"));
-    const auto *install = findAction(
-        roAsd.gpus.first(), QStringLiteral("nvidia.install_proprietary"));
+    const auto *install =
+        findAction(roAsd.gpus.first(), QStringLiteral("nvidia.install"));
     QVERIFY(install != nullptr);
     QVERIFY(install->supported);
 
@@ -386,8 +398,8 @@ private slots:
         evaluate(QStringLiteral("ubuntu"), {QStringLiteral("debian")});
     QCOMPARE(other.gpus.size(), 1);
     QCOMPARE(other.gpus.first().distroCompatibility, QStringLiteral("limited"));
-    const auto *blocked = findAction(
-        other.gpus.first(), QStringLiteral("nvidia.install_proprietary"));
+    const auto *blocked =
+        findAction(other.gpus.first(), QStringLiteral("nvidia.install"));
     QVERIFY(blocked != nullptr);
     QVERIFY(!blocked->supported);
   }
@@ -933,10 +945,17 @@ private slots:
     QScopedPointer<QObject> obj(component.createWithInitialProperties(props));
     QVERIFY2(!obj.isNull(), qPrintable(component.errorString()));
 
-    auto *universalCard =
-        obj->findChild<QObject *>(QStringLiteral("universalDriverCenterCard"));
-    QVERIFY(universalCard != nullptr);
-    QCOMPARE(universalCard->property("visible").toBool(), true);
+    // Without an NVIDIA card the page still says how the other cards are doing.
+    const auto cards = visualItems(qobject_cast<QQuickItem *>(obj.get()),
+                                   QStringLiteral("gpuDriverCard"));
+    QCOMPARE(cards.size(), 2);
+    for (const QQuickItem *card : cards) {
+      QVERIFY(card->property("visible").toBool());
+      QCOMPARE(card->property("tone").toString(), QStringLiteral("success"));
+      QVERIFY(card->property("actionText").toString().isEmpty());
+      QCOMPARE(card->property("secondaryText").toString(),
+               QStringLiteral("Add video decoding"));
+    }
     auto *firmwareButton = obj->findChild<QObject *>("refreshDriverFirmware");
     QVERIFY(firmwareButton);
     QCOMPARE(firmwareButton->property("text").toString(), "Check firmware");

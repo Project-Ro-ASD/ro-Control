@@ -379,6 +379,13 @@ SystemPlatformInfo queryPlatformInfo(bool forceRefresh = false);
 bool isKernelModuleLoaded(const QString &moduleName);
 QString queryModuleVersion(const QString &moduleName,
                            bool forceRefresh = false);
+// The kernel that starts next: the newest installed one. After a system update
+// it differs from the running kernel until the restart.
+QString bootKernelRelease();
+// akmods is building kernel modules in the background, which it starts by
+// itself after a kernel or driver update.
+bool kernelModuleBuildRunning(
+    const QString &procRoot = QStringLiteral("/proc"));
 ModuleSigningInfo queryModuleSigningInfo(const QString &moduleName);
 KernelModuleEvidence
 inspectKernelModule(const QString &moduleName,

@@ -53,8 +53,7 @@ class DriverTransactionManager : public QObject {
 public:
   enum class Operation {
     None,
-    InstallProprietary,
-    InstallOpenSource,
+    InstallDriver,
     UpdateDriver,
     SwitchVersion,
     RemoveDriver,
@@ -92,6 +91,7 @@ public:
     InitramfsFailed,
     BootConfigFailed,
     VerificationFailed,
+    SecureBootBlocked,
     ConcurrencyBlocked,
     Unknown,
   };
@@ -120,16 +120,21 @@ public:
     bool gpuFound = false;
     bool driverPackageInstalled = false;
     bool driverLoaded = false;
-    QString installedDriverSource = QStringLiteral("none");
+    // NvidiaSupport::branchId of the branch this system's GPU needs, and of
+    // the installed one (empty when no driver is installed).
+    QString requiredBranch = QStringLiteral("unknown");
+    QString installedBranch;
+    QString installedPackageVersion;
+    // The kernel that starts next. The driver is built for that one.
+    QString bootKernel;
+    bool kernelModuleBuilt = false;
+    QString secureBootKeyState = QStringLiteral("unknown");
     QString installedDriverVersion;
-    QString installedKernelPackage = QStringLiteral("akmod-nvidia");
     QString sessionType = QStringLiteral("unknown");
     QString sessionSource;
-    QString runningKernel;
-    // kernel-devel for the running kernel (kernel-devel-uname-r = uname -r).
+    // kernel-devel for that kernel: installed, or offered by the repositories.
+    // The operations that build the driver install it when it is missing.
     bool kernelHeadersInstalled = false;
-    // Install operations only: whether the configured repositories offer the
-    // running kernel's kernel-devel. The driver install pulls it in.
     bool kernelHeadersAvailable = false;
     bool kernelHeadersAvailabilityKnown = false;
     bool dnfAvailable = false;
@@ -138,7 +143,6 @@ public:
     bool secureBootKnown = false;
     bool secureBootEnabled = false;
     qint64 rootFreeMiB = -1;
-    qint64 bootFreeMiB = -1;
     bool packageManagerBusy = false;
     QString packageManagerBusyDetail;
     QString bootId;
@@ -226,6 +230,10 @@ public:
       const std::function<void(const QString &)> &onProgress = {},
       bool agreementAccepted = true, int timeoutMs = -1);
 
+  // The steps that make installed driver packages ready for the next start.
+  static QList<CommandRunner::PrivilegedAction>
+  preparationActions(bool rebuild = false);
+
   // Determine the safe retry operation and action list given the previous
   // failed/partial transaction state (taking completed stages into account).
   Operation recommendedRetryOperation() const;
@@ -288,7 +296,6 @@ private:
                                              Stage failedStage);
   static bool isAuthorizationDenied(const CommandRunner::Result &res);
   static bool isAuthorizationCanceled(const CommandRunner::Result &res);
-  static bool isNoOpPackageOutput(const CommandRunner::Result &res);
   static QString readBootId();
 
   mutable QMutex m_mutex;

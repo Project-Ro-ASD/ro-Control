@@ -109,15 +109,14 @@ is_valid_pkg_name() {
   esac
 }
 
-# Release of the running kernel, read from the kernel itself rather than a tool
-# on PATH. The NVIDIA install adds its kernel-devel so akmods can build for it.
-running_kernel_release() {
-  osrelease_file="/proc/sys/kernel/osrelease"
-  if [ "${TEST_MODE}" -eq 1 ] && [ -n "${TEST_ROOT}" ]; then
-    osrelease_file="${TEST_ROOT}/proc/sys/kernel/osrelease"
+# Release of the kernel that starts next: the newest installed one. After a
+# system update the old kernel runs until the restart, so a driver built for the
+# running kernel would be missing afterwards.
+boot_kernel_release() {
+  kernel_release="$(installed_kernel_dirs | sed 's|.*/||' | sort -V | tail -n 1)"
+  if [ -z "${kernel_release}" ]; then
+    IFS= read -r kernel_release < "${sysroot}/proc/sys/kernel/osrelease" 2>/dev/null || true
   fi
-  kernel_release=""
-  IFS= read -r kernel_release < "${osrelease_file}" 2>/dev/null || true
   [ -n "${kernel_release}" ] || return 1
   [ "${#kernel_release}" -le 128 ] || return 1
   case "${kernel_release}" in
@@ -128,6 +127,23 @@ running_kernel_release() {
     *[!0-9A-Za-z._+-]*) return 1 ;;
   esac
   printf '%s\n' "${kernel_release}"
+}
+
+installed_kernel_dirs() {
+  find "${sysroot}/usr/lib/modules" -mindepth 2 -maxdepth 2 -name vmlinuz \
+    -printf '%h\n' 2>/dev/null || true
+}
+
+# Sets kernel_release and sysroot for the driver steps.
+select_boot_kernel() {
+  sysroot=""
+  if [ "${TEST_MODE}" -eq 1 ] && [ -n "${TEST_ROOT}" ]; then
+    sysroot="${TEST_ROOT}"
+  fi
+  kernel_release="$(boot_kernel_release)" || {
+    echo "ro-control-helper: installed kernel release could not be read" >&2
+    exit 70
+  }
 }
 
 is_valid_rpm_version() {
@@ -310,15 +326,14 @@ action_requires_driver_lock() {
     dnf-remove|\
     dnf-update|\
     nvidia-enable-rpmfusion|\
-    nvidia-install-proprietary|\
-    nvidia-install-open|\
+    nvidia-install-driver|\
     nvidia-update-driver|\
-    nvidia-install-wayland-support|\
     nvidia-remove-driver|\
     nvidia-deep-clean|\
     nvidia-build-akmods|\
     nvidia-rebuild-initramfs|\
-    nvidia-configure-boot-args)
+    nvidia-configure-boot-args|\
+    gpu-install-video-codecs)
       return 0
       ;;
     *)
@@ -397,11 +412,11 @@ acquire_machine_driver_lock() {
   return 0
 }
 
-exec_with_signal_forward() {
-  action_label="$1"
-  use_c_locale="$2"
-  resolved_path="$3"
-  shift 3
+# Runs a program and passes a request to stop on to it.
+run_with_signal_forward() {
+  use_c_locale="$1"
+  resolved_path="$2"
+  shift 2
 
   child_pid=""
   terminate_child() {
@@ -414,7 +429,6 @@ exec_with_signal_forward() {
 
   trap terminate_child INT TERM
 
-  echo "ro-control-helper: action: ${action_label}" >&2
   if [ "${use_c_locale}" = "1" ]; then
     LANG=C LC_ALL=C "${resolved_path}" "$@" &
   else
@@ -428,23 +442,123 @@ exec_with_signal_forward() {
   fi
   child_pid=""
   trap - INT TERM
-  if [ "${status}" -eq 0 ]; then
+  return "${status}"
+}
+
+# Runs a command as one action: ro-Control follows the lines written here.
+run_as_action() {
+  action_label="$1"
+  shift
+  echo "ro-control-helper: action: ${action_label}" >&2
+  if "$@"; then
+    status=0
     echo "ro-control-helper: action-done: ${action_label}" >&2
   else
+    status="$?"
     echo "ro-control-helper: action-failed: ${action_label} ${status}" >&2
   fi
   return "${status}"
 }
 
-run_dnf() {
-  action_label="$1"
+exec_with_signal_forward() {
+  exec_label="$1"
   shift
-  dnf_bin="$(resolve_trusted_binary dnf /usr/bin/dnf || true)"
-  if [ -z "${dnf_bin}" ]; then
-    echo "ro-control-helper: required tool not found: dnf" >&2
+  run_as_action "${exec_label}" run_with_signal_forward "$@"
+}
+
+require_binary() {
+  resolve_trusted_binary "$@" || {
+    echo "ro-control-helper: required tool not found: $1" >&2
     exit 127
+  }
+}
+
+run_dnf() {
+  dnf_label="$1"
+  shift
+  dnf_bin="$(require_binary dnf /usr/bin/dnf)" || exit "$?"
+  exec_with_signal_forward "${dnf_label}" 1 "${dnf_bin}" "$@"
+}
+
+# Package suffix of an RPM Fusion driver branch; fails for unknown branches.
+nvidia_branch_suffix() {
+  case "$1" in
+    current) printf '\n' ;;
+    580xx) printf '%s\n' "-580xx" ;;
+    *) return 1 ;;
+  esac
+}
+
+# akmods installs the modules it builds as kmod-nvidia-<kernel> packages. They
+# satisfy the userspace driver's dependency, so removing only the akmod package
+# would leave the driver installed and nouveau blacklisted.
+remove_nvidia_packages() {
+  run_dnf "$1" remove -y 'akmod-nvidia*' 'kmod-nvidia*' \
+    'xorg-x11-drv-nvidia*' 'nvidia-settings*' 'nvidia-modprobe*' \
+    'nvidia-persistenced*'
+}
+
+remove_other_nvidia_branches() {
+  rpm_bin="$(resolve_trusted_binary rpm /usr/bin/rpm || true)"
+  [ -n "${rpm_bin}" ] || return 0
+  for installed in $("${rpm_bin}" -qa --qf '%{NAME}\n' 'akmod-nvidia*'); do
+    if [ "${installed}" != "$2" ]; then
+      remove_nvidia_packages "$1"
+      return "$?"
+    fi
+  done
+  return 0
+}
+
+# akmods reports success even when a build failed, so the installed module
+# decides whether the driver is ready. After an update the old one may still be
+# there: the versions must match.
+nvidia_module_ready() {
+  driver_version="$("${rpm_bin}" -qa --qf '%{VERSION}\n' 'akmod-nvidia*' | tail -n 1)"
+  module_version="$("${modinfo_bin}" -k "${kernel_release}" -F version nvidia 2>/dev/null || true)"
+  [ -n "${module_version}" ] && [ "${module_version}" = "${driver_version}" ]
+}
+
+build_nvidia_module() {
+  if [ ! -r "${sysroot}/usr/src/kernels/${kernel_release}/Makefile" ]; then
+    run_with_signal_forward 1 "${dnf_bin}" install -y \
+      "kernel-devel-${kernel_release}" "kernel-devel-matched-${kernel_release}" || return "$?"
   fi
-  exec_with_signal_forward "${action_label}" 1 "${dnf_bin}" "$@"
+  # --rebuild only replaces an installed module: without one akmods builds the
+  # driver, installs nothing and still reports success.
+  if [ "${1:-}" = "--rebuild" ] && nvidia_module_ready; then
+    run_with_signal_forward 0 "${akmods_bin}" --force --rebuild --kernels "${kernel_release}" || return "$?"
+  else
+    run_with_signal_forward 0 "${akmods_bin}" --force --kernels "${kernel_release}" || return "$?"
+  fi
+  if nvidia_module_ready; then
+    return 0
+  fi
+  echo "The driver could not be built for kernel ${kernel_release}." >&2
+  build_log="$(find "${sysroot}/var/cache/akmods" -mmin -60 \
+    -name "*-for-${kernel_release}.failed.log" 2>/dev/null | tail -n 1)"
+  if [ -n "${build_log}" ]; then
+    # The first errors are the cause, the later ones only follow from them.
+    grep -E 'error:|ERROR:' "${build_log}" | grep -v 'Bad exit status' | \
+      sed 's/^.* akmodsbuild: //' | head -n 3 >&2 || true
+    echo "Build log: ${build_log}" >&2
+  fi
+  return 1
+}
+
+# The driver must stay out of the boot image, as its package asks for in
+# 99-nvidia-dracut.conf: a copy in there would be the old version after the next
+# driver update. ro-Control 1.4.3 and older put one in, so only images with a
+# copy are written again.
+clean_boot_images() {
+  for modules_dir in $(installed_kernel_dirs); do
+    image_kernel="${modules_dir##*/}"
+    if "${lsinitrd_bin}" --kver "${image_kernel}" 2>/dev/null | \
+      grep -Eq '/nvidia(-drm|-modeset|-uvm|-peermem)?\.ko'; then
+      run_with_signal_forward 0 "${dracut_bin}" --force --kver "${image_kernel}" || return "$?"
+    fi
+  done
+  return 0
 }
 
 enable_nvidia_coolbits() {
@@ -512,15 +626,14 @@ is_batch_allowed_action() {
   case "$1" in
     dnf-clean-all|\
     nvidia-enable-rpmfusion|\
-    nvidia-install-proprietary|\
-    nvidia-install-open|\
+    nvidia-install-driver|\
     nvidia-update-driver|\
-    nvidia-install-wayland-support|\
     nvidia-remove-driver|\
     nvidia-deep-clean|\
     nvidia-build-akmods|\
     nvidia-rebuild-initramfs|\
-    nvidia-configure-boot-args)
+    nvidia-configure-boot-args|\
+    gpu-install-video-codecs)
       return 0
       ;;
     *)
@@ -605,28 +718,20 @@ run_action() {
       return "$?"
       ;;
 
-    nvidia-install-proprietary)
-      [ "$#" -eq 0 ] || fail_usage "invalid arguments for action: nvidia-install-proprietary"
-      kernel_release="$(running_kernel_release)" || {
-        echo "ro-control-helper: running kernel release could not be read" >&2
-        exit 70
-      }
-      run_dnf "nvidia-install-proprietary" install -y --refresh --best --allowerasing \
-        akmod-nvidia "kernel-devel-${kernel_release}" \
-        nvidia-modprobe nvidia-persistenced nvidia-settings
-      return "$?"
-      ;;
-
-    nvidia-install-open)
-      [ "$#" -eq 0 ] || fail_usage "invalid arguments for action: nvidia-install-open"
-      kernel_release="$(running_kernel_release)" || {
-        echo "ro-control-helper: running kernel release could not be read" >&2
-        exit 70
-      }
-      run_dnf "nvidia-install-open" install -y --refresh --best --allowerasing \
-        akmod-nvidia-open "kernel-devel-${kernel_release}" \
-        nvidia-modprobe nvidia-persistenced nvidia-settings \
-        mesa-dri-drivers mesa-vulkan-drivers
+    nvidia-install-driver)
+      [ "$#" -eq 1 ] || fail_usage "invalid arguments for action: nvidia-install-driver"
+      nvidia_suffix="$(nvidia_branch_suffix "$1")" || \
+        fail_usage "invalid driver branch for action: nvidia-install-driver"
+      select_boot_kernel
+      # Another branch's packages and its built modules would keep the old
+      # driver in place.
+      remove_other_nvidia_branches "nvidia-install-driver" "akmod-nvidia${nvidia_suffix}" || return "$?"
+      # kernel-devel-matched ties akmods to this kernel. Left to itself dnf
+      # takes the newest one and adds that kernel without its kernel-modules.
+      run_dnf "nvidia-install-driver" install -y --refresh --best --allowerasing \
+        "akmod-nvidia${nvidia_suffix}" "kernel-devel-${kernel_release}" \
+        "kernel-devel-matched-${kernel_release}" \
+        nvidia-modprobe nvidia-persistenced "nvidia-settings${nvidia_suffix}"
       return "$?"
       ;;
 
@@ -641,7 +746,9 @@ run_action() {
         *) fail_usage "invalid mode for action: nvidia-update-driver" ;;
       esac
       case "${kernel_pkg}" in
-        akmod-nvidia|akmod-nvidia-open) ;;
+        akmod-nvidia) nvidia_suffix="" ;;
+        akmod-nvidia-580xx|akmod-nvidia-470xx|akmod-nvidia-390xx)
+          nvidia_suffix="${kernel_pkg#akmod-nvidia}" ;;
         *) fail_usage "invalid kernel package for action: nvidia-update-driver" ;;
       esac
       if [ -n "${target_ver}" ]; then
@@ -653,72 +760,74 @@ run_action() {
       fi
       if [ "${mode}" = "distro-sync" ]; then
         run_dnf "nvidia-update-driver" distro-sync -y --refresh --best --allowerasing \
-          "${kernel_spec}" nvidia-modprobe nvidia-persistenced nvidia-settings
+          "${kernel_spec}" nvidia-modprobe nvidia-persistenced "nvidia-settings${nvidia_suffix}"
       else
         run_dnf "nvidia-update-driver" install -y --refresh --best \
-          "${kernel_spec}" nvidia-modprobe nvidia-persistenced nvidia-settings
+          "${kernel_spec}" nvidia-modprobe nvidia-persistenced "nvidia-settings${nvidia_suffix}"
       fi
-      return "$?"
-      ;;
-
-    nvidia-install-wayland-support)
-      [ "$#" -eq 0 ] || fail_usage "invalid arguments for action: nvidia-install-wayland-support"
-      run_dnf "nvidia-install-wayland-support" install -y egl-wayland
       return "$?"
       ;;
 
     nvidia-remove-driver)
       [ "$#" -eq 0 ] || fail_usage "invalid arguments for action: nvidia-remove-driver"
-      run_dnf "nvidia-remove-driver" remove -y akmod-nvidia akmod-nvidia-open
+      remove_nvidia_packages "nvidia-remove-driver"
       return "$?"
       ;;
 
     nvidia-deep-clean)
       [ "$#" -eq 0 ] || fail_usage "invalid arguments for action: nvidia-deep-clean"
-      run_dnf "nvidia-deep-clean" remove -y akmod-nvidia akmod-nvidia-open \
-        'xorg-x11-drv-nvidia*' nvidia-settings
+      remove_nvidia_packages "nvidia-deep-clean" || return "$?"
       run_dnf "nvidia-deep-clean" clean all
       return "$?"
       ;;
 
     nvidia-build-akmods)
-      akmods_bin="$(resolve_trusted_binary akmods /usr/sbin/akmods /usr/bin/akmods || true)"
-      if [ -z "${akmods_bin}" ]; then
-        echo "ro-control-helper: required tool not found: akmods" >&2
-        exit 127
-      fi
-      if [ "$#" -eq 0 ]; then
-        exec_with_signal_forward "nvidia-build-akmods" 0 "${akmods_bin}" --force
-        return "$?"
-      elif [ "$#" -eq 1 ] && [ "$1" = "--rebuild" ]; then
-        exec_with_signal_forward "nvidia-build-akmods" 0 "${akmods_bin}" --force --rebuild
-        return "$?"
-      else
+      [ "$#" -eq 0 ] || { [ "$#" -eq 1 ] && [ "$1" = "--rebuild" ]; } || \
         fail_usage "invalid arguments for action: nvidia-build-akmods"
-      fi
+      akmods_bin="$(require_binary akmods /usr/sbin/akmods /usr/bin/akmods)" || exit "$?"
+      modinfo_bin="$(require_binary modinfo /usr/sbin/modinfo /usr/bin/modinfo)" || exit "$?"
+      rpm_bin="$(require_binary rpm /usr/bin/rpm)" || exit "$?"
+      dnf_bin="$(require_binary dnf /usr/bin/dnf)" || exit "$?"
+      select_boot_kernel
+      run_as_action "nvidia-build-akmods" build_nvidia_module "$@"
+      return "$?"
       ;;
 
     nvidia-rebuild-initramfs)
       [ "$#" -eq 0 ] || fail_usage "invalid arguments for action: nvidia-rebuild-initramfs"
-      dracut_bin="$(resolve_trusted_binary dracut /usr/bin/dracut || true)"
-      if [ -z "${dracut_bin}" ]; then
-        echo "ro-control-helper: required tool not found: dracut" >&2
-        exit 127
-      fi
-      exec_with_signal_forward "nvidia-rebuild-initramfs" 0 "${dracut_bin}" \
-        --force --add-drivers "nvidia nvidia_modeset nvidia_uvm nvidia_drm"
+      dracut_bin="$(require_binary dracut /usr/bin/dracut)" || exit "$?"
+      lsinitrd_bin="$(require_binary lsinitrd /usr/bin/lsinitrd)" || exit "$?"
+      select_boot_kernel
+      run_as_action "nvidia-rebuild-initramfs" clean_boot_images
       return "$?"
       ;;
 
     nvidia-configure-boot-args)
-      [ "$#" -eq 0 ] || fail_usage "invalid arguments for action: nvidia-configure-boot-args"
+      [ "$#" -eq 0 ] || { [ "$#" -eq 1 ] && [ "$1" = "--remove" ]; } || \
+        fail_usage "invalid arguments for action: nvidia-configure-boot-args"
       grubby_bin="$(resolve_trusted_binary grubby /usr/sbin/grubby /usr/bin/grubby || true)"
       if [ -z "${grubby_bin}" ]; then
         echo "ro-control-helper: required tool not found: grubby" >&2
         exit 127
       fi
+      if [ "$#" -eq 1 ]; then
+        exec_with_signal_forward "nvidia-configure-boot-args" 0 "${grubby_bin}" \
+          --update-kernel=ALL --remove-args="nvidia-drm.modeset nvidia-drm.fbdev"
+        return "$?"
+      fi
       exec_with_signal_forward "nvidia-configure-boot-args" 0 "${grubby_bin}" \
         --update-kernel=ALL --args="nvidia-drm.modeset=1 nvidia-drm.fbdev=1"
+      return "$?"
+      ;;
+
+    gpu-install-video-codecs)
+      [ "$#" -eq 1 ] || fail_usage "invalid arguments for action: gpu-install-video-codecs"
+      case "$1" in
+        amd) codec_package="mesa-va-drivers-freeworld" ;;
+        intel) codec_package="intel-media-driver" ;;
+        *) fail_usage "invalid vendor for action: gpu-install-video-codecs" ;;
+      esac
+      run_dnf "gpu-install-video-codecs" install -y --allowerasing "${codec_package}"
       return "$?"
       ;;
 

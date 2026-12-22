@@ -44,14 +44,9 @@ public:
   // Refresh the proprietary driver agreement state.
   Q_INVOKABLE void refreshProprietaryAgreement();
 
-  // Install the proprietary driver path after an explicit user confirmation.
-  Q_INVOKABLE void installProprietary(bool agreementAccepted);
-
-  // Install NVIDIA Open Kernel Modules (akmod-nvidia-open).
-  Q_INVOKABLE void installOpenSource();
-
-  // Convenience wrapper for the default install path.
-  Q_INVOKABLE void install();
+  // Install the driver branch this system's NVIDIA GPU needs, after the user
+  // accepted the NVIDIA license.
+  Q_INVOKABLE void install(bool agreementAccepted);
 
   // Remove installed NVIDIA packages.
   Q_INVOKABLE void remove();
@@ -65,6 +60,15 @@ public:
   // Retry the last failed or partial operation safely, respecting completed
   // stages (only invoked on explicit user confirmation).
   Q_INVOKABLE void retryLastOperation(bool agreementAccepted = false);
+
+  // Install RPM Fusion's H.264/H.265 hardware decoding package for an "amd" or
+  // "intel" GPU. Reports through installFinished.
+  Q_INVOKABLE void installVideoCodecs(const QString &vendor);
+
+  // Command that enrolls this system's driver signing key for Secure Boot.
+  // mokutil asks for the passwords itself, so ro-Control never sees them.
+  Q_INVOKABLE static QString secureBootEnrollCommand();
+  Q_INVOKABLE static bool openSecureBootEnrollTerminal();
 
   // Best-effort cancellation for the active install or removal flow.
   Q_INVOKABLE void cancelOperation();

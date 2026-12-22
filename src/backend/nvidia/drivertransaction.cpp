@@ -1,6 +1,7 @@
 #include "drivertransaction.h"
 
 #include "detector.h"
+#include "nvidiasupport.h"
 #include "system/capabilityprobe.h"
 #include "system/hardwareprobe.h"
 #include "system/sessionutil.h"
@@ -38,7 +39,6 @@ namespace RoControl {
 namespace {
 
 constexpr qint64 kMinRootFreeMiB = 1024;
-constexpr qint64 kMinBootFreeMiB = 128;
 
 bool isValidFedoraReleaseNumber(const QString &value) {
   static const QRegularExpression kPattern(QStringLiteral("^[1-9][0-9]{1,2}$"));
@@ -52,28 +52,21 @@ bool isValidFedoraReleaseNumber(const QString &value) {
 
 bool operationMutatesPackages(DriverTransactionManager::Operation op) {
   using Op = DriverTransactionManager::Operation;
-  return op == Op::InstallProprietary || op == Op::InstallOpenSource ||
-         op == Op::UpdateDriver || op == Op::SwitchVersion ||
-         op == Op::RemoveDriver || op == Op::DeepClean;
+  return op == Op::InstallDriver || op == Op::UpdateDriver ||
+         op == Op::SwitchVersion || op == Op::RemoveDriver ||
+         op == Op::DeepClean;
 }
 
 bool operationNeedsKernelBuild(DriverTransactionManager::Operation op) {
   using Op = DriverTransactionManager::Operation;
-  return op == Op::InstallProprietary || op == Op::InstallOpenSource ||
-         op == Op::UpdateDriver || op == Op::SwitchVersion ||
-         op == Op::RebuildKernelModules;
-}
-
-// The install actions add kernel-devel for the running kernel themselves.
-bool operationInstallsKernelHeaders(DriverTransactionManager::Operation op) {
-  using Op = DriverTransactionManager::Operation;
-  return op == Op::InstallProprietary || op == Op::InstallOpenSource;
+  return op == Op::InstallDriver || op == Op::UpdateDriver ||
+         op == Op::SwitchVersion || op == Op::RebuildKernelModules;
 }
 
 bool operationIsInstallOrUpdate(DriverTransactionManager::Operation op) {
   using Op = DriverTransactionManager::Operation;
-  return op == Op::InstallProprietary || op == Op::InstallOpenSource ||
-         op == Op::UpdateDriver || op == Op::SwitchVersion;
+  return op == Op::InstallDriver || op == Op::UpdateDriver ||
+         op == Op::SwitchVersion;
 }
 
 bool checkMachineDriverLockHeld(QString *detail) {
@@ -116,9 +109,8 @@ bool checkMachineDriverLockHeld(QString *detail) {
   if (savedErrno == EWOULDBLOCK || savedErrno == EAGAIN) {
     if (detail) {
       *detail =
-          DriverTransactionManager::tr("Another user or process holds the "
-                                       "machine-wide driver transaction "
-                                       "lock (%1).")
+          DriverTransactionManager::tr("Another user or program is already "
+                                       "changing the driver (%1).")
               .arg(lockPath);
     }
     return true;
@@ -159,6 +151,25 @@ bool checkActivePackageManagerProcess(QString *detail) {
     }
   }
   return false;
+}
+
+// The last lines a failed step wrote. The operation log has all of them.
+QString failureDetail(const CommandRunner::Result &result) {
+  constexpr qsizetype kLines = 6;
+  QStringList lines;
+  for (const QString &output : {result.stderr, result.stdout}) {
+    for (const QString &line :
+         output.split(QLatin1Char('\n'), Qt::SkipEmptyParts)) {
+      const QString text = line.trimmed();
+      if (!text.isEmpty() &&
+          !text.startsWith(QStringLiteral("ro-control-helper: action")))
+        lines.append(text);
+    }
+    if (!lines.isEmpty())
+      break;
+  }
+  return lines.mid(qMax<qsizetype>(0, lines.size() - kLines))
+      .join(QLatin1Char('\n'));
 }
 
 QString defaultStateDirectory() {
@@ -380,7 +391,7 @@ DriverTransactionManager::defaultSystemProbe(Operation operation,
   snapshot.architectureSupportMessage =
       CapabilityProbe::roAsdNvidiaDriverFlowSupportMessage();
   snapshot.bootId = readBootId();
-  snapshot.runningKernel = QSysInfo::kernelVersion();
+  snapshot.bootKernel = HardwareProbe::bootKernelRelease();
   snapshot.dnfAvailable =
       CapabilityProbe::isToolAvailable(QStringLiteral("dnf"));
   snapshot.rpmAvailable =
@@ -397,20 +408,18 @@ DriverTransactionManager::defaultSystemProbe(Operation operation,
           isValidFedoraReleaseNumber(snapshot.fedoraRelease);
     }
 
-    if (!snapshot.runningKernel.isEmpty()) {
-      // Headers for another kernel do not help: akmods builds for the running
-      // kernel, so only kernel-devel-<running kernel> counts.
+    if (operationNeedsKernelBuild(operation) &&
+        !snapshot.bootKernel.isEmpty()) {
       const QString headersPackage =
-          QStringLiteral("kernel-devel-%1").arg(snapshot.runningKernel);
+          QStringLiteral("kernel-devel-%1").arg(snapshot.bootKernel);
       const auto kdevelRes = runner.run(QStringLiteral("rpm"),
                                         {QStringLiteral("-q"), headersPackage});
       snapshot.kernelHeadersInstalled = kdevelRes.success();
 
-      // A fresh system has no kernel-devel; the install step adds the running
-      // kernel's package. It only exists in the repositories while that kernel
-      // is the current one, so check before changing anything.
-      if (!snapshot.kernelHeadersInstalled &&
-          operationInstallsKernelHeaders(operation) && snapshot.dnfAvailable) {
+      // A fresh system has no kernel-devel; the build step adds it. It is only
+      // in the repositories while that kernel is the current one, so check
+      // before changing anything.
+      if (!snapshot.kernelHeadersInstalled && snapshot.dnfAvailable) {
         static const QString kMarker =
             QStringLiteral("ro-control-kernel-devel|");
         CommandRunner::RunOptions queryOptions;
@@ -432,13 +441,6 @@ DriverTransactionManager::defaultSystemProbe(Operation operation,
         snapshot.kernelHeadersAvailable = query.success() && listed;
       }
     }
-
-    const auto openPkg =
-        runner.run(QStringLiteral("rpm"),
-                   {QStringLiteral("-q"), QStringLiteral("akmod-nvidia-open")});
-    snapshot.installedKernelPackage = openPkg.success()
-                                          ? QStringLiteral("akmod-nvidia-open")
-                                          : QStringLiteral("akmod-nvidia");
   }
 
   NvidiaDetector detector;
@@ -450,16 +452,11 @@ DriverTransactionManager::defaultSystemProbe(Operation operation,
   snapshot.secureBootEnabled = gpuInfo.secureBootEnabled;
   snapshot.secureBootKnown = gpuInfo.secureBootKnown;
 
-  if (gpuInfo.closedSourceDriverInstalled &&
-      gpuInfo.openSourceDriverInstalled) {
-    snapshot.installedDriverSource = QStringLiteral("mixed");
-  } else if (gpuInfo.closedSourceDriverInstalled) {
-    snapshot.installedDriverSource = QStringLiteral("closed-source");
-  } else if (gpuInfo.openSourceDriverInstalled) {
-    snapshot.installedDriverSource = QStringLiteral("open-source");
-  } else {
-    snapshot.installedDriverSource = QStringLiteral("none");
-  }
+  snapshot.requiredBranch = gpuInfo.requiredBranch;
+  snapshot.installedBranch = gpuInfo.installedBranch;
+  snapshot.installedPackageVersion = gpuInfo.installedPackageVersion;
+  snapshot.kernelModuleBuilt = gpuInfo.kernelModuleBuilt;
+  snapshot.secureBootKeyState = gpuInfo.secureBootKeyState;
 
   const SessionUtil::SessionInfo sessionInfo = SessionUtil::detectSessionInfo();
   snapshot.sessionType = sessionInfo.type.trimmed().toLower();
@@ -468,12 +465,6 @@ DriverTransactionManager::defaultSystemProbe(Operation operation,
   const QStorageInfo rootStorage(QStringLiteral("/"));
   if (rootStorage.isValid() && rootStorage.isReady()) {
     snapshot.rootFreeMiB = rootStorage.bytesAvailable() / (1024 * 1024);
-  }
-  const QStorageInfo bootStorage(QStringLiteral("/boot"));
-  if (bootStorage.isValid() && bootStorage.isReady()) {
-    snapshot.bootFreeMiB = bootStorage.bytesAvailable() / (1024 * 1024);
-  } else {
-    snapshot.bootFreeMiB = snapshot.rootFreeMiB;
   }
 
   snapshot.packageManagerBusy =
@@ -538,56 +529,83 @@ DriverTransactionManager::evaluatePreflight(Operation operation,
            distroOk, false,
            !archOk
                ? snapshot.architectureSupportMessage
-               : (distroOk
-                      ? tr("Fedora %1 detected.")
-                            .arg(snapshot.fedoraRelease.isEmpty()
-                                     ? tr("compatible")
-                                     : snapshot.fedoraRelease)
-                      : tr("Unsupported distribution or Fedora release could "
-                           "not be verified.")));
+               : (distroOk ? tr("Fedora %1 detected.")
+                                 .arg(snapshot.fedoraRelease.isEmpty()
+                                          ? tr("compatible")
+                                          : snapshot.fedoraRelease)
+                           : tr("ro-Control sets up the NVIDIA driver only on "
+                                "Ro-ASD and Fedora.")));
 
-  // 2. Hardware compatibility & driver source conflict
+  // 2. Hardware compatibility
   if (operationIsInstallOrUpdate(operation)) {
-    const bool hwOk = snapshot.gpuFound || snapshot.driverPackageInstalled;
-    addCheck(QStringLiteral("hardware"), tr("NVIDIA hardware compatibility"),
-             hwOk, false,
-             hwOk ? tr("Compatible NVIDIA hardware detected.")
-                  : tr("No NVIDIA GPU or installed NVIDIA driver was "
-                       "detected."));
-
-    if (operation == Operation::InstallProprietary &&
-        snapshot.installedDriverSource == QStringLiteral("open-source")) {
-      addCheck(QStringLiteral("driver_conflict"),
-               tr("Driver stack conflict check"), false, false,
-               tr("NVIDIA Open Kernel Modules detected. Run Deep Clean before "
-                  "installing the proprietary NVIDIA kernel module."));
-    } else if (operation == Operation::InstallOpenSource &&
-               snapshot.installedDriverSource ==
-                   QStringLiteral("closed-source")) {
-      addCheck(
-          QStringLiteral("driver_conflict"), tr("Driver stack conflict check"),
-          false, false,
-          tr("Proprietary NVIDIA kernel module detected. Run Deep Clean before "
-             "installing NVIDIA Open Kernel Modules."));
+    const NvidiaSupport::Branch branch =
+        NvidiaSupport::branchFromId(snapshot.requiredBranch);
+    const bool installing = operation == Operation::InstallDriver;
+    QString hardwareError;
+    if (!snapshot.gpuFound &&
+        (installing || !snapshot.driverPackageInstalled)) {
+      hardwareError = tr("No NVIDIA graphics card was found in this system.");
+    } else if (installing && branch == NvidiaSupport::Branch::Unknown) {
+      hardwareError = tr("The NVIDIA graphics card's model could not be "
+                         "identified, so a matching driver cannot be chosen.");
+    } else if (installing && !NvidiaSupport::hasInstallableDriver(branch)) {
+      hardwareError =
+          tr("NVIDIA no longer publishes a driver for this graphics card that "
+             "works with the Wayland desktop. Keep using the built-in nouveau "
+             "driver.");
+    } else if (!installing && !snapshot.driverPackageInstalled) {
+      hardwareError = tr("The NVIDIA driver is not installed yet.");
+    } else if (!installing && snapshot.gpuFound &&
+               NvidiaSupport::hasInstallableDriver(branch) &&
+               !snapshot.installedBranch.isEmpty() &&
+               snapshot.installedBranch != snapshot.requiredBranch) {
+      hardwareError =
+          tr("The installed driver packages do not match this graphics card. "
+             "Install the matching driver instead of updating.");
     }
+    addCheck(QStringLiteral("hardware"), tr("NVIDIA hardware compatibility"),
+             hardwareError.isEmpty(), false,
+             !hardwareError.isEmpty() ? hardwareError
+             : branch == NvidiaSupport::Branch::Legacy580
+                 ? tr("This graphics card uses the 580 driver series.")
+                 : tr("This graphics card is supported by the current NVIDIA "
+                      "driver."));
 
-    const bool waylandOk = snapshot.sessionType == QStringLiteral("wayland");
+    // The driver is also installed from a text console when the desktop does
+    // not start, so only a running X11 session is a reason to stop.
+    const bool x11 = snapshot.sessionType == QStringLiteral("x11");
+    const bool wayland = snapshot.sessionType == QStringLiteral("wayland");
     addCheck(QStringLiteral("session"), tr("Display session compatibility"),
-             waylandOk, false,
-             waylandOk
-                 ? tr("Wayland session verified.")
-                 : tr("The active display session could not be detected as "
-                      "Wayland. ro-Control supports Wayland driver setup "
-                      "only."));
+             !x11, !x11 && !wayland,
+             wayland ? tr("Wayland session verified.")
+             : x11   ? tr("An X11 session is running. ro-Control only sets up "
+                          "the driver for Wayland.")
+                     : tr("No desktop session was detected. The driver is set "
+                          "up for Wayland."));
   }
 
-  // 3. Proprietary license agreement
-  if (operation == Operation::InstallProprietary) {
+  // A driver from NVIDIA's own installer has no packages to remove.
+  if (operation == Operation::RemoveDriver ||
+      operation == Operation::DeepClean) {
+    const bool removable =
+        snapshot.driverPackageInstalled || !snapshot.driverLoaded;
+    addCheck(QStringLiteral("packaged"), tr("Installed driver packages"),
+             removable, false,
+             removable
+                 ? tr("The driver can be removed.")
+                 : tr("No NVIDIA driver packages are installed. If you have "
+                      "just removed them, restart the computer. A driver from "
+                      "NVIDIA's own installer is removed with this command: "
+                      "sudo nvidia-uninstall"));
+  }
+
+  // 3. NVIDIA license agreement
+  if (operation == Operation::InstallDriver) {
     addCheck(QStringLiteral("license"), tr("NVIDIA license confirmation"),
              agreementAccepted, false,
              agreementAccepted
-                 ? tr("Proprietary license terms accepted.")
-                 : tr("NVIDIA license review confirmation is required before "
+                 ? tr("NVIDIA license terms accepted.")
+                 : tr("NVIDIA's license terms must be accepted before the "
                       "installation."));
   }
 
@@ -597,54 +615,39 @@ DriverTransactionManager::evaluatePreflight(Operation operation,
     addCheck(QStringLiteral("packages"), tr("Package availability"), pkgOk,
              false,
              !snapshot.dnfAvailable
-                 ? tr("DNF package manager is not available.")
+                 ? tr("The dnf package manager was not found.")
                  : (snapshot.packageAvailable
                         ? tr("Required package tooling and repositories are "
                              "available.")
-                        : tr("Required NVIDIA driver packages are not "
-                             "available in configured repositories.")));
+                        : tr("The NVIDIA driver was not found in the "
+                             "package repositories. Check your internet "
+                             "connection.")));
   }
 
   // 5. Kernel compatibility (kernel-devel for akmods)
   if (operationNeedsKernelBuild(operation)) {
-    const QString kernelLabel = snapshot.runningKernel.isEmpty()
-                                    ? tr("(unknown)")
-                                    : snapshot.runningKernel;
-    const bool installsHeaders = operationInstallsKernelHeaders(operation);
-    if (!snapshot.runningKernel.isEmpty() && snapshot.kernelHeadersInstalled) {
-      addCheck(QStringLiteral("kernel"), tr("Kernel module compatibility"),
-               true, false,
-               tr("Kernel headers available for %1.").arg(kernelLabel));
-    } else if (!snapshot.runningKernel.isEmpty() && installsHeaders &&
-               snapshot.kernelHeadersAvailable) {
-      addCheck(QStringLiteral("kernel"), tr("Kernel module compatibility"),
-               true, false,
+    const QString label = tr("Kernel module compatibility");
+    if (snapshot.kernelHeadersInstalled) {
+      addCheck(QStringLiteral("kernel"), label, true, false,
+               tr("Kernel headers available for %1.").arg(snapshot.bootKernel));
+    } else if (snapshot.kernelHeadersAvailable) {
+      addCheck(QStringLiteral("kernel"), label, true, false,
                tr("Kernel headers for %1 will be installed with the driver.")
-                   .arg(kernelLabel));
-    } else if (!snapshot.runningKernel.isEmpty() && installsHeaders &&
-               !snapshot.kernelHeadersAvailabilityKnown) {
+                   .arg(snapshot.bootKernel));
+    } else if (!snapshot.kernelHeadersAvailabilityKnown &&
+               !snapshot.bootKernel.isEmpty()) {
       // Repositories could not be queried (offline or metadata error). Let
-      // the install report the real package-manager error.
-      addCheck(QStringLiteral("kernel"), tr("Kernel module compatibility"),
-               true, true,
+      // the operation report the real package-manager error.
+      addCheck(QStringLiteral("kernel"), label, true, true,
                tr("Kernel headers for %1 will be installed with the driver; "
                   "their availability could not be checked in advance.")
-                   .arg(kernelLabel));
-    } else if (installsHeaders) {
-      addCheck(QStringLiteral("kernel"), tr("Kernel module compatibility"),
-               false, false,
-               tr("Kernel development headers (kernel-devel) for the running "
-                  "kernel %1 are not available in the configured "
-                  "repositories. Update the system, restart into the new "
-                  "kernel, and then install the driver.")
-                   .arg(kernelLabel));
+                   .arg(snapshot.bootKernel));
     } else {
-      addCheck(QStringLiteral("kernel"), tr("Kernel module compatibility"),
-               false, false,
-               tr("Kernel development headers (kernel-devel) for running "
-                  "kernel %1 were not found. Kernel module compilation "
-                  "cannot proceed safely.")
-                   .arg(kernelLabel));
+      addCheck(QStringLiteral("kernel"), label, false, false,
+               tr("The files needed to build the driver for kernel %1 "
+                  "(kernel-devel) are no longer in the repositories. Install "
+                  "all system updates, then try again.")
+                   .arg(snapshot.bootKernel));
     }
   }
 
@@ -656,11 +659,16 @@ DriverTransactionManager::evaluatePreflight(Operation operation,
                tr("Secure Boot state could not be read. Verify MOK signing "
                   "before rebooting."));
     } else if (snapshot.secureBootEnabled) {
+      const bool enrolled =
+          snapshot.secureBootKeyState == QStringLiteral("enrolled");
       addCheck(QStringLiteral("secure_boot"), tr("Secure Boot status"), true,
-               true,
-               tr("Secure Boot is enabled. Ensure the akmods MOK key is "
-                  "enrolled before restarting, or the NVIDIA kernel module "
-                  "will not load."));
+               !enrolled,
+               enrolled
+                   ? tr("Secure Boot is on and this system's driver signing "
+                        "key is enrolled.")
+                   : tr("Secure Boot is on. After the installation, enroll "
+                        "this system's driver signing key, otherwise the "
+                        "driver will not load."));
     } else {
       addCheck(QStringLiteral("secure_boot"), tr("Secure Boot status"), true,
                false,
@@ -675,21 +683,10 @@ DriverTransactionManager::evaluatePreflight(Operation operation,
              rootSpaceOk, false,
              rootSpaceOk
                  ? tr("%1 MiB available on /.").arg(snapshot.rootFreeMiB)
-                 : tr("Insufficient disk space on / (%1 MiB free, %2 MiB "
-                      "required).")
+                 : tr("Not enough disk space: %1 MiB is free, %2 MiB is "
+                      "needed.")
                        .arg(snapshot.rootFreeMiB)
                        .arg(kMinRootFreeMiB));
-  }
-  if (operationNeedsKernelBuild(operation) && snapshot.bootFreeMiB >= 0) {
-    const bool bootSpaceOk = snapshot.bootFreeMiB >= kMinBootFreeMiB;
-    addCheck(QStringLiteral("storage_boot"), tr("Boot partition free space"),
-             bootSpaceOk, false,
-             bootSpaceOk
-                 ? tr("%1 MiB available on /boot.").arg(snapshot.bootFreeMiB)
-                 : tr("Insufficient disk space on /boot (%1 MiB free, %2 MiB "
-                      "required for initramfs).")
-                       .arg(snapshot.bootFreeMiB)
-                       .arg(kMinBootFreeMiB));
   }
 
   // 8. Ongoing package operations
@@ -701,9 +698,8 @@ DriverTransactionManager::evaluatePreflight(Operation operation,
         noConflict
             ? tr("No conflicting package operations detected.")
             : (snapshot.packageManagerBusyDetail.isEmpty()
-                   ? tr("Another package manager operation is currently in "
-                        "progress. Wait for it to finish before starting a "
-                        "driver transaction.")
+                   ? tr("Another program is installing or removing packages. "
+                        "Wait for it to finish, then try again.")
                    : snapshot.packageManagerBusyDetail));
   }
 
@@ -717,7 +713,7 @@ bool DriverTransactionManager::tryAcquireConcurrencyLock(QString *reason) {
   QMutexLocker locker(&m_mutex);
   if (m_inProcessActive) {
     if (reason) {
-      *reason = tr("Another driver transaction is already in progress.");
+      *reason = tr("Another driver operation is already running.");
     }
     return false;
   }
@@ -730,8 +726,8 @@ bool DriverTransactionManager::tryAcquireConcurrencyLock(QString *reason) {
   lock->setStaleLockTime(0);
   if (!lock->tryLock(0)) {
     if (reason) {
-      *reason = tr("Another ro-Control instance is currently running a driver "
-                   "transaction.");
+      *reason = tr("Another ro-Control window is already changing the "
+                   "driver.");
     }
     return false;
   }
@@ -778,17 +774,6 @@ bool DriverTransactionManager::isAuthorizationCanceled(
          combined.contains(QStringLiteral("dismissed by user"));
 }
 
-bool DriverTransactionManager::isNoOpPackageOutput(
-    const CommandRunner::Result &res) {
-  const QString output =
-      (res.stdout + QLatin1Char('\n') + res.stderr).toLower();
-  return output.contains(QStringLiteral("nothing to do")) ||
-         output.contains(QStringLiteral("no packages marked for upgrade")) ||
-         output.contains(QStringLiteral("no packages marked for update")) ||
-         output.contains(QStringLiteral("no packages marked for reinstall")) ||
-         output.contains(QStringLiteral("package is already installed"));
-}
-
 DriverTransactionManager::ErrorCategory
 DriverTransactionManager::classifyHelperFailure(
     const CommandRunner::Result &res, Stage failedStage) {
@@ -825,33 +810,42 @@ DriverTransactionManager::classifyHelperFailure(
   }
 }
 
+QList<CommandRunner::PrivilegedAction>
+DriverTransactionManager::preparationActions(bool rebuild) {
+  return {
+      {QStringLiteral("nvidia-build-akmods"),
+       rebuild ? QStringList{QStringLiteral("--rebuild")} : QStringList{}},
+      {QStringLiteral("nvidia-rebuild-initramfs"), {}},
+      {QStringLiteral("nvidia-configure-boot-args"), {}},
+  };
+}
+
 QString DriverTransactionManager::buildSystemStateSummary(
     const SystemSnapshot &snapshot, bool partial) const {
   if (partial) {
     if (snapshot.driverPackageInstalled && !snapshot.driverLoaded) {
       return tr(
-          "Partial driver state: NVIDIA packages are installed, but the "
-          "kernel module or initramfs setup is incomplete or not loaded.");
+          "The NVIDIA driver packages are installed, but the driver is not "
+          "working yet.");
     }
-    return tr("Partial driver state: earlier transaction steps completed, but "
-              "a subsequent step failed.");
+    return tr("The last driver operation did not finish.");
   }
 
   if (snapshot.driverLoaded) {
     return snapshot.installedDriverVersion.isEmpty()
-               ? tr("NVIDIA driver is installed and active.")
-               : tr("NVIDIA driver %1 is installed and active.")
+               ? tr("The NVIDIA driver is working.")
+               : tr("NVIDIA driver %1 is working.")
                      .arg(snapshot.installedDriverVersion);
   }
   if (snapshot.driverPackageInstalled) {
     return snapshot.installedDriverVersion.isEmpty()
-               ? tr("NVIDIA driver packages are installed (reboot required to "
-                    "activate).")
-               : tr("NVIDIA driver packages (%1) are installed (reboot "
-                    "required to activate).")
+               ? tr("The NVIDIA driver is installed and starts working after "
+                    "a restart.")
+               : tr("NVIDIA driver %1 is installed and starts working after a "
+                    "restart.")
                      .arg(snapshot.installedDriverVersion);
   }
-  return tr("No NVIDIA driver packages are currently installed.");
+  return tr("The NVIDIA driver is not installed.");
 }
 
 DriverTransactionManager::TransactionResult
@@ -904,9 +898,8 @@ DriverTransactionManager::executeTransaction(
     persistStateLocked();
   }
   emitStateChangedSafe();
-  emitProgressSafe(
-      tr("Running preflight checks for %1...").arg(operationToLabel(operation)),
-      onProgress);
+  emitProgressSafe(tr("Checking whether this computer is ready..."),
+                   onProgress);
 
   // Stage 1: Preflight checks
   const SystemSnapshot preSnapshot = probeFn(operation, targetVersion);
@@ -931,8 +924,7 @@ DriverTransactionManager::executeTransaction(
       m_partialState = false;
       m_canRetry = true;
       m_safeRollbackAvailable = false;
-      m_rollbackNotice = tr(
-          "No system packages were modified because preflight checks failed.");
+      m_rollbackNotice = tr("Nothing was changed on this computer.");
       updateRecoveryOptionsLocked();
       persistStateLocked();
 
@@ -956,8 +948,7 @@ DriverTransactionManager::executeTransaction(
     persistStateLocked();
   }
   emitStateChangedSafe();
-  emitProgressSafe(tr("Preflight checks passed. Requesting authorization..."),
-                   onProgress);
+  emitProgressSafe(tr("Waiting for administrator permission..."), onProgress);
 
   // Stage 2: Execute privileged actions with per-step tracking
   Stage currentObservedStage = Stage::Authorization;
@@ -996,7 +987,7 @@ DriverTransactionManager::executeTransaction(
         persistStateLocked();
       }
       emitStateChangedSafe();
-      emitProgressSafe(tr("Stage: %1").arg(stageToLabel(st)), onProgress);
+      emitProgressSafe(stageToLabel(st), onProgress);
       return;
     }
 
@@ -1065,36 +1056,29 @@ DriverTransactionManager::executeTransaction(
         m_stage = m_partialState ? Stage::PartialFailure : Stage::Canceled;
         m_errorMessage =
             m_partialState
-                ? tr("Operation was canceled after package changes completed "
-                     "(stopped at %1). Review recovery options before "
-                     "restarting.")
-                      .arg(stageToLabel(failedStage))
-                : tr("Operation canceled by user.");
+                ? tr("Canceled after the packages were already changed.")
+                : tr("Canceled.");
       } else if (cat == ErrorCategory::ConcurrencyBlocked) {
         m_stage = Stage::Failed;
         m_partialState = false;
         m_errorMessage =
-            tr("Another user or process is already running a driver "
-               "transaction. Wait for it to finish before retrying.");
+            tr("Another user or program is already changing the driver. Wait "
+               "for it to finish, then try again.");
       } else if (cat == ErrorCategory::AuthorizationCanceled) {
         m_stage = Stage::Canceled;
         m_errorMessage =
-            tr("Authorization was canceled. No system changes were made.");
+            tr("Administrator permission was not given. Nothing was changed.");
       } else if (cat == ErrorCategory::AuthorizationDenied) {
         m_stage = Stage::Failed;
         m_errorMessage =
-            tr("Authorization was denied by PolicyKit. No system changes were "
-               "made.");
+            tr("Your account is not allowed to change the driver. Nothing was "
+               "changed.");
       } else {
         m_stage = m_partialState ? Stage::PartialFailure : Stage::Failed;
-        const QString detail = !cmdRes.stderr.trimmed().isEmpty()
-                                   ? cmdRes.stderr.trimmed()
-                                   : cmdRes.stdout.trimmed();
+        const QString detail = failureDetail(cmdRes);
         m_errorMessage =
-            tr("%1 failed at stage \"%2\"%3")
-                .arg(operationToLabel(operation), stageToLabel(failedStage),
-                     detail.isEmpty() ? QString()
-                                      : QStringLiteral(": ") + detail);
+            tr("Stopped at this step: %1").arg(stageToLabel(failedStage)) +
+            (detail.isEmpty() ? QString() : QLatin1Char('\n') + detail);
       }
 
       m_systemStateSummary =
@@ -1102,20 +1086,16 @@ DriverTransactionManager::executeTransaction(
       m_canRetry = true;
       m_safeRollbackAvailable = false;
       if (m_partialState) {
-        m_rollbackNotice = tr(
-            "Automatic rollback is not performed because driver packages were "
-            "already modified and cannot be safely reverted without "
-            "verification. Choose Retry (Resume) to finish kernel module and "
-            "initramfs preparation, or run Deep Clean after confirmation.");
+        m_rollbackNotice =
+            tr("The packages were changed, but the driver is not ready. Do "
+               "not restart yet: rebuild the driver or remove it.");
       } else if (packagesCompleted ||
                  failedStage == Stage::PackageTransaction) {
-        m_rollbackNotice = tr(
-            "Automatic package rollback is not applied because partial DNF/RPM "
-            "state cannot be safely verified automatically. Retry the "
-            "operation or run Deep Clean if needed.");
-      } else {
         m_rollbackNotice =
-            tr("No driver packages were modified before failure.");
+            tr("Some packages may already have changed. Try again. If it "
+               "fails again, remove the driver and start over.");
+      } else {
+        m_rollbackNotice = tr("Nothing was changed on this computer.");
       }
 
       updateRecoveryOptionsLocked();
@@ -1153,17 +1133,19 @@ DriverTransactionManager::executeTransaction(
     persistStateLocked();
   }
   emitStateChangedSafe();
-  emitProgressSafe(tr("Verifying system state after driver operation..."),
-                   onProgress);
+  emitProgressSafe(tr("Checking the result..."), onProgress);
 
   // Stage 3: Post-operation verification (NEVER report success before this!)
   // Invalidate shared driver/RPM/module caches so post-verification and
   // subsequent detector/updater calls observe the freshly modified system.
   RoControl::HardwareProbe::invalidateDriverCaches();
   const SystemSnapshot postSnapshot = probeFn(operation, targetVersion);
+  // The same version was installed and built before: nothing to restart for.
   const bool noOpUpdate = (operation == Operation::UpdateDriver ||
                            operation == Operation::SwitchVersion) &&
-                          isNoOpPackageOutput(cmdRes);
+                          preSnapshot.kernelModuleBuilt &&
+                          preSnapshot.installedPackageVersion ==
+                              postSnapshot.installedPackageVersion;
 
   bool verifiedOk = true;
   QString verifyError;
@@ -1171,15 +1153,20 @@ DriverTransactionManager::executeTransaction(
       operation == Operation::RebuildKernelModules) {
     if (!postSnapshot.driverPackageInstalled && !postSnapshot.driverLoaded) {
       verifiedOk = false;
-      verifyError = tr("Post-operation verification failed: NVIDIA driver "
-                       "packages were not detected after the transaction.");
+      verifyError = tr("The packages were processed, but the NVIDIA driver is "
+                       "still not installed.");
+    } else if (!postSnapshot.kernelModuleBuilt) {
+      // Without the module the next boot has neither nvidia nor nouveau.
+      verifiedOk = false;
+      verifyError =
+          tr("The driver was installed, but it could not be built for this "
+             "kernel. Do not restart yet: rebuild the driver or remove it.");
     }
   } else if (operation == Operation::RemoveDriver ||
              operation == Operation::DeepClean) {
     if (postSnapshot.driverPackageInstalled) {
       verifiedOk = false;
-      verifyError = tr("Post-operation verification failed: NVIDIA driver "
-                       "packages are still present after removal.");
+      verifyError = tr("Some NVIDIA driver packages are still installed.");
     }
   }
 
@@ -1193,10 +1180,7 @@ DriverTransactionManager::executeTransaction(
       m_partialState = true;
       m_canRetry = true;
       m_safeRollbackAvailable = false;
-      m_rollbackNotice =
-          tr("Post-operation verification did not confirm the expected driver "
-             "state. Automatic rollback is disabled; review system state and "
-             "choose a confirmed recovery action.");
+      m_rollbackNotice.clear();
       m_systemStateSummary = buildSystemStateSummary(postSnapshot, true);
       updateRecoveryOptionsLocked();
       persistStateLocked();
@@ -1245,15 +1229,19 @@ DriverTransactionManager::executeTransaction(
     result.finalStage = m_stage;
     result.completedStageIds = m_completedStageIds;
     result.systemStateSummary = m_systemStateSummary;
-    result.message =
-        noOpUpdate
-            ? tr("Driver is already at the requested version.")
-            : (needsReboot
-                   ? tr("%1 completed and verified. Please restart the system "
-                        "to activate the driver.")
-                         .arg(operationToLabel(operation))
-                   : tr("%1 completed and verified.")
-                         .arg(operationToLabel(operation)));
+    if (noOpUpdate) {
+      result.message = tr("This driver version is already installed.");
+    } else if (operation == Operation::RemoveDriver ||
+               operation == Operation::DeepClean) {
+      result.message =
+          needsReboot
+              ? tr("The NVIDIA driver was removed. Restart the computer to "
+                   "switch to the open source driver.")
+              : tr("The NVIDIA driver was removed.");
+    } else {
+      result.message =
+          tr("The NVIDIA driver is ready. Restart the computer to use it.");
+    }
   }
   emitStateChangedSafe();
   emitProgressSafe(result.message, onProgress);
@@ -1324,73 +1312,54 @@ void DriverTransactionManager::applyReconciliation(
         request.targetVersion != m_targetVersion || persistedBootId != m_bootId)
       return;
 
-    if (stage == Stage::CompletedRebootRequired && rebootedSinceTransaction) {
-      if (operationIsInstallOrUpdate(op) ||
-          op == Operation::RebuildKernelModules) {
-        if (snapshot.driverLoaded) {
-          m_stage = Stage::Completed;
-          m_rebootRequired = false;
-          m_partialState = false;
-          m_errorCategory = ErrorCategory::None;
-          m_errorMessage.clear();
-          m_systemStateSummary = buildSystemStateSummary(snapshot, false);
-          m_bootId = currentBootId;
-          updateRecoveryOptionsLocked();
-          persistStateLocked();
-          changed = true;
-        } else if (snapshot.driverPackageInstalled) {
-          m_stage = Stage::PartialFailure;
-          m_rebootRequired = false;
-          m_partialState = true;
-          m_failedStageId = stageToString(Stage::PostVerification);
-          m_errorCategory = ErrorCategory::VerificationFailed;
-          m_errorMessage =
-              snapshot.secureBootEnabled
-                  ? tr("System restarted, but the NVIDIA kernel module did not "
-                       "load. Secure Boot is enabled — verify MOK enrollment "
-                       "or rebuild kernel modules.")
-                  : tr("System restarted, but the NVIDIA kernel module did not "
-                       "load. Rebuilding kernel modules and initramfs is "
-                       "recommended.");
-          m_canRetry = true;
-          m_safeRollbackAvailable = false;
-          m_rollbackNotice = tr(
-              "Automatic rollback is not performed after reboot. Use Rebuild "
-              "Kernel Modules or Deep Clean with your confirmation.");
-          m_systemStateSummary = buildSystemStateSummary(snapshot, true);
-          m_bootId = currentBootId;
-          updateRecoveryOptionsLocked();
-          persistStateLocked();
-          changed = true;
-        }
-      } else if (op == Operation::RemoveDriver || op == Operation::DeepClean) {
-        if (!snapshot.driverLoaded && !snapshot.driverPackageInstalled) {
-          m_stage = Stage::Completed;
-          m_rebootRequired = false;
-          m_partialState = false;
-          m_systemStateSummary = buildSystemStateSummary(snapshot, false);
-          m_bootId = currentBootId;
-          updateRecoveryOptionsLocked();
-          persistStateLocked();
-          changed = true;
-        }
-      }
-    } else if (stage == Stage::PartialFailure) {
-      m_systemStateSummary = buildSystemStateSummary(snapshot, true);
-      updateRecoveryOptionsLocked();
-      changed = true;
-    } else if (stage == Stage::Idle &&
-               snapshot.installedDriverSource == QStringLiteral("mixed")) {
-      m_stage = Stage::PartialFailure;
-      m_partialState = true;
-      m_errorCategory = ErrorCategory::VerificationFailed;
-      m_errorMessage = tr("Mixed proprietary and open NVIDIA driver packages "
-                          "were detected on the system.");
+    const bool removal =
+        op == Operation::RemoveDriver || op == Operation::DeepClean;
+    const bool working =
+        removal ? !snapshot.driverLoaded && !snapshot.driverPackageInstalled
+                : snapshot.driverLoaded && snapshot.kernelModuleBuilt;
+    if (rebootedSinceTransaction && working) {
+      // Also ends a failed operation that a later restart put right, for
+      // example once the Secure Boot key was approved.
+      m_stage = Stage::Completed;
+      m_rebootRequired = false;
+      m_partialState = false;
       m_canRetry = false;
+      m_failedStageId.clear();
+      m_errorCategory = ErrorCategory::None;
+      m_errorMessage.clear();
+      m_rollbackNotice.clear();
+      m_systemStateSummary = buildSystemStateSummary(snapshot, false);
+      m_bootId = currentBootId;
+      updateRecoveryOptionsLocked();
+      persistStateLocked();
+      changed = true;
+    } else if (rebootedSinceTransaction && !removal &&
+               stage == Stage::CompletedRebootRequired &&
+               snapshot.driverPackageInstalled) {
+      const bool secureBoot =
+          snapshot.secureBootEnabled &&
+          snapshot.secureBootKeyState != QStringLiteral("enrolled");
+      m_stage = Stage::PartialFailure;
+      m_rebootRequired = false;
+      m_partialState = true;
+      m_failedStageId = stageToString(Stage::PostVerification);
+      m_errorCategory = secureBoot ? ErrorCategory::SecureBootBlocked
+                                   : ErrorCategory::VerificationFailed;
+      m_errorMessage =
+          secureBoot
+              ? tr("The computer was restarted, but Secure Boot stopped the "
+                   "NVIDIA driver. Approve the driver's key, then restart.")
+              : tr("The computer was restarted, but the NVIDIA driver did not "
+                   "start. Rebuild the driver.");
+      m_canRetry = true;
       m_safeRollbackAvailable = false;
-      m_rollbackNotice = tr("Automatic rollback is not available for mixed "
-                            "driver packages. Run Deep Clean after "
-                            "confirmation.");
+      m_rollbackNotice.clear();
+      m_systemStateSummary = buildSystemStateSummary(snapshot, true);
+      m_bootId = currentBootId;
+      updateRecoveryOptionsLocked();
+      persistStateLocked();
+      changed = true;
+    } else if (stage == Stage::PartialFailure) {
       m_systemStateSummary = buildSystemStateSummary(snapshot, true);
       updateRecoveryOptionsLocked();
       changed = true;
@@ -1455,47 +1424,45 @@ void DriverTransactionManager::updateRecoveryOptionsLocked() {
   m_recoveryOptions.clear();
 
   if (m_stage == Stage::CompletedRebootRequired) {
-    m_recoveryOptions.append(
-        {QStringLiteral("restart"), tr("Restart Now"),
-         tr("Restart the system to activate the newly prepared NVIDIA driver."),
-         true, true});
+    m_recoveryOptions.append({QStringLiteral("restart"), tr("Restart now"),
+                              tr("The change takes effect after a restart."),
+                              true, true});
     return;
   }
 
   if (m_stage == Stage::PartialFailure) {
-    if (m_completedStageIds.contains(
-            stageToString(Stage::PackageTransaction)) ||
-        m_failedStageId == stageToString(Stage::KernelModuleBuild) ||
-        m_failedStageId == stageToString(Stage::InitramfsRebuild) ||
-        m_failedStageId == stageToString(Stage::PostVerification)) {
+    if (m_errorCategory == ErrorCategory::SecureBootBlocked) {
       m_recoveryOptions.append(
-          {QStringLiteral("rebuild_kernel_modules"),
-           tr("Rebuild Kernel Modules & Initramfs"),
-           tr("Resume from kernel module compilation and initramfs generation "
-              "without reinstalling packages."),
-           true, true});
+          {QStringLiteral("approve_key"), tr("Show how to approve"),
+           tr("Approve the driver's key once, during a restart."), true, true});
+    } else if (m_completedStageIds.contains(
+                   stageToString(Stage::PackageTransaction)) ||
+               m_failedStageId == stageToString(Stage::KernelModuleBuild) ||
+               m_failedStageId == stageToString(Stage::InitramfsRebuild) ||
+               m_failedStageId == stageToString(Stage::PostVerification)) {
+      m_recoveryOptions.append(
+          {QStringLiteral("rebuild_kernel_modules"), tr("Rebuild driver"),
+           tr("Build the installed driver again for this kernel."), true,
+           true});
     }
     m_recoveryOptions.append(
-        {QStringLiteral("deep_clean"), tr("Run Deep Clean"),
-         tr("Remove partial NVIDIA driver packages and clear DNF metadata so "
-            "you can start cleanly."),
-         true, false});
+        {QStringLiteral("deep_clean"), tr("Remove driver"),
+         tr("Remove all NVIDIA driver packages and start over."), true, false});
     return;
   }
 
   if (m_stage == Stage::Failed || m_stage == Stage::Canceled) {
     if (m_canRetry && m_operation != Operation::None) {
-      m_recoveryOptions.append({QStringLiteral("retry"), tr("Retry Operation"),
-                                tr("Re-run preflight checks and retry %1.")
-                                    .arg(operationToLabel(m_operation)),
-                                true, true});
+      m_recoveryOptions.append({QStringLiteral("retry"), tr("Try again"),
+                                tr("Start the same operation again."), true,
+                                true});
     }
     if (m_errorCategory == ErrorCategory::PackageTransactionFailed ||
         m_errorCategory == ErrorCategory::KernelModuleBuildFailed ||
         m_errorCategory == ErrorCategory::InitramfsFailed) {
       m_recoveryOptions.append(
-          {QStringLiteral("deep_clean"), tr("Run Deep Clean"),
-           tr("Clear partial NVIDIA packages and cached DNF metadata."), true,
+          {QStringLiteral("deep_clean"), tr("Remove driver"),
+           tr("Remove all NVIDIA driver packages and start over."), true,
            false});
     }
   }
@@ -1607,13 +1574,15 @@ void DriverTransactionManager::loadPersistedState() {
     m_stage = m_partialState ? Stage::PartialFailure : Stage::Failed;
     m_errorCategory = ErrorCategory::Unknown;
     m_errorMessage =
-        tr("A previous driver transaction was interrupted during stage \"%1\".")
+        tr("The last driver operation was interrupted at this step: %1")
             .arg(stageToLabel(stageFromString(m_failedStageId)));
     m_canRetry = true;
     m_safeRollbackAvailable = false;
     m_rollbackNotice =
-        tr("Previous operation ended unexpectedly. Review system status and "
-           "choose a safe recovery action.");
+        m_partialState
+            ? tr("The packages were changed, but the driver is not ready. Do "
+                 "not restart yet: rebuild the driver or remove it.")
+            : QString();
   }
 
   updateRecoveryOptionsLocked();
@@ -1637,10 +1606,8 @@ void DriverTransactionManager::emitProgressSafe(
 
 QString DriverTransactionManager::operationToString(Operation op) {
   switch (op) {
-  case Operation::InstallProprietary:
-    return QStringLiteral("install_proprietary");
-  case Operation::InstallOpenSource:
-    return QStringLiteral("install_open_source");
+  case Operation::InstallDriver:
+    return QStringLiteral("install_driver");
   case Operation::UpdateDriver:
     return QStringLiteral("update_driver");
   case Operation::SwitchVersion:
@@ -1659,11 +1626,11 @@ QString DriverTransactionManager::operationToString(Operation op) {
 
 DriverTransactionManager::Operation
 DriverTransactionManager::operationFromString(const QString &id) {
-  if (id == QStringLiteral("install_proprietary")) {
-    return Operation::InstallProprietary;
-  }
-  if (id == QStringLiteral("install_open_source")) {
-    return Operation::InstallOpenSource;
+  // The last two were written by releases up to 1.4.3.
+  if (id == QStringLiteral("install_driver") ||
+      id == QStringLiteral("install_proprietary") ||
+      id == QStringLiteral("install_open_source")) {
+    return Operation::InstallDriver;
   }
   if (id == QStringLiteral("update_driver")) {
     return Operation::UpdateDriver;
@@ -1685,23 +1652,21 @@ DriverTransactionManager::operationFromString(const QString &id) {
 
 QString DriverTransactionManager::operationToLabel(Operation op) {
   switch (op) {
-  case Operation::InstallProprietary:
-    return tr("Proprietary Driver Installation");
-  case Operation::InstallOpenSource:
-    return tr("Open Kernel Modules Installation");
+  case Operation::InstallDriver:
+    return tr("Installing the NVIDIA driver");
   case Operation::UpdateDriver:
-    return tr("Driver Update");
+    return tr("Updating the NVIDIA driver");
   case Operation::SwitchVersion:
-    return tr("Driver Version Switch");
+    return tr("Changing the NVIDIA driver version");
   case Operation::RemoveDriver:
-    return tr("Driver Removal");
+    return tr("Removing the NVIDIA driver");
   case Operation::DeepClean:
-    return tr("Driver Deep Clean");
+    return tr("Removing the NVIDIA driver and its downloads");
   case Operation::RebuildKernelModules:
-    return tr("Kernel Module & Initramfs Rebuild");
+    return tr("Rebuilding the NVIDIA driver");
   case Operation::None:
   default:
-    return tr("Idle");
+    return tr("No driver operation");
   }
 }
 
@@ -1786,29 +1751,29 @@ DriverTransactionManager::stageFromString(const QString &id) {
 QString DriverTransactionManager::stageToLabel(Stage stage) {
   switch (stage) {
   case Stage::Preflight:
-    return tr("Preflight Checks");
+    return tr("Checking this computer");
   case Stage::Authorization:
-    return tr("Authorization");
+    return tr("Waiting for administrator permission");
   case Stage::RepositorySetup:
-    return tr("Repository Setup");
+    return tr("Setting up the package source");
   case Stage::PackageTransaction:
-    return tr("Package Transaction");
+    return tr("Downloading and changing packages");
   case Stage::KernelModuleBuild:
-    return tr("Kernel Module Build");
+    return tr("Building the driver for this kernel");
   case Stage::InitramfsRebuild:
-    return tr("Initramfs Preparation");
+    return tr("Preparing the boot files");
   case Stage::BootConfiguration:
-    return tr("Boot & Wayland Configuration");
+    return tr("Setting the boot options");
   case Stage::PostVerification:
-    return tr("Post-Operation Verification");
+    return tr("Checking the result");
   case Stage::Completed:
-    return tr("Completed");
+    return tr("Done");
   case Stage::CompletedRebootRequired:
-    return tr("Completed (Restart Required)");
+    return tr("Done, restart needed");
   case Stage::Failed:
     return tr("Failed");
   case Stage::PartialFailure:
-    return tr("Partial Failure — Recovery Required");
+    return tr("Not finished");
   case Stage::Canceled:
     return tr("Canceled");
   case Stage::Idle:
@@ -1822,8 +1787,7 @@ DriverTransactionManager::stageForHelperAction(const QString &actionId) {
   if (actionId == QStringLiteral("nvidia-enable-rpmfusion")) {
     return Stage::RepositorySetup;
   }
-  if (actionId == QStringLiteral("nvidia-install-proprietary") ||
-      actionId == QStringLiteral("nvidia-install-open") ||
+  if (actionId == QStringLiteral("nvidia-install-driver") ||
       actionId == QStringLiteral("nvidia-update-driver") ||
       actionId == QStringLiteral("nvidia-remove-driver") ||
       actionId == QStringLiteral("nvidia-deep-clean")) {
@@ -1835,8 +1799,7 @@ DriverTransactionManager::stageForHelperAction(const QString &actionId) {
   if (actionId == QStringLiteral("nvidia-rebuild-initramfs")) {
     return Stage::InitramfsRebuild;
   }
-  if (actionId == QStringLiteral("nvidia-install-wayland-support") ||
-      actionId == QStringLiteral("nvidia-configure-boot-args")) {
+  if (actionId == QStringLiteral("nvidia-configure-boot-args")) {
     return Stage::BootConfiguration;
   }
   return Stage::PackageTransaction;
@@ -1862,6 +1825,8 @@ QString DriverTransactionManager::errorCategoryToString(ErrorCategory cat) {
     return QStringLiteral("boot_config_failed");
   case ErrorCategory::VerificationFailed:
     return QStringLiteral("verification_failed");
+  case ErrorCategory::SecureBootBlocked:
+    return QStringLiteral("secure_boot_blocked");
   case ErrorCategory::ConcurrencyBlocked:
     return QStringLiteral("concurrency_blocked");
   case ErrorCategory::Unknown:
@@ -1900,6 +1865,9 @@ DriverTransactionManager::errorCategoryFromString(const QString &id) {
   }
   if (id == QStringLiteral("verification_failed")) {
     return ErrorCategory::VerificationFailed;
+  }
+  if (id == QStringLiteral("secure_boot_blocked")) {
+    return ErrorCategory::SecureBootBlocked;
   }
   if (id == QStringLiteral("concurrency_blocked")) {
     return ErrorCategory::ConcurrencyBlocked;

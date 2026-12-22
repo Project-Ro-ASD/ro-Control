@@ -5,8 +5,9 @@ The PASS column covers the specified fixture or VM observation. For physical acc
 | Device or layer | Reviewed evidence | Local verification scope | Physical / kurulu RPM |
 | --- | --- | --- | --- |
 | NVIDIA, Nouveau | PCI/DRM device ID, sysfs drive bond and module | PASS · `test_driver_center`, `test_detector` | BLOCKED |
-| NVIDIA, open modules | manufacturer coverage for Turing and subsequent families, module type and package candidates in the local | PASS · RTX 4070 fixture. The combination of product, branch and distribution should be verified on site. | BLOCKED |
-| NVIDIA, indoor modules | Active bond, module version, RPM and user area comparison | PASS · Version and process fixture. Old branch and new core combinations NOT TESTED. | BLOCKED |
+| NVIDIA, GTX 16 / RTX 20 and newer | PCI device ID, installed branch, module version and license | PASS · `test_nvidia_support`, `test_detector`. `akmod-nvidia` 620.85.02 installed and built in a Fedora 44 container. | BLOCKED |
+| NVIDIA, Maxwell / Pascal / Volta | PCI device ID, installed branch, module version and license | PASS · `test_nvidia_support`. `akmod-nvidia-580xx` 580.196.07 installed and built in a Fedora 44 container. | BLOCKED |
+| NVIDIA, Kepler and older | PCI device ID | PASS · `test_nvidia_support`. ro-Control installs nothing on these cards; they stay on nouveau. | BLOCKED |
 | CUDA | AI Runtime/Sentinel, package availability, device nodes and separate evidence of drive bond | PASS · Local model and Sentinel fixture. CUDA workload NOT TESTED. | BLOCKED |
 | AMD GPU/APU | `amdgpu`, legacy `radeon`, module and bond proof | PASS · Radeon fixture. APU and legacy hardware NOT TESTED. | BLOCKED |
 | AMD graphics user space | Linux firmware package availability with Mesa and Vulkan RPM/EVR candidates | PASS · Mesa candidate and TTL fixture. Vulkan graphic operation NOT TESTED. | BLOCKED |
@@ -19,5 +20,15 @@ The PASS column covers the specified fixture or VM observation. For physical acc
 | Fedora kernel / RO-Kernel | Employee version, board versions, kernel-devel, module dependency and vermagic | PASS · Kernel and local package fixture. Target kernel boot result NOT TESTED. | BLOCKED |
 | Secure Boot | Open/closed/Notibility, signature reading, installed module and trust chain separate evidence areas | PASS · Local preflight. Key chain and physical reload NOT TESTED. | BLOCKED |
 | fwupd / LVFS | Daemon status and version, device, current version, candidate and remote, AC/batarya, re-start status of the prepared update | PASS · Power condition, missing candidate data, daemon absence and reboot fixture. Isolated D-Bus response was confirmed by fixture. Real fwupd/LVFS discovery NOT TESTED. | BLOCKED |
+
+ro-Control picks the NVIDIA branch from the card's PCI device ID:
+
+| Cards | Packages | Kernel module |
+| --- | --- | --- |
+| GTX 16, RTX 20 and newer | `akmod-nvidia` | NVIDIA's open source module |
+| Maxwell, Pascal, Volta (GTX 745 to GTX 10, Titan V) | `akmod-nvidia-580xx` | Closed source; the open source module does not support them |
+| Kepler and older | none, nouveau stays | The last NVIDIA driver does not work with Wayland desktops |
+
+`tools/update-nvidia-support.py` generates the ID table (`nvidiasupporttable.h`) from the supported chip list NVIDIA ships with the driver.
 
 The manufacturer scopes are saved with the corresponding version in the physical acceptance matrix. [NVIDIA open kernel modules](https://github.com/NVIDIA/open-gpu-kernel-modules/) · [AMD ROCm system gereksinimleri](https://rocm.docs.amd.com/projects/install-on-linux/en/latest/reference/system-requirements.html) · [Intel Compute Runtime](https://github.com/intel/compute-runtime) · [fwupd D-Bus 1.9.31](https://github.com/fwupd/fwupd/blob/1.9.31/src/org.freedesktop.fwupd.xml) · [fwupd up to date D-Bus description](https://github.com/fwupd/fwupd/blob/main/src/org.freedesktop.fwupd.xml)

@@ -1530,6 +1530,36 @@ QString queryModuleVersion(const QString &moduleName, bool forceRefresh) {
   return version;
 }
 
+QString bootKernelRelease() {
+  const QString overrideDir =
+      qEnvironmentVariable("RO_CONTROL_MODULES_DIR").trimmed();
+  const QDir modulesRoot(overrideDir.isEmpty() ? QStringLiteral("/lib/modules")
+                                               : overrideDir);
+  QString newest;
+  // A removed kernel can leave its directory behind, but not its image.
+  for (const QString &release :
+       modulesRoot.entryList(QDir::Dirs | QDir::NoDotAndDotDot)) {
+    if (QFileInfo::exists(
+            modulesRoot.filePath(release + QStringLiteral("/vmlinuz"))) &&
+        (newest.isEmpty() || RpmVersion::compareEvr(release, newest) > 0)) {
+      newest = release;
+    }
+  }
+  return newest.isEmpty() ? queryPlatformInfo().kernelRelease : newest;
+}
+
+bool kernelModuleBuildRunning(const QString &procRoot) {
+  const QDir proc(procRoot);
+  for (const QString &pid :
+       proc.entryList({QStringLiteral("[0-9]*")}, QDir::Dirs)) {
+    if (readTrimmedFile(proc.filePath(pid + QStringLiteral("/comm"))) ==
+        QStringLiteral("akmods")) {
+      return true;
+    }
+  }
+  return false;
+}
+
 RpmPackageSnapshot queryRpmPackages(const QStringList &packageNames,
                                     bool forceRefresh) {
   RpmPackageSnapshot empty;

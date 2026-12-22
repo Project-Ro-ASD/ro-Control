@@ -5,6 +5,39 @@ All notable changes to **ro-Control** will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- The driver page has one card per graphics card, with one sentence on its
+  state and the one thing to do about it. AMD, Intel and virtual cards get a
+  card too, including an optional button for H.264/H.265 video decoding.
+- ro-Control picks the NVIDIA driver from the card's PCI device ID. Maxwell,
+  Pascal and Volta cards get the 580 series and an explanation why; on Kepler
+  and older cards nothing is installed.
+- A guide for approving the driver's signing key when Secure Boot blocks it.
+
+### Changed
+
+- `ro-control driver install` no longer has `--open-source`. The driver's
+  packages choose the kernel module that the card supports.
+- The newest version is the one the package repositories offer, not the one on
+  NVIDIA's website, which ro-Control cannot install.
+
+### Fixed
+
+- A failed driver build was reported as a success, because `akmods` always
+  exits with 0. The installed module is checked now.
+- The driver was copied into the boot image. After an update outside ro-Control
+  the old copy was loaded at startup. Existing copies are removed.
+- On a system with an older kernel, the installation added the newest kernel
+  without its `kernel-modules` package.
+- The driver is built for the kernel that starts next, not for the running one.
+- After an update, ro-Control could report that nothing had changed and not ask
+  for a restart.
+- "Rebuild driver" did nothing when the driver had never been built.
+- Removing the driver left most of its packages and its boot options behind.
+
 ## [v1.4.3] — 2026-12-19
 
 ### Fixed

@@ -10,7 +10,7 @@ _ro_control()
     local power_presets="eco balanced performance custom"
     local fan_modes="auto silent balanced performance manual custom"
     local global_opts="--help --version --diagnostics --json --daemon"
-    local install_opts="--proprietary --open-source --accept-license"
+    local install_opts="--accept-license"
 
     if [[ ${cword} -eq 1 ]]; then
         COMPREPLY=( $(compgen -W "${commands} ${global_opts}" -- "${cur}") )

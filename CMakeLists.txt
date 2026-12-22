@@ -125,6 +125,7 @@ set(BACKEND_SOURCES
     src/backend/nvidia/detector.cpp
     src/backend/nvidia/drivertransaction.cpp
     src/backend/nvidia/installer.cpp
+    src/backend/nvidia/nvidiasupport.cpp
     src/backend/nvidia/updater.cpp
     src/backend/nvidia/versionparser.cpp
     src/backend/monitor/gpumonitor.cpp
@@ -332,6 +333,7 @@ qt_add_qml_module(ro-control
         src/qml/components/TelemetryHistory.qml
         src/qml/components/SidebarMenu.qml
         src/qml/components/FanSettingsPopup.qml
+        src/qml/components/GpuDriverCard.qml
         src/qml/components/FanRescanPopup.qml
     RESOURCES
         ${RO_CONTROL_NAVIGATION_ICONS}

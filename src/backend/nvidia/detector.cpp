@@ -1,14 +1,18 @@
 #include "detector.h"
 
+#include "nvidiasupport.h"
+
 #include "system/capabilityprobe.h"
 #include "system/commandrunner.h"
 #include "system/hardwareprobe.h"
 #include "system/sessionutil.h"
 #include "system/systeminfoprovider.h"
 
+#include <QDateTime>
 #include <QDir>
 #include <QElapsedTimer>
 #include <QFile>
+#include <QFileInfo>
 #include <QMutex>
 #include <QRegularExpression>
 #include <QTextStream>
@@ -73,6 +77,58 @@ std::optional<bool> runningNvidiaModuleIsOpen() {
   return std::nullopt;
 }
 
+// A field of the NVIDIA module on disk for a kernel; empty when none is built.
+QString builtModuleField(const QString &kernel, const QString &field) {
+  if (!CapabilityProbe::isToolAvailable(QStringLiteral("modinfo")))
+    return {};
+  CommandRunner runner;
+  const auto result =
+      runner.run(QStringLiteral("modinfo"),
+                 {QStringLiteral("-k"), kernel, QStringLiteral("-F"), field,
+                  QStringLiteral("nvidia")});
+  return result.success() ? result.stdout.trimmed() : QString();
+}
+
+// The file was already there when the computer started. Its modification time
+// does not tell: packages set that to an older date.
+bool predatesBoot(const QString &path) {
+  QFile uptime(QStringLiteral("/proc/uptime"));
+  const QFileInfo file(path);
+  if (!file.exists() || !uptime.open(QIODevice::ReadOnly))
+    return false;
+  const double seconds = uptime.readAll().split(' ').value(0).toDouble();
+  return seconds > 0 &&
+         file.metadataChangeTime() <
+             QDateTime::currentDateTime().addMSecs(-qRound64(seconds * 1000));
+}
+
+// akmods signs what it builds with a key of its own. Under Secure Boot the
+// module only loads once that key is enrolled as a machine owner key.
+QString detectSecureBootKeyState(const NvidiaDetector::GpuInfo &info) {
+  if (info.secureBootKnown && !info.secureBootEnabled)
+    return QStringLiteral("not_needed");
+  if (!info.kernelModuleBuilt ||
+      !CapabilityProbe::isToolAvailable(QStringLiteral("mokutil")))
+    return QStringLiteral("unknown");
+
+  const QString subject =
+      builtModuleField(info.bootKernel, QStringLiteral("signer"));
+  if (subject.isEmpty())
+    return QStringLiteral("not_enrolled");
+
+  CommandRunner runner;
+  const auto listed = [&](const QString &option) {
+    const auto keys = runner.run(QStringLiteral("mokutil"), {option});
+    return keys.stdout.contains(QStringLiteral("CN=") + subject) ||
+           keys.stdout.contains(QStringLiteral("CN = ") + subject);
+  };
+  if (listed(QStringLiteral("--list-enrolled")))
+    return QStringLiteral("enrolled");
+  if (listed(QStringLiteral("--list-new")))
+    return QStringLiteral("pending_restart");
+  return QStringLiteral("not_enrolled");
+}
+
 } // namespace
 
 NvidiaDetector::NvidiaDetector(QObject *parent) : QObject(parent) {}
@@ -89,10 +145,17 @@ NvidiaDetector::GpuInfo NvidiaDetector::detect() const {
   }
   info.driverPackageInstalled = detectDriverPackageInstalled();
   info.driverLoaded = isModuleLoaded(QStringLiteral("nvidia"));
-  info.openSourceDriverInstalled = detectOpenSourceDriverInstalled();
-  info.closedSourceDriverInstalled = detectClosedSourceDriverInstalled();
-  info.openKernelModulesInstalled = info.openSourceDriverInstalled;
+  info.requiredBranch = NvidiaSupport::branchId(NvidiaSupport::systemBranch());
+  detectModuleSource(info);
   info.secureBootEnabled = detectSecureBoot(&info.secureBootKnown);
+  info.secureBootKeyState = detectSecureBootKeyState(info);
+  info.driverStartFailed =
+      info.kernelModuleBuilt && !info.driverLoaded &&
+      info.bootKernel == QSysInfo::kernelVersion() &&
+      info.secureBootKeyState != QStringLiteral("not_enrolled") &&
+      info.secureBootKeyState != QStringLiteral("pending_restart") &&
+      predatesBoot(
+          builtModuleField(info.bootKernel, QStringLiteral("filename")));
   info.sessionType = SessionUtil::detectSessionType();
 
   return info;
@@ -415,15 +478,13 @@ QString NvidiaDetector::detectDriverVersion() const {
 struct InstalledPackagesSnapshot {
   QSet<QString> installedPackages;
   QString detectedVersion;
+  QString branch;
 };
 
 InstalledPackagesSnapshot queryInstalledDriverPackages() {
-  static const QStringList kNvidiaPackages = {
-      QStringLiteral("akmod-nvidia"),
-      QStringLiteral("akmod-nvidia-open"),
-      QStringLiteral("xorg-x11-drv-nvidia"),
-      QStringLiteral("xorg-x11-drv-nvidia-open"),
-  };
+  // The userspace package names the version users see, so it comes first.
+  static const QStringList kNvidiaPackages =
+      NvidiaSupport::userspacePackages() + NvidiaSupport::kernelPackages();
 
   const auto rpmSnap =
       RoControl::HardwareProbe::queryRpmPackages(kNvidiaPackages);
@@ -433,9 +494,21 @@ InstalledPackagesSnapshot queryInstalledDriverPackages() {
     const auto it = rpmSnap.installedVersions.constFind(pkg);
     if (it != rpmSnap.installedVersions.cend() && !it->isEmpty()) {
       snapshot.detectedVersion = normalizedRpmDriverVersion(*it);
+      const QString suffix = pkg.section(QLatin1Char('-'), -1);
+      snapshot.branch = suffix.endsWith(QStringLiteral("xx"))
+                            ? suffix
+                            : QStringLiteral("current");
       break;
     }
   }
+
+  // Two kernel packages build two modules with the same name. Releases up to
+  // 1.4.3 left akmod-nvidia-open next to akmod-nvidia.
+  int kernelPackages = 0;
+  for (const QString &pkg : NvidiaSupport::kernelPackages())
+    kernelPackages += snapshot.installedPackages.contains(pkg) ? 1 : 0;
+  if (kernelPackages > 1)
+    snapshot.branch = QStringLiteral("mixed");
   return snapshot;
 }
 
@@ -449,59 +522,43 @@ bool NvidiaDetector::detectDriverPackageInstalled() const {
   return !snapshot.installedPackages.isEmpty();
 }
 
-bool NvidiaDetector::detectClosedSourceDriverInstalled() const {
-  const auto snapshot = queryInstalledDriverPackages();
-  // xorg-x11-drv-nvidia is shared by both kernel-module variants on Fedora.
-  // Only the akmod package (or the running module) identifies the source.
-  if (snapshot.installedPackages.contains(QStringLiteral("akmod-nvidia"))) {
-    return true;
-  }
+// akmod-nvidia builds the open or the closed kernel module depending on the
+// GPU, so only the module itself tells which one is in use.
+void NvidiaDetector::detectModuleSource(GpuInfo &info) const {
+  const auto packages = queryInstalledDriverPackages();
+  info.installedBranch = packages.branch;
+  info.installedPackageVersion = packages.detectedVersion;
 
-  if (isModuleLoaded(QStringLiteral("nvidia"))) {
-    const std::optional<bool> runningOpen = runningNvidiaModuleIsOpen();
-    if (runningOpen.has_value()) {
-      return !runningOpen.value();
-    }
-  }
+  // After an update the previous version's module can still be on disk. With
+  // the new packages it does not work, so it does not count as built.
+  info.bootKernel = RoControl::HardwareProbe::bootKernelRelease();
+  const QString version =
+      builtModuleField(info.bootKernel, QStringLiteral("version"));
+  info.kernelModuleBuilt =
+      !version.isEmpty() && (info.installedPackageVersion.isEmpty() ||
+                             version == info.installedPackageVersion);
+  info.kernelModuleBuilding =
+      !info.kernelModuleBuilt &&
+      RoControl::HardwareProbe::kernelModuleBuildRunning();
 
-  // Nvidia module loaded but no package markers found — check that no
-  // open-source package is present before claiming closed-source.
-  const bool openPackageInstalled =
-      snapshot.installedPackages.contains(
-          QStringLiteral("akmod-nvidia-open")) ||
-      snapshot.installedPackages.contains(
-          QStringLiteral("xorg-x11-drv-nvidia-open"));
-  return isModuleLoaded(QStringLiteral("nvidia")) && !openPackageInstalled;
-}
+  std::optional<bool> open;
+  if (info.driverLoaded)
+    open = runningNvidiaModuleIsOpen();
+  if (!open.has_value() && info.kernelModuleBuilt)
+    open = builtModuleField(info.bootKernel, QStringLiteral("license"))
+               .contains(QStringLiteral("GPL"));
+  if (!open.has_value() &&
+      packages.installedPackages.contains(QStringLiteral("akmod-nvidia-open")))
+    open = true;
+  // Installed but not built yet: the branch decides what akmods will build.
+  if (!open.has_value() && !packages.branch.isEmpty())
+    open = packages.branch == QStringLiteral("current");
+  if (!open.has_value() && info.driverLoaded)
+    open = false;
 
-bool NvidiaDetector::detectOpenSourceDriverInstalled() const {
-  const auto snapshot = queryInstalledDriverPackages();
-  if (snapshot.installedPackages.contains(
-          QStringLiteral("akmod-nvidia-open")) ||
-      snapshot.installedPackages.contains(
-          QStringLiteral("xorg-x11-drv-nvidia-open"))) {
-    return true;
-  }
-
-  if (isModuleLoaded(QStringLiteral("nvidia"))) {
-    const std::optional<bool> runningOpen = runningNvidiaModuleIsOpen();
-    if (runningOpen.has_value()) {
-      return runningOpen.value();
-    }
-  }
-
-  return false;
-}
-
-bool NvidiaDetector::isPackageInstalled(const QString &packageName) const {
-  if (!CapabilityProbe::isToolAvailable(QStringLiteral("rpm"))) {
-    return false;
-  }
-
-  CommandRunner runner;
-  const auto result =
-      runner.run(QStringLiteral("rpm"), {QStringLiteral("-q"), packageName});
-  return result.success();
+  info.openSourceDriverInstalled = open.value_or(false);
+  info.closedSourceDriverInstalled = open.has_value() && !open.value();
+  info.openKernelModulesInstalled = info.openSourceDriverInstalled;
 }
 
 bool NvidiaDetector::isModuleLoaded(const QString &moduleName) const {

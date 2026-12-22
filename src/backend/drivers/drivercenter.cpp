@@ -5,6 +5,7 @@
 #include "nvidia/detector.h"
 #include "nvidia/drivertransaction.h"
 #include "nvidia/installer.h"
+#include "nvidia/nvidiasupport.h"
 #include "nvidia/updater.h"
 #include "oem/oemcenter.h"
 #include "store/repometadata.h"
@@ -259,48 +260,6 @@ QString stripRpmEpochAndRelease(const QString &evr) {
 
 // Model family is descriptive evidence. It is separate from package or
 // distribution support for the exact PCI device.
-QString classifyNvidiaArchitectureFamily(const QString &model,
-                                         QString *openModuleCompatOut) {
-  const QString m = model.toUpper();
-  if (m.contains(QStringLiteral("RTX 50"))) {
-    if (openModuleCompatOut)
-      *openModuleCompatOut = QStringLiteral("supported");
-    return QStringLiteral("blackwell");
-  }
-  if (m.contains(QStringLiteral("RTX 40"))) {
-    if (openModuleCompatOut)
-      *openModuleCompatOut = QStringLiteral("supported");
-    return QStringLiteral("ada_lovelace");
-  }
-  if (m.contains(QStringLiteral("RTX 30"))) {
-    if (openModuleCompatOut)
-      *openModuleCompatOut = QStringLiteral("supported");
-    return QStringLiteral("ampere");
-  }
-  if (m.contains(QStringLiteral("RTX 20")) ||
-      m.contains(QStringLiteral("GTX 16"))) {
-    if (openModuleCompatOut)
-      *openModuleCompatOut = QStringLiteral("supported");
-    return QStringLiteral("turing");
-  }
-  if (m.contains(QStringLiteral("GTX 10")) ||
-      m.contains(QStringLiteral("GT 1030"))) {
-    if (openModuleCompatOut)
-      *openModuleCompatOut = QStringLiteral("incompatible");
-    return QStringLiteral("pascal");
-  }
-  if (m.contains(QStringLiteral("GTX 9")) ||
-      m.contains(QStringLiteral("GTX 7"))) {
-    if (openModuleCompatOut)
-      *openModuleCompatOut = QStringLiteral("incompatible");
-    return QStringLiteral("maxwell_or_kepler");
-  }
-
-  if (openModuleCompatOut)
-    *openModuleCompatOut = QStringLiteral("unknown");
-  return QStringLiteral("unknown");
-}
-
 QString evaluateSecureBootSigningSummary(
     const QString &secureBootState,
     const HardwareProbe::KernelModuleEvidence &ev) {
@@ -451,15 +410,21 @@ QStringList trackedPackagesForAllVendors() {
   return {
       // NVIDIA stack
       QStringLiteral("akmod-nvidia"),
+      QStringLiteral("akmod-nvidia-580xx"),
+      QStringLiteral("akmod-nvidia-470xx"),
+      QStringLiteral("akmod-nvidia-390xx"),
       QStringLiteral("akmod-nvidia-open"),
       QStringLiteral("xorg-x11-drv-nvidia"),
+      QStringLiteral("xorg-x11-drv-nvidia-580xx"),
+      QStringLiteral("xorg-x11-drv-nvidia-470xx"),
+      QStringLiteral("xorg-x11-drv-nvidia-390xx"),
       QStringLiteral("xorg-x11-drv-nvidia-libs"),
       QStringLiteral("xorg-x11-drv-nvidia-cuda"),
       QStringLiteral("egl-wayland"),
       // Shared Mesa & Vulkan stack (AMD / Intel / Wayland)
       QStringLiteral("mesa-dri-drivers"),
       QStringLiteral("mesa-vulkan-drivers"),
-      QStringLiteral("mesa-va-drivers"),
+      QStringLiteral("mesa-va-drivers-freeworld"),
       QStringLiteral("mesa-libGL"),
       QStringLiteral("mesa-libEGL"),
       QStringLiteral("vulkan-loader"),
@@ -1331,12 +1296,18 @@ DriverCenterSnapshot DriverCenter::buildSnapshot(
                                 ? QStringLiteral("managed_transaction")
                                 : QStringLiteral("read_only_inventory");
 
-      const bool hasPropPkg =
-          rpmSnap.installedPackages.contains(QStringLiteral("akmod-nvidia"));
-      const bool hasOpenPkg = rpmSnap.installedPackages.contains(
-          QStringLiteral("akmod-nvidia-open"));
-      const bool hasUserspacePkg = rpmSnap.installedPackages.contains(
-          QStringLiteral("xorg-x11-drv-nvidia"));
+      const NvidiaSupport::Branch requiredBranch =
+          NvidiaSupport::branchForDeviceId(hw.deviceId);
+      const auto firstInstalled = [&rpmSnap](const QStringList &packages) {
+        for (const QString &package : packages) {
+          if (rpmSnap.installedPackages.contains(package))
+            return package;
+        }
+        return QString();
+      };
+      const QString kernelPkg = firstInstalled(NvidiaSupport::kernelPackages());
+      const QString userspacePkg =
+          firstInstalled(NvidiaSupport::userspacePackages());
 
       const auto nvidiaModEv = hooks.queryModuleEvidence(
           QStringLiteral("nvidia"), kernelProbe.runningKernel, secureBootState);
@@ -1352,7 +1323,7 @@ DriverCenterSnapshot DriverCenter::buildSnapshot(
       // When GPU is unbound, still expose nvidia module inspection so we can
       // separate "module available/loaded" from "driver bound to device" (§5).
       if (info.kernelModule.isEmpty() &&
-          (nvidiaAvailable || hasPropPkg || hasOpenPkg)) {
+          (nvidiaAvailable || !kernelPkg.isEmpty())) {
         info.runningModuleEvidence = nvidiaModEv;
         info.kernelModuleAvailable = nvidiaAvailable;
         info.kernelModuleLoaded = nvidiaLoaded;
@@ -1366,22 +1337,23 @@ DriverCenterSnapshot DriverCenter::buildSnapshot(
         recordSigningEvidence(nvidiaModEv);
       }
 
-      info.stateAssessment.driverPackageInstalled = hasPropPkg || hasOpenPkg ||
-                                                    hasUserspacePkg ||
+      info.stateAssessment.driverPackageInstalled = !kernelPkg.isEmpty() ||
+                                                    !userspacePkg.isEmpty() ||
                                                     nvState.packageInstalled;
 
       if (boundToNouveau) {
         info.kernelModuleType = QStringLiteral("nouveau");
-      } else if (hasOpenPkg && !hasPropPkg) {
-        info.kernelModuleType = QStringLiteral("open");
-      } else if (hasPropPkg && !hasOpenPkg) {
-        info.kernelModuleType = QStringLiteral("proprietary");
-      } else if (hasPropPkg && hasOpenPkg) {
-        info.kernelModuleType = QStringLiteral("mixed");
       } else if (nvState.installedSource == QStringLiteral("open-source")) {
         info.kernelModuleType = QStringLiteral("open");
       } else if (nvState.installedSource == QStringLiteral("closed-source")) {
         info.kernelModuleType = QStringLiteral("proprietary");
+      } else if (!kernelPkg.isEmpty()) {
+        // akmods picks the module type from the GPU when it builds.
+        info.kernelModuleType =
+            requiredBranch == NvidiaSupport::Branch::Current ||
+                    kernelPkg == QStringLiteral("akmod-nvidia-open")
+                ? QStringLiteral("open")
+                : QStringLiteral("proprietary");
       } else {
         info.kernelModuleType = QStringLiteral("unknown");
       }
@@ -1393,8 +1365,8 @@ DriverCenterSnapshot DriverCenter::buildSnapshot(
                      ? nvidiaModEv.moduleVersion
                      : hooks.queryModuleVersion(QStringLiteral("nvidia"),
                                                 forceHardwareRefresh));
-      const QString userspacePkgEvr = rpmSnap.installedVersions.value(
-          QStringLiteral("xorg-x11-drv-nvidia"));
+      const QString userspacePkgEvr =
+          rpmSnap.installedVersions.value(userspacePkg);
       const QString userspaceBaseVer = stripRpmEpochAndRelease(userspacePkgEvr);
 
       info.driverVersion =
@@ -1426,21 +1398,30 @@ DriverCenterSnapshot DriverCenter::buildSnapshot(
         }
       }
 
-      QString openModuleCompatibility;
-      const QString archFamily = classifyNvidiaArchitectureFamily(
-          info.model, &openModuleCompatibility);
-      if (openModuleCompatibility == QStringLiteral("incompatible") &&
-          info.kernelModuleType == QStringLiteral("open")) {
+      const bool driverAvailable =
+          NvidiaSupport::hasInstallableDriver(requiredBranch);
+      const QString installedBranch =
+          NvidiaSupport::branchId(NvidiaSupport::branchForPackage(kernelPkg));
+      const bool wrongBranch =
+          !kernelPkg.isEmpty() &&
+          requiredBranch != NvidiaSupport::Branch::Unknown &&
+          installedBranch != NvidiaSupport::branchId(requiredBranch);
+      if (wrongBranch) {
         info.compatibilityReasons.append(
-            QStringLiteral("Detected pre-Turing NVIDIA GPU architecture (%1) "
-                           "is incompatible "
-                           "with akmod-nvidia-open.")
-                .arg(archFamily));
+            QStringLiteral("Installed driver package %1 does not support this "
+                           "GPU.")
+                .arg(kernelPkg));
       }
 
-      const QString akmodPkg = (info.kernelModuleType == QStringLiteral("open"))
-                                   ? QStringLiteral("akmod-nvidia-open")
+      const QString neededPkg = NvidiaSupport::kernelPackage(requiredBranch);
+      const QString akmodPkg = !kernelPkg.isEmpty() ? kernelPkg
+                               : !neededPkg.isEmpty()
+                                   ? neededPkg
                                    : QStringLiteral("akmod-nvidia");
+      const QString shownUserspacePkg =
+          !userspacePkg.isEmpty() ? userspacePkg
+          : driverAvailable ? NvidiaSupport::userspacePackage(requiredBranch)
+                            : QStringLiteral("xorg-x11-drv-nvidia");
       info.components.append(buildPackageComponent(
           QStringLiteral("nvidia.akmod"), QStringLiteral("nvidia_driver"),
           akmodPkg, rpmSnap, candidateVersions, true,
@@ -1449,8 +1430,7 @@ DriverCenterSnapshot DriverCenter::buildSnapshot(
           isUpdateStale));
       info.components.append(buildPackageComponent(
           QStringLiteral("nvidia.userspace"), QStringLiteral("nvidia_driver"),
-          QStringLiteral("xorg-x11-drv-nvidia"), rpmSnap, candidateVersions,
-          true,
+          shownUserspacePkg, rpmSnap, candidateVersions, true,
           QStringLiteral("NVIDIA userspace driver package is not installed."),
           isUpdateStale));
       info.components.append(buildPackageComponent(
@@ -1488,8 +1468,7 @@ DriverCenterSnapshot DriverCenter::buildSnapshot(
             QStringLiteral(
                 "Matching kernel-devel headers for %1 were not found.")
                 .arg(kernelProbe.runningKernel));
-      } else if (openModuleCompatibility == QStringLiteral("incompatible") &&
-                 info.kernelModuleType == QStringLiteral("open")) {
+      } else if (wrongBranch) {
         info.kernelCompatibility = QStringLiteral("incompatible");
       } else if (boundToNvidia && nvidiaLoaded &&
                  userspaceKernelAlignment !=
@@ -1544,7 +1523,7 @@ DriverCenterSnapshot DriverCenter::buildSnapshot(
       info.providerStatus =
           (boundToNvidia && nvidiaLoaded)
               ? QStringLiteral("ready")
-              : (boundToNouveau || nvidiaLoaded || hasPropPkg || hasOpenPkg
+              : (boundToNouveau || nvidiaLoaded || !kernelPkg.isEmpty()
                      ? QStringLiteral("degraded")
                      : QStringLiteral("unavailable"));
       if (!nvidiaLoaded) {
@@ -1583,27 +1562,17 @@ DriverCenterSnapshot DriverCenter::buildSnapshot(
       const QString nonFedoraReason =
           QStringLiteral("Automated NVIDIA DNF driver transactions are only "
                          "supported on Ro-ASD/Fedora.");
-      const bool canOpenMod =
-          canMutate && openModuleCompatibility == QStringLiteral("supported");
-      const QString openUnsupportedReason =
-          !canMutate
-              ? nonFedoraReason
-              : (openModuleCompatibility == QStringLiteral("incompatible")
-                     ? QStringLiteral(
-                           "Pre-Turing NVIDIA GPU architecture does not "
-                           "support open kernel modules.")
-                     : (!canOpenMod
-                            ? QStringLiteral("NVIDIA GPU family is unverified.")
-                            : QString()));
+      const bool canInstall = canMutate && driverAvailable;
+      const QString installUnsupportedReason =
+          canInstall  ? QString()
+          : canMutate ? QStringLiteral(
+                            "NVIDIA has no driver for this GPU that works with "
+                            "the Wayland desktop.")
+                      : nonFedoraReason;
       info.supportedActions = {
-          {QStringLiteral("nvidia.install_proprietary"),
-           QStringLiteral("Install Proprietary Driver"),
-           QStringLiteral("install"), canMutate, true, true,
-           canMutate ? QString() : nonFedoraReason},
-          {QStringLiteral("nvidia.install_open"),
-           QStringLiteral("Install Open Kernel Modules"),
-           QStringLiteral("install"), canOpenMod, true, true,
-           openUnsupportedReason},
+          {QStringLiteral("nvidia.install"),
+           QStringLiteral("Install NVIDIA Driver"), QStringLiteral("install"),
+           canInstall, true, true, installUnsupportedReason},
           {QStringLiteral("nvidia.update"),
            QStringLiteral("Update NVIDIA Driver"), QStringLiteral("update"),
            canMutate, true, true, canMutate ? QString() : nonFedoraReason},
@@ -1619,9 +1588,11 @@ DriverCenterSnapshot DriverCenter::buildSnapshot(
       };
 
       info.vendorDetails = QVariantMap{
-          {QStringLiteral("architectureFamily"), archFamily},
-          {QStringLiteral("openKernelModuleCompatibility"),
-           openModuleCompatibility},
+          {QStringLiteral("requiredBranch"),
+           NvidiaSupport::branchId(requiredBranch)},
+          {QStringLiteral("installedBranch"),
+           kernelPkg.isEmpty() ? QString() : installedBranch},
+          {QStringLiteral("driverAvailable"), driverAvailable},
           {QStringLiteral("userspaceKernelAlignment"),
            userspaceKernelAlignment},
           {QStringLiteral("userspacePackageVersion"), userspacePkgEvr},
@@ -1682,9 +1653,10 @@ DriverCenterSnapshot DriverCenter::buildSnapshot(
           QStringLiteral("vulkan-loader is not installed."), isUpdateStale));
       info.components.append(buildPackageComponent(
           QStringLiteral("amd.mesa_va"), QStringLiteral("mesa"),
-          QStringLiteral("mesa-va-drivers"), rpmSnap, candidateVersions, false,
-          QStringLiteral("mesa-va-drivers is not installed (optional VA-API "
-                         "video acceleration)."),
+          QStringLiteral("mesa-va-drivers-freeworld"), rpmSnap,
+          candidateVersions, false,
+          QStringLiteral("mesa-va-drivers-freeworld is not installed (hardware "
+                         "decoding of H.264 and H.265 video)."),
           isUpdateStale));
 
       const bool hasAmdFw = rpmSnap.installedPackages.contains(
@@ -1839,7 +1811,8 @@ DriverCenterSnapshot DriverCenter::buildSnapshot(
            rpmSnap.installedVersions.value(
                QStringLiteral("mesa-vulkan-drivers"))},
           {QStringLiteral("vaapiVersion"),
-           rpmSnap.installedVersions.value(QStringLiteral("mesa-va-drivers"))},
+           rpmSnap.installedVersions.value(
+               QStringLiteral("mesa-va-drivers-freeworld"))},
       };
     }
     // ─── Intel Provider ─────────────────────────────────────────────────────

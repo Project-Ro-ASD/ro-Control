@@ -58,7 +58,6 @@ public:
     m_latestPackageVersion = version;
   }
 
-  bool transactionChanged(const CommandRunner::Result &result) const;
   QStringList buildTransactionArguments(const QString &requestedVersion,
                                         const QString &installedVersion,
                                         const QString &sessionType,

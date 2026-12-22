@@ -3,11 +3,13 @@
 #include "asyncrunner.h"
 #include "detector.h"
 #include "drivertransaction.h"
-#include "system/capabilityprobe.h"
+#include "nvidiasupport.h"
 #include "system/commandrunner.h"
-#include "system/sessionutil.h"
+#include "system/hardwareprobe.h"
 
+#include <QProcess>
 #include <QRegularExpression>
+#include <QStandardPaths>
 #include <QThread>
 #include <QtGlobal>
 
@@ -23,50 +25,6 @@ bool isValidFedoraRelease(const QString &value) {
   return ok && num >= 30 && num <= 999;
 }
 
-const QStringList kCommonNvidiaUserspacePackages = {
-    QStringLiteral("nvidia-modprobe"),
-    QStringLiteral("nvidia-persistenced"),
-    QStringLiteral("nvidia-settings"),
-};
-
-const QStringList kOpenSourceNvidiaUserspacePackages = {
-    QStringLiteral("mesa-dri-drivers"),
-    QStringLiteral("mesa-vulkan-drivers"),
-};
-
-QStringList buildDriverInstallTargets(const QString &kernelPackageName,
-                                      const QString &) {
-  QStringList packages{kernelPackageName};
-  packages << kCommonNvidiaUserspacePackages;
-  return packages;
-}
-
-QStringList buildOpenSourceDriverInstallTargets(const QString &) {
-  QStringList packages{QStringLiteral("akmod-nvidia-open")};
-  packages << kCommonNvidiaUserspacePackages;
-  packages << kOpenSourceNvidiaUserspacePackages;
-  return packages;
-}
-
-QString quotedList(const QStringList &values) {
-  QStringList quoted;
-  quoted.reserve(values.size());
-  for (const QString &value : values) {
-    quoted << QStringLiteral("`%1`").arg(value);
-  }
-  return quoted.join(QStringLiteral(", "));
-}
-
-QList<CommandRunner::PrivilegedAction>
-buildSessionSpecificPrivilegedActions(const QString &sessionType) {
-  Q_UNUSED(sessionType);
-  QList<CommandRunner::PrivilegedAction> actions;
-  actions.append({QStringLiteral("nvidia-rebuild-initramfs"), {}});
-  actions.append({QStringLiteral("nvidia-install-wayland-support"), {}});
-  actions.append({QStringLiteral("nvidia-configure-boot-args"), {}});
-  return actions;
-}
-
 QString detectFedoraReleaseVersion() {
   CommandRunner rpmRunner;
   const auto platformVersionResult = rpmRunner.run(
@@ -74,6 +32,9 @@ QString detectFedoraReleaseVersion() {
   const QString platformVersion = platformVersionResult.stdout.trimmed();
   return isValidFedoraRelease(platformVersion) ? platformVersion : QString();
 }
+
+// Building the kernel modules takes many minutes on slow processors.
+constexpr int kRebuildTimeoutMs = 45 * 60 * 1000;
 
 } // namespace
 
@@ -149,30 +110,16 @@ void NvidiaInstaller::setProprietaryAgreement(bool required,
 void NvidiaInstaller::refreshProprietaryAgreement() {
   setProprietaryAgreement(
       true,
-      tr("Closed-source NVIDIA driver license summary\n\n"
-         "This closed-source NVIDIA driver is provided under NVIDIA's driver "
-         "software license. By accepting, you confirm that you have authority "
-         "to accept the license terms and that ro-Control may start installing "
-         "the closed-source driver packages.\n\n"
-         "Important points:\n"
-         "- The software is licensed, not sold.\n"
-         "- The license is limited, revocable, non-transferable, and "
-         "non-sublicensable except where NVIDIA explicitly allows it.\n"
-         "- You may install and use copies of the driver software only as "
-         "permitted by the license and applicable law.\n"
-         "- NVIDIA does not grant extra third-party patent, codec, standards, "
-         "or content rights through this driver license.\n"
-         "- Open-source components, if any, remain governed by their own "
-         "separate open-source licenses.\n"
-         "- If you do not accept the NVIDIA license terms, do not install or "
-         "use the closed-source driver.\n\n"
-         "Choose Accept to continue with the closed-source installation, or "
-         "Reject to cancel."));
+      tr("The NVIDIA driver is covered by NVIDIA's own software license.\n\n"
+         "- The software is licensed to you, not sold.\n"
+         "- You may install and use it only as the license and applicable law "
+         "allow.\n"
+         "- Its open-source parts, such as the open kernel modules, keep their "
+         "own licenses.\n\n"
+         "Continue only if you accept these terms."));
 }
 
-void NvidiaInstaller::install() { installProprietary(false); }
-
-void NvidiaInstaller::installProprietary(bool agreementAccepted) {
+void NvidiaInstaller::install(bool agreementAccepted) {
   refreshProprietaryAgreement();
 
   if (m_busy || (m_transaction && m_transaction->active())) {
@@ -189,74 +136,30 @@ void NvidiaInstaller::installProprietary(bool agreementAccepted) {
     }
 
     const QString platformVersion = detectFedoraReleaseVersion();
-    const QString sessionType = QStringLiteral("wayland");
 
-    emitProgressAsync(
-        guard, NvidiaInstaller::tr("Closed-source install packages for %1: %2")
-                   .arg(NvidiaInstaller::tr("Wayland"))
-                   .arg(quotedList(buildDriverInstallTargets(
-                       QStringLiteral("akmod-nvidia"), sessionType))));
+    // An unsupported or unidentified card gets no package here; the preflight
+    // checks stop the transaction and say why.
+    const NvidiaSupport::Branch branch = NvidiaSupport::systemBranch();
+    if (NvidiaSupport::hasInstallableDriver(branch)) {
+      emitProgressAsync(guard,
+                        NvidiaInstaller::tr("Driver package for this card: %1")
+                            .arg(NvidiaSupport::kernelPackage(branch)));
+    }
 
     QList<CommandRunner::PrivilegedAction> actions;
     if (!platformVersion.isEmpty()) {
       actions.append(
           {QStringLiteral("nvidia-enable-rpmfusion"), {platformVersion}});
     }
-    actions.append({QStringLiteral("nvidia-install-proprietary"), {}});
-    actions.append({QStringLiteral("nvidia-build-akmods"), {}});
-    actions.append(buildSessionSpecificPrivilegedActions(sessionType));
+    actions.append({QStringLiteral("nvidia-install-driver"),
+                    {NvidiaSupport::helperBranchArgument(branch)}});
+    actions.append(RoControl::DriverTransactionManager::preparationActions());
 
     const auto txResult = guard->m_transaction->executeTransaction(
-        RoControl::DriverTransactionManager::Operation::InstallProprietary,
+        RoControl::DriverTransactionManager::Operation::InstallDriver,
         QString(), actions, guard->m_cancelRequested,
         [guard](const QString &line) { emitProgressAsync(guard, line); },
         accepted);
-
-    QMetaObject::invokeMethod(
-        guard,
-        [guard, txResult]() {
-          if (guard) {
-            emit guard->installFinished(txResult.success, txResult.message);
-          }
-        },
-        Qt::QueuedConnection);
-  });
-}
-
-void NvidiaInstaller::installOpenSource() {
-  if (m_busy || (m_transaction && m_transaction->active())) {
-    emit installFinished(false,
-                         tr("Another driver operation is already running."));
-    return;
-  }
-
-  QPointer<NvidiaInstaller> guard(this);
-  runAsyncTask([guard]() {
-    if (!guard || !guard->m_transaction) {
-      return;
-    }
-
-    const QString platformVersion = detectFedoraReleaseVersion();
-    const QString sessionType = QStringLiteral("wayland");
-
-    emitProgressAsync(
-        guard,
-        NvidiaInstaller::tr("NVIDIA Open Kernel Modules packages: %1")
-            .arg(quotedList(buildOpenSourceDriverInstallTargets(sessionType))));
-
-    QList<CommandRunner::PrivilegedAction> actions;
-    if (!platformVersion.isEmpty()) {
-      actions.append(
-          {QStringLiteral("nvidia-enable-rpmfusion"), {platformVersion}});
-    }
-    actions.append({QStringLiteral("nvidia-install-open"), {}});
-    actions.append({QStringLiteral("nvidia-build-akmods"), {}});
-    actions.append(buildSessionSpecificPrivilegedActions(sessionType));
-
-    const auto txResult = guard->m_transaction->executeTransaction(
-        RoControl::DriverTransactionManager::Operation::InstallOpenSource,
-        QString(), actions, guard->m_cancelRequested,
-        [guard](const QString &line) { emitProgressAsync(guard, line); }, true);
 
     QMetaObject::invokeMethod(
         guard,
@@ -284,6 +187,9 @@ void NvidiaInstaller::remove() {
 
     QList<CommandRunner::PrivilegedAction> actions;
     actions.append({QStringLiteral("nvidia-remove-driver"), {}});
+    actions.append({QStringLiteral("nvidia-rebuild-initramfs"), {}});
+    actions.append({QStringLiteral("nvidia-configure-boot-args"),
+                    {QStringLiteral("--remove")}});
 
     const auto txResult = guard->m_transaction->executeTransaction(
         RoControl::DriverTransactionManager::Operation::RemoveDriver, QString(),
@@ -316,6 +222,9 @@ void NvidiaInstaller::deepClean() {
 
     QList<CommandRunner::PrivilegedAction> actions;
     actions.append({QStringLiteral("nvidia-deep-clean"), {}});
+    actions.append({QStringLiteral("nvidia-rebuild-initramfs"), {}});
+    actions.append({QStringLiteral("nvidia-configure-boot-args"),
+                    {QStringLiteral("--remove")}});
 
     const auto txResult = guard->m_transaction->executeTransaction(
         RoControl::DriverTransactionManager::Operation::DeepClean, QString(),
@@ -346,16 +255,13 @@ void NvidiaInstaller::rebuildKernelModules() {
       return;
     }
 
-    QList<CommandRunner::PrivilegedAction> actions;
-    actions.append(
-        {QStringLiteral("nvidia-build-akmods"), {QStringLiteral("--rebuild")}});
-    actions.append({QStringLiteral("nvidia-rebuild-initramfs"), {}});
-
     const auto txResult = guard->m_transaction->executeTransaction(
         RoControl::DriverTransactionManager::Operation::RebuildKernelModules,
-        QString(), actions, guard->m_cancelRequested,
+        QString(),
+        RoControl::DriverTransactionManager::preparationActions(true),
+        guard->m_cancelRequested,
         [guard](const QString &line) { emitProgressAsync(guard, line); }, true,
-        180000);
+        kRebuildTimeoutMs);
 
     QMetaObject::invokeMethod(
         guard,
@@ -368,6 +274,69 @@ void NvidiaInstaller::rebuildKernelModules() {
   });
 }
 
+void NvidiaInstaller::installVideoCodecs(const QString &vendor) {
+  if (m_busy || (m_transaction && m_transaction->active())) {
+    emit installFinished(false,
+                         tr("Another driver operation is already running."));
+    return;
+  }
+
+  QPointer<NvidiaInstaller> guard(this);
+  runAsyncTask([guard, vendor]() {
+    if (!guard) {
+      return;
+    }
+    emitProgressAsync(
+        guard, NvidiaInstaller::tr("Installing hardware video decoding..."));
+
+    QList<CommandRunner::PrivilegedAction> actions;
+    const QString platformVersion = detectFedoraReleaseVersion();
+    if (!platformVersion.isEmpty()) {
+      actions.append(
+          {QStringLiteral("nvidia-enable-rpmfusion"), {platformVersion}});
+    }
+    actions.append({QStringLiteral("gpu-install-video-codecs"), {vendor}});
+
+    CommandRunner runner;
+    CommandRunner::RunOptions options;
+    options.cancelRequested = guard->m_cancelRequested;
+    const auto result = runner.runPrivilegedActionBatch(actions, options);
+    RoControl::HardwareProbe::invalidateDriverCaches();
+    const QString message =
+        result.success()
+            ? NvidiaInstaller::tr("Hardware video decoding is installed. "
+                                  "Restart open browsers and video players to "
+                                  "use it.")
+            : NvidiaInstaller::tr("Hardware video decoding could not be "
+                                  "installed: %1")
+                  .arg(result.stderr.trimmed().section(QLatin1Char('\n'), -1));
+    QMetaObject::invokeMethod(
+        guard,
+        [guard, ok = result.success(), message]() {
+          if (guard) {
+            emit guard->installFinished(ok, message);
+          }
+        },
+        Qt::QueuedConnection);
+  });
+}
+
+QString NvidiaInstaller::secureBootEnrollCommand() {
+  return QStringLiteral(
+      "sudo mokutil --import /etc/pki/akmods/certs/public_key.der");
+}
+
+bool NvidiaInstaller::openSecureBootEnrollTerminal() {
+  const QString konsole =
+      QStandardPaths::findExecutable(QStringLiteral("konsole"));
+  if (konsole.isEmpty()) {
+    return false;
+  }
+  return QProcess::startDetached(
+      konsole, QStringList{QStringLiteral("--hold"), QStringLiteral("-e")} +
+                   secureBootEnrollCommand().split(QLatin1Char(' ')));
+}
+
 void NvidiaInstaller::retryLastOperation(bool agreementAccepted) {
   if (!m_transaction) {
     return;
@@ -376,11 +345,8 @@ void NvidiaInstaller::retryLastOperation(bool agreementAccepted) {
   using Op = RoControl::DriverTransactionManager::Operation;
   const Op nextOp = m_transaction->recommendedRetryOperation();
   switch (nextOp) {
-  case Op::InstallProprietary:
-    installProprietary(agreementAccepted);
-    break;
-  case Op::InstallOpenSource:
-    installOpenSource();
+  case Op::InstallDriver:
+    install(agreementAccepted);
     break;
   case Op::RemoveDriver:
     remove();

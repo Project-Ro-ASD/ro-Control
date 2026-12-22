@@ -47,6 +47,20 @@ target_link_libraries(test_updater PRIVATE
 
 ro_control_register_test(test_updater)
 
+# ─── NVIDIA GPU / Driver Branch Table Tests ─────────────────────────────────
+qt_add_executable(test_nvidia_support
+    test_nvidia_support.cpp
+)
+
+ro_control_configure_test(test_nvidia_support)
+
+target_link_libraries(test_nvidia_support PRIVATE
+    Qt6::Test
+    ro-control-backend
+)
+
+ro_control_register_test(test_nvidia_support)
+
 # ─── Driver Transaction & Recovery Tests ────────────────────────────────────
 qt_add_executable(test_driver_transaction
     test_driver_transaction.cpp
