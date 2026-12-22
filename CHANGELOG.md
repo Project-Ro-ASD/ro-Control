@@ -68,6 +68,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   can be controlled, such as most laptops, were offered fan control.
 - A CPU that was already too hot when the service started raised no warning
   until its temperature changed.
+- The background service ran `nvidia-smi` about five times a second, even with
+  ro-Control closed. Now it asks the graphics card every 15 seconds, or every
+  second while ro-Control is open. It does not ask an NVIDIA card that is
+  asleep. Where ro-Control can control the GPU fan, it still measures the
+  temperature every 250 ms.
 - Some icons were solid squares, depending on the icon theme. The application
   uses its own drawings now.
 - The overview had no scroll bar, and the text of the storage card did not fit.

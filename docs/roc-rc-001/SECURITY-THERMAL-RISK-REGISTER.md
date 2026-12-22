@@ -1,6 +1,6 @@
 # Security & Thermal Safety Risk Register
 
-250 ms daemon target, 375 ms fixture acceptance, 60 s D-Bus and 30 s QML limit is valid. HealthGuard Invalid and distinguishes the sample of the bay. The worker pool separates the sampling path from authorization and provider waiting. FanController and PowerController is dependent on identity and recall contracts. These execution paths depend on operating system timing. SEC · [PWR](../POWER-COMPATIBILITY.md) · [STAB](LONG-RUNNING-STABILITY-REPORT.md)
+250 ms daemon target while a GPU fan can be controlled, 375 ms fixture acceptance, 60 s D-Bus and 30 s QML limit is valid. HealthGuard Invalid and distinguishes the sample of the bay. The worker pool separates the sampling path from authorization and provider waiting. FanController and PowerController is dependent on identity and recall contracts. These execution paths depend on operating system timing. SEC · [PWR](../POWER-COMPATIBILITY.md) · [STAB](LONG-RUNNING-STABILITY-REPORT.md)
 
 | Kimlik | Risk and software proof | Status | Responsible and close |
 | --- | --- | --- | --- |

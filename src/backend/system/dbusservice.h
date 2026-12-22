@@ -10,6 +10,7 @@
 #include <QSet>
 #include <QString>
 #include <QStringList>
+#include <QTimer>
 #include <functional>
 
 #include "controltypes.h"
@@ -136,6 +137,11 @@ public:
   QString serviceName() const;
   RoControlControl1Adaptor *control1Adaptor() const;
 
+  // Asks the graphics card for its temperature only as often as needed: every
+  // 250 ms for a fan that ro-Control can command, every second for a connected
+  // client and every 15 s when nobody is connected.
+  void enableAdaptiveSampling();
+
 signals:
   void fanStateBroadcast(const QString &deviceId, const QString &stateJson);
   void powerStateBroadcast(const QString &deviceId, const QString &stateJson);
@@ -209,6 +215,9 @@ private:
                               QString failReason);
   void cancelAllPendingOperations(RoControl::ControlResultCode code,
                                   const QString &reason);
+  void trackClient(const PendingOperation &op);
+  void updateSamplingPace(bool sampleDue);
+  void answerWaitingReads();
   bool dispatchAsyncOperation(
       const QString &actionId, const QString &auditAction,
       const QString &target, bool allowUserInteraction,
@@ -285,6 +294,10 @@ private:
   GpuSelection *m_gpuSelection = nullptr;
   bool m_gpuInventoryPending = false;
   bool m_systemSleeping = false;
+  bool m_adaptiveSampling = false;
+  QSet<QString> m_clients;
+  // Runs while reads wait for the first sample after the idle pace.
+  QTimer m_freshSampleTimer;
   quint64 m_controlTargetRevision = 0;
   QSet<QString> m_busyDevices;
   bool m_powerPresetInFlight = false;
