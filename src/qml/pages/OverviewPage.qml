@@ -78,7 +78,6 @@ ScrollView {
 
     clip: true
     contentWidth: availableWidth
-    ScrollBar.vertical: Components.ThemedScrollBar { theme: page.theme }
 
     function sampleState(meta, maxAge) {
         if (!meta)
@@ -285,7 +284,6 @@ ScrollView {
             columnSpacing: page.theme.tokens.spaceMd
             rowSpacing: page.theme.tokens.spaceMd
             uniformCellWidths: true
-            uniformCellHeights: true
 
             Components.MetricCard {
                 objectName: "overviewCpuCard"

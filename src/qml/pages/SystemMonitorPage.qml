@@ -1235,7 +1235,7 @@ Item {
                 }
             }
 
-            Item { height: 24 }
+            Item { implicitHeight: 24 }
         }
     }
 

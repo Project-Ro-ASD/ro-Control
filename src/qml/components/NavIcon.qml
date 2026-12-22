@@ -12,7 +12,8 @@ Control {
 
     contentItem: Item {
         ToolButton {
-            // Controls resolves the KDE icon first, then the bundled symbolic icon.
+            // Always the bundled drawing: the icon theme may only have a coloured
+            // one, and tinting turns that into a solid square.
             anchors.centerIn: parent
             width: control.size
             height: control.size
@@ -20,7 +21,6 @@ Control {
             hoverEnabled: false
             background: null
             padding: 0
-            icon.name: control.name
             icon.source: control.name.length ? Qt.resolvedUrl("../assets/navigation/" + control.name + ".svg") : ""
             icon.width: control.size
             icon.height: control.size

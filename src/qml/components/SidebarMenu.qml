@@ -82,6 +82,8 @@ Rectangle {
                 color: sidebar.theme.text
                 font.pixelSize: Math.round(sidebar.theme.metrics.sectionTitle * sidebar.uiScale)
                 font.weight: Font.DemiBold
+                fontSizeMode: Text.HorizontalFit
+                minimumPixelSize: Math.round(sidebar.theme.metrics.caption * sidebar.uiScale)
                 elide: Text.ElideRight
             }
 

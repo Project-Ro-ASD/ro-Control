@@ -93,6 +93,15 @@ TestCase {
         }
     }
 
+    function test_overviewCardsFitTheirText() {
+        const page = createTemporaryObject(overview, testCase.parent, {diskMonitor: {metrics: {}, diskStats: [
+            {capacityAvailable: true, totalBytes: 2, usedBytes: 1, mountPoint: "/" + "long name ".repeat(30)}
+        ]}});
+        const card = findChild(page, "overviewStorageCard");
+        compare(findChild(page, "overviewMetricGrid").columns, 2);
+        tryVerify(() => card.height >= card.implicitHeight);
+    }
+
     // Issue #109: "supported" is about GPU fan control, not about the fans.
     function test_overviewCountsDetectedFans() {
         const page = createTemporaryObject(overview, testCase.parent);
