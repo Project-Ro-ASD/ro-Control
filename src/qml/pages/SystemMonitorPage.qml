@@ -317,10 +317,12 @@ Item {
     readonly property string selectedServiceName: page.processMonitor ? page.processMonitor.selectedServiceName : ""
     readonly property string selectedServiceMessage: page.processMonitor ? page.processMonitor.selectedServiceMessage : ""
 
-    property var pendingNice: null
-    property int pendingKillPid: -1
-    property real pendingKillStartTimeTicks: 0
-    property string pendingKillName: ""
+    // What the confirmation dialog is about: {group, name} or
+    // {pid, startTimeTicks, name, session, nice}.
+    property var pendingAction: null
+    readonly property var processGroups: page.processMonitor?.groupSummary ?? ({})
+    readonly property var selectedGroup: page.processMonitor?.selectedGroup ?? ({})
+    readonly property var endRequest: page.processMonitor?.endRequest ?? ({})
     property string actionFeedback: ""
     property bool actionFailed: false
 
@@ -342,44 +344,6 @@ Item {
         onTriggered: page.actionFeedback = ""
     }
 
-    readonly property int processRowHeight: Math.round(34 * uiScale)
-    readonly property var processColumnWidths: [58, 0, 70, 94, 88, 68].map(width => Math.round(width * uiScale))
-
-    component SortHeader: ToolButton {
-        id: header
-        required property int mode
-        required property int column
-        readonly property bool sorted: page.processSortMode === mode
-        readonly property bool numeric: column === 0 || column === 2 || column === 3
-        readonly property bool descending: mode < 2
-        Layout.preferredWidth: page.processColumnWidths[column]
-        Layout.minimumWidth: 0
-        Layout.fillHeight: true
-        padding: 0
-        ToolTip.visible: (hovered || visualFocus) && headerLabel.truncated
-        ToolTip.text: text
-        Accessible.description: !sorted ? qsTr("Sort by this column")
-            : descending ? qsTr("Sorted descending") : qsTr("Sorted ascending")
-        onClicked: page.sortProcesses(mode)
-
-        contentItem: Label {
-            id: headerLabel
-            text: header.text + (header.sorted ? (header.descending ? " ↓" : " ↑") : "")
-            color: header.sorted ? page.accentColor : page.textColor
-            font.weight: Font.DemiBold
-            horizontalAlignment: header.numeric ? Text.AlignRight
-                : header.column === 5 ? Text.AlignHCenter : Text.AlignLeft
-            verticalAlignment: Text.AlignVCenter
-            elide: Text.ElideRight
-        }
-        background: Rectangle {
-            radius: page.theme.tokens.radiusXs
-            color: header.down ? page.theme.pressed : header.hovered ? page.theme.hover : "transparent"
-            border.width: header.visualFocus ? 2 : 0
-            border.color: page.accentColor
-        }
-    }
-
     function syncMonitorLimit() {
         if (page.processMonitor)
             page.processMonitor.setListLimit(page.processLimit);
@@ -388,34 +352,7 @@ Item {
     onProcessLimitChanged: syncMonitorLimit()
     Component.onCompleted: syncMonitorLimit()
 
-    function formatBytes(bytes) {
-        if (bytes === undefined || bytes === null)
-            return "—";
-
-        var b = Number(bytes);
-        if (b < 1024)
-            return b + " B";
-        if (b < 1024 * 1024)
-            return Status.number(b / 1024, 1) + " KiB";
-        if (b < 1024 * 1024 * 1024)
-            return Status.number(b / (1024 * 1024), 1) + " MiB";
-        return Status.number(b / (1024 * 1024 * 1024), 2) + " GiB";
-    }
-
-    function processState(state) {
-        switch (state) {
-        case "R": return qsTr("Running");
-        case "S": return qsTr("Sleeping");
-        case "D": return qsTr("Uninterruptible sleep");
-        case "T": return qsTr("Stopped");
-        case "t": return qsTr("Tracing stop");
-        case "Z": return qsTr("Zombie");
-        case "I": return qsTr("Idle");
-        case "X": case "x": return qsTr("Dead");
-        case "P": return qsTr("Parked");
-        default: return qsTr("Unknown");
-        }
-    }
+    function formatBytes(bytes) { return Status.bytes(bytes); }
 
     function sortProcesses(mode) {
         if (page.uiPreferences?.processSortMode !== undefined)
@@ -432,13 +369,28 @@ Item {
         if (!page.processMonitor || !page.processMonitor.available)
             return qsTr("Process telemetry unavailable");
 
-        const displayed = page.processMonitor.displayedProcessCount;
-        const matched = page.processMonitor.matchedProcessCount;
-        const total = page.processMonitor.scannedProcessCount ?? page.processMonitor.processCount;
-        const start = displayed ? (page.processMonitor.resultPage ?? 0) * page.processLimit + 1 : 0;
-        return qsTr("Showing %1–%2 of %3 matches · %4 scanned · %5 per page")
-            .arg(start).arg(displayed ? start + displayed - 1 : 0)
-            .arg(matched).arg(total).arg(page.processLimit);
+        const shown = page.processGroups;
+        const processes = qsTr("%n process(es)", "", shown.processes ?? 0);
+        if (page.processMonitor.searchText || page.processMonitor.userFilter)
+            return qsTr("%n match(es)", "", shown.groups ?? 0) + " · " + processes;
+        return qsTr("%n application(s)", "", shown.sections?.applications?.groups ?? 0) + " · " + processes;
+    }
+
+    // Ends what is selected: a whole application, or one process.
+    function requestEnd() {
+        if (!processDetails.canEnd)
+            return;
+        if (page.hasSelection)
+            page.requestProcessConfirmation(page.selectedProc.pid, page.selectedProc.startTimeTicks,
+                                            processDetails.title);
+        else
+            page.openConfirmation({group: page.selectedGroup, name: processDetails.title});
+    }
+
+    function openConfirmation(action) {
+        page.pendingAction = action;
+        killConfirmDialog.previousFocus = page.Window.window?.activeFocusItem ?? null;
+        killConfirmDialog.open();
     }
 
     function requestProcessConfirmation(pid, startTimeTicks, name, niceValue) {
@@ -446,12 +398,15 @@ Item {
             page.showActionOutcome(null, "", qsTr("Process identity could not be verified."));
             return;
         }
-        page.pendingNice = niceValue === undefined ? null : Math.max(-20, Math.min(19, niceValue));
-        page.pendingKillPid = pid;
-        page.pendingKillStartTimeTicks = startTimeTicks;
-        page.pendingKillName = name && name.length > 0 ? name : qsTr("process");
-        killConfirmDialog.previousFocus = page.Window.window?.activeFocusItem ?? null;
-        killConfirmDialog.open();
+        const selected = page.hasSelection && page.selectedProc.pid === pid ? page.selectedProc : ({});
+        page.openConfirmation({
+            pid: pid,
+            startTimeTicks: startTimeTicks,
+            name: name && name.length > 0 ? name : qsTr("process"),
+            session: selected.sessionProcess === true,
+            nice: niceValue === undefined || niceValue === null
+                ? null : Math.max(-20, Math.min(19, niceValue))
+        });
     }
 
     function showActionOutcome(result, fallbackSuccess, fallbackError) {
@@ -470,19 +425,19 @@ Item {
         feedbackTimer.restart();
     }
 
-    function performKill() {
-        if (!page.processMonitor || page.pendingKillPid <= 0 || page.pendingKillStartTimeTicks <= 0)
+    function performPending() {
+        const action = page.pendingAction;
+        if (!page.processMonitor || !action)
             return;
-
-        const pid = page.pendingKillPid;
-        const startTicks = page.pendingKillStartTimeTicks;
-        const name = page.pendingKillName;
-        const result = page.processMonitor.killProcessVerified(pid, startTicks, 15);
-        showActionOutcome(
-            result,
-            qsTr("SIGTERM sent to PID %1 (%2).").arg(pid).arg(name),
-            qsTr("Failed to terminate PID %1 (%2).").arg(pid).arg(name)
-        );
+        if (Number.isInteger(action.nice)) {
+            page.performRenice(action.pid, action.startTimeTicks, action.nice);
+            return;
+        }
+        const result = action.group ? page.processMonitor.endGroup(action.group.key)
+                                    : page.processMonitor.endProcess(action.pid, action.startTimeTicks);
+        // Success is reported by the progress of the request.
+        if (!result?.ok)
+            page.showActionOutcome(result, "", qsTr("%1 could not be ended.").arg(action.name));
     }
 
     function performRenice(pid, startTimeTicks, niceValue) {
@@ -551,117 +506,108 @@ Item {
                 }
             }
 
-            Components.SectionPanel {
-                theme: page.theme
+            GridLayout {
+                id: processArea
                 Layout.fillWidth: true
                 visible: page.currentView === "processes"
-                title: qsTr("Processes")
-                subtitle: qsTr("Search all processes by name or PID. Click a process to inspect its details and systemd service.")
+                readonly property bool detailsOpen: page.hasSelection || !!page.selectedGroup.key
+                readonly property bool sideBySide: width >= 900 * page.uiScale
+                readonly property int detailsWidth: Math.round(Math.max(300 * page.uiScale,
+                    Math.min(360 * page.uiScale, width * 0.32)))
+                columns: sideBySide ? 2 : 1
+                columnSpacing: Style.RoTokens.spaceMd
+                rowSpacing: Style.RoTokens.spaceMd
 
-                ColumnLayout {
+                Components.SectionPanel {
+                    theme: page.theme
+                    uiScale: page.uiScale
                     Layout.fillWidth: true
-                    spacing: Style.RoTokens.spaceSm
+                    Layout.alignment: Qt.AlignTop
+                    subtitle: qsTr("Every application is listed with the processes it started. Open it with the arrow to see them.")
 
                     GridLayout {
+                        id: processFilters
                         Layout.fillWidth: true
-                        columns: width >= 560 * page.uiScale ? (clearProcessSearch.visible ? 3 : 2) : 2
-                        readonly property bool stacked: width < 560 * page.uiScale
+                        readonly property bool stacked: width < 440 * page.uiScale
+                        columns: stacked ? 1 : 2
                         columnSpacing: Style.RoTokens.spaceSm
                         rowSpacing: Style.RoTokens.spaceSm
 
                         Components.ThemedTextField {
                             id: processSearchField
-                            Accessible.description: placeholderText
                             objectName: "processSearchField"
                             theme: page.theme
                             uiScale: page.uiScale
                             Layout.fillWidth: true
-                            Layout.columnSpan: !clearProcessSearch.visible && parent.stacked ? 2 : 1
-                            placeholderText: qsTr("Search by process name or PID...")
+                            rightPadding: clearProcessSearch.visible ? clearProcessSearch.width + 4 : leftPadding
+                            placeholderText: qsTr("Search by name, command or PID")
                             Accessible.name: placeholderText
-                            ToolTip.visible: hovered
-                            ToolTip.text: placeholderText
                             text: page.processMonitor?.searchText ?? ""
                             onTextChanged: {
-                                if (page.processMonitor && page.processMonitor.searchText !== text)
+                                if (page.processMonitor && page.processMonitor.searchText !== text) {
                                     page.processMonitor.setSearchText(text);
+                                    processTable.scrollToTop();
+                                }
+                            }
+                            Keys.onDownPressed: processTable.focusList()
+                            Keys.onEscapePressed: event => {
+                                event.accepted = text.length > 0;
+                                clear();
+                            }
+
+                            ToolButton {
+                                id: clearProcessSearch
+                                anchors.right: parent.right
+                                anchors.rightMargin: 2
+                                anchors.verticalCenter: parent.verticalCenter
+                                height: parent.height - 4
+                                width: height
+                                visible: processSearchField.text.length > 0
+                                text: "✕"
+                                Accessible.name: qsTr("Clear search")
+                                onClicked: {
+                                    processSearchField.clear();
+                                    processSearchField.forceActiveFocus();
+                                }
+                                contentItem: Label {
+                                    text: clearProcessSearch.text
+                                    color: page.softTextColor
+                                    horizontalAlignment: Text.AlignHCenter
+                                    verticalAlignment: Text.AlignVCenter
+                                }
+                                background: Rectangle {
+                                    radius: Style.RoTokens.radiusXs
+                                    color: clearProcessSearch.hovered ? page.theme.hover : "transparent"
+                                    border.width: clearProcessSearch.visualFocus ? 2 : 0
+                                    border.color: page.accentColor
+                                }
                             }
                         }
 
-                        Components.ActionButton {
-                            theme: page.theme
-                            compact: true
-                            tone: "tertiary"
-                            id: clearProcessSearch
-                            visible: processSearchField.text.length > 0
-                            text: qsTr("Clear")
-                            onClicked: {
-                                processSearchField.clear();
-                                processSearchField.forceActiveFocus();
-                            }
-                        }
-
-                        Components.ThemedTextField {
+                        Components.ThemedComboBox {
+                            id: processUserFilter
+                            objectName: "processUserFilter"
                             theme: page.theme
                             uiScale: page.uiScale
-                            Layout.fillWidth: true
-                            Layout.columnSpan: parent.stacked ? 2 : 1
-                            id: processUserFilter
-                            Layout.preferredWidth: Math.max(220 * page.uiScale, processUserHint.width + leftPadding + rightPadding)
-                            placeholderText: qsTr("Filter by exact user name")
-                            Accessible.name: placeholderText
-                            ToolTip.visible: hovered
-                            ToolTip.text: placeholderText
-                            TextMetrics {
-                                id: processUserHint
-                                font: processUserFilter.font
-                                text: processUserFilter.placeholderText
+                            Layout.fillWidth: processFilters.stacked
+                            implicitContentWidthPolicy: ComboBox.ContentItemImplicitWidth
+                            readonly property string current: page.processMonitor?.userFilter ?? ""
+                            readonly property var users: {
+                                const found = Array.from(page.processGroups.users ?? []);
+                                if (current && !found.includes(current))
+                                    found.unshift(current);
+                                return found;
                             }
-                            maximumLength: 128
-                            text: page.processMonitor?.userFilter ?? ""
-                            onEditingFinished: {
+                            model: [qsTr("All users")].concat(users)
+                            currentIndex: current ? users.indexOf(current) + 1 : 0
+                            Accessible.name: qsTr("Show the processes of")
+                            onActivated: index => {
+                                const user = index > 0 ? users[index - 1] : "";
                                 if (page.uiPreferences?.processUserFilter !== undefined)
-                                    page.uiPreferences.processUserFilter = text.trim();
+                                    page.uiPreferences.processUserFilter = user;
                                 else if (page.processMonitor)
-                                    page.processMonitor.userFilter = text.trim();
+                                    page.processMonitor.userFilter = user;
                             }
-                        }
-                    }
-
-                    Flow {
-                        Layout.fillWidth: true
-                        spacing: Style.RoTokens.spaceSm
-
-                        Components.ActionButton {
-                            theme: page.theme
-                            compact: true
-                            text: qsTr("Previous page")
-                            enabled: (page.processMonitor?.resultPage ?? 0) > 0
-                            onClicked: {
-                                --page.processMonitor.resultPage;
-                                processList.positionViewAtBeginning();
-                            }
-                        }
-
-                        Components.ActionButton {
-                            theme: page.theme
-                            compact: true
-                            text: qsTr("Next page")
-                            enabled: (page.processMonitor?.matchedProcessCount ?? 0) >
-                                     ((page.processMonitor?.resultPage ?? 0) + 1) * page.processLimit
-                            onClicked: {
-                                ++page.processMonitor.resultPage;
-                                processList.positionViewAtBeginning();
-                            }
-                        }
-
-                        Components.ActionButton {
-                            theme: page.theme
-                            compact: true
-                            text: qsTr("Refresh")
-                            enabled: !!page.processMonitor
-                            onClicked: if (page.processMonitor.refreshAsync) page.processMonitor.refreshAsync();
-                                       else page.processMonitor.refresh()
                         }
                     }
 
@@ -673,151 +619,36 @@ Item {
                         color: page.softTextColor
                     }
 
-                    Rectangle {
+                    Components.ProcessTable {
+                        id: processTable
                         Layout.fillWidth: true
-                        visible: page.processMonitor?.available === true
-                        implicitHeight: page.processRowHeight + 6
-                        radius: Style.RoTokens.radiusSm
-                        color: page.bgColor
-                        border.width: 1
-                        border.color: page.borderColor
-
-                        RowLayout {
-                            anchors.fill: parent
-                            anchors.margins: 8
-                            spacing: 12
-
-                            SortHeader { mode: 2; column: 0; text: qsTr("PID") }
-                            SortHeader { mode: 3; column: 1; text: qsTr("Process"); Layout.fillWidth: true }
-                            SortHeader { mode: 0; column: 2; text: qsTr("CPU %") }
-                            SortHeader { mode: 1; column: 3; text: qsTr("Memory") }
-                            SortHeader { mode: 4; column: 4; text: qsTr("User"); visible: processList.width >= 535 * page.uiScale }
-                            SortHeader { mode: 5; column: 5; text: qsTr("State"); visible: processList.width >= 415 * page.uiScale }
-                        }
-                    }
-
-                    ListView {
-                        id: processList
-                        objectName: "processList"
-                        Layout.fillWidth: true
-                        Layout.preferredHeight: Math.min(Math.max(240, page.height * 0.42), count * page.processRowHeight)
-                        clip: true
-                        activeFocusOnTab: count > 0
-                        Accessible.name: qsTr("Processes")
-                        keyNavigationEnabled: true
-                        Keys.onReturnPressed: if (currentItem) currentItem.select()
-                        Keys.onSpacePressed: if (currentItem) currentItem.select()
-                        reuseItems: true
-                        ScrollBar.vertical: Components.ThemedScrollBar { theme: page.theme }
-                        model: page.visibleView === "processes" ? (page.processMonitor?.processModel ?? page.processMonitor?.filteredProcesses ?? []) : []
-
-                        delegate: Rectangle {
-                            id: processRow
-                            required property var model
-                            readonly property var modelData: model.processData ?? model.modelData
-                            width: processList.width
-                            height: page.processRowHeight
-                            Accessible.role: Accessible.ListItem
-                            Accessible.name: qsTr("%1, PID %2, %3, user %4, CPU %5, memory %6")
-                                .arg(modelData.name).arg(modelData.pid).arg(page.processState(modelData.state))
-                                .arg(modelData.user || qsTr("Unknown"))
-                                .arg(modelData.cpuValid === false ? "—" : Status.percent(modelData.cpuPercent, 1))
-                                .arg(page.formatBytes(modelData.memoryBytes))
-                            Accessible.selected: isSelected
-                            function select() {
-                                page.processMonitor.selectProcess(modelData.pid, modelData.startTimeTicks);
-                            }
-                            Accessible.onPressAction: select()
-                            Keys.onReturnPressed: select()
-                            Keys.onSpacePressed: select()
-                            required property int index
-                            readonly property bool isSelected: page.hasSelection &&
-                                                               page.processMonitor.selectedPid === modelData.pid &&
-                                                               page.processMonitor.selectedStartTimeTicks === modelData.startTimeTicks
-
-                            readonly property bool keyboardCurrent: processList.activeFocus && ListView.isCurrentItem
-                            radius: Style.RoTokens.radiusSm
-                            color: isSelected
-                                   ? page.theme.selected
-                                   : (index % 2 === 0 ? "transparent" : page.bgColor)
-                            border.width: keyboardCurrent ? 2 : isSelected ? 1 : 0
-                            border.color: page.accentColor
-
-                            MouseArea {
-                                anchors.fill: parent
-                                cursorShape: Qt.PointingHandCursor
-                                onClicked: {
-                                    processList.currentIndex = processRow.index;
-                                    processList.forceActiveFocus(Qt.MouseFocusReason);
-                                    processRow.select();
-                                }
-                            }
-
-                            RowLayout {
-                                anchors.fill: parent
-                                anchors.margins: 8
-                                spacing: 12
-
-                                Label {
-                                    Layout.preferredWidth: page.processColumnWidths[0]
-                                    text: String(processRow.modelData.pid)
-                                    horizontalAlignment: Text.AlignRight
-                                    color: page.textColor
-                                    font.family: "monospace"
-                                    font.weight: processRow.isSelected ? Font.DemiBold : Font.Normal
-                                }
-                                Label {
-                                    Layout.fillWidth: true
-                                    text: processRow.modelData.name || qsTr("unknown")
-                                    color: page.textColor
-                                    elide: Text.ElideRight
-                                    font.weight: processRow.isSelected ? Font.DemiBold : Font.Normal
-                                }
-                                Label {
-                                    Layout.preferredWidth: page.processColumnWidths[2]
-                                    text: processRow.modelData.cpuValid === false ? "—" : Status.number(processRow.modelData.cpuPercent, 1)
-                                    horizontalAlignment: Text.AlignRight
-                                    color: (processRow.modelData.cpuPercent || 0) > 50 ? page.dangerColor : page.textColor
-                                    font.family: "monospace"
-                                }
-                                Label {
-                                    Layout.preferredWidth: page.processColumnWidths[3]
-                                    text: page.formatBytes(processRow.modelData.memoryBytes || 0)
-                                    horizontalAlignment: Text.AlignRight
-                                    color: page.textColor
-                                    font.family: "monospace"
-                                }
-                                Label {
-                                    visible: processList.width >= 535 * page.uiScale
-                                    Layout.preferredWidth: page.processColumnWidths[4]
-                                    color: page.softTextColor
-                                    elide: Text.ElideRight
-                                    textFormat: Text.PlainText
-                                    text: processRow.modelData.user || qsTr("Unknown")
-                                }
-                                Label {
-                                    visible: processList.width >= 415 * page.uiScale
-                                    Layout.preferredWidth: page.processColumnWidths[5]
-                                    text: page.processState(processRow.modelData.state)
-                                    elide: Text.ElideRight
-                                    ToolTip.visible: stateHover.hovered && truncated
-                                    ToolTip.text: text
-                                    HoverHandler { id: stateHover }
-                                    horizontalAlignment: Text.AlignHCenter
-                                    color: page.softTextColor
-                                    font.family: "monospace"
-                                }
-
-                            }
-                        }
+                        visible: page.processMonitor?.available === true && view.count > 0
+                        theme: page.theme
+                        uiScale: page.uiScale
+                        // The list scrolls by itself and leaves the page still.
+                        // Details below it have to come into view as well.
+                        listHeight: !processArea.sideBySide && processArea.detailsOpen
+                            ? Math.max(200 * page.uiScale, page.height * 0.38)
+                            : Math.max(280 * page.uiScale, page.height - y - 214 * page.uiScale)
+                        model: page.visibleView === "processes" ? (page.processMonitor?.groupModel ?? []) : []
+                        summary: page.processGroups
+                        sortMode: page.processSortMode
+                        selectedGroup: page.selectedGroup.key ?? ""
+                        selectedPid: page.hasSelection ? page.processMonitor.selectedPid : -1
+                        selectedStart: page.hasSelection ? page.processMonitor.selectedStartTimeTicks : 0
+                        onSortRequested: mode => page.sortProcesses(mode)
+                        onGroupToggled: (key, expanded) => page.processMonitor.setGroupExpanded(key, expanded)
+                        onGroupSelected: key => page.processMonitor.selectGroup(key)
+                        onProcessSelected: (pid, start) => page.processMonitor.selectProcess(pid, start)
+                        onEndRequested: page.requestEnd()
                     }
 
                     Label {
                         Layout.fillWidth: true
-                        visible: page.processMonitor && page.processMonitor.available &&
-                                 page.processMonitor.displayedProcessCount === 0
+                        visible: page.processMonitor?.available === true && !processTable.visible
+                                 && page.processGroups.groups === 0
                         text: page.processMonitor?.searchText || page.processMonitor?.userFilter
-                            ? qsTr("No processes match the current search filter.") : qsTr("The completed scan returned no process records.")
+                            ? qsTr("Nothing matches your search.") : qsTr("The completed scan returned no process records.")
                         color: page.softTextColor
                         wrapMode: Text.WordWrap
                     }
@@ -832,148 +663,130 @@ Item {
                         wrapMode: Text.WordWrap
                     }
                 }
-            }
 
-            // ─── Selected Process Detail & Service Link ────────────
-            Components.SectionPanel {
-                objectName: "processDetailPanel"
-                theme: page.theme
-                Layout.fillWidth: true
-                visible: page.currentView === "processes" && page.hasSelection
-                title: page.hasSelection
-                       ? qsTr("Selected Process: %1 (PID %2)")
-                             .arg(page.selectedProc.name || qsTr("unknown"))
-                             .arg(page.selectedProc.pid || 0)
-                       : qsTr("Selected Process")
-                subtitle: page.selectedProc.cmdline ? String(page.selectedProc.cmdline) : ""
+                // ─── Selected application or process ───────────────
+                Components.SectionPanel {
+                    objectName: "processDetailPanel"
+                    theme: page.theme
+                    uiScale: page.uiScale
+                    visible: processArea.detailsOpen
+                    Layout.fillWidth: !processArea.sideBySide
+                    Layout.preferredWidth: processArea.sideBySide ? processArea.detailsWidth : -1
+                    Layout.maximumWidth: processArea.sideBySide ? processArea.detailsWidth : Infinity
+                    Layout.alignment: Qt.AlignTop
 
-                ColumnLayout {
-                    Layout.fillWidth: true
-                    spacing: Style.RoTokens.spaceSm
-
-                    Flow {
+                    Components.ProcessDetails {
+                        id: processDetails
                         Layout.fillWidth: true
-                        spacing: Style.RoTokens.spaceSm
-
-                        Components.InfoBadge {
-                            theme: page.theme
-                            text: qsTr("User: %1").arg(page.selectedProc.user || "?")
-                            backgroundColor: page.theme.cardStrong
-                            foregroundColor: page.textColor
-                        }
-                        Components.InfoBadge {
-                            theme: page.theme
-                            text: page.selectedProc.cpuValid === false ? qsTr("CPU sample unavailable")
-                                : qsTr("CPU: %1%").arg((Number(page.selectedProc.cpuPercent || 0)).toFixed(1))
-                            backgroundColor: page.theme.cardStrong
-                            foregroundColor: page.textColor
-                        }
-                        Components.InfoBadge {
-                            theme: page.theme
-                            text: qsTr("Memory: %1").arg(page.formatBytes(page.selectedProc.memoryBytes || 0))
-                            backgroundColor: page.theme.cardStrong
-                            foregroundColor: page.textColor
-                        }
-                        Components.InfoBadge {
-                            theme: page.theme
-                            text: qsTr("Nice: %1").arg(page.selectedProc.nice !== undefined ? page.selectedProc.nice : 0)
-                            backgroundColor: page.theme.cardStrong
-                            foregroundColor: page.textColor
-                        }
-                        Components.InfoBadge {
-                            theme: page.theme
-                            text: qsTr("Threads: %1").arg(page.selectedProc.threadCount ?? qsTr("Unavailable"))
-                            backgroundColor: page.theme.cardStrong
-                            foregroundColor: page.textColor
-                        }
-                        Components.InfoBadge {
-                            theme: page.theme
-                            text: qsTr("Disk I/O: read %1 · written %2")
-                                .arg(page.selectedProc.readBytes >= 0 ? page.formatBytes(page.selectedProc.readBytes) : qsTr("Unavailable"))
-                                .arg(page.selectedProc.writeBytes >= 0 ? page.formatBytes(page.selectedProc.writeBytes) : qsTr("Unavailable"))
-                            backgroundColor: page.theme.cardStrong
-                            foregroundColor: page.textColor
-                        }
-                        Components.InfoBadge {
-                            theme: page.theme
-                            text: qsTr("State: %1").arg(page.processState(page.selectedProc.state))
-                            backgroundColor: page.theme.cardStrong
-                            foregroundColor: page.softTextColor
+                        theme: page.theme
+                        uiScale: page.uiScale
+                        process: page.hasSelection ? page.selectedProc : null
+                        group: page.hasSelection ? page.selectedProc.group : page.selectedGroup
+                        onEndRequested: page.requestEnd()
+                        onResumeRequested: page.showActionOutcome(
+                            page.processMonitor.resumeProcess(page.selectedProc.pid, page.selectedProc.startTimeTicks),
+                            "", qsTr("The process could not be resumed."))
+                        onGroupRequested: key => page.processMonitor.selectGroup(key)
+                        onOpenServiceRequested: id => page.openServiceRequested(id)
+                        onOpenLogsRequested: id => page.openLogsRequested(id)
+                        onCloseRequested: {
+                            page.processMonitor.clearSelection();
+                            processTable.focusList();
                         }
                     }
 
-                    // Related systemd service resolution bar
-                    Rectangle {
+                    Components.DisclosureButton {
+                        id: processTechnical
+                        objectName: "processTechnicalButton"
+                        theme: page.theme
+                        uiScale: page.uiScale
+                        visible: page.hasSelection
+                        caption: qsTr("Technical details")
+                    }
+
+                    ColumnLayout {
                         Layout.fillWidth: true
-                        implicitHeight: serviceRow.implicitHeight + 16
-                        radius: Style.RoTokens.radiusSm
-                        color: page.bgColor
-                        border.width: 1
-                        border.color: page.selectedServiceState === "found"
-                                      ? page.accentColor
-                                      : page.borderColor
+                        visible: page.hasSelection && processTechnical.checked
+                        spacing: Style.RoTokens.spaceSm
 
-                        RowLayout {
-                            id: serviceRow
-                            anchors.fill: parent
-                            anchors.margins: 8
-                            spacing: Style.RoTokens.spaceSm
+                        Repeater {
+                            model: [
+                                {label: qsTr("Program"), value: page.selectedProc.name || "—"},
+                                {label: qsTr("Command"), value: page.selectedProc.cmdline || "—"},
+                                {label: qsTr("User"), value: page.selectedProc.user || "—"},
+                                {label: qsTr("State in the kernel"), value: page.selectedProc.state || "—"},
+                                {label: qsTr("Started by"), value: qsTr("PID %1").arg(page.selectedProc.ppid ?? "—")},
+                                {label: qsTr("Threads"), value: String(page.selectedProc.threadCount ?? "—")},
+                                {label: qsTr("Priority (nice)"), value: String(page.selectedProc.nice ?? 0)},
+                                {label: qsTr("Read from disk"), value: page.selectedProc.readBytes >= 0
+                                    ? page.formatBytes(page.selectedProc.readBytes) : qsTr("Unavailable")},
+                                {label: qsTr("Written to disk"), value: page.selectedProc.writeBytes >= 0
+                                    ? page.formatBytes(page.selectedProc.writeBytes) : qsTr("Unavailable")}
+                            ]
+                            delegate: ColumnLayout {
+                                id: technicalRow
+                                required property var modelData
+                                Layout.fillWidth: true
+                                spacing: 0
+                                Label {
+                                    text: technicalRow.modelData.label
+                                    color: page.softTextColor
+                                    font.pixelSize: Math.round(page.theme.metrics.caption * page.uiScale)
+                                }
+                                Label {
+                                    Layout.fillWidth: true
+                                    text: technicalRow.modelData.value
+                                    textFormat: Text.PlainText
+                                    color: page.textColor
+                                    wrapMode: Text.WrapAnywhere
+                                    maximumLineCount: 6
+                                    elide: Text.ElideRight
+                                }
+                            }
+                        }
 
+                        ColumnLayout {
+                            Layout.fillWidth: true
+                            spacing: 0
                             Label {
-                                text: qsTr("Systemd Service:")
+                                text: qsTr("systemd service")
                                 color: page.softTextColor
-                                font.weight: Font.DemiBold
+                                font.pixelSize: Math.round(page.theme.metrics.caption * page.uiScale)
                             }
-
-                            Components.InfoBadge {
-                                visible: page.selectedServiceState === "found"
-                                theme: page.theme
-                                text: page.selectedServiceScope === "user" ? qsTr("User") : qsTr("System")
-                                backgroundColor: page.theme.infoBg
-                                foregroundColor: page.accentColor
-                            }
-
                             Label {
                                 objectName: "processServiceStatusLabel"
                                 Layout.fillWidth: true
-                                wrapMode: Text.WordWrap
-                                color: (page.selectedServiceState === "disconnected" ||
-                                        page.selectedServiceState === "access_denied" ||
-                                        page.selectedServiceState === "error")
-                                       ? page.warningColor
-                                       : (page.selectedServiceState === "found"
-                                          ? page.textColor
-                                          : page.softTextColor)
-                                font.family: page.selectedServiceState === "found" ? "monospace" : ""
-                                text: {
-                                    if (page.selectedServiceState === "loading")
-                                        return qsTr("Checking systemd unit...");
-                                    if (page.selectedServiceState === "found")
-                                        return page.selectedServiceName;
-                                    if (page.selectedServiceMessage && page.selectedServiceMessage.length > 0)
-                                        return page.selectedServiceMessage;
-                                    return qsTr("No related systemd service found.");
-                                }
+                                wrapMode: Text.WrapAtWordBoundaryOrAnywhere
+                                textFormat: Text.PlainText
+                                color: ["disconnected", "access_denied", "error"].includes(page.selectedServiceState)
+                                    ? page.warningColor : page.textColor
+                                text: page.selectedServiceState === "loading" ? qsTr("Checking systemd unit...")
+                                    : page.selectedServiceState === "found" ? page.selectedServiceName
+                                    : page.selectedServiceMessage || qsTr("No related systemd service found.")
                             }
+                        }
+
+                        Flow {
+                            Layout.fillWidth: true
+                            spacing: Style.RoTokens.spaceSm
 
                             Components.ActionButton {
                                 theme: page.theme
                                 uiScale: page.uiScale
                                 compact: true
                                 objectName: "retryServiceLookupButton"
-                                visible: page.selectedServiceState === "disconnected" ||
-                                         page.selectedServiceState === "error"
+                                visible: ["disconnected", "error"].includes(page.selectedServiceState)
                                 text: qsTr("Retry")
-                                onClicked: if (page.processMonitor) page.processMonitor.refreshSelectedService()
+                                onClicked: page.processMonitor.refreshSelectedService()
                             }
 
                             Components.ActionButton {
                                 theme: page.theme
                                 uiScale: page.uiScale
                                 compact: true
-                                tone: "primary"
                                 objectName: "openRelatedServiceButton"
                                 visible: page.selectedServiceState === "found" && page.selectedServiceId.length > 0
+                                         && page.selectedProc.group?.kind !== "service"
                                 text: qsTr("Open related service")
                                 onClicked: page.openServiceRequested(page.selectedServiceId)
                             }
@@ -982,193 +795,170 @@ Item {
                                 theme: page.theme
                                 uiScale: page.uiScale
                                 compact: true
-                                visible: page.selectedServiceState === "found" && page.selectedServiceId.length > 0
-                                text: qsTr("Open service logs")
-                                onClicked: page.openLogsRequested(page.selectedServiceId)
+                                objectName: "selectedLowerPriorityButton"
+                                text: qsTr("Lower priority")
+                                enabled: page.canActOnSelection && page.selectedProc.ownedByCurrentUser !== false && page.selectedProc.nice < 19
+                                onClicked: page.requestProcessConfirmation(
+                                    page.selectedProc.pid,
+                                    page.selectedProc.startTimeTicks,
+                                    page.selectedProc.displayName || page.selectedProc.name,
+                                    Number(page.selectedProc.nice || 0) + 1
+                                )
+                            }
+
+                            Components.ActionButton {
+                                theme: page.theme
+                                uiScale: page.uiScale
+                                compact: true
+                                objectName: "selectedRaisePriorityButton"
+                                text: qsTr("Raise priority")
+                                enabled: page.canActOnSelection && page.selectedProc.canRaisePriority === true && page.selectedProc.nice > -20
+                                onClicked: page.requestProcessConfirmation(
+                                    page.selectedProc.pid,
+                                    page.selectedProc.startTimeTicks,
+                                    page.selectedProc.displayName || page.selectedProc.name,
+                                    Number(page.selectedProc.nice || 0) - 1
+                                )
                             }
                         }
                     }
 
-                    RowLayout {
-                        visible: !!page.gameModeStatus && page.selectedProc.ownedByCurrentUser === true
-                        Layout.fillWidth: true
-
-                        Components.InfoRow {
-                            Layout.fillWidth: true
-                            theme: page.theme
-                            label: "GameMode"
-                            value: page.selectedGameModeLabel()
-                        }
-                        Components.ActionButton {
-                            theme: page.theme
-                            uiScale: page.uiScale
-                            compact: true
-                            text: qsTr("Check GameMode")
-                            enabled: page.gameModeStatus?.state !== "checking"
-                            onClicked: page.gameModeStatus?.inspectProcess(
-                                page.observedProcessPid, page.observedProcessStart)
-                        }
+                    Components.DisclosureButton {
+                        id: processProfile
+                        objectName: "processProfileButton"
+                        theme: page.theme
+                        uiScale: page.uiScale
+                        visible: page.hasSelection && page.selectedProc.ownedByCurrentUser === true
+                                 && (!!page.gameModeStatus || !!page.applicationProfileManager)
+                        caption: qsTr("Game mode and power profile")
                     }
 
                     ColumnLayout {
-                        visible: !!page.applicationProfileManager && page.selectedProc.ownedByCurrentUser === true
                         Layout.fillWidth: true
-                        spacing: Style.RoTokens.spaceXs
+                        visible: processProfile.visible && processProfile.checked
+                        spacing: Style.RoTokens.spaceSm
 
-                        Components.InfoRow {
+                        RowLayout {
+                            visible: !!page.gameModeStatus && page.selectedProc.ownedByCurrentUser === true
                             Layout.fillWidth: true
-                            theme: page.theme
-                            objectName: "selectedProcessAppIdentityRow"
-                            label: qsTr("Application identity")
-                            value: page.selectedAppIdentity?.identityVerified === true
-                                ? page.selectedAppIdentity.appId
-                                : qsTr("Unverified process identity (read-only)")
+
+                            Components.InfoRow {
+                                Layout.fillWidth: true
+                                theme: page.theme
+                                label: "GameMode"
+                                value: page.selectedGameModeLabel()
+                            }
+                            Components.ActionButton {
+                                theme: page.theme
+                                uiScale: page.uiScale
+                                compact: true
+                                text: qsTr("Check GameMode")
+                                enabled: page.gameModeStatus?.state !== "checking"
+                                onClicked: page.gameModeStatus?.inspectProcess(
+                                    page.observedProcessPid, page.observedProcessStart)
+                            }
                         }
 
-                        Flow {
+                        ColumnLayout {
+                            visible: !!page.applicationProfileManager && page.selectedProc.ownedByCurrentUser === true
                             Layout.fillWidth: true
-                            visible: page.selectedAppIdentity?.identityVerified === true
-                            spacing: Style.RoTokens.spaceSm
+                            spacing: Style.RoTokens.spaceXs
 
-                            Components.ThemedComboBox {
-                                id: selectedProcessIntentBox
-                                objectName: "selectedProcessIntentBox"
+                            Components.InfoRow {
+                                Layout.fillWidth: true
                                 theme: page.theme
-                                uiScale: page.uiScale
-                                readonly property var options: [
-                                    {id: "system_default", label: qsTr("System Default")},
-                                    {id: "balanced", label: qsTr("Balanced")},
-                                    {id: "gaming", label: qsTr("Gaming")},
-                                    {id: "performance", label: qsTr("Performance")},
-                                    {id: "development", label: qsTr("Development")},
-                                    {id: "power_saver", label: qsTr("Power Saver")},
-                                    {id: "ai_workload", label: qsTr("AI Workload")}
-                                ]
-                                model: options
-                                textRole: "label"
-                                valueRole: "id"
-                                Accessible.name: qsTr("Application profile intent")
-                                currentIndex: Math.max(0, options.findIndex(
-                                    o => o.id === (page.selectedAppIdentity?.rule?.intent ?? "gaming")))
+                                objectName: "selectedProcessAppIdentityRow"
+                                label: qsTr("Application identity")
+                                value: page.selectedAppIdentity?.identityVerified === true
+                                    ? page.selectedAppIdentity.appId
+                                    : qsTr("Unverified process identity (read-only)")
                             }
 
-                            Components.ActionButton {
-                                theme: page.theme
-                                uiScale: page.uiScale
-                                compact: true
-                                objectName: "saveProcessProfileRuleButton"
-                                text: qsTr("Save profile")
-                                onClicked: {
-                                    page.applicationProfileManager?.setApplicationRule(
-                                        page.selectedAppIdentity.appId,
-                                        page.selectedAppIdentity.displayName || page.selectedProc.name || page.selectedAppIdentity.appId,
-                                        selectedProcessIntentBox.currentValue,
-                                        "",
-                                        true,
-                                        selectedProcessIntentBox.currentValue !== "system_default",
-                                        false
-                                    );
+                            Flow {
+                                Layout.fillWidth: true
+                                visible: page.selectedAppIdentity?.identityVerified === true
+                                spacing: Style.RoTokens.spaceSm
+
+                                Components.ThemedComboBox {
+                                    id: selectedProcessIntentBox
+                                    objectName: "selectedProcessIntentBox"
+                                    theme: page.theme
+                                    uiScale: page.uiScale
+                                    readonly property var options: [
+                                        {id: "system_default", label: qsTr("System Default")},
+                                        {id: "balanced", label: qsTr("Balanced")},
+                                        {id: "gaming", label: qsTr("Gaming")},
+                                        {id: "performance", label: qsTr("Performance")},
+                                        {id: "development", label: qsTr("Development")},
+                                        {id: "power_saver", label: qsTr("Power Saver")},
+                                        {id: "ai_workload", label: qsTr("AI Workload")}
+                                    ]
+                                    model: options
+                                    textRole: "label"
+                                    valueRole: "id"
+                                    Accessible.name: qsTr("Application profile intent")
+                                    currentIndex: Math.max(0, options.findIndex(
+                                        o => o.id === (page.selectedAppIdentity?.rule?.intent ?? "gaming")))
                                 }
-                            }
 
-                            Components.ActionButton {
-                                theme: page.theme
-                                uiScale: page.uiScale
-                                compact: true
-                                tone: page.selectedAppIdentity?.hasOwnedHold === true ? "neutral" : "primary"
-                                objectName: "holdProcessProfileButton"
-                                enabled: !page.applicationProfileManager?.requestInFlight
-                                    && (page.selectedAppIdentity?.hasOwnedHold === true
-                                        || (page.applicationProfileManager?.holdActionsEnabled === true && page.applicationProfileManager?.holdSupported === true
-                                            && selectedProcessIntentBox.currentValue !== "system_default"))
-                                text: page.selectedAppIdentity?.hasOwnedHold === true
-                                    ? qsTr("Release hold") : qsTr("Hold profile")
-                                onClicked: {
-                                    if (page.selectedAppIdentity?.hasOwnedHold === true) {
-                                        page.applicationProfileManager?.releaseHoldForApplication(page.selectedAppIdentity.appId);
-                                    } else {
+                                Components.ActionButton {
+                                    theme: page.theme
+                                    uiScale: page.uiScale
+                                    compact: true
+                                    objectName: "saveProcessProfileRuleButton"
+                                    text: qsTr("Save profile")
+                                    onClicked: {
                                         page.applicationProfileManager?.setApplicationRule(
                                             page.selectedAppIdentity.appId,
                                             page.selectedAppIdentity.displayName || page.selectedProc.name || page.selectedAppIdentity.appId,
                                             selectedProcessIntentBox.currentValue,
                                             "",
                                             true,
-                                            false,
+                                            selectedProcessIntentBox.currentValue !== "system_default",
                                             false
                                         );
-                                        page.applicationProfileManager?.requestHoldForApplication(
-                                            page.selectedAppIdentity.appId,
-                                            page.observedProcessPid,
-                                            page.observedProcessStart
-                                        );
+                                    }
+                                }
+
+                                Components.ActionButton {
+                                    theme: page.theme
+                                    uiScale: page.uiScale
+                                    compact: true
+                                    tone: page.selectedAppIdentity?.hasOwnedHold === true ? "neutral" : "primary"
+                                    objectName: "holdProcessProfileButton"
+                                    enabled: !page.applicationProfileManager?.requestInFlight
+                                        && (page.selectedAppIdentity?.hasOwnedHold === true
+                                            || (page.applicationProfileManager?.holdActionsEnabled === true && page.applicationProfileManager?.holdSupported === true
+                                                && selectedProcessIntentBox.currentValue !== "system_default"))
+                                    text: page.selectedAppIdentity?.hasOwnedHold === true
+                                        ? qsTr("Release hold") : qsTr("Hold profile")
+                                    onClicked: {
+                                        if (page.selectedAppIdentity?.hasOwnedHold === true) {
+                                            page.applicationProfileManager?.releaseHoldForApplication(page.selectedAppIdentity.appId);
+                                        } else {
+                                            page.applicationProfileManager?.setApplicationRule(
+                                                page.selectedAppIdentity.appId,
+                                                page.selectedAppIdentity.displayName || page.selectedProc.name || page.selectedAppIdentity.appId,
+                                                selectedProcessIntentBox.currentValue,
+                                                "",
+                                                true,
+                                                false,
+                                                false
+                                            );
+                                            page.applicationProfileManager?.requestHoldForApplication(
+                                                page.selectedAppIdentity.appId,
+                                                page.observedProcessPid,
+                                                page.observedProcessStart
+                                            );
+                                        }
                                     }
                                 }
                             }
                         }
                     }
-
-                    // Action buttons for the selected process
-                    Flow {
-                        Layout.fillWidth: true
-                        spacing: Style.RoTokens.spaceSm
-
-                        Components.ActionButton {
-                            theme: page.theme
-                            uiScale: page.uiScale
-                            compact: true
-                            tone: "danger"
-                            objectName: "selectedTerminateButton"
-                            text: qsTr("Terminate (SIGTERM)")
-                            enabled: page.canActOnSelection && page.selectedProc.ownedByCurrentUser !== false
-                            onClicked: page.requestProcessConfirmation(
-                                page.selectedProc.pid,
-                                page.selectedProc.startTimeTicks,
-                                page.selectedProc.name
-                            )
-                        }
-
-                        Components.ActionButton {
-                            theme: page.theme
-                            uiScale: page.uiScale
-                            compact: true
-                            objectName: "selectedLowerPriorityButton"
-                            text: qsTr("Lower priority (+1 nice)")
-                            enabled: page.canActOnSelection && page.selectedProc.ownedByCurrentUser !== false && page.selectedProc.nice < 19
-                            onClicked: page.requestProcessConfirmation(
-                                page.selectedProc.pid,
-                                page.selectedProc.startTimeTicks,
-                                page.selectedProc.name,
-                                Number(page.selectedProc.nice || 0) + 1
-                            )
-                        }
-
-                        Components.ActionButton {
-                            theme: page.theme
-                            uiScale: page.uiScale
-                            compact: true
-                            objectName: "selectedRaisePriorityButton"
-                            text: qsTr("Raise priority (-1 nice)")
-                            enabled: page.canActOnSelection && page.selectedProc.canRaisePriority === true && page.selectedProc.nice > -20
-                            onClicked: page.requestProcessConfirmation(
-                                page.selectedProc.pid,
-                                page.selectedProc.startTimeTicks,
-                                page.selectedProc.name,
-                                Number(page.selectedProc.nice || 0) - 1
-                            )
-                        }
-
-                        Components.ActionButton {
-                            theme: page.theme
-                            uiScale: page.uiScale
-                            compact: true
-                            text: qsTr("Clear selection")
-                            onClicked: if (page.processMonitor) page.processMonitor.clearSelection()
-                        }
-                    }
                 }
             }
 
-            // ─── Process List ──────────────────────────────────────
             // ─── Disks ─────────────────────────────────────────────
             Components.SectionPanel {
                 theme: page.theme
@@ -1449,22 +1239,105 @@ Item {
         }
     }
 
-    // ─── Kill Confirmation Popup ──────────────────────────────────
+    // ─── Progress of ending an application ────────────────────────
+    Rectangle {
+        id: endBanner
+        objectName: "endRequestBanner"
+        readonly property string phase: page.endRequest.state ?? ""
+        readonly property string subject: page.endRequest.name || qsTr("unknown")
+        readonly property bool stuck: phase === "stuck"
+        anchors.horizontalCenter: parent.horizontalCenter
+        anchors.bottom: parent.bottom
+        anchors.bottomMargin: Style.RoTokens.spaceLg
+        width: Math.min(parent.width - 2 * Style.RoTokens.spaceLg, Math.round(620 * page.uiScale))
+        height: endBannerLayout.implicitHeight + 2 * Style.RoTokens.spaceMd
+        visible: phase.length > 0 && page.currentView === "processes"
+        z: 10
+        radius: Style.RoTokens.radiusMd
+        color: page.theme.card
+        border.width: 1
+        border.color: phase === "closed" ? page.successColor
+            : stuck ? page.warningColor : phase === "failed" ? page.dangerColor : page.accentColor
+
+        Timer {
+            interval: 5000
+            running: endBanner.visible && ["closed", "failed"].includes(endBanner.phase)
+            onTriggered: page.processMonitor.dismissEndRequest()
+        }
+
+        GridLayout {
+            id: endBannerLayout
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.verticalCenter: parent.verticalCenter
+            anchors.margins: Style.RoTokens.spaceLg
+            columns: width >= 480 * page.uiScale || !endBanner.stuck ? 2 : 1
+            columnSpacing: Style.RoTokens.spaceMd
+            rowSpacing: Style.RoTokens.spaceSm
+
+            Label {
+                objectName: "endRequestLabel"
+                Layout.fillWidth: true
+                color: page.textColor
+                wrapMode: Text.Wrap
+                textFormat: Text.PlainText
+                Accessible.role: Accessible.AlertMessage
+                Accessible.name: text
+                text: {
+                    switch (endBanner.phase) {
+                    case "closing": return qsTr("Closing %1…").arg(endBanner.subject);
+                    case "closed": return qsTr("%1 was closed.").arg(endBanner.subject);
+                    case "stuck":
+                        return qsTr("%1 has not closed yet. It may be saving your work or waiting for an answer in its window.").arg(endBanner.subject);
+                    case "failed":
+                        return qsTr("%1 could not be closed, not even by force. It is probably waiting for a device. Restarting the computer will end it.").arg(endBanner.subject);
+                    default: return "";
+                    }
+                }
+            }
+            Row {
+                spacing: Style.RoTokens.spaceSm
+                visible: endBanner.stuck
+                Components.ActionButton {
+                    theme: page.theme
+                    uiScale: page.uiScale
+                    compact: true
+                    tone: "danger"
+                    objectName: "forceQuitButton"
+                    text: qsTr("Force quit")
+                    onClicked: {
+                        const result = page.processMonitor.forceQuitRemaining();
+                        if (!result.ok)
+                            page.showActionOutcome(result, "", "");
+                    }
+                }
+                Components.ActionButton {
+                    theme: page.theme
+                    uiScale: page.uiScale
+                    compact: true
+                    text: qsTr("Keep it open")
+                    onClicked: page.processMonitor.dismissEndRequest()
+                }
+            }
+        }
+    }
+
+    // ─── Confirmation ─────────────────────────────────────────────
     Components.ThemedDialog {
         theme: page.theme
         uiScale: page.uiScale
         id: killConfirmDialog
         property Item previousFocus
+        readonly property var action: page.pendingAction ?? ({})
+        readonly property bool priority: Number.isInteger(action.nice)
+        readonly property var group: action.group ?? null
         onOpened: cancelProcessAction.forceActiveFocus()
         onClosed: {
-            page.pendingKillPid = -1;
-            page.pendingKillStartTimeTicks = 0;
-            page.pendingKillName = "";
-            page.pendingNice = null;
+            page.pendingAction = null;
             if (previousFocus?.visible && previousFocus.enabled)
                 previousFocus.forceActiveFocus();
-            else if (processList.count)
-                processList.forceActiveFocus();
+            else
+                processTable.focusList();
             previousFocus = null;
         }
         objectName: "killConfirmDialog"
@@ -1472,30 +1345,69 @@ Item {
         header: null
         footer: null
         anchors.centerIn: parent
-        width: Math.min(parent ? parent.width - 40 : 420, Math.round(420 * page.uiScale))
+        width: Math.min(parent ? parent.width - 40 : 440, Math.round(440 * page.uiScale))
         padding: Math.round(Style.RoTokens.spaceLg * page.uiScale)
         closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
+
+        // "firefox ×12, crashhelper and 3 more"
+        function programList(programs) {
+            const names = Array.from(programs ?? []);
+            const shown = names.slice(0, 5).join(", ");
+            return names.length > 5 ? qsTr("%1 and %n more", "", names.length - 5).arg(shown) : shown;
+        }
 
         contentItem: ColumnLayout {
             spacing: Style.RoTokens.spaceMd
 
             Label {
                 Layout.fillWidth: true
-                text: page.pendingNice === null ? qsTr("Terminate process?") : qsTr("Change process priority?")
+                text: killConfirmDialog.priority ? qsTr("Change process priority?")
+                    : qsTr("End %1?").arg(killConfirmDialog.action.name ?? "")
+                textFormat: Text.PlainText
                 color: page.textColor
+                wrapMode: Text.Wrap
                 font.pixelSize: Math.round(17 * page.uiScale)
                 font.weight: Font.DemiBold
             }
             Label {
                 objectName: "killConfirmDetailLabel"
                 Layout.fillWidth: true
-                text: page.pendingNice === null ? qsTr("Send SIGTERM to process '%1' (PID %2)? Process identity will be re-verified before the signal is sent.")
-                      .arg(page.pendingKillName).arg(page.pendingKillPid)
-                    : qsTr("Set %1 (PID %2) to nice %3?")
-                        .arg(page.pendingKillName).arg(page.pendingKillPid).arg(page.pendingNice)
+                textFormat: Text.PlainText
+                text: {
+                    const action = killConfirmDialog.action;
+                    if (killConfirmDialog.priority)
+                        return qsTr("Set %1 (PID %2) to nice %3? A higher number gives way to other processes.")
+                            .arg(action.name).arg(action.pid).arg(action.nice);
+                    if (killConfirmDialog.group)
+                        return qsTr("%n process(es) will be asked to close: %1. Unsaved work may be lost.", "",
+                                    killConfirmDialog.group.endableCount)
+                            .arg(killConfirmDialog.programList(killConfirmDialog.group.programs));
+                    return qsTr("The process with PID %1 will be asked to close. Unsaved work may be lost.").arg(action.pid ?? "");
+                }
                 color: page.softTextColor
                 wrapMode: Text.WordWrap
-                font.pixelSize: Math.round(12 * page.uiScale)
+                font.pixelSize: Math.round(page.theme.metrics.body * page.uiScale)
+            }
+            Rectangle {
+                objectName: "sessionWarning"
+                Layout.fillWidth: true
+                visible: killConfirmDialog.action.session === true && !killConfirmDialog.priority
+                implicitHeight: sessionWarningLabel.implicitHeight + 2 * Style.RoTokens.spaceMd
+                radius: Style.RoTokens.radiusSm
+                color: page.theme.dangerBg
+                border.width: 1
+                border.color: page.dangerColor
+                Label {
+                    id: sessionWarningLabel
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    anchors.verticalCenter: parent.verticalCenter
+                    anchors.margins: Style.RoTokens.spaceMd
+                    text: qsTr("This process runs your desktop. Ending it closes every open application and signs you out.")
+                    color: page.textColor
+                    font.weight: Font.DemiBold
+                    wrapMode: Text.WordWrap
+                }
             }
             RowLayout {
                 Layout.fillWidth: true
@@ -1504,6 +1416,7 @@ Item {
                     id: cancelProcessAction
                     objectName: "cancelProcessAction"
                     theme: page.theme
+                    uiScale: page.uiScale
                     compact: true
                     text: qsTr("Cancel")
                     onClicked: killConfirmDialog.close()
@@ -1511,15 +1424,16 @@ Item {
                 Components.ActionButton {
                     objectName: "killConfirmAcceptButton"
                     theme: page.theme
+                    uiScale: page.uiScale
                     compact: true
-                    tone: page.pendingNice === null ? "danger" : "primary"
-                    text: page.pendingNice === null ? qsTr("End process") : qsTr("Change priority")
-                    enabled: page.pendingKillPid > 0 && page.pendingKillStartTimeTicks > 0
+                    tone: killConfirmDialog.priority ? "primary" : "danger"
+                    text: killConfirmDialog.priority ? qsTr("Change priority")
+                        : killConfirmDialog.action.session === true ? qsTr("End anyway and sign out")
+                        : killConfirmDialog.group?.kind === "application" ? qsTr("End application")
+                        : killConfirmDialog.group ? qsTr("End program") : qsTr("End process")
+                    enabled: !!page.pendingAction
                     onClicked: {
-                        if (page.pendingNice === null)
-                            page.performKill();
-                        else
-                            page.performRenice(page.pendingKillPid, page.pendingKillStartTimeTicks, page.pendingNice);
+                        page.performPending();
                         killConfirmDialog.close();
                     }
                 }

@@ -128,3 +128,59 @@ function firmwareUpdateState(code) {
     default: return qsTr("The firmware update status could not be verified.");
     }
 }
+
+function bytes(value) {
+    const amount = Number(value);
+    if (value === undefined || value === null || !Number.isFinite(amount) || amount < 0)
+        return "—";
+    if (amount < 1024)
+        return amount + " B";
+    if (amount < 1024 * 1024)
+        return number(amount / 1024, 1) + " KiB";
+    if (amount < 1024 * 1024 * 1024)
+        return number(amount / (1024 * 1024), 1) + " MiB";
+    return number(amount / (1024 * 1024 * 1024), 2) + " GiB";
+}
+
+// Process states as in /proc/<pid>/stat, in words that need no manual.
+function processState(code) {
+    switch (code) {
+    case "R": return qsTr("Running");
+    case "S": case "I": case "P": return qsTr("Waiting");
+    case "D": return qsTr("Waiting for a device");
+    case "T": return qsTr("Paused");
+    case "t": return qsTr("Paused by a debugger");
+    case "Z": case "X": case "x": return qsTr("Finished");
+    default: return qsTr("Unknown");
+    }
+}
+
+// What the state means and what the user can do about it.
+function processStateHelp(code) {
+    switch (code) {
+    case "R": return qsTr("It is using the processor at the moment.");
+    case "S": case "I": case "P":
+        return qsTr("This is normal. It uses no processor time now and wakes up when there is something to do.");
+    case "D":
+        return qsTr("It waits for a disk, a network drive or another device to answer. This usually takes a moment, and it cannot be ended until then. If it stays like this, check the device or restart the computer.");
+    case "T":
+        return qsTr("It was put on hold, for example with Ctrl+Z in a terminal. It keeps its memory but does nothing until you resume or end it.");
+    case "t":
+        return qsTr("A developer tool is examining it and lets it continue later.");
+    case "Z": case "X": case "x":
+        return qsTr("It has already ended and uses neither memory nor processor time. The entry disappears when the application that started it takes note or closes.");
+    default: return qsTr("The system did not report a state.");
+    }
+}
+
+// What the helper processes of a browser or a similar application do.
+function processHelperRole(code) {
+    switch (code) {
+    case "content": return qsTr("Page or window content");
+    case "graphics": return qsTr("Graphics");
+    case "starter": return qsTr("Starts other processes");
+    case "helper": return qsTr("Helper");
+    case "crash": return qsTr("Crash reports");
+    default: return "";
+    }
+}

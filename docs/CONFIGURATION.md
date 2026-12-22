@@ -71,7 +71,7 @@ Stored under the `ui` group.
 | `ui/themeMode` | string | `system` | Selected theme mode (`system`, `light`, `dark`) |
 | `ui/monitorRefreshInterval` | int | `1000` | Refresh interval (ms) for CPU / GPU / RAM / disk / network telemetry. Minimum: 250 |
 | `ui/processRefreshInterval` | int | `2000` | Refresh interval (ms) for the live system process list. Minimum: 250 |
-| `ui/processListLimit` | int | `50` | Maximum rows displayed in the System Monitor processes table. Constraint: 10–500 |
+| `ui/processListLimit` | int | `50` | Maximum rows in the flat process list (`filteredProcesses`). The grouped list on the System Monitor page is not limited. Constraint: 10–500 |
 
 ---
 

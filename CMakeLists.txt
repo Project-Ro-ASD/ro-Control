@@ -278,6 +278,10 @@ set(RO_CONTROL_NAVIGATION_ICONS
     src/qml/assets/navigation/system-shutdown.svg
     src/qml/assets/navigation/office-chart-line.svg
     src/qml/assets/navigation/view-processes.svg
+    src/qml/assets/navigation/process-application.svg
+    src/qml/assets/navigation/process-program.svg
+    src/qml/assets/navigation/process-service.svg
+    src/qml/assets/navigation/process-terminal.svg
 )
 qt_add_qml_module(ro-control
     URI "rocontrol"
@@ -327,6 +331,9 @@ qt_add_qml_module(ro-control
         src/qml/components/RefreshToolButton.qml
         src/qml/components/ActionButton.qml
         src/qml/components/ThemedDialog.qml
+        src/qml/components/ProcessIcon.qml
+        src/qml/components/ProcessTable.qml
+        src/qml/components/ProcessDetails.qml
         src/qml/components/DetailRow.qml
         src/qml/components/SectionPanel.qml
         src/qml/components/StatusBanner.qml

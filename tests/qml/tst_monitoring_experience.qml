@@ -8,6 +8,7 @@ TestCase {
     id: testCase
     name: "MonitoringExperience"
     when: windowShown
+    visible: true
     width: 900
     height: 720
 
@@ -83,16 +84,25 @@ TestCase {
         }
     }
 
-    ListModel { id: processRows }
+    ListModel {
+        id: processRows
+        function groupRow(row) {
+            while (row > 0 && !get(row).isGroup)
+                --row;
+            return row;
+        }
+    }
 
     QtObject {
         id: processes
-        property var processModel: processRows
+        property var groupModel: processRows
+        property var groupSummary: ({groups: 0, processes: 0, sections: {}, users: ["fixture"]})
+        property var selectedGroup: ({})
+        property var endRequest: ({})
+        property var calls: []
         property bool available: true
         property bool hasSelection: false
         property int processCount: processRows.count
-        property int matchedProcessCount: processRows.count
-        property int displayedProcessCount: processRows.count
         property int sortMode: 0
         property string searchText: ""
         property string userFilter: ""
@@ -106,6 +116,15 @@ TestCase {
         property real selectedStartTimeTicks: 0
         property int actions: 0
         function setListLimit(limit) {}
+        function called(...args) { calls = calls.concat([args.join(" ")]); return {ok: true}; }
+        function setGroupExpanded(key, expanded) { called("expand", key, expanded); }
+        function selectGroup(key) { called("group", key); }
+        function selectProcess(pid, ticks) { called("process", pid, ticks); }
+        function clearSelection() { called("clear"); hasSelection = false; selectedGroup = {}; }
+        function endGroup(key) { return called("endGroup", key); }
+        function endProcess(pid, ticks) { return called("endProcess", pid, ticks); }
+        function forceQuitRemaining() { return called("force"); }
+        function dismissEndRequest() { called("dismiss"); endRequest = {}; }
         function verifyIdentity(pid, ticks) { return pid === 123 && ticks === 900; }
         function setProcessPriorityVerified(pid, ticks, nice) {
             compare(pid, 123);
@@ -350,11 +369,201 @@ TestCase {
         waitForRendering(chart);
     }
 
+    function addProcessRow(data) {
+        processRows.append({rowData: data, isGroup: false, section: "applications"});
+    }
+    function addGroupRow(data, section) {
+        processRows.append({rowData: Object.assign({cpuPercent: 1, memoryBytes: 2048, shownState: "S", icon: ""}, data),
+                            isGroup: true, section: section});
+    }
+
+    // An open application with two processes and a closed service.
+    function createProcessPage(properties) {
+        processRows.clear();
+        addGroupRow({key: "app", kind: "application", name: "Editor", processCount: 2, expanded: true}, "applications");
+        addProcessRow({pid: 123, startTimeTicks: 900, name: "editor", displayName: "editor", shownState: "R",
+                       cpuPercent: 2, memoryBytes: 1024, icon: "", iconKind: "program"});
+        addProcessRow({pid: 124, startTimeTicks: 901, name: "sh", displayName: "sh", shownState: "S",
+                       cpuPercent: 0, memoryBytes: 1024, icon: "", iconKind: "terminal"});
+        addGroupRow({key: "service", kind: "service", name: "Network", processCount: 3, expanded: false}, "services");
+        Object.assign(processes, {hasSelection: false, selectedProcess: {}, selectedGroup: {}, endRequest: {},
+                                  selectedPid: -1, selectedStartTimeTicks: 0}, properties);
+        const page = createTemporaryObject(resources, testCase);
+        verify(page);
+        waitForRendering(page);
+        processes.calls = [];
+        return page;
+    }
+
+    function test_processGroupsWithKeyboard() {
+        const page = createProcessPage();
+        const list = findChild(page, "processList");
+        compare(list.count, 4);
+        list.currentIndex = 0;
+        list.forceActiveFocus(Qt.TabFocusReason);
+        compare(list.currentItem.Accessible.description, "Expanded");
+        verify(list.currentItem.Accessible.name.startsWith("Editor, 2 process"));
+
+        keyClick(Qt.Key_Down);
+        keyClick(Qt.Key_Return);
+        keyClick(Qt.Key_Down);
+        compare(list.currentIndex, 2);
+        keyClick(Qt.Key_Left);
+        compare(list.currentIndex, 0);
+        keyClick(Qt.Key_Left);
+        keyClick(Qt.Key_End);
+        compare(list.currentIndex, 3);
+        compare(list.currentItem.Accessible.description, "Collapsed");
+        keyClick(Qt.Key_Right);
+        keyClick(Qt.Key_Space);
+        compare(processes.calls, ["process 123 900", "expand app false",
+                                  "expand service true", "group service"]);
+    }
+
+    function test_processGroupsWithMouse() {
+        const page = createProcessPage();
+        const list = findChild(page, "processList");
+        mouseClick(findChild(list.itemAtIndex(0), "groupArrow"));
+        compare(processes.calls, ["expand app false"]);
+        mouseClick(list.itemAtIndex(1));
+        compare(processes.calls, ["expand app false", "process 123 900"]);
+        // A single process has nothing to open.
+        verify(!findChild(list.itemAtIndex(1), "groupArrow").enabled);
+    }
+
+    function test_refreshDoesNotMoveTheView() {
+        const page = createProcessPage();
+        for (let i = 0; i < 40; ++i)
+            addGroupRow({key: "s" + i, kind: "service", name: "Service " + i, processCount: 1}, "services");
+        const list = findChild(page, "processList");
+        list.forceLayout();
+        list.currentIndex = 4;
+        list.contentY = list.originY + 400;
+        const watched = list.itemAt(10, list.contentY + 80);
+        const title = watched.title;
+        const position = watched.y - list.contentY;
+        // The current row changes places above what the user is looking at.
+        processRows.move(4, 6, 1);
+        list.forceLayout();
+        wait(50);
+        compare(list.currentIndex, 6);
+        const now = list.itemAt(10, list.contentY + 80);
+        compare(now.title, title);
+        compare(now.y - list.contentY, position);
+    }
+
+    function test_processStatesArePlain_data() {
+        return [
+            {tag: "S", name: "Waiting", help: "normal"},
+            {tag: "I", name: "Waiting", help: "normal"},
+            {tag: "R", name: "Running", help: "processor"},
+            {tag: "D", name: "Waiting for a device", help: "restart"},
+            {tag: "T", name: "Paused", help: "resume"},
+            {tag: "Z", name: "Finished", help: "disappears"}
+        ];
+    }
+    function test_processStatesArePlain(row) {
+        const page = createProcessPage({hasSelection: true, selectedPid: 123, selectedStartTimeTicks: 900,
+            selectedProcess: {pid: 123, startTimeTicks: 900, name: "editor", state: row.tag, shownState: row.tag,
+                              group: {key: "app", kind: "application", name: "Editor", processCount: 2}}});
+        const box = findChild(page, "processStateExplanation");
+        verify(box.text.includes(row.help), box.text);
+        verify(findChild(page, "processDetailPanel").visible);
+        compare(findChild(page, "processStateName").text, "State: " + row.name);
+    }
+
+    function test_endApplicationNamesWhatCloses() {
+        const page = createProcessPage({selectedGroup: {
+            key: "app", kind: "application", name: "Editor", processCount: 9, endableCount: 9, endObstacle: "",
+            programs: ["editor ×2", "a", "b", "c", "d", "e", "f"], shownState: "S"}});
+        const button = findChild(page, "selectedTerminateButton");
+        compare(button.text, "End application");
+        mouseClick(button);
+        const dialog = findChild(page, "killConfirmDialog");
+        tryCompare(dialog, "opened", true);
+        const text = findChild(page, "killConfirmDetailLabel").text;
+        verify(text.includes("9 process") && text.includes("editor ×2, a, b, c, d and 2 more"), text);
+        verify(!findChild(page, "sessionWarning").visible);
+        compare(processes.calls, []);
+        mouseClick(findChild(page, "killConfirmAcceptButton"));
+        compare(processes.calls, ["endGroup app"]);
+        tryCompare(dialog, "visible", false);
+    }
+
+    function test_sessionProcessHasExtraWarning() {
+        const page = createProcessPage({hasSelection: true, selectedPid: 123, selectedStartTimeTicks: 900,
+            selectedProcess: {pid: 123, startTimeTicks: 900, name: "gnome-shell", shownState: "S",
+                              sessionProcess: true, processActionTarget: true, ownedByCurrentUser: true,
+                              group: {key: "session", kind: "session", name: "Desktop session", processCount: 4}}});
+        verify(findChild(page, "processAdvice").text.includes("signs you out"));
+        const list = findChild(page, "processList");
+        list.currentIndex = 1;
+        list.forceActiveFocus(Qt.TabFocusReason);
+        keyClick(Qt.Key_Delete);
+        tryCompare(findChild(page, "killConfirmDialog"), "opened", true);
+        verify(findChild(page, "sessionWarning").visible);
+        compare(findChild(page, "killConfirmAcceptButton").text, "End anyway and sign out");
+        keyClick(Qt.Key_Escape);
+        compare(processes.calls, ["process 123 900"]);
+    }
+
+    function test_whatCannotBeEndedHasNoButton_data() {
+        return [
+            {tag: "service", kind: "service", obstacle: "service", advice: "Services page"},
+            {tag: "kernel", kind: "kernel", obstacle: "kernel", advice: "Linux itself"},
+            {tag: "session", kind: "session", obstacle: "session", advice: "signs you out"},
+            {tag: "self", kind: "application", obstacle: "self", advice: "using now"},
+            {tag: "other", kind: "program", obstacle: "other-user", advice: "another user"}
+        ];
+    }
+    function test_whatCannotBeEndedHasNoButton(row) {
+        const page = createProcessPage({selectedGroup: {key: "app", kind: row.kind, name: "Fixture",
+            processCount: 2, endObstacle: row.obstacle, shownState: "S"}});
+        verify(!findChild(page, "selectedTerminateButton").visible);
+        const advice = findChild(page, "processAdvice");
+        verify(advice.visible && advice.text.includes(row.advice), advice.text);
+        page.requestEnd();
+        verify(!findChild(page, "killConfirmDialog").visible);
+    }
+
+    function test_forceQuitAppearsOnlyWhenStuck() {
+        const page = createProcessPage({endRequest: {state: "closing", name: "Editor", remaining: 2, total: 2}});
+        const force = findChild(page, "forceQuitButton");
+        verify(findChild(page, "endRequestBanner").visible);
+        verify(!force.visible);
+        processes.endRequest = {state: "stuck", name: "Editor", remaining: 1, total: 2};
+        verify(force.visible);
+        waitForRendering(page);
+        mouseClick(force);
+        compare(processes.calls, ["force"]);
+        processes.endRequest = {state: "closed", name: "Editor", remaining: 0, total: 2};
+        verify(!force.visible);
+        verify(findChild(page, "endRequestLabel").text.includes("Editor was closed"));
+        processes.endRequest = {};
+        verify(!findChild(page, "endRequestBanner").visible);
+    }
+
+    Component {
+        id: processIcon
+        Components.ProcessIcon { theme: testTheme }
+    }
+    function test_iconsForWhatHasNone() {
+        const icon = createTemporaryObject(processIcon, testCase);
+        const drawings = {service: "process-service", kernel: "cpu", terminal: "process-terminal",
+                          session: "computer", container: "package-x-generic", unheardOf: "process-program"};
+        for (const kind in drawings) {
+            icon.kind = kind;
+            compare(icon.drawing, drawings[kind]);
+            verify(icon.drawn);
+        }
+        icon.icon = "some-application";
+        verify(!icon.drawn);
+    }
+
     function test_priorityConfirmationKeepsProcessIdentity() {
         processRows.clear();
-        processRows.append({processData: {pid: 123, startTimeTicks: 900,
-                                          name: "fixture", state: "S", cpuValid: false,
-                                          memoryBytes: 2048, nice: 2}});
+        addProcessRow({pid: 123, startTimeTicks: 900, name: "fixture", shownState: "S",
+                       cpuValid: false, memoryBytes: 2048, nice: 2});
         processes.actions = 0;
         const page = createTemporaryObject(resources, testCase);
         verify(page);
@@ -375,8 +584,7 @@ TestCase {
 
     function test_processConfirmationEscapeAndFocus() {
         processRows.clear();
-        processRows.append({processData: {pid: 123, startTimeTicks: 900,
-                                          name: "fixture", state: "S", nice: 2}});
+        addProcessRow({pid: 123, startTimeTicks: 900, name: "fixture", shownState: "S", nice: 2});
         processes.actions = 0;
         const page = createTemporaryObject(resources, testCase);
         verify(page);
