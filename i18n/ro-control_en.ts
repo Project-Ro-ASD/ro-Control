@@ -2619,152 +2619,137 @@ No packages will be installed automatically.</translation>
 <context>
     <name>FanController</name>
     <message>
-        <location filename="../src/backend/fan/fancontroller.cpp" line="329"/>
+        <location filename="../src/backend/fan/fancontroller.cpp" line="320"/>
         <source>Hardware fan scan complete: %1 channel(s) detected.</source>
         <translation>Hardware fan scan complete: %1 channel(s) detected.</translation>
     </message>
     <message>
-        <location filename="../src/backend/fan/fancontroller.cpp" line="873"/>
-        <source>Polkit (pkexec) is not available to configure Coolbits.</source>
-        <translation>Polkit (pkexec) is not available to configure Coolbits.</translation>
-    </message>
-    <message>
-        <location filename="../src/backend/fan/fancontroller.cpp" line="880"/>
-        <source>Coolbits enabled successfully! A session restart or reboot is required to activate manual fan control.</source>
-        <translation>Coolbits enabled successfully! A session restart or reboot is required to activate manual fan control.</translation>
-    </message>
-    <message>
-        <location filename="../src/backend/fan/fancontroller.cpp" line="888"/>
-        <source>Failed to enable Coolbits: %1</source>
-        <translation>Failed to enable Coolbits: %1</translation>
-    </message>
-    <message>
-        <location filename="../src/backend/fan/fancontroller.cpp" line="1613"/>
-        <source>Automatic Mode: NVIDIA telemetry active.</source>
-        <translation>Automatic Mode: NVIDIA telemetry active.</translation>
-    </message>
-    <message>
-        <location filename="../src/backend/fan/fancontroller.cpp" line="1760"/>
+        <location filename="../src/backend/fan/fancontroller.cpp" line="1690"/>
         <source>Controllable</source>
         <translation>Controllable</translation>
     </message>
     <message>
-        <location filename="../src/backend/fan/fancontroller.cpp" line="1761"/>
+        <location filename="../src/backend/fan/fancontroller.cpp" line="1691"/>
         <source>0 RPM (Silent)</source>
         <translation>0 RPM (Silent)</translation>
     </message>
     <message>
-        <location filename="../src/backend/fan/fancontroller.cpp" line="1762"/>
+        <location filename="../src/backend/fan/fancontroller.cpp" line="1692"/>
         <source>Active (Auto)</source>
         <translation>Active (Auto)</translation>
     </message>
     <message>
-        <location filename="../src/backend/fan/fancontroller.cpp" line="1766"/>
-        <source>Direct hardware fan control active via NV-CONTROL.</source>
-        <translation>Direct hardware fan control active via NV-CONTROL.</translation>
-    </message>
-    <message>
-        <location filename="../src/backend/fan/fancontroller.cpp" line="1768"/>
+        <location filename="../src/backend/fan/fancontroller.cpp" line="1698"/>
         <source>GPU is in 0 RPM silent mode (temperature &lt; 50°C). Fans automatically spin up under load.</source>
         <translation>GPU is in 0 RPM silent mode (temperature &lt; 50°C). Fans automatically spin up under load.</translation>
     </message>
     <message>
-        <location filename="../src/backend/fan/fancontroller.cpp" line="1770"/>
+        <location filename="../src/backend/fan/fancontroller.cpp" line="1700"/>
         <source>Automatic VBIOS cooling curve active.</source>
         <translation>Automatic VBIOS cooling curve active.</translation>
     </message>
     <message>
-        <location filename="../src/backend/fan/fancontroller.cpp" line="1950"/>
+        <location filename="../src/backend/fan/fancontroller.cpp" line="1880"/>
         <source>Hardware BIOS thermal curve active with dynamic acoustic regulation.</source>
         <translation>Hardware BIOS thermal curve active with dynamic acoustic regulation.</translation>
     </message>
     <message>
-        <location filename="../src/backend/fan/fancontroller.cpp" line="2031"/>
+        <location filename="../src/backend/fan/fancontroller.cpp" line="1961"/>
         <source>Motherboard chassis airflow management curve active.</source>
         <translation>Motherboard chassis airflow management curve active.</translation>
     </message>
     <message>
-        <location filename="../src/backend/fan/fancontroller.cpp" line="2086"/>
+        <location filename="../src/backend/fan/fancontroller.cpp" line="2023"/>
         <source>Hardware-managed</source>
         <translation>Hardware-managed</translation>
     </message>
     <message>
-        <location filename="../src/backend/fan/fancontroller.cpp" line="2090"/>
+        <location filename="../src/backend/fan/fancontroller.cpp" line="2027"/>
         <source>Live RPM telemetry is available; this channel is managed by system firmware.</source>
         <translation>Live RPM telemetry is available; this channel is managed by system firmware.</translation>
     </message>
     <message>
-        <location filename="../src/backend/fan/fancontroller.cpp" line="2309"/>
+        <location filename="../src/backend/fan/fancontroller.cpp" line="2161"/>
         <source>Automatic Mode: Managed by VBIOS and driver.</source>
         <translation>Automatic Mode: Managed by VBIOS and driver.</translation>
     </message>
     <message>
-        <location filename="../src/backend/fan/fancontroller.cpp" line="2314"/>
+        <location filename="../src/backend/fan/fancontroller.cpp" line="2166"/>
         <source>Silent Profile Active (%1% @ %2°C).</source>
         <translation>Silent Profile Active (%1% @ %2°C).</translation>
     </message>
     <message>
-        <location filename="../src/backend/fan/fancontroller.cpp" line="2321"/>
+        <location filename="../src/backend/fan/fancontroller.cpp" line="2173"/>
         <source>Balanced Optimization Active (%1% @ %2°C).</source>
         <translation>Balanced Optimization Active (%1% @ %2°C).</translation>
     </message>
     <message>
-        <location filename="../src/backend/fan/fancontroller.cpp" line="2328"/>
+        <location filename="../src/backend/fan/fancontroller.cpp" line="2180"/>
         <source>Performance Profile Active (%1% @ %2°C).</source>
         <translation>Performance Profile Active (%1% @ %2°C).</translation>
     </message>
     <message>
-        <location filename="../src/backend/fan/fancontroller.cpp" line="2335"/>
+        <location filename="../src/backend/fan/fancontroller.cpp" line="2187"/>
         <source>Manual Fan Speed Locked at %1%.</source>
         <translation>Manual Fan Speed Locked at %1%.</translation>
     </message>
     <message>
-        <location filename="../src/backend/fan/fancontroller.cpp" line="2340"/>
+        <location filename="../src/backend/fan/fancontroller.cpp" line="2192"/>
         <source>Custom Curve Active (%1% @ %2°C).</source>
         <translation>Custom Curve Active (%1% @ %2°C).</translation>
     </message>
     <message>
-        <location filename="../src/backend/fan/fancontroller.cpp" line="2525"/>
-        <source>NVIDIA fan control rejected by driver: Coolbits option is required in Xorg configuration.</source>
-        <translation>NVIDIA fan control rejected by driver: Coolbits option is required in Xorg configuration.</translation>
+        <location filename="../src/backend/fan/fancontroller.cpp" line="2378"/>
+        <source>The NVIDIA driver did not accept the fan setting: %1</source>
+        <translation>The NVIDIA driver did not accept the fan setting: %1</translation>
     </message>
     <message>
-        <location filename="../src/backend/fan/fancontroller.cpp" line="2628"/>
+        <location filename="../src/backend/fan/fancontroller.cpp" line="2524"/>
         <source>Direct GPU fan control is not available.</source>
         <translation>Direct GPU fan control is not available.</translation>
     </message>
     <message>
-        <location filename="../src/backend/fan/fancontroller.cpp" line="2634"/>
+        <location filename="../src/backend/fan/fancontroller.cpp" line="2530"/>
         <source>This fan is monitored by firmware and cannot be controlled by ro-Control.</source>
         <translation>This fan is monitored by firmware and cannot be controlled by ro-Control.</translation>
     </message>
     <message>
-        <location filename="../src/backend/fan/fancontroller.cpp" line="427"/>
+        <location filename="../src/backend/fan/fancontroller.cpp" line="424"/>
         <source>ro-Control system service is unavailable.</source>
         <translation>ro-Control system service is unavailable.</translation>
     </message>
     <message>
-        <location filename="../src/backend/fan/fancontroller.cpp" line="2294"/>
+        <location filename="../src/backend/fan/fancontroller.cpp" line="1696"/>
+        <source>ro-Control can set the speed of this fan.</source>
+        <translation>ro-Control can set the speed of this fan.</translation>
+    </message>
+    <message>
+        <location filename="../src/backend/fan/fancontroller.cpp" line="2146"/>
         <source>GPU thermal safety override active at %1°C. Fan forced to 100%.</source>
         <translation>GPU thermal safety override active at %1°C. Fan forced to 100%.</translation>
     </message>
     <message>
-        <location filename="../src/backend/fan/fancontroller.cpp" line="2297"/>
+        <location filename="../src/backend/fan/fancontroller.cpp" line="2149"/>
         <source>GPU temperature unavailable. Thermal safety override retained.</source>
         <translation>GPU temperature unavailable. Thermal safety override retained.</translation>
     </message>
     <message>
-        <location filename="../src/backend/fan/fancontroller.cpp" line="2302"/>
+        <location filename="../src/backend/fan/fancontroller.cpp" line="2154"/>
         <source>GPU temperature unavailable for the fan control target. Automatic cooling policy selected.</source>
         <translation>GPU temperature unavailable for the fan control target. Automatic cooling policy selected.</translation>
     </message>
     <message>
-        <location filename="../src/backend/fan/fancontroller.cpp" line="2388"/>
+        <location filename="../src/backend/fan/fancontroller.cpp" line="2229"/>
+        <source>The profile asks for less than %1% at %2°C, so the card runs its fans itself.</source>
+        <translation>The profile asks for less than %1% at %2°C, so the card runs its fans itself.</translation>
+    </message>
+    <message>
+        <location filename="../src/backend/fan/fancontroller.cpp" line="2258"/>
         <source>GPU temperature unavailable. Failed to restore automatic cooling; restoration will be retried.</source>
         <translation>GPU temperature unavailable. Failed to restore automatic cooling; restoration will be retried.</translation>
     </message>
     <message>
-        <location filename="../src/backend/fan/fancontroller.cpp" line="2468"/>
+        <location filename="../src/backend/fan/fancontroller.cpp" line="2361"/>
         <source>Transient hardware error while applying fan speed.</source>
         <translation>Transient hardware error while applying fan speed.</translation>
     </message>
@@ -2772,553 +2757,511 @@ No packages will be installed automatically.</translation>
 <context>
     <name>FanPage</name>
     <message>
-        <location filename="../src/qml/pages/FanPage.qml" line="130"/>
-        <location filename="../src/qml/pages/FanPage.qml" line="672"/>
+        <location filename="../src/qml/pages/FanPage.qml" line="138"/>
+        <location filename="../src/qml/pages/FanPage.qml" line="601"/>
         <source>Silent</source>
         <translation>Silent</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/FanPage.qml" line="131"/>
-        <location filename="../src/qml/pages/FanPage.qml" line="673"/>
-        <location filename="../src/qml/pages/FanPage.qml" line="912"/>
+        <location filename="../src/qml/pages/FanPage.qml" line="139"/>
+        <location filename="../src/qml/pages/FanPage.qml" line="602"/>
+        <location filename="../src/qml/pages/FanPage.qml" line="843"/>
         <source>Balanced</source>
         <translation>Balanced</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/FanPage.qml" line="132"/>
-        <location filename="../src/qml/pages/FanPage.qml" line="674"/>
+        <location filename="../src/qml/pages/FanPage.qml" line="140"/>
+        <location filename="../src/qml/pages/FanPage.qml" line="603"/>
         <source>Performance</source>
         <translation>Performance</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/FanPage.qml" line="133"/>
-        <location filename="../src/qml/pages/FanPage.qml" line="675"/>
+        <location filename="../src/qml/pages/FanPage.qml" line="141"/>
+        <location filename="../src/qml/pages/FanPage.qml" line="604"/>
         <source>Manual</source>
         <translation>Manual</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/FanPage.qml" line="134"/>
-        <location filename="../src/qml/pages/FanPage.qml" line="676"/>
+        <location filename="../src/qml/pages/FanPage.qml" line="142"/>
+        <location filename="../src/qml/pages/FanPage.qml" line="605"/>
         <source>Custom</source>
         <translation>Custom</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/FanPage.qml" line="136"/>
-        <location filename="../src/qml/pages/FanPage.qml" line="671"/>
+        <location filename="../src/qml/pages/FanPage.qml" line="144"/>
+        <location filename="../src/qml/pages/FanPage.qml" line="600"/>
         <source>Auto</source>
         <translation>Auto</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/FanPage.qml" line="143"/>
-        <source>Acoustic priority profile. Keeps fans quiet and delays ramp-up for quiet operation.</source>
-        <translation>Acoustic priority profile. Keeps fans quiet and delays ramp-up for quiet operation.</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/pages/FanPage.qml" line="151"/>
-        <source>Custom temperature-to-speed curve with hysteresis and response smoothing.</source>
-        <translation>Custom temperature-to-speed curve with hysteresis and response smoothing.</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/pages/FanPage.qml" line="274"/>
-        <source>Cooling Channels (%1)</source>
-        <translation>Cooling Channels (%1)</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/pages/FanPage.qml" line="339"/>
-        <location filename="../src/qml/pages/FanPage.qml" line="414"/>
+        <location filename="../src/qml/pages/FanPage.qml" line="317"/>
+        <location filename="../src/qml/pages/FanPage.qml" line="392"/>
         <source>Open fan settings</source>
         <translation>Open fan settings</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/FanPage.qml" line="431"/>
+        <location filename="../src/qml/pages/FanPage.qml" line="410"/>
         <source>SPEED</source>
         <translation>SPEED</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/FanPage.qml" line="495"/>
+        <location filename="../src/qml/pages/FanPage.qml" line="473"/>
         <source>TEMPERATURE</source>
         <translation>TEMPERATURE</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/FanPage.qml" line="544"/>
-        <source>Only one RPM channel is exposed by Linux. CPU and chassis fans will appear automatically when the motherboard firmware or kernel sensor driver publishes their RPM telemetry.</source>
-        <translation>Only one RPM channel is exposed by Linux. CPU and chassis fans will appear automatically when the motherboard firmware or kernel sensor driver publishes their RPM telemetry.</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/pages/FanPage.qml" line="671"/>
-        <source>Hardware dynamic</source>
-        <translation>Hardware dynamic</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/pages/FanPage.qml" line="673"/>
-        <source>Optimized blend</source>
-        <translation>Optimized blend</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/pages/FanPage.qml" line="674"/>
-        <source>Maximum airflow</source>
-        <translation>Maximum airflow</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/pages/FanPage.qml" line="675"/>
-        <source>Locked speed</source>
-        <translation>Locked speed</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/pages/FanPage.qml" line="676"/>
-        <source>User curve</source>
-        <translation>User curve</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/pages/FanPage.qml" line="772"/>
-        <source>Custom Fan Curve Dynamics &amp; Control Points</source>
-        <translation>Custom Fan Curve Dynamics &amp; Control Points</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/pages/FanPage.qml" line="779"/>
-        <source>Multi-point linear temperature ramp curve mapped to cooling PWM controllers.</source>
-        <translation>Multi-point linear temperature ramp curve mapped to cooling PWM controllers.</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/pages/FanPage.qml" line="792"/>
-        <source>Open Curve Studio &amp; Live Tuner ↗</source>
-        <translation>Open Curve Studio &amp; Live Tuner ↗</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/pages/FanPage.qml" line="903"/>
+        <location filename="../src/qml/pages/FanPage.qml" line="834"/>
         <source>Curve Presets:</source>
         <translation>Curve Presets:</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/FanPage.qml" line="913"/>
+        <location filename="../src/qml/pages/FanPage.qml" line="844"/>
         <source>Aggressive</source>
         <translation>Aggressive</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/FanPage.qml" line="914"/>
+        <location filename="../src/qml/pages/FanPage.qml" line="845"/>
         <source>Stepped</source>
         <translation>Stepped</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/FanPage.qml" line="965"/>
-        <location filename="../src/qml/pages/FanPage.qml" line="985"/>
+        <location filename="../src/qml/pages/FanPage.qml" line="894"/>
+        <location filename="../src/qml/pages/FanPage.qml" line="914"/>
         <source>Response Smoothing</source>
         <translation>Response Smoothing</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/FanPage.qml" line="974"/>
+        <location filename="../src/qml/pages/FanPage.qml" line="903"/>
         <source>Active — GPU changes are rate-limited (%1°C hysteresis).</source>
         <translation>Active — GPU changes are rate-limited (%1°C hysteresis).</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/FanPage.qml" line="975"/>
+        <location filename="../src/qml/pages/FanPage.qml" line="904"/>
         <source>Disabled — GPU changes apply immediately.</source>
         <translation>Disabled — GPU changes apply immediately.</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/FanPage.qml" line="1024"/>
+        <location filename="../src/qml/pages/FanPage.qml" line="953"/>
         <source>Disabled — does not alter fan profiles on battery.</source>
         <translation>Disabled — does not alter fan profiles on battery.</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/FanPage.qml" line="1026"/>
+        <location filename="../src/qml/pages/FanPage.qml" line="955"/>
         <source>Active — controllable GPU fan uses Silent on battery.</source>
         <translation>Active — controllable GPU fan uses Silent on battery.</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/FanPage.qml" line="1027"/>
+        <location filename="../src/qml/pages/FanPage.qml" line="956"/>
         <source>Armed — uses Silent when battery power begins.</source>
         <translation>Armed — uses Silent when battery power begins.</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/FanPage.qml" line="145"/>
-        <source>Optimized profile dynamically balancing thermal dissipation and acoustic comfort.</source>
-        <translation>Optimized profile dynamically balancing thermal dissipation and acoustic comfort.</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/pages/FanPage.qml" line="147"/>
-        <source>Aggressive cooling profile providing maximum sustained airflow for heavy workloads.</source>
-        <translation>Aggressive cooling profile providing maximum sustained airflow for heavy workloads.</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/pages/FanPage.qml" line="149"/>
-        <source>Fixed fan speed percentage defined directly by the user slider.</source>
-        <translation>Fixed fan speed percentage defined directly by the user slider.</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/pages/FanPage.qml" line="154"/>
-        <source>Default automatic profile managed natively by hardware VBIOS and kernel drivers.</source>
-        <translation>Default automatic profile managed natively by hardware VBIOS and kernel drivers.</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/pages/FanPage.qml" line="301"/>
+        <location filename="../src/qml/pages/FanPage.qml" line="274"/>
         <source>Refresh fan telemetry</source>
         <translation>Refresh fan telemetry</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/FanPage.qml" line="287"/>
+        <location filename="../src/qml/pages/FanPage.qml" line="264"/>
         <source>Fan Setup Wizard</source>
         <translation>Fan Setup Wizard</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/FanPage.qml" line="339"/>
-        <location filename="../src/qml/pages/FanPage.qml" line="385"/>
-        <source>Fan Device</source>
-        <translation>Fan Device</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/pages/FanPage.qml" line="461"/>
+        <location filename="../src/qml/pages/FanPage.qml" line="439"/>
         <source>RPM</source>
         <translation>RPM</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/FanPage.qml" line="440"/>
-        <location filename="../src/qml/pages/FanPage.qml" line="502"/>
+        <location filename="../src/qml/pages/FanPage.qml" line="480"/>
         <source>--</source>
         <translation>--</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/FanPage.qml" line="574"/>
-        <source>Optimization Profiles &amp; Control</source>
-        <translation>Optimization Profiles &amp; Control</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/pages/FanPage.qml" line="1015"/>
-        <location filename="../src/qml/pages/FanPage.qml" line="1037"/>
+        <location filename="../src/qml/pages/FanPage.qml" line="944"/>
+        <location filename="../src/qml/pages/FanPage.qml" line="966"/>
         <source>Battery Profile Sync</source>
         <translation>Battery Profile Sync</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/FanPage.qml" line="194"/>
+        <location filename="../src/qml/pages/FanPage.qml" line="184"/>
         <source>Cooling and Thermals</source>
         <translation>Cooling and Thermals</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/FanPage.qml" line="201"/>
+        <location filename="../src/qml/pages/FanPage.qml" line="43"/>
+        <source>The control service is not answering. Fans can only be shown and set while it runs.</source>
+        <translation>The control service is not answering. Fans can only be shown and set while it runs.</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/FanPage.qml" line="47"/>
+        <source>Reading the fans…</source>
+        <translation>Reading the fans…</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/FanPage.qml" line="48"/>
+        <source>This computer does not report any fans.</source>
+        <translation>This computer does not report any fans.</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/FanPage.qml" line="191"/>
         <source>Thermal monitoring</source>
         <translation>Thermal monitoring</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/FanPage.qml" line="206"/>
+        <location filename="../src/qml/pages/FanPage.qml" line="196"/>
         <source>CPU temperature</source>
         <translation>CPU temperature</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/FanPage.qml" line="208"/>
-        <location filename="../src/qml/pages/FanPage.qml" line="215"/>
+        <location filename="../src/qml/pages/FanPage.qml" line="198"/>
+        <location filename="../src/qml/pages/FanPage.qml" line="205"/>
         <source>%1 °C</source>
         <translation>%1 °C</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/FanPage.qml" line="208"/>
-        <location filename="../src/qml/pages/FanPage.qml" line="215"/>
+        <location filename="../src/qml/pages/FanPage.qml" line="198"/>
+        <location filename="../src/qml/pages/FanPage.qml" line="205"/>
         <source>No valid temperature sample</source>
         <translation>No valid temperature sample</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/FanPage.qml" line="213"/>
+        <location filename="../src/qml/pages/FanPage.qml" line="203"/>
         <source>GPU temperature</source>
         <translation>GPU temperature</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/FanPage.qml" line="220"/>
-        <source>Fan control target</source>
-        <translation>Fan control target</translation>
+        <location filename="../src/qml/pages/FanPage.qml" line="548"/>
+        <source>Fan speed</source>
+        <translation>Fan speed</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/FanPage.qml" line="222"/>
-        <source>No verified control target</source>
-        <translation>No verified control target</translation>
+        <location filename="../src/qml/pages/FanPage.qml" line="567"/>
+        <source>Full speed</source>
+        <translation>Full speed</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/FanPage.qml" line="228"/>
-        <source>Waiting for a valid fan controller sample.</source>
-        <translation>Waiting for a valid fan controller sample.</translation>
+        <location filename="../src/qml/pages/FanPage.qml" line="568"/>
+        <source>Applying…</source>
+        <translation>Applying…</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/FanPage.qml" line="229"/>
-        <source>No supported fan channels were detected.</source>
-        <translation>No supported fan channels were detected.</translation>
+        <location filename="../src/qml/pages/FanPage.qml" line="583"/>
+        <source>The graphics card reached %1 °C (limit: %2 °C). Its fan runs at full speed until it cools down.</source>
+        <translation>The graphics card reached %1 °C (limit: %2 °C). Its fan runs at full speed until it cools down.</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/FanPage.qml" line="234"/>
+        <location filename="../src/qml/pages/FanPage.qml" line="600"/>
+        <source>The card decides</source>
+        <translation>The card decides</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/FanPage.qml" line="601"/>
+        <source>Quieter, warmer</source>
+        <translation>Quieter, warmer</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/FanPage.qml" line="602"/>
+        <source>In between</source>
+        <translation>In between</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/FanPage.qml" line="603"/>
+        <source>Cooler, louder</source>
+        <translation>Cooler, louder</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/FanPage.qml" line="604"/>
+        <source>One fixed speed</source>
+        <translation>One fixed speed</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/FanPage.qml" line="605"/>
+        <source>Your own curve</source>
+        <translation>Your own curve</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/FanPage.qml" line="703"/>
+        <source>Your fan curve</source>
+        <translation>Your fan curve</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/FanPage.qml" line="704"/>
+        <source>Fixed speed: %1</source>
+        <translation>Fixed speed: %1</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/FanPage.qml" line="713"/>
+        <source>How fast the fan turns at each temperature.</source>
+        <translation>How fast the fan turns at each temperature.</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/FanPage.qml" line="714"/>
+        <source>The fan keeps this speed at every temperature below the limit.</source>
+        <translation>The fan keeps this speed at every temperature below the limit.</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/FanPage.qml" line="727"/>
+        <source>Edit curve</source>
+        <translation>Edit curve</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/FanPage.qml" line="727"/>
+        <source>Change speed</source>
+        <translation>Change speed</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/FanPage.qml" line="210"/>
         <source>Thermal history</source>
         <translation>Thermal history</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/FanPage.qml" line="242"/>
+        <location filename="../src/qml/pages/FanPage.qml" line="50"/>
+        <source>The graphics driver does not allow the fan speed to be changed.</source>
+        <translation>The graphics driver does not allow the fan speed to be changed.</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/FanPage.qml" line="51"/>
+        <source>The hardware of this computer runs its fans itself, so their speeds cannot be set here.</source>
+        <translation>The hardware of this computer runs its fans itself, so their speeds cannot be set here.</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/FanPage.qml" line="218"/>
         <source>Temperature history</source>
         <translation>Temperature history</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/FanPage.qml" line="248"/>
+        <location filename="../src/qml/pages/FanPage.qml" line="224"/>
         <source>CPU</source>
         <translation>CPU</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/FanPage.qml" line="249"/>
+        <location filename="../src/qml/pages/FanPage.qml" line="225"/>
         <source>GPU</source>
         <translation>GPU</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/FanPage.qml" line="274"/>
-        <source>Cooling Channels</source>
-        <translation>Cooling Channels</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/pages/FanPage.qml" line="603"/>
-        <source>APPLYING...</source>
-        <translation>APPLYING...</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/pages/FanPage.qml" line="601"/>
-        <source>THERMAL OVERRIDE (100%)</source>
-        <translation>THERMAL OVERRIDE (100%)</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/pages/FanPage.qml" line="605"/>
+        <location filename="../src/qml/pages/FanPage.qml" line="569"/>
         <source>Active profile: %1</source>
         <translation>Active profile: %1</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/FanPage.qml" line="606"/>
-        <source>Profile not verified</source>
-        <translation>Profile not verified</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/pages/FanPage.qml" line="639"/>
-        <source>Thermal safety override is active (%1 °C &gt;= %2 °C). Fan speed is locked at 100% until temperature recovers.</source>
-        <translation>Thermal safety override is active (%1 °C &gt;= %2 °C). Fan speed is locked at 100% until temperature recovers.</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/pages/FanPage.qml" line="645"/>
-        <source>Authorization denied: %1</source>
-        <translation>Authorization denied: %1</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/pages/FanPage.qml" line="672"/>
-        <location filename="../src/qml/pages/FanPage.qml" line="911"/>
+        <location filename="../src/qml/pages/FanPage.qml" line="842"/>
         <source>Acoustic priority</source>
         <translation>Acoustic priority</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/FanPage.qml" line="471"/>
+        <location filename="../src/qml/pages/FanPage.qml" line="449"/>
         <source>%1 RPM</source>
         <translation>%1 RPM</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/FanPage.qml" line="472"/>
-        <source>Unavailable</source>
-        <translation>Unavailable</translation>
+        <location filename="../src/qml/pages/FanPage.qml" line="250"/>
+        <source>Fans (%1)</source>
+        <translation>Fans (%1)</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/FanPage.qml" line="643"/>
-        <source>Fan policy controls require a Control1 connection. Temperature monitoring remains available where sensors are detected.</source>
-        <translation>Fan policy controls require a Control1 connection. Temperature monitoring remains available where sensors are detected.</translation>
+        <location filename="../src/qml/pages/FanPage.qml" line="250"/>
+        <source>Fans</source>
+        <translation>Fans</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/FanPage.qml" line="450"/>
+        <source>Unavailable</source>
+        <translation>Unavailable</translation>
     </message>
 </context>
 <context>
     <name>FanRescanPopup</name>
     <message>
-        <location filename="../src/qml/components/FanRescanPopup.qml" line="17"/>
-        <location filename="../src/qml/components/FanRescanPopup.qml" line="106"/>
+        <location filename="../src/qml/components/FanRescanPopup.qml" line="18"/>
+        <location filename="../src/qml/components/FanRescanPopup.qml" line="107"/>
         <source>Initializing Hardware Probe...</source>
         <translation>Initializing Hardware Probe...</translation>
     </message>
     <message>
-        <location filename="../src/qml/components/FanRescanPopup.qml" line="227"/>
+        <location filename="../src/qml/components/FanRescanPopup.qml" line="228"/>
         <source>Fan Setup &amp; Discovery Wizard</source>
         <translation>Fan Setup &amp; Discovery Wizard</translation>
     </message>
     <message>
-        <location filename="../src/qml/components/FanRescanPopup.qml" line="229"/>
+        <location filename="../src/qml/components/FanRescanPopup.qml" line="230"/>
         <source>Scanning Thermal &amp; Fan Controllers...</source>
         <translation>Scanning Thermal &amp; Fan Controllers...</translation>
     </message>
     <message>
-        <location filename="../src/qml/components/FanRescanPopup.qml" line="242"/>
+        <location filename="../src/qml/components/FanRescanPopup.qml" line="243"/>
         <source>Please wait while hardware sensors are probed...</source>
         <translation>Please wait while hardware sensors are probed...</translation>
     </message>
     <message>
-        <location filename="../src/qml/components/FanRescanPopup.qml" line="252"/>
-        <location filename="../src/qml/components/FanRescanPopup.qml" line="277"/>
+        <location filename="../src/qml/components/FanRescanPopup.qml" line="253"/>
+        <location filename="../src/qml/components/FanRescanPopup.qml" line="278"/>
         <source>Close</source>
         <translation>Close</translation>
     </message>
     <message>
-        <location filename="../src/qml/components/FanRescanPopup.qml" line="317"/>
+        <location filename="../src/qml/components/FanRescanPopup.qml" line="318"/>
         <source>What will this hardware setup wizard do?</source>
         <translation>What will this hardware setup wizard do?</translation>
     </message>
     <message>
-        <location filename="../src/qml/components/FanRescanPopup.qml" line="342"/>
+        <location filename="../src/qml/components/FanRescanPopup.qml" line="343"/>
         <source>Kernel &amp; HWMON Thermal Zones</source>
         <translation>Kernel &amp; HWMON Thermal Zones</translation>
     </message>
     <message>
-        <location filename="../src/qml/components/FanRescanPopup.qml" line="350"/>
+        <location filename="../src/qml/components/FanRescanPopup.qml" line="351"/>
         <source>Scans /sys/class/thermal and motherboard hardware monitoring chips</source>
         <translation>Scans /sys/class/thermal and motherboard hardware monitoring chips</translation>
     </message>
     <message>
-        <location filename="../src/qml/components/FanRescanPopup.qml" line="378"/>
-        <source>NVIDIA NV-CONTROL &amp; Fan Tachometers</source>
-        <translation>NVIDIA NV-CONTROL &amp; Fan Tachometers</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/components/FanRescanPopup.qml" line="386"/>
-        <source>Probes dedicated GPU cooling channels and PWM control registers</source>
-        <translation>Probes dedicated GPU cooling channels and PWM control registers</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/components/FanRescanPopup.qml" line="415"/>
+        <location filename="../src/qml/components/FanRescanPopup.qml" line="416"/>
         <source>Non-intrusive probe: Fan speeds will not be interrupted during this scan.</source>
         <translation>Non-intrusive probe: Fan speeds will not be interrupted during this scan.</translation>
     </message>
     <message>
-        <location filename="../src/qml/components/FanRescanPopup.qml" line="114"/>
+        <location filename="../src/qml/components/FanRescanPopup.qml" line="115"/>
         <source>Preparing a read-only hardware probe...</source>
         <translation>Preparing a read-only hardware probe...</translation>
     </message>
     <message>
-        <location filename="../src/qml/components/FanRescanPopup.qml" line="120"/>
+        <location filename="../src/qml/components/FanRescanPopup.qml" line="121"/>
         <source>Probing Linux HWMON, ACPI, and NVIDIA fan interfaces...</source>
         <translation>Probing Linux HWMON, ACPI, and NVIDIA fan interfaces...</translation>
     </message>
     <message>
-        <location filename="../src/qml/components/FanRescanPopup.qml" line="133"/>
+        <location filename="../src/qml/components/FanRescanPopup.qml" line="134"/>
         <source>Scan complete: %1 readable fan channel(s) found.</source>
         <translation>Scan complete: %1 readable fan channel(s) found.</translation>
     </message>
     <message>
-        <location filename="../src/qml/components/FanRescanPopup.qml" line="134"/>
+        <location filename="../src/qml/components/FanRescanPopup.qml" line="135"/>
         <source>Scan complete: no readable fan channels were exposed.</source>
         <translation>Scan complete: no readable fan channels were exposed.</translation>
     </message>
     <message>
-        <location filename="../src/qml/components/FanRescanPopup.qml" line="241"/>
+        <location filename="../src/qml/components/FanRescanPopup.qml" line="242"/>
         <source>Enumerate cooling fans and refresh exposed sensor telemetry</source>
         <translation>Enumerate cooling fans and refresh exposed sensor telemetry</translation>
     </message>
     <message>
-        <location filename="../src/qml/components/FanRescanPopup.qml" line="590"/>
+        <location filename="../src/qml/components/FanRescanPopup.qml" line="379"/>
+        <location filename="../src/qml/components/FanRescanPopup.qml" line="568"/>
+        <source>Graphics card fans</source>
+        <translation>Graphics card fans</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/components/FanRescanPopup.qml" line="387"/>
+        <source>Asks the graphics driver for its fans and whether their speed can be set</source>
+        <translation>Asks the graphics driver for its fans and whether their speed can be set</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/components/FanRescanPopup.qml" line="591"/>
         <source>Telemetry Refresh &amp; Sensor Sync</source>
         <translation>Telemetry Refresh &amp; Sensor Sync</translation>
     </message>
     <message>
-        <location filename="../src/qml/components/FanRescanPopup.qml" line="634"/>
+        <location filename="../src/qml/components/FanRescanPopup.qml" line="635"/>
         <source>Hardware Scan Completed</source>
         <translation>Hardware Scan Completed</translation>
     </message>
     <message>
-        <location filename="../src/qml/components/FanRescanPopup.qml" line="635"/>
+        <location filename="../src/qml/components/FanRescanPopup.qml" line="636"/>
         <source>Scan Completed Without Readable Fan Channels</source>
         <translation>Scan Completed Without Readable Fan Channels</translation>
     </message>
     <message>
-        <location filename="../src/qml/components/FanRescanPopup.qml" line="650"/>
+        <location filename="../src/qml/components/FanRescanPopup.qml" line="651"/>
         <source>The scan is complete, but firmware or the driver did not expose readable fan telemetry.</source>
         <translation>The scan is complete, but firmware or the driver did not expose readable fan telemetry.</translation>
     </message>
     <message>
-        <location filename="../src/qml/components/FanRescanPopup.qml" line="662"/>
+        <location filename="../src/qml/components/FanRescanPopup.qml" line="663"/>
         <source>Discovered Cooling Channels</source>
         <translation>Discovered Cooling Channels</translation>
     </message>
     <message>
-        <location filename="../src/qml/components/FanRescanPopup.qml" line="670"/>
+        <location filename="../src/qml/components/FanRescanPopup.qml" line="671"/>
         <source>found</source>
         <translation>found</translation>
     </message>
     <message>
-        <location filename="../src/qml/components/FanRescanPopup.qml" line="727"/>
-        <source>Fan Channel</source>
-        <translation>Fan Channel</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/components/FanRescanPopup.qml" line="736"/>
+        <location filename="../src/qml/components/FanRescanPopup.qml" line="737"/>
         <source>%1 RPM • %2%</source>
         <translation>%1 RPM • %2%</translation>
     </message>
     <message>
-        <location filename="../src/qml/components/FanRescanPopup.qml" line="737"/>
+        <location filename="../src/qml/components/FanRescanPopup.qml" line="738"/>
         <source>0 RPM • Zero-dB / Passive</source>
         <translation>0 RPM • Zero-dB / Passive</translation>
     </message>
     <message>
-        <location filename="../src/qml/components/FanRescanPopup.qml" line="756"/>
+        <location filename="../src/qml/components/FanRescanPopup.qml" line="757"/>
         <source>Controllable</source>
         <translation>Controllable</translation>
     </message>
     <message>
-        <location filename="../src/qml/components/FanRescanPopup.qml" line="756"/>
+        <location filename="../src/qml/components/FanRescanPopup.qml" line="757"/>
         <source>Monitored</source>
         <translation>Monitored</translation>
     </message>
     <message>
-        <location filename="../src/qml/components/FanRescanPopup.qml" line="806"/>
+        <location filename="../src/qml/components/FanRescanPopup.qml" line="807"/>
         <source>Quick Acoustic Test (4s)</source>
         <translation>Quick Acoustic Test (4s)</translation>
     </message>
     <message>
-        <location filename="../src/qml/components/FanRescanPopup.qml" line="771"/>
+        <location filename="../src/qml/components/FanRescanPopup.qml" line="772"/>
         <source>A readable fan channel was found, but this hardware does not expose manual fan control.</source>
         <translation>A readable fan channel was found, but this hardware does not expose manual fan control.</translation>
     </message>
     <message>
-        <location filename="../src/qml/components/FanRescanPopup.qml" line="438"/>
+        <location filename="../src/qml/components/FanRescanPopup.qml" line="439"/>
         <source>Cancel</source>
         <translation>Cancel</translation>
     </message>
     <message>
-        <location filename="../src/qml/components/FanRescanPopup.qml" line="451"/>
+        <location filename="../src/qml/components/FanRescanPopup.qml" line="452"/>
         <source>Run Setup Wizard</source>
         <translation>Run Setup Wizard</translation>
     </message>
     <message>
-        <location filename="../src/qml/components/FanRescanPopup.qml" line="544"/>
+        <location filename="../src/qml/components/FanRescanPopup.qml" line="545"/>
         <source>Linux HWMON &amp; ACPI Controllers</source>
         <translation>Linux HWMON &amp; ACPI Controllers</translation>
     </message>
     <message>
-        <location filename="../src/qml/components/FanRescanPopup.qml" line="567"/>
-        <source>NVIDIA GPU NV-CONTROL Interfaces</source>
-        <translation>NVIDIA GPU NV-CONTROL Interfaces</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/components/FanRescanPopup.qml" line="828"/>
+        <location filename="../src/qml/components/FanRescanPopup.qml" line="829"/>
         <source>Done</source>
         <translation>Done</translation>
     </message>
     <message>
-        <location filename="../src/qml/components/FanRescanPopup.qml" line="806"/>
+        <location filename="../src/qml/components/FanRescanPopup.qml" line="807"/>
         <source>Stop Airflow Test (%1s)</source>
         <translation>Stop Airflow Test (%1s)</translation>
     </message>
     <message>
-        <location filename="../src/qml/components/FanRescanPopup.qml" line="131"/>
-        <location filename="../src/qml/components/FanRescanPopup.qml" line="633"/>
+        <location filename="../src/qml/components/FanRescanPopup.qml" line="132"/>
+        <location filename="../src/qml/components/FanRescanPopup.qml" line="634"/>
         <source>The cooling hardware scan could not be completed.</source>
         <translation>The cooling hardware scan could not be completed.</translation>
     </message>
     <message>
-        <location filename="../src/qml/components/FanRescanPopup.qml" line="230"/>
+        <location filename="../src/qml/components/FanRescanPopup.qml" line="231"/>
         <source>Cooling Scan Results</source>
         <translation>Cooling Scan Results</translation>
     </message>
     <message>
-        <location filename="../src/qml/components/FanRescanPopup.qml" line="649"/>
+        <location filename="../src/qml/components/FanRescanPopup.qml" line="650"/>
         <source>%1 cooling channel(s) were detected.</source>
         <translation>%1 cooling channel(s) were detected.</translation>
     </message>
     <message>
-        <location filename="../src/qml/components/FanRescanPopup.qml" line="770"/>
+        <location filename="../src/qml/components/FanRescanPopup.qml" line="771"/>
         <source>Airflow testing could not start on every fan.</source>
         <translation>Airflow testing could not start on every fan.</translation>
     </message>
     <message>
-        <location filename="../src/qml/components/FanRescanPopup.qml" line="790"/>
+        <location filename="../src/qml/components/FanRescanPopup.qml" line="791"/>
         <source>Back</source>
         <translation>Back</translation>
     </message>
@@ -3326,317 +3269,267 @@ No packages will be installed automatically.</translation>
 <context>
     <name>FanSettingsPopup</name>
     <message>
-        <location filename="../src/qml/components/FanSettingsPopup.qml" line="633"/>
+        <location filename="../src/qml/components/FanSettingsPopup.qml" line="595"/>
         <source>Silent</source>
         <translation>Silent</translation>
     </message>
     <message>
-        <location filename="../src/qml/components/FanSettingsPopup.qml" line="634"/>
-        <location filename="../src/qml/components/FanSettingsPopup.qml" line="905"/>
+        <location filename="../src/qml/components/FanSettingsPopup.qml" line="596"/>
+        <location filename="../src/qml/components/FanSettingsPopup.qml" line="868"/>
         <source>Balanced</source>
         <translation>Balanced</translation>
     </message>
     <message>
-        <location filename="../src/qml/components/FanSettingsPopup.qml" line="635"/>
+        <location filename="../src/qml/components/FanSettingsPopup.qml" line="597"/>
         <source>Performance</source>
         <translation>Performance</translation>
     </message>
     <message>
-        <location filename="../src/qml/components/FanSettingsPopup.qml" line="636"/>
+        <location filename="../src/qml/components/FanSettingsPopup.qml" line="598"/>
         <source>Manual</source>
         <translation>Manual</translation>
     </message>
     <message>
-        <location filename="../src/qml/components/FanSettingsPopup.qml" line="637"/>
+        <location filename="../src/qml/components/FanSettingsPopup.qml" line="599"/>
         <source>Custom</source>
         <translation>Custom</translation>
     </message>
     <message>
-        <location filename="../src/qml/components/FanSettingsPopup.qml" line="632"/>
+        <location filename="../src/qml/components/FanSettingsPopup.qml" line="594"/>
         <source>Auto</source>
         <translation>Auto</translation>
     </message>
     <message>
-        <location filename="../src/qml/components/FanSettingsPopup.qml" line="133"/>
-        <source>Acoustic priority profile. Minimizes fan noise and delays speed ramp-up for quiet operation.</source>
-        <translation>Acoustic priority profile. Minimizes fan noise and delays speed ramp-up for quiet operation.</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/components/FanSettingsPopup.qml" line="135"/>
-        <source>Dynamically balances thermal dissipation and acoustic comfort based on workload.</source>
-        <translation>Dynamically balances thermal dissipation and acoustic comfort based on workload.</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/components/FanSettingsPopup.qml" line="137"/>
-        <source>Aggressive cooling profile providing maximum sustained airflow for heavy loads.</source>
-        <translation>Aggressive cooling profile providing maximum sustained airflow for heavy loads.</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/components/FanSettingsPopup.qml" line="139"/>
-        <source>Locked fixed fan speed percentage set directly by the manual slider.</source>
-        <translation>Locked fixed fan speed percentage set directly by the manual slider.</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/components/FanSettingsPopup.qml" line="141"/>
-        <source>Multi-point custom temperature-to-speed fan curve with smooth interpolation.</source>
-        <translation>Multi-point custom temperature-to-speed fan curve with smooth interpolation.</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/components/FanSettingsPopup.qml" line="144"/>
-        <source>Automatic cooling curve managed natively by hardware VBIOS / BIOS thermal controllers.</source>
-        <translation>Automatic cooling curve managed natively by hardware VBIOS / BIOS thermal controllers.</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/components/FanSettingsPopup.qml" line="1227"/>
+        <location filename="../src/qml/components/FanSettingsPopup.qml" line="1196"/>
         <source>Native automatic curve dynamically controlled by hardware thermals and firmware.</source>
         <translation>Native automatic curve dynamically controlled by hardware thermals and firmware.</translation>
     </message>
     <message>
-        <location filename="../src/qml/components/FanSettingsPopup.qml" line="1373"/>
+        <location filename="../src/qml/components/FanSettingsPopup.qml" line="1322"/>
         <source>Reset to Auto</source>
         <translation>Reset to Auto</translation>
     </message>
     <message>
-        <location filename="../src/qml/components/FanSettingsPopup.qml" line="391"/>
-        <location filename="../src/qml/components/FanSettingsPopup.qml" line="417"/>
+        <location filename="../src/qml/components/FanSettingsPopup.qml" line="351"/>
+        <location filename="../src/qml/components/FanSettingsPopup.qml" line="377"/>
         <source>Close</source>
         <translation>Close</translation>
     </message>
     <message>
-        <location filename="../src/qml/components/FanSettingsPopup.qml" line="192"/>
-        <source>The automatic fan mode could not be restored.</source>
-        <translation>The automatic fan mode could not be restored.</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/components/FanSettingsPopup.qml" line="291"/>
-        <source>Fan Settings &amp; Dynamics</source>
-        <translation>Fan Settings &amp; Dynamics</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/components/FanSettingsPopup.qml" line="354"/>
+        <location filename="../src/qml/components/FanSettingsPopup.qml" line="321"/>
         <source>Save name</source>
         <translation>Save name</translation>
     </message>
     <message>
-        <location filename="../src/qml/components/FanSettingsPopup.qml" line="323"/>
-        <location filename="../src/qml/components/FanSettingsPopup.qml" line="354"/>
+        <location filename="../src/qml/components/FanSettingsPopup.qml" line="290"/>
+        <location filename="../src/qml/components/FanSettingsPopup.qml" line="321"/>
         <source>Rename fan</source>
         <translation>Rename fan</translation>
     </message>
     <message>
-        <location filename="../src/qml/components/FanSettingsPopup.qml" line="377"/>
-        <source>Hardware Channel: %1 • Interface: %2</source>
-        <translation>Hardware Channel: %1 • Interface: %2</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/components/FanSettingsPopup.qml" line="454"/>
-        <source>This channel provides telemetry only. Its BIOS, firmware, or driver owns fan control, so ro-Control will not present simulated settings.</source>
-        <translation>This channel provides telemetry only. Its BIOS, firmware, or driver owns fan control, so ro-Control will not present simulated settings.</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/components/FanSettingsPopup.qml" line="486"/>
+        <location filename="../src/qml/components/FanSettingsPopup.qml" line="446"/>
         <source>LIVE SPEED</source>
         <translation>LIVE SPEED</translation>
     </message>
     <message>
-        <location filename="../src/qml/components/FanSettingsPopup.qml" line="545"/>
+        <location filename="../src/qml/components/FanSettingsPopup.qml" line="505"/>
         <source>TACHOMETER</source>
         <translation>TACHOMETER</translation>
     </message>
     <message>
-        <location filename="../src/qml/components/FanSettingsPopup.qml" line="561"/>
+        <location filename="../src/qml/components/FanSettingsPopup.qml" line="514"/>
+        <source>Unavailable</source>
+        <translation>Unavailable</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/components/FanSettingsPopup.qml" line="523"/>
         <source>Active Airflow Cooling</source>
         <translation>Active Airflow Cooling</translation>
     </message>
     <message>
-        <location filename="../src/qml/components/FanSettingsPopup.qml" line="583"/>
+        <location filename="../src/qml/components/FanSettingsPopup.qml" line="545"/>
         <source>TEMPERATURE</source>
         <translation>TEMPERATURE</translation>
     </message>
     <message>
-        <location filename="../src/qml/components/FanSettingsPopup.qml" line="601"/>
+        <location filename="../src/qml/components/FanSettingsPopup.qml" line="563"/>
         <source>Thermal Load Elevated</source>
         <translation>Thermal Load Elevated</translation>
     </message>
     <message>
-        <location filename="../src/qml/components/FanSettingsPopup.qml" line="602"/>
+        <location filename="../src/qml/components/FanSettingsPopup.qml" line="564"/>
         <source>Moderate Thermals</source>
         <translation>Moderate Thermals</translation>
     </message>
     <message>
-        <location filename="../src/qml/components/FanSettingsPopup.qml" line="603"/>
+        <location filename="../src/qml/components/FanSettingsPopup.qml" line="565"/>
         <source>Optimal Thermal State</source>
         <translation>Optimal Thermal State</translation>
     </message>
     <message>
-        <location filename="../src/qml/components/FanSettingsPopup.qml" line="618"/>
+        <location filename="../src/qml/components/FanSettingsPopup.qml" line="580"/>
         <source>Select Optimization Profile</source>
         <translation>Select Optimization Profile</translation>
     </message>
     <message>
-        <location filename="../src/qml/components/FanSettingsPopup.qml" line="698"/>
+        <location filename="../src/qml/components/FanSettingsPopup.qml" line="660"/>
         <source>Manual Fixed Fan Speed Target</source>
         <translation>Manual Fixed Fan Speed Target</translation>
     </message>
     <message>
-        <location filename="../src/qml/components/FanSettingsPopup.qml" line="770"/>
+        <location filename="../src/qml/components/FanSettingsPopup.qml" line="732"/>
         <source>Quick Speed Presets:</source>
         <translation>Quick Speed Presets:</translation>
     </message>
     <message>
-        <location filename="../src/qml/components/FanSettingsPopup.qml" line="781"/>
+        <location filename="../src/qml/components/FanSettingsPopup.qml" line="744"/>
         <source>0% (Stop)</source>
         <translation>0% (Stop)</translation>
     </message>
     <message>
-        <location filename="../src/qml/components/FanSettingsPopup.qml" line="821"/>
+        <location filename="../src/qml/components/FanSettingsPopup.qml" line="784"/>
         <source>Interactive Custom Fan Curve &amp; Presets</source>
         <translation>Interactive Custom Fan Curve &amp; Presets</translation>
     </message>
     <message>
-        <location filename="../src/qml/components/FanSettingsPopup.qml" line="830"/>
+        <location filename="../src/qml/components/FanSettingsPopup.qml" line="793"/>
         <source>Reset curve</source>
         <translation>Reset curve</translation>
     </message>
     <message>
-        <location filename="../src/qml/components/FanSettingsPopup.qml" line="867"/>
+        <location filename="../src/qml/components/FanSettingsPopup.qml" line="830"/>
         <source>Restore the default balanced fan curve</source>
         <translation>Restore the default balanced fan curve</translation>
     </message>
     <message>
-        <location filename="../src/qml/components/FanSettingsPopup.qml" line="885"/>
+        <location filename="../src/qml/components/FanSettingsPopup.qml" line="848"/>
         <source>Presets:</source>
         <translation>Presets:</translation>
     </message>
     <message>
-        <location filename="../src/qml/components/FanSettingsPopup.qml" line="895"/>
+        <location filename="../src/qml/components/FanSettingsPopup.qml" line="858"/>
         <source>Zero-dB Stealth</source>
         <translation>Zero-dB Stealth</translation>
     </message>
     <message>
-        <location filename="../src/qml/components/FanSettingsPopup.qml" line="915"/>
+        <location filename="../src/qml/components/FanSettingsPopup.qml" line="878"/>
         <source>Aggressive</source>
         <translation>Aggressive</translation>
     </message>
     <message>
-        <location filename="../src/qml/components/FanSettingsPopup.qml" line="925"/>
+        <location filename="../src/qml/components/FanSettingsPopup.qml" line="888"/>
         <source>Stepped</source>
         <translation>Stepped</translation>
     </message>
     <message>
-        <location filename="../src/qml/components/FanSettingsPopup.qml" line="1143"/>
+        <location filename="../src/qml/components/FanSettingsPopup.qml" line="1080"/>
+        <source>Below %1 this card runs its fan by itself.</source>
+        <translation>Below %1 this card runs its fan by itself.</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/components/FanSettingsPopup.qml" line="1114"/>
         <source>Point %1 (%2°C)</source>
         <translation>Point %1 (%2°C)</translation>
     </message>
     <message>
-        <location filename="../src/qml/components/FanSettingsPopup.qml" line="1213"/>
+        <location filename="../src/qml/components/FanSettingsPopup.qml" line="1182"/>
         <source>Profile Cooling Dynamics</source>
         <translation>Profile Cooling Dynamics</translation>
     </message>
     <message>
-        <location filename="../src/qml/components/FanSettingsPopup.qml" line="1224"/>
+        <location filename="../src/qml/components/FanSettingsPopup.qml" line="1193"/>
         <source>Aggressive cooling: 45% minimum speed floor, ramping rapidly to 80% at 65°C and 100% at 82°C for heavy compute/gaming.</source>
         <translation>Aggressive cooling: 45% minimum speed floor, ramping rapidly to 80% at 65°C and 100% at 82°C for heavy compute/gaming.</translation>
     </message>
     <message>
-        <location filename="../src/qml/components/FanSettingsPopup.qml" line="1226"/>
+        <location filename="../src/qml/components/FanSettingsPopup.qml" line="1195"/>
         <source>Optimized baseline: 30% speed floor, dynamically balancing acoustic comfort and thermal dissipation.</source>
         <translation>Optimized baseline: 30% speed floor, dynamically balancing acoustic comfort and thermal dissipation.</translation>
     </message>
     <message>
-        <location filename="../src/qml/components/FanSettingsPopup.qml" line="1245"/>
+        <location filename="../src/qml/components/FanSettingsPopup.qml" line="1214"/>
         <source>Emergency 100% Thermal Guard Threshold</source>
         <translation>Emergency 100% Thermal Guard Threshold</translation>
     </message>
     <message>
-        <location filename="../src/qml/components/FanSettingsPopup.qml" line="1316"/>
-        <source>Testing (100%)...</source>
-        <translation>Testing (100%)...</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/components/FanSettingsPopup.qml" line="1316"/>
-        <source>Quick Test 100%</source>
-        <translation>Quick Test 100%</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/components/FanSettingsPopup.qml" line="1346"/>
-        <source>Direct fan control unavailable</source>
-        <translation>Direct fan control unavailable</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/components/FanSettingsPopup.qml" line="1356"/>
-        <source>GPU fan test could not start. Enable NVIDIA Coolbits / fan control first.</source>
-        <translation>GPU fan test could not start. Enable NVIDIA Coolbits / fan control first.</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/components/FanSettingsPopup.qml" line="1403"/>
+        <location filename="../src/qml/components/FanSettingsPopup.qml" line="1352"/>
         <source>Apply &amp; Save Settings</source>
         <translation>Apply &amp; Save Settings</translation>
     </message>
     <message>
-        <location filename="../src/qml/components/FanSettingsPopup.qml" line="493"/>
+        <location filename="../src/qml/components/FanSettingsPopup.qml" line="453"/>
+        <location filename="../src/qml/components/FanSettingsPopup.qml" line="514"/>
         <location filename="../src/qml/components/FanSettingsPopup.qml" line="552"/>
-        <location filename="../src/qml/components/FanSettingsPopup.qml" line="590"/>
         <source>No sample</source>
         <translation>No sample</translation>
     </message>
     <message>
-        <location filename="../src/qml/components/FanSettingsPopup.qml" line="561"/>
+        <location filename="../src/qml/components/FanSettingsPopup.qml" line="523"/>
         <source>Fan stopped</source>
         <translation>Fan stopped</translation>
     </message>
     <message>
-        <location filename="../src/qml/components/FanSettingsPopup.qml" line="1222"/>
+        <location filename="../src/qml/components/FanSettingsPopup.qml" line="1191"/>
         <source>Acoustic priority requests lower fan duty. The achievable speed depends on hardware and thermal limits.</source>
         <translation>Acoustic priority requests lower fan duty. The achievable speed depends on hardware and thermal limits.</translation>
     </message>
     <message>
-        <location filename="../src/qml/components/FanSettingsPopup.qml" line="177"/>
-        <source>Some fan settings could not be applied or verified.</source>
-        <translation>Some fan settings could not be applied or verified.</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/components/FanSettingsPopup.qml" line="451"/>
+        <location filename="../src/qml/components/FanSettingsPopup.qml" line="411"/>
         <source>Thermal protection is active.</source>
         <translation>Thermal protection is active.</translation>
     </message>
     <message>
-        <location filename="../src/qml/components/FanSettingsPopup.qml" line="453"/>
+        <location filename="../src/qml/components/FanSettingsPopup.qml" line="413"/>
         <source>Fan control is unavailable until the controller provides a current sample.</source>
         <translation>Fan control is unavailable until the controller provides a current sample.</translation>
     </message>
     <message>
-        <location filename="../src/qml/components/FanSettingsPopup.qml" line="724"/>
+        <location filename="../src/qml/components/FanSettingsPopup.qml" line="414"/>
+        <source>The speed of this fan can no longer be set.</source>
+        <translation>The speed of this fan can no longer be set.</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/components/FanSettingsPopup.qml" line="686"/>
         <source>Manual fan speed (%)</source>
         <translation>Manual fan speed (%)</translation>
     </message>
     <message>
-        <location filename="../src/qml/components/FanSettingsPopup.qml" line="987"/>
+        <location filename="../src/qml/components/FanSettingsPopup.qml" line="951"/>
         <source>Fan speed by temperature</source>
         <translation>Fan speed by temperature</translation>
     </message>
     <message>
-        <location filename="../src/qml/components/FanSettingsPopup.qml" line="1159"/>
+        <location filename="../src/qml/components/FanSettingsPopup.qml" line="1130"/>
         <source>Fan speed for point %1 (%)</source>
         <translation>Fan speed for point %1 (%)</translation>
     </message>
     <message>
-        <location filename="../src/qml/components/FanSettingsPopup.qml" line="1263"/>
+        <location filename="../src/qml/components/FanSettingsPopup.qml" line="1232"/>
         <source>Thermal limit (°C)</source>
         <translation>Thermal limit (°C)</translation>
     </message>
     <message>
-        <location filename="../src/qml/components/FanSettingsPopup.qml" line="302"/>
+        <location filename="../src/qml/components/FanSettingsPopup.qml" line="269"/>
         <source>Fan name</source>
         <translation>Fan name</translation>
     </message>
     <message>
-        <location filename="../src/qml/components/FanSettingsPopup.qml" line="323"/>
+        <location filename="../src/qml/components/FanSettingsPopup.qml" line="290"/>
         <source>Save fan name</source>
         <translation>Save fan name</translation>
     </message>
     <message>
-        <location filename="../src/qml/components/FanSettingsPopup.qml" line="1368"/>
+        <location filename="../src/qml/components/FanSettingsPopup.qml" line="1285"/>
+        <source>Stop the test</source>
+        <translation>Stop the test</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/components/FanSettingsPopup.qml" line="1285"/>
+        <source>Test at full speed</source>
+        <translation>Test at full speed</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/components/FanSettingsPopup.qml" line="1317"/>
         <source>The fan controller accepted the requested settings.</source>
         <translation>The fan controller accepted the requested settings.</translation>
     </message>
@@ -4114,17 +4007,17 @@ No packages will be installed automatically.</translation>
     </message>
     <message>
         <location filename="../src/qml/Main.qml" line="100"/>
-        <location filename="../src/main.cpp" line="801"/>
+        <location filename="../src/main.cpp" line="812"/>
         <source>Settings</source>
         <translation>Settings</translation>
     </message>
     <message>
-        <location filename="../src/main.cpp" line="793"/>
+        <location filename="../src/main.cpp" line="804"/>
         <source>Open Hardware Center</source>
         <translation>Open Hardware Center</translation>
     </message>
     <message>
-        <location filename="../src/main.cpp" line="802"/>
+        <location filename="../src/main.cpp" line="813"/>
         <source>Quit</source>
         <translation>Quit</translation>
     </message>
@@ -4145,13 +4038,13 @@ No packages will be installed automatically.</translation>
     </message>
     <message>
         <location filename="../src/qml/Main.qml" line="84"/>
-        <location filename="../src/main.cpp" line="796"/>
+        <location filename="../src/main.cpp" line="807"/>
         <source>System Monitor</source>
         <translation>System Monitor</translation>
     </message>
     <message>
         <location filename="../src/qml/Main.qml" line="85"/>
-        <location filename="../src/main.cpp" line="798"/>
+        <location filename="../src/main.cpp" line="809"/>
         <source>Live Telemetry</source>
         <translation>Live Telemetry</translation>
     </message>
@@ -4167,13 +4060,13 @@ No packages will be installed automatically.</translation>
     </message>
     <message>
         <location filename="../src/qml/Main.qml" line="89"/>
-        <location filename="../src/main.cpp" line="799"/>
+        <location filename="../src/main.cpp" line="810"/>
         <source>Cooling</source>
         <translation>Cooling</translation>
     </message>
     <message>
         <location filename="../src/qml/Main.qml" line="90"/>
-        <location filename="../src/main.cpp" line="800"/>
+        <location filename="../src/main.cpp" line="811"/>
         <source>Power</source>
         <translation>Power</translation>
     </message>
@@ -4209,37 +4102,37 @@ No packages will be installed automatically.</translation>
     </message>
     <message>
         <location filename="../src/qml/Main.qml" line="82"/>
-        <location filename="../src/main.cpp" line="794"/>
+        <location filename="../src/main.cpp" line="805"/>
         <source>System Health</source>
         <translation>System Health</translation>
     </message>
     <message>
-        <location filename="../src/main.cpp" line="778"/>
+        <location filename="../src/main.cpp" line="789"/>
         <source>Control1 connected</source>
         <translation>Control1 connected</translation>
     </message>
     <message>
-        <location filename="../src/main.cpp" line="787"/>
+        <location filename="../src/main.cpp" line="798"/>
         <source>Control1 unavailable</source>
         <translation>Control1 unavailable</translation>
     </message>
     <message>
-        <location filename="../src/main.cpp" line="780"/>
+        <location filename="../src/main.cpp" line="791"/>
         <source>Control1 connection lost</source>
         <translation>Control1 connection lost</translation>
     </message>
     <message>
-        <location filename="../src/main.cpp" line="782"/>
+        <location filename="../src/main.cpp" line="793"/>
         <source>Reconnecting to Control1</source>
         <translation>Reconnecting to Control1</translation>
     </message>
     <message>
-        <location filename="../src/main.cpp" line="785"/>
+        <location filename="../src/main.cpp" line="796"/>
         <source>Control1 status unknown</source>
         <translation>Control1 status unknown</translation>
     </message>
     <message>
-        <location filename="../src/main.cpp" line="834"/>
+        <location filename="../src/main.cpp" line="845"/>
         <source>%1°C (threshold: %2°C)</source>
         <translation>%1°C (threshold: %2°C)</translation>
     </message>
@@ -7189,26 +7082,26 @@ Continue only if you accept these terms.</translation>
     </message>
     <message>
         <location filename="../src/qml/style/StatusText.js" line="38"/>
-        <location filename="../src/qml/style/StatusText.js" line="74"/>
+        <location filename="../src/qml/style/StatusText.js" line="103"/>
         <source>Enabled</source>
         <translation>Enabled</translation>
     </message>
     <message>
         <location filename="../src/qml/style/StatusText.js" line="39"/>
-        <location filename="../src/qml/style/StatusText.js" line="75"/>
+        <location filename="../src/qml/style/StatusText.js" line="104"/>
         <source>Disabled</source>
         <translation>Disabled</translation>
     </message>
     <message>
         <location filename="../src/qml/style/StatusText.js" line="40"/>
-        <location filename="../src/qml/style/StatusText.js" line="69"/>
+        <location filename="../src/qml/style/StatusText.js" line="98"/>
         <source>Not found</source>
         <translation>Not found</translation>
     </message>
     <message>
         <location filename="../src/qml/style/StatusText.js" line="41"/>
-        <location filename="../src/qml/style/StatusText.js" line="76"/>
-        <location filename="../src/qml/style/StatusText.js" line="163"/>
+        <location filename="../src/qml/style/StatusText.js" line="105"/>
+        <location filename="../src/qml/style/StatusText.js" line="192"/>
         <source>Unknown</source>
         <translation>Unknown</translation>
     </message>
@@ -7228,122 +7121,182 @@ Continue only if you accept these terms.</translation>
         <translation>Could not verify</translation>
     </message>
     <message>
-        <location filename="../src/qml/style/StatusText.js" line="51"/>
+        <location filename="../src/qml/style/StatusText.js" line="55"/>
+        <source>Permission was not given, so nothing was changed.</source>
+        <translation>Permission was not given, so nothing was changed.</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/style/StatusText.js" line="56"/>
+        <source>The graphics card is too hot, so its fan stays at full speed.</source>
+        <translation>The graphics card is too hot, so its fan stays at full speed.</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/style/StatusText.js" line="57"/>
+        <source>Another change is still being made. Try again in a moment.</source>
+        <translation>Another change is still being made. Try again in a moment.</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/style/StatusText.js" line="58"/>
+        <source>This hardware does not allow the change.</source>
+        <translation>This hardware does not allow the change.</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/style/StatusText.js" line="59"/>
+        <source>The hardware does not accept this value.</source>
+        <translation>The hardware does not accept this value.</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/style/StatusText.js" line="60"/>
+        <source>The graphics card&apos;s temperature cannot be read right now, so its fan was not changed.</source>
+        <translation>The graphics card&apos;s temperature cannot be read right now, so its fan was not changed.</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/style/StatusText.js" line="61"/>
+        <source>The driver refused the change.</source>
+        <translation>The driver refused the change.</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/style/StatusText.js" line="69"/>
+        <source>Processor fan</source>
+        <translation>Processor fan</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/style/StatusText.js" line="70"/>
+        <source>Graphics card fan</source>
+        <translation>Graphics card fan</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/style/StatusText.js" line="71"/>
+        <source>Middle fan</source>
+        <translation>Middle fan</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/style/StatusText.js" line="72"/>
+        <source>Case fan</source>
+        <translation>Case fan</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/style/StatusText.js" line="75"/>
+        <source>%1 fan</source>
+        <translation>%1 fan</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/style/StatusText.js" line="80"/>
         <source>Power saver</source>
         <translation>Power saver</translation>
     </message>
     <message>
-        <location filename="../src/qml/style/StatusText.js" line="53"/>
+        <location filename="../src/qml/style/StatusText.js" line="82"/>
         <source>Balanced</source>
         <translation>Balanced</translation>
     </message>
     <message>
-        <location filename="../src/qml/style/StatusText.js" line="54"/>
+        <location filename="../src/qml/style/StatusText.js" line="83"/>
         <source>Performance</source>
         <translation>Performance</translation>
     </message>
     <message>
-        <location filename="../src/qml/style/StatusText.js" line="61"/>
+        <location filename="../src/qml/style/StatusText.js" line="90"/>
         <source>Integrated</source>
         <translation>Integrated</translation>
     </message>
     <message>
-        <location filename="../src/qml/style/StatusText.js" line="62"/>
+        <location filename="../src/qml/style/StatusText.js" line="91"/>
         <source>Dedicated</source>
         <translation>Dedicated</translation>
     </message>
     <message>
-        <location filename="../src/qml/style/StatusText.js" line="63"/>
+        <location filename="../src/qml/style/StatusText.js" line="92"/>
         <source>Virtual</source>
         <translation>Virtual</translation>
     </message>
     <message>
-        <location filename="../src/qml/style/StatusText.js" line="157"/>
+        <location filename="../src/qml/style/StatusText.js" line="186"/>
         <source>Running</source>
         <translation>Running</translation>
     </message>
     <message>
-        <location filename="../src/qml/style/StatusText.js" line="158"/>
+        <location filename="../src/qml/style/StatusText.js" line="187"/>
         <source>Waiting</source>
         <translation>Waiting</translation>
     </message>
     <message>
-        <location filename="../src/qml/style/StatusText.js" line="159"/>
+        <location filename="../src/qml/style/StatusText.js" line="188"/>
         <source>Waiting for a device</source>
         <translation>Waiting for a device</translation>
     </message>
     <message>
-        <location filename="../src/qml/style/StatusText.js" line="160"/>
+        <location filename="../src/qml/style/StatusText.js" line="189"/>
         <source>Paused</source>
         <translation>Paused</translation>
     </message>
     <message>
-        <location filename="../src/qml/style/StatusText.js" line="161"/>
+        <location filename="../src/qml/style/StatusText.js" line="190"/>
         <source>Paused by a debugger</source>
         <translation>Paused by a debugger</translation>
     </message>
     <message>
-        <location filename="../src/qml/style/StatusText.js" line="162"/>
+        <location filename="../src/qml/style/StatusText.js" line="191"/>
         <source>Finished</source>
         <translation>Finished</translation>
     </message>
     <message>
-        <location filename="../src/qml/style/StatusText.js" line="170"/>
+        <location filename="../src/qml/style/StatusText.js" line="199"/>
         <source>It is using the processor at the moment.</source>
         <translation>It is using the processor at the moment.</translation>
     </message>
     <message>
-        <location filename="../src/qml/style/StatusText.js" line="172"/>
+        <location filename="../src/qml/style/StatusText.js" line="201"/>
         <source>This is normal. It uses no processor time now and wakes up when there is something to do.</source>
         <translation>This is normal. It uses no processor time now and wakes up when there is something to do.</translation>
     </message>
     <message>
-        <location filename="../src/qml/style/StatusText.js" line="174"/>
+        <location filename="../src/qml/style/StatusText.js" line="203"/>
         <source>It waits for a disk, a network drive or another device to answer. This usually takes a moment, and it cannot be ended until then. If it stays like this, check the device or restart the computer.</source>
         <translation>It waits for a disk, a network drive or another device to answer. This usually takes a moment, and it cannot be ended until then. If it stays like this, check the device or restart the computer.</translation>
     </message>
     <message>
-        <location filename="../src/qml/style/StatusText.js" line="176"/>
+        <location filename="../src/qml/style/StatusText.js" line="205"/>
         <source>It was put on hold, for example with Ctrl+Z in a terminal. It keeps its memory but does nothing until you resume or end it.</source>
         <translation>It was put on hold, for example with Ctrl+Z in a terminal. It keeps its memory but does nothing until you resume or end it.</translation>
     </message>
     <message>
-        <location filename="../src/qml/style/StatusText.js" line="178"/>
+        <location filename="../src/qml/style/StatusText.js" line="207"/>
         <source>A developer tool is examining it and lets it continue later.</source>
         <translation>A developer tool is examining it and lets it continue later.</translation>
     </message>
     <message>
-        <location filename="../src/qml/style/StatusText.js" line="180"/>
+        <location filename="../src/qml/style/StatusText.js" line="209"/>
         <source>It has already ended and uses neither memory nor processor time. The entry disappears when the application that started it takes note or closes.</source>
         <translation>It has already ended and uses neither memory nor processor time. The entry disappears when the application that started it takes note or closes.</translation>
     </message>
     <message>
-        <location filename="../src/qml/style/StatusText.js" line="181"/>
+        <location filename="../src/qml/style/StatusText.js" line="210"/>
         <source>The system did not report a state.</source>
         <translation>The system did not report a state.</translation>
     </message>
     <message>
-        <location filename="../src/qml/style/StatusText.js" line="188"/>
+        <location filename="../src/qml/style/StatusText.js" line="217"/>
         <source>Page or window content</source>
         <translation>Page or window content</translation>
     </message>
     <message>
-        <location filename="../src/qml/style/StatusText.js" line="189"/>
+        <location filename="../src/qml/style/StatusText.js" line="218"/>
         <source>Graphics</source>
         <translation>Graphics</translation>
     </message>
     <message>
-        <location filename="../src/qml/style/StatusText.js" line="190"/>
+        <location filename="../src/qml/style/StatusText.js" line="219"/>
         <source>Starts other processes</source>
         <translation>Starts other processes</translation>
     </message>
     <message>
-        <location filename="../src/qml/style/StatusText.js" line="191"/>
+        <location filename="../src/qml/style/StatusText.js" line="220"/>
         <source>Helper</source>
         <translation>Helper</translation>
     </message>
     <message>
-        <location filename="../src/qml/style/StatusText.js" line="192"/>
+        <location filename="../src/qml/style/StatusText.js" line="221"/>
         <source>Crash reports</source>
         <translation>Crash reports</translation>
     </message>
@@ -7353,17 +7306,17 @@ Continue only if you accept these terms.</translation>
         <translation>Limited</translation>
     </message>
     <message>
-        <location filename="../src/qml/style/StatusText.js" line="94"/>
+        <location filename="../src/qml/style/StatusText.js" line="123"/>
         <source>%1 %2</source>
         <translation>%1 %2</translation>
     </message>
     <message>
-        <location filename="../src/qml/style/StatusText.js" line="85"/>
+        <location filename="../src/qml/style/StatusText.js" line="114"/>
         <source>%1%</source>
         <translation>%1%</translation>
     </message>
     <message>
-        <location filename="../src/qml/style/StatusText.js" line="52"/>
+        <location filename="../src/qml/style/StatusText.js" line="81"/>
         <source>Quiet</source>
         <translation>Quiet</translation>
     </message>
@@ -7388,107 +7341,107 @@ Continue only if you accept these terms.</translation>
         <translation>No services reported</translation>
     </message>
     <message>
-        <location filename="../src/qml/style/StatusText.js" line="99"/>
+        <location filename="../src/qml/style/StatusText.js" line="128"/>
         <source>The firmware update service is not installed.</source>
         <translation>The firmware update service is not installed.</translation>
     </message>
     <message>
-        <location filename="../src/qml/style/StatusText.js" line="101"/>
+        <location filename="../src/qml/style/StatusText.js" line="130"/>
         <source>The firmware update service is unavailable.</source>
         <translation>The firmware update service is unavailable.</translation>
     </message>
     <message>
-        <location filename="../src/qml/style/StatusText.js" line="102"/>
+        <location filename="../src/qml/style/StatusText.js" line="131"/>
         <source>Permission to read firmware information was denied.</source>
         <translation>Permission to read firmware information was denied.</translation>
     </message>
     <message>
-        <location filename="../src/qml/style/StatusText.js" line="103"/>
+        <location filename="../src/qml/style/StatusText.js" line="132"/>
         <source>Could not read the firmware inventory.</source>
         <translation>Could not read the firmware inventory.</translation>
     </message>
     <message>
-        <location filename="../src/qml/style/StatusText.js" line="104"/>
+        <location filename="../src/qml/style/StatusText.js" line="133"/>
         <source>The firmware update service status could not be verified.</source>
         <translation>The firmware update service status could not be verified.</translation>
     </message>
     <message>
-        <location filename="../src/qml/style/StatusText.js" line="110"/>
+        <location filename="../src/qml/style/StatusText.js" line="139"/>
         <source>The update candidate meets the reported requirements.</source>
         <translation>The update candidate meets the reported requirements.</translation>
     </message>
     <message>
-        <location filename="../src/qml/style/StatusText.js" line="111"/>
+        <location filename="../src/qml/style/StatusText.js" line="140"/>
         <source>Connect AC power before updating.</source>
         <translation>Connect AC power before updating.</translation>
     </message>
     <message>
-        <location filename="../src/qml/style/StatusText.js" line="112"/>
+        <location filename="../src/qml/style/StatusText.js" line="141"/>
         <source>Charge the battery before updating.</source>
         <translation>Charge the battery before updating.</translation>
     </message>
     <message>
-        <location filename="../src/qml/style/StatusText.js" line="113"/>
+        <location filename="../src/qml/style/StatusText.js" line="142"/>
         <source>The device firmware is locked.</source>
         <translation>The device firmware is locked.</translation>
     </message>
     <message>
-        <location filename="../src/qml/style/StatusText.js" line="114"/>
+        <location filename="../src/qml/style/StatusText.js" line="143"/>
         <source>The device reported a condition that prevents updating.</source>
         <translation>The device reported a condition that prevents updating.</translation>
     </message>
     <message>
-        <location filename="../src/qml/style/StatusText.js" line="115"/>
+        <location filename="../src/qml/style/StatusText.js" line="144"/>
         <source>Firmware updates are not supported for this device through this service.</source>
         <translation>Firmware updates are not supported for this device through this service.</translation>
     </message>
     <message>
-        <location filename="../src/qml/style/StatusText.js" line="116"/>
+        <location filename="../src/qml/style/StatusText.js" line="145"/>
         <source>No update candidate was found.</source>
         <translation>No update candidate was found.</translation>
     </message>
     <message>
-        <location filename="../src/qml/style/StatusText.js" line="117"/>
+        <location filename="../src/qml/style/StatusText.js" line="146"/>
         <source>Update eligibility could not be verified.</source>
         <translation>Update eligibility could not be verified.</translation>
     </message>
     <message>
-        <location filename="../src/qml/style/StatusText.js" line="123"/>
+        <location filename="../src/qml/style/StatusText.js" line="152"/>
         <source>Not required</source>
         <translation>Not required</translation>
     </message>
     <message>
-        <location filename="../src/qml/style/StatusText.js" line="125"/>
+        <location filename="../src/qml/style/StatusText.js" line="154"/>
         <source>Requirement not met</source>
         <translation>Requirement not met</translation>
     </message>
     <message>
-        <location filename="../src/qml/style/StatusText.js" line="132"/>
+        <location filename="../src/qml/style/StatusText.js" line="161"/>
         <source>A firmware update is pending.</source>
         <translation>A firmware update is pending.</translation>
     </message>
     <message>
-        <location filename="../src/qml/style/StatusText.js" line="133"/>
+        <location filename="../src/qml/style/StatusText.js" line="162"/>
         <source>The device reports a successful firmware update.</source>
         <translation>The device reports a successful firmware update.</translation>
     </message>
     <message>
-        <location filename="../src/qml/style/StatusText.js" line="134"/>
+        <location filename="../src/qml/style/StatusText.js" line="163"/>
         <source>The device reports a failed firmware update.</source>
         <translation>The device reports a failed firmware update.</translation>
     </message>
     <message>
-        <location filename="../src/qml/style/StatusText.js" line="135"/>
+        <location filename="../src/qml/style/StatusText.js" line="164"/>
         <source>The device reports a temporary firmware update failure.</source>
         <translation>The device reports a temporary firmware update failure.</translation>
     </message>
     <message>
-        <location filename="../src/qml/style/StatusText.js" line="136"/>
+        <location filename="../src/qml/style/StatusText.js" line="165"/>
         <source>Restart to complete the firmware update.</source>
         <translation>Restart to complete the firmware update.</translation>
     </message>
     <message>
-        <location filename="../src/qml/style/StatusText.js" line="137"/>
+        <location filename="../src/qml/style/StatusText.js" line="166"/>
         <source>The firmware update status could not be verified.</source>
         <translation>The firmware update status could not be verified.</translation>
     </message>
