@@ -9,6 +9,13 @@ BusName=io.github.ProjectRoASD.rocontrol
 ExecStart=@CMAKE_INSTALL_FULL_BINDIR@/ro-control --daemon --system
 StateDirectory=ro-control
 StateDirectoryMode=0700
+# A card keeps a fixed fan speed after the service has ended. This undoes it,
+# also after a crash or a signal that Restart= does not react to.
+ExecStopPost=-@CMAKE_INSTALL_FULL_BINDIR@/ro-control --restore-fans
+# Remembers that a fixed fan speed was left behind.
+RuntimeDirectory=ro-control
+RuntimeDirectoryMode=0700
+RuntimeDirectoryPreserve=yes
 UMask=0077
 NoNewPrivileges=yes
 PrivateTmp=yes

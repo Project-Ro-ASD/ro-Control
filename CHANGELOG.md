@@ -39,6 +39,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   cannot be changed says why. The page is only in the menu if the computer has
   such a setting; most desktop computers do not.
 - A system service has the same name everywhere in Turkish.
+- `ro-control power set-clocks` accepts what the card reports as its range,
+  instead of fixed limits, and refuses other values instead of changing them.
+- The fan page only shows the wizard and the profiles when a fan can be set, and
+  says why when none can.
 
 ### Removed
 
@@ -47,9 +51,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - "Game mode and power profile" in the details of a process, and its row in
   System Health. A mode saved there for an application was never applied. The
   Power page still shows whether GameMode is on.
+- The Coolbits setting, which only `nvidia-settings` needed.
 
 ### Fixed
 
+- The fan speed and the clock offsets of NVIDIA cards could not be set. The
+  service used `nvidia-settings`, which needs the desktop session of the user.
+  It uses the driver's own library (NVML) now, so the temperature protection
+  works on these cards too.
+- After a crash of the service, or when the application was closed during a fan
+  test, a fan stayed at the speed that ro-Control had set.
 - A failed driver build was reported as a success, because `akmods` always
   exits with 0. The installed module is checked now.
 - The driver was copied into the boot image. After an update outside ro-Control

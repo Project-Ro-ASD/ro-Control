@@ -54,13 +54,12 @@ The selection record is recorded atomically as the UUID and the last seen index 
 
 ---
 
-## 3. Session Dependent Hardware Ways
+## 3. How the Service Reaches the Hardware
 
 - **Linux `hwmon` (`/sys/class/hwmon`) and `nvidia-smi` (power limit, permanent mode):** Root is read and written directly from session by authorized system service.
-- **NVIDIA `nvidia-settings` (NV-CONTROL fan and clock offsets):** X11 `DISPLAY` and `XAUTHORITY` are a dependent way to log in which requires.
-  - **Karar:** The only owner of the policy decision is the system service.
-  - System service allows direct control over `hwmon`/`nvidia-smi` in its context.
-  - NV-CONTROL is available only with an active graphical session and Coolbits. If the system service lacks `DISPLAY`, the capability explicitly reports `session_required` / `telemetry_only`. The session bridge can relay a verified policy decision from the system service. It cannot make a policy decision on the client’s behalf.
+- **NVIDIA NVML (fan speed and clock offsets):** The service loads the driver's own library, `libnvidia-ml.so.1`, at run time. It needs neither a graphical session nor Coolbits, unlike `nvidia-settings` (NV-CONTROL), which it replaced and which could not work from the service. Without the driver these controls do not exist.
+  - **Decision:** The only owner of the policy decision is the system service. The session bridge can relay a decision of the service. It cannot make one on the client’s behalf.
+  - A card keeps a fixed fan speed after the process that set it has ended. The service returns the fans to the hardware when it stops, and systemd runs `ro-control --restore-fans` after every end of the service, including a crash.
 
 ---
 

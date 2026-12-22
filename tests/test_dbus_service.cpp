@@ -28,6 +28,7 @@
 #include <unistd.h>
 #endif
 
+#include "fakenvidiadriver.h"
 #include "fan/fancontroller.h"
 #include "monitor/cpumonitor.h"
 #include "monitor/diskmonitor.h"
@@ -582,6 +583,50 @@ esac
     QVERIFY(!adaptor.SelectGpu(0));
     QVERIFY(!adaptor.SetFanMode(QStringLiteral("silent")));
     QCOMPARE(adaptor.GetFanModes().size(), 6);
+  }
+
+  void testNvidiaCardLimitsAreExplained() {
+    FakeNvidiaDriver driver;
+    driver.set("card0/temperature", 55);
+    // The other tests use fans in sysfs and a card that accepts everything.
+    qunsetenv("RO_CONTROL_FAN_SYSFS_ROOT");
+    qunsetenv("RO_CONTROL_MOCK_POWER_CONTROL");
+    const auto restoreEnvironment = qScopeGuard([this] {
+      qputenv("RO_CONTROL_FAN_SYSFS_ROOT",
+              m_environment.filePath("hwmon").toUtf8());
+      qputenv("RO_CONTROL_MOCK_POWER_CONTROL", "1");
+    });
+
+    FanController fan;
+    // Like a laptop card that sleeps while the service starts.
+    driver.set("errors/nvmlDeviceGetClockOffsets", 999);
+    PowerController power;
+    QVERIFY(!power.clockOffsetSupported());
+    driver.set("errors/nvmlDeviceGetClockOffsets", 0);
+    RoControlDBusService service(this, nullptr, nullptr, nullptr, nullptr,
+                                 nullptr, &fan, &power, nullptr, true);
+    QVERIFY2(service.isRegistered(), qPrintable(service.lastError()));
+    QProcess authority;
+    const auto stopAuthority = qScopeGuard([&] { stopChild(authority); });
+    startAuthority(authority, QStringLiteral("allow"));
+
+    const auto tooSlow =
+        controlCall(QStringLiteral("SetFanSpeed"), {QString(), 29});
+    QCOMPARE(tooSlow.code, RoControl::ControlResultCode::InvalidArgument);
+    QVERIFY(tooSlow.message.contains(QStringLiteral("30%")));
+    QCOMPARE(driver.get("writes"), 0);
+    QVERIFY(controlCall(QStringLiteral("SetFanSpeed"), {QString(), 30}).isOk());
+    QCOMPARE(driver.get("card0/speed0"), 30);
+
+    const auto tooFast =
+        controlCall(QStringLiteral("SetClockOffsets"), {QString(), 301, 0});
+    QCOMPARE(tooFast.code, RoControl::ControlResultCode::InvalidArgument);
+    QVERIFY(tooFast.message.contains(QStringLiteral("-300 to 300")));
+    QVERIFY(
+        controlCall(QStringLiteral("SetClockOffsets"), {QString(), 300, 2500})
+            .isOk());
+    QCOMPARE(driver.get("card0/coreOffset"), 300);
+    QCOMPARE(driver.get("card0/memoryOffset"), 2500);
   }
 
   void testControl1ValidationAuthorizationThermalAndHwmon() {

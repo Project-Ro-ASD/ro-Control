@@ -1,5 +1,6 @@
 import QtQuick
 import "../style" as Style
+import "../style/StatusText.js" as Status
 import QtQuick.Controls
 import QtQuick.Layouts
 
@@ -18,7 +19,8 @@ Popup {
     property var activeCurvePoints: []
     property bool saveFeedbackVisible: false
     property bool testingFanActive: false
-    property bool fanTestFailed: false
+    // Below this speed the card runs its fan by itself.
+    readonly property int minSpeed: fanController?.minFanSpeedPercent ?? 0
     property bool editingFanName: false
     property string pendingFanName: ""
     readonly property bool scrollActions: height < Math.round(460 * uiScale)
@@ -28,7 +30,8 @@ Popup {
     readonly property bool hasHardwareControl: hasCurrentSample && currentFan.controllable === true
         && !fanController.safetyOverrideActive
     readonly property real liveSpeed: hasCurrentSample && Number.isFinite(currentFan.speedPercent) ? currentFan.speedPercent : NaN
-    readonly property real liveRpm: hasCurrentSample && Number.isFinite(currentFan.rpm) ? currentFan.rpm : NaN
+    // A negative value means that the card does not report how fast its fan turns.
+    readonly property real liveRpm: hasCurrentSample && currentFan.rpm >= 0 ? currentFan.rpm : NaN
     readonly property real liveTemperature: hasCurrentSample && currentFan.temperatureC > 0 ? currentFan.temperatureC : NaN
     readonly property bool compactLayout: width < Math.round(520 * popup.uiScale)
 
@@ -76,14 +79,13 @@ Popup {
             return;
         currentFan = fanData;
         activeMode = fanData.mode || "auto";
-        activeManualSpeed = fanData.manualSpeedPercent !== undefined ? fanData.manualSpeedPercent : (fanData.speedPercent ?? 50);
+        activeManualSpeed = Math.max(minSpeed, fanData.manualSpeedPercent ?? fanData.speedPercent ?? 50);
         activeThermalThreshold = fanData.thermalThresholdC || 85;
         testingFanActive = false;
-        fanTestFailed = false;
         operationError = "";
         editingFanName = false;
-        pendingFanName = fanData.name || "";
-        
+        pendingFanName = Status.fanName(fanData);
+
         var pts = [];
         if (fanData.customCurvePoints && fanData.customCurvePoints.length > 0) {
             for (var i = 0; i < fanData.customCurvePoints.length; ++i) {
@@ -127,80 +129,54 @@ Popup {
         }
     }
 
-    function modeDescription(mode) {
-        switch (mode) {
-        case "silent":
-            return qsTr("Acoustic priority profile. Minimizes fan noise and delays speed ramp-up for quiet operation.");
-        case "balanced":
-            return qsTr("Dynamically balances thermal dissipation and acoustic comfort based on workload.");
-        case "performance":
-            return qsTr("Aggressive cooling profile providing maximum sustained airflow for heavy loads.");
-        case "manual":
-            return qsTr("Locked fixed fan speed percentage set directly by the manual slider.");
-        case "custom":
-            return qsTr("Multi-point custom temperature-to-speed fan curve with smooth interpolation.");
-        case "auto":
-        default:
-            return qsTr("Automatic cooling curve managed natively by hardware VBIOS / BIOS thermal controllers.");
-        }
+    // Shows whether the change was made. The service answers after it has
+    // written to the hardware.
+    function report(changed) {
+        operationError = changed ? "" : Status.fanChangeFailure(fanController.lastOperationCode);
+        saveFeedbackVisible = changed;
+        if (changed)
+            feedbackTimer.restart();
     }
 
     function applyAllSettings() {
-        if (!currentFan || !popup.fanController || !hasHardwareControl)
+        if (!hasHardwareControl)
             return;
-        saveFeedbackVisible = false;
-        var fanId = currentFan.id;
-        let errors = [];
-        function recordResult(ok) {
-            if (!ok) {
-                const detail = popup.fanController.statusMessage;
-                if (detail && !errors.includes(detail))
-                    errors.push(detail);
-            }
-            return ok;
-        }
-        let success = recordResult(popup.fanController.setFanModeForFan(fanId, activeMode));
-        success = recordResult(popup.fanController.setManualSpeedForFan(fanId, activeManualSpeed)) && success;
-        success = recordResult(popup.fanController.setThermalThresholdForFan(fanId, activeThermalThreshold)) && success;
-        for (let i = 0; i < activeCurvePoints.length; ++i) {
-            const point = activeCurvePoints[i];
-            success = recordResult(popup.fanController.setCustomCurvePointForFan(fanId, i, point.temp, point.speed)) && success;
-        }
-
-        success = recordResult(popup.fanController.applyFanConfiguration(fanId)) && success;
-        if (success) {
-            operationError = "";
-            saveFeedbackVisible = true;
-            feedbackTimer.restart();
-        } else {
-            saveFeedbackVisible = false;
-            operationError = qsTr("Some fan settings could not be applied or verified.")
-                + (errors.length ? "\n" + errors.join("\n") : "");
-        }
+        if (testingFanActive)
+            endTest();
+        const fanId = currentFan.id;
+        // A manual speed switches the service to the manual mode by itself.
+        report((activeThermalThreshold === currentFan.thermalThresholdC
+                || fanController.setThermalThresholdForFan(fanId, activeThermalThreshold))
+            && (activeMode !== "custom" || fanController.setCustomCurveForFan(fanId, activeCurvePoints))
+            && (activeMode === "manual" ? fanController.setManualSpeedForFan(fanId, activeManualSpeed)
+                                        : fanController.setFanModeForFan(fanId, activeMode)));
     }
 
     function resetToAutoMode() {
-        if (!currentFan || !popup.fanController || !hasHardwareControl)
+        if (!hasHardwareControl)
             return;
-        saveFeedbackVisible = false;
-        if (popup.fanController.resetFanToAuto(currentFan.id)) {
+        if (testingFanActive)
+            endTest();
+        const changed = fanController.resetFanToAuto(currentFan.id);
+        if (changed)
             activeMode = "auto";
-            operationError = "";
-            saveFeedbackVisible = true;
-            feedbackTimer.restart();
-        } else {
-            operationError = popup.fanController.statusMessage || qsTr("The automatic fan mode could not be restored.");
-        }
+        report(changed);
     }
 
-    function triggerQuickTest100() {
-        if (!currentFan || !popup.fanController)
-            return;
-        fanTestFailed = !popup.fanController.testFanSpeedForFan(currentFan.id, 100);
-        if (fanTestFailed)
-            return;
-        testingFanActive = true;
-        testDurationTimer.restart();
+    // Full speed for a few seconds, then back to what was set before.
+    function startTest() {
+        saveFeedbackVisible = false;
+        testingFanActive = fanController.testFanSpeedForFan(currentFan.id, 100);
+        operationError = testingFanActive ? "" : Status.fanChangeFailure(fanController.lastOperationCode);
+        if (testingFanActive)
+            testDurationTimer.restart();
+    }
+
+    function endTest() {
+        testDurationTimer.stop();
+        testingFanActive = false;
+        if (!fanController.restoreFanControlForFan(currentFan.id))
+            operationError = Status.fanChangeFailure(fanController.lastOperationCode);
     }
 
     function saveFanName() {
@@ -216,21 +192,12 @@ Popup {
         id: testDurationTimer
         interval: 6000
         repeat: false
-        onTriggered: {
-            popup.testingFanActive = false;
-            if (popup.currentFan && popup.fanController) {
-                popup.fanController.restoreFanControlForFan(popup.currentFan.id);
-            }
-        }
+        onTriggered: popup.endTest()
     }
 
     onClosed: {
-        if (testingFanActive) {
-            testDurationTimer.stop();
-            testingFanActive = false;
-            if (currentFan && fanController)
-                fanController.restoreFanControlForFan(currentFan.id);
-        }
+        if (testingFanActive)
+            endTest();
     }
 
     Timer {
@@ -288,7 +255,7 @@ Popup {
                     spacing: Style.RoTokens.spaceSm
                     Label {
                         visible: !popup.editingFanName
-                        text: popup.currentFan ? popup.currentFan.name : qsTr("Fan Settings & Dynamics")
+                        text: Status.fanName(popup.currentFan)
                         color: popup.textColor
                         font.pixelSize: Math.round(16 * popup.uiScale)
                         font.weight: Font.DemiBold
@@ -372,13 +339,6 @@ Popup {
                     }
                 }
 
-                Label {
-                    Layout.fillWidth: true
-                    text: popup.currentFan ? (qsTr("Hardware Channel: %1 • Interface: %2").arg(popup.currentFan.id).arg(popup.currentFan.channel || "PWM")) : ""
-                    color: popup.softTextColor
-                    font.pixelSize: Math.round(11 * popup.uiScale)
-                    elide: Text.ElideMiddle
-                }
             }
 
             Item {
@@ -451,7 +411,7 @@ Popup {
                         text: popup.fanController?.safetyOverrideActive ? qsTr("Thermal protection is active.")
                             : !popup.fanController?.serviceAvailable || !popup.fanController?.sampleAvailable
                               ? qsTr("Fan control is unavailable until the controller provides a current sample.")
-                              : qsTr("This channel provides telemetry only. Its BIOS, firmware, or driver owns fan control, so ro-Control will not present simulated settings.")
+                              : qsTr("The speed of this fan can no longer be set.")
                         color: popup.infoText
                         font.pixelSize: Math.round(11 * popup.uiScale)
                         wrapMode: Text.WordWrap
@@ -549,7 +509,9 @@ Popup {
                                 }
                                 Item { Layout.fillWidth: true }
                                 Label {
-                                    text: Number.isFinite(popup.liveRpm) ? popup.liveRpm + " RPM" : qsTr("No sample")
+                                    objectName: "fanSettingsRpm"
+                                    text: Number.isFinite(popup.liveRpm) ? popup.liveRpm + " RPM"
+                                        : popup.hasCurrentSample ? qsTr("Unavailable") : qsTr("No sample")
                                     color: popup.textColor
                                     font.pixelSize: Math.round(18 * popup.uiScale)
                                     font.weight: Font.Bold
@@ -723,7 +685,7 @@ Popup {
                                 id: manualPopupSlider
                                 Accessible.name: qsTr("Manual fan speed (%)")
                                 Layout.fillWidth: true
-                                from: 0
+                                from: popup.minSpeed
                                 to: 100
                                 stepSize: 1
                                 value: popup.activeManualSpeed
@@ -773,7 +735,8 @@ Popup {
                                 }
 
                                 Repeater {
-                                    model: [0, 30, 50, 75, 100]
+                                    model: [popup.minSpeed, 30, 50, 75, 100].filter((speed, index) =>
+                                        index === 0 || speed > popup.minSpeed)
 
                                     delegate: Button {
                                         id: presetBtn
@@ -958,7 +921,8 @@ Popup {
                                         }
 
                                         onClicked: {
-                                            popup.activeCurvePoints = presetPopupBtn.modelData.points.slice();
+                                            popup.activeCurvePoints = presetPopupBtn.modelData.points.map(
+                                                point => ({ temp: point.temp, speed: point.speed }));
                                         }
                                     }
                                 }
@@ -1109,6 +1073,15 @@ Popup {
                                 }
                             }
 
+                            Label {
+                                visible: popup.minSpeed > 0
+                                Layout.fillWidth: true
+                                wrapMode: Text.Wrap
+                                text: qsTr("Below %1 this card runs its fan by itself.").arg(Status.percent(popup.minSpeed, 0))
+                                color: popup.softTextColor
+                                font.pixelSize: Math.round(11 * popup.uiScale)
+                            }
+
                             // Point Controls Grid
                             GridLayout {
                                 Layout.fillWidth: true
@@ -1117,14 +1090,12 @@ Popup {
                                 rowSpacing: 6
 
                                 Repeater {
-                                    model: 4
+                                    model: popup.activeCurvePoints
 
                                     delegate: Rectangle {
                                         id: curvePtBox
                                         required property int index
-                                        readonly property var ptData: (popup.activeCurvePoints && popup.activeCurvePoints.length > curvePtBox.index)
-                                                                      ? popup.activeCurvePoints[curvePtBox.index]
-                                                                      : ({ temp: 40 + curvePtBox.index * 15, speed: 30 + curvePtBox.index * 20 })
+                                        readonly property var ptData: popup.activeCurvePoints[index] ?? ({ temp: 0, speed: 0 })
                                         Layout.fillWidth: true
                                         implicitHeight: Math.round(62 * popup.uiScale)
                                         radius: Style.RoTokens.radiusSm
@@ -1163,10 +1134,8 @@ Popup {
                                                 stepSize: 5
                                                 value: curvePtBox.ptData.speed
                                                 onMoved: {
-                                                    if (popup.activeCurvePoints && popup.activeCurvePoints.length > curvePtBox.index) {
-                                                        popup.activeCurvePoints[curvePtBox.index].speed = Math.round(value);
-                                                        curveCanvas.requestPaint();
-                                                    }
+                                                    popup.activeCurvePoints[curvePtBox.index].speed = Math.round(value);
+                                                    curveCanvas.requestPaint();
                                                 }
 
                                                 background: Rectangle {
@@ -1312,13 +1281,12 @@ Popup {
 
             Button {
                 id: testBtn
-                visible: popup.currentFan && popup.currentFan.id === "gpu_0"
-                text: popup.testingFanActive ? qsTr("Testing (100%)...") : qsTr("Quick Test 100%")
+                objectName: "fanStudioTest"
+                text: popup.testingFanActive ? qsTr("Stop the test") : qsTr("Test at full speed")
                 implicitHeight: Math.round(36 * popup.uiScale)
                 Layout.fillWidth: popup.compactLayout
                 hoverEnabled: true
-                enabled: popup.hasHardwareControl && popup.fanController.controlSupported
-                         && !popup.fanController.requestInFlight
+                enabled: popup.hasHardwareControl
 
                 background: Rectangle {
                     radius: Style.RoTokens.radiusSm
@@ -1337,26 +1305,7 @@ Popup {
                     verticalAlignment: Text.AlignVCenter
                 }
 
-                onClicked: popup.triggerQuickTest100()
-            }
-
-            Label {
-                visible: testBtn.visible && !testBtn.enabled
-                Layout.fillWidth: popup.compactLayout
-                text: qsTr("Direct fan control unavailable")
-                wrapMode: Text.Wrap
-                color: popup.softTextColor
-                font.pixelSize: Math.round(11 * popup.uiScale)
-            }
-
-            Label {
-                visible: popup.fanTestFailed
-                Layout.fillWidth: true
-                Layout.columnSpan: popup.compactLayout ? 1 : 4
-                text: qsTr("GPU fan test could not start. Enable NVIDIA Coolbits / fan control first.")
-                color: popup.warningText
-                font.pixelSize: Math.round(11 * popup.uiScale)
-                wrapMode: Text.WordWrap
+                onClicked: popup.testingFanActive ? popup.endTest() : popup.startTest()
             }
 
             StatusBanner {

@@ -192,6 +192,11 @@ void configureParser(QCommandLineParser &parser, const QString &applicationName,
       QStringLiteral("Has no effect; kept for older scripts."));
   proprietaryOption.setFlags(QCommandLineOption::HiddenFromHelp);
   parser.addOption(proprietaryOption);
+  QCommandLineOption restoreFansOption(
+      QStringLiteral("restore-fans"),
+      QStringLiteral("Run by the service manager after the daemon has ended."));
+  restoreFansOption.setFlags(QCommandLineOption::HiddenFromHelp);
+  parser.addOption(restoreFansOption);
   parser.addOption(QCommandLineOption(
       {QStringLiteral("accept-license")},
       QStringLiteral("Confirm that the NVIDIA license was reviewed.")));
@@ -287,6 +292,12 @@ ParsedCommand parseArguments(const QStringList &arguments,
     } else if (sessionBusFlag) {
       command.payload = QStringLiteral("session");
     }
+    return command;
+  }
+
+  if (parser.isSet(QStringLiteral("restore-fans"))) {
+    ParsedCommand command;
+    command.action = CommandAction::RestoreFans;
     return command;
   }
 

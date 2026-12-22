@@ -689,9 +689,6 @@ RoControlDBusService::RoControlDBusService(
         m_fan->updateTemperature(matches ? sample.temperatureC : 0,
                                  sample.deadline,
                                  m_gpu->thermalLimitTemperatureC(), critical);
-        if (matches) {
-          m_fan->updateGpuFanSpeed(m_gpu->fanSpeedPercent());
-        }
       }
       if (m_guard) {
         m_guard->updateGpuTemperature(valid ? sample.temperatureC : 0,
@@ -1639,6 +1636,16 @@ RoControlDBusService::handleSetFanSpeed(const RoControl::DBusCaller &caller,
                 result.message);
     return result;
   }
+  if (percent < m_fan->minFanSpeedPercent()) {
+    result.code = RoControl::ControlResultCode::InvalidArgument;
+    result.data = m_fan->toStateJson();
+    result.message =
+        QStringLiteral("The lowest fan speed that this card accepts is %1%.")
+            .arg(m_fan->minFanSpeedPercent());
+    recordAudit(caller, QStringLiteral("fan.set_speed"), target, result.code,
+                result.message);
+    return result;
+  }
   if (m_fan->safetyOverrideActive()) {
     result.code = RoControl::ControlResultCode::ThermalOverrideActive;
     result.appliedValue = QStringLiteral("100");
@@ -1680,15 +1687,18 @@ RoControlDBusService::handleSetFanSpeed(const RoControl::DBusCaller &caller,
   if (!appliedOk) {
     result.code = RoControl::ControlResultCode::ProviderError;
     result.message =
-        QStringLiteral("Hardware provider failed to apply manual fan speed.");
+        m_fan->statusMessage().isEmpty()
+            ? QStringLiteral("Hardware provider failed to apply manual fan "
+                             "speed.")
+            : m_fan->statusMessage();
     recordAudit(caller, QStringLiteral("fan.set_speed"), target, result.code,
                 result.message);
     return result;
   }
 
   result.code = RoControl::ControlResultCode::Ok;
-  result.message =
-      QStringLiteral("Fan speed set to %1% (manual mode).").arg(percent);
+  result.message = QStringLiteral("Fan speed set to %1% (manual mode).")
+                       .arg(m_fan->appliedSpeedPercent());
   return result;
 }
 
@@ -2222,12 +2232,14 @@ RoControlDBusService::handleSetClockOffsets(const RoControl::DBusCaller &caller,
                 QStringLiteral("Unknown power device target."));
     return result;
   }
-  if (coreMhz < m_power->minCoreOffsetMHz() ||
-      coreMhz > m_power->maxCoreOffsetMHz() ||
-      memMhz < m_power->minMemoryOffsetMHz() ||
-      memMhz > m_power->maxMemoryOffsetMHz()) {
+  if (!m_power->clockOffsetSupported()) {
+    // The card may have slept until now.
+    m_power->readClockOffsets(true);
+  }
+  if (const QString refusal = m_power->clockOffsetRefusal(coreMhz, memMhz);
+      !refusal.isEmpty()) {
     result.code = RoControl::ControlResultCode::InvalidArgument;
-    result.message = QStringLiteral("Clock offsets out of allowed bounds.");
+    result.message = refusal;
     recordAudit(caller, QStringLiteral("power.set_clocks"), target, result.code,
                 result.message);
     return result;
@@ -2236,7 +2248,7 @@ RoControlDBusService::handleSetClockOffsets(const RoControl::DBusCaller &caller,
   const bool isMock =
       qEnvironmentVariableIsSet("RO_CONTROL_MOCK_POWER_CONTROL") ||
       qEnvironmentVariableIsSet("RO_CONTROL_MOCK_FAN_CAPABILITY");
-  if (!m_power->controlSupported() && !isMock) {
+  if (!m_power->clockOffsetSupported() && !isMock) {
     result.code = RoControl::ControlResultCode::Unsupported;
     result.data = m_power->toStateJson();
     result.message =

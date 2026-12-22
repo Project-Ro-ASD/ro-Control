@@ -40,7 +40,8 @@ Remove legacy NVIDIA leftovers.
 Display fan telemetry, RPM, current mode, and hardware capability.
 .TP
 .BI "fan set-speed " "<0-100>"
-Manually set the target fan speed percentage.
+Manually set the target fan speed percentage. A speed below the lowest one that
+the graphics card accepts is refused.
 .TP
 .BI "fan set-mode " "<auto|silent|balanced|performance|manual|custom>"
 Set the active fan cooling profile.
@@ -61,7 +62,8 @@ Set the GPU power limit in Watts (within hardware min/max bounds).
 Apply a predefined or custom GPU power preset.
 .TP
 .BI "power set-clocks " "<core_mhz> <mem_mhz>"
-Set GPU core and memory clock offsets in MHz.
+Set GPU core and memory clock offsets in MHz, within the range that the
+graphics card reports. They are not applied again after a restart.
 .TP
 .BI "power set-persistence " "<on|off>"
 Enable or disable NVIDIA driver persistence daemon mode.
