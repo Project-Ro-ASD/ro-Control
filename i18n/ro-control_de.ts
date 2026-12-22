@@ -3028,37 +3028,17 @@ Es werden keine Pakete automatisch installiert.</translation>
 <context>
     <name>FanController</name>
     <message>
-        <location filename="../src/backend/fan/fancontroller.cpp" line="+329"/>
+        <location filename="../src/backend/fan/fancontroller.cpp" line="+331"/>
         <source>Hardware fan scan complete: %1 channel(s) detected.</source>
         <translation>Hardware-Lüftersuchlauf abgeschlossen: %1 Kanal/Kanäle erkannt.</translation>
     </message>
     <message>
-        <location line="+98"/>
+        <location line="+104"/>
         <source>ro-Control system service is unavailable.</source>
         <translation>Der Systemdienst von Hardware Center ist nicht verfügbar.</translation>
     </message>
     <message>
-        <location line="+446"/>
-        <source>Polkit (pkexec) is not available to configure Coolbits.</source>
-        <translation>Polkit (pkexec) ist zur Konfiguration von Coolbits nicht verfügbar.</translation>
-    </message>
-    <message>
-        <location line="+7"/>
-        <source>Coolbits enabled successfully! A session restart or reboot is required to activate manual fan control.</source>
-        <translation>Coolbits erfolgreich aktiviert! Ein Sitzungsneustart oder Systemneustart ist erforderlich, um die manuelle Lüftersteuerung zu aktivieren.</translation>
-    </message>
-    <message>
-        <location line="+8"/>
-        <source>Failed to enable Coolbits: %1</source>
-        <translation>Coolbits konnte nicht aktiviert werden: %1</translation>
-    </message>
-    <message>
-        <location line="+725"/>
-        <source>Automatic Mode: NVIDIA telemetry active.</source>
-        <translation>Automatischer Modus: NVIDIA-Telemetrie aktiv.</translation>
-    </message>
-    <message>
-        <location line="+147"/>
+        <location line="+1272"/>
         <source>Controllable</source>
         <translation>Steuerbar</translation>
     </message>
@@ -3073,12 +3053,7 @@ Es werden keine Pakete automatisch installiert.</translation>
         <translation>Aktiv (Automatisch)</translation>
     </message>
     <message>
-        <location line="+4"/>
-        <source>Direct hardware fan control active via NV-CONTROL.</source>
-        <translation>Direkte Hardware-Lüftersteuerung über NV-CONTROL aktiv.</translation>
-    </message>
-    <message>
-        <location line="+2"/>
+        <location line="+5"/>
         <source>GPU is in 0 RPM silent mode (temperature &lt; 50°C). Fans automatically spin up under load.</source>
         <translation>GPU befindet sich im lautlosen 0-U/min-Modus (Temperatur &lt; 50°C). Lüfter drehen unter Last automatisch hoch.</translation>
     </message>
@@ -3098,7 +3073,7 @@ Es werden keine Pakete automatisch installiert.</translation>
         <translation>Hauptplatinen-Gehäuselüftungskurve aktiv.</translation>
     </message>
     <message>
-        <location line="+55"/>
+        <location line="+60"/>
         <source>Hardware-managed</source>
         <translation>Hardware-verwaltet</translation>
     </message>
@@ -3108,7 +3083,7 @@ Es werden keine Pakete automatisch installiert.</translation>
         <translation>Live-RPM-Telemetrie ist verfügbar; dieser Kanal wird von der System-Firmware verwaltet.</translation>
     </message>
     <message>
-        <location line="+204"/>
+        <location line="+130"/>
         <source>GPU thermal safety override active at %1°C. Fan forced to 100%.</source>
         <translation>GPU-Überhitzungsschutz bei %1 °C aktiv. Der Lüfter läuft mit voller Drehzahl.</translation>
     </message>
@@ -3123,12 +3098,18 @@ Es werden keine Pakete automatisch installiert.</translation>
         <translation>Für die gesteuerte GPU ist keine Temperatur verfügbar. Automatische Kühlung wurde gewählt.</translation>
     </message>
     <message>
-        <location line="+7"/>
+        <location line="-12"/>
+        <location line="+19"/>
         <source>Automatic Mode: Managed by VBIOS and driver.</source>
         <translation>Automatischer Modus: Verwaltet durch VBIOS und Treiber.</translation>
     </message>
     <message>
-        <location line="+5"/>
+        <location line="-473"/>
+        <source>ro-Control can set the speed of this fan.</source>
+        <translation>ro-Control kann die Drehzahl dieses Lüfters einstellen.</translation>
+    </message>
+    <message>
+        <location line="+478"/>
         <source>Silent Profile Active (%1% @ %2°C).</source>
         <translation>Lautloses Profil aktiv (%1% bei %2°C).</translation>
     </message>
@@ -3153,22 +3134,27 @@ Es werden keine Pakete automatisch installiert.</translation>
         <translation>Benutzerdefinierte Kurve aktiv (%1% bei %2°C).</translation>
     </message>
     <message>
-        <location line="+48"/>
+        <location line="+37"/>
+        <source>The profile asks for less than %1% at %2°C, so the card runs its fans itself.</source>
+        <translation>Das Profil verlangt bei %2°C weniger als %1 %, daher steuert die Karte ihre Lüfter selbst.</translation>
+    </message>
+    <message>
+        <location line="+38"/>
         <source>GPU temperature unavailable. Failed to restore automatic cooling; restoration will be retried.</source>
         <translation>GPU-Temperatur nicht verfügbar. Die automatische Kühlung konnte nicht wiederhergestellt werden; es wird erneut versucht.</translation>
     </message>
     <message>
-        <location line="+80"/>
+        <location line="+103"/>
         <source>Transient hardware error while applying fan speed.</source>
         <translation>Vorübergehender Hardwarefehler beim Setzen der Lüftergeschwindigkeit.</translation>
     </message>
     <message>
-        <location line="+57"/>
-        <source>NVIDIA fan control rejected by driver: Coolbits option is required in Xorg configuration.</source>
-        <translation>NVIDIA-Lüftersteuerung vom Treiber abgelehnt: Coolbits-Option in der Xorg-Konfiguration erforderlich.</translation>
+        <location line="+17"/>
+        <source>The NVIDIA driver did not accept the fan setting: %1</source>
+        <translation>Der NVIDIA-Treiber hat die Lüftereinstellung nicht angenommen: %1</translation>
     </message>
     <message>
-        <location line="+103"/>
+        <location line="+148"/>
         <source>Direct GPU fan control is not available.</source>
         <translation>Direkte GPU-Lüftersteuerung ist nicht verfügbar.</translation>
     </message>
@@ -3181,120 +3167,60 @@ Es werden keine Pakete automatisch installiert.</translation>
 <context>
     <name>FanPage</name>
     <message>
-        <location filename="../src/qml/pages/FanPage.qml" line="+130"/>
-        <location line="+542"/>
+        <location filename="../src/qml/pages/FanPage.qml" line="+138"/>
+        <location line="+465"/>
         <source>Silent</source>
         <translation>Leise</translation>
     </message>
     <message>
-        <location line="-541"/>
-        <location line="+542"/>
-        <location line="+239"/>
+        <location line="-464"/>
+        <location line="+465"/>
+        <location line="+241"/>
         <source>Balanced</source>
         <translation>Ausgewogen</translation>
     </message>
     <message>
-        <location line="-780"/>
-        <location line="+542"/>
+        <location line="-705"/>
+        <location line="+465"/>
         <source>Performance</source>
         <translation>Leistung</translation>
     </message>
     <message>
-        <location line="-541"/>
-        <location line="+542"/>
+        <location line="-464"/>
+        <location line="+465"/>
         <source>Manual</source>
         <translation>Manuell</translation>
     </message>
     <message>
-        <location line="-541"/>
-        <location line="+542"/>
+        <location line="-464"/>
+        <location line="+465"/>
         <source>Custom</source>
         <translation>Benutzerdefiniert</translation>
     </message>
     <message>
-        <location line="-540"/>
-        <location line="+535"/>
+        <location line="-463"/>
+        <location line="+458"/>
         <source>Auto</source>
         <translation>Automatisch</translation>
     </message>
     <message>
-        <location line="-528"/>
-        <source>Acoustic priority profile. Keeps fans quiet and delays ramp-up for quiet operation.</source>
-        <translation>Akustik-Prioritätsprofil. Hält die Lüfter leise und verzögert das Hochdrehen für geräuscharmen Betrieb.</translation>
-    </message>
-    <message>
-        <location line="+8"/>
-        <source>Custom temperature-to-speed curve with hysteresis and response smoothing.</source>
-        <translation>Benutzerdefinierte Temperatur-Geschwindigkeits-Kurve mit Hysterese und Reaktionsglättung.</translation>
-    </message>
-    <message>
-        <location line="+123"/>
-        <source>Cooling Channels (%1)</source>
-        <translation>Kühlkanäle (%1)</translation>
-    </message>
-    <message>
-        <location line="+65"/>
+        <location line="-283"/>
         <location line="+75"/>
         <source>Open fan settings</source>
         <translation>Lüftereinstellungen öffnen</translation>
     </message>
     <message>
-        <location line="+17"/>
+        <location line="+18"/>
         <source>SPEED</source>
         <translation>GESCHWINDIGKEIT</translation>
     </message>
     <message>
-        <location line="+64"/>
+        <location line="+63"/>
         <source>TEMPERATURE</source>
         <translation>TEMPERATUR</translation>
     </message>
     <message>
-        <location line="+49"/>
-        <source>Only one RPM channel is exposed by Linux. CPU and chassis fans will appear automatically when the motherboard firmware or kernel sensor driver publishes their RPM telemetry.</source>
-        <translation>Unter Linux wird nur ein RPM-Kanal bereitgestellt. CPU- und Gehäuselüfter werden automatisch angezeigt, sobald die Mainboard-Firmware oder der Kernel-Sensortreiber deren Telemetrie veröffentlicht.</translation>
-    </message>
-    <message>
-        <location line="+127"/>
-        <source>Hardware dynamic</source>
-        <translation>Hardware-dynamisch</translation>
-    </message>
-    <message>
-        <location line="+2"/>
-        <source>Optimized blend</source>
-        <translation>Optimierte Balance</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Maximum airflow</source>
-        <translation>Maximaler Luftstrom</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Locked speed</source>
-        <translation>Gesperrte Drehzahl</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>User curve</source>
-        <translation>Benutzerkurve</translation>
-    </message>
-    <message>
-        <location line="+96"/>
-        <source>Custom Fan Curve Dynamics &amp; Control Points</source>
-        <translation>Benutzerdefinierte Lüfterkurvendynamik &amp; Kontrollpunkte</translation>
-    </message>
-    <message>
-        <location line="+7"/>
-        <source>Multi-point linear temperature ramp curve mapped to cooling PWM controllers.</source>
-        <translation>Lineare Mehrpunkt-Temperaturkurve, die auf Kühl-PWM-Controller abgebildet ist.</translation>
-    </message>
-    <message>
-        <location line="+13"/>
-        <source>Open Curve Studio &amp; Live Tuner ↗</source>
-        <translation>Kurven-Studio &amp; Live-Tuner öffnen ↗</translation>
-    </message>
-    <message>
-        <location line="+111"/>
+        <location line="+361"/>
         <source>Curve Presets:</source>
         <translation>Kurven-Voreinstellungen:</translation>
     </message>
@@ -3309,7 +3235,7 @@ Es werden keine Pakete automatisch installiert.</translation>
         <translation>Abgestuft</translation>
     </message>
     <message>
-        <location line="+51"/>
+        <location line="+49"/>
         <location line="+20"/>
         <source>Response Smoothing</source>
         <translation>Reaktionsglättung</translation>
@@ -3340,138 +3266,195 @@ Es werden keine Pakete automatisch installiert.</translation>
         <translation>Bereit — Wechselt zu Silent, sobald der Akkubetrieb beginnt.</translation>
     </message>
     <message>
-        <location line="-882"/>
-        <source>Optimized profile dynamically balancing thermal dissipation and acoustic comfort.</source>
-        <translation>Optimiertes Profil, das Wärmeableitung und akustischen Komfort dynamisch ausgleicht.</translation>
-    </message>
-    <message>
-        <location line="+2"/>
-        <source>Aggressive cooling profile providing maximum sustained airflow for heavy workloads.</source>
-        <translation>Aggressives Kühlprofil für maximalen kontinuierlichen Luftstrom bei hoher Belastung.</translation>
-    </message>
-    <message>
-        <location line="+2"/>
-        <source>Fixed fan speed percentage defined directly by the user slider.</source>
-        <translation>Feste Lüftergeschwindigkeit in Prozent, die direkt über den Schieberegler eingestellt wird.</translation>
-    </message>
-    <message>
-        <location line="+5"/>
-        <source>Default automatic profile managed natively by hardware VBIOS and kernel drivers.</source>
-        <translation>Standardmäßiges automatisches Profil, nativ verwaltet von VBIOS und Kerneltreibern.</translation>
-    </message>
-    <message>
-        <location line="+147"/>
+        <location line="-684"/>
         <source>Refresh fan telemetry</source>
         <translation>Lüfter-Telemetrie aktualisieren</translation>
     </message>
     <message>
-        <location line="-14"/>
+        <location line="-10"/>
         <source>Fan Setup Wizard</source>
         <translation>Lüfter-Einrichtungsassistent</translation>
     </message>
     <message>
-        <location line="+52"/>
-        <location line="+46"/>
-        <source>Fan Device</source>
-        <translation>Lüftergerät</translation>
-    </message>
-    <message>
-        <location line="+76"/>
+        <location line="+177"/>
         <source>RPM</source>
         <translation>U/min</translation>
     </message>
     <message>
-        <location line="-21"/>
-        <location line="+62"/>
+        <location line="+41"/>
         <source>--</source>
         <translation>--</translation>
     </message>
     <message>
-        <location line="+72"/>
-        <source>Optimization Profiles &amp; Control</source>
-        <translation>Optimierungsprofile &amp; Steuerung</translation>
-    </message>
-    <message>
-        <location line="+441"/>
+        <location line="+464"/>
         <location line="+22"/>
         <source>Battery Profile Sync</source>
         <translation>Akkuprofil-Synchronisierung</translation>
     </message>
     <message>
-        <location line="-829"/>
+        <location line="-770"/>
         <location line="+7"/>
         <source>%1 °C</source>
         <translation>%1 °C</translation>
     </message>
     <message>
-        <location line="+457"/>
-        <location line="+239"/>
+        <location line="-162"/>
+        <source>The control service is not answering. Fans can only be shown and set while it runs.</source>
+        <translation>Der Steuerungsdienst antwortet nicht. Lüfter können nur angezeigt und eingestellt werden, solange er läuft.</translation>
+    </message>
+    <message>
+        <location line="+4"/>
+        <source>Reading the fans…</source>
+        <translation>Lüfter werden gelesen…</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>This computer does not report any fans.</source>
+        <translation>Dieser Computer meldet keine Lüfter.</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>The graphics driver does not allow the fan speed to be changed.</source>
+        <translation>Der Grafiktreiber lässt keine Änderung der Lüfterdrehzahl zu.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>The hardware of this computer runs its fans itself, so their speeds cannot be set here.</source>
+        <translation>Die Hardware dieses Computers steuert die Lüfter selbst, daher lässt sich ihre Drehzahl hier nicht einstellen.</translation>
+    </message>
+    <message>
+        <location line="+199"/>
+        <source>Fans (%1)</source>
+        <translation>Lüfter (%1)</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Fans</source>
+        <translation>Lüfter</translation>
+    </message>
+    <message>
+        <location line="+300"/>
+        <source>Fan speed</source>
+        <translation>Lüfterdrehzahl</translation>
+    </message>
+    <message>
+        <location line="+19"/>
+        <source>Full speed</source>
+        <translation>Volle Drehzahl</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Applying…</source>
+        <translation>Wird angewendet…</translation>
+    </message>
+    <message>
+        <location line="+15"/>
+        <source>The graphics card reached %1 °C (limit: %2 °C). Its fan runs at full speed until it cools down.</source>
+        <translation>Die Grafikkarte hat %1 °C erreicht (Grenze: %2 °C). Ihr Lüfter läuft mit voller Drehzahl, bis sie abgekühlt ist.</translation>
+    </message>
+    <message>
+        <location line="+17"/>
+        <source>The card decides</source>
+        <translation>Die Karte entscheidet</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Quieter, warmer</source>
+        <translation>Leiser, wärmer</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>In between</source>
+        <translation>Dazwischen</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Cooler, louder</source>
+        <translation>Kühler, lauter</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>One fixed speed</source>
+        <translation>Eine feste Drehzahl</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Your own curve</source>
+        <translation>Ihre eigene Kurve</translation>
+    </message>
+    <message>
+        <location line="+98"/>
+        <source>Your fan curve</source>
+        <translation>Ihre Lüfterkurve</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Fixed speed: %1</source>
+        <translation>Feste Drehzahl: %1</translation>
+    </message>
+    <message>
+        <location line="+9"/>
+        <source>How fast the fan turns at each temperature.</source>
+        <translation>Wie schnell der Lüfter bei welcher Temperatur dreht.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>The fan keeps this speed at every temperature below the limit.</source>
+        <translation>Unterhalb der Temperaturgrenze behält der Lüfter diese Drehzahl bei.</translation>
+    </message>
+    <message>
+        <location line="+13"/>
+        <source>Edit curve</source>
+        <translation>Kurve bearbeiten</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Change speed</source>
+        <translation>Drehzahl ändern</translation>
+    </message>
+    <message>
+        <location line="+115"/>
         <source>Acoustic priority</source>
         <translation>Leiser Betrieb</translation>
     </message>
     <message>
-        <location line="-306"/>
+        <location line="-273"/>
         <source>Active profile: %1</source>
         <translation>Aktives Profil: %1</translation>
     </message>
     <message>
-        <location line="-357"/>
+        <location line="-347"/>
         <source>CPU</source>
         <translation>CPU</translation>
     </message>
     <message>
-        <location line="-42"/>
+        <location line="-28"/>
         <source>CPU temperature</source>
         <translation>CPU-Temperatur</translation>
     </message>
     <message>
-        <location line="+68"/>
-        <source>Cooling Channels</source>
-        <translation>Kühlkanäle</translation>
-    </message>
-    <message>
-        <location line="-80"/>
+        <location line="-12"/>
         <source>Cooling and Thermals</source>
         <translation>Kühlung und Temperaturen</translation>
     </message>
     <message>
-        <location line="+26"/>
-        <source>Fan control target</source>
-        <translation>Ziel der Lüftersteuerung</translation>
-    </message>
-    <message>
-        <location line="+29"/>
+        <location line="+41"/>
         <source>GPU</source>
         <translation>GPU</translation>
     </message>
     <message>
-        <location line="-36"/>
+        <location line="-22"/>
         <source>GPU temperature</source>
         <translation>GPU-Temperatur</translation>
     </message>
     <message>
-        <location line="+16"/>
-        <source>No supported fan channels were detected.</source>
-        <translation>Keine unterstützten Lüfterkanäle erkannt.</translation>
-    </message>
-    <message>
-        <location line="-21"/>
+        <location line="-5"/>
         <location line="+7"/>
         <source>No valid temperature sample</source>
         <translation>Kein gültiger Temperaturmesswert</translation>
     </message>
     <message>
-        <location line="+7"/>
-        <source>No verified control target</source>
-        <translation>Kein verifiziertes Steuerungsziel</translation>
-    </message>
-    <message>
-        <location line="+384"/>
-        <source>Profile not verified</source>
-        <translation>Profil nicht verifiziert</translation>
-    </message>
-    <message>
-        <location line="-364"/>
+        <location line="+13"/>
         <source>Temperature history</source>
         <translation>Temperaturverlauf</translation>
     </message>
@@ -3481,37 +3464,12 @@ Es werden keine Pakete automatisch installiert.</translation>
         <translation>Temperaturverlauf</translation>
     </message>
     <message>
-        <location line="-33"/>
+        <location line="-19"/>
         <source>Thermal monitoring</source>
         <translation>Temperaturüberwachung</translation>
     </message>
     <message>
-        <location line="+27"/>
-        <source>Waiting for a valid fan controller sample.</source>
-        <translation>Warte auf einen gültigen Messwert der Lüftersteuerung.</translation>
-    </message>
-    <message>
-        <location line="+375"/>
-        <source>APPLYING...</source>
-        <translation>WIRD ANGEWENDET …</translation>
-    </message>
-    <message>
-        <location line="-2"/>
-        <source>THERMAL OVERRIDE (100%)</source>
-        <translation>THERMISCHER SCHUTZ (100 %)</translation>
-    </message>
-    <message>
-        <location line="+38"/>
-        <source>Thermal safety override is active (%1 °C &gt;= %2 °C). Fan speed is locked at 100% until temperature recovers.</source>
-        <translation>Der thermische Schutz ist aktiv (%1 °C ≥ %2 °C). Die Lüfter laufen bei 100 %, bis die Temperatur wieder sinkt.</translation>
-    </message>
-    <message>
-        <location line="+6"/>
-        <source>Authorization denied: %1</source>
-        <translation>Autorisierung verweigert: %1</translation>
-    </message>
-    <message>
-        <location line="-174"/>
+        <location line="+260"/>
         <source>%1 RPM</source>
         <translation>%1 U/min</translation>
     </message>
@@ -3520,16 +3478,11 @@ Es werden keine Pakete automatisch installiert.</translation>
         <source>Unavailable</source>
         <translation>Nicht verfügbar</translation>
     </message>
-    <message>
-        <location line="+171"/>
-        <source>Fan policy controls require a Control1 connection. Temperature monitoring remains available where sensors are detected.</source>
-        <translation>Die Lüftersteuerung benötigt eine Control1-Verbindung. Die Temperaturüberwachung bleibt für erkannte Sensoren verfügbar.</translation>
-    </message>
 </context>
 <context>
     <name>FanRescanPopup</name>
     <message>
-        <location filename="../src/qml/components/FanRescanPopup.qml" line="+17"/>
+        <location filename="../src/qml/components/FanRescanPopup.qml" line="+18"/>
         <location line="+89"/>
         <source>Initializing Hardware Probe...</source>
         <translation>Hardware-Prüfung wird initialisiert...</translation>
@@ -3571,17 +3524,7 @@ Es werden keine Pakete automatisch installiert.</translation>
         <translation>Scannt /sys/class/thermal und Chips zur Hardwareüberwachung des Mainboards</translation>
     </message>
     <message>
-        <location line="+28"/>
-        <source>NVIDIA NV-CONTROL &amp; Fan Tachometers</source>
-        <translation>NVIDIA NV-CONTROL &amp; Lüfter-Drehzahlmesser</translation>
-    </message>
-    <message>
-        <location line="+8"/>
-        <source>Probes dedicated GPU cooling channels and PWM control registers</source>
-        <translation>Untersucht dedizierte GPU-Kühlkanäle und PWM-Steuerregister</translation>
-    </message>
-    <message>
-        <location line="+29"/>
+        <location line="+65"/>
         <source>Non-intrusive probe: Fan speeds will not be interrupted during this scan.</source>
         <translation>Nicht-intrusive Sonde: Die Lüfterdrehzahlen werden bei diesem Scan nicht unterbrochen.</translation>
     </message>
@@ -3611,7 +3554,18 @@ Es werden keine Pakete automatisch installiert.</translation>
         <translation>Kühllüfter auflisten und bereitgestellte Sensortelemetrie aktualisieren</translation>
     </message>
     <message>
-        <location line="+349"/>
+        <location line="+137"/>
+        <location line="+189"/>
+        <source>Graphics card fans</source>
+        <translation>Lüfter der Grafikkarte</translation>
+    </message>
+    <message>
+        <location line="-181"/>
+        <source>Asks the graphics driver for its fans and whether their speed can be set</source>
+        <translation>Fragt den Grafiktreiber nach seinen Lüftern und ob ihre Drehzahl eingestellt werden kann</translation>
+    </message>
+    <message>
+        <location line="+204"/>
         <source>Telemetry Refresh &amp; Sensor Sync</source>
         <translation>Telemetrie-Aktualisierung &amp; Sensorsynchronisation</translation>
     </message>
@@ -3641,12 +3595,7 @@ Es werden keine Pakete automatisch installiert.</translation>
         <translation>gefunden</translation>
     </message>
     <message>
-        <location line="+57"/>
-        <source>Fan Channel</source>
-        <translation>Lüfterkanal</translation>
-    </message>
-    <message>
-        <location line="+9"/>
+        <location line="+66"/>
         <source>%1 RPM • %2%</source>
         <translation>%1 U/min • %2%</translation>
     </message>
@@ -3691,12 +3640,7 @@ Es werden keine Pakete automatisch installiert.</translation>
         <translation>Linux HWMON- &amp; ACPI-Controller</translation>
     </message>
     <message>
-        <location line="+23"/>
-        <source>NVIDIA GPU NV-CONTROL Interfaces</source>
-        <translation>NVIDIA GPU NV-CONTROL-Schnittstellen</translation>
-    </message>
-    <message>
-        <location line="+261"/>
+        <location line="+284"/>
         <source>Done</source>
         <translation>Fertig</translation>
     </message>
@@ -3735,18 +3679,18 @@ Es werden keine Pakete automatisch installiert.</translation>
 <context>
     <name>FanSettingsPopup</name>
     <message>
-        <location filename="../src/qml/components/FanSettingsPopup.qml" line="+633"/>
+        <location filename="../src/qml/components/FanSettingsPopup.qml" line="+595"/>
         <source>Silent</source>
         <translation>Leise</translation>
     </message>
     <message>
         <location line="+1"/>
-        <location line="+271"/>
+        <location line="+272"/>
         <source>Balanced</source>
         <translation>Ausgewogen</translation>
     </message>
     <message>
-        <location line="-270"/>
+        <location line="-271"/>
         <source>Performance</source>
         <translation>Leistung</translation>
     </message>
@@ -3766,63 +3710,23 @@ Es werden keine Pakete automatisch installiert.</translation>
         <translation>Automatisch</translation>
     </message>
     <message>
-        <location line="-499"/>
-        <source>Acoustic priority profile. Minimizes fan noise and delays speed ramp-up for quiet operation.</source>
-        <translation>Akustik-Prioritätsprofil. Minimiert Lüftergeräusche und verzögert das Hochdrehen.</translation>
-    </message>
-    <message>
-        <location line="+2"/>
-        <source>Dynamically balances thermal dissipation and acoustic comfort based on workload.</source>
-        <translation>Gleicht Wärmeableitung und akustischen Komfort lastabhängig dynamisch aus.</translation>
-    </message>
-    <message>
-        <location line="+2"/>
-        <source>Aggressive cooling profile providing maximum sustained airflow for heavy loads.</source>
-        <translation>Aggressives Kühlprofil für maximalen Luftstrom bei hoher Systemlast.</translation>
-    </message>
-    <message>
-        <location line="+2"/>
-        <source>Locked fixed fan speed percentage set directly by the manual slider.</source>
-        <translation>Gesperrte feste Lüfterdrehzahl, direkt über den manuellen Schieberegler eingestellt.</translation>
-    </message>
-    <message>
-        <location line="+2"/>
-        <source>Multi-point custom temperature-to-speed fan curve with smooth interpolation.</source>
-        <translation>Benutzerdefinierte Mehrpunkt-Temperatur-Drehzahl-Kurve mit sanfter Interpolation.</translation>
-    </message>
-    <message>
-        <location line="+3"/>
-        <source>Automatic cooling curve managed natively by hardware VBIOS / BIOS thermal controllers.</source>
-        <translation>Automatische Kühlkurve, nativ von VBIOS/BIOS-Thermalcontrollern gesteuert.</translation>
-    </message>
-    <message>
-        <location line="+1083"/>
+        <location line="+602"/>
         <source>Native automatic curve dynamically controlled by hardware thermals and firmware.</source>
         <translation>Native automatische Kurve, dynamisch gesteuert durch Hardware-Temperaturen und Firmware.</translation>
     </message>
     <message>
-        <location line="+146"/>
+        <location line="+126"/>
         <source>Reset to Auto</source>
         <translation>Auf Auto zurücksetzen</translation>
     </message>
     <message>
-        <location line="-982"/>
+        <location line="-971"/>
         <location line="+26"/>
         <source>Close</source>
         <translation>Schließen</translation>
     </message>
     <message>
-        <location line="-225"/>
-        <source>The automatic fan mode could not be restored.</source>
-        <translation>Der automatische Lüftermodus konnte nicht wiederhergestellt werden.</translation>
-    </message>
-    <message>
-        <location line="+99"/>
-        <source>Fan Settings &amp; Dynamics</source>
-        <translation>Lüftereinstellungen &amp; Dynamik</translation>
-    </message>
-    <message>
-        <location line="+63"/>
+        <location line="-56"/>
         <source>Save name</source>
         <translation>Namen speichern</translation>
     </message>
@@ -3833,17 +3737,7 @@ Es werden keine Pakete automatisch installiert.</translation>
         <translation>Lüfter umbenennen</translation>
     </message>
     <message>
-        <location line="+23"/>
-        <source>Hardware Channel: %1 • Interface: %2</source>
-        <translation>Hardwarekanal: %1 • Schnittstelle: %2</translation>
-    </message>
-    <message>
-        <location line="+77"/>
-        <source>This channel provides telemetry only. Its BIOS, firmware, or driver owns fan control, so ro-Control will not present simulated settings.</source>
-        <translation>Dieser Kanal liefert nur Telemetriedaten. BIOS, Firmware oder Treiber steuern den Lüfter, daher bietet ro-Control keine simulierten Einstellungen an.</translation>
-    </message>
-    <message>
-        <location line="+32"/>
+        <location line="+125"/>
         <source>LIVE SPEED</source>
         <translation>LIVE-DREHZAHL</translation>
     </message>
@@ -3853,7 +3747,12 @@ Es werden keine Pakete automatisch installiert.</translation>
         <translation>DREHZAHLMESSER</translation>
     </message>
     <message>
-        <location line="+16"/>
+        <location line="+9"/>
+        <source>Unavailable</source>
+        <translation>Nicht verfügbar</translation>
+    </message>
+    <message>
+        <location line="+9"/>
         <source>Active Airflow Cooling</source>
         <translation>Aktive Luftkühlung</translation>
     </message>
@@ -3893,7 +3792,7 @@ Es werden keine Pakete automatisch installiert.</translation>
         <translation>Schnell-Voreinstellungen:</translation>
     </message>
     <message>
-        <location line="+11"/>
+        <location line="+12"/>
         <source>0% (Stop)</source>
         <translation>0% (Stopp)</translation>
     </message>
@@ -3933,12 +3832,17 @@ Es werden keine Pakete automatisch installiert.</translation>
         <translation>Abgestuft</translation>
     </message>
     <message>
-        <location line="+218"/>
+        <location line="+192"/>
+        <source>Below %1 this card runs its fan by itself.</source>
+        <translation>Unter %1 steuert diese Karte ihren Lüfter selbst.</translation>
+    </message>
+    <message>
+        <location line="+34"/>
         <source>Point %1 (%2°C)</source>
         <translation>Punkt %1 (%2°C)</translation>
     </message>
     <message>
-        <location line="+70"/>
+        <location line="+68"/>
         <source>Profile Cooling Dynamics</source>
         <translation>Profil-Kühldynamik</translation>
     </message>
@@ -3958,54 +3862,29 @@ Es werden keine Pakete automatisch installiert.</translation>
         <translation>Notfall-100%-Thermoschutz-Schwellenwert</translation>
     </message>
     <message>
-        <location line="+71"/>
-        <source>Testing (100%)...</source>
-        <translation>Wird getestet (100%)...</translation>
-    </message>
-    <message>
-        <location line="+0"/>
-        <source>Quick Test 100%</source>
-        <translation>Schnelltest 100%</translation>
-    </message>
-    <message>
-        <location line="+30"/>
-        <source>Direct fan control unavailable</source>
-        <translation>Direkte Lüftersteuerung nicht verfügbar</translation>
-    </message>
-    <message>
-        <location line="+10"/>
-        <source>GPU fan test could not start. Enable NVIDIA Coolbits / fan control first.</source>
-        <translation>Der GPU-Lüftertest konnte nicht gestartet werden. Aktivieren Sie zuerst NVIDIA Coolbits bzw. die Lüftersteuerung.</translation>
-    </message>
-    <message>
-        <location line="+47"/>
+        <location line="+138"/>
         <source>Apply &amp; Save Settings</source>
         <translation>Einstellungen anwenden &amp; speichern</translation>
     </message>
     <message>
-        <location line="-181"/>
+        <location line="-161"/>
         <source>Acoustic priority requests lower fan duty. The achievable speed depends on hardware and thermal limits.</source>
         <translation>Die Geräuschpriorität fordert eine niedrigere Lüfterleistung an. Die erreichbare Drehzahl hängt von Hardware und Temperaturgrenzen ab.</translation>
     </message>
     <message>
-        <location line="-661"/>
+        <location line="-668"/>
         <source>Fan stopped</source>
         <translation>Lüfter steht</translation>
     </message>
     <message>
-        <location line="-68"/>
-        <location line="+59"/>
+        <location line="-70"/>
+        <location line="+61"/>
         <location line="+38"/>
         <source>No sample</source>
         <translation>Kein Messwert</translation>
     </message>
     <message>
-        <location line="-413"/>
-        <source>Some fan settings could not be applied or verified.</source>
-        <translation>Einige Lüftereinstellungen konnten nicht angewendet oder überprüft werden.</translation>
-    </message>
-    <message>
-        <location line="+274"/>
+        <location line="-141"/>
         <source>Thermal protection is active.</source>
         <translation>Der Temperaturschutz ist aktiv.</translation>
     </message>
@@ -4015,27 +3894,32 @@ Es werden keine Pakete automatisch installiert.</translation>
         <translation>Die Lüftersteuerung ist erst verfügbar, wenn der Controller einen aktuellen Messwert liefert.</translation>
     </message>
     <message>
-        <location line="+271"/>
+        <location line="+1"/>
+        <source>The speed of this fan can no longer be set.</source>
+        <translation>Die Drehzahl dieses Lüfters kann nicht mehr eingestellt werden.</translation>
+    </message>
+    <message>
+        <location line="+272"/>
         <source>Manual fan speed (%)</source>
         <translation>Manuelle Lüfterdrehzahl (%)</translation>
     </message>
     <message>
-        <location line="+263"/>
+        <location line="+265"/>
         <source>Fan speed by temperature</source>
         <translation>Lüfterdrehzahl nach Temperatur</translation>
     </message>
     <message>
-        <location line="+172"/>
+        <location line="+179"/>
         <source>Fan speed for point %1 (%)</source>
         <translation>Lüfterdrehzahl für Punkt %1 (%)</translation>
     </message>
     <message>
-        <location line="+104"/>
+        <location line="+102"/>
         <source>Thermal limit (°C)</source>
         <translation>Temperaturgrenze (°C)</translation>
     </message>
     <message>
-        <location line="-961"/>
+        <location line="-963"/>
         <source>Fan name</source>
         <translation>Lüftername</translation>
     </message>
@@ -4045,7 +3929,17 @@ Es werden keine Pakete automatisch installiert.</translation>
         <translation>Lüfternamen speichern</translation>
     </message>
     <message>
-        <location line="+1045"/>
+        <location line="+995"/>
+        <source>Stop the test</source>
+        <translation>Test beenden</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Test at full speed</source>
+        <translation>Mit voller Drehzahl testen</translation>
+    </message>
+    <message>
+        <location line="+32"/>
         <source>The fan controller accepted the requested settings.</source>
         <translation>Die Lüftersteuerung hat die angeforderten Einstellungen angenommen.</translation>
     </message>
@@ -4061,7 +3955,7 @@ Es werden keine Pakete automatisch installiert.</translation>
 <context>
     <name>GpuMonitor</name>
     <message>
-        <location filename="../src/backend/monitor/gpumonitor.cpp" line="+1675"/>
+        <location filename="../src/backend/monitor/gpumonitor.cpp" line="+1692"/>
         <source>GPU telemetry is being read from Linux metrics.</source>
         <translation>GPU-Telemetrie wird aus Linux-Metriken gelesen.</translation>
     </message>
@@ -4071,18 +3965,18 @@ Es werden keine Pakete automatisch installiert.</translation>
         <translation>GPU-Telemetrie wird aus nvidia-smi gelesen.</translation>
     </message>
     <message>
-        <location line="-924"/>
-        <location line="+696"/>
+        <location line="-939"/>
+        <location line="+705"/>
         <source>GPU temperature measurement expired.</source>
         <translation>Die GPU-Temperaturmessung ist veraltet.</translation>
     </message>
     <message>
-        <location line="-584"/>
+        <location line="-593"/>
         <source>Waiting for the selected GPU temperature.</source>
         <translation>Warten auf die Temperatur der ausgewählten GPU.</translation>
     </message>
     <message>
-        <location line="+594"/>
+        <location line="+607"/>
         <source>GPU telemetry is unavailable for the selected device.</source>
         <translation>Für das ausgewählte Gerät sind keine GPU-Messwerte verfügbar.</translation>
     </message>
@@ -4092,7 +3986,7 @@ Es werden keine Pakete automatisch installiert.</translation>
         <translation>Für das ausgewählte Gerät ist keine GPU-Temperatur verfügbar.</translation>
     </message>
     <message>
-        <location line="+337"/>
+        <location line="+339"/>
         <source>System resumed from suspend; refreshing GPU telemetry.</source>
         <translation>System aus dem Ruhezustand aufgewacht; GPU-Messwerte werden aktualisiert.</translation>
     </message>
@@ -4523,7 +4417,7 @@ Es werden keine Pakete automatisch installiert.</translation>
     </message>
     <message>
         <location line="-12"/>
-        <location filename="../src/main.cpp" line="+594"/>
+        <location filename="../src/main.cpp" line="+609"/>
         <source>System Monitor</source>
         <translation>Systemmonitor</translation>
     </message>
@@ -6889,7 +6783,7 @@ Fahren Sie nur fort, wenn Sie diese Bedingungen akzeptieren.</translation>
 <context>
     <name>RoControl::DiagnosticsCenter</name>
     <message>
-        <location filename="../src/backend/system/diagnosticscenter.cpp" line="+1256"/>
+        <location filename="../src/backend/system/diagnosticscenter.cpp" line="+1255"/>
         <source>System diagnostic report</source>
         <translation>Systemdiagnosebericht</translation>
     </message>
@@ -7912,7 +7806,7 @@ Fahren Sie nur fort, wenn Sie diese Bedingungen akzeptieren.</translation>
         <translation>Konnte nicht geprüft werden</translation>
     </message>
     <message>
-        <location line="+6"/>
+        <location line="+35"/>
         <source>Power saver</source>
         <translation>Energiesparmodus</translation>
     </message>
@@ -7927,7 +7821,7 @@ Fahren Sie nur fort, wenn Sie diese Bedingungen akzeptieren.</translation>
         <translation>Leistung</translation>
     </message>
     <message>
-        <location line="-40"/>
+        <location line="-69"/>
         <source>Requirement met</source>
         <translation>Anforderung erfüllt</translation>
     </message>
@@ -7958,41 +7852,41 @@ Fahren Sie nur fort, wenn Sie diese Bedingungen akzeptieren.</translation>
     </message>
     <message>
         <location line="+2"/>
-        <location line="+36"/>
+        <location line="+65"/>
         <source>Disabled</source>
         <translation>Deaktiviert</translation>
     </message>
     <message>
-        <location line="-37"/>
-        <location line="+36"/>
+        <location line="-66"/>
+        <location line="+65"/>
         <source>Enabled</source>
         <translation>Aktiviert</translation>
     </message>
     <message>
-        <location line="-38"/>
+        <location line="-67"/>
         <source>Not Detected</source>
         <translation>Nicht erkannt</translation>
     </message>
     <message>
         <location line="+4"/>
-        <location line="+29"/>
+        <location line="+58"/>
         <source>Not found</source>
         <translation>Nicht gefunden</translation>
     </message>
     <message>
-        <location line="-38"/>
+        <location line="-67"/>
         <source>Supported</source>
         <translation>Unterstützt</translation>
     </message>
     <message>
         <location line="+10"/>
-        <location line="+35"/>
+        <location line="+64"/>
         <location line="+87"/>
         <source>Unknown</source>
         <translation>Unbekannt</translation>
     </message>
     <message>
-        <location line="-128"/>
+        <location line="-157"/>
         <source>Verified Ready</source>
         <translation>Einsatzbereitschaft verifiziert</translation>
     </message>
@@ -8002,7 +7896,7 @@ Fahren Sie nur fort, wenn Sie diese Bedingungen akzeptieren.</translation>
         <translation>Eingeschränkt</translation>
     </message>
     <message>
-        <location line="+62"/>
+        <location line="+91"/>
         <source>%1 %2</source>
         <translation>%1 %2</translation>
     </message>
@@ -8017,7 +7911,7 @@ Fahren Sie nur fort, wenn Sie diese Bedingungen akzeptieren.</translation>
         <translation>Leise</translation>
     </message>
     <message>
-        <location line="-47"/>
+        <location line="-76"/>
         <source>Connected</source>
         <translation>Verbunden</translation>
     </message>
@@ -8037,7 +7931,67 @@ Fahren Sie nur fort, wenn Sie diese Bedingungen akzeptieren.</translation>
         <translation>Keine Dienste gemeldet</translation>
     </message>
     <message>
-        <location line="+51"/>
+        <location line="+45"/>
+        <source>Permission was not given, so nothing was changed.</source>
+        <translation>Die Erlaubnis wurde nicht erteilt, daher wurde nichts geändert.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>The graphics card is too hot, so its fan stays at full speed.</source>
+        <translation>Die Grafikkarte ist zu heiß, daher bleibt ihr Lüfter bei voller Drehzahl.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Another change is still being made. Try again in a moment.</source>
+        <translation>Eine andere Änderung läuft noch. Versuchen Sie es gleich noch einmal.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>This hardware does not allow the change.</source>
+        <translation>Diese Hardware lässt die Änderung nicht zu.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>The hardware does not accept this value.</source>
+        <translation>Die Hardware akzeptiert diesen Wert nicht.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>The graphics card&apos;s temperature cannot be read right now, so its fan was not changed.</source>
+        <translation>Die Temperatur der Grafikkarte kann gerade nicht gelesen werden, daher wurde ihr Lüfter nicht geändert.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>The driver refused the change.</source>
+        <translation>Der Treiber hat die Änderung abgelehnt.</translation>
+    </message>
+    <message>
+        <location line="+8"/>
+        <source>Processor fan</source>
+        <translation>Prozessorlüfter</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Graphics card fan</source>
+        <translation>Grafikkartenlüfter</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Middle fan</source>
+        <translation>Mittlerer Lüfter</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Case fan</source>
+        <translation>Gehäuselüfter</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>%1 fan</source>
+        <translation>Lüfter der %1</translation>
+    </message>
+    <message>
+        <location line="+15"/>
         <source>Integrated</source>
         <translation>Integriert</translation>
     </message>
