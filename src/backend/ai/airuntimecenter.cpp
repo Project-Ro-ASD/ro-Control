@@ -4,6 +4,7 @@
 #include "ecosystem/ecosystemcenter.h"
 #include "monitor/cpumonitor.h"
 #include "monitor/gpumonitor.h"
+#include "monitor/linuxmetrics.h"
 #include "monitor/rammonitor.h"
 #include "system/commandrunner.h"
 
@@ -17,7 +18,6 @@
 #include <QSet>
 #include <QStandardPaths>
 #include <QSysInfo>
-#include <QTextStream>
 #include <QThread>
 #include <QtConcurrent>
 
@@ -294,10 +294,8 @@ defaultProbeRocm(const QList<HardwareProbe::GpuHardwareIdentity> &gpus,
       quint32 domain = 0;
       quint32 locationId = 0;
       bool hasLocation = false;
-      QTextStream in(&propsFile);
-      while (!in.atEnd()) {
-        const QString line = in.readLine().trimmed();
-        const QStringList parts = line.split(
+      for (const QString &line : LinuxMetrics::lines(propsFile)) {
+        const QStringList parts = line.trimmed().split(
             QRegularExpression(QStringLiteral("\\s+")), Qt::SkipEmptyParts);
         if (parts.size() < 2) {
           continue;
