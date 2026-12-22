@@ -25,7 +25,7 @@ public:
     qunsetenv("FAKE_NVML_STATE");
   }
 
-  void set(const QByteArray &key, int value) {
+  void set(const QByteArray &key, const QVariant &value) {
     m_state.setValue(QString::fromLatin1(key), value);
   }
   int get(const QByteArray &key) const {

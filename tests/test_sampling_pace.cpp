@@ -25,6 +25,7 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
+#include "fakenvidiadriver.h"
 #include "fan/fancontroller.h"
 #include "monitor/gpumonitor.h"
 #include "power/powercontroller.h"
@@ -200,7 +201,7 @@ echo "$*" >> calls
 case "$*" in
   *power.min_limit*) echo '12.00, 100.00, 5.00, 140.00, 80.00, Disabled' ;;
   *temperature.gpu*)
-    echo "0, Test GPU, GPU-00000000-0000-0000-0000-000000000000, 0000:01:00.0, $(cat temperature), 10, 0, 100, 10, 10, 100, 100, 100, 3, 3, 8, 8, 87" ;;
+    echo "0, Test GPU, GPU-00000000-0000-0000-0000-000000000000, 0000:01:00.0, $(cat temperature), 10, 0, 100, 10, 10, 100, 100, 100, 3, 3, 8, 8, $((87 - $(cat temperature)))" ;;
   --id=*) cat processes ;;
   --query-gpu=name*) echo 'Test GPU' ;;
   *) exit 1 ;;
@@ -427,6 +428,90 @@ esac
     QVERIFY(samples.size() >= 8);
     // The budget of testGpuThermalContinuity() in test_dbus_service.cpp.
     QVERIFY2(longestGap < 375, qPrintable(QString::number(longestGap)));
+  }
+
+  void driverGuardsItsFansWithoutNvidiaSmi() {
+    // Without this override the fans of an NVIDIA card are looked for.
+    const auto hwmon = qgetenv("RO_CONTROL_FAN_SYSFS_ROOT");
+    qunsetenv("RO_CONTROL_FAN_SYSFS_ROOT");
+    const auto restore =
+        qScopeGuard([&] { qputenv("RO_CONTROL_FAN_SYSFS_ROOT", hwmon); });
+    FakeNvidiaDriver driver;
+    driver.set("card0/uuid", "GPU-00000000-0000-0000-0000-000000000000");
+    driver.set("card0/temperature", 54);
+
+    Service service;
+    QVERIFY(service.fan.needsFrequentTemperatures());
+    // Lower than the limit of the fan itself, so only the service knows it.
+    service.guard.setGpuWarningThresholdC(65);
+    service.guard.setGpuCriticalThresholdC(70);
+    settle(service, kIdle);
+    service.fan.setManualFanSpeedPercent(40);
+    service.fan.setFanMode(QStringLiteral("manual"));
+    QCOMPARE(driver.get("card0/speed0"), 40);
+
+    const auto before = calls();
+    qint64 slowest = 0;
+    for (int round = 0; round < 5; ++round) {
+      QTest::qWait(300 + round * 50);
+      QElapsedTimer clock;
+      clock.start();
+      driver.set("card0/temperature", 75);
+      QTRY_COMPARE_WITH_TIMEOUT(driver.get("card0/speed0"), 100, 900);
+      slowest = qMax(slowest, clock.elapsed());
+      QCOMPARE(service.guard.lastAlertSeverity(), QStringLiteral("critical"));
+      driver.set("card0/temperature", 54);
+      QTRY_COMPARE_WITH_TIMEOUT(driver.get("card0/speed0"), 40, 900);
+    }
+    qInfo() << "From heat to 100% (ms), slowest of 5 rounds:" << slowest;
+    QVERIFY2(slowest < 375, qPrintable(QString::number(slowest)));
+    QCOMPARE(calls(), before);
+
+    // A driver that stops answering is replaced by nvidia-smi at once.
+    writeFile(path("temperature"), QStringLiteral("75"));
+    driver.set("errors/nvmlDeviceGetTemperatureV", 999);
+    driver.set("errors/nvmlDeviceGetTemperature", 999);
+    QTRY_COMPARE_WITH_TIMEOUT(driver.get("card0/speed0"), 100, 900);
+    QCOMPARE(service.gpu.updateInterval(), kGuarded);
+    driver.set("errors/nvmlDeviceGetTemperatureV", 0);
+    QTRY_COMPARE(service.gpu.updateInterval(), kIdle);
+    QTRY_COMPARE_WITH_TIMEOUT(driver.get("card0/speed0"), 40, 900);
+  }
+
+  void driverGuardsItsFansWhileNvidiaSmiFails() {
+    const auto hwmon = qgetenv("RO_CONTROL_FAN_SYSFS_ROOT");
+    qunsetenv("RO_CONTROL_FAN_SYSFS_ROOT");
+    const auto restore =
+        qScopeGuard([&] { qputenv("RO_CONTROL_FAN_SYSFS_ROOT", hwmon); });
+    // As after an update of the driver without a restart.
+    writeFile(path("temperature"), QStringLiteral("0"));
+    FakeNvidiaDriver driver;
+    driver.set("card0/temperature", 60);
+
+    Service service;
+    service.fan.setThermalThresholdC(100);
+    service.fan.setManualFanSpeedPercent(40);
+    service.fan.setFanMode(QStringLiteral("manual"));
+    QTRY_COMPARE(service.gpu.updateInterval(), kIdle);
+    QVERIFY(!service.gpu.thermalSample().isValid());
+    QCOMPARE(driver.get("card0/speed0"), 40);
+
+    // The critical limit of the service is lower than that of the fan.
+    driver.set("card0/temperature", 90);
+    QTRY_COMPARE_WITH_TIMEOUT(driver.get("card0/speed0"), 100, 900);
+    driver.set("card0/temperature", 60);
+    QTRY_COMPARE_WITH_TIMEOUT(driver.get("card0/speed0"), 40, 900);
+  }
+
+  // nvidia-smi reports how far the card is from its limit, not the limit. A
+  // cold card would seem to have a very low one.
+  void coldCardKeepsItsLimit() {
+    writeFile(path("temperature"), QStringLiteral("24"));
+    addFan();
+    Service service;
+    QTRY_VERIFY(service.fan.gpuTemperatureValid());
+    QCOMPARE(service.gpu.thermalLimitTemperatureC(), 87);
+    QCOMPARE(service.fan.thermalThresholdC(), 85);
   }
 
   void newFanIsGuardedAtOnce() {

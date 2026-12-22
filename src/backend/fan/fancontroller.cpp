@@ -156,6 +156,12 @@ FanController::FanController(QObject *parent, RoControl::ControlClient *client)
   start();
 }
 
+FanController::FanController(ReadOnly) : m_readOnly(true) {
+  m_customCurve = defaultCustomCurve();
+  loadSettings();
+  refresh();
+}
+
 FanController::FanController(FansOfEndedService)
     : m_manualWriteAttempted(true) {
   detectHardwareCapabilities();
@@ -272,6 +278,10 @@ bool FanController::matchesGpuTemperatureSource(
                                : QFileInfo(device).fileName() == pciAddress);
 }
 
+std::optional<int> FanController::driverTemperatureC() const {
+  return m_nvidiaGpu ? m_nvidiaGpu->temperatureC() : std::nullopt;
+}
+
 int FanController::cpuTemperatureC() const { return m_cpuTemperatureC; }
 
 void FanController::updateCpuTemperature(int tempC) {
@@ -314,6 +324,7 @@ QVariantMap FanController::runHardwareSetup() {
   s_extraFanChannelsProbed = false;
   detectHardwareCapabilities(true);
   readCurrentFanTelemetry();
+  evaluateAndApplyFanSpeed(false);
   const bool wasComplete = m_hardwareSetupComplete;
   m_hardwareSetupComplete = true;
   saveSettings();
@@ -1029,8 +1040,7 @@ void FanController::updateTemperature(int tempC, QDeadlineTimer deadline,
   int nextTemp = sampled ? tempC : 0;
   // nvidia-smi can take longer than its answer stays valid, which would throw
   // the fans out of their profile. The driver itself answers at once.
-  if (const auto ownTemp =
-          m_nvidiaGpu ? m_nvidiaGpu->temperatureC() : std::nullopt) {
+  if (const auto ownTemp = driverTemperatureC()) {
     nextTemp = *ownTemp;
     deadline = QDeadlineTimer(kNvidiaTemperatureValidMs);
   }
@@ -1535,12 +1545,26 @@ void FanController::detectHardwareCapabilities(bool force) {
     }
   }
 
-  m_capabilitiesDetected = true;
-
   const bool hasSysfsOverride =
       !qEnvironmentVariable("RO_CONTROL_FAN_SYSFS_ROOT").trimmed().isEmpty();
+  std::unique_ptr<NvmlGpu> nvidiaGpu;
+  if (!hasSysfsOverride) {
+    constexpr qint64 kNvidiaRetryIntervalMs = 30000;
+    if (NvmlGpu::reachable()) {
+      m_nvidiaRetry.setRemainingTime(kNvidiaRetryIntervalMs);
+    }
+    nvidiaGpu = NvmlGpu::withSettableFans(&m_nvidiaAnswered);
+  }
+  if (m_capabilitiesDetected && !force && !nvidiaGpu) {
+    return;
+  }
+  if (m_controlSupported && m_manualWriteAttempted) {
+    // Nothing would watch over these fans once another card is the target.
+    executeSetFanSpeed(0, true);
+  }
+  m_capabilitiesDetected = true;
 
-  m_nvidiaGpu.reset();
+  m_nvidiaGpu = std::move(nvidiaGpu);
   m_controlGpuUuid.clear();
   m_gpuHwmonPath.clear();
   m_verifiedHwmonPwmPath.clear();
@@ -1548,13 +1572,6 @@ void FanController::detectHardwareCapabilities(bool force) {
   setMinFanSpeedPercent(0);
 
   // 1. NVIDIA cards: their fans are only reachable through the driver.
-  if (!hasSysfsOverride) {
-    constexpr qint64 kNvidiaRetryIntervalMs = 30000;
-    if (NvmlGpu::reachable()) {
-      m_nvidiaRetry.setRemainingTime(kNvidiaRetryIntervalMs);
-    }
-    m_nvidiaGpu = NvmlGpu::withSettableFans(&m_nvidiaAnswered);
-  }
   if (m_nvidiaGpu) {
     m_controlGpuUuid = m_nvidiaGpu->uuid();
     setMinFanSpeedPercent(m_nvidiaGpu->fanSpeedRange().min);
@@ -2106,9 +2123,11 @@ void FanController::readNvidiaFanTelemetry() {
   }
   setCurrentFanSpeedPercent(*percent);
   setCurrentRpm(m_nvidiaGpu->fanSpeedRpm().value_or(0));
-  // The driver can return to its own curve, for example after a suspend. The
-  // next evaluation then writes the chosen speed again.
-  if (m_manualWriteAttempted && m_nvidiaGpu->hasFixedFanSpeed() == false) {
+  // The driver can return to its own curve, for example after a suspend, and
+  // other programs can set a speed too. The next evaluation then writes the
+  // chosen one again.
+  if (m_manualWriteAttempted &&
+      !m_nvidiaGpu->holdsFanSpeed(m_lastAppliedPercent)) {
     m_lastWriteSucceeded = false;
   }
 }
@@ -2117,19 +2136,25 @@ void FanController::evaluateAndApplyFanSpeed(bool force) {
   if (m_controlClient) {
     return;
   }
+  // An NVIDIA card is only the target while its fans can be set, so this one
+  // has stopped taking speeds. Now it has to run them itself, which protects it
+  // better than the speed that some of them still have.
+  const bool refused = m_nvidiaGpu && !m_controlSupported;
   const bool temperatureValid = gpuTemperatureValid();
   const int threshold = thermalThresholdC();
-  // A fresh measurement is required to release a latched thermal override.
-  if (m_externalThermalOverride ||
-      (temperatureValid && m_gpuTemperatureC >= threshold)) {
-    if (!m_safetyOverrideActive) {
-      m_safetyOverrideActive = true;
-      emit safetyOverrideActiveChanged();
-    }
+  bool overrideActive = m_safetyOverrideActive;
+  if (refused) {
+    overrideActive = false;
+  } else if (m_externalThermalOverride ||
+             (temperatureValid && m_gpuTemperatureC >= threshold)) {
+    overrideActive = true;
   } else if (temperatureValid &&
-             m_gpuTemperatureC <= (threshold - m_thermalRecoveryMarginC) &&
-             m_safetyOverrideActive) {
-    m_safetyOverrideActive = false;
+             m_gpuTemperatureC <= threshold - m_thermalRecoveryMarginC) {
+    // A fresh measurement is required to release a latched thermal override.
+    overrideActive = false;
+  }
+  if (m_safetyOverrideActive != overrideActive) {
+    m_safetyOverrideActive = overrideActive;
     emit safetyOverrideActiveChanged();
   }
 
@@ -2137,7 +2162,10 @@ void FanController::evaluateAndApplyFanSpeed(bool force) {
   bool isAuto = false;
   bool speedHeld = false;
 
-  if (m_safetyOverrideActive) {
+  if (refused) {
+    isAuto = true;
+    setStatusMessage(tr("Automatic Mode: Managed by VBIOS and driver."));
+  } else if (m_safetyOverrideActive) {
     calculatedSpeed = 100;
     setStatusMessage(temperatureValid
                          ? tr("GPU thermal safety override active at %1°C. Fan "
@@ -2248,10 +2276,19 @@ void FanController::evaluateAndApplyFanSpeed(bool force) {
     setAppliedMode(automaticModeName());
   }
 
-  if (!skipHardwareWrite &&
-      (m_controlSupported || (isAuto && m_manualWriteAttempted)) &&
-      !executeSetFanSpeed(calculatedSpeed, isAuto) && isAuto &&
-      !temperatureValid) {
+  if (skipHardwareWrite ||
+      (!m_controlSupported && !(isAuto && m_manualWriteAttempted)) ||
+      executeSetFanSpeed(calculatedSpeed, isAuto)) {
+    return;
+  }
+  if (!isAuto && !m_controlSupported) {
+    // The card has just refused, so its fans go back to it at once. The speed
+    // that was asked for has still failed, and this is why.
+    const QString refusal = m_statusMessage;
+    evaluateAndApplyFanSpeed(true);
+    setStatusMessage(refusal);
+    m_lastWriteSucceeded = false;
+  } else if (isAuto && !temperatureValid) {
     setStatusMessage(tr("GPU temperature unavailable. Failed to restore "
                         "automatic cooling; restoration will be retried."));
   }
@@ -2333,7 +2370,7 @@ bool FanController::readBackHardwareState(QString *appliedModeOut,
 }
 
 bool FanController::executeSetFanSpeed(int percent, bool isAutoMode) {
-  if (m_controlClient) {
+  if (m_controlClient || m_readOnly) {
     m_lastWriteSucceeded = false;
     return false;
   }
@@ -2379,7 +2416,9 @@ bool FanController::executeSetFanSpeed(int percent, bool isAutoMode) {
         setManualWriteAttempted(false);
       }
       // These answers do not change, so the controls are withdrawn.
-      if (m_nvidiaGpu->accessDenied() || m_nvidiaGpu->notSupported()) {
+      if (m_controlSupported &&
+          (m_nvidiaGpu->accessDenied() || m_nvidiaGpu->notSupported())) {
+        qWarning("%s", qUtf8Printable(m_statusMessage));
         setControlSupported(false);
         setCapability(m_nvidiaGpu->accessDenied()
                           ? ControlCapability::PermissionDenied

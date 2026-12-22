@@ -116,6 +116,9 @@ public:
 
   explicit FanController(QObject *parent = nullptr,
                          RoControl::ControlClient *client = nullptr);
+  // For a report: applies no profile and never writes to the hardware.
+  struct ReadOnly {};
+  explicit FanController(ReadOnly);
   ~FanController() override;
 
   bool supported() const;
@@ -125,6 +128,9 @@ public:
   bool needsFrequentTemperatures() const {
     return m_controlSupported || m_manualWriteAttempted;
   }
+  // What the NVIDIA driver answers right now, for a card whose fans it lets
+  // ro-Control set. This takes far less than running nvidia-smi.
+  std::optional<int> driverTemperatureC() const;
   ControlCapability capability() const;
   QString capabilityString() const;
   QString hardwareType() const;
@@ -360,6 +366,7 @@ private:
   int m_deviceThermalLimitC = 0;
   QString m_controlGpuUuid;
   bool m_manualWriteAttempted = false;
+  bool m_readOnly = false;
   int m_cpuTemperatureC = 0;
   int m_lastAppliedPercent = -1;
   bool m_lastAppliedModeWasAuto = true;

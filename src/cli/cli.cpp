@@ -995,9 +995,7 @@ DiagnosticsSnapshot collectDiagnostics(const QString &applicationName,
   snapshot.hybridGraphics =
       RoControl::ProviderRegistry::analyzeHybridGraphics(&gpuMonitor).toJson();
 
-  FanController fanController;
-  fanController.stop();
-  fanController.refresh();
+  FanController fanController(FanController::ReadOnly{});
   snapshot.fanSupported = fanController.supported();
   snapshot.fanControlSupported = fanController.controlSupported();
   snapshot.fanCapability = fanController.capabilityString();

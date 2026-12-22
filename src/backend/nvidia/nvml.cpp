@@ -4,6 +4,7 @@
 #include <QFile>
 #include <QLibrary>
 #include <algorithm>
+#include <cstdlib>
 #include <unistd.h>
 #include <utility>
 
@@ -45,6 +46,15 @@ struct ClockOffsetInfo {
 
 template <typename Struct> constexpr unsigned int structVersion() {
   return static_cast<unsigned int>(sizeof(Struct)) | (1U << 24U);
+}
+
+ClockOffsetInfo clockOffsetQuestion(int clock) {
+  return {structVersion<ClockOffsetInfo>(),
+          clock,
+          kMaximumPerformanceState,
+          0,
+          0,
+          0};
 }
 
 QString overrideLibraryPath() {
@@ -272,6 +282,27 @@ std::optional<bool> NvmlGpu::hasFixedFanSpeed() const {
   return m_fanCount > 0 ? std::optional<bool>(false) : std::nullopt;
 }
 
+bool NvmlGpu::holdsFanSpeed(int percent) const {
+  constexpr int kRoundingPercent = 2;
+  const int expected =
+      std::clamp(percent, m_fanSpeedRange.min, m_fanSpeedRange.max);
+  for (unsigned int fan = 0; fan < static_cast<unsigned int>(m_fanCount);
+       ++fan) {
+    unsigned int policy = kManualFanPolicy;
+    if (m_library->fanPolicy(m_device, fan, &policy) == kSuccess &&
+        policy != kManualFanPolicy) {
+      return false;
+    }
+    unsigned int target = 0;
+    if (m_library->targetFanSpeed &&
+        m_library->targetFanSpeed(m_device, fan, &target) == kSuccess &&
+        std::abs(static_cast<int>(target) - expected) > kRoundingPercent) {
+      return false;
+    }
+  }
+  return true;
+}
+
 bool NvmlGpu::succeeded(int code) {
   m_lastCode = code;
   return code == kSuccess;
@@ -308,14 +339,8 @@ std::optional<NvmlGpu::ClockOffsets> NvmlGpu::clockOffsets() const {
   if (!m_library->clockOffset || !m_library->setClockOffset) {
     return std::nullopt;
   }
-  ClockOffsetInfo core{structVersion<ClockOffsetInfo>(),
-                       kGraphicsClock,
-                       kMaximumPerformanceState,
-                       0,
-                       0,
-                       0};
-  ClockOffsetInfo memory = core;
-  memory.clock = kMemoryClock;
+  ClockOffsetInfo core = clockOffsetQuestion(kGraphicsClock);
+  ClockOffsetInfo memory = clockOffsetQuestion(kMemoryClock);
   if (m_library->clockOffset(m_device, &core) != kSuccess ||
       m_library->clockOffset(m_device, &memory) != kSuccess) {
     return std::nullopt;
@@ -330,22 +355,24 @@ bool NvmlGpu::setClockOffsets(const ClockOffsets &offsets) {
   if (!m_library->clockOffset || !m_library->setClockOffset) {
     return succeeded(kFunctionNotFound);
   }
-  for (const auto &[clock, offset] :
-       {std::pair{kGraphicsClock, offsets.coreMHz},
-        std::pair{kMemoryClock, offsets.memoryMHz}}) {
-    ClockOffsetInfo info{structVersion<ClockOffsetInfo>(),
-                         clock,
-                         kMaximumPerformanceState,
-                         0,
-                         0,
-                         0};
-    if (!succeeded(m_library->clockOffset(m_device, &info))) {
-      return false;
-    }
-    info.offsetMHz = std::clamp(offset, info.minMHz, info.maxMHz);
-    if (!succeeded(m_library->setClockOffset(m_device, &info))) {
-      return false;
-    }
+  ClockOffsetInfo core = clockOffsetQuestion(kGraphicsClock);
+  ClockOffsetInfo memory = clockOffsetQuestion(kMemoryClock);
+  if (!succeeded(m_library->clockOffset(m_device, &core)) ||
+      !succeeded(m_library->clockOffset(m_device, &memory))) {
+    return false;
+  }
+  const int formerCoreMHz = core.offsetMHz;
+  core.offsetMHz = std::clamp(offsets.coreMHz, core.minMHz, core.maxMHz);
+  memory.offsetMHz =
+      std::clamp(offsets.memoryMHz, memory.minMHz, memory.maxMHz);
+  if (!succeeded(m_library->setClockOffset(m_device, &core))) {
+    return false;
+  }
+  if (!succeeded(m_library->setClockOffset(m_device, &memory))) {
+    // Half of a refused change must not stay on the card.
+    core.offsetMHz = formerCoreMHz;
+    m_library->setClockOffset(m_device, &core);
+    return false;
   }
   return true;
 }

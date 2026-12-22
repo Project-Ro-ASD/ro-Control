@@ -1573,8 +1573,10 @@ void GpuMonitor::processRefreshResult(const Sample &sample) {
     }
   }
 
-  if (fields.size() >= 15) {
-    parseMetricInt(fields.at(14), &nextTlimit);
+  if (int margin = 0;
+      fields.size() >= 15 && parseMetricInt(fields.at(14), &margin)) {
+    // The "T.Limit" of nvidia-smi is how far the card still is from its limit.
+    nextTlimit = nextTemp + margin;
   }
 
   if (nextTotal < 0 || nextUsed < 0) {

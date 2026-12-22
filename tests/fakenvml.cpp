@@ -4,7 +4,8 @@
 //   cards=1               Number of cards.
 //   writes=0              Counts the fan writes.
 //   [errors]              <function>=<code> makes a function fail; setN and
-//                         restoreN do so for a single fan.
+//                         restoreN do so for a single fan, setMemoryOffset for
+//                         one of the two clocks.
 //   [card0]               uuid, fans, min, max, rpm, coreOffset, memoryOffset;
 //                         speedN and fixedN for every fan. A card without
 //                         "temperature" does not report one.
@@ -212,7 +213,13 @@ Q_DECL_EXPORT int nvmlDeviceGetClockOffsets(void *card, ClockOffsetInfo *info) {
 
 Q_DECL_EXPORT int nvmlDeviceSetClockOffsets(void *card, ClockOffsetInfo *info) {
   FAIL_IF_ASKED();
-  State().setValue(offsetKey(card, info->clock), info->offsetMHz);
+  State state;
+  const int memoryError =
+      state.number(QStringLiteral("errors/setMemoryOffset"));
+  if (memoryError && info->clock == kMemoryClock) {
+    return memoryError;
+  }
+  state.setValue(offsetKey(card, info->clock), info->offsetMHz);
   return kSuccess;
 }
 

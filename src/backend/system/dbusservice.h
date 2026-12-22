@@ -139,7 +139,8 @@ public:
 
   // Asks the graphics card for its temperature only as often as needed: every
   // 250 ms for a fan that ro-Control can command, every second for a connected
-  // client and every 15 s when nobody is connected.
+  // client and every 15 s when nobody is connected. An NVIDIA card that answers
+  // through its driver is asked there for the first of these.
   void enableAdaptiveSampling();
 
 signals:
@@ -215,6 +216,7 @@ private:
                               QString failReason);
   void cancelAllPendingOperations(RoControl::ControlResultCode code,
                                   const QString &reason);
+  void updateThermalState();
   void trackClient(const PendingOperation &op);
   void updateSamplingPace(bool sampleDue);
   void answerWaitingReads();
@@ -296,6 +298,9 @@ private:
   bool m_systemSleeping = false;
   bool m_adaptiveSampling = false;
   QSet<QString> m_clients;
+  // Runs while the NVIDIA driver itself is asked for the temperature of a fan
+  // that needs it often. The samples of nvidia-smi can come slowly then.
+  QTimer m_driverTemperatureTimer;
   // Runs while reads wait for the first sample after the idle pace.
   QTimer m_freshSampleTimer;
   quint64 m_controlTargetRevision = 0;

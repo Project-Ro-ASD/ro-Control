@@ -674,33 +674,8 @@ RoControlDBusService::RoControlDBusService(
             [this] { ++m_controlTargetRevision; });
     connect(m_gpu, &GpuMonitor::selectedGpuIndexChanged, this,
             [this] { ++m_controlTargetRevision; });
-    const auto updateThermalState = [this] {
-      const auto sample = m_gpu->thermalSample();
-      const bool valid = sample.isValid();
-      if (m_fan) {
-        const bool matches =
-            valid && m_fan->matchesGpuTemperatureSource(
-                         sample.deviceId, sample.devicePath, sample.pciAddress);
-        std::optional<bool> critical;
-        if (matches && m_guard) {
-          if (sample.temperatureC >= m_guard->gpuCriticalThresholdC()) {
-            critical = true;
-          } else if (sample.temperatureC <
-                     m_guard->gpuWarningThresholdC() - 4) {
-            critical = false;
-          }
-        }
-        m_fan->updateTemperature(matches ? sample.temperatureC : 0,
-                                 sample.deadline,
-                                 m_gpu->thermalLimitTemperatureC(), critical);
-      }
-      if (m_guard) {
-        m_guard->updateGpuTemperature(valid ? sample.temperatureC : 0,
-                                      sample.deadline);
-      }
-      m_gpu->recordThermalHandling();
-    };
-    connect(m_gpu, &GpuMonitor::thermalSampleChanged, this, updateThermalState);
+    connect(m_gpu, &GpuMonitor::thermalSampleChanged, this,
+            &RoControlDBusService::updateThermalState);
     updateThermalState();
   }
   if (m_power) {
@@ -791,6 +766,39 @@ struct RoControlDBusService::PendingOperation : QObject {
       onRejected;
 };
 
+void RoControlDBusService::updateThermalState() {
+  auto sample = m_gpu->thermalSample();
+  const bool valid = sample.isValid();
+  if (m_fan) {
+    const bool matches =
+        valid && m_fan->matchesGpuTemperatureSource(
+                     sample.deviceId, sample.devicePath, sample.pciAddress);
+    // The sample can be many seconds old, missing or about another card. The
+    // NVIDIA driver always answers for the card of the fans.
+    const auto driverTemperature = m_fan->driverTemperatureC();
+    if (matches && driverTemperature) {
+      sample.temperatureC = *driverTemperature;
+    }
+    const int fanTemperature =
+        driverTemperature.value_or(matches ? sample.temperatureC : 0);
+    std::optional<bool> critical;
+    if (fanTemperature > 0 && m_guard) {
+      if (fanTemperature >= m_guard->gpuCriticalThresholdC()) {
+        critical = true;
+      } else if (fanTemperature < m_guard->gpuWarningThresholdC() - 4) {
+        critical = false;
+      }
+    }
+    m_fan->updateTemperature(matches ? sample.temperatureC : 0, sample.deadline,
+                             m_gpu->thermalLimitTemperatureC(), critical);
+  }
+  if (m_guard) {
+    m_guard->updateGpuTemperature(valid ? sample.temperatureC : 0,
+                                  sample.deadline);
+  }
+  m_gpu->recordThermalHandling();
+}
+
 void RoControlDBusService::enableAdaptiveSampling() {
   if (m_adaptiveSampling || !m_gpu) {
     return;
@@ -804,6 +812,13 @@ void RoControlDBusService::enableAdaptiveSampling() {
           &RoControlDBusService::answerWaitingReads);
   connect(m_gpu, &GpuMonitor::sampleDue, this,
           [this] { updateSamplingPace(true); });
+  m_driverTemperatureTimer.setTimerType(Qt::PreciseTimer);
+  m_driverTemperatureTimer.setInterval(kGuardedSampleMs);
+  connect(&m_driverTemperatureTimer, &QTimer::timeout, this, [this] {
+    updateThermalState();
+    // Back to fast samples at once if the driver has stopped answering.
+    updateSamplingPace(false);
+  });
   if (m_fan) {
     connect(m_fan, &FanController::controlSupportedChanged, this,
             [this] { updateSamplingPace(false); });
@@ -823,7 +838,14 @@ void RoControlDBusService::updateSamplingPace(bool sampleDue) {
   if (!m_adaptiveSampling || !m_gpu) {
     return;
   }
-  const bool guarded = m_fan && m_fan->needsFrequentTemperatures();
+  const bool fanNeedsIt = m_fan && m_fan->needsFrequentTemperatures();
+  const bool driverAnswers = fanNeedsIt && m_fan->driverTemperatureC();
+  if (!driverAnswers) {
+    m_driverTemperatureTimer.stop();
+  } else if (!m_driverTemperatureTimer.isActive()) {
+    m_driverTemperatureTimer.start();
+  }
+  const bool guarded = fanNeedsIt && !driverAnswers;
   const int interval = guarded               ? kGuardedSampleMs
                        : m_clients.isEmpty() ? kIdleSampleMs
                                              : kClientSampleMs;

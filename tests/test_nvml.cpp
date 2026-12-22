@@ -101,6 +101,28 @@ private slots:
     QCOMPARE(driver.get("card0/speed1"), 100);
   }
 
+  void speedThatSomethingElseChangedIsNoticed() {
+    FakeNvidiaDriver driver;
+    const auto gpu = NvmlGpu::withSettableFans();
+    QVERIFY(gpu && gpu->setFanSpeed(60));
+    QVERIFY(gpu->holdsFanSpeed(60));
+    // The card may round what it was asked for.
+    driver.set("card0/speed1", 59);
+    QVERIFY(gpu->holdsFanSpeed(60));
+    driver.set("card0/speed1", 30);
+    QVERIFY(!gpu->holdsFanSpeed(60));
+    // Only drivers since 520 report the speed that a fan was set to.
+    driver.set("errors/nvmlDeviceGetTargetFanSpeed", 13);
+    QVERIFY(gpu->holdsFanSpeed(60));
+    driver.set("card0/fixed1", 0);
+    QVERIFY(!gpu->holdsFanSpeed(60));
+
+    // Less than the card accepts is set as its minimum.
+    driver.set("errors/nvmlDeviceGetTargetFanSpeed", 0);
+    QVERIFY(gpu->setFanSpeed(10));
+    QVERIFY(gpu->holdsFanSpeed(10));
+  }
+
   void refusedWritesAreExplained() {
     FakeNvidiaDriver driver;
     const auto gpu = NvmlGpu::withSettableFans();
@@ -132,6 +154,13 @@ private slots:
     QCOMPARE(gpu->clockOffsets()->coreRange.max, 300);
     QCOMPARE(gpu->clockOffsets()->memoryRange.min, -1000);
     QVERIFY(gpu->setClockOffsets({.coreMHz = 500, .memoryMHz = -2000}));
+    QCOMPARE(gpu->clockOffsets()->coreMHz, 300);
+    QCOMPARE(gpu->clockOffsets()->memoryMHz, -1000);
+
+    // A change that the card only takes for one clock is taken back.
+    driver.set("errors/setMemoryOffset", 4);
+    QVERIFY(!gpu->setClockOffsets({.coreMHz = 50, .memoryMHz = 50}));
+    QVERIFY(gpu->accessDenied());
     QCOMPARE(gpu->clockOffsets()->coreMHz, 300);
     QCOMPARE(gpu->clockOffsets()->memoryMHz, -1000);
 

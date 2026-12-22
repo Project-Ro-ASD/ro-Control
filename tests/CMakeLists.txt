@@ -375,6 +375,7 @@ qt_add_executable(test_sampling_pace
     test_sampling_pace.cpp
 )
 ro_control_configure_test(test_sampling_pace)
+ro_control_use_fake_nvml(test_sampling_pace)
 target_link_libraries(test_sampling_pace PRIVATE
     Qt6::DBus
     Qt6::Test

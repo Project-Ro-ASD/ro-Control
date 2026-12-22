@@ -47,6 +47,8 @@ public:
   std::optional<int> fanSpeedRpm() const;
   // False while the card follows its own temperature curve.
   std::optional<bool> hasFixedFanSpeed() const;
+  // False once a fan is known to have left the speed of setFanSpeed(percent).
+  bool holdsFanSpeed(int percent) const;
 
   // Sets every fan, within fanSpeedRange(). The card keeps this speed whatever
   // its temperature, even after this process has ended, until
