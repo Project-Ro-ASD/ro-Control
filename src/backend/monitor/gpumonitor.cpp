@@ -671,6 +671,7 @@ struct GpuMonitor::Sample {
   QDeadlineTimer deadline;
   qint64 capturedAt = 0;
   bool nvidiaQueryFailed = false;
+  bool nvidiaAsleep = false;
   qint64 queryDurationMs = 0;
   qint64 workerStartedMonotonicMs = 0;
   qint64 capturedMonotonicMs = 0;
@@ -738,6 +739,7 @@ GpuMonitor::GpuMonitor(QObject *parent, bool processSamplingEnabled,
     m_nextTimerTickMs = now + m_timer.interval();
     recordTiming(TimingEvent::Tick, monotonicNowMs(), m_generation,
                  m_eventLoopDelayMs);
+    emit sampleDue();
     refreshAsync();
   });
 
@@ -893,7 +895,8 @@ GpuMonitor::Sample GpuMonitor::fetchSample(int index, const QString &uuid,
                                            const QString &drmDevice,
                                            QDeadlineTimer deadline,
                                            bool collectInventory,
-                                           bool probeNvidia) {
+                                           bool probeNvidia,
+                                           bool letsGpuSleep) {
   CommandRunner runner;
   CommandRunner::RunOptions options;
   options.timeoutMs = 1500;
@@ -907,10 +910,10 @@ GpuMonitor::Sample GpuMonitor::fetchSample(int index, const QString &uuid,
   CommandRunner::Result telemetry;
   int columns = 18;
   const auto drmDevicesSnapshot = drmCards();
-  const bool nvidiaSuspendedNoControl =
-      uuid.isEmpty() && allNvidiaDrmDevicesSuspended(drmDevicesSnapshot);
-  const bool attemptNvidia = probeNvidia && !nvidiaSuspendedNoControl &&
-                             CapabilityProbe::isToolAvailable(program);
+  const bool nvidiaAsleep = (uuid.isEmpty() || letsGpuSleep) &&
+                            allNvidiaDrmDevicesSuspended(drmDevicesSnapshot);
+  const bool attemptNvidia =
+      probeNvidia && !nvidiaAsleep && CapabilityProbe::isToolAvailable(program);
   if (attemptNvidia) {
     telemetry = runner.run(
         program,
@@ -1064,6 +1067,7 @@ GpuMonitor::Sample GpuMonitor::fetchSample(int index, const QString &uuid,
     }
   }
   sample.nvidiaQueryFailed = attemptNvidia && sample.devices.isEmpty();
+  sample.nvidiaAsleep = nvidiaAsleep;
   if (collectInventory) {
     const auto &cards = drmDevicesSnapshot;
     QHash<QString, QString> nvidiaBySlot;
@@ -1281,9 +1285,10 @@ void GpuMonitor::refresh() {
   publishSample(
       fetchSample(m_selectedGpuIndex, m_selectedGpuUuid, m_drmDevice,
                   QDeadlineTimer(updateInterval() * 3LL / 2, Qt::PreciseTimer),
-                  m_processSamplingEnabled, true),
+                  m_processSamplingEnabled, true, m_letsGpuSleep),
       submittedMs);
-  if (m_processSamplingEnabled && !m_selectedGpuUuid.isEmpty()) {
+  if (m_processSamplingEnabled && !m_selectedGpuUuid.isEmpty() &&
+      !m_gpuAsleep) {
     m_gpuProcesses = probeGpuProcesses(m_selectedGpuUuid);
     emit gpuProcessesChanged();
   }
@@ -1296,7 +1301,9 @@ void GpuMonitor::requestRefresh() {
   refreshAsync();
 }
 
-void GpuMonitor::refreshAsync() {
+void GpuMonitor::refreshAsync(bool withProcesses) {
+  if (withProcesses)
+    m_refreshTickCount = 0;
   if (m_asyncRefreshInFlight) {
     // Skipping this request outright would stretch the interval to two ticks
     // plus the query time (ROC-STAB-001: 552 and 603 ms gaps).
@@ -1333,8 +1340,8 @@ void GpuMonitor::refreshAsync() {
             m_asyncRefreshInFlight = false;
             publishSample(sample, submittedMs);
             recordTiming(TimingEvent::Publish, monotonicNowMs(), generation);
-            queryGpuProcesses();
-            emit refreshCompleted();
+            if (!queryGpuProcesses())
+              emit refreshCompleted();
             if (std::exchange(m_refreshQueued, false) && m_timer.isActive()) {
               refreshAsync();
             }
@@ -1344,7 +1351,8 @@ void GpuMonitor::refreshAsync() {
       m_selectedGpuUuid, m_drmDevice,
       QDeadlineTimer(updateInterval() * 3LL / 2, Qt::PreciseTimer),
       collectInventory,
-      m_selectedGpuUuid.isEmpty() ? m_nvidiaRetry.hasExpired() : true));
+      m_selectedGpuUuid.isEmpty() ? m_nvidiaRetry.hasExpired() : true,
+      m_letsGpuSleep));
 }
 
 void GpuMonitor::publishSample(const Sample &sample, qint64 submittedMs) {
@@ -1423,7 +1431,10 @@ void GpuMonitor::publishSample(const Sample &sample, qint64 submittedMs) {
     m_nvidiaFailureCount = 0;
     m_nvidiaRetry = QDeadlineTimer();
   }
-  auto devices = sample.devices;
+  m_gpuAsleep = sample.nvidiaAsleep;
+  // A sleeping card is still installed, only its measurements are missing.
+  const bool selectedAsleep = m_gpuAsleep && !m_selectedGpuUuid.isEmpty();
+  auto devices = selectedAsleep ? m_gpuDevices : sample.devices;
   if (devices.isEmpty() && m_selectedGpuUuid.isEmpty()) {
     devices.append(QVariantMap{
         {QStringLiteral("index"), 0},
@@ -1452,8 +1463,12 @@ void GpuMonitor::publishSample(const Sample &sample, qint64 submittedMs) {
     clearMetrics();
     emit metricsChanged();
     setAvailable(false);
+    // Only the system service lets the selected card sleep. Its messages are
+    // not translated.
     setStatusMessage(
-        tr("GPU telemetry is unavailable for the selected device."));
+        selectedAsleep
+            ? QStringLiteral("The graphics card is asleep.")
+            : tr("GPU telemetry is unavailable for the selected device."));
     return;
   }
 
@@ -2029,10 +2044,11 @@ void GpuMonitor::setProcessSamplingEnabled(bool enabled) {
   }
 }
 
-void GpuMonitor::queryGpuProcesses() {
+// Returns false when the list is not due. Otherwise refreshCompleted() follows.
+bool GpuMonitor::queryGpuProcesses() {
   if (!m_processSamplingEnabled || m_processQueryInFlight || !m_available ||
       m_selectedGpuUuid.isEmpty() || (++m_refreshTickCount % 4 != 1)) {
-    return;
+    return false;
   }
   m_processQueryInFlight = true;
   auto *watcher = new QFutureWatcher<QVariantList>(this);
@@ -2047,9 +2063,11 @@ void GpuMonitor::queryGpuProcesses() {
               emit gpuProcessesChanged();
             }
             watcher->deleteLater();
+            emit refreshCompleted();
           });
   watcher->setFuture(
       QtConcurrent::run(&GpuMonitor::probeGpuProcesses, m_selectedGpuUuid));
+  return true;
 }
 
 QVariantList GpuMonitor::probeGpuProcesses(const QString &uuid) {

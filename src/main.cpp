@@ -246,9 +246,10 @@ int main(int argc, char *argv[]) {
     PowerController powerController;
     HealthGuard healthGuard;
 
-    // Keep thermal, fan, power, and HealthGuard monitors at full cadence.
-    // RAM, disk, and network are refreshed on-demand (with 1s TTL) when
-    // D-Bus clients query GetTelemetry(), eliminating idle daemon polling.
+    // The GPU is sampled at the 250 ms pace that a controllable fan needs. The
+    // service slows this down below while there is no such fan. RAM, disk, and
+    // network are refreshed on-demand (with 1s TTL) when D-Bus clients query
+    // GetTelemetry().
     ramMonitor.stop();
     diskMonitor.stop();
     networkMonitor.stop();
@@ -278,6 +279,9 @@ int main(int argc, char *argv[]) {
 
     // The monitor took its first sample before it was connected.
     updateCpuTemperature();
+    // The receipt documents the full pace.
+    if (!captureSamplingReceipt)
+      dbusService.enableAdaptiveSampling();
 
     out << "ro-Control daemon active. D-Bus service: "
         << dbusService.serviceName() << " (Control1 + legacy compatibility)"

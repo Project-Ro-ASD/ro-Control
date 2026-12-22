@@ -120,6 +120,11 @@ public:
 
   bool supported() const;
   bool controlSupported() const;
+  // The protection of this fan needs a new temperature several times a second:
+  // ro-Control can command it, or may have left it in manual mode.
+  bool needsFrequentTemperatures() const {
+    return m_controlSupported || m_manualWriteAttempted;
+  }
   ControlCapability capability() const;
   QString capabilityString() const;
   QString hardwareType() const;

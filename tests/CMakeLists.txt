@@ -370,6 +370,22 @@ set_tests_properties(test_dbus_service_deadline PROPERTIES
     RUN_SERIAL TRUE
 )
 
+# ─── Sampling Pace Tests ─────────────────────────────────────────────────────
+qt_add_executable(test_sampling_pace
+    test_sampling_pace.cpp
+)
+ro_control_configure_test(test_sampling_pace)
+target_link_libraries(test_sampling_pace PRIVATE
+    Qt6::DBus
+    Qt6::Test
+    ro-control-backend
+)
+ro_control_register_test(test_sampling_pace)
+set_tests_properties(test_sampling_pace PROPERTIES
+    TIMEOUT 60
+    RUN_SERIAL TRUE
+)
+
 # Shared palette contrast and real keyboard interaction in Qt Quick controls.
 find_package(Qt6 REQUIRED COMPONENTS QuickTest)
 qt_add_executable(test_theme test_theme.cpp)

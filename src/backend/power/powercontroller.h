@@ -2,6 +2,7 @@
 
 #include <functional>
 
+#include <QElapsedTimer>
 #include <QJsonObject>
 #include <QObject>
 #include <QString>
@@ -116,6 +117,11 @@ public:
   bool lastPersistenceSucceeded() const { return m_lastPersistenceOk; }
   QMap<QString, QVariantMap> capturePolicySnapshot() const;
 
+  // Without the timer, the owner calls refreshMetrics() when the graphics card
+  // is awake anyway. That asks nvidia-smi at most every three seconds too.
+  void setMetricsTimerEnabled(bool enabled) { m_metricsTimerEnabled = enabled; }
+  void refreshMetrics();
+
   Q_INVOKABLE void refresh();
   Q_INVOKABLE bool setPowerLimit(double watts);
   Q_INVOKABLE bool setPersistenceMode(bool enabled);
@@ -200,6 +206,8 @@ private:
   quint64 m_profileRevision = 0;
   quint64 m_profileSampleGeneration = 0;
   qint64 m_profileSampledAtUtcMs = 0;
+  bool m_metricsTimerEnabled = true;
+  QElapsedTimer m_metricsAge;
   bool m_gpuPowerQueryPending = false;
   quint64 m_gpuPowerRevision = 0;
   bool m_profileQueryPending = false;

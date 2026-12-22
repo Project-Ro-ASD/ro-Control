@@ -101,7 +101,8 @@ PowerController::PowerController(QObject *parent,
     if (++m_refreshTickCount % 10 == 1) {
       querySystemPowerProfile();
     }
-    queryPowerMetricsAsync();
+    if (m_metricsTimerEnabled)
+      queryPowerMetricsAsync();
   });
   m_timer.setInterval(3000);
   m_timer.start();
@@ -535,14 +536,22 @@ static QString readGpuPowerMetrics() {
 }
 
 void PowerController::queryPowerMetrics() {
-  if (m_supported)
-    updatePowerMetrics(readGpuPowerMetrics());
+  if (!m_supported)
+    return;
+  m_metricsAge.start();
+  updatePowerMetrics(readGpuPowerMetrics());
+}
+
+void PowerController::refreshMetrics() {
+  if (!m_metricsAge.isValid() || m_metricsAge.hasExpired(m_timer.interval()))
+    queryPowerMetricsAsync();
 }
 
 void PowerController::queryPowerMetricsAsync() {
   if (!m_supported || m_gpuPowerQueryPending)
     return;
   m_gpuPowerQueryPending = true;
+  m_metricsAge.start();
   const auto revision = m_gpuPowerRevision;
   auto *watcher = new QFutureWatcher<QString>(this);
   connect(watcher, &QFutureWatcherBase::finished, this,

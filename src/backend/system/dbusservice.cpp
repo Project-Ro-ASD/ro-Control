@@ -47,6 +47,10 @@ constexpr int kMaxAuditDetailLength = 256;
 constexpr int kMaxFanCurveJsonBytes = 16384;
 constexpr int kMaxPendingOperations = 32;
 constexpr int kMaxPendingPerCaller = 8;
+constexpr int kGuardedSampleMs = 250;
+constexpr int kClientSampleMs = 1000;
+constexpr int kIdleSampleMs = 15000;
+constexpr int kFreshSampleTimeoutMs = 2000;
 constexpr int kInteractiveAuthTimeoutMs = RoControl::kInteractiveAuthTimeoutMs;
 constexpr int kNonInteractiveAuthTimeoutMs =
     RoControl::kNonInteractiveAuthTimeoutMs;
@@ -768,6 +772,7 @@ void RoControlDBusService::onSystemPrepareForSleep(bool goingToSleep) {
 struct RoControlDBusService::PendingOperation : QObject {
   using QObject::QObject;
   RoControl::DBusCaller caller;
+  QDBusServiceWatcher *callerWatcher = nullptr;
   QDBusMessage call;
   QString actionId;
   QString auditAction;
@@ -776,6 +781,7 @@ struct RoControlDBusService::PendingOperation : QObject {
   QString cancellationId = QUuid::createUuid().toString(QUuid::WithoutBraces);
   bool allowUserInteraction = true;
   bool authorizing = true;
+  bool waitsForSample = false;
   bool completed = false;
   QDeadlineTimer deadline{kInteractiveAuthTimeoutMs, Qt::PreciseTimer};
   std::function<void(const RoControl::DBusCaller &, const QDBusMessage &)>
@@ -784,6 +790,85 @@ struct RoControlDBusService::PendingOperation : QObject {
                      RoControl::ControlResultCode, const QString &)>
       onRejected;
 };
+
+void RoControlDBusService::enableAdaptiveSampling() {
+  if (m_adaptiveSampling || !m_gpu) {
+    return;
+  }
+  m_adaptiveSampling = true;
+  m_freshSampleTimer.setSingleShot(true);
+  m_freshSampleTimer.setInterval(kFreshSampleTimeoutMs);
+  connect(&m_freshSampleTimer, &QTimer::timeout, this,
+          &RoControlDBusService::answerWaitingReads);
+  connect(m_gpu, &GpuMonitor::refreshCompleted, this,
+          &RoControlDBusService::answerWaitingReads);
+  connect(m_gpu, &GpuMonitor::sampleDue, this,
+          [this] { updateSamplingPace(true); });
+  if (m_fan) {
+    connect(m_fan, &FanController::controlSupportedChanged, this,
+            [this] { updateSamplingPace(false); });
+  }
+  if (m_power) {
+    // Between two samples nothing may disturb the card, or it never sleeps.
+    m_power->setMetricsTimerEnabled(false);
+    connect(m_gpu, &GpuMonitor::refreshCompleted, this, [this] {
+      if (!m_gpu->gpuAsleep()) {
+        m_power->refreshMetrics();
+      }
+    });
+  }
+}
+
+void RoControlDBusService::updateSamplingPace(bool sampleDue) {
+  if (!m_adaptiveSampling || !m_gpu) {
+    return;
+  }
+  const bool guarded = m_fan && m_fan->needsFrequentTemperatures();
+  const int interval = guarded               ? kGuardedSampleMs
+                       : m_clients.isEmpty() ? kIdleSampleMs
+                                             : kClientSampleMs;
+  const int current = m_gpu->updateInterval();
+  m_gpu->setLetsGpuSleep(!guarded);
+  if (interval < current) {
+    if (current == kIdleSampleMs) {
+      m_freshSampleTimer.start();
+    }
+    m_gpu->setUpdateInterval(interval);
+    m_gpu->refreshAsync(true);
+  } else if (sampleDue) {
+    // A sample is valid for one and a half intervals. Slowing down only here
+    // gives the last fast sample a successor that lasts until the next one.
+    m_gpu->setUpdateInterval(interval);
+  }
+}
+
+void RoControlDBusService::trackClient(const PendingOperation &op) {
+  const QString name = op.caller.sender();
+  if (!m_adaptiveSampling || m_clients.contains(name)) {
+    return;
+  }
+  m_clients.insert(name);
+  // The watcher has followed the caller since before the authorization, so
+  // its exit cannot have been missed.
+  auto *watcher = op.callerWatcher;
+  watcher->setParent(this);
+  connect(watcher, &QDBusServiceWatcher::serviceUnregistered, this,
+          [this, watcher, name] {
+            m_clients.remove(name);
+            watcher->deleteLater();
+          });
+  updateSamplingPace(false);
+}
+
+void RoControlDBusService::answerWaitingReads() {
+  m_freshSampleTimer.stop();
+  const auto pending = m_pendingOperations;
+  for (PendingOperation *op : pending) {
+    if (op->waitsForSample && isPendingOperationActive(op)) {
+      finishPendingOperation(op, true, RoControl::ControlResultCode::Ok, {});
+    }
+  }
+}
 
 struct RoControlDBusService::GpuSelection : QObject {
   using QObject::QObject;
@@ -955,9 +1040,9 @@ bool RoControlDBusService::dispatchAsyncOperation(
   op->onRejected = std::move(onRejected);
   m_pendingOperations.append(op);
 
-  auto *disconnectWatcher = new QDBusServiceWatcher(
+  op->callerWatcher = new QDBusServiceWatcher(
       caller.sender(), m_bus, QDBusServiceWatcher::WatchForUnregistration, op);
-  connect(disconnectWatcher, &QDBusServiceWatcher::serviceUnregistered, op,
+  connect(op->callerWatcher, &QDBusServiceWatcher::serviceUnregistered, op,
           [this, op] {
             if (isPendingOperationActive(op)) {
               finishPendingOperation(
@@ -987,6 +1072,12 @@ bool RoControlDBusService::dispatchAsyncOperation(
           finishPendingOperation(op, false,
                                  RoControl::ControlResultCode::Unauthorized,
                                  decision.reason);
+          return;
+        }
+        trackClient(*op);
+        // Changes do not depend on the last sample, reads report it.
+        if (m_freshSampleTimer.isActive() && !op->controlTargetRevision) {
+          op->waitsForSample = true;
           return;
         }
         finishPendingOperation(op, true, RoControl::ControlResultCode::Ok, {});

@@ -23,7 +23,7 @@ ro-Control is divided into four-layer defender trust limit instead of a single p
 │  • ro-control --daemon --system       │  │  • /usr/libexec/ro-control-helper│
 │  • Sole owner of hardware writes      │  │  • Fixed subcommand allowlist   │
 │  • PolkitAuthorizer (system-bus-name)  │  │  • pkcheck (PID,START_TIME,UID) │
-│  • 250 ms thermal loop and safety lock│  │  • /run/lock/ro-control/        │
+│  • Thermal loop and safety lock       │  │  • /run/lock/ro-control/        │
 │  • /var/lib/ro-control/policy.conf     │  │    driver-transaction.lock      │
 └───────────────────┬───────────────────┘  └────────────────┬────────────────┘
                     │                                       │
@@ -159,5 +159,5 @@ The 8 Polkit action and default authorization rules defined in `data/polkit/io.g
 - The auxiliary vehicle confirms the first `pkexec` door after the required category vehicle start the upper process PID, start time and `PKEXEC_UID` triples. The missing identification is rejected without the realization of the category query or command execution. [ Polkit pkexec source code](https://github.com/polkit-org/polkit/blob/main/src/programs/pkexec.c)
 - `auth_admin_keep` can be reused at action level. Each request is still questioned for the same action and passes through the target verification. There is no retrospective cancellation guarantee for an external process initiated after authorization.
 - The system power profile is carried out at the authorization limit of services related to brightness, storage and systemd operations. The expected end condition or re-reading is verified. For the systemd work, the D-Bus request is different situations.
-- `PrepareForSleep` subscription `org.freedesktop.login1` system depends on the owner of the data way. The wake up GPU sample generation and caches invalid. The onset of Daemon adjusts the GPU thermal monitor to 250 ms periodic. This timer is independent of the GUI and Sentinel life cycle. The Qt event cycle of the code and depend on the time of the provider run.
+- `PrepareForSleep` subscription `org.freedesktop.login1` system depends on the owner of the data way. The wake up GPU sample generation and caches invalid. The daemon measures the GPU temperature every 250 ms while ro-Control can control a GPU fan or may have left one in manual mode. This does not depend on the GUI or Sentinel. Without such a fan it measures every second while a client is connected and every 15 s otherwise, and it does not query an NVIDIA card that is asleep. The Qt event cycle of the code and depend on the time of the provider run.
 - `GetAuditLog` holds a maximum of 200 temporary records. UTC time, D-Bus client name, action, target and result returns. Non-stop targets are labeled and the file path of storage failure is not written to the audit record. The systemd and external provider log records are responsible for their services.

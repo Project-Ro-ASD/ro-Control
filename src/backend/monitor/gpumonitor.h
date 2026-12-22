@@ -118,7 +118,8 @@ public:
   Q_INVOKABLE void refresh();
   // UI-triggered refreshes must not run nvidia-smi on the QML thread.
   Q_INVOKABLE void requestRefresh();
-  void refreshAsync();
+  // The process list normally follows every fourth sample.
+  void refreshAsync(bool withProcesses = false);
   Q_INVOKABLE void start();
   Q_INVOKABLE void stop();
   QVariantList monitoringDevices() const { return m_monitoringDevices; }
@@ -138,6 +139,9 @@ public:
   Q_INVOKABLE bool killGpuProcessVerified(int pid, qint64 startTicks,
                                           const QString &gpuId);
   void setProcessSamplingEnabled(bool enabled);
+  // Leaves a sleeping NVIDIA card alone. Asking nvidia-smi would wake it up.
+  void setLetsGpuSleep(bool enabled) { m_letsGpuSleep = enabled; }
+  bool gpuAsleep() const { return m_gpuAsleep; }
   void setDiagnosticsInventoryEnabled(bool enabled) {
     m_diagnosticsInventoryEnabled = enabled;
   }
@@ -175,6 +179,9 @@ signals:
   void graphicsClockMHzChanged();
   void memoryClockMHzChanged();
   void pcieLinkStatusChanged();
+  // The timer is about to take a sample. A new interval set here applies to it.
+  void sampleDue();
+  // The sample is in, and so is the process list if it was due.
   void refreshCompleted();
   void gpuProcessesChanged();
   void gpuDevicesChanged();
@@ -208,14 +215,15 @@ private:
   bool advanceGeneration();
   static Sample fetchSample(int index, const QString &uuid,
                             const QString &drmDevice, QDeadlineTimer deadline,
-                            bool collectInventory, bool probeNvidia);
+                            bool collectInventory, bool probeNvidia,
+                            bool letsGpuSleep);
   void publishSample(const Sample &sample, qint64 submittedMs);
   void processRefreshResult(const Sample &sample);
   void clearMetrics();
   void setAvailable(bool value);
   void setStatusMessage(const QString &value);
   static QVariantList probeGpuProcesses(const QString &uuid);
-  void queryGpuProcesses();
+  bool queryGpuProcesses();
   bool saveSelection(int index, const QString &uuid);
 
   QVariantMap m_metrics;
@@ -274,6 +282,8 @@ private:
   quint64 m_inventoryGeneration = 0;
   bool m_monitoringActive = true;
   QString m_monitoredGpuId;
+  bool m_letsGpuSleep = false;
+  bool m_gpuAsleep = false;
   bool m_processSamplingEnabled;
   quint64 m_processSamplingGeneration = 0;
   bool m_processQueryInFlight = false;
