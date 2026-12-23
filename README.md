@@ -11,7 +11,7 @@ for supported privileged operations.
 
 ## Release status
 
-**v1.5.0 is the current stable release.** Signed RPMs reach Ro-ASD systems through the
+**v1.5.1 is the current stable release.** Signed RPMs reach Ro-ASD systems through the
 Ro-ASD package channels; the GitHub release carries the same RPMs with SHA256SUMS and build
 attestations. The earlier [v1.4.0-rc.1 evaluation notes](docs/roc-rc-001/RELEASE-NOTES-v1.4.0-rc.1.md)
 are kept for reference.
