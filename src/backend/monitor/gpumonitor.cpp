@@ -739,14 +739,15 @@ GpuMonitor::GpuMonitor(QObject *parent, bool processSamplingEnabled,
     m_nextTimerTickMs = now + m_timer.interval();
     recordTiming(TimingEvent::Tick, monotonicNowMs(), m_generation,
                  m_eventLoopDelayMs);
-    emit sampleDue();
     refreshAsync();
   });
 
   m_thermalExpiry.setSingleShot(true);
   m_thermalExpiry.setTimerType(Qt::PreciseTimer);
   connect(&m_thermalExpiry, &QTimer::timeout, this, [this] {
-    ++m_staleSamples;
+    // Without the timer, no other sample was due.
+    if (m_timer.isActive())
+      ++m_staleSamples;
     clearMetrics();
     setAvailable(false);
     setStatusMessage(tr("GPU temperature measurement expired."));
@@ -859,6 +860,7 @@ GpuMonitor::selectPresentGpu(int index, const QString &expectedUuid,
     m_selectedGpuIndex = index;
     m_selectedGpuUuid = expectedUuid;
     m_drmDevice.clear();
+    m_lastSampleMonotonicMs = -1;
     clearMetrics();
     setAvailable(false);
     setStatusMessage(tr("Waiting for the selected GPU temperature."));
@@ -1301,9 +1303,15 @@ void GpuMonitor::requestRefresh() {
   refreshAsync();
 }
 
+bool GpuMonitor::sampledWithin(int ms, bool withProcesses) const {
+  const auto last = withProcesses ? std::min(m_lastSampleMonotonicMs,
+                                             m_lastProcessListMonotonicMs)
+                                  : m_lastSampleMonotonicMs;
+  return last >= 0 && monotonicNowMs() - last < ms;
+}
+
 void GpuMonitor::refreshAsync(bool withProcesses) {
-  if (withProcesses)
-    m_refreshTickCount = 0;
+  m_processListRequested |= withProcesses;
   if (m_asyncRefreshInFlight) {
     // Skipping this request outright would stretch the interval to two ticks
     // plus the query time (ROC-STAB-001: 552 and 603 ms gaps).
@@ -1340,7 +1348,8 @@ void GpuMonitor::refreshAsync(bool withProcesses) {
             m_asyncRefreshInFlight = false;
             publishSample(sample, submittedMs);
             recordTiming(TimingEvent::Publish, monotonicNowMs(), generation);
-            if (!queryGpuProcesses())
+            queryGpuProcesses();
+            if (!m_processQueryInFlight)
               emit refreshCompleted();
             if (std::exchange(m_refreshQueued, false) && m_timer.isActive()) {
               refreshAsync();
@@ -1376,8 +1385,9 @@ void GpuMonitor::publishSample(const Sample &sample, qint64 submittedMs) {
   });
   m_queryDurationMs = sample.queryDurationMs;
   m_samplingCapturedAt = sample.capturedAt;
+  // Single samples without the timer have no interval.
   m_sampleIntervalMs =
-      m_lastSampleMonotonicMs < 0
+      m_lastSampleMonotonicMs < 0 || !m_timer.isActive()
           ? -1
           : sample.capturedMonotonicMs - m_lastSampleMonotonicMs;
   m_lastSampleMonotonicMs = sample.capturedMonotonicMs;
@@ -1720,6 +1730,11 @@ void GpuMonitor::setUpdateInterval(int intervalMs) {
   m_timer.setInterval(intervalMs);
   m_nextTimerTickMs = m_samplingClock.elapsed() + intervalMs;
   emit updateIntervalChanged();
+  // The last sample may be too old for a faster pace, and it does not stay
+  // valid until the next one of a slower pace.
+  if (m_timer.isActive()) {
+    refreshAsync();
+  }
 }
 
 QVariantMap GpuMonitor::monitoringMetrics(const QString &gpuId) const {
@@ -1985,6 +2000,7 @@ void GpuMonitor::clearMetrics() {
     emit pcieLinkStatusChanged();
   }
 
+  m_lastProcessListMonotonicMs = -1;
   if (!m_gpuProcesses.isEmpty()) {
     m_gpuProcesses.clear();
     emit gpuProcessesChanged();
@@ -2046,11 +2062,18 @@ void GpuMonitor::setProcessSamplingEnabled(bool enabled) {
   }
 }
 
-// Returns false when the list is not due. Otherwise refreshCompleted() follows.
-bool GpuMonitor::queryGpuProcesses() {
-  if (!m_processSamplingEnabled || m_processQueryInFlight || !m_available ||
-      m_selectedGpuUuid.isEmpty() || (++m_refreshTickCount % 4 != 1)) {
-    return false;
+void GpuMonitor::queryGpuProcesses() {
+  const bool requested = std::exchange(m_processListRequested, false);
+  if (m_processQueryInFlight) {
+    return;
+  }
+  if (!m_available || m_selectedGpuUuid.isEmpty()) {
+    m_lastProcessListMonotonicMs = monotonicNowMs();
+    return;
+  }
+  if (!requested &&
+      (!m_processSamplingEnabled || ++m_refreshTickCount % 4 != 1)) {
+    return;
   }
   m_processQueryInFlight = true;
   auto *watcher = new QFutureWatcher<QVariantList>(this);
@@ -2058,7 +2081,8 @@ bool GpuMonitor::queryGpuProcesses() {
           [this, watcher, generation = m_generation,
            samplingGeneration = m_processSamplingGeneration] {
             m_processQueryInFlight = false;
-            if (generation == m_generation && m_processSamplingEnabled &&
+            m_lastProcessListMonotonicMs = monotonicNowMs();
+            if (generation == m_generation &&
                 samplingGeneration == m_processSamplingGeneration &&
                 m_available && m_gpuProcesses != watcher->result()) {
               m_gpuProcesses = watcher->result();
@@ -2069,7 +2093,6 @@ bool GpuMonitor::queryGpuProcesses() {
           });
   watcher->setFuture(
       QtConcurrent::run(&GpuMonitor::probeGpuProcesses, m_selectedGpuUuid));
-  return true;
 }
 
 QVariantList GpuMonitor::probeGpuProcesses(const QString &uuid) {

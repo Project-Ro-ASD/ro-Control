@@ -99,6 +99,8 @@ struct NvmlGpu::Library {
     if (initialized) {
       shutdown();
     }
+    // A QLibrary does not do this by itself. The real one takes about 20 MB.
+    file.unload();
   }
 
   bool load() {

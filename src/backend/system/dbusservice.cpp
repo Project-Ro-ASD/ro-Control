@@ -48,8 +48,8 @@ constexpr int kMaxFanCurveJsonBytes = 16384;
 constexpr int kMaxPendingOperations = 32;
 constexpr int kMaxPendingPerCaller = 8;
 constexpr int kGuardedSampleMs = 250;
-constexpr int kClientSampleMs = 1000;
-constexpr int kIdleSampleMs = 15000;
+constexpr int kSlowSampleMs = 15000;
+constexpr int kFreshSampleMs = 1000;
 constexpr int kFreshSampleTimeoutMs = 2000;
 constexpr int kInteractiveAuthTimeoutMs = RoControl::kInteractiveAuthTimeoutMs;
 constexpr int kNonInteractiveAuthTimeoutMs =
@@ -108,6 +108,21 @@ QThreadPool &policyPersistencePool() {
   }();
   Q_UNUSED(configured);
   return pool;
+}
+
+// These reads report nothing that changes by itself.
+bool reportsMeasurement(const QString &read) {
+  return read != u"audit.read" && read != u"fan.get_capabilities" &&
+         read != u"fan.get_modes";
+}
+
+bool reportsPowerValues(const QString &read) {
+  return read == u"power.get_status" || read == u"telemetry.get";
+}
+
+bool reportsProcesses(const QString &read) {
+  return read == u"telemetry.get_gpu_processes" || read == u"telemetry.get" ||
+         read == u"telemetry.get_gpu_health";
 }
 
 struct DeviceLockGuard {
@@ -756,7 +771,7 @@ struct RoControlDBusService::PendingOperation : QObject {
   QString cancellationId = QUuid::createUuid().toString(QUuid::WithoutBraces);
   bool allowUserInteraction = true;
   bool authorizing = true;
-  bool waitsForSample = false;
+  Awaited awaited = Awaited::Nothing;
   bool completed = false;
   QDeadlineTimer deadline{kInteractiveAuthTimeoutMs, Qt::PreciseTimer};
   std::function<void(const RoControl::DBusCaller &, const QDBusMessage &)>
@@ -768,17 +783,14 @@ struct RoControlDBusService::PendingOperation : QObject {
 
 void RoControlDBusService::updateThermalState() {
   auto sample = m_gpu->thermalSample();
-  const bool valid = sample.isValid();
   if (m_fan) {
-    const bool matches =
-        valid && m_fan->matchesGpuTemperatureSource(
-                     sample.deviceId, sample.devicePath, sample.pciAddress);
-    // The sample can be many seconds old, missing or about another card. The
-    // NVIDIA driver always answers for the card of the fans.
+    const bool selected = m_fan->matchesGpuTemperatureSource(
+        sample.deviceId, sample.devicePath, sample.pciAddress);
+    const bool matches = selected && sample.isValid();
+    m_cardLimitAsked |= matches;
+    // The sample can be missing or about another card. The NVIDIA driver always
+    // answers for the card of the fans.
     const auto driverTemperature = m_fan->driverTemperatureC();
-    if (matches && driverTemperature) {
-      sample.temperatureC = *driverTemperature;
-    }
     const int fanTemperature =
         driverTemperature.value_or(matches ? sample.temperatureC : 0);
     std::optional<bool> critical;
@@ -789,78 +801,88 @@ void RoControlDBusService::updateThermalState() {
         critical = false;
       }
     }
-    m_fan->updateTemperature(matches ? sample.temperatureC : 0, sample.deadline,
+    m_fan->updateTemperature(matches ? fanTemperature : 0, sample.deadline,
                              m_gpu->thermalLimitTemperatureC(), critical);
+    if (selected && driverTemperature) {
+      sample.temperatureC = *driverTemperature;
+      sample.deadline = QDeadlineTimer(4 * kGuardedSampleMs);
+    }
   }
   if (m_guard) {
-    m_guard->updateGpuTemperature(valid ? sample.temperatureC : 0,
+    m_guard->updateGpuTemperature(sample.isValid() ? sample.temperatureC : 0,
                                   sample.deadline);
   }
   m_gpu->recordThermalHandling();
 }
 
-void RoControlDBusService::enableAdaptiveSampling() {
+void RoControlDBusService::enableAdaptiveSampling(int unusedAfterMs) {
   if (m_adaptiveSampling || !m_gpu) {
     return;
   }
   m_adaptiveSampling = true;
-  m_freshSampleTimer.setSingleShot(true);
-  m_freshSampleTimer.setInterval(kFreshSampleTimeoutMs);
-  connect(&m_freshSampleTimer, &QTimer::timeout, this,
-          &RoControlDBusService::answerWaitingReads);
-  connect(m_gpu, &GpuMonitor::refreshCompleted, this,
-          &RoControlDBusService::answerWaitingReads);
-  connect(m_gpu, &GpuMonitor::sampleDue, this,
-          [this] { updateSamplingPace(true); });
+  m_unusedAfterMs = unusedAfterMs;
+  m_unusedTimer.setSingleShot(true);
+  connect(&m_unusedTimer, &QTimer::timeout, this,
+          &RoControlDBusService::leaveIfUnused);
+  // A service that starts with the computer may be there before the driver of
+  // the fan.
+  m_unusedTimer.start(10 * unusedAfterMs);
   m_driverTemperatureTimer.setTimerType(Qt::PreciseTimer);
   m_driverTemperatureTimer.setInterval(kGuardedSampleMs);
   connect(&m_driverTemperatureTimer, &QTimer::timeout, this, [this] {
     updateThermalState();
-    // Back to fast samples at once if the driver has stopped answering.
-    updateSamplingPace(false);
+    // To fast samples at once if the driver has stopped answering.
+    updateSamplingPace();
   });
+  m_gpu->setProcessSamplingEnabled(false);
+  connect(m_gpu, &GpuMonitor::refreshCompleted, this, [this] {
+    updateSamplingPace();
+    answerWaitingReads(Awaited::Sample);
+  });
+  if (m_power) {
+    m_power->setMetricsTimerEnabled(false);
+    connect(m_power, &PowerController::metricsRefreshed, this,
+            [this] { answerWaitingReads(Awaited::PowerValues); });
+  }
   if (m_fan) {
     connect(m_fan, &FanController::controlSupportedChanged, this,
-            [this] { updateSamplingPace(false); });
+            &RoControlDBusService::updateSamplingPace);
   }
-  if (m_power) {
-    // Between two samples nothing may disturb the card, or it never sleeps.
-    m_power->setMetricsTimerEnabled(false);
-    connect(m_gpu, &GpuMonitor::refreshCompleted, this, [this] {
-      if (!m_gpu->gpuAsleep()) {
-        m_power->refreshMetrics();
-      }
-    });
-  }
+  updateSamplingPace();
 }
 
-void RoControlDBusService::updateSamplingPace(bool sampleDue) {
+void RoControlDBusService::updateSamplingPace() {
   if (!m_adaptiveSampling || !m_gpu) {
     return;
   }
   const bool fanNeedsIt = m_fan && m_fan->needsFrequentTemperatures();
   const bool driverAnswers = fanNeedsIt && m_fan->driverTemperatureC();
+  const bool guarded = fanNeedsIt && !driverAnswers;
+  m_gpu->setLetsGpuSleep(!guarded);
+  if (!guarded) {
+    m_gpu->stop();
+  }
+  // Without the timer, this only says how long a sample stays valid.
+  m_gpu->setUpdateInterval(guarded ? kGuardedSampleMs : kSlowSampleMs);
+  if (guarded && !m_gpu->running()) {
+    m_gpu->start();
+    m_gpu->refreshAsync();
+  }
+
   if (!driverAnswers) {
     m_driverTemperatureTimer.stop();
-  } else if (!m_driverTemperatureTimer.isActive()) {
-    m_driverTemperatureTimer.start();
+    return;
   }
-  const bool guarded = fanNeedsIt && !driverAnswers;
-  const int interval = guarded               ? kGuardedSampleMs
-                       : m_clients.isEmpty() ? kIdleSampleMs
-                                             : kClientSampleMs;
-  const int current = m_gpu->updateInterval();
-  m_gpu->setLetsGpuSleep(!guarded);
-  if (interval < current) {
-    if (current == kIdleSampleMs) {
-      m_freshSampleTimer.start();
-    }
-    m_gpu->setUpdateInterval(interval);
-    m_gpu->refreshAsync(true);
-  } else if (sampleDue) {
-    // A sample is valid for one and a half intervals. Slowing down only here
-    // gives the last fast sample a successor that lasts until the next one.
-    m_gpu->setUpdateInterval(interval);
+  const bool takesOver = !m_driverTemperatureTimer.isActive();
+  if (takesOver) {
+    m_driverTemperatureTimer.start();
+    m_cardLimitAsked = false;
+  }
+  // The driver does not tell the temperature limit of the card. One sample
+  // does.
+  if (takesOver ||
+      (!m_cardLimitAsked && !m_gpu->sampledWithin(kSlowSampleMs))) {
+    m_gpu->refreshAsync();
   }
 }
 
@@ -878,18 +900,70 @@ void RoControlDBusService::trackClient(const PendingOperation &op) {
           [this, watcher, name] {
             m_clients.remove(name);
             watcher->deleteLater();
+            startUnusedTimer();
           });
-  updateSamplingPace(false);
 }
 
-void RoControlDBusService::answerWaitingReads() {
-  m_freshSampleTimer.stop();
+// Reads report how the card is now. Changes do not depend on that.
+void RoControlDBusService::answerWithFreshValues(PendingOperation *op) {
+  if (m_adaptiveSampling && m_gpu && !op->controlTargetRevision &&
+      reportsMeasurement(op->auditAction)) {
+    const bool processes = reportsProcesses(op->auditAction);
+    if (!m_gpu->sampledWithin(kFreshSampleMs, processes)) {
+      op->awaited = Awaited::Sample;
+      m_gpu->refreshAsync(processes);
+    }
+    if (op->awaited == Awaited::Sample || awaitPowerValues(op)) {
+      // A driver that hangs must not hold the answer back.
+      QTimer::singleShot(kFreshSampleTimeoutMs, op, [this, op] {
+        finishPendingOperation(op, true, RoControl::ControlResultCode::Ok, {});
+      });
+      return;
+    }
+  }
+  finishPendingOperation(op, true, RoControl::ControlResultCode::Ok, {});
+}
+
+bool RoControlDBusService::awaitPowerValues(PendingOperation *op) {
+  // The question would wake a sleeping card.
+  if (!reportsPowerValues(op->auditAction) || !m_power || m_gpu->gpuAsleep() ||
+      !m_power->refreshMetrics(kFreshSampleMs)) {
+    return false;
+  }
+  op->awaited = Awaited::PowerValues;
+  return true;
+}
+
+void RoControlDBusService::answerWaitingReads(Awaited arrived) {
   const auto pending = m_pendingOperations;
   for (PendingOperation *op : pending) {
-    if (op->waitsForSample && isPendingOperationActive(op)) {
+    if (op->awaited == arrived && isPendingOperationActive(op) &&
+        (arrived != Awaited::Sample || !awaitPowerValues(op))) {
       finishPendingOperation(op, true, RoControl::ControlResultCode::Ok, {});
     }
   }
+}
+
+void RoControlDBusService::startUnusedTimer() {
+  if (m_adaptiveSampling && m_clients.isEmpty()) {
+    m_unusedTimer.start(m_unusedAfterMs);
+  }
+}
+
+void RoControlDBusService::leaveIfUnused() {
+  if (!m_clients.isEmpty()) {
+    return;
+  }
+  // A profile that is not applied yet can still wait for its fan.
+  if ((m_fan && (m_fan->needsFrequentTemperatures() ||
+                 m_fan->fanMode() != QStringLiteral("auto"))) ||
+      !m_pendingOperations.isEmpty() || m_gpuSelection ||
+      m_gpuInventoryPending || m_powerPresetInFlight) {
+    startUnusedTimer();
+    return;
+  }
+  m_registered = !m_bus.unregisterService(m_serviceName);
+  emit unused();
 }
 
 struct RoControlDBusService::GpuSelection : QObject {
@@ -989,6 +1063,7 @@ void RoControlDBusService::finishPendingOperation(
     }
   }
   op->deleteLater();
+  startUnusedTimer();
 }
 
 void RoControlDBusService::cancelAllPendingOperations(
@@ -1097,12 +1172,7 @@ bool RoControlDBusService::dispatchAsyncOperation(
           return;
         }
         trackClient(*op);
-        // Changes do not depend on the last sample, reads report it.
-        if (m_freshSampleTimer.isActive() && !op->controlTargetRevision) {
-          op->waitsForSample = true;
-          return;
-        }
-        finishPendingOperation(op, true, RoControl::ControlResultCode::Ok, {});
+        answerWithFreshValues(op);
       },
       allowUserInteraction);
 
@@ -1541,6 +1611,7 @@ void RoControlDBusService::finishGpuSelection(RoControl::ControlResultCode code,
   m_bus.send(
       request->call.createReply(code == RoControl::ControlResultCode::Ok));
   request->deleteLater();
+  startUnusedTimer();
 }
 
 RoControl::ControlResult RoControlDBusService::handleGetFanCapabilities(
@@ -2427,6 +2498,21 @@ RoControlSessionBridge::RoControlSessionBridge(RoControl::ControlClient *client,
             [this](const QString &, const QJsonObject &) {
               emit TelemetryUpdated();
             });
+    // The service only runs, and only measures the graphics card, for clients
+    // that read from it. Without these reads there would be no heat alerts.
+    const auto read = [this] {
+      m_client->getFanStatusAsync({}, this,
+                                  [](const RoControl::ControlResult &) {});
+    };
+    auto *reads = new QTimer(this);
+    connect(reads, &QTimer::timeout, this, [this, read] {
+      if (m_client->isServiceAvailable()) {
+        read();
+      }
+    });
+    reads->start(kSlowSampleMs);
+    // Only this one starts the service. If someone stops it, it stays stopped.
+    read();
   }
 
   if (!m_sessionBus.isConnected()) {

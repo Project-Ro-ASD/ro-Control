@@ -383,7 +383,7 @@ target_link_libraries(test_sampling_pace PRIVATE
 )
 ro_control_register_test(test_sampling_pace)
 set_tests_properties(test_sampling_pace PROPERTIES
-    TIMEOUT 60
+    TIMEOUT 120
     RUN_SERIAL TRUE
 )
 

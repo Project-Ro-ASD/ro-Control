@@ -5,6 +5,19 @@ All notable changes to **ro-Control** will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+
+- With ro-Control closed, the background service kept about 40 MB of memory and
+  asked the graphics card every 15 seconds. Now it ends 30 seconds after
+  ro-Control has closed, and starts again by itself when it is needed. While
+  ro-Control is open, the service asks the card when a page needs its values,
+  not every second. Where ro-Control can control the GPU fan, the service keeps
+  running and measures the temperature every 250 ms, as before.
+- The open window asks the graphics card every 15 seconds, not every second,
+  while it is minimized or shows a page without values of the card.
+
 ## [v1.5.0] — 2026-12-23
 
 ### Added

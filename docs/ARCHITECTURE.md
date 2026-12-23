@@ -87,7 +87,7 @@
 
 | Signal | Signature | Description |
 | :--- | :--- | :--- |
-| `TelemetryUpdated` | `()` | Emitted periodically (1 Hz) when telemetry registers an update |
+| `TelemetryUpdated` | `()` | Emitted when a measured value has changed. The service only measures when a client reads, or for a GPU fan that it can control |
 | `ThermalAlert` | `(s: source, i: temperatureC, i: thresholdC)` | Emitted when hardware temperatures exceed safety thresholds |
 
 

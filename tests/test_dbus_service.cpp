@@ -826,8 +826,7 @@ esac
     QProcess bridge;
     bridge.start(QCoreApplication::applicationFilePath(),
                  {QStringLiteral("--bridge")});
-    QVERIFY(bridge.waitForStarted());
-    QVERIFY(bridge.waitForReadyRead());
+    QTRY_VERIFY(bridge.canReadLine());
     const QString bridgeSender = QString::fromUtf8(bridge.readLine()).trimmed();
     QVERIFY(bridgeSender.startsWith(':'));
     const auto stopBridge = qScopeGuard([&] { stopChild(bridge); });
@@ -1808,8 +1807,7 @@ esac
     QProcess bridge;
     bridge.start(QCoreApplication::applicationFilePath(),
                  {QStringLiteral("--bridge")});
-    QVERIFY(bridge.waitForStarted());
-    QVERIFY(bridge.waitForReadyRead());
+    QTRY_VERIFY(bridge.canReadLine());
     const QString bridgeSender = QString::fromUtf8(bridge.readLine()).trimmed();
     QVERIFY(bridgeSender.startsWith(':'));
     const auto stopBridge = qScopeGuard([&] { stopChild(bridge); });
@@ -2411,8 +2409,11 @@ int main(int argc, char **argv) {
     if (!bridge.isRegistered()) {
       return 1;
     }
-    puts(qPrintable(QDBusConnection::systemBus().baseService()));
-    fflush(stdout);
+    // Once this is answered, so is the read that the bridge begins with.
+    client.getFanStatusAsync({}, &app, [](const RoControl::ControlResult &) {
+      puts(qPrintable(QDBusConnection::systemBus().baseService()));
+      fflush(stdout);
+    });
     return app.exec();
   }
   if (app.arguments().value(1) == QStringLiteral("--power-profiles")) {

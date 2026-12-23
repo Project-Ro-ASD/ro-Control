@@ -1,5 +1,7 @@
 #pragma once
 
+#include <QDir>
+#include <QFileInfo>
 #include <QSettings>
 #include <QTemporaryDir>
 
@@ -33,6 +35,14 @@ public:
   }
 
 private:
-  QTemporaryDir m_directory;
+  // In memory where possible. QSettings waits for the disk at every write, and
+  // a busy disk would make the service under test look slow.
+  static QString directoryTemplate() {
+    const QString memory = QStringLiteral("/dev/shm");
+    return (QFileInfo(memory).isWritable() ? memory : QDir::tempPath()) +
+           QStringLiteral("/ro-control-cards-XXXXXX");
+  }
+
+  QTemporaryDir m_directory{directoryTemplate()};
   QSettings m_state;
 };

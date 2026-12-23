@@ -60,14 +60,22 @@ The RPM package automatically runs icon cache and desktop database triggers upon
 ### Enabling the services
 
 The system service owns hardware monitoring and authorized hardware controls.
-Enable it with:
+D-Bus starts it when ro-Control opens. It ends 30 seconds after ro-Control has
+closed, unless it can control the GPU fan and has to protect it, so
+`systemctl status` often shows it as inactive.
+
+Enabling it is optional. It protects the GPU fan from startup on then, also
+before ro-Control is opened. If it can control no such fan, it ends five minutes
+after startup:
 
 ```bash
 sudo systemctl enable --now ro-control.service
 ```
 
 The optional user service provides a read-only D-Bus telemetry bridge and
-desktop thermal notifications. Enable it separately in your graphical session:
+desktop thermal notifications. It keeps the system service running and has it
+measure the GPU temperature every 15 seconds. Enable it separately in your
+graphical session:
 
 ```bash
 systemctl --user enable --now ro-control.service

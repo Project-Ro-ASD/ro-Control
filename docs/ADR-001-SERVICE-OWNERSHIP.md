@@ -27,7 +27,7 @@
 - **Systemd birimleri:**
   - `data/systemd/ro-control.service.in`: The system unit ( `Type=dbus`, `BusName=io.github.ProjectRoASD.rocontrol` ) , `ExecStart=@CMAKE_INSTALL_FULL_BINDIR@/ro-control --daemon --system`. D-Bus object/ad record is terminated by giving zero-out code ( `1` ) with clear error message if fail.
   - `data/dbus/io.github.ProjectRoASD.rocontrol.conf`: System D-Bus policy file (the owner of `root` name, local users can call `Control1` and compatibility interfaces; access authorization is controlled by Polkit in service; `AuditEvent` signal is blocked for default users.
-  - `data/systemd/ro-control-user.service.in`: The user service provides desktop notifications and a read-only session D-Bus telemetry bridge (`--session-bridge`). It neither starts hardware controllers nor forwards privileged writes. The bridge remains available throughout the 1.x series and is scheduled for removal in 2.0.
+  - `data/systemd/ro-control-user.service.in`: The user service provides desktop notifications and a read-only session D-Bus telemetry bridge (`--session-bridge`). It neither starts hardware controllers nor forwards privileged writes. It reads the fan status when it starts, which also starts the system service, and then every 15 s while that is running: the system service only measures the temperature for clients that read, and ends without them. The bridge remains available throughout the 1.x series and is scheduled for removal in 2.0.
 
 ---
 
