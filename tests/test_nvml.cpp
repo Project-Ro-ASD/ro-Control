@@ -1,5 +1,7 @@
 #include <QTest>
 
+#include <dlfcn.h>
+
 #include "fakenvidiadriver.h"
 #include "nvidia/nvml.h"
 
@@ -22,6 +24,29 @@ private slots:
     QVERIFY(NvmlGpu::reachable());
     QVERIFY(!NvmlGpu::withSettableFans(&answered));
     QVERIFY(!answered);
+  }
+
+  void libraryIsClosedWithItsLastUser() {
+    const auto loaded = [] {
+      void *library = ::dlopen(FAKE_NVML_LIBRARY, RTLD_LAZY | RTLD_NOLOAD);
+      if (library) {
+        ::dlclose(library);
+      }
+      return library != nullptr;
+    };
+    FakeNvidiaDriver driver;
+    auto fans = NvmlGpu::withSettableFans();
+    QVERIFY(fans);
+    QVERIFY(NvmlGpu::at(0));
+    // The other user has closed it again.
+    QCOMPARE(fans->hasFixedFanSpeed(), false);
+    QVERIFY(loaded());
+    fans.reset();
+    QVERIFY(!loaded());
+
+    driver.set("errors/nvmlInit_v2", 999);
+    QVERIFY(!NvmlGpu::at(0));
+    QVERIFY(!loaded());
   }
 
   void cardWithoutSettableFanIsLeftOut_data() {

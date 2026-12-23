@@ -20,6 +20,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- The background service kept the library of the NVIDIA driver open when it had
+  no more use for it, which took about 20 MB of memory.
 - The services page showed the states of systemd in English in every language.
 - When System Health opened a service, the list did not move to it, and a new
   check of the services moved the list back to its start.
