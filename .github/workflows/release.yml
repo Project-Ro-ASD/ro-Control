@@ -67,26 +67,18 @@ jobs:
   rpm:
     name: Build Fedora ${{ matrix.fedora }} RPM (${{ matrix.arch }})
     needs: metadata
-    runs-on: ${{ matrix.runner }}
+    runs-on: ${{ matrix.arch == 'aarch64' && 'ubuntu-24.04-arm' || 'ubuntu-24.04' }}
     timeout-minutes: 60
     permissions:
       contents: read
+    # Ro-ASD is built on Fedora 44. A failure on Fedora 45 is only reported.
+    continue-on-error: ${{ matrix.fedora == 45 }}
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - arch: x86_64
-            fedora: 44
-            runner: ubuntu-24.04
-          - arch: aarch64
-            fedora: 44
-            runner: ubuntu-24.04-arm
-          - arch: x86_64
-            fedora: 45
-            runner: ubuntu-24.04
-          - arch: aarch64
-            fedora: 45
-            runner: ubuntu-24.04-arm
+        arch: [x86_64, aarch64]
+        # A tag publishes Fedora 44 and does not wait for Fedora 45.
+        fedora: ${{ fromJSON(github.ref_type == 'tag' && '[44]' || '[44, 45]') }}
     container:
       image: fedora:${{ matrix.fedora }}
 
@@ -168,24 +160,16 @@ jobs:
     if: needs.metadata.outputs.suffix == ''
     name: Clean Fedora ${{ matrix.fedora }} install (${{ matrix.arch }})
     needs: [metadata, rpm]
-    runs-on: ${{ matrix.runner }}
+    runs-on: ${{ matrix.arch == 'aarch64' && 'ubuntu-24.04-arm' || 'ubuntu-24.04' }}
     timeout-minutes: 30
+    # Ro-ASD is built on Fedora 44. A failure on Fedora 45 is only reported.
+    continue-on-error: ${{ matrix.fedora == 45 }}
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - arch: x86_64
-            fedora: 44
-            runner: ubuntu-24.04
-          - arch: aarch64
-            fedora: 44
-            runner: ubuntu-24.04-arm
-          - arch: x86_64
-            fedora: 45
-            runner: ubuntu-24.04
-          - arch: aarch64
-            fedora: 45
-            runner: ubuntu-24.04-arm
+        arch: [x86_64, aarch64]
+        # A tag publishes Fedora 44 and does not wait for Fedora 45.
+        fedora: ${{ fromJSON(github.ref_type == 'tag' && '[44]' || '[44, 45]') }}
     container:
       image: fedora:${{ matrix.fedora }}
     steps:
@@ -255,8 +239,9 @@ jobs:
           if-no-files-found: error
 
   fedora45-bundle:
-    if: needs.metadata.outputs.suffix == ''
+    if: needs.metadata.outputs.suffix == '' && github.ref_type != 'tag'
     name: Fedora 45 compatibility bundle
+    continue-on-error: true
     needs: [metadata, rpm, smoke]
     runs-on: ubuntu-24.04
     container:
@@ -288,7 +273,7 @@ jobs:
   release:
     if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/') && needs.metadata.outputs.suffix == ''
     name: Publish attested Ro-Repo V2 release
-    needs: [metadata, rpm, smoke, contract, fedora45-bundle]
+    needs: [metadata, rpm, smoke, contract]
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
