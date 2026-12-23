@@ -637,7 +637,7 @@ int main(int argc, char *argv[]) {
   QObject::connect(&diagnostics,
                    &RoControl::DiagnosticsCenter::refreshRequested,
                    &diagnostics, [&] {
-                     serviceManager.refreshDiagnostics();
+                     serviceManager.refreshAll();
                      fanController.refresh();
                      if (!kernelHealth.isRunning())
                        kernelHealth.setFuture(QtConcurrent::run(
@@ -670,6 +670,9 @@ int main(int argc, char *argv[]) {
   DisplayNameTranslator displayNameTranslator(kDisplayName);
   app.installEventFilter(&displayNameTranslator);
   LanguageManager languageManager(&app, &engine, &translator);
+  QObject::connect(&languageManager, &LanguageManager::currentLanguageChanged,
+                   &serviceManager, &RoControl::ServiceManager::retranslate);
+  serviceManager.retranslate();
 
   const auto syncProcessPreferences = [&] {
     processMonitor.setSortMode(uiPreferencesManager.processSortMode());

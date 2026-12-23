@@ -1,772 +1,516 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
-import "../style" as Style
 import QtQuick.Controls
 import QtQuick.Layouts
 import "../components" as Components
+import "../style" as Style
+import "../style/StatusText.js" as Status
 
+// Does everything that works in the background run, what is each service for,
+// and what can be done about one that stopped?
 Item {
     id: page
-    property var controlClient: null
-    Style.Theme { id: fallbackTheme; darkMode: page.darkMode }
 
+    property var controlClient: null
     required property var serviceManager
     property var theme: fallbackTheme
     property bool darkMode: false
     property bool showAdvancedInfo: true
-    property real uiScale: 1.0
+    property real uiScale: 1
+    property bool windowVisible: visible
 
     signal openLogsRequested(string serviceId)
 
-    readonly property var detailObj: serviceManager ? serviceManager.detail : null
-    readonly property bool hasServiceCounts: providerState === "ready" || providerState === "empty"
-    readonly property string providerState: serviceManager ? serviceManager.providerState : "idle"
-    readonly property string detailState: detailObj ? detailObj.state : "idle"
+    LayoutMirroring.enabled: Qt.application.layoutDirection === Qt.RightToLeft
+    LayoutMirroring.childrenInherit: true
 
-    readonly property var statusFilters: [
-        { code: "all", label: qsTr("All") },
-        { code: "active", label: qsTr("Active") },
-        { code: "failed", label: qsTr("Failed") },
-        { code: "inactive", label: qsTr("Inactive") },
-        { code: "enabled", label: qsTr("Enabled") },
-        { code: "disabled", label: qsTr("Disabled") },
-        { code: "static", label: qsTr("Static") },
-        { code: "masked", label: qsTr("Masked") },
-        { code: "unloaded", label: qsTr("Unloaded") }
-    ]
+    readonly property bool ownSession: serviceManager?.activeScope === "user"
+    readonly property string providerState: serviceManager?.providerState ?? "idle"
+    readonly property bool unreadable: ["unavailable", "not_found", "disconnected", "access_denied", "error"].includes(providerState)
+    readonly property string selectedId: serviceManager?.selectedServiceId ?? ""
+    readonly property var failures: Array.from(serviceManager?.failures ?? [])
+    readonly property var verdict: judge()
 
-    function runtimeBgColor(state) {
-        if (state === "active" || state === "reloading" || state === "activating")
-            return page.theme.successBg;
-        if (state === "failed")
-            return page.theme.dangerBg;
-        return page.theme.infoBg;
+    onWindowVisibleChanged: if (windowVisible) checkAgain()
+    Component.onCompleted: {
+        checkAgain();
+        if (selectedId)
+            showService(selectedId);
     }
 
-    function runtimeFgColor(state) {
-        if (state === "active" || state === "reloading" || state === "activating")
-            return page.theme.success;
-        if (state === "failed")
-            return page.theme.danger;
-        return page.theme.textSoft;
+    Style.Theme { id: fallbackTheme; darkMode: page.darkMode }
+
+    Connections {
+        target: page.serviceManager
+        ignoreUnknownSignals: true
+        function onServiceOpened(serviceId) { page.showService(serviceId); }
+        function onSelectedServiceIdChanged() { detailsScroll.contentY = 0; }
+        function onSearchTextChanged() { serviceList.scrollToTop(); }
+        function onStatusFilterChanged() { serviceList.scrollToTop(); }
+        function onActiveScopeChanged() { serviceList.scrollToTop(); }
     }
 
-    function bootBgColor(state) {
-        if (state === "enabled" || state === "enabled-runtime")
-            return page.theme.infoBg;
-        if (state === "masked" || state === "masked-runtime")
-            return page.theme.warningBg;
-        return page.theme.card;
+    function checkAgain() {
+        serviceManager?.refreshAll?.();
     }
 
-    function bootFgColor(state) {
-        if (state === "enabled" || state === "enabled-runtime")
-            return page.theme.accentA;
-        if (state === "masked" || state === "masked-runtime")
-            return page.theme.warning;
-        return page.theme.textMuted;
+    function showAll() {
+        serviceManager.setSearchText("");
+        serviceManager.setStatusFilter("all");
     }
 
-    function scopeLabel(scope) {
-        return scope === "user" ? qsTr("User") : qsTr("System");
+    function showService(serviceId) {
+        serviceList.reveal(serviceId);
+        Qt.callLater(showList);
     }
 
-    readonly property bool canRetry: ["unavailable", "not_found", "disconnected", "access_denied", "error"].includes(providerState)
+    // Where the page itself has to scroll, the list and the details are at its end.
+    function showList() {
+        const view = pageScroll.contentItem;
+        view.contentY = Math.max(0, view.contentHeight - view.height);
+    }
 
-    function providerBannerText() {
-        const scope = page.serviceManager?.activeScope === "user"
-            ? qsTr("User services") : qsTr("System services");
-        switch (page.providerState) {
-        case "connecting": return qsTr("%1: connecting to systemd…").arg(scope);
-        case "reconnecting": return qsTr("%1: reconnecting to systemd…").arg(scope);
-        case "unavailable": return qsTr("%1: could not connect to systemd. Check the D-Bus connection and retry.").arg(scope);
-        case "not_found": return qsTr("%1: no systemd manager was found on this bus.").arg(scope);
-        case "disconnected":
-            return qsTr("Connection to systemd was lost. The list will reload automatically when systemd reconnects.");
-        case "access_denied":
-            return qsTr("%1: system policy denied permission to list units.").arg(scope);
-        case "error":
-            return page.serviceManager?.errorMessage
-                ? qsTr("Unable to load services: %1").arg(page.serviceManager.errorMessage)
-                : qsTr("Unable to load services from systemd.");
-        default: return "";
+    function closeDetails() {
+        serviceManager.clearSelection();
+        serviceList.focusList();
+    }
+
+    // ─── The one sentence at the top ────────────────────────────────────────
+
+    // { subject, tone, headline, explanation, note, action, run, secondary, log }
+    function judge() {
+        const overall = qsTr("Overall");
+        if (unreadable)
+            return {subject: overall, tone: "warning", headline: qsTr("The services cannot be read"),
+                explanation: providerState === "access_denied" ? qsTr("You are not allowed to see them.")
+                    : providerState === "disconnected" ? qsTr("The system does not answer at the moment. The list comes back by itself.")
+                    : qsTr("The system does not answer at the moment. Try again in a little while."),
+                action: qsTr("Try again"), run: () => page.checkAgain()};
+        if (failures.length > 1)
+            return {subject: overall, tone: "error",
+                headline: qsTr("%n service(s) stopped with an error", "", failures.length),
+                explanation: page.nameList(failures.map(item => item.title)),
+                action: qsTr("Show"), run: () => page.serviceManager.openService(page.failures[0].serviceId)};
+        if (failures.length === 1)
+            return page.judgeFailure(failures[0]);
+        if (providerState === "empty")
+            return {subject: overall, tone: "neutral", headline: qsTr("No services were found"),
+                explanation: qsTr("The system did not report any.")};
+        if (providerState !== "ready")
+            return {subject: overall, tone: "neutral", headline: qsTr("Reading the services…"),
+                explanation: qsTr("This takes a moment.")};
+        return {subject: overall, tone: "success", headline: qsTr("Everything is fine"),
+            explanation: qsTr("%n service(s) run in the background, none of them stopped with an error. Last checked at %1.", "", serviceManager.runningCount)
+                .arg(serviceManager.lastChecked.toLocaleTimeString(Qt.locale(), Locale.ShortFormat))};
+    }
+
+    function judgeFailure(service) {
+        const starting = ["pending", "settling"].includes(service.result);
+        const manageable = page.serviceManager.canManageService(service.serviceId);
+        const openLog = () => page.openLogsRequested(service.serviceId);
+        const text = {subject: service.title, tone: starting ? "info" : "error",
+            headline: starting ? qsTr("Being restarted…")
+                : service.restarting ? qsTr("This service stops and starts again all the time")
+                : service.program ? qsTr("This program stopped with an error") : qsTr("This service stopped with an error"),
+            explanation: service.program ? service.purpose
+                : service.purpose ? qsTr("Its task: %1 This is not done until it runs again.").arg(service.purpose)
+                : qsTr("What it does for the system is missing until it runs again."),
+            // The details below say the same about the service that is open.
+            note: starting || service.serviceId === page.selectedId ? "" : Status.serviceProblem(service)};
+        if (service.restarting && !starting || !manageable)
+            return Object.assign(text, {action: qsTr("Open its log"), run: openLog,
+                note: service.restarting ? qsTr("Its log says why.") : ""});
+        return Object.assign(text, {action: qsTr("Restart"), busy: starting,
+            run: () => page.request(service, "start", true), secondary: qsTr("Open its log"), log: openLog});
+    }
+
+    function nameList(names) {
+        const shown = names.slice(0, 5).join(", ");
+        return names.length > 5 ? qsTr("%1 and %n more", "", names.length - 5).arg(shown) : shown;
+    }
+
+    // ─── Questions ──────────────────────────────────────────────────────────
+
+    // Runs an action, or asks first if that could cost the user something.
+    function request(service, action, again) {
+        const question = page.question(service, action, again);
+        if (!question) {
+            page.serviceManager.runServiceAction(service.serviceId, action);
+            return;
         }
+        confirmDialog.serviceId = service.serviceId;
+        confirmDialog.action = action;
+        confirmDialog.question = question;
+        confirmDialog.open();
     }
 
-    function actionMessage(action) {
-        switch (action.result) {
-        case "pending": return qsTr("Waiting for systemd…");
-        case "ok": return action.action === "enable" || action.action === "disable"
-            ? qsTr("Startup configuration verified.") : qsTr("The systemd job completed.");
-        case "access_denied": return qsTr("Authorization was denied or cancelled.");
-        case "not_found": return qsTr("The target service was not found.");
-        case "outcome_unknown": return qsTr("The job outcome is unknown. Check the current service status.");
-        case "disconnected": return qsTr("Connection to systemd is unavailable.");
-        case "timeout": return qsTr("The connection to systemd timed out before submitting the job.");
-        case "job_failed": return qsTr("The systemd job failed (%1).").arg(action.jobResult);
-        case "unsupported_state": return qsTr("This startup state cannot be changed here (%1).").arg(action.error);
-        case "verification_failed": return qsTr("The startup configuration did not match the request (%1).").arg(action.error);
-        case "provider_error": return qsTr("systemd rejected the request. %1").arg(action.error);
-        default: return "";
-        }
+    // { heading, lines, confirm }, or null if there is nothing to ask. A failed
+    // service is started, but for the user that is starting it again.
+    function question(service, action, again) {
+        const name = service.title;
+        const restarting = action === "restart" || again === true;
+        const startsWithSystem = service.unitFileState?.startsWith("enabled") === true;
+        const unknown = !service.known && !service.program;
+        const about = unknown && service.description ? [qsTr("Its package describes it as: %1").arg(service.description)] : [];
+        if (action === "disable")
+            return !service.holdsSession ? null
+                : {heading: qsTr("Should “%1” no longer start with the computer?").arg(name),
+                   lines: [qsTr("The next time the computer starts, the sign-in screen or the desktop may be missing.")],
+                   confirm: qsTr("Turn off")};
+        if (action === "stop")
+            return {heading: qsTr("Stop “%1”?").arg(name), confirm: qsTr("Stop"),
+                    lines: [page.stopEffect(service)].concat(about, page.comesBack(service, startsWithSystem))};
+        const heading = (restarting ? qsTr("Restart “%1”?") : qsTr("Start “%1”?")).arg(name);
+        const confirm = restarting ? qsTr("Restart") : qsTr("Start");
+        if (service.startEffect && action !== "enable")
+            return {heading, confirm, lines: [service.startEffect]};
+        if (action === "restart" && service.delicate || restarting && service.holdsSession)
+            return {heading, confirm, lines: [service.stopEffect || qsTr("Your session can close at once. Save your work first.")]};
+        if (action === "start" && !restarting && unknown && !startsWithSystem)
+            return {heading, confirm, lines: [qsTr("This application does not know what this service does. Start it only if you need it.")].concat(about)};
+        return null;
+    }
+
+    // What the user goes without once the service is stopped.
+    function stopEffect(service) {
+        return service.stopEffect ? service.stopEffect
+            : service.section === "finished" ? qsTr("It has already done its work. Stopping it can undo what it set up.")
+            : service.purpose ? qsTr("Its task: %1 This is not done until it runs again.").arg(service.purpose)
+            : qsTr("This application does not know what this service does. Programs that need it can stop working.");
+    }
+
+    function comesBack(service, startsWithSystem) {
+        return service.holdsSession || service.program ? []
+            : service.startsOnDemand ? [qsTr("It starts again by itself when a program needs it.")]
+            : !startsWithSystem ? []
+            : page.ownSession ? [qsTr("It starts again the next time you sign in.")]
+                              : [qsTr("It starts again the next time the computer starts.")];
     }
 
     Components.ThemedDialog {
+        id: confirmDialog
+        objectName: "serviceConfirmDialog"
+        property string serviceId: ""
+        property string action: ""
+        property var question: ({})
+        property Item previousFocus
         theme: page.theme
         uiScale: page.uiScale
-        id: serviceActionDialog
-        property string targetService: ""
-        property string action: ""
-        property string actionLabel: ""
-        anchors.centerIn: parent
         modal: true
-        width: Math.max(0, Math.min(page.width - Math.round(48 * page.uiScale), Math.round(420 * page.uiScale)))
-        title: actionLabel
-        standardButtons: Dialog.Ok | Dialog.Cancel
-        contentItem: Label {
-            textFormat: Text.PlainText
-            text: serviceActionDialog.action === "stop"
-                ? qsTr("Stop %1? This interrupts the running service.").arg(serviceActionDialog.targetService)
-                : qsTr("%1: %2").arg(serviceActionDialog.actionLabel).arg(serviceActionDialog.targetService)
-            wrapMode: Text.Wrap
-        }
-        onAccepted: page.serviceManager.runServiceAction(targetService, action)
-    }
-
-    function detailBannerText() {
-        if (page.detailState === "not_found")
-            return qsTr("The selected service unit could not be found.");
-        if (page.detailState === "access_denied")
-            return qsTr("Access denied while reading service details.");
-        if (page.detailState === "disconnected")
-            return page.providerState === "disconnected"
-                ? qsTr("Connection to systemd was lost while loading service details.")
-                : qsTr("Connection to systemd is unavailable.");
-        if (page.detailState === "error") {
-            return page.detailObj && page.detailObj.errorMessage.length > 0
-                ? qsTr("Failed to load service details: %1").arg(page.detailObj.errorMessage)
-                : qsTr("Failed to load service details.");
-        }
-        return "";
-    }
-
-    Component.onCompleted: {
-        if (page.serviceManager && page.serviceManager.providerState === "idle") {
-            page.serviceManager.refresh();
-        }
-    }
-
-    ColumnLayout {
-        anchors.fill: parent
-        spacing: Math.round(Style.RoTokens.spaceMd * page.uiScale)
-
-        Components.PageHeader {
-            Layout.fillWidth: true
-            theme: page.theme
-            uiScale: page.uiScale
-            title: qsTr("Services")
+        header: null
+        footer: null
+        anchors.centerIn: parent
+        width: Math.min(Math.max(0, page.width - 40), Math.round(460 * page.uiScale))
+        padding: Math.round(Style.RoTokens.spaceXl * page.uiScale)
+        closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
+        onAboutToShow: previousFocus = page.Window.window?.activeFocusItem ?? null
+        onOpened: cancelButton.forceActiveFocus()
+        onClosed: {
+            if (previousFocus?.visible && previousFocus.enabled)
+                previousFocus.forceActiveFocus();
+            previousFocus = null;
         }
 
-        Components.ControlServiceStatus {
-            Layout.fillWidth: true
-            visible: !!page.controlClient
-            theme: page.theme
-            uiScale: page.uiScale
-            client: page.controlClient
-        }
+        contentItem: ColumnLayout {
+            spacing: Math.round(Style.RoTokens.spaceMd * page.uiScale)
 
-        // ─── Header & Summary ────────────────────────────────────────────
-        Components.SectionPanel {
-            theme: page.theme
-            Layout.fillWidth: true
+            Label {
+                objectName: "serviceQuestion"
+                Layout.fillWidth: true
+                text: confirmDialog.question.heading ?? ""
+                textFormat: Text.PlainText
+                color: page.theme.text
+                font.pixelSize: Math.round(page.theme.metrics.sectionTitle * page.uiScale)
+                font.weight: Font.DemiBold
+                wrapMode: Text.Wrap
+                Accessible.role: Accessible.Heading
+            }
+
+            Repeater {
+                model: confirmDialog.question.lines ?? []
+
+                Label {
+                    required property int index
+                    required property string modelData
+                    objectName: "serviceQuestionLine"
+                    Layout.fillWidth: true
+                    text: modelData
+                    textFormat: Text.PlainText
+                    color: index === 0 ? page.theme.text : page.theme.textMuted
+                    font.pixelSize: Math.round(page.theme.metrics.body * page.uiScale)
+                    wrapMode: Text.Wrap
+                }
+            }
 
             RowLayout {
                 Layout.fillWidth: true
+                Layout.topMargin: Math.round(Style.RoTokens.spaceSm * page.uiScale)
                 spacing: Math.round(Style.RoTokens.spaceSm * page.uiScale)
 
-                Components.ViewSelector {
+                Item { Layout.fillWidth: true }
+
+                Components.ActionButton {
+                    id: cancelButton
+                    objectName: "cancelServiceAction"
+                    theme: page.theme
+                    uiScale: page.uiScale
+                    compact: true
+                    text: qsTr("Cancel")
+                    onClicked: confirmDialog.close()
+                }
+
+                Components.ActionButton {
+                    objectName: "confirmServiceAction"
+                    theme: page.theme
+                    uiScale: page.uiScale
+                    compact: true
+                    tone: "danger"
+                    text: confirmDialog.question.confirm ?? ""
+                    onClicked: {
+                        confirmDialog.close();
+                        page.serviceManager.runServiceAction(confirmDialog.serviceId, confirmDialog.action);
+                    }
+                }
+            }
+        }
+    }
+
+    // ─── Page ───────────────────────────────────────────────────────────────
+
+    // The list scrolls by itself. All of the page does so only where large
+    // letters in a small window would leave the list no room.
+    ScrollView {
+        id: pageScroll
+        objectName: "servicesScroll"
+        anchors.fill: parent
+        clip: true
+        contentWidth: availableWidth
+
+        ColumnLayout {
+            width: pageScroll.availableWidth
+            height: Math.max(pageScroll.availableHeight, implicitHeight)
+            spacing: page.theme.tokens.spaceMd
+
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: page.theme.tokens.spaceMd
+
+                Components.PageHeader {
                     Layout.fillWidth: true
                     theme: page.theme
                     uiScale: page.uiScale
-                    currentView: page.serviceManager?.activeScope ?? "system"
-                    views: [
-                        {id: "system", label: qsTr("System")},
-                        {id: "user", label: qsTr("User")}
-                    ]
-                    enabled: !!page.serviceManager
+                    title: qsTr("Services")
+                }
+
+                Components.ActionButton {
+                    objectName: "servicesRefreshButton"
+                    Layout.alignment: Qt.AlignVCenter
+                    theme: page.theme
+                    uiScale: page.uiScale
+                    compact: true
+                    tone: "secondary"
+                    text: qsTr("Check again")
+                    onClicked: page.checkAgain()
+                }
+            }
+
+            Components.ControlServiceStatus {
+                // Connecting takes a moment and is not worth a line that comes and goes.
+                property bool missing: false
+                onConnectionChanged: if (!connecting && connection !== "unknown") missing = connection !== "connected"
+                Layout.fillWidth: true
+                visible: missing
+                theme: page.theme
+                uiScale: page.uiScale
+                client: page.controlClient
+            }
+
+            Components.StatusCard {
+                objectName: "servicesVerdict"
+                Layout.fillWidth: true
+                theme: page.theme
+                uiScale: page.uiScale
+                subject: page.verdict.subject
+                tone: page.verdict.tone
+                headline: page.verdict.headline
+                explanation: page.verdict.explanation ?? ""
+                note: page.verdict.note ?? ""
+                actionText: page.verdict.action ?? ""
+                actionTone: "primary"
+                actionEnabled: !page.verdict.busy
+                secondaryText: page.verdict.secondary ?? ""
+                onActionTriggered: page.verdict.run()
+                onSecondaryTriggered: page.verdict.log()
+            }
+
+            GridLayout {
+                id: tools
+                readonly property bool stacked: width < scopeSelector.fullWidth + filterBox.fullWidth + Math.round(240 * page.uiScale)
+                Layout.fillWidth: true
+                enabled: !!page.serviceManager
+                columns: stacked ? 2 : 3
+                columnSpacing: page.theme.tokens.spaceMd
+                rowSpacing: page.theme.tokens.spaceSm
+
+                Components.ViewSelector {
+                    id: scopeSelector
+                    // As wide as its tabs are, so that the search field gets the rest.
+                    readonly property int fullWidth: Math.ceil(Array.from(children).reduce(
+                        (sum, tab) => sum + (tab.title ? tab.implicitWidth + spacing : 0), 0))
+                    Layout.preferredWidth: fullWidth
+                    Layout.columnSpan: tools.stacked ? 2 : 1
+                    theme: page.theme
+                    uiScale: page.uiScale
+                    currentView: page.ownSession ? "user" : "system"
+                    views: [{id: "system", label: qsTr("Whole system")},
+                            {id: "user", label: qsTr("Your own session")}]
                     onActivated: id => page.serviceManager.setActiveScope(id)
                 }
-
-                Components.RefreshToolButton {
-                    id: refreshButton
-                    objectName: "servicesRefreshButton"
-                    theme: page.theme
-                    darkMode: page.darkMode
-                    uiScale: page.uiScale
-                    busy: page.serviceManager ? page.serviceManager.loading : false
-                    enabled: !!page.serviceManager && !busy
-                    tooltip: qsTr("Refresh services")
-                    onClicked: {
-                        if (page.serviceManager)
-                            page.serviceManager.refresh();
-                    }
-                }
-            }
-
-            Flow {
-                visible: page.hasServiceCounts
-                Layout.fillWidth: true
-                spacing: page.theme.tokens.spaceXs
-
-                Repeater {
-                    model: page.hasServiceCounts ? [
-                        {text: qsTr("Total: %1").arg(page.serviceManager.totalCount), tint: page.theme.text},
-                        {text: qsTr("Active: %1").arg(page.serviceManager.activeCount), tint: page.theme.success},
-                        {text: qsTr("Failed: %1").arg(page.serviceManager.failedCount), tint: page.theme.danger},
-                        {text: qsTr("Inactive: %1").arg(page.serviceManager.inactiveCount), tint: page.theme.textMuted}
-                    ] : []
-                    Components.InfoBadge {
-                        required property var modelData
-                        theme: page.theme
-                        text: modelData.text
-                        backgroundColor: page.theme.cardStrong
-                        foregroundColor: modelData.tint
-                    }
-                }
-            }
-
-            RowLayout {
-                Layout.fillWidth: true
 
                 Components.ThemedTextField {
                     id: searchField
                     objectName: "servicesSearchField"
+                    Layout.fillWidth: true
                     theme: page.theme
                     uiScale: page.uiScale
-                    Layout.fillWidth: true
-                    placeholderText: qsTr("Search by service name or description...")
+                    rightPadding: clearSearch.visible ? clearSearch.width + 4 : leftPadding
+                    placeholderText: qsTr("Search: printer, sound, Bluetooth…")
+                    Accessible.name: qsTr("Search the services")
                     text: page.serviceManager?.searchText ?? ""
                     onTextChanged: {
                         if (page.serviceManager && page.serviceManager.searchText !== text)
                             page.serviceManager.setSearchText(text);
                     }
+                    Keys.onDownPressed: serviceList.focusList()
+                    Keys.onEscapePressed: event => {
+                        event.accepted = text.length > 0;
+                        clear();
+                    }
+
+                    ToolButton {
+                        id: clearSearch
+                        anchors.right: parent.right
+                        anchors.rightMargin: 2
+                        anchors.verticalCenter: parent.verticalCenter
+                        height: parent.height - 4
+                        width: height
+                        visible: searchField.text.length > 0
+                        text: "✕"
+                        Accessible.name: qsTr("Clear search")
+                        onClicked: {
+                            searchField.clear();
+                            searchField.forceActiveFocus();
+                        }
+                        contentItem: Label {
+                            text: clearSearch.text
+                            color: page.theme.textMuted
+                            horizontalAlignment: Text.AlignHCenter
+                            verticalAlignment: Text.AlignVCenter
+                        }
+                        background: Rectangle {
+                            radius: Style.RoTokens.radiusXs
+                            color: clearSearch.hovered ? page.theme.hover : "transparent"
+                        }
+                    }
                 }
 
-                Components.ActionButton {
+                Components.ThemedComboBox {
+                    id: filterBox
+                    objectName: "servicesFilterBox"
+                    readonly property string current: page.serviceManager?.statusFilter ?? "all"
+                    // By itself the box is as wide as the filter it shows, too narrow for the others.
+                    readonly property int fullWidth: Math.ceil(leftPadding + rightPadding + model.reduce(
+                        (widest, filter) => Math.max(widest, filterMetrics.advanceWidth(filter.label)), 0))
+                    Layout.preferredWidth: Math.max(implicitWidth, fullWidth)
+                    FontMetrics { id: filterMetrics; font: filterBox.font }
+                    function follow() { currentIndex = Math.max(0, model.findIndex(filter => filter.code === current)); }
                     theme: page.theme
-                    compact: true
-                    tone: "tertiary"
-                    visible: searchField.text.length > 0
-                    text: qsTr("Clear")
-                    onClicked: {
-                        searchField.clear();
-                        searchField.forceActiveFocus();
-                    }
+                    uiScale: page.uiScale
+                    textRole: "label"
+                    Accessible.name: qsTr("Which services are shown")
+                    model: [
+                        {code: "all", label: qsTr("All")},
+                        {code: "active", label: qsTr("Running", "several services")},
+                        {code: "failed", label: qsTr("Stopped with an error", "several services")},
+                        {code: "finished", label: qsTr("Finished their work", "several services")},
+                        {code: "inactive", label: qsTr("Off", "several services")},
+                        {code: "enabled", label: page.ownSession ? qsTr("Start when you sign in", "several services")
+                                                                 : qsTr("Start with the computer", "several services")},
+                        {code: "disabled", label: qsTr("Do not start by themselves", "several services")},
+                        {code: "static", label: qsTr("Start when they are needed", "several services")},
+                        {code: "masked", label: qsTr("Blocked", "several services")},
+                        {code: "unloaded", label: qsTr("Not used at all", "several services")}
+                    ]
+                    onModelChanged: follow()
+                    onCurrentChanged: follow()
+                    Component.onCompleted: follow()
+                    onActivated: index => page.serviceManager.setStatusFilter(model[index].code)
                 }
             }
 
-            Flow {
-                Layout.fillWidth: true
-                spacing: Math.round(6 * page.uiScale)
-
-                Repeater {
-                    model: page.statusFilters
-
-                    delegate: Components.ActionButton {
-                        required property var modelData
-                        theme: page.theme
-                        uiScale: page.uiScale
-                        compact: true
-                        tone: "tertiary"
-                        selected: page.serviceManager?.statusFilter === modelData.code
-                        enabled: !!page.serviceManager
-                        text: modelData.label
-                        onClicked: page.serviceManager.setStatusFilter(modelData.code)
-                    }
-                }
-            }
-
-            Components.StatusBanner {
-                objectName: "servicesProviderBanner"
-                theme: page.theme
-                Layout.fillWidth: true
-                tone: page.canRetry ? "error" : "info"
-                text: page.providerBannerText()
-            }
-        }
-
-        // ─── Master-Detail Content ───────────────────────────────────────
-        RowLayout {
-            Layout.fillWidth: true
-            Layout.fillHeight: true
-            spacing: Math.round(Style.RoTokens.spaceMd * page.uiScale)
-
-            // Left: Service List
-            Rectangle {
+            RowLayout {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
-                Layout.preferredWidth: page.width * 0.56
-                radius: Math.round(Style.RoTokens.radiusMd * page.uiScale)
-                color: page.theme.cardStrong
-                border.width: 1
-                border.color: page.theme.border
-                clip: true
+                Layout.minimumHeight: Math.round(200 * page.uiScale)
+                spacing: page.theme.tokens.spaceMd
 
-                ColumnLayout {
-                    anchors.fill: parent
-                    anchors.margins: Math.round(Style.RoTokens.spaceSm * page.uiScale)
-                    spacing: Math.round(Style.RoTokens.spaceSm * page.uiScale)
-
-                    RowLayout {
-                        Layout.fillWidth: true
-                        Layout.leftMargin: Math.round(Style.RoTokens.spaceSm * page.uiScale)
-                        Layout.rightMargin: Math.round(Style.RoTokens.spaceSm * page.uiScale)
-
-                        Label {
-                            visible: page.hasServiceCounts
-                            text: page.hasServiceCounts ? qsTr("Showing %1 of %2 services")
-                                .arg(page.serviceManager.filteredCount).arg(page.serviceManager.totalCount) : ""
-                            color: page.theme.textSoft
-                            font.pixelSize: Math.round(12 * page.uiScale)
-                            font.weight: Font.Medium
-                            Layout.fillWidth: true
-                        }
-
-                        Label {
-                            visible: page.serviceManager?.loading === true && !page.providerBannerText()
-                            text: qsTr("Loading...")
-                            color: page.theme.accentA
-                            font.pixelSize: Math.round(12 * page.uiScale)
-                            font.weight: Font.DemiBold
-                        }
-                    }
-
-                    Item {
-                        Layout.fillWidth: true
-                        Layout.fillHeight: true
-
-                        ListView {
-                            id: servicesListView
-                            objectName: "servicesListView"
-                            anchors.fill: parent
-                            clip: true
-                            spacing: Math.round(6 * page.uiScale)
-                            model: page.serviceManager ? page.serviceManager.servicesModel : null
-                            visible: page.providerState === "ready" && count > 0
-
-                            ScrollBar.vertical: Components.ThemedScrollBar { theme: page.theme }
-
-                            delegate: Rectangle {
-                                id: serviceRow
-                                required property string serviceId
-                                required property string scope
-                                required property string name
-                                required property string description
-                                required property string activeState
-                                required property string subState
-                                required property string unitFileState
-                                required property bool loaded
-
-                                readonly property bool selected: page.serviceManager && page.serviceManager.selectedServiceId === serviceId
-
-                                width: servicesListView.width - Math.round(8 * page.uiScale)
-                                implicitHeight: rowContent.implicitHeight + Math.round(16 * page.uiScale)
-                                radius: Math.round(Style.RoTokens.radiusSm * page.uiScale)
-                                color: serviceRow.selected ? page.theme.infoBg : (rowMouse.containsMouse ? page.theme.card : page.theme.shellAlt)
-                                border.width: selected || activeFocus ? 2 : 1
-                                border.color: selected || activeFocus ? page.theme.accentA : page.theme.border
-                                activeFocusOnTab: true
-                                Accessible.role: Accessible.Button
-                                Accessible.name: serviceRow.name
-                                Accessible.description: serviceRow.description
-                                Accessible.selected: serviceRow.selected
-                                Accessible.onPressAction: serviceRow.selectUnit()
-                                Keys.onReturnPressed: serviceRow.selectUnit()
-                                Keys.onSpacePressed: serviceRow.selectUnit()
-
-                                function selectUnit() {
-                                    page.serviceManager?.selectService(serviceRow.serviceId);
-                                }
-
-                                RowLayout {
-                                    id: rowContent
-                                    anchors.left: parent.left
-                                    anchors.right: parent.right
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    anchors.margins: Math.round(10 * page.uiScale)
-                                    spacing: Math.round(Style.RoTokens.spaceSm * page.uiScale)
-
-                                    ColumnLayout {
-                                        Layout.fillWidth: true
-                                        spacing: Math.round(2 * page.uiScale)
-
-                                        RowLayout {
-                                            Layout.fillWidth: true
-                                            spacing: Math.round(6 * page.uiScale)
-
-                                            Label {
-                                                text: serviceRow.name
-                                                color: page.theme.text
-                                                font.pixelSize: Math.round(13 * page.uiScale)
-                                                font.weight: Font.DemiBold
-                                                elide: Text.ElideRight
-                                                Layout.maximumWidth: serviceRow.width * 0.55
-                                            }
-
-                                            Rectangle {
-                                                radius: Math.round(4 * page.uiScale)
-                                                color: page.theme.card
-                                                border.width: 1
-                                                border.color: page.theme.border
-                                                implicitHeight: Math.round(20 * page.uiScale)
-                                                implicitWidth: scopePillText.implicitWidth + Math.round(10 * page.uiScale)
-
-                                                Label {
-                                                    id: scopePillText
-                                                    anchors.centerIn: parent
-                                                    text: page.scopeLabel(serviceRow.scope)
-                                                    color: page.theme.textMuted
-                                                    font.pixelSize: Math.round(10 * page.uiScale)
-                                                    font.weight: Font.Medium
-                                                }
-                                            }
-                                        }
-
-                                        Label {
-                                            Layout.fillWidth: true
-                                            text: serviceRow.description.length > 0
-                                                  ? serviceRow.description
-                                                  : (serviceRow.loaded ? qsTr("No description") : qsTr("Installed unit file (not loaded)"))
-                                            color: page.theme.textSoft
-                                            font.pixelSize: Math.round(11 * page.uiScale)
-                                            elide: Text.ElideRight
-                                        }
-                                    }
-
-                                    // Runtime state badge (active / failed / inactive)
-                                    Rectangle {
-                                        radius: Math.round(10 * page.uiScale)
-                                        color: page.runtimeBgColor(serviceRow.activeState)
-                                        border.width: 1
-                                        border.color: page.runtimeFgColor(serviceRow.activeState)
-                                        implicitHeight: Math.round(24 * page.uiScale)
-                                        implicitWidth: runtimeBadgeLabel.implicitWidth + Math.round(14 * page.uiScale)
-
-                                        Label {
-                                            id: runtimeBadgeLabel
-                                            anchors.centerIn: parent
-                                            text: serviceRow.activeState
-                                            color: page.runtimeFgColor(serviceRow.activeState)
-                                            font.pixelSize: Math.round(11 * page.uiScale)
-                                            font.weight: Font.DemiBold
-                                        }
-                                    }
-
-                                    // Boot/enablement state badge (enabled / disabled / static / masked)
-                                    Rectangle {
-                                        radius: Math.round(10 * page.uiScale)
-                                        color: page.bootBgColor(serviceRow.unitFileState)
-                                        border.width: 1
-                                        border.color: page.theme.border
-                                        implicitHeight: Math.round(24 * page.uiScale)
-                                        implicitWidth: bootBadgeLabel.implicitWidth + Math.round(14 * page.uiScale)
-
-                                        Label {
-                                            id: bootBadgeLabel
-                                            anchors.centerIn: parent
-                                            text: serviceRow.unitFileState
-                                            color: page.bootFgColor(serviceRow.unitFileState)
-                                            font.pixelSize: Math.round(11 * page.uiScale)
-                                            font.weight: Font.Medium
-                                        }
-                                    }
-                                }
-
-                                MouseArea {
-                                    id: rowMouse
-                                    anchors.fill: parent
-                                    hoverEnabled: true
-                                    cursorShape: Qt.PointingHandCursor
-                                    onClicked: {
-                                        serviceRow.forceActiveFocus(Qt.MouseFocusReason);
-                                        serviceRow.selectUnit();
-                                    }
-                                }
-                            }
-                        }
-
-                        ColumnLayout {
-                            anchors.centerIn: parent
-                            width: Math.max(0, Math.min(parent.width - page.theme.metrics.spaceXXl, 360))
-                            spacing: page.theme.tokens.spaceSm
-                            visible: !servicesListView.visible && (page.canRetry || page.hasServiceCounts)
-
-                            Label {
-                                Layout.fillWidth: true
-                                visible: page.hasServiceCounts
-                                horizontalAlignment: Text.AlignHCenter
-                                wrapMode: Text.Wrap
-                                font.pixelSize: Math.round(page.theme.metrics.body * page.uiScale)
-                                font.weight: Font.DemiBold
-                                color: page.theme.text
-                                text: page.providerState === "empty" ? qsTr("No services reported") : qsTr("No matching services")
-                            }
-
-                            Label {
-                                Layout.fillWidth: true
-                                visible: page.hasServiceCounts
-                                horizontalAlignment: Text.AlignHCenter
-                                wrapMode: Text.Wrap
-                                font.pixelSize: Math.round(page.theme.metrics.caption * page.uiScale)
-                                color: page.theme.textSoft
-                                text: page.providerState === "empty"
-                                    ? qsTr("systemd returned an empty service list for this scope.")
-                                    : qsTr("Try clearing the search query or selecting a different status filter.")
-                            }
-
-                            Components.ActionButton {
-                                Layout.alignment: Qt.AlignHCenter
-                                theme: page.theme
-                                uiScale: page.uiScale
-                                compact: true
-                                visible: page.canRetry
-                                enabled: !!page.serviceManager && !page.serviceManager.loading
-                                text: qsTr("Retry")
-                                onClicked: page.serviceManager.refresh()
-                            }
-                        }
-                    }
+                Components.ServiceList {
+                    id: serviceList
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    theme: page.theme
+                    uiScale: page.uiScale
+                    model: page.serviceManager?.servicesModel ?? null
+                    rowOf: serviceId => page.serviceManager?.rowOf?.(serviceId) ?? -1
+                    counts: page.serviceManager?.sectionCounts ?? ({})
+                    selectedId: page.selectedId
+                    emptyText: page.providerState !== "ready" ? ""
+                        : searchField.text ? qsTr("No service matches “%1”.").arg(searchField.text)
+                        : filterBox.current === "failed" ? qsTr("No service stopped with an error.")
+                        : qsTr("There is no such service.")
+                    onServiceSelected: serviceId => page.serviceManager.selectService(serviceId)
+                    onKeyboardUsedChanged: if (keyboardUsed) page.showList()
+                    onCloseRequested: page.closeDetails()
+                    onShowAllRequested: page.showAll()
                 }
-            }
 
-            // Right: Service Detail Panel
-            Rectangle {
-                Layout.fillWidth: true
-                Layout.fillHeight: true
-                Layout.preferredWidth: page.width * 0.44
-                radius: Math.round(Style.RoTokens.radiusMd * page.uiScale)
-                color: page.theme.cardStrong
-                border.width: 1
-                border.color: page.theme.border
-                clip: true
+                Rectangle {
+                    objectName: "serviceDetailsPanel"
+                    Layout.preferredWidth: Math.round(Math.min(372 * page.uiScale, page.width * 0.45))
+                    Layout.fillHeight: true
+                    visible: page.selectedId.length > 0
+                    radius: page.theme.tokens.radiusMd
+                    color: page.theme.card
+                    border.width: 1
+                    border.color: page.theme.border
+                    Keys.onEscapePressed: page.closeDetails()
 
-                ScrollView {
-                    id: detailScroll
-                    anchors.fill: parent
-                    anchors.margins: Math.round(Style.RoTokens.spaceMd * page.uiScale)
-                    clip: true
-                    contentWidth: availableWidth
+                    Flickable {
+                        id: detailsScroll
+                        readonly property int margin: Math.round(page.theme.tokens.spaceLg * page.uiScale)
+                        anchors.fill: parent
+                        anchors.margins: 1
+                        clip: true
+                        boundsBehavior: Flickable.StopAtBounds
+                        contentWidth: width
+                        contentHeight: serviceDetails.implicitHeight + 2 * margin
+                        ScrollBar.vertical: Components.ThemedScrollBar { theme: page.theme }
 
-                    ColumnLayout {
-                        width: detailScroll.availableWidth
-                        spacing: Math.round(Style.RoTokens.spaceSm * page.uiScale)
-
-                        RowLayout {
-                            Layout.fillWidth: true
-                            spacing: Math.round(Style.RoTokens.spaceSm * page.uiScale)
-
-                            Label {
-                                text: qsTr("Service Details")
-                                color: page.theme.text
-                                font.pixelSize: Math.round(16 * page.uiScale)
-                                font.weight: Font.DemiBold
-                                Layout.fillWidth: true
-                            }
-
-                            Components.ActionButton {
-                                objectName: "openServiceLogsButton"
-                                theme: page.theme
-                                uiScale: page.uiScale
-                                compact: true
-                                visible: page.detailObj !== null && page.detailObj.serviceId.length > 0 && page.detailState !== "idle"
-                                text: qsTr("Open Logs")
-                                onClicked: page.openLogsRequested(page.detailObj.serviceId)
-                            }
-                        }
-
-                        Flow {
-                            Layout.fillWidth: true
-                            spacing: page.theme.tokens.spaceXs
-                            visible: page.detailState === "ready" && page.detailObj !== null
-                                && page.serviceManager.canManageService(page.detailObj.serviceId)
-                            enabled: page.serviceManager !== null && page.serviceManager.selectedAction.result !== "pending"
-
-                            Repeater {
-                                model: [
-                                    { action: "start", label: qsTr("Start") },
-                                    { action: "stop", label: qsTr("Stop") },
-                                    { action: "restart", label: qsTr("Restart") }
-                                ]
-                                Components.ActionButton {
-                                    required property var modelData
-                                    theme: page.theme
-                                    uiScale: page.uiScale
-                                    compact: true
-                                    tone: modelData.action === "stop" ? "danger" : "neutral"
-                                    text: modelData.label
-                                    onClicked: {
-                                        serviceActionDialog.targetService = page.detailObj.serviceId;
-                                        serviceActionDialog.action = modelData.action;
-                                        serviceActionDialog.actionLabel = modelData.label;
-                                        serviceActionDialog.open();
-                                    }
-                                }
-                            }
-                        }
-
-                        Components.ActionButton {
+                        Components.ServiceDetails {
+                            id: serviceDetails
+                            x: detailsScroll.margin
+                            y: detailsScroll.margin
+                            width: detailsScroll.width - 2 * detailsScroll.margin
                             theme: page.theme
                             uiScale: page.uiScale
-                            compact: true
-                            readonly property bool enableAtStartup: page.detailObj !== null
-                                && page.detailObj.unitFileState === "disabled"
-                            visible: page.detailState === "ready" && page.detailObj !== null
-                                && page.serviceManager.canManageService(page.detailObj.serviceId)
-                                && (enableAtStartup || page.detailObj.unitFileState === "enabled")
-                            enabled: page.serviceManager !== null
-                                && page.serviceManager.selectedAction.result !== "pending"
-                            text: enableAtStartup ? qsTr("Enable at Startup") : qsTr("Disable at Startup")
-                            onClicked: {
-                                serviceActionDialog.targetService = page.detailObj.serviceId;
-                                serviceActionDialog.action = enableAtStartup ? "enable" : "disable";
-                                serviceActionDialog.actionLabel = text;
-                                serviceActionDialog.open();
-                            }
-                        }
-
-                        Label {
-                            Layout.fillWidth: true
-                            visible: text.length > 0
-                            wrapMode: Text.Wrap
-                            text: page.serviceManager ? page.actionMessage(page.serviceManager.selectedAction) : ""
-                            color: page.theme.textSoft
-                        }
-
-                        Label {
-                            visible: page.detailState === "idle"
-                            Layout.fillWidth: true
-                            wrapMode: Text.Wrap
-                            text: qsTr("Select a service from the list to inspect its runtime state, boot configuration, last execution result, and main PID.")
-                            color: page.theme.textSoft
-                            font.pixelSize: Math.round(12 * page.uiScale)
-                        }
-
-                        Label {
-                            visible: page.detailState === "loading"
-                            Layout.fillWidth: true
-                            text: qsTr("Loading details for %1...").arg(page.detailObj ? page.detailObj.name : "")
-                            color: page.theme.accentA
-                            font.pixelSize: Math.round(13 * page.uiScale)
-                            font.weight: Font.Medium
-                        }
-
-                        Components.StatusBanner {
-                            objectName: "serviceDetailBanner"
-                            theme: page.theme
-                            Layout.fillWidth: true
-                            tone: page.detailState === "not_found" ? "warning" : "error"
-                            text: page.detailBannerText()
-                        }
-
-                        ColumnLayout {
-                            Layout.fillWidth: true
-                            spacing: Math.round(Style.RoTokens.spaceSm * page.uiScale)
-                            visible: page.detailState === "ready" && page.detailObj !== null
-
-                            Components.DetailRow {
-                                theme: page.theme
-                                Layout.fillWidth: true
-                                label: qsTr("Unit Name")
-                                value: page.detailObj ? page.detailObj.name : ""
-                            }
-
-                            Components.DetailRow {
-                                theme: page.theme
-                                Layout.fillWidth: true
-                                label: qsTr("Scope")
-                                value: page.detailObj ? page.scopeLabel(page.detailObj.scope) : ""
-                            }
-
-                            Components.DetailRow {
-                                theme: page.theme
-                                Layout.fillWidth: true
-                                label: qsTr("Description")
-                                value: page.detailObj && page.detailObj.description.length > 0
-                                       ? page.detailObj.description
-                                       : qsTr("—")
-                            }
-
-                            Components.DetailRow {
-                                theme: page.theme
-                                Layout.fillWidth: true
-                                label: qsTr("Runtime State")
-                                value: page.detailObj
-                                       ? (page.detailObj.subState.length > 0
-                                          ? "%1 (%2)".arg(page.detailObj.activeState).arg(page.detailObj.subState)
-                                          : page.detailObj.activeState)
-                                       : ""
-                            }
-
-                            Components.DetailRow {
-                                theme: page.theme
-                                Layout.fillWidth: true
-                                label: qsTr("Boot State")
-                                value: page.detailObj
-                                       ? (page.detailObj.unitFilePreset.length > 0
-                                          ? "%1 (preset: %2)".arg(page.detailObj.unitFileState).arg(page.detailObj.unitFilePreset)
-                                          : page.detailObj.unitFileState)
-                                       : ""
-                            }
-
-                            Components.DetailRow {
-                                theme: page.theme
-                                Layout.fillWidth: true
-                                label: qsTr("Load State")
-                                value: page.detailObj ? page.detailObj.loadState : ""
-                            }
-
-                            Components.DetailRow {
-                                theme: page.theme
-                                Layout.fillWidth: true
-                                label: qsTr("Last Result")
-                                value: page.detailObj && page.detailObj.result.length > 0
-                                       ? page.detailObj.result
-                                       : qsTr("—")
-                            }
-
-                            Components.DetailRow {
-                                theme: page.theme
-                                Layout.fillWidth: true
-                                label: qsTr("Main PID")
-                                value: page.detailObj && page.detailObj.hasMainPid
-                                       ? String(page.detailObj.mainPid)
-                                       : qsTr("None")
-                            }
-
-                            Components.DetailRow {
-                                visible: page.detailObj && page.detailObj.activeEnterTime.length > 0
-                                theme: page.theme
-                                Layout.fillWidth: true
-                                label: qsTr("Active Since")
-                                value: page.detailObj ? page.detailObj.activeEnterTime : ""
-                            }
-
-                            Components.DetailRow {
-                                visible: page.showAdvancedInfo && page.detailObj && page.detailObj.fragmentPath.length > 0
-                                theme: page.theme
-                                Layout.fillWidth: true
-                                label: qsTr("Unit File")
-                                value: page.detailObj ? page.detailObj.fragmentPath : ""
-                            }
-
-                            Components.DetailRow {
-                                visible: page.showAdvancedInfo && page.detailObj && page.detailObj.serviceId.length > 0
-                                theme: page.theme
-                                Layout.fillWidth: true
-                                label: qsTr("Model ID")
-                                value: page.detailObj ? page.detailObj.serviceId : ""
-                            }
+                            showAdvancedInfo: page.showAdvancedInfo
+                            service: page.serviceManager?.detail ?? null
+                            action: page.serviceManager?.selectedAction ?? ({})
+                            manageable: page.serviceManager?.canManageService?.(page.selectedId) ?? false
+                            onActionRequested: (action, again) => page.request(service, action, again)
+                            onOpenLogsRequested: page.openLogsRequested(page.selectedId)
+                            onCloseRequested: page.closeDetails()
                         }
                     }
                 }

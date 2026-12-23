@@ -4417,7 +4417,7 @@ Es werden keine Pakete automatisch installiert.</translation>
     </message>
     <message>
         <location line="-12"/>
-        <location filename="../src/main.cpp" line="+609"/>
+        <location filename="../src/main.cpp" line="+612"/>
         <source>System Monitor</source>
         <translation>Systemmonitor</translation>
     </message>
@@ -7191,405 +7191,1987 @@ Fahren Sie nur fort, wenn Sie diese Bedingungen akzeptieren.</translation>
     </message>
 </context>
 <context>
-    <name>ServicesPage</name>
+    <name>RoControl::ServiceGuide</name>
     <message>
-        <location filename="../src/qml/pages/ServicesPage.qml" line="+168"/>
-        <source>Services</source>
-        <translation>Dienste</translation>
-    </message>
-    <message>
-        <location line="-140"/>
-        <source>All</source>
-        <translation>Alle</translation>
+        <location filename="../src/backend/services/serviceguide.cpp" line="+27"/>
+        <source>Network connection</source>
+        <translation>Netzwerkverbindung</translation>
     </message>
     <message>
         <location line="+1"/>
-        <source>Active</source>
-        <translation>Aktiv</translation>
+        <source>Sets up Wi-Fi and cable connections.</source>
+        <translation>Stellt Verbindungen über WLAN und Kabel her.</translation>
     </message>
     <message>
         <location line="+1"/>
-        <source>Failed</source>
-        <translation>Fehlgeschlagen</translation>
+        <source>Your Wi-Fi connection is cut, and no new connection can be made.</source>
+        <translation>Ihre WLAN-Verbindung wird getrennt, und es lässt sich keine neue Verbindung herstellen.</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>Waiting for the network</source>
+        <translation>Warten auf das Netzwerk</translation>
     </message>
     <message>
         <location line="+1"/>
-        <source>Inactive</source>
-        <translation>Inaktiv</translation>
+        <source>Holds back programs at startup until the network is there.</source>
+        <translation>Hält Programme beim Start zurück, bis das Netzwerk da ist.</translation>
     </message>
     <message>
         <location line="+1"/>
-        <source>Enabled</source>
-        <translation>Aktiviert</translation>
+        <source>Network tasks</source>
+        <translation>Netzwerkaufgaben</translation>
     </message>
     <message>
         <location line="+1"/>
-        <source>Disabled</source>
-        <translation>Deaktiviert</translation>
+        <source>Runs small tasks when a connection starts or ends.</source>
+        <translation>Erledigt kleine Aufgaben, wenn eine Verbindung beginnt oder endet.</translation>
     </message>
     <message>
         <location line="+1"/>
-        <source>Static</source>
-        <translation>Statisch</translation>
+        <source>Wi-Fi security</source>
+        <translation>WLAN-Sicherheit</translation>
     </message>
     <message>
         <location line="+1"/>
-        <source>Masked</source>
-        <translation>Maskiert</translation>
+        <source>Signs in to Wi-Fi networks that have a password.</source>
+        <translation>Meldet sich an WLAN-Netzen mit Passwort an.</translation>
     </message>
     <message>
         <location line="+1"/>
-        <source>Unloaded</source>
-        <translation>Nicht geladen</translation>
-    </message>
-    <message>
-        <location line="+36"/>
-        <location line="+123"/>
-        <source>User</source>
-        <translation>Benutzer</translation>
-    </message>
-    <message>
-        <location line="+14"/>
-        <source>Refresh services</source>
-        <translation>Dienste aktualisieren</translation>
-    </message>
-    <message>
-        <location line="+15"/>
-        <source>Total: %1</source>
-        <translation>Gesamt: %1</translation>
+        <source>Your Wi-Fi connection is cut.</source>
+        <translation>Ihre WLAN-Verbindung wird getrennt.</translation>
     </message>
     <message>
         <location line="+1"/>
-        <source>Active: %1</source>
-        <translation>Aktiv: %1</translation>
+        <source>Mobile internet</source>
+        <translation>Mobiles Internet</translation>
     </message>
     <message>
         <location line="+1"/>
-        <source>Failed: %1</source>
-        <translation>Fehlgeschlagen: %1</translation>
+        <source>Runs modems with a SIM card and USB internet sticks.</source>
+        <translation>Betreibt Modems mit SIM-Karte und USB-Internetsticks.</translation>
     </message>
     <message>
         <location line="+1"/>
-        <source>Inactive: %1</source>
-        <translation>Inaktiv: %1</translation>
+        <source>The connection through a SIM card or an internet stick is cut.</source>
+        <translation>Die Verbindung über eine SIM-Karte oder einen Internetstick wird getrennt.</translation>
     </message>
     <message>
-        <location line="+21"/>
-        <source>Search by service name or description...</source>
-        <translation>Nach Dienstname oder Beschreibung suchen …</translation>
+        <location line="+2"/>
+        <source>Website addresses (DNS)</source>
+        <translation>Website-Adressen (DNS)</translation>
     </message>
     <message>
-        <location line="+13"/>
-        <source>Clear</source>
-        <translation>Leeren</translation>
+        <location line="+1"/>
+        <source>Finds the internet address behind a website&apos;s name.</source>
+        <translation>Findet zum Namen einer Website die Internetadresse.</translation>
     </message>
     <message>
-        <location line="+67"/>
-        <source>Showing %1 of %2 services</source>
-        <translation>%1 von %2 Diensten werden angezeigt</translation>
+        <location line="+1"/>
+        <source>Websites no longer open, even though the connection stays up.</source>
+        <translation>Websites öffnen sich nicht mehr, obwohl die Verbindung bestehen bleibt.</translation>
     </message>
     <message>
-        <location line="+10"/>
-        <source>Loading...</source>
-        <translation>Wird geladen …</translation>
+        <location line="+2"/>
+        <source>Firewall</source>
+        <translation>Firewall</translation>
     </message>
     <message>
-        <location line="+102"/>
-        <source>No description</source>
-        <translation>Keine Beschreibung</translation>
+        <location line="+1"/>
+        <source>Blocks unwanted connections from the network.</source>
+        <translation>Blockiert unerwünschte Verbindungen aus dem Netzwerk.</translation>
     </message>
     <message>
-        <location line="+73"/>
-        <source>No services reported</source>
-        <translation>Keine Dienste gemeldet</translation>
+        <location line="+1"/>
+        <source>The computer is no longer protected against unwanted connections.</source>
+        <translation>Der Computer ist nicht mehr gegen unerwünschte Verbindungen geschützt.</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Devices on the network</source>
+        <translation>Geräte im Netzwerk</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Finds printers and computers on the same network.</source>
+        <translation>Findet Drucker und Computer im selben Netzwerk.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Remote sign-in (SSH)</source>
+        <translation>Fernanmeldung (SSH)</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Lets you sign in to this computer from another one.</source>
+        <translation>Erlaubt Ihnen, sich von einem anderen Computer aus an diesem anzumelden.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Clock</source>
+        <translation>Uhrzeit</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Sets the computer&apos;s clock over the internet.</source>
+        <translation>Stellt die Uhr des Computers über das Internet.</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>Bluetooth</source>
+        <translation>Bluetooth</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Connects headphones, mice, keyboards and phones without a cable.</source>
+        <translation>Verbindet Kopfhörer, Mäuse, Tastaturen und Telefone ohne Kabel.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Everything connected over Bluetooth is cut off, including a mouse or a keyboard.</source>
+        <translation>Alles, was über Bluetooth verbunden ist, wird getrennt, auch Maus und Tastatur.</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Printers</source>
+        <translation>Drucker</translation>
     </message>
     <message>
         <location line="+0"/>
-        <source>No matching services</source>
-        <translation>Keine passenden Dienste</translation>
+        <source>Sends documents to the printer.</source>
+        <translation>Schickt Dokumente an den Drucker.</translation>
     </message>
     <message>
-        <location line="+22"/>
-        <source>Retry</source>
-        <translation>Erneut versuchen</translation>
+        <location line="+1"/>
+        <source>Printing stops, including a document that is being printed now.</source>
+        <translation>Das Drucken hört auf, auch bei einem Dokument, das gerade gedruckt wird.</translation>
     </message>
     <message>
-        <location line="+35"/>
-        <source>Service Details</source>
-        <translation>Dienstdetails</translation>
+        <location line="+2"/>
+        <source>Network printers</source>
+        <translation>Netzwerkdrucker</translation>
     </message>
     <message>
-        <location line="+13"/>
-        <source>Open Logs</source>
-        <translation>Protokolle öffnen</translation>
+        <location line="+1"/>
+        <source>Adds printers that others share on the network.</source>
+        <translation>Fügt Drucker hinzu, die andere im Netzwerk freigeben.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Disks and USB sticks</source>
+        <translation>Laufwerke und USB-Sticks</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Opens disks and USB sticks when you plug them in.</source>
+        <translation>Öffnet Laufwerke und USB-Sticks, wenn Sie sie anschließen.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Thunderbolt</source>
+        <translation>Thunderbolt</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Approves devices on the Thunderbolt port.</source>
+        <translation>Gibt Geräte am Thunderbolt-Anschluss frei.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Device detection</source>
+        <translation>Geräteerkennung</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Recognizes devices you plug in and prepares their drivers.</source>
+        <translation>Erkennt angeschlossene Geräte und bereitet ihre Treiber vor.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Drivers at startup</source>
+        <translation>Treiber beim Start</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Loads drivers that are needed while the computer starts.</source>
+        <translation>Lädt Treiber, die schon beim Start des Computers nötig sind.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Battery level</source>
+        <translation>Akkustand</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Reports how full the battery is and how long it lasts.</source>
+        <translation>Meldet, wie voll der Akku ist und wie lange er noch reicht.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Color profiles</source>
+        <translation>Farbprofile</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Makes the screen and the printer show colors correctly.</source>
+        <translation>Sorgt dafür, dass Bildschirm und Drucker Farben richtig wiedergeben.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Smart card reader</source>
+        <translation>Smartcard-Leser</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Runs readers for e-signature and identity cards.</source>
+        <translation>Betreibt Lesegeräte für Signatur- und Ausweiskarten.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Fingerprint reader</source>
+        <translation>Fingerabdruckleser</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Recognizes your fingerprint when you sign in.</source>
+        <translation>Erkennt Ihren Fingerabdruck bei der Anmeldung.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Rotation and light sensors</source>
+        <translation>Lage- und Lichtsensoren</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Reports how the computer is held and how bright the room is.</source>
+        <translation>Meldet, wie der Computer gehalten wird und wie hell der Raum ist.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Disk health</source>
+        <translation>Datenträgerzustand</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Watches the disks and warns when one shows signs of failing.</source>
+        <translation>Überwacht die Laufwerke und warnt, wenn sich ein Defekt ankündigt.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Disk groups (RAID)</source>
+        <translation>Laufwerksverbund (RAID)</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Warns when a disk in a disk group fails.</source>
+        <translation>Warnt, wenn ein Laufwerk in einem Verbund ausfällt.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Logical disks (LVM)</source>
+        <translation>Logische Laufwerke (LVM)</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Watches storage that is spread over several disks.</source>
+        <translation>Überwacht Speicher, der sich über mehrere Laufwerke verteilt.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>SSD care</source>
+        <translation>SSD-Pflege</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Tells the SSD which storage is free, so that it stays fast.</source>
+        <translation>Meldet der SSD freien Speicher, damit sie schnell bleibt.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Device firmware updates</source>
+        <translation>Firmware-Updates</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Finds and installs updates for the BIOS and other devices.</source>
+        <translation>Findet und installiert Updates für das BIOS und andere Geräte.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Do not stop it while an update is being installed. That can damage the device.</source>
+        <translation>Stoppen Sie den Dienst nicht, während ein Update installiert wird. Das kann das Gerät beschädigen.</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Search for firmware updates</source>
+        <translation>Suche nach Firmware-Updates</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Downloads the list of new firmware from time to time.</source>
+        <translation>Lädt von Zeit zu Zeit die Liste neuer Firmware herunter.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Update sharing</source>
+        <translation>Weitergabe von Updates</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Shares downloaded update information with computers on the same network.</source>
+        <translation>Teilt heruntergeladene Update-Informationen mit Computern im selben Netzwerk.</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Wireless switch</source>
+        <translation>Funkschalter</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Remembers whether Wi-Fi and Bluetooth were turned on.</source>
+        <translation>Merkt sich, ob WLAN und Bluetooth eingeschaltet waren.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Brightness</source>
+        <translation>Helligkeit</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Remembers the brightness of the screen and of the keyboard light.</source>
+        <translation>Merkt sich die Helligkeit des Bildschirms und der Tastaturbeleuchtung.</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>Sound card settings</source>
+        <translation>Soundkarten-Einstellungen</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Saves the settings of the sound card and restores them at startup.</source>
+        <translation>Speichert die Einstellungen der Soundkarte und stellt sie beim Start wieder her.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Sound priority</source>
+        <translation>Vorrang für den Ton</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Gives sound programs priority, so that the sound does not stutter.</source>
+        <translation>Gibt Tonprogrammen Vorrang, damit der Ton nicht stockt.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Sound and screen sharing</source>
+        <translation>Ton und Bildschirmfreigabe</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Plays sound and runs the microphone and screen sharing.</source>
+        <translation>Gibt Ton wieder und betreibt Mikrofon und Bildschirmfreigabe.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>The sound, the microphone and screen sharing stop.</source>
+        <translation>Ton, Mikrofon und Bildschirmfreigabe fallen aus.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Sound of programs</source>
+        <translation>Ton der Programme</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Plays the sound of browsers and many other programs.</source>
+        <translation>Gibt den Ton von Browsern und vielen anderen Programmen wieder.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Browsers and many other programs go silent.</source>
+        <translation>Browser und viele andere Programme haben keinen Ton mehr.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Choice of sound device</source>
+        <translation>Auswahl des Tongeräts</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Decides which speakers or headphones the sound comes from.</source>
+        <translation>Bestimmt, aus welchen Lautsprechern oder Kopfhörern der Ton kommt.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>The sound stops.</source>
+        <translation>Der Ton fällt aus.</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>Power mode</source>
+        <translation>Energiemodus</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Applies the power mode: power saver, balanced or performance.</source>
+        <translation>Wendet den Energiemodus an: Energiesparmodus, ausgewogen oder Leistung.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Heat protection</source>
+        <translation>Hitzeschutz</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Keeps Intel processors from getting too hot.</source>
+        <translation>Verhindert, dass Intel-Prozessoren zu heiß werden.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Intel power saving</source>
+        <translation>Intel-Energiesparen</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Moves light work to the economical processor cores.</source>
+        <translation>Verlegt leichte Arbeit auf die sparsamen Prozessorkerne.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Processor load</source>
+        <translation>Verteilung der Prozessorlast</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Spreads the work of the hardware across the processor cores.</source>
+        <translation>Verteilt die Arbeit der Hardware auf die Prozessorkerne.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Temperature sensors</source>
+        <translation>Temperatursensoren</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Prepares the temperature and fan sensors at startup.</source>
+        <translation>Bereitet beim Start die Temperatur- und Lüftersensoren vor.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Desktop priority</source>
+        <translation>Vorrang für den Desktop</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Keeps the desktop smooth while programs work hard.</source>
+        <translation>Hält den Desktop flüssig, während Programme viel zu tun haben.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Memory protection</source>
+        <translation>Speicherschutz</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Closes the program that uses the most memory before it runs out.</source>
+        <translation>Schließt das Programm mit dem größten Speicherbedarf, bevor der Speicher voll ist.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Choice of graphics card</source>
+        <translation>Auswahl der Grafikkarte</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Helps games use the stronger card when there are two.</source>
+        <translation>Hilft Spielen, bei zwei Karten die stärkere zu verwenden.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Game mode</source>
+        <translation>Spielmodus</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Gives a running game more speed.</source>
+        <translation>Macht ein laufendes Spiel schneller.</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>NVIDIA power sharing</source>
+        <translation>NVIDIA-Leistungsverteilung</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Shares power between the processor and the graphics card in laptops.</source>
+        <translation>Verteilt in Laptops die Leistung auf Prozessor und Grafikkarte.</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>NVIDIA standby</source>
+        <translation>NVIDIA-Bereitschaft</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Keeps the graphics card ready while no program uses it.</source>
+        <translation>Hält die Grafikkarte bereit, auch wenn kein Programm sie verwendet.</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>NVIDIA and sleep</source>
+        <translation>NVIDIA und Ruhezustand</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Saves the content of the graphics card before sleep and restores it afterwards.</source>
+        <translation>Sichert den Inhalt der Grafikkarte vor dem Ruhezustand und stellt ihn danach wieder her.</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Substitute graphics driver</source>
+        <translation>Ersatz-Grafiktreiber</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Loads the open source driver when the NVIDIA driver does not work.</source>
+        <translation>Lädt den Open-Source-Treiber, wenn der NVIDIA-Treiber nicht funktioniert.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Driver build</source>
+        <translation>Erstellen von Treibern</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Builds drivers such as NVIDIA&apos;s for a new kernel.</source>
+        <translation>Erstellt Treiber wie den von NVIDIA für einen neuen Kernel.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>A driver that is being built now stays unfinished.</source>
+        <translation>Ein Treiber, der gerade erstellt wird, bleibt unfertig.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>ASUS settings</source>
+        <translation>ASUS-Einstellungen</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Applies settings such as the charge limit and the keyboard light on ASUS laptops.</source>
+        <translation>Wendet auf ASUS-Laptops Einstellungen wie Ladegrenze und Tastaturbeleuchtung an.</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>ASUS graphics switch</source>
+        <translation>ASUS-Grafikumschaltung</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Switches ASUS laptops between their graphics cards.</source>
+        <translation>Wechselt auf ASUS-Laptops zwischen den Grafikkarten.</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>Sign-in screen</source>
+        <translation>Anmeldebildschirm</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Shows the screen where you choose your user and type your password.</source>
+        <translation>Zeigt den Bildschirm, auf dem Sie Ihr Konto wählen und Ihr Passwort eingeben.</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>User accounts</source>
+        <translation>Benutzerkonten</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Gives programs your user name and picture.</source>
+        <translation>Gibt Programmen Ihren Benutzernamen und Ihr Bild.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Administrator permission</source>
+        <translation>Administratorrechte</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Decides which tasks need the administrator password.</source>
+        <translation>Entscheidet, welche Aufgaben das Administratorpasswort brauchen.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Session management</source>
+        <translation>Sitzungsverwaltung</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Handles signing in, sleep and the power button.</source>
+        <translation>Kümmert sich um Anmeldung, Ruhezustand und Ein-/Ausschalter.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Your session</source>
+        <translation>Ihre Sitzung</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Runs all programs and services of a signed-in user.</source>
+        <translation>Betreibt alle Programme und Dienste eines angemeldeten Benutzers.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Session folder</source>
+        <translation>Sitzungsordner</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Creates the folder that programs need while you are signed in.</source>
+        <translation>Legt den Ordner an, den Programme während Ihrer Sitzung brauchen.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Portable accounts</source>
+        <translation>Mitnehmbare Konten</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Manages encrypted user accounts that can move to another computer.</source>
+        <translation>Verwaltet verschlüsselte Benutzerkonten, die auf einen anderen Computer umziehen können.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>User information</source>
+        <translation>Benutzerinformationen</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Gives programs the list of users and groups.</source>
+        <translation>Gibt Programmen die Liste der Benutzer und Gruppen.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Security records</source>
+        <translation>Sicherheitsaufzeichnungen</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Records events that matter for security.</source>
+        <translation>Zeichnet Ereignisse auf, die für die Sicherheit wichtig sind.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>SELinux messages</source>
+        <translation>SELinux-Meldungen</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Explains why the security system blocked a program.</source>
+        <translation>Erklärt, warum das Sicherheitssystem ein Programm blockiert hat.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Company accounts</source>
+        <translation>Firmenkonten</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Lets you sign in with an account from a company network.</source>
+        <translation>Erlaubt die Anmeldung mit einem Konto aus einem Firmennetz.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Keys</source>
+        <translation>Schlüssel</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Keeps your SSH and encryption keys ready while you are signed in.</source>
+        <translation>Hält Ihre SSH- und Verschlüsselungsschlüssel bereit, solange Sie angemeldet sind.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Password window</source>
+        <translation>Passwortfenster</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Asks for the administrator password when a task needs it.</source>
+        <translation>Fragt nach dem Administratorpasswort, wenn eine Aufgabe es braucht.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Tasks that need the administrator password fail without asking for it.</source>
+        <translation>Aufgaben, die das Administratorpasswort brauchen, schlagen fehl, ohne dass danach gefragt wird.</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Password store</source>
+        <translation>Passwortspeicher</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Opens your saved passwords when you sign in.</source>
+        <translation>Öffnet Ihre gespeicherten Passwörter bei der Anmeldung.</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>Communication between programs</source>
+        <translation>Verständigung der Programme</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Passes messages between programs.</source>
+        <translation>Überträgt Nachrichten zwischen Programmen.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>System log</source>
+        <translation>Systemprotokoll</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Collects the messages of the system and of programs.</source>
+        <translation>Sammelt die Meldungen des Systems und der Programme.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Log files</source>
+        <translation>Protokolldateien</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Also writes the messages of the system to text files.</source>
+        <translation>Schreibt die Meldungen des Systems zusätzlich in Textdateien.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Scheduled tasks</source>
+        <translation>Geplante Aufgaben</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Starts tasks at fixed times.</source>
+        <translation>Startet Aufgaben zu festen Zeiten.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>One-time tasks</source>
+        <translation>Einmalige Aufgaben</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Runs a task once at the time you set.</source>
+        <translation>Führt eine Aufgabe einmal zur gewählten Zeit aus.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Virtual machines</source>
+        <translation>Virtuelle Maschinen</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Keeps the list of running virtual machines and containers.</source>
+        <translation>Führt die Liste der laufenden virtuellen Maschinen und Container.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Computer name</source>
+        <translation>Computername</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Lets programs read and change the name of the computer.</source>
+        <translation>Lässt Programme den Namen des Computers lesen und ändern.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Language and keyboard</source>
+        <translation>Sprache und Tastatur</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Lets settings change the language and the keyboard layout.</source>
+        <translation>Sorgt dafür, dass sich Sprache und Tastaturbelegung in den Einstellungen ändern lassen.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Date and time</source>
+        <translation>Datum und Uhrzeit</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Lets settings change the time and the time zone.</source>
+        <translation>Sorgt dafür, dass sich Uhrzeit und Zeitzone in den Einstellungen ändern lassen.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Temporary files</source>
+        <translation>Temporäre Dateien</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Deletes old temporary files.</source>
+        <translation>Löscht alte temporäre Dateien.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Log clean-up</source>
+        <translation>Aufräumen der Protokolle</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Packs old log files and deletes the oldest.</source>
+        <translation>Komprimiert alte Protokolldateien und löscht die ältesten.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>File list</source>
+        <translation>Dateiliste</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Updates the list of files that the locate command searches.</source>
+        <translation>Aktualisiert die Liste der Dateien, die der Befehl „locate“ durchsucht.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Text sign-in</source>
+        <translation>Anmeldung im Textmodus</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Offers a sign-in without a desktop, for example with Ctrl+Alt+F3.</source>
+        <translation>Bietet eine Anmeldung ohne Desktop, zum Beispiel mit Strg+Alt+F3.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Disk check</source>
+        <translation>Laufwerksprüfung</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Checks a disk for errors while the computer starts.</source>
+        <translation>Prüft ein Laufwerk beim Start des Computers auf Fehler.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Encrypted disk</source>
+        <translation>Verschlüsseltes Laufwerk</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Unlocks an encrypted disk while the computer starts.</source>
+        <translation>Entsperrt beim Start des Computers ein verschlüsseltes Laufwerk.</translation>
+    </message>
+    <message>
+        <location line="+4"/>
+        <source>Crash reports</source>
+        <translation>Absturzberichte</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Saves what helps to find out why a program crashed.</source>
+        <translation>Speichert, was bei der Suche nach der Ursache eines Programmabsturzes hilft.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Hardware errors</source>
+        <translation>Hardwarefehler</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Records errors that the processor and the memory report.</source>
+        <translation>Zeichnet Fehler auf, die Prozessor und Speicher melden.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Shutting down</source>
+        <translation>Herunterfahren</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Turns the computer off.</source>
+        <translation>Schaltet den Computer aus.</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Restarting the computer</source>
+        <translation>Neustart des Computers</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Restarts the computer.</source>
+        <translation>Startet den Computer neu.</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>Sleep</source>
+        <translation>Ruhezustand</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Puts the computer to sleep.</source>
+        <translation>Versetzt den Computer in den Ruhezustand.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>End of the session</source>
+        <translation>Ende der Sitzung</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Closes your session.</source>
+        <translation>Beendet Ihre Sitzung.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Repair mode</source>
+        <translation>Reparaturmodus</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Offers only a text screen, to repair a system that does not start.</source>
+        <translation>Bietet nur einen Textbildschirm, um ein nicht startendes System zu reparieren.</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>Installing programs</source>
+        <translation>Installation von Programmen</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Installs, updates and removes programs.</source>
+        <translation>Installiert, aktualisiert und entfernt Programme.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>An installation that is running now is interrupted. That can leave programs broken.</source>
+        <translation>Eine laufende Installation wird abgebrochen. Danach können Programme defekt sein.</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Program list</source>
+        <translation>Programmliste</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Downloads the list of available programs from time to time.</source>
+        <translation>Lädt von Zeit zu Zeit die Liste der verfügbaren Programme herunter.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>App installation (Flatpak)</source>
+        <translation>App-Installation (Flatpak)</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Installs and updates Flatpak apps.</source>
+        <translation>Installiert und aktualisiert Flatpak-Apps.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>App source (Flatpak)</source>
+        <translation>App-Quelle (Flatpak)</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Adds Fedora&apos;s source for Flatpak apps once.</source>
+        <translation>Fügt einmalig die Fedora-Quelle für Flatpak-Apps hinzu.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Search for app updates</source>
+        <translation>Suche nach App-Updates</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Checks once a day whether Ro-Store has updates.</source>
+        <translation>Prüft einmal am Tag, ob es in Ro-Store Updates gibt.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>First app installation</source>
+        <translation>Erste App-Installation</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Installs the chosen apps after the first setup.</source>
+        <translation>Installiert nach der Ersteinrichtung die ausgewählten Apps.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>First setup</source>
+        <translation>Ersteinrichtung</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Guides you through the setup when the computer starts for the first time.</source>
+        <translation>Führt Sie beim ersten Start des Computers durch die Einrichtung.</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Live system</source>
+        <translation>Live-System</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Prepares the system when it runs from a USB stick.</source>
+        <translation>Bereitet das System vor, wenn es von einem USB-Stick läuft.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Control service</source>
+        <translation>Steuerungsdienst</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Applies the fan and power settings of the Hardware Center.</source>
+        <translation>Wendet die Lüfter- und Energieeinstellungen des Hardware Centers an.</translation>
+    </message>
+    <message>
+        <location line="+5"/>
+        <source>Virtual machine tools</source>
+        <translation>Werkzeuge für virtuelle Maschinen</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Helps when this system itself runs in a virtual machine.</source>
+        <translation>Hilft, wenn dieses System selbst in einer virtuellen Maschine läuft.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Virtual machine manager</source>
+        <translation>Verwaltung virtueller Maschinen</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Starts and manages virtual machines on this computer.</source>
+        <translation>Startet und verwaltet virtuelle Maschinen auf diesem Computer.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Containers</source>
+        <translation>Container</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Runs programs in containers.</source>
+        <translation>Führt Programme in Containern aus.</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>Desktop and panels</source>
+        <translation>Desktop und Leisten</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Shows the desktop, the panels and the application menu.</source>
+        <translation>Zeigt den Desktop, die Leisten und das Anwendungsmenü.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>The panel, the application menu and the wallpaper disappear. Open programs stay open.</source>
+        <translation>Die Leiste, das Anwendungsmenü und das Hintergrundbild verschwinden. Offene Programme bleiben offen.</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Window manager</source>
+        <translation>Fensterverwaltung</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Draws all windows on the screen.</source>
+        <translation>Zeichnet alle Fenster auf den Bildschirm.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Signing out</source>
+        <translation>Abmelden</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Closes programs properly when you sign out.</source>
+        <translation>Schließt Programme ordentlich, wenn Sie sich abmelden.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Desktop helpers</source>
+        <translation>Desktop-Helfer</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Runs small tasks of the desktop, for example for the network and the keyboard.</source>
+        <translation>Erledigt kleine Aufgaben des Desktops, zum Beispiel für Netzwerk und Tastatur.</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Quick search</source>
+        <translation>Schnellsuche</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Opens the search with Alt+Space.</source>
+        <translation>Öffnet die Suche mit Alt+Leertaste.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Energy saving</source>
+        <translation>Energiesparen</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Dims the screen, starts sleep and controls the brightness.</source>
+        <translation>Dimmt den Bildschirm, startet den Ruhezustand und regelt die Helligkeit.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>The screen no longer turns off by itself, and the brightness keys stop working.</source>
+        <translation>Der Bildschirm schaltet sich nicht mehr von selbst aus, und die Helligkeitstasten funktionieren nicht mehr.</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Keyboard shortcuts</source>
+        <translation>Tastenkürzel</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Makes keyboard shortcuts work in every program.</source>
+        <translation>Sorgt dafür, dass Tastenkürzel in jedem Programm funktionieren.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Recently used</source>
+        <translation>Zuletzt verwendet</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Remembers which files and programs you used.</source>
+        <translation>Merkt sich, welche Dateien und Programme Sie verwendet haben.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>System load</source>
+        <translation>Systemauslastung</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Measures the load for the desktop&apos;s system monitor.</source>
+        <translation>Misst die Auslastung für die Systemüberwachung des Desktops.</translation>
+    </message>
+    <message>
+        <location line="+6"/>
+        <source>Permissions of apps</source>
+        <translation>App-Berechtigungen</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Lets apps open files and share the screen with your permission.</source>
+        <translation>Lässt Apps mit Ihrer Erlaubnis Dateien öffnen und den Bildschirm teilen.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Old tray icons</source>
+        <translation>Ältere Symbole neben der Uhr</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Shows the icons of older programs next to the clock.</source>
+        <translation>Zeigt die Symbole älterer Programme neben der Uhr.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>File search</source>
+        <translation>Dateisuche</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Keeps a list of your files, so that the search finds them quickly.</source>
+        <translation>Führt eine Liste Ihrer Dateien, damit die Suche sie schnell findet.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Network folders</source>
+        <translation>Netzwerkordner</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Opens files from network folders and phones in programs.</source>
+        <translation>Öffnet Dateien aus Netzwerkordnern und von Telefonen in Programmen.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Files over Bluetooth</source>
+        <translation>Dateien über Bluetooth</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Sends and receives files over Bluetooth.</source>
+        <translation>Sendet und empfängt Dateien über Bluetooth.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Headphone buttons</source>
+        <translation>Kopfhörertasten</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Makes the play button on Bluetooth headphones work.</source>
+        <translation>Sorgt dafür, dass die Wiedergabetaste von Bluetooth-Kopfhörern funktioniert.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Accessibility</source>
+        <translation>Barrierefreiheit</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Connects screen readers and other aids with programs.</source>
+        <translation>Verbindet Bildschirmleser und andere Hilfen mit Programmen.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Speech output</source>
+        <translation>Sprachausgabe</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Reads texts aloud for programs.</source>
+        <translation>Liest Texte für Programme vor.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Screen reader</source>
+        <translation>Bildschirmleser</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Reads aloud what is on the screen.</source>
+        <translation>Liest vor, was auf dem Bildschirm steht.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Program settings</source>
+        <translation>Programmeinstellungen</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Saves the settings of programs such as those from GNOME.</source>
+        <translation>Speichert die Einstellungen von Programmen, etwa denen von GNOME.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Your folders</source>
+        <translation>Ihre Ordner</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Creates folders such as Documents, Music and Pictures.</source>
+        <translation>Legt Ordner wie Dokumente, Musik und Bilder an.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Location</source>
+        <translation>Standort</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Tells programs where you are if you allow it.</source>
+        <translation>Teilt Programmen mit, wo Sie sind, wenn Sie es erlauben.</translation>
+    </message>
+    <message>
+        <location line="+4"/>
+        <source>Your session can close at once. Save your work first.</source>
+        <translation>Ihre Sitzung kann sofort enden. Speichern Sie zuerst Ihre Arbeit.</translation>
+    </message>
+    <message>
+        <location line="+18"/>
+        <source>The computer turns off at once. Unsaved work is lost.</source>
+        <translation>Der Computer schaltet sich sofort aus. Nicht gespeicherte Arbeit geht verloren.</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>The computer restarts at once. Unsaved work is lost.</source>
+        <translation>Der Computer startet sofort neu. Nicht gespeicherte Arbeit geht verloren.</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>The computer goes to sleep at once.</source>
+        <translation>Der Computer geht sofort in den Ruhezustand.</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>Everything closes at once and only a text screen remains. Unsaved work is lost.</source>
+        <translation>Alles wird sofort geschlossen, und nur ein Textbildschirm bleibt. Nicht gespeicherte Arbeit geht verloren.</translation>
+    </message>
+    <message>
+        <location line="+20"/>
+        <source>The program closes. Unsaved work in it is lost.</source>
+        <translation>Das Programm wird geschlossen. Nicht gespeicherte Arbeit darin geht verloren.</translation>
+    </message>
+    <message>
+        <location line="+11"/>
+        <source>A program that another program started.</source>
+        <translation>Ein Programm, das ein anderes Programm gestartet hat.</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>A program that starts when you sign in.</source>
+        <translation>Ein Programm, das bei Ihrer Anmeldung startet.</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>A program you opened.</source>
+        <translation>Ein Programm, das Sie geöffnet haben.</translation>
+    </message>
+    <message>
+        <location line="+33"/>
+        <source>Does a short job while the computer starts or shuts down.</source>
+        <translation>Erledigt beim Starten oder Herunterfahren des Computers eine kurze Aufgabe.</translation>
+    </message>
+</context>
+<context>
+    <name>ServiceDetails</name>
+    <message>
+        <location filename="../src/qml/components/ServiceDetails.qml" line="+36"/>
+        <source>Stopping…</source>
+        <translation>Wird gestoppt…</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Restarting…</source>
+        <translation>Wird neu gestartet…</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Starting…</source>
+        <translation>Wird gestartet…</translation>
     </message>
     <message>
         <location line="+14"/>
+        <source>This can take a moment.</source>
+        <translation>Das kann einen Moment dauern.</translation>
+    </message>
+    <message>
+        <location line="+4"/>
+        <source>It stops with an error each time it starts. Its log says why. If you do not need it, stop it.</source>
+        <translation>Bricht bei jedem Start mit einem Fehler ab. Der Grund steht im Protokoll. Wenn Sie den Dienst nicht brauchen, stoppen Sie ihn.</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Try to restart it. If it stops again, its log says why.</source>
+        <translation>Versuchen Sie einen Neustart. Kommt der Fehler wieder, steht der Grund im Protokoll.</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>It is getting ready. This can take a moment.</source>
+        <translation>Wird gerade vorbereitet. Das kann einen Moment dauern.</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Since %1. There is nothing you need to do.</source>
+        <translation>Seit %1. Sie müssen nichts tun.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>There is nothing you need to do.</source>
+        <translation>Sie müssen nichts tun.</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>It ran once and did its work. It does not need to stay open.</source>
+        <translation>Ist einmal gelaufen und hat die Arbeit erledigt. Weiterlaufen ist nicht nötig.</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>It is closing. This can take a moment.</source>
+        <translation>Wird gerade beendet. Das kann einen Moment dauern.</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>It is blocked, so nothing can start it.</source>
+        <translation>Ist gesperrt und kann deshalb nicht gestartet werden.</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>It did not start, because it is not needed at the moment.</source>
+        <translation>Wurde nicht gestartet, weil es im Moment nicht nötig ist.</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>It is not running now. It starts by itself when it is needed.</source>
+        <translation>Läuft gerade nicht. Startet bei Bedarf von selbst.</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>It is not running now. It starts the next time you sign in.</source>
+        <translation>Läuft gerade nicht. Startet bei Ihrer nächsten Anmeldung.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>It is not running now. It starts the next time the computer starts.</source>
+        <translation>Läuft gerade nicht. Startet beim nächsten Start des Computers.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>It is not running. It starts only when you or a program starts it.</source>
+        <translation>Läuft nicht. Startet nur, wenn Sie oder ein Programm es veranlassen.</translation>
+    </message>
+    <message>
+        <location line="+6"/>
+        <source>This service is not installed on this computer.</source>
+        <translation>Dieser Dienst ist auf diesem Computer nicht installiert.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>You are not allowed to see the details of this service.</source>
+        <translation>Sie dürfen die Details dieses Dienstes nicht sehen.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>The system does not answer at the moment. The details come back when it does.</source>
+        <translation>Das System antwortet im Moment nicht. Sobald es antwortet, sind die Details wieder da.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>The details of this service could not be read. Check again in a moment.</source>
+        <translation>Die Details dieses Dienstes konnten nicht gelesen werden. Prüfen Sie es gleich noch einmal.</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>It ran, did its work and ended.</source>
+        <translation>Ist gelaufen, hat die Arbeit erledigt und sich beendet.</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>It stopped, but a program started it again right away.</source>
+        <translation>Wurde gestoppt, aber gleich wieder von einem Programm gestartet.</translation>
+    </message>
+    <message>
+        <location line="+8"/>
+        <source>Unit</source>
+        <translation>Einheit</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Belongs to</source>
+        <translation>Geltungsbereich</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Your own session</source>
+        <translation>Ihre eigene Sitzung</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>The whole system</source>
+        <translation>Das ganze System</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Description from its package</source>
+        <translation>Beschreibung des Pakets</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Runtime state</source>
+        <translation>Laufzeitstatus</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Startup state</source>
+        <translation>Startzustand</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Load state</source>
+        <translation>Ladezustand</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Last result</source>
+        <translation>Letztes Ergebnis</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Main process (PID)</source>
+        <translation>Hauptprozess (PID)</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Last started</source>
+        <translation>Zuletzt gestartet</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Unit file</source>
+        <translation>Einheitendatei</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Message from the system</source>
+        <translation>Meldung des Systems</translation>
+    </message>
+    <message>
+        <location line="+33"/>
+        <source>Service of your session</source>
+        <translation>Dienst Ihrer Sitzung</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>System service</source>
+        <translation>Systemdienst</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>%1 · program</source>
+        <translation>%1 · Programm</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>%1 · service of your session</source>
+        <translation>%1 · Dienst Ihrer Sitzung</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>%1 · system service</source>
+        <translation>%1 · Systemdienst</translation>
+    </message>
+    <message>
+        <location line="+15"/>
+        <source>Close details</source>
+        <translation>Details schließen</translation>
+    </message>
+    <message>
+        <location line="+25"/>
+        <source>Its package describes it as: %1</source>
+        <translation>Beschreibung im Paket: %1</translation>
+    </message>
+    <message>
+        <location line="+77"/>
+        <source>Start when I sign in</source>
+        <translation>Bei meiner Anmeldung starten</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Start with the computer</source>
+        <translation>Mit dem Computer starten</translation>
+    </message>
+    <message>
+        <location line="+15"/>
+        <source>Even when this is off, it starts when a program needs it.</source>
+        <translation>Auch wenn das aus ist, startet der Dienst, sobald ein Programm ihn braucht.</translation>
+    </message>
+    <message>
+        <location line="+19"/>
         <source>Start</source>
         <translation>Starten</translation>
     </message>
     <message>
-        <location line="+1"/>
-        <source>Stop</source>
-        <translation>Stoppen</translation>
-    </message>
-    <message>
-        <location line="+1"/>
+        <location line="+14"/>
         <source>Restart</source>
         <translation>Neu starten</translation>
     </message>
     <message>
-        <location line="+81"/>
-        <source>Unit Name</source>
-        <translation>Einheitenname</translation>
-    </message>
-    <message>
-        <location line="+7"/>
-        <source>Scope</source>
-        <translation>Geltungsbereich</translation>
-    </message>
-    <message>
-        <location line="+54"/>
-        <source>Main PID</source>
-        <translation>Haupt-PID</translation>
-    </message>
-    <message>
-        <location line="+10"/>
-        <source>Active Since</source>
-        <translation>Aktiv seit</translation>
-    </message>
-    <message>
-        <location line="+8"/>
-        <source>Unit File</source>
-        <translation>Einheitendatei</translation>
-    </message>
-    <message>
-        <location line="-673"/>
-        <source>Connection to systemd was lost. The list will reload automatically when systemd reconnects.</source>
-        <translation>Die Verbindung zu systemd wurde getrennt. Die Liste wird nach der Wiederverbindung automatisch geladen.</translation>
-    </message>
-    <message>
-        <location line="+5"/>
-        <source>Unable to load services: %1</source>
-        <translation>Dienste konnten nicht geladen werden: %1</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Unable to load services from systemd.</source>
-        <translation>Die Dienste konnten nicht von systemd geladen werden.</translation>
-    </message>
-    <message>
-        <location line="+7"/>
-        <source>Waiting for systemd…</source>
-        <translation>Warten auf systemd …</translation>
-    </message>
-    <message>
-        <location line="+2"/>
-        <source>Startup configuration verified.</source>
-        <translation>Startkonfiguration verifiziert.</translation>
-    </message>
-    <message>
-        <location line="+0"/>
-        <source>The systemd job completed.</source>
-        <translation>Der systemd-Auftrag wurde abgeschlossen.</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Authorization was denied or cancelled.</source>
-        <translation>Die Autorisierung wurde verweigert oder abgebrochen.</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>The target service was not found.</source>
-        <translation>Der Zieldienst wurde nicht gefunden.</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>The job outcome is unknown. Check the current service status.</source>
-        <translation>Das Auftragsergebnis ist unbekannt. Prüfen Sie den aktuellen Dienststatus.</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <location line="+40"/>
-        <source>Connection to systemd is unavailable.</source>
-        <translation>Die Verbindung zu systemd ist nicht verfügbar.</translation>
-    </message>
-    <message>
-        <location line="-39"/>
-        <source>The connection to systemd timed out before submitting the job.</source>
-        <translation>Die Verbindung zu systemd lief vor der Auftragsübermittlung ab.</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>The systemd job failed (%1).</source>
-        <translation>Der systemd-Auftrag ist fehlgeschlagen (%1).</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>This startup state cannot be changed here (%1).</source>
-        <translation>Dieser Startzustand kann hier nicht geändert werden (%1).</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>The startup configuration did not match the request (%1).</source>
-        <translation>Die Startkonfiguration entsprach nicht der Anforderung (%1).</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>systemd rejected the request. %1</source>
-        <translation>systemd hat die Anfrage abgelehnt. %1</translation>
-    </message>
-    <message>
-        <location line="+20"/>
-        <source>Stop %1? This interrupts the running service.</source>
-        <translation>%1 stoppen? Der laufende Dienst wird unterbrochen.</translation>
+        <location line="+12"/>
+        <source>Stop</source>
+        <translation>Stoppen</translation>
     </message>
     <message>
         <location line="+9"/>
-        <source>The selected service unit could not be found.</source>
-        <translation>Die gewählte Diensteinheit wurde nicht gefunden.</translation>
-    </message>
-    <message>
-        <location line="+2"/>
-        <source>Access denied while reading service details.</source>
-        <translation>Zugriff beim Lesen der Dienstdetails verweigert.</translation>
-    </message>
-    <message>
-        <location line="+3"/>
-        <source>Connection to systemd was lost while loading service details.</source>
-        <translation>Beim Laden der Dienstdetails wurde die Verbindung zu systemd getrennt.</translation>
-    </message>
-    <message>
-        <location line="+4"/>
-        <source>Failed to load service details: %1</source>
-        <translation>Dienstdetails konnten nicht geladen werden: %1</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Failed to load service details.</source>
-        <translation>Dienstdetails konnten nicht geladen werden.</translation>
-    </message>
-    <message>
-        <location line="+291"/>
-        <source>Installed unit file (not loaded)</source>
-        <translation>Installierte Einheitendatei (nicht geladen)</translation>
-    </message>
-    <message>
-        <location line="+84"/>
-        <source>systemd returned an empty service list for this scope.</source>
-        <translation>systemd hat für diesen Bereich eine leere Dienstliste geliefert.</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Try clearing the search query or selecting a different status filter.</source>
-        <translation>Leeren Sie die Suche oder wählen Sie einen anderen Statusfilter.</translation>
-    </message>
-    <message>
-        <location line="+104"/>
-        <source>Enable at Startup</source>
-        <translation>Beim Systemstart aktivieren</translation>
-    </message>
-    <message>
-        <location line="+0"/>
-        <source>Disable at Startup</source>
-        <translation>Beim Systemstart deaktivieren</translation>
-    </message>
-    <message>
-        <location line="+21"/>
-        <source>Select a service from the list to inspect its runtime state, boot configuration, last execution result, and main PID.</source>
-        <translation>Wählen Sie einen Dienst, um Laufzeitstatus, Startkonfiguration, letztes Ergebnis und Haupt-PID anzuzeigen.</translation>
+        <source>Open its log</source>
+        <translation>Protokoll öffnen</translation>
     </message>
     <message>
         <location line="+8"/>
-        <source>Loading details for %1...</source>
-        <translation>Details zu %1 werden geladen …</translation>
+        <source>It belongs to this application, so it cannot be changed here.</source>
+        <translation>Gehört zu dieser Anwendung und lässt sich deshalb hier nicht ändern.</translation>
     </message>
     <message>
-        <location line="+36"/>
-        <source>Description</source>
-        <translation>Beschreibung</translation>
-    </message>
-    <message>
-        <location line="+9"/>
-        <source>Runtime State</source>
-        <translation>Laufzeitstatus</translation>
-    </message>
-    <message>
-        <location line="+11"/>
-        <source>Boot State</source>
-        <translation>Startzustand</translation>
-    </message>
-    <message>
-        <location line="+11"/>
-        <source>Load State</source>
-        <translation>Ladezustand</translation>
-    </message>
-    <message>
-        <location line="+7"/>
-        <source>Last Result</source>
-        <translation>Letztes Ergebnis</translation>
+        <location line="+2"/>
+        <source>The system does not let this service be stopped by hand.</source>
+        <translation>Das System erlaubt nicht, diesen Dienst von Hand zu stoppen.</translation>
     </message>
     <message>
         <location line="+12"/>
-        <source>None</source>
-        <translation>Keine</translation>
+        <source>Technical details</source>
+        <translation>Technische Details</translation>
     </message>
+</context>
+<context>
+    <name>ServiceList</name>
     <message>
-        <location line="+23"/>
-        <source>Model ID</source>
-        <translation>Modellkennung</translation>
-    </message>
-    <message>
-        <location line="-636"/>
-        <source>%1: %2</source>
-        <translation>%1: %2</translation>
-    </message>
-    <message>
-        <location line="+566"/>
-        <location line="+38"/>
-        <source>—</source>
-        <translation>—</translation>
-    </message>
-    <message>
-        <location line="-663"/>
-        <location line="+122"/>
-        <source>System</source>
-        <translation>System</translation>
-    </message>
-    <message>
-        <location line="-113"/>
-        <source>%1: connecting to systemd…</source>
-        <translation>%1: Verbindung zu systemd wird aufgebaut…</translation>
+        <location filename="../src/qml/components/ServiceList.qml" line="+79"/>
+        <source>Stopped with an error</source>
+        <translation>Mit Fehler beendet</translation>
     </message>
     <message>
         <location line="+1"/>
-        <source>%1: reconnecting to systemd…</source>
-        <translation>%1: Verbindung zu systemd wird wiederhergestellt…</translation>
+        <source>Running</source>
+        <translation>In Betrieb</translation>
     </message>
     <message>
         <location line="+1"/>
-        <source>%1: could not connect to systemd. Check the D-Bus connection and retry.</source>
-        <translation>%1: Verbindung zu systemd fehlgeschlagen. Prüfen Sie die D-Bus-Verbindung und versuchen Sie es erneut.</translation>
+        <source>Finished their work</source>
+        <translation>Arbeit erledigt</translation>
     </message>
     <message>
         <location line="+1"/>
-        <source>%1: no systemd manager was found on this bus.</source>
-        <translation>%1: Auf diesem Bus wurde kein systemd-Manager gefunden.</translation>
+        <source>Off</source>
+        <translation>Ausgeschaltet</translation>
+    </message>
+    <message>
+        <location line="+17"/>
+        <source>Services</source>
+        <translation>Dienste</translation>
+    </message>
+    <message>
+        <location line="+232"/>
+        <source>Show all services</source>
+        <translation>Alle Dienste anzeigen</translation>
+    </message>
+</context>
+<context>
+    <name>ServicesPage</name>
+    <message>
+        <location filename="../src/qml/pages/ServicesPage.qml" line="+303"/>
+        <source>Services</source>
+        <translation>Dienste</translation>
+    </message>
+    <message>
+        <location line="+10"/>
+        <source>Check again</source>
+        <translation>Erneut prüfen</translation>
+    </message>
+    <message>
+        <location line="+53"/>
+        <source>Whole system</source>
+        <translation>Ganzes System</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Your own session</source>
+        <translation>Eigene Sitzung</translation>
+    </message>
+    <message>
+        <location line="+11"/>
+        <source>Search: printer, sound, Bluetooth…</source>
+        <translation>Suchen: Drucker, Ton, Bluetooth…</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Search the services</source>
+        <translation>Dienste durchsuchen</translation>
+    </message>
+    <message>
+        <location line="+21"/>
+        <source>Clear search</source>
+        <translation>Suche löschen</translation>
+    </message>
+    <message>
+        <location line="+31"/>
+        <source>Which services are shown</source>
+        <translation>Welche Dienste angezeigt werden</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>All</source>
+        <translation>Alle</translation>
+    </message>
+    <message>
+        <location line="-268"/>
+        <source>Start</source>
+        <translation>Starten</translation>
+    </message>
+    <message>
+        <location line="-3"/>
+        <source>Stop</source>
+        <translation>Stoppen</translation>
+    </message>
+    <message>
+        <location line="-79"/>
+        <source>Overall</source>
+        <translation>Gesamt</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>The services cannot be read</source>
+        <translation>Die Dienste lassen sich nicht lesen</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>You are not allowed to see them.</source>
+        <translation>Sie dürfen sie nicht sehen.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>The system does not answer at the moment. The list comes back by itself.</source>
+        <translation>Das System antwortet im Moment nicht. Die Liste kommt von selbst zurück.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>The system does not answer at the moment. Try again in a little while.</source>
+        <translation>Das System antwortet im Moment nicht. Versuchen Sie es gleich noch einmal.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Try again</source>
+        <translation>Erneut versuchen</translation>
+    </message>
+    <message numerus="yes">
+        <location line="+3"/>
+        <source>%n service(s) stopped with an error</source>
+        <translation>
+            <numerusform>%n Dienst wurde mit einem Fehler beendet</numerusform>
+            <numerusform>%n Dienste wurden mit einem Fehler beendet</numerusform>
+        </translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Show</source>
+        <translation>Anzeigen</translation>
     </message>
     <message>
         <location line="+4"/>
-        <source>%1: system policy denied permission to list units.</source>
-        <translation>%1: Die Systemrichtlinie verweigert das Auflisten der Units.</translation>
+        <source>No services were found</source>
+        <translation>Es wurden keine Dienste gefunden</translation>
     </message>
     <message>
-        <location line="-9"/>
-        <source>User services</source>
-        <translation>Benutzerdienste</translation>
+        <location line="+1"/>
+        <source>The system did not report any.</source>
+        <translation>Das System hat keine gemeldet.</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Reading the services…</source>
+        <translation>Dienste werden gelesen…</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>This takes a moment.</source>
+        <translation>Das dauert einen Moment.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Everything is fine</source>
+        <translation>Alles in Ordnung</translation>
+    </message>
+    <message numerus="yes">
+        <location line="+1"/>
+        <source>%n service(s) run in the background, none of them stopped with an error. Last checked at %1.</source>
+        <translation>
+            <numerusform>%n Dienst läuft im Hintergrund, keiner wurde mit einem Fehler beendet. Zuletzt geprüft um %1.</numerusform>
+            <numerusform>%n Dienste laufen im Hintergrund, keiner wurde mit einem Fehler beendet. Zuletzt geprüft um %1.</numerusform>
+        </translation>
+    </message>
+    <message>
+        <location line="+9"/>
+        <source>Being restarted…</source>
+        <translation>Wird neu gestartet…</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>This service stops and starts again all the time</source>
+        <translation>Dieser Dienst bricht ständig ab und startet neu</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>This program stopped with an error</source>
+        <translation>Dieses Programm wurde mit einem Fehler beendet</translation>
     </message>
     <message>
         <location line="+0"/>
-        <source>System services</source>
-        <translation>Systemdienste</translation>
+        <source>This service stopped with an error</source>
+        <translation>Dieser Dienst wurde mit einem Fehler beendet</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <location line="+62"/>
+        <source>Its task: %1 This is not done until it runs again.</source>
+        <translation>Aufgabe: %1 Ohne diesen Dienst geschieht das nicht.</translation>
+    </message>
+    <message>
+        <location line="-61"/>
+        <source>What it does for the system is missing until it runs again.</source>
+        <translation>Was er für das System tut, fehlt, bis er wieder läuft.</translation>
+    </message>
+    <message>
+        <location line="+4"/>
+        <location line="+3"/>
+        <source>Open its log</source>
+        <translation>Protokoll öffnen</translation>
+    </message>
+    <message>
+        <location line="-2"/>
+        <source>Its log says why.</source>
+        <translation>Der Grund steht im Protokoll.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <location line="+41"/>
+        <source>Restart</source>
+        <translation>Neu starten</translation>
+    </message>
+    <message numerus="yes">
+        <location line="-35"/>
+        <source>%1 and %n more</source>
+        <translation>
+            <numerusform>%1 und %n weiterer</numerusform>
+            <numerusform>%1 und %n weitere</numerusform>
+        </translation>
+    </message>
+    <message>
+        <location line="+25"/>
+        <source>Its package describes it as: %1</source>
+        <translation>Beschreibung im Paket: %1</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>Should “%1” no longer start with the computer?</source>
+        <translation>Soll „%1“ nicht mehr mit dem Computer starten?</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>The next time the computer starts, the sign-in screen or the desktop may be missing.</source>
+        <translation>Beim nächsten Start des Computers können der Anmeldebildschirm oder der Desktop fehlen.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Turn off</source>
+        <translation>Ausschalten</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Stop “%1”?</source>
+        <translation>„%1“ stoppen?</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Restart “%1”?</source>
+        <translation>„%1“ neu starten?</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Start “%1”?</source>
+        <translation>„%1“ starten?</translation>
+    </message>
+    <message>
+        <location line="+5"/>
+        <source>Your session can close at once. Save your work first.</source>
+        <translation>Ihre Sitzung kann sofort enden. Speichern Sie zuerst Ihre Arbeit.</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>This application does not know what this service does. Start it only if you need it.</source>
+        <translation>Diese Anwendung weiß nicht, was dieser Dienst tut. Starten Sie ihn nur, wenn Sie ihn brauchen.</translation>
+    </message>
+    <message>
+        <location line="+7"/>
+        <source>It has already done its work. Stopping it can undo what it set up.</source>
+        <translation>Der Dienst hat seine Arbeit schon erledigt. Wenn Sie ihn stoppen, kann das rückgängig machen, was er eingerichtet hat.</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>This application does not know what this service does. Programs that need it can stop working.</source>
+        <translation>Diese Anwendung weiß nicht, was dieser Dienst tut. Programme, die ihn brauchen, funktionieren dann vielleicht nicht mehr.</translation>
+    </message>
+    <message>
+        <location line="+5"/>
+        <source>It starts again by itself when a program needs it.</source>
+        <translation>Der Dienst startet von selbst wieder, wenn ein Programm ihn braucht.</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>It starts again the next time you sign in.</source>
+        <translation>Der Dienst startet wieder bei Ihrer nächsten Anmeldung.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>It starts again the next time the computer starts.</source>
+        <translation>Der Dienst startet wieder beim nächsten Start des Computers.</translation>
+    </message>
+    <message>
+        <location line="+71"/>
+        <source>Cancel</source>
+        <translation>Abbrechen</translation>
+    </message>
+    <message>
+        <location line="+175"/>
+        <source>Running</source>
+        <comment>several services</comment>
+        <translation>In Betrieb</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Stopped with an error</source>
+        <comment>several services</comment>
+        <translation>Mit Fehler beendet</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Finished their work</source>
+        <comment>several services</comment>
+        <translation>Arbeit erledigt</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Off</source>
+        <comment>several services</comment>
+        <translation>Ausgeschaltet</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Start when you sign in</source>
+        <comment>several services</comment>
+        <translation>Starten bei der Anmeldung</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Start with the computer</source>
+        <comment>several services</comment>
+        <translation>Starten mit dem Computer</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Do not start by themselves</source>
+        <comment>several services</comment>
+        <translation>Starten nicht von selbst</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Start when they are needed</source>
+        <comment>several services</comment>
+        <translation>Starten bei Bedarf</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Blocked</source>
+        <comment>several services</comment>
+        <translation>Gesperrt</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Not used at all</source>
+        <comment>several services</comment>
+        <translation>Ungenutzt</translation>
+    </message>
+    <message>
+        <location line="+26"/>
+        <source>No service matches “%1”.</source>
+        <translation>Kein Dienst passt zu „%1“.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>No service stopped with an error.</source>
+        <translation>Kein Dienst wurde mit einem Fehler beendet.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>There is no such service.</source>
+        <translation>Es gibt keinen solchen Dienst.</translation>
     </message>
 </context>
 <context>
@@ -8112,11 +9694,13 @@ Fahren Sie nur fort, wenn Sie diese Bedingungen akzeptieren.</translation>
     </message>
     <message>
         <location line="+20"/>
+        <location line="+34"/>
+        <location line="+2"/>
         <source>Running</source>
         <translation>Läuft</translation>
     </message>
     <message>
-        <location line="+1"/>
+        <location line="-35"/>
         <source>Waiting</source>
         <translation>Wartet</translation>
     </message>
@@ -8177,6 +9761,96 @@ Fahren Sie nur fort, wenn Sie diese Bedingungen akzeptieren.</translation>
     </message>
     <message>
         <location line="+7"/>
+        <source>Keeps restarting</source>
+        <translation>Startet ständig neu</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Stopped with an error</source>
+        <translation>Mit Fehler beendet</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Finished its work</source>
+        <translation>Arbeit erledigt</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>Starting</source>
+        <translation>Startet</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Stopping</source>
+        <translation>Wird beendet</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Blocked</source>
+        <translation>Gesperrt</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Off</source>
+        <translation>Aus</translation>
+    </message>
+    <message>
+        <location line="+7"/>
+        <source>It started, but then stopped with an error. Its log says why.</source>
+        <translation>Wurde gestartet, dann aber mit einem Fehler beendet. Der Grund steht im Protokoll.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Nothing was changed, because permission was not given.</source>
+        <translation>Es wurde nichts geändert, weil die Erlaubnis nicht erteilt wurde.</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>It could not be started, because another service it needs did not start.</source>
+        <translation>Konnte nicht gestartet werden, weil ein anderer benötigter Dienst nicht gestartet ist.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>It could not be stopped. Its log says why.</source>
+        <translation>Konnte nicht gestoppt werden. Der Grund steht im Protokoll.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>It could not be started. Its log says why.</source>
+        <translation>Konnte nicht gestartet werden. Der Grund steht im Protokoll.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>This service is no longer installed.</source>
+        <translation>Dieser Dienst ist nicht mehr installiert.</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>The system did not answer, so nothing was changed. Try again.</source>
+        <translation>Das System hat nicht geantwortet, deshalb wurde nichts geändert. Versuchen Sie es noch einmal.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>The system did not say whether it worked. The state shown is the current one.</source>
+        <translation>Das System hat nicht gemeldet, ob es geklappt hat. Angezeigt wird der aktuelle Zustand.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>The system does not let this setting be changed.</source>
+        <translation>Das System erlaubt nicht, diese Einstellung zu ändern.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>The setting did not stay as you chose it. Try again.</source>
+        <translation>Die Einstellung blieb nicht so, wie Sie sie gewählt haben. Versuchen Sie es noch einmal.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>The system refused the request.</source>
+        <translation>Das System hat die Anfrage abgelehnt.</translation>
+    </message>
+    <message>
+        <location line="+8"/>
         <source>Page or window content</source>
         <translation>Seiten- oder Fensterinhalt</translation>
     </message>

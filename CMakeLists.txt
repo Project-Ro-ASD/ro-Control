@@ -163,6 +163,7 @@ set(BACKEND_SOURCES
     src/backend/system/controlclient.cpp
     src/backend/system/dbusservice.cpp
     src/backend/services/servicetypes.cpp
+    src/backend/services/serviceguide.cpp
     src/backend/services/systemdprovider.cpp
     src/backend/services/servicemanager.cpp
     src/backend/logs/journaltypes.cpp
@@ -335,6 +336,8 @@ qt_add_qml_module(ro-control
         src/qml/components/ProcessIcon.qml
         src/qml/components/ProcessTable.qml
         src/qml/components/ProcessDetails.qml
+        src/qml/components/ServiceList.qml
+        src/qml/components/ServiceDetails.qml
         src/qml/components/DetailRow.qml
         src/qml/components/SectionPanel.qml
         src/qml/components/StatusBanner.qml

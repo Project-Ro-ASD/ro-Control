@@ -141,6 +141,32 @@ mergeUnitsAndUnitFiles(ServiceScope scope,
   return result;
 }
 
+bool isRestartLoop(const ServiceSummary &service) {
+  return service.subState == QStringLiteral("auto-restart") ||
+         service.subState == QStringLiteral("auto-restart-queued");
+}
+
+QString serviceSection(const ServiceSummary &service) {
+  if (service.activeState == QStringLiteral("failed") || isRestartLoop(service))
+    return QStringLiteral("failed");
+  if (service.activeState == QStringLiteral("active"))
+    return service.subState == QStringLiteral("exited")
+               ? QStringLiteral("finished")
+               : QStringLiteral("running");
+  if (service.activeState == QStringLiteral("activating") ||
+      service.activeState == QStringLiteral("reloading") ||
+      service.activeState == QStringLiteral("refreshing"))
+    return QStringLiteral("running");
+  return QStringLiteral("stopped");
+}
+
+bool isUsableService(const ServiceSummary &service) {
+  return serviceSection(service) != QStringLiteral("stopped") ||
+         (!service.name.endsWith(QStringLiteral("@.service")) &&
+          service.unitFileState != QStringLiteral("alias") &&
+          service.loadState != QStringLiteral("not-found"));
+}
+
 ProviderErrorKind classifyDBusError(const QString &errorName,
                                     const QString &errorMessage) {
   const QString nameLower = errorName.trimmed().toLower();

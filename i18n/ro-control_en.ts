@@ -4417,17 +4417,17 @@ No packages will be installed automatically.</translation>
     </message>
     <message>
         <location filename="../src/qml/Main.qml" line="98"/>
-        <location filename="../src/main.cpp" line="778"/>
+        <location filename="../src/main.cpp" line="781"/>
         <source>Settings</source>
         <translation>Settings</translation>
     </message>
     <message>
-        <location filename="../src/main.cpp" line="770"/>
+        <location filename="../src/main.cpp" line="773"/>
         <source>Open Hardware Center</source>
         <translation>Open Hardware Center</translation>
     </message>
     <message>
-        <location filename="../src/main.cpp" line="779"/>
+        <location filename="../src/main.cpp" line="782"/>
         <source>Quit</source>
         <translation>Quit</translation>
     </message>
@@ -4448,13 +4448,13 @@ No packages will be installed automatically.</translation>
     </message>
     <message>
         <location filename="../src/qml/Main.qml" line="82"/>
-        <location filename="../src/main.cpp" line="773"/>
+        <location filename="../src/main.cpp" line="776"/>
         <source>System Monitor</source>
         <translation>System Monitor</translation>
     </message>
     <message>
         <location filename="../src/qml/Main.qml" line="83"/>
-        <location filename="../src/main.cpp" line="775"/>
+        <location filename="../src/main.cpp" line="778"/>
         <source>Live Telemetry</source>
         <translation>Live Telemetry</translation>
     </message>
@@ -4470,13 +4470,13 @@ No packages will be installed automatically.</translation>
     </message>
     <message>
         <location filename="../src/qml/Main.qml" line="87"/>
-        <location filename="../src/main.cpp" line="776"/>
+        <location filename="../src/main.cpp" line="779"/>
         <source>Cooling</source>
         <translation>Cooling</translation>
     </message>
     <message>
         <location filename="../src/qml/Main.qml" line="88"/>
-        <location filename="../src/main.cpp" line="777"/>
+        <location filename="../src/main.cpp" line="780"/>
         <source>Power</source>
         <translation>Power</translation>
     </message>
@@ -4517,37 +4517,37 @@ No packages will be installed automatically.</translation>
     </message>
     <message>
         <location filename="../src/qml/Main.qml" line="80"/>
-        <location filename="../src/main.cpp" line="771"/>
+        <location filename="../src/main.cpp" line="774"/>
         <source>System Health</source>
         <translation>System Health</translation>
     </message>
     <message>
-        <location filename="../src/main.cpp" line="755"/>
+        <location filename="../src/main.cpp" line="758"/>
         <source>Control1 connected</source>
         <translation>Control1 connected</translation>
     </message>
     <message>
-        <location filename="../src/main.cpp" line="764"/>
+        <location filename="../src/main.cpp" line="767"/>
         <source>Control1 unavailable</source>
         <translation>Control1 unavailable</translation>
     </message>
     <message>
-        <location filename="../src/main.cpp" line="757"/>
+        <location filename="../src/main.cpp" line="760"/>
         <source>Control1 connection lost</source>
         <translation>Control1 connection lost</translation>
     </message>
     <message>
-        <location filename="../src/main.cpp" line="759"/>
+        <location filename="../src/main.cpp" line="762"/>
         <source>Reconnecting to Control1</source>
         <translation>Reconnecting to Control1</translation>
     </message>
     <message>
-        <location filename="../src/main.cpp" line="762"/>
+        <location filename="../src/main.cpp" line="765"/>
         <source>Control1 status unknown</source>
         <translation>Control1 status unknown</translation>
     </message>
     <message>
-        <location filename="../src/main.cpp" line="811"/>
+        <location filename="../src/main.cpp" line="814"/>
         <source>%1°C (threshold: %2°C)</source>
         <translation>%1°C (threshold: %2°C)</translation>
     </message>
@@ -7191,405 +7191,1987 @@ Continue only if you accept these terms.</translation>
     </message>
 </context>
 <context>
-    <name>ServicesPage</name>
+    <name>RoControl::ServiceGuide</name>
     <message>
-        <location filename="../src/qml/pages/ServicesPage.qml" line="28"/>
-        <source>All</source>
-        <translation>All</translation>
+        <location filename="../src/backend/services/serviceguide.cpp" line="27"/>
+        <source>Network connection</source>
+        <translation>Network connection</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/ServicesPage.qml" line="29"/>
-        <source>Active</source>
-        <translation>Active</translation>
+        <location filename="../src/backend/services/serviceguide.cpp" line="28"/>
+        <source>Sets up Wi-Fi and cable connections.</source>
+        <translation>Sets up Wi-Fi and cable connections.</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/ServicesPage.qml" line="30"/>
-        <source>Failed</source>
-        <translation>Failed</translation>
+        <location filename="../src/backend/services/serviceguide.cpp" line="29"/>
+        <source>Your Wi-Fi connection is cut, and no new connection can be made.</source>
+        <translation>Your Wi-Fi connection is cut, and no new connection can be made.</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/ServicesPage.qml" line="31"/>
-        <source>Inactive</source>
-        <translation>Inactive</translation>
+        <location filename="../src/backend/services/serviceguide.cpp" line="32"/>
+        <source>Waiting for the network</source>
+        <translation>Waiting for the network</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/ServicesPage.qml" line="32"/>
-        <source>Enabled</source>
-        <translation>Enabled</translation>
+        <location filename="../src/backend/services/serviceguide.cpp" line="33"/>
+        <source>Holds back programs at startup until the network is there.</source>
+        <translation>Holds back programs at startup until the network is there.</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/ServicesPage.qml" line="33"/>
-        <source>Disabled</source>
-        <translation>Disabled</translation>
+        <location filename="../src/backend/services/serviceguide.cpp" line="34"/>
+        <source>Network tasks</source>
+        <translation>Network tasks</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/ServicesPage.qml" line="34"/>
-        <source>Static</source>
-        <translation>Static</translation>
+        <location filename="../src/backend/services/serviceguide.cpp" line="35"/>
+        <source>Runs small tasks when a connection starts or ends.</source>
+        <translation>Runs small tasks when a connection starts or ends.</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/ServicesPage.qml" line="35"/>
-        <source>Masked</source>
-        <translation>Masked</translation>
+        <location filename="../src/backend/services/serviceguide.cpp" line="36"/>
+        <source>Wi-Fi security</source>
+        <translation>Wi-Fi security</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/ServicesPage.qml" line="36"/>
-        <source>Unloaded</source>
-        <translation>Unloaded</translation>
+        <location filename="../src/backend/services/serviceguide.cpp" line="37"/>
+        <source>Signs in to Wi-Fi networks that have a password.</source>
+        <translation>Signs in to Wi-Fi networks that have a password.</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/ServicesPage.qml" line="72"/>
-        <location filename="../src/qml/pages/ServicesPage.qml" line="195"/>
-        <source>User</source>
-        <translation>User</translation>
+        <location filename="../src/backend/services/serviceguide.cpp" line="38"/>
+        <source>Your Wi-Fi connection is cut.</source>
+        <translation>Your Wi-Fi connection is cut.</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/ServicesPage.qml" line="72"/>
-        <location filename="../src/qml/pages/ServicesPage.qml" line="194"/>
-        <source>System</source>
-        <translation>System</translation>
+        <location filename="../src/backend/services/serviceguide.cpp" line="39"/>
+        <source>Mobile internet</source>
+        <translation>Mobile internet</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/ServicesPage.qml" line="86"/>
-        <source>Connection to systemd was lost. The list will reload automatically when systemd reconnects.</source>
-        <translation>Connection to systemd was lost. The list will reload automatically when systemd reconnects.</translation>
+        <location filename="../src/backend/services/serviceguide.cpp" line="40"/>
+        <source>Runs modems with a SIM card and USB internet sticks.</source>
+        <translation>Runs modems with a SIM card and USB internet sticks.</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/ServicesPage.qml" line="91"/>
-        <source>Unable to load services: %1</source>
-        <translation>Unable to load services: %1</translation>
+        <location filename="../src/backend/services/serviceguide.cpp" line="41"/>
+        <source>The connection through a SIM card or an internet stick is cut.</source>
+        <translation>The connection through a SIM card or an internet stick is cut.</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/ServicesPage.qml" line="92"/>
-        <source>Unable to load services from systemd.</source>
-        <translation>Unable to load services from systemd.</translation>
+        <location filename="../src/backend/services/serviceguide.cpp" line="43"/>
+        <source>Website addresses (DNS)</source>
+        <translation>Website addresses (DNS)</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/ServicesPage.qml" line="99"/>
-        <source>Waiting for systemd…</source>
-        <translation>Waiting for systemd…</translation>
+        <location filename="../src/backend/services/serviceguide.cpp" line="44"/>
+        <source>Finds the internet address behind a website&apos;s name.</source>
+        <translation>Finds the internet address behind a website&apos;s name.</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/ServicesPage.qml" line="101"/>
-        <source>Startup configuration verified.</source>
-        <translation>Startup configuration verified.</translation>
+        <location filename="../src/backend/services/serviceguide.cpp" line="45"/>
+        <source>Websites no longer open, even though the connection stays up.</source>
+        <translation>Websites no longer open, even though the connection stays up.</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/ServicesPage.qml" line="101"/>
-        <source>The systemd job completed.</source>
-        <translation>The systemd job completed.</translation>
+        <location filename="../src/backend/services/serviceguide.cpp" line="47"/>
+        <source>Firewall</source>
+        <translation>Firewall</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/ServicesPage.qml" line="102"/>
-        <source>Authorization was denied or cancelled.</source>
-        <translation>Authorization was denied or cancelled.</translation>
+        <location filename="../src/backend/services/serviceguide.cpp" line="48"/>
+        <source>Blocks unwanted connections from the network.</source>
+        <translation>Blocks unwanted connections from the network.</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/ServicesPage.qml" line="103"/>
-        <source>The target service was not found.</source>
-        <translation>The target service was not found.</translation>
+        <location filename="../src/backend/services/serviceguide.cpp" line="49"/>
+        <source>The computer is no longer protected against unwanted connections.</source>
+        <translation>The computer is no longer protected against unwanted connections.</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/ServicesPage.qml" line="104"/>
-        <source>The job outcome is unknown. Check the current service status.</source>
-        <translation>The job outcome is unknown. Check the current service status.</translation>
+        <location filename="../src/backend/services/serviceguide.cpp" line="51"/>
+        <source>Devices on the network</source>
+        <translation>Devices on the network</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/ServicesPage.qml" line="105"/>
-        <location filename="../src/qml/pages/ServicesPage.qml" line="145"/>
-        <source>Connection to systemd is unavailable.</source>
-        <translation>Connection to systemd is unavailable.</translation>
+        <location filename="../src/backend/services/serviceguide.cpp" line="52"/>
+        <source>Finds printers and computers on the same network.</source>
+        <translation>Finds printers and computers on the same network.</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/ServicesPage.qml" line="106"/>
-        <source>The connection to systemd timed out before submitting the job.</source>
-        <translation>The connection to systemd timed out before submitting the job.</translation>
+        <location filename="../src/backend/services/serviceguide.cpp" line="53"/>
+        <source>Remote sign-in (SSH)</source>
+        <translation>Remote sign-in (SSH)</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/ServicesPage.qml" line="107"/>
-        <source>The systemd job failed (%1).</source>
-        <translation>The systemd job failed (%1).</translation>
+        <location filename="../src/backend/services/serviceguide.cpp" line="54"/>
+        <source>Lets you sign in to this computer from another one.</source>
+        <translation>Lets you sign in to this computer from another one.</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/ServicesPage.qml" line="108"/>
-        <source>This startup state cannot be changed here (%1).</source>
-        <translation>This startup state cannot be changed here (%1).</translation>
+        <location filename="../src/backend/services/serviceguide.cpp" line="55"/>
+        <source>Clock</source>
+        <translation>Clock</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/ServicesPage.qml" line="109"/>
-        <source>The startup configuration did not match the request (%1).</source>
-        <translation>The startup configuration did not match the request (%1).</translation>
+        <location filename="../src/backend/services/serviceguide.cpp" line="56"/>
+        <source>Sets the computer&apos;s clock over the internet.</source>
+        <translation>Sets the computer&apos;s clock over the internet.</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/ServicesPage.qml" line="110"/>
-        <source>systemd rejected the request. %1</source>
-        <translation>systemd rejected the request. %1</translation>
+        <location filename="../src/backend/services/serviceguide.cpp" line="59"/>
+        <source>Bluetooth</source>
+        <translation>Bluetooth</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/ServicesPage.qml" line="130"/>
-        <source>Stop %1? This interrupts the running service.</source>
-        <translation>Stop %1? This interrupts the running service.</translation>
+        <location filename="../src/backend/services/serviceguide.cpp" line="60"/>
+        <source>Connects headphones, mice, keyboards and phones without a cable.</source>
+        <translation>Connects headphones, mice, keyboards and phones without a cable.</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/ServicesPage.qml" line="131"/>
-        <source>%1: %2</source>
-        <translation>%1: %2</translation>
+        <location filename="../src/backend/services/serviceguide.cpp" line="61"/>
+        <source>Everything connected over Bluetooth is cut off, including a mouse or a keyboard.</source>
+        <translation>Everything connected over Bluetooth is cut off, including a mouse or a keyboard.</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/ServicesPage.qml" line="139"/>
-        <source>The selected service unit could not be found.</source>
-        <translation>The selected service unit could not be found.</translation>
+        <location filename="../src/backend/services/serviceguide.cpp" line="63"/>
+        <source>Printers</source>
+        <translation>Printers</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/ServicesPage.qml" line="141"/>
-        <source>Access denied while reading service details.</source>
-        <translation>Access denied while reading service details.</translation>
+        <location filename="../src/backend/services/serviceguide.cpp" line="63"/>
+        <source>Sends documents to the printer.</source>
+        <translation>Sends documents to the printer.</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/ServicesPage.qml" line="144"/>
-        <source>Connection to systemd was lost while loading service details.</source>
-        <translation>Connection to systemd was lost while loading service details.</translation>
+        <location filename="../src/backend/services/serviceguide.cpp" line="64"/>
+        <source>Printing stops, including a document that is being printed now.</source>
+        <translation>Printing stops, including a document that is being printed now.</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/ServicesPage.qml" line="148"/>
-        <source>Failed to load service details: %1</source>
-        <translation>Failed to load service details: %1</translation>
+        <location filename="../src/backend/services/serviceguide.cpp" line="66"/>
+        <source>Network printers</source>
+        <translation>Network printers</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/ServicesPage.qml" line="149"/>
-        <source>Failed to load service details.</source>
-        <translation>Failed to load service details.</translation>
+        <location filename="../src/backend/services/serviceguide.cpp" line="67"/>
+        <source>Adds printers that others share on the network.</source>
+        <translation>Adds printers that others share on the network.</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/ServicesPage.qml" line="168"/>
-        <source>Services</source>
-        <translation>Services</translation>
+        <location filename="../src/backend/services/serviceguide.cpp" line="68"/>
+        <source>Disks and USB sticks</source>
+        <translation>Disks and USB sticks</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/ServicesPage.qml" line="209"/>
-        <source>Refresh services</source>
-        <translation>Refresh services</translation>
+        <location filename="../src/backend/services/serviceguide.cpp" line="69"/>
+        <source>Opens disks and USB sticks when you plug them in.</source>
+        <translation>Opens disks and USB sticks when you plug them in.</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/ServicesPage.qml" line="224"/>
-        <source>Total: %1</source>
-        <translation>Total: %1</translation>
+        <location filename="../src/backend/services/serviceguide.cpp" line="70"/>
+        <source>Thunderbolt</source>
+        <translation>Thunderbolt</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/ServicesPage.qml" line="225"/>
-        <source>Active: %1</source>
-        <translation>Active: %1</translation>
+        <location filename="../src/backend/services/serviceguide.cpp" line="71"/>
+        <source>Approves devices on the Thunderbolt port.</source>
+        <translation>Approves devices on the Thunderbolt port.</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/ServicesPage.qml" line="226"/>
-        <source>Failed: %1</source>
-        <translation>Failed: %1</translation>
+        <location filename="../src/backend/services/serviceguide.cpp" line="72"/>
+        <source>Device detection</source>
+        <translation>Device detection</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/ServicesPage.qml" line="227"/>
-        <source>Inactive: %1</source>
-        <translation>Inactive: %1</translation>
+        <location filename="../src/backend/services/serviceguide.cpp" line="73"/>
+        <source>Recognizes devices you plug in and prepares their drivers.</source>
+        <translation>Recognizes devices you plug in and prepares their drivers.</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/ServicesPage.qml" line="248"/>
-        <source>Search by service name or description...</source>
-        <translation>Search by service name or description...</translation>
+        <location filename="../src/backend/services/serviceguide.cpp" line="74"/>
+        <source>Drivers at startup</source>
+        <translation>Drivers at startup</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/ServicesPage.qml" line="261"/>
-        <source>Clear</source>
-        <translation>Clear</translation>
+        <location filename="../src/backend/services/serviceguide.cpp" line="75"/>
+        <source>Loads drivers that are needed while the computer starts.</source>
+        <translation>Loads drivers that are needed while the computer starts.</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/ServicesPage.qml" line="328"/>
-        <source>Showing %1 of %2 services</source>
-        <translation>Showing %1 of %2 services</translation>
+        <location filename="../src/backend/services/serviceguide.cpp" line="76"/>
+        <source>Battery level</source>
+        <translation>Battery level</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/ServicesPage.qml" line="338"/>
-        <source>Loading...</source>
-        <translation>Loading...</translation>
+        <location filename="../src/backend/services/serviceguide.cpp" line="77"/>
+        <source>Reports how full the battery is and how long it lasts.</source>
+        <translation>Reports how full the battery is and how long it lasts.</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/ServicesPage.qml" line="440"/>
-        <source>No description</source>
-        <translation>No description</translation>
+        <location filename="../src/backend/services/serviceguide.cpp" line="78"/>
+        <source>Color profiles</source>
+        <translation>Color profiles</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/ServicesPage.qml" line="440"/>
-        <source>Installed unit file (not loaded)</source>
-        <translation>Installed unit file (not loaded)</translation>
+        <location filename="../src/backend/services/serviceguide.cpp" line="79"/>
+        <source>Makes the screen and the printer show colors correctly.</source>
+        <translation>Makes the screen and the printer show colors correctly.</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/ServicesPage.qml" line="513"/>
-        <source>No services reported</source>
-        <translation>No services reported</translation>
+        <location filename="../src/backend/services/serviceguide.cpp" line="80"/>
+        <source>Smart card reader</source>
+        <translation>Smart card reader</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/ServicesPage.qml" line="513"/>
-        <source>No matching services</source>
-        <translation>No matching services</translation>
+        <location filename="../src/backend/services/serviceguide.cpp" line="81"/>
+        <source>Runs readers for e-signature and identity cards.</source>
+        <translation>Runs readers for e-signature and identity cards.</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/ServicesPage.qml" line="524"/>
-        <source>systemd returned an empty service list for this scope.</source>
-        <translation>systemd returned an empty service list for this scope.</translation>
+        <location filename="../src/backend/services/serviceguide.cpp" line="82"/>
+        <source>Fingerprint reader</source>
+        <translation>Fingerprint reader</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/ServicesPage.qml" line="525"/>
-        <source>Try clearing the search query or selecting a different status filter.</source>
-        <translation>Try clearing the search query or selecting a different status filter.</translation>
+        <location filename="../src/backend/services/serviceguide.cpp" line="83"/>
+        <source>Recognizes your fingerprint when you sign in.</source>
+        <translation>Recognizes your fingerprint when you sign in.</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/ServicesPage.qml" line="535"/>
-        <source>Retry</source>
-        <translation>Retry</translation>
+        <location filename="../src/backend/services/serviceguide.cpp" line="84"/>
+        <source>Rotation and light sensors</source>
+        <translation>Rotation and light sensors</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/ServicesPage.qml" line="570"/>
-        <source>Service Details</source>
-        <translation>Service Details</translation>
+        <location filename="../src/backend/services/serviceguide.cpp" line="85"/>
+        <source>Reports how the computer is held and how bright the room is.</source>
+        <translation>Reports how the computer is held and how bright the room is.</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/ServicesPage.qml" line="583"/>
-        <source>Open Logs</source>
-        <translation>Open Logs</translation>
+        <location filename="../src/backend/services/serviceguide.cpp" line="86"/>
+        <source>Disk health</source>
+        <translation>Disk health</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/ServicesPage.qml" line="597"/>
+        <location filename="../src/backend/services/serviceguide.cpp" line="87"/>
+        <source>Watches the disks and warns when one shows signs of failing.</source>
+        <translation>Watches the disks and warns when one shows signs of failing.</translation>
+    </message>
+    <message>
+        <location filename="../src/backend/services/serviceguide.cpp" line="88"/>
+        <source>Disk groups (RAID)</source>
+        <translation>Disk groups (RAID)</translation>
+    </message>
+    <message>
+        <location filename="../src/backend/services/serviceguide.cpp" line="89"/>
+        <source>Warns when a disk in a disk group fails.</source>
+        <translation>Warns when a disk in a disk group fails.</translation>
+    </message>
+    <message>
+        <location filename="../src/backend/services/serviceguide.cpp" line="90"/>
+        <source>Logical disks (LVM)</source>
+        <translation>Logical disks (LVM)</translation>
+    </message>
+    <message>
+        <location filename="../src/backend/services/serviceguide.cpp" line="91"/>
+        <source>Watches storage that is spread over several disks.</source>
+        <translation>Watches storage that is spread over several disks.</translation>
+    </message>
+    <message>
+        <location filename="../src/backend/services/serviceguide.cpp" line="92"/>
+        <source>SSD care</source>
+        <translation>SSD care</translation>
+    </message>
+    <message>
+        <location filename="../src/backend/services/serviceguide.cpp" line="93"/>
+        <source>Tells the SSD which storage is free, so that it stays fast.</source>
+        <translation>Tells the SSD which storage is free, so that it stays fast.</translation>
+    </message>
+    <message>
+        <location filename="../src/backend/services/serviceguide.cpp" line="94"/>
+        <source>Device firmware updates</source>
+        <translation>Device firmware updates</translation>
+    </message>
+    <message>
+        <location filename="../src/backend/services/serviceguide.cpp" line="95"/>
+        <source>Finds and installs updates for the BIOS and other devices.</source>
+        <translation>Finds and installs updates for the BIOS and other devices.</translation>
+    </message>
+    <message>
+        <location filename="../src/backend/services/serviceguide.cpp" line="96"/>
+        <source>Do not stop it while an update is being installed. That can damage the device.</source>
+        <translation>Do not stop it while an update is being installed. That can damage the device.</translation>
+    </message>
+    <message>
+        <location filename="../src/backend/services/serviceguide.cpp" line="98"/>
+        <source>Search for firmware updates</source>
+        <translation>Search for firmware updates</translation>
+    </message>
+    <message>
+        <location filename="../src/backend/services/serviceguide.cpp" line="99"/>
+        <source>Downloads the list of new firmware from time to time.</source>
+        <translation>Downloads the list of new firmware from time to time.</translation>
+    </message>
+    <message>
+        <location filename="../src/backend/services/serviceguide.cpp" line="100"/>
+        <source>Update sharing</source>
+        <translation>Update sharing</translation>
+    </message>
+    <message>
+        <location filename="../src/backend/services/serviceguide.cpp" line="101"/>
+        <source>Shares downloaded update information with computers on the same network.</source>
+        <translation>Shares downloaded update information with computers on the same network.</translation>
+    </message>
+    <message>
+        <location filename="../src/backend/services/serviceguide.cpp" line="103"/>
+        <source>Wireless switch</source>
+        <translation>Wireless switch</translation>
+    </message>
+    <message>
+        <location filename="../src/backend/services/serviceguide.cpp" line="104"/>
+        <source>Remembers whether Wi-Fi and Bluetooth were turned on.</source>
+        <translation>Remembers whether Wi-Fi and Bluetooth were turned on.</translation>
+    </message>
+    <message>
+        <location filename="../src/backend/services/serviceguide.cpp" line="105"/>
+        <source>Brightness</source>
+        <translation>Brightness</translation>
+    </message>
+    <message>
+        <location filename="../src/backend/services/serviceguide.cpp" line="106"/>
+        <source>Remembers the brightness of the screen and of the keyboard light.</source>
+        <translation>Remembers the brightness of the screen and of the keyboard light.</translation>
+    </message>
+    <message>
+        <location filename="../src/backend/services/serviceguide.cpp" line="109"/>
+        <source>Sound card settings</source>
+        <translation>Sound card settings</translation>
+    </message>
+    <message>
+        <location filename="../src/backend/services/serviceguide.cpp" line="110"/>
+        <source>Saves the settings of the sound card and restores them at startup.</source>
+        <translation>Saves the settings of the sound card and restores them at startup.</translation>
+    </message>
+    <message>
+        <location filename="../src/backend/services/serviceguide.cpp" line="111"/>
+        <source>Sound priority</source>
+        <translation>Sound priority</translation>
+    </message>
+    <message>
+        <location filename="../src/backend/services/serviceguide.cpp" line="112"/>
+        <source>Gives sound programs priority, so that the sound does not stutter.</source>
+        <translation>Gives sound programs priority, so that the sound does not stutter.</translation>
+    </message>
+    <message>
+        <location filename="../src/backend/services/serviceguide.cpp" line="113"/>
+        <source>Sound and screen sharing</source>
+        <translation>Sound and screen sharing</translation>
+    </message>
+    <message>
+        <location filename="../src/backend/services/serviceguide.cpp" line="114"/>
+        <source>Plays sound and runs the microphone and screen sharing.</source>
+        <translation>Plays sound and runs the microphone and screen sharing.</translation>
+    </message>
+    <message>
+        <location filename="../src/backend/services/serviceguide.cpp" line="115"/>
+        <source>The sound, the microphone and screen sharing stop.</source>
+        <translation>The sound, the microphone and screen sharing stop.</translation>
+    </message>
+    <message>
+        <location filename="../src/backend/services/serviceguide.cpp" line="116"/>
+        <source>Sound of programs</source>
+        <translation>Sound of programs</translation>
+    </message>
+    <message>
+        <location filename="../src/backend/services/serviceguide.cpp" line="117"/>
+        <source>Plays the sound of browsers and many other programs.</source>
+        <translation>Plays the sound of browsers and many other programs.</translation>
+    </message>
+    <message>
+        <location filename="../src/backend/services/serviceguide.cpp" line="118"/>
+        <source>Browsers and many other programs go silent.</source>
+        <translation>Browsers and many other programs go silent.</translation>
+    </message>
+    <message>
+        <location filename="../src/backend/services/serviceguide.cpp" line="119"/>
+        <source>Choice of sound device</source>
+        <translation>Choice of sound device</translation>
+    </message>
+    <message>
+        <location filename="../src/backend/services/serviceguide.cpp" line="120"/>
+        <source>Decides which speakers or headphones the sound comes from.</source>
+        <translation>Decides which speakers or headphones the sound comes from.</translation>
+    </message>
+    <message>
+        <location filename="../src/backend/services/serviceguide.cpp" line="121"/>
+        <source>The sound stops.</source>
+        <translation>The sound stops.</translation>
+    </message>
+    <message>
+        <location filename="../src/backend/services/serviceguide.cpp" line="124"/>
+        <source>Power mode</source>
+        <translation>Power mode</translation>
+    </message>
+    <message>
+        <location filename="../src/backend/services/serviceguide.cpp" line="125"/>
+        <source>Applies the power mode: power saver, balanced or performance.</source>
+        <translation>Applies the power mode: power saver, balanced or performance.</translation>
+    </message>
+    <message>
+        <location filename="../src/backend/services/serviceguide.cpp" line="126"/>
+        <source>Heat protection</source>
+        <translation>Heat protection</translation>
+    </message>
+    <message>
+        <location filename="../src/backend/services/serviceguide.cpp" line="127"/>
+        <source>Keeps Intel processors from getting too hot.</source>
+        <translation>Keeps Intel processors from getting too hot.</translation>
+    </message>
+    <message>
+        <location filename="../src/backend/services/serviceguide.cpp" line="128"/>
+        <source>Intel power saving</source>
+        <translation>Intel power saving</translation>
+    </message>
+    <message>
+        <location filename="../src/backend/services/serviceguide.cpp" line="129"/>
+        <source>Moves light work to the economical processor cores.</source>
+        <translation>Moves light work to the economical processor cores.</translation>
+    </message>
+    <message>
+        <location filename="../src/backend/services/serviceguide.cpp" line="130"/>
+        <source>Processor load</source>
+        <translation>Processor load</translation>
+    </message>
+    <message>
+        <location filename="../src/backend/services/serviceguide.cpp" line="131"/>
+        <source>Spreads the work of the hardware across the processor cores.</source>
+        <translation>Spreads the work of the hardware across the processor cores.</translation>
+    </message>
+    <message>
+        <location filename="../src/backend/services/serviceguide.cpp" line="132"/>
+        <source>Temperature sensors</source>
+        <translation>Temperature sensors</translation>
+    </message>
+    <message>
+        <location filename="../src/backend/services/serviceguide.cpp" line="133"/>
+        <source>Prepares the temperature and fan sensors at startup.</source>
+        <translation>Prepares the temperature and fan sensors at startup.</translation>
+    </message>
+    <message>
+        <location filename="../src/backend/services/serviceguide.cpp" line="134"/>
+        <source>Desktop priority</source>
+        <translation>Desktop priority</translation>
+    </message>
+    <message>
+        <location filename="../src/backend/services/serviceguide.cpp" line="135"/>
+        <source>Keeps the desktop smooth while programs work hard.</source>
+        <translation>Keeps the desktop smooth while programs work hard.</translation>
+    </message>
+    <message>
+        <location filename="../src/backend/services/serviceguide.cpp" line="136"/>
+        <source>Memory protection</source>
+        <translation>Memory protection</translation>
+    </message>
+    <message>
+        <location filename="../src/backend/services/serviceguide.cpp" line="137"/>
+        <source>Closes the program that uses the most memory before it runs out.</source>
+        <translation>Closes the program that uses the most memory before it runs out.</translation>
+    </message>
+    <message>
+        <location filename="../src/backend/services/serviceguide.cpp" line="138"/>
+        <source>Choice of graphics card</source>
+        <translation>Choice of graphics card</translation>
+    </message>
+    <message>
+        <location filename="../src/backend/services/serviceguide.cpp" line="139"/>
+        <source>Helps games use the stronger card when there are two.</source>
+        <translation>Helps games use the stronger card when there are two.</translation>
+    </message>
+    <message>
+        <location filename="../src/backend/services/serviceguide.cpp" line="140"/>
+        <source>Game mode</source>
+        <translation>Game mode</translation>
+    </message>
+    <message>
+        <location filename="../src/backend/services/serviceguide.cpp" line="140"/>
+        <source>Gives a running game more speed.</source>
+        <translation>Gives a running game more speed.</translation>
+    </message>
+    <message>
+        <location filename="../src/backend/services/serviceguide.cpp" line="143"/>
+        <source>NVIDIA power sharing</source>
+        <translation>NVIDIA power sharing</translation>
+    </message>
+    <message>
+        <location filename="../src/backend/services/serviceguide.cpp" line="144"/>
+        <source>Shares power between the processor and the graphics card in laptops.</source>
+        <translation>Shares power between the processor and the graphics card in laptops.</translation>
+    </message>
+    <message>
+        <location filename="../src/backend/services/serviceguide.cpp" line="146"/>
+        <source>NVIDIA standby</source>
+        <translation>NVIDIA standby</translation>
+    </message>
+    <message>
+        <location filename="../src/backend/services/serviceguide.cpp" line="147"/>
+        <source>Keeps the graphics card ready while no program uses it.</source>
+        <translation>Keeps the graphics card ready while no program uses it.</translation>
+    </message>
+    <message>
+        <location filename="../src/backend/services/serviceguide.cpp" line="150"/>
+        <source>NVIDIA and sleep</source>
+        <translation>NVIDIA and sleep</translation>
+    </message>
+    <message>
+        <location filename="../src/backend/services/serviceguide.cpp" line="151"/>
+        <source>Saves the content of the graphics card before sleep and restores it afterwards.</source>
+        <translation>Saves the content of the graphics card before sleep and restores it afterwards.</translation>
+    </message>
+    <message>
+        <location filename="../src/backend/services/serviceguide.cpp" line="153"/>
+        <source>Substitute graphics driver</source>
+        <translation>Substitute graphics driver</translation>
+    </message>
+    <message>
+        <location filename="../src/backend/services/serviceguide.cpp" line="154"/>
+        <source>Loads the open source driver when the NVIDIA driver does not work.</source>
+        <translation>Loads the open source driver when the NVIDIA driver does not work.</translation>
+    </message>
+    <message>
+        <location filename="../src/backend/services/serviceguide.cpp" line="155"/>
+        <source>Driver build</source>
+        <translation>Driver build</translation>
+    </message>
+    <message>
+        <location filename="../src/backend/services/serviceguide.cpp" line="156"/>
+        <source>Builds drivers such as NVIDIA&apos;s for a new kernel.</source>
+        <translation>Builds drivers such as NVIDIA&apos;s for a new kernel.</translation>
+    </message>
+    <message>
+        <location filename="../src/backend/services/serviceguide.cpp" line="157"/>
+        <source>A driver that is being built now stays unfinished.</source>
+        <translation>A driver that is being built now stays unfinished.</translation>
+    </message>
+    <message>
+        <location filename="../src/backend/services/serviceguide.cpp" line="158"/>
+        <source>ASUS settings</source>
+        <translation>ASUS settings</translation>
+    </message>
+    <message>
+        <location filename="../src/backend/services/serviceguide.cpp" line="159"/>
+        <source>Applies settings such as the charge limit and the keyboard light on ASUS laptops.</source>
+        <translation>Applies settings such as the charge limit and the keyboard light on ASUS laptops.</translation>
+    </message>
+    <message>
+        <location filename="../src/backend/services/serviceguide.cpp" line="161"/>
+        <source>ASUS graphics switch</source>
+        <translation>ASUS graphics switch</translation>
+    </message>
+    <message>
+        <location filename="../src/backend/services/serviceguide.cpp" line="162"/>
+        <source>Switches ASUS laptops between their graphics cards.</source>
+        <translation>Switches ASUS laptops between their graphics cards.</translation>
+    </message>
+    <message>
+        <location filename="../src/backend/services/serviceguide.cpp" line="165"/>
+        <source>Sign-in screen</source>
+        <translation>Sign-in screen</translation>
+    </message>
+    <message>
+        <location filename="../src/backend/services/serviceguide.cpp" line="166"/>
+        <source>Shows the screen where you choose your user and type your password.</source>
+        <translation>Shows the screen where you choose your user and type your password.</translation>
+    </message>
+    <message>
+        <location filename="../src/backend/services/serviceguide.cpp" line="168"/>
+        <source>User accounts</source>
+        <translation>User accounts</translation>
+    </message>
+    <message>
+        <location filename="../src/backend/services/serviceguide.cpp" line="169"/>
+        <source>Gives programs your user name and picture.</source>
+        <translation>Gives programs your user name and picture.</translation>
+    </message>
+    <message>
+        <location filename="../src/backend/services/serviceguide.cpp" line="170"/>
+        <source>Administrator permission</source>
+        <translation>Administrator permission</translation>
+    </message>
+    <message>
+        <location filename="../src/backend/services/serviceguide.cpp" line="171"/>
+        <source>Decides which tasks need the administrator password.</source>
+        <translation>Decides which tasks need the administrator password.</translation>
+    </message>
+    <message>
+        <location filename="../src/backend/services/serviceguide.cpp" line="172"/>
+        <source>Session management</source>
+        <translation>Session management</translation>
+    </message>
+    <message>
+        <location filename="../src/backend/services/serviceguide.cpp" line="173"/>
+        <source>Handles signing in, sleep and the power button.</source>
+        <translation>Handles signing in, sleep and the power button.</translation>
+    </message>
+    <message>
+        <location filename="../src/backend/services/serviceguide.cpp" line="174"/>
+        <source>Your session</source>
+        <translation>Your session</translation>
+    </message>
+    <message>
+        <location filename="../src/backend/services/serviceguide.cpp" line="175"/>
+        <source>Runs all programs and services of a signed-in user.</source>
+        <translation>Runs all programs and services of a signed-in user.</translation>
+    </message>
+    <message>
+        <location filename="../src/backend/services/serviceguide.cpp" line="176"/>
+        <source>Session folder</source>
+        <translation>Session folder</translation>
+    </message>
+    <message>
+        <location filename="../src/backend/services/serviceguide.cpp" line="177"/>
+        <source>Creates the folder that programs need while you are signed in.</source>
+        <translation>Creates the folder that programs need while you are signed in.</translation>
+    </message>
+    <message>
+        <location filename="../src/backend/services/serviceguide.cpp" line="178"/>
+        <source>Portable accounts</source>
+        <translation>Portable accounts</translation>
+    </message>
+    <message>
+        <location filename="../src/backend/services/serviceguide.cpp" line="179"/>
+        <source>Manages encrypted user accounts that can move to another computer.</source>
+        <translation>Manages encrypted user accounts that can move to another computer.</translation>
+    </message>
+    <message>
+        <location filename="../src/backend/services/serviceguide.cpp" line="180"/>
+        <source>User information</source>
+        <translation>User information</translation>
+    </message>
+    <message>
+        <location filename="../src/backend/services/serviceguide.cpp" line="181"/>
+        <source>Gives programs the list of users and groups.</source>
+        <translation>Gives programs the list of users and groups.</translation>
+    </message>
+    <message>
+        <location filename="../src/backend/services/serviceguide.cpp" line="182"/>
+        <source>Security records</source>
+        <translation>Security records</translation>
+    </message>
+    <message>
+        <location filename="../src/backend/services/serviceguide.cpp" line="183"/>
+        <source>Records events that matter for security.</source>
+        <translation>Records events that matter for security.</translation>
+    </message>
+    <message>
+        <location filename="../src/backend/services/serviceguide.cpp" line="184"/>
+        <source>SELinux messages</source>
+        <translation>SELinux messages</translation>
+    </message>
+    <message>
+        <location filename="../src/backend/services/serviceguide.cpp" line="185"/>
+        <source>Explains why the security system blocked a program.</source>
+        <translation>Explains why the security system blocked a program.</translation>
+    </message>
+    <message>
+        <location filename="../src/backend/services/serviceguide.cpp" line="186"/>
+        <source>Company accounts</source>
+        <translation>Company accounts</translation>
+    </message>
+    <message>
+        <location filename="../src/backend/services/serviceguide.cpp" line="187"/>
+        <source>Lets you sign in with an account from a company network.</source>
+        <translation>Lets you sign in with an account from a company network.</translation>
+    </message>
+    <message>
+        <location filename="../src/backend/services/serviceguide.cpp" line="188"/>
+        <source>Keys</source>
+        <translation>Keys</translation>
+    </message>
+    <message>
+        <location filename="../src/backend/services/serviceguide.cpp" line="189"/>
+        <source>Keeps your SSH and encryption keys ready while you are signed in.</source>
+        <translation>Keeps your SSH and encryption keys ready while you are signed in.</translation>
+    </message>
+    <message>
+        <location filename="../src/backend/services/serviceguide.cpp" line="190"/>
+        <source>Password window</source>
+        <translation>Password window</translation>
+    </message>
+    <message>
+        <location filename="../src/backend/services/serviceguide.cpp" line="191"/>
+        <source>Asks for the administrator password when a task needs it.</source>
+        <translation>Asks for the administrator password when a task needs it.</translation>
+    </message>
+    <message>
+        <location filename="../src/backend/services/serviceguide.cpp" line="192"/>
+        <source>Tasks that need the administrator password fail without asking for it.</source>
+        <translation>Tasks that need the administrator password fail without asking for it.</translation>
+    </message>
+    <message>
+        <location filename="../src/backend/services/serviceguide.cpp" line="194"/>
+        <source>Password store</source>
+        <translation>Password store</translation>
+    </message>
+    <message>
+        <location filename="../src/backend/services/serviceguide.cpp" line="195"/>
+        <source>Opens your saved passwords when you sign in.</source>
+        <translation>Opens your saved passwords when you sign in.</translation>
+    </message>
+    <message>
+        <location filename="../src/backend/services/serviceguide.cpp" line="198"/>
+        <source>Communication between programs</source>
+        <translation>Communication between programs</translation>
+    </message>
+    <message>
+        <location filename="../src/backend/services/serviceguide.cpp" line="199"/>
+        <source>Passes messages between programs.</source>
+        <translation>Passes messages between programs.</translation>
+    </message>
+    <message>
+        <location filename="../src/backend/services/serviceguide.cpp" line="200"/>
+        <source>System log</source>
+        <translation>System log</translation>
+    </message>
+    <message>
+        <location filename="../src/backend/services/serviceguide.cpp" line="201"/>
+        <source>Collects the messages of the system and of programs.</source>
+        <translation>Collects the messages of the system and of programs.</translation>
+    </message>
+    <message>
+        <location filename="../src/backend/services/serviceguide.cpp" line="202"/>
+        <source>Log files</source>
+        <translation>Log files</translation>
+    </message>
+    <message>
+        <location filename="../src/backend/services/serviceguide.cpp" line="203"/>
+        <source>Also writes the messages of the system to text files.</source>
+        <translation>Also writes the messages of the system to text files.</translation>
+    </message>
+    <message>
+        <location filename="../src/backend/services/serviceguide.cpp" line="204"/>
+        <source>Scheduled tasks</source>
+        <translation>Scheduled tasks</translation>
+    </message>
+    <message>
+        <location filename="../src/backend/services/serviceguide.cpp" line="204"/>
+        <source>Starts tasks at fixed times.</source>
+        <translation>Starts tasks at fixed times.</translation>
+    </message>
+    <message>
+        <location filename="../src/backend/services/serviceguide.cpp" line="205"/>
+        <source>One-time tasks</source>
+        <translation>One-time tasks</translation>
+    </message>
+    <message>
+        <location filename="../src/backend/services/serviceguide.cpp" line="206"/>
+        <source>Runs a task once at the time you set.</source>
+        <translation>Runs a task once at the time you set.</translation>
+    </message>
+    <message>
+        <location filename="../src/backend/services/serviceguide.cpp" line="207"/>
+        <source>Virtual machines</source>
+        <translation>Virtual machines</translation>
+    </message>
+    <message>
+        <location filename="../src/backend/services/serviceguide.cpp" line="208"/>
+        <source>Keeps the list of running virtual machines and containers.</source>
+        <translation>Keeps the list of running virtual machines and containers.</translation>
+    </message>
+    <message>
+        <location filename="../src/backend/services/serviceguide.cpp" line="209"/>
+        <source>Computer name</source>
+        <translation>Computer name</translation>
+    </message>
+    <message>
+        <location filename="../src/backend/services/serviceguide.cpp" line="210"/>
+        <source>Lets programs read and change the name of the computer.</source>
+        <translation>Lets programs read and change the name of the computer.</translation>
+    </message>
+    <message>
+        <location filename="../src/backend/services/serviceguide.cpp" line="211"/>
+        <source>Language and keyboard</source>
+        <translation>Language and keyboard</translation>
+    </message>
+    <message>
+        <location filename="../src/backend/services/serviceguide.cpp" line="212"/>
+        <source>Lets settings change the language and the keyboard layout.</source>
+        <translation>Lets settings change the language and the keyboard layout.</translation>
+    </message>
+    <message>
+        <location filename="../src/backend/services/serviceguide.cpp" line="213"/>
+        <source>Date and time</source>
+        <translation>Date and time</translation>
+    </message>
+    <message>
+        <location filename="../src/backend/services/serviceguide.cpp" line="214"/>
+        <source>Lets settings change the time and the time zone.</source>
+        <translation>Lets settings change the time and the time zone.</translation>
+    </message>
+    <message>
+        <location filename="../src/backend/services/serviceguide.cpp" line="215"/>
+        <source>Temporary files</source>
+        <translation>Temporary files</translation>
+    </message>
+    <message>
+        <location filename="../src/backend/services/serviceguide.cpp" line="216"/>
+        <source>Deletes old temporary files.</source>
+        <translation>Deletes old temporary files.</translation>
+    </message>
+    <message>
+        <location filename="../src/backend/services/serviceguide.cpp" line="217"/>
+        <source>Log clean-up</source>
+        <translation>Log clean-up</translation>
+    </message>
+    <message>
+        <location filename="../src/backend/services/serviceguide.cpp" line="218"/>
+        <source>Packs old log files and deletes the oldest.</source>
+        <translation>Packs old log files and deletes the oldest.</translation>
+    </message>
+    <message>
+        <location filename="../src/backend/services/serviceguide.cpp" line="219"/>
+        <source>File list</source>
+        <translation>File list</translation>
+    </message>
+    <message>
+        <location filename="../src/backend/services/serviceguide.cpp" line="220"/>
+        <source>Updates the list of files that the locate command searches.</source>
+        <translation>Updates the list of files that the locate command searches.</translation>
+    </message>
+    <message>
+        <location filename="../src/backend/services/serviceguide.cpp" line="221"/>
+        <source>Text sign-in</source>
+        <translation>Text sign-in</translation>
+    </message>
+    <message>
+        <location filename="../src/backend/services/serviceguide.cpp" line="222"/>
+        <source>Offers a sign-in without a desktop, for example with Ctrl+Alt+F3.</source>
+        <translation>Offers a sign-in without a desktop, for example with Ctrl+Alt+F3.</translation>
+    </message>
+    <message>
+        <location filename="../src/backend/services/serviceguide.cpp" line="223"/>
+        <source>Disk check</source>
+        <translation>Disk check</translation>
+    </message>
+    <message>
+        <location filename="../src/backend/services/serviceguide.cpp" line="224"/>
+        <source>Checks a disk for errors while the computer starts.</source>
+        <translation>Checks a disk for errors while the computer starts.</translation>
+    </message>
+    <message>
+        <location filename="../src/backend/services/serviceguide.cpp" line="225"/>
+        <source>Encrypted disk</source>
+        <translation>Encrypted disk</translation>
+    </message>
+    <message>
+        <location filename="../src/backend/services/serviceguide.cpp" line="226"/>
+        <source>Unlocks an encrypted disk while the computer starts.</source>
+        <translation>Unlocks an encrypted disk while the computer starts.</translation>
+    </message>
+    <message>
+        <location filename="../src/backend/services/serviceguide.cpp" line="230"/>
+        <source>Crash reports</source>
+        <translation>Crash reports</translation>
+    </message>
+    <message>
+        <location filename="../src/backend/services/serviceguide.cpp" line="231"/>
+        <source>Saves what helps to find out why a program crashed.</source>
+        <translation>Saves what helps to find out why a program crashed.</translation>
+    </message>
+    <message>
+        <location filename="../src/backend/services/serviceguide.cpp" line="232"/>
+        <source>Hardware errors</source>
+        <translation>Hardware errors</translation>
+    </message>
+    <message>
+        <location filename="../src/backend/services/serviceguide.cpp" line="233"/>
+        <source>Records errors that the processor and the memory report.</source>
+        <translation>Records errors that the processor and the memory report.</translation>
+    </message>
+    <message>
+        <location filename="../src/backend/services/serviceguide.cpp" line="234"/>
+        <source>Shutting down</source>
+        <translation>Shutting down</translation>
+    </message>
+    <message>
+        <location filename="../src/backend/services/serviceguide.cpp" line="235"/>
+        <source>Turns the computer off.</source>
+        <translation>Turns the computer off.</translation>
+    </message>
+    <message>
+        <location filename="../src/backend/services/serviceguide.cpp" line="237"/>
+        <source>Restarting the computer</source>
+        <translation>Restarting the computer</translation>
+    </message>
+    <message>
+        <location filename="../src/backend/services/serviceguide.cpp" line="237"/>
+        <source>Restarts the computer.</source>
+        <translation>Restarts the computer.</translation>
+    </message>
+    <message>
+        <location filename="../src/backend/services/serviceguide.cpp" line="240"/>
+        <source>Sleep</source>
+        <translation>Sleep</translation>
+    </message>
+    <message>
+        <location filename="../src/backend/services/serviceguide.cpp" line="240"/>
+        <source>Puts the computer to sleep.</source>
+        <translation>Puts the computer to sleep.</translation>
+    </message>
+    <message>
+        <location filename="../src/backend/services/serviceguide.cpp" line="241"/>
+        <source>End of the session</source>
+        <translation>End of the session</translation>
+    </message>
+    <message>
+        <location filename="../src/backend/services/serviceguide.cpp" line="241"/>
+        <source>Closes your session.</source>
+        <translation>Closes your session.</translation>
+    </message>
+    <message>
+        <location filename="../src/backend/services/serviceguide.cpp" line="242"/>
+        <source>Repair mode</source>
+        <translation>Repair mode</translation>
+    </message>
+    <message>
+        <location filename="../src/backend/services/serviceguide.cpp" line="243"/>
+        <source>Offers only a text screen, to repair a system that does not start.</source>
+        <translation>Offers only a text screen, to repair a system that does not start.</translation>
+    </message>
+    <message>
+        <location filename="../src/backend/services/serviceguide.cpp" line="246"/>
+        <source>Installing programs</source>
+        <translation>Installing programs</translation>
+    </message>
+    <message>
+        <location filename="../src/backend/services/serviceguide.cpp" line="247"/>
+        <source>Installs, updates and removes programs.</source>
+        <translation>Installs, updates and removes programs.</translation>
+    </message>
+    <message>
+        <location filename="../src/backend/services/serviceguide.cpp" line="248"/>
+        <source>An installation that is running now is interrupted. That can leave programs broken.</source>
+        <translation>An installation that is running now is interrupted. That can leave programs broken.</translation>
+    </message>
+    <message>
+        <location filename="../src/backend/services/serviceguide.cpp" line="250"/>
+        <source>Program list</source>
+        <translation>Program list</translation>
+    </message>
+    <message>
+        <location filename="../src/backend/services/serviceguide.cpp" line="251"/>
+        <source>Downloads the list of available programs from time to time.</source>
+        <translation>Downloads the list of available programs from time to time.</translation>
+    </message>
+    <message>
+        <location filename="../src/backend/services/serviceguide.cpp" line="252"/>
+        <source>App installation (Flatpak)</source>
+        <translation>App installation (Flatpak)</translation>
+    </message>
+    <message>
+        <location filename="../src/backend/services/serviceguide.cpp" line="253"/>
+        <source>Installs and updates Flatpak apps.</source>
+        <translation>Installs and updates Flatpak apps.</translation>
+    </message>
+    <message>
+        <location filename="../src/backend/services/serviceguide.cpp" line="254"/>
+        <source>App source (Flatpak)</source>
+        <translation>App source (Flatpak)</translation>
+    </message>
+    <message>
+        <location filename="../src/backend/services/serviceguide.cpp" line="255"/>
+        <source>Adds Fedora&apos;s source for Flatpak apps once.</source>
+        <translation>Adds Fedora&apos;s source for Flatpak apps once.</translation>
+    </message>
+    <message>
+        <location filename="../src/backend/services/serviceguide.cpp" line="256"/>
+        <source>Search for app updates</source>
+        <translation>Search for app updates</translation>
+    </message>
+    <message>
+        <location filename="../src/backend/services/serviceguide.cpp" line="257"/>
+        <source>Checks once a day whether Ro-Store has updates.</source>
+        <translation>Checks once a day whether Ro-Store has updates.</translation>
+    </message>
+    <message>
+        <location filename="../src/backend/services/serviceguide.cpp" line="258"/>
+        <source>First app installation</source>
+        <translation>First app installation</translation>
+    </message>
+    <message>
+        <location filename="../src/backend/services/serviceguide.cpp" line="259"/>
+        <source>Installs the chosen apps after the first setup.</source>
+        <translation>Installs the chosen apps after the first setup.</translation>
+    </message>
+    <message>
+        <location filename="../src/backend/services/serviceguide.cpp" line="260"/>
+        <source>First setup</source>
+        <translation>First setup</translation>
+    </message>
+    <message>
+        <location filename="../src/backend/services/serviceguide.cpp" line="261"/>
+        <source>Guides you through the setup when the computer starts for the first time.</source>
+        <translation>Guides you through the setup when the computer starts for the first time.</translation>
+    </message>
+    <message>
+        <location filename="../src/backend/services/serviceguide.cpp" line="263"/>
+        <source>Live system</source>
+        <translation>Live system</translation>
+    </message>
+    <message>
+        <location filename="../src/backend/services/serviceguide.cpp" line="264"/>
+        <source>Prepares the system when it runs from a USB stick.</source>
+        <translation>Prepares the system when it runs from a USB stick.</translation>
+    </message>
+    <message>
+        <location filename="../src/backend/services/serviceguide.cpp" line="265"/>
+        <source>Control service</source>
+        <translation>Control service</translation>
+    </message>
+    <message>
+        <location filename="../src/backend/services/serviceguide.cpp" line="266"/>
+        <source>Applies the fan and power settings of the Hardware Center.</source>
+        <translation>Applies the fan and power settings of the Hardware Center.</translation>
+    </message>
+    <message>
+        <location filename="../src/backend/services/serviceguide.cpp" line="271"/>
+        <source>Virtual machine tools</source>
+        <translation>Virtual machine tools</translation>
+    </message>
+    <message>
+        <location filename="../src/backend/services/serviceguide.cpp" line="272"/>
+        <source>Helps when this system itself runs in a virtual machine.</source>
+        <translation>Helps when this system itself runs in a virtual machine.</translation>
+    </message>
+    <message>
+        <location filename="../src/backend/services/serviceguide.cpp" line="273"/>
+        <source>Virtual machine manager</source>
+        <translation>Virtual machine manager</translation>
+    </message>
+    <message>
+        <location filename="../src/backend/services/serviceguide.cpp" line="274"/>
+        <source>Starts and manages virtual machines on this computer.</source>
+        <translation>Starts and manages virtual machines on this computer.</translation>
+    </message>
+    <message>
+        <location filename="../src/backend/services/serviceguide.cpp" line="275"/>
+        <source>Containers</source>
+        <translation>Containers</translation>
+    </message>
+    <message>
+        <location filename="../src/backend/services/serviceguide.cpp" line="276"/>
+        <source>Runs programs in containers.</source>
+        <translation>Runs programs in containers.</translation>
+    </message>
+    <message>
+        <location filename="../src/backend/services/serviceguide.cpp" line="279"/>
+        <source>Desktop and panels</source>
+        <translation>Desktop and panels</translation>
+    </message>
+    <message>
+        <location filename="../src/backend/services/serviceguide.cpp" line="280"/>
+        <source>Shows the desktop, the panels and the application menu.</source>
+        <translation>Shows the desktop, the panels and the application menu.</translation>
+    </message>
+    <message>
+        <location filename="../src/backend/services/serviceguide.cpp" line="281"/>
+        <source>The panel, the application menu and the wallpaper disappear. Open programs stay open.</source>
+        <translation>The panel, the application menu and the wallpaper disappear. Open programs stay open.</translation>
+    </message>
+    <message>
+        <location filename="../src/backend/services/serviceguide.cpp" line="283"/>
+        <source>Window manager</source>
+        <translation>Window manager</translation>
+    </message>
+    <message>
+        <location filename="../src/backend/services/serviceguide.cpp" line="284"/>
+        <source>Draws all windows on the screen.</source>
+        <translation>Draws all windows on the screen.</translation>
+    </message>
+    <message>
+        <location filename="../src/backend/services/serviceguide.cpp" line="285"/>
+        <source>Signing out</source>
+        <translation>Signing out</translation>
+    </message>
+    <message>
+        <location filename="../src/backend/services/serviceguide.cpp" line="286"/>
+        <source>Closes programs properly when you sign out.</source>
+        <translation>Closes programs properly when you sign out.</translation>
+    </message>
+    <message>
+        <location filename="../src/backend/services/serviceguide.cpp" line="287"/>
+        <source>Desktop helpers</source>
+        <translation>Desktop helpers</translation>
+    </message>
+    <message>
+        <location filename="../src/backend/services/serviceguide.cpp" line="288"/>
+        <source>Runs small tasks of the desktop, for example for the network and the keyboard.</source>
+        <translation>Runs small tasks of the desktop, for example for the network and the keyboard.</translation>
+    </message>
+    <message>
+        <location filename="../src/backend/services/serviceguide.cpp" line="290"/>
+        <source>Quick search</source>
+        <translation>Quick search</translation>
+    </message>
+    <message>
+        <location filename="../src/backend/services/serviceguide.cpp" line="291"/>
+        <source>Opens the search with Alt+Space.</source>
+        <translation>Opens the search with Alt+Space.</translation>
+    </message>
+    <message>
+        <location filename="../src/backend/services/serviceguide.cpp" line="292"/>
+        <source>Energy saving</source>
+        <translation>Energy saving</translation>
+    </message>
+    <message>
+        <location filename="../src/backend/services/serviceguide.cpp" line="293"/>
+        <source>Dims the screen, starts sleep and controls the brightness.</source>
+        <translation>Dims the screen, starts sleep and controls the brightness.</translation>
+    </message>
+    <message>
+        <location filename="../src/backend/services/serviceguide.cpp" line="294"/>
+        <source>The screen no longer turns off by itself, and the brightness keys stop working.</source>
+        <translation>The screen no longer turns off by itself, and the brightness keys stop working.</translation>
+    </message>
+    <message>
+        <location filename="../src/backend/services/serviceguide.cpp" line="296"/>
+        <source>Keyboard shortcuts</source>
+        <translation>Keyboard shortcuts</translation>
+    </message>
+    <message>
+        <location filename="../src/backend/services/serviceguide.cpp" line="297"/>
+        <source>Makes keyboard shortcuts work in every program.</source>
+        <translation>Makes keyboard shortcuts work in every program.</translation>
+    </message>
+    <message>
+        <location filename="../src/backend/services/serviceguide.cpp" line="298"/>
+        <source>Recently used</source>
+        <translation>Recently used</translation>
+    </message>
+    <message>
+        <location filename="../src/backend/services/serviceguide.cpp" line="299"/>
+        <source>Remembers which files and programs you used.</source>
+        <translation>Remembers which files and programs you used.</translation>
+    </message>
+    <message>
+        <location filename="../src/backend/services/serviceguide.cpp" line="300"/>
+        <source>System load</source>
+        <translation>System load</translation>
+    </message>
+    <message>
+        <location filename="../src/backend/services/serviceguide.cpp" line="301"/>
+        <source>Measures the load for the desktop&apos;s system monitor.</source>
+        <translation>Measures the load for the desktop&apos;s system monitor.</translation>
+    </message>
+    <message>
+        <location filename="../src/backend/services/serviceguide.cpp" line="307"/>
+        <source>Permissions of apps</source>
+        <translation>Permissions of apps</translation>
+    </message>
+    <message>
+        <location filename="../src/backend/services/serviceguide.cpp" line="308"/>
+        <source>Lets apps open files and share the screen with your permission.</source>
+        <translation>Lets apps open files and share the screen with your permission.</translation>
+    </message>
+    <message>
+        <location filename="../src/backend/services/serviceguide.cpp" line="309"/>
+        <source>Old tray icons</source>
+        <translation>Old tray icons</translation>
+    </message>
+    <message>
+        <location filename="../src/backend/services/serviceguide.cpp" line="310"/>
+        <source>Shows the icons of older programs next to the clock.</source>
+        <translation>Shows the icons of older programs next to the clock.</translation>
+    </message>
+    <message>
+        <location filename="../src/backend/services/serviceguide.cpp" line="311"/>
+        <source>File search</source>
+        <translation>File search</translation>
+    </message>
+    <message>
+        <location filename="../src/backend/services/serviceguide.cpp" line="312"/>
+        <source>Keeps a list of your files, so that the search finds them quickly.</source>
+        <translation>Keeps a list of your files, so that the search finds them quickly.</translation>
+    </message>
+    <message>
+        <location filename="../src/backend/services/serviceguide.cpp" line="313"/>
+        <source>Network folders</source>
+        <translation>Network folders</translation>
+    </message>
+    <message>
+        <location filename="../src/backend/services/serviceguide.cpp" line="314"/>
+        <source>Opens files from network folders and phones in programs.</source>
+        <translation>Opens files from network folders and phones in programs.</translation>
+    </message>
+    <message>
+        <location filename="../src/backend/services/serviceguide.cpp" line="315"/>
+        <source>Files over Bluetooth</source>
+        <translation>Files over Bluetooth</translation>
+    </message>
+    <message>
+        <location filename="../src/backend/services/serviceguide.cpp" line="316"/>
+        <source>Sends and receives files over Bluetooth.</source>
+        <translation>Sends and receives files over Bluetooth.</translation>
+    </message>
+    <message>
+        <location filename="../src/backend/services/serviceguide.cpp" line="317"/>
+        <source>Headphone buttons</source>
+        <translation>Headphone buttons</translation>
+    </message>
+    <message>
+        <location filename="../src/backend/services/serviceguide.cpp" line="318"/>
+        <source>Makes the play button on Bluetooth headphones work.</source>
+        <translation>Makes the play button on Bluetooth headphones work.</translation>
+    </message>
+    <message>
+        <location filename="../src/backend/services/serviceguide.cpp" line="319"/>
+        <source>Accessibility</source>
+        <translation>Accessibility</translation>
+    </message>
+    <message>
+        <location filename="../src/backend/services/serviceguide.cpp" line="320"/>
+        <source>Connects screen readers and other aids with programs.</source>
+        <translation>Connects screen readers and other aids with programs.</translation>
+    </message>
+    <message>
+        <location filename="../src/backend/services/serviceguide.cpp" line="321"/>
+        <source>Speech output</source>
+        <translation>Speech output</translation>
+    </message>
+    <message>
+        <location filename="../src/backend/services/serviceguide.cpp" line="322"/>
+        <source>Reads texts aloud for programs.</source>
+        <translation>Reads texts aloud for programs.</translation>
+    </message>
+    <message>
+        <location filename="../src/backend/services/serviceguide.cpp" line="323"/>
+        <source>Screen reader</source>
+        <translation>Screen reader</translation>
+    </message>
+    <message>
+        <location filename="../src/backend/services/serviceguide.cpp" line="323"/>
+        <source>Reads aloud what is on the screen.</source>
+        <translation>Reads aloud what is on the screen.</translation>
+    </message>
+    <message>
+        <location filename="../src/backend/services/serviceguide.cpp" line="324"/>
+        <source>Program settings</source>
+        <translation>Program settings</translation>
+    </message>
+    <message>
+        <location filename="../src/backend/services/serviceguide.cpp" line="325"/>
+        <source>Saves the settings of programs such as those from GNOME.</source>
+        <translation>Saves the settings of programs such as those from GNOME.</translation>
+    </message>
+    <message>
+        <location filename="../src/backend/services/serviceguide.cpp" line="326"/>
+        <source>Your folders</source>
+        <translation>Your folders</translation>
+    </message>
+    <message>
+        <location filename="../src/backend/services/serviceguide.cpp" line="327"/>
+        <source>Creates folders such as Documents, Music and Pictures.</source>
+        <translation>Creates folders such as Documents, Music and Pictures.</translation>
+    </message>
+    <message>
+        <location filename="../src/backend/services/serviceguide.cpp" line="328"/>
+        <source>Location</source>
+        <translation>Location</translation>
+    </message>
+    <message>
+        <location filename="../src/backend/services/serviceguide.cpp" line="329"/>
+        <source>Tells programs where you are if you allow it.</source>
+        <translation>Tells programs where you are if you allow it.</translation>
+    </message>
+    <message>
+        <location filename="../src/backend/services/serviceguide.cpp" line="333"/>
+        <source>Your session can close at once. Save your work first.</source>
+        <translation>Your session can close at once. Save your work first.</translation>
+    </message>
+    <message>
+        <location filename="../src/backend/services/serviceguide.cpp" line="351"/>
+        <source>The computer turns off at once. Unsaved work is lost.</source>
+        <translation>The computer turns off at once. Unsaved work is lost.</translation>
+    </message>
+    <message>
+        <location filename="../src/backend/services/serviceguide.cpp" line="353"/>
+        <source>The computer restarts at once. Unsaved work is lost.</source>
+        <translation>The computer restarts at once. Unsaved work is lost.</translation>
+    </message>
+    <message>
+        <location filename="../src/backend/services/serviceguide.cpp" line="356"/>
+        <source>The computer goes to sleep at once.</source>
+        <translation>The computer goes to sleep at once.</translation>
+    </message>
+    <message>
+        <location filename="../src/backend/services/serviceguide.cpp" line="359"/>
+        <source>Everything closes at once and only a text screen remains. Unsaved work is lost.</source>
+        <translation>Everything closes at once and only a text screen remains. Unsaved work is lost.</translation>
+    </message>
+    <message>
+        <location filename="../src/backend/services/serviceguide.cpp" line="379"/>
+        <source>The program closes. Unsaved work in it is lost.</source>
+        <translation>The program closes. Unsaved work in it is lost.</translation>
+    </message>
+    <message>
+        <location filename="../src/backend/services/serviceguide.cpp" line="390"/>
+        <source>A program that another program started.</source>
+        <translation>A program that another program started.</translation>
+    </message>
+    <message>
+        <location filename="../src/backend/services/serviceguide.cpp" line="392"/>
+        <source>A program that starts when you sign in.</source>
+        <translation>A program that starts when you sign in.</translation>
+    </message>
+    <message>
+        <location filename="../src/backend/services/serviceguide.cpp" line="394"/>
+        <source>A program you opened.</source>
+        <translation>A program you opened.</translation>
+    </message>
+    <message>
+        <location filename="../src/backend/services/serviceguide.cpp" line="427"/>
+        <source>Does a short job while the computer starts or shuts down.</source>
+        <translation>Does a short job while the computer starts or shuts down.</translation>
+    </message>
+</context>
+<context>
+    <name>ServiceDetails</name>
+    <message>
+        <location filename="../src/qml/components/ServiceDetails.qml" line="36"/>
+        <source>Stopping…</source>
+        <translation>Stopping…</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/components/ServiceDetails.qml" line="37"/>
+        <source>Restarting…</source>
+        <translation>Restarting…</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/components/ServiceDetails.qml" line="38"/>
+        <source>Starting…</source>
+        <translation>Starting…</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/components/ServiceDetails.qml" line="52"/>
+        <source>This can take a moment.</source>
+        <translation>This can take a moment.</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/components/ServiceDetails.qml" line="56"/>
+        <source>It stops with an error each time it starts. Its log says why. If you do not need it, stop it.</source>
+        <translation>It stops with an error each time it starts. Its log says why. If you do not need it, stop it.</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/components/ServiceDetails.qml" line="58"/>
+        <source>Try to restart it. If it stops again, its log says why.</source>
+        <translation>Try to restart it. If it stops again, its log says why.</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/components/ServiceDetails.qml" line="60"/>
+        <source>It is getting ready. This can take a moment.</source>
+        <translation>It is getting ready. This can take a moment.</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/components/ServiceDetails.qml" line="62"/>
+        <source>Since %1. There is nothing you need to do.</source>
+        <translation>Since %1. There is nothing you need to do.</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/components/ServiceDetails.qml" line="63"/>
+        <source>There is nothing you need to do.</source>
+        <translation>There is nothing you need to do.</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/components/ServiceDetails.qml" line="65"/>
+        <source>It ran once and did its work. It does not need to stay open.</source>
+        <translation>It ran once and did its work. It does not need to stay open.</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/components/ServiceDetails.qml" line="68"/>
+        <source>It is closing. This can take a moment.</source>
+        <translation>It is closing. This can take a moment.</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/components/ServiceDetails.qml" line="70"/>
+        <source>It is blocked, so nothing can start it.</source>
+        <translation>It is blocked, so nothing can start it.</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/components/ServiceDetails.qml" line="72"/>
+        <source>It did not start, because it is not needed at the moment.</source>
+        <translation>It did not start, because it is not needed at the moment.</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/components/ServiceDetails.qml" line="74"/>
+        <source>It is not running now. It starts by itself when it is needed.</source>
+        <translation>It is not running now. It starts by itself when it is needed.</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/components/ServiceDetails.qml" line="76"/>
+        <source>It is not running now. It starts the next time you sign in.</source>
+        <translation>It is not running now. It starts the next time you sign in.</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/components/ServiceDetails.qml" line="77"/>
+        <source>It is not running now. It starts the next time the computer starts.</source>
+        <translation>It is not running now. It starts the next time the computer starts.</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/components/ServiceDetails.qml" line="78"/>
+        <source>It is not running. It starts only when you or a program starts it.</source>
+        <translation>It is not running. It starts only when you or a program starts it.</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/components/ServiceDetails.qml" line="84"/>
+        <source>This service is not installed on this computer.</source>
+        <translation>This service is not installed on this computer.</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/components/ServiceDetails.qml" line="85"/>
+        <source>You are not allowed to see the details of this service.</source>
+        <translation>You are not allowed to see the details of this service.</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/components/ServiceDetails.qml" line="86"/>
+        <source>The system does not answer at the moment. The details come back when it does.</source>
+        <translation>The system does not answer at the moment. The details come back when it does.</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/components/ServiceDetails.qml" line="87"/>
+        <source>The details of this service could not be read. Check again in a moment.</source>
+        <translation>The details of this service could not be read. Check again in a moment.</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/components/ServiceDetails.qml" line="90"/>
+        <source>It ran, did its work and ended.</source>
+        <translation>It ran, did its work and ended.</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/components/ServiceDetails.qml" line="92"/>
+        <source>It stopped, but a program started it again right away.</source>
+        <translation>It stopped, but a program started it again right away.</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/components/ServiceDetails.qml" line="100"/>
+        <source>Unit</source>
+        <translation>Unit</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/components/ServiceDetails.qml" line="101"/>
+        <source>Belongs to</source>
+        <translation>Belongs to</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/components/ServiceDetails.qml" line="101"/>
+        <source>Your own session</source>
+        <translation>Your own session</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/components/ServiceDetails.qml" line="101"/>
+        <source>The whole system</source>
+        <translation>The whole system</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/components/ServiceDetails.qml" line="102"/>
+        <source>Description from its package</source>
+        <translation>Description from its package</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/components/ServiceDetails.qml" line="103"/>
+        <source>Runtime state</source>
+        <translation>Runtime state</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/components/ServiceDetails.qml" line="105"/>
+        <source>Startup state</source>
+        <translation>Startup state</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/components/ServiceDetails.qml" line="107"/>
+        <source>Load state</source>
+        <translation>Load state</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/components/ServiceDetails.qml" line="108"/>
+        <source>Last result</source>
+        <translation>Last result</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/components/ServiceDetails.qml" line="109"/>
+        <source>Main process (PID)</source>
+        <translation>Main process (PID)</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/components/ServiceDetails.qml" line="110"/>
+        <source>Last started</source>
+        <translation>Last started</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/components/ServiceDetails.qml" line="111"/>
+        <source>Unit file</source>
+        <translation>Unit file</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/components/ServiceDetails.qml" line="112"/>
+        <source>Message from the system</source>
+        <translation>Message from the system</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/components/ServiceDetails.qml" line="145"/>
+        <source>Service of your session</source>
+        <translation>Service of your session</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/components/ServiceDetails.qml" line="145"/>
+        <source>System service</source>
+        <translation>System service</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/components/ServiceDetails.qml" line="146"/>
+        <source>%1 · program</source>
+        <translation>%1 · program</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/components/ServiceDetails.qml" line="147"/>
+        <source>%1 · service of your session</source>
+        <translation>%1 · service of your session</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/components/ServiceDetails.qml" line="147"/>
+        <source>%1 · system service</source>
+        <translation>%1 · system service</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/components/ServiceDetails.qml" line="162"/>
+        <source>Close details</source>
+        <translation>Close details</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/components/ServiceDetails.qml" line="187"/>
+        <source>Its package describes it as: %1</source>
+        <translation>Its package describes it as: %1</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/components/ServiceDetails.qml" line="264"/>
+        <source>Start when I sign in</source>
+        <translation>Start when I sign in</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/components/ServiceDetails.qml" line="264"/>
+        <source>Start with the computer</source>
+        <translation>Start with the computer</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/components/ServiceDetails.qml" line="279"/>
+        <source>Even when this is off, it starts when a program needs it.</source>
+        <translation>Even when this is off, it starts when a program needs it.</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/components/ServiceDetails.qml" line="298"/>
         <source>Start</source>
         <translation>Start</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/ServicesPage.qml" line="598"/>
-        <source>Stop</source>
-        <translation>Stop</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/pages/ServicesPage.qml" line="599"/>
+        <location filename="../src/qml/components/ServiceDetails.qml" line="312"/>
         <source>Restart</source>
         <translation>Restart</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/ServicesPage.qml" line="629"/>
-        <source>Enable at Startup</source>
-        <translation>Enable at Startup</translation>
+        <location filename="../src/qml/components/ServiceDetails.qml" line="324"/>
+        <source>Stop</source>
+        <translation>Stop</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/ServicesPage.qml" line="629"/>
-        <source>Disable at Startup</source>
-        <translation>Disable at Startup</translation>
+        <location filename="../src/qml/components/ServiceDetails.qml" line="333"/>
+        <source>Open its log</source>
+        <translation>Open its log</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/ServicesPage.qml" line="650"/>
-        <source>Select a service from the list to inspect its runtime state, boot configuration, last execution result, and main PID.</source>
-        <translation>Select a service from the list to inspect its runtime state, boot configuration, last execution result, and main PID.</translation>
+        <location filename="../src/qml/components/ServiceDetails.qml" line="341"/>
+        <source>It belongs to this application, so it cannot be changed here.</source>
+        <translation>It belongs to this application, so it cannot be changed here.</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/ServicesPage.qml" line="658"/>
-        <source>Loading details for %1...</source>
-        <translation>Loading details for %1...</translation>
+        <location filename="../src/qml/components/ServiceDetails.qml" line="343"/>
+        <source>The system does not let this service be stopped by hand.</source>
+        <translation>The system does not let this service be stopped by hand.</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/ServicesPage.qml" line="680"/>
-        <source>Unit Name</source>
-        <translation>Unit Name</translation>
+        <location filename="../src/qml/components/ServiceDetails.qml" line="355"/>
+        <source>Technical details</source>
+        <translation>Technical details</translation>
+    </message>
+</context>
+<context>
+    <name>ServiceList</name>
+    <message>
+        <location filename="../src/qml/components/ServiceList.qml" line="79"/>
+        <source>Stopped with an error</source>
+        <translation>Stopped with an error</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/ServicesPage.qml" line="687"/>
-        <source>Scope</source>
-        <translation>Scope</translation>
+        <location filename="../src/qml/components/ServiceList.qml" line="80"/>
+        <source>Running</source>
+        <translation>Running</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/ServicesPage.qml" line="694"/>
-        <source>Description</source>
-        <translation>Description</translation>
+        <location filename="../src/qml/components/ServiceList.qml" line="81"/>
+        <source>Finished their work</source>
+        <translation>Finished their work</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/ServicesPage.qml" line="697"/>
-        <location filename="../src/qml/pages/ServicesPage.qml" line="735"/>
-        <source>—</source>
-        <translation>—</translation>
+        <location filename="../src/qml/components/ServiceList.qml" line="82"/>
+        <source>Off</source>
+        <translation>Off</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/ServicesPage.qml" line="703"/>
-        <source>Runtime State</source>
-        <translation>Runtime State</translation>
+        <location filename="../src/qml/components/ServiceList.qml" line="99"/>
+        <source>Services</source>
+        <translation>Services</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/ServicesPage.qml" line="714"/>
-        <source>Boot State</source>
-        <translation>Boot State</translation>
+        <location filename="../src/qml/components/ServiceList.qml" line="331"/>
+        <source>Show all services</source>
+        <translation>Show all services</translation>
+    </message>
+</context>
+<context>
+    <name>ServicesPage</name>
+    <message>
+        <location filename="../src/qml/pages/ServicesPage.qml" line="433"/>
+        <source>All</source>
+        <translation>All</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/ServicesPage.qml" line="725"/>
-        <source>Load State</source>
-        <translation>Load State</translation>
+        <location filename="../src/qml/pages/ServicesPage.qml" line="303"/>
+        <source>Services</source>
+        <translation>Services</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/ServicesPage.qml" line="732"/>
-        <source>Last Result</source>
-        <translation>Last Result</translation>
+        <location filename="../src/qml/pages/ServicesPage.qml" line="165"/>
+        <source>Start</source>
+        <translation>Start</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/ServicesPage.qml" line="741"/>
-        <source>Main PID</source>
-        <translation>Main PID</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/pages/ServicesPage.qml" line="744"/>
-        <source>None</source>
-        <translation>None</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/pages/ServicesPage.qml" line="751"/>
-        <source>Active Since</source>
-        <translation>Active Since</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/pages/ServicesPage.qml" line="759"/>
-        <source>Unit File</source>
-        <translation>Unit File</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/pages/ServicesPage.qml" line="767"/>
-        <source>Model ID</source>
-        <translation>Model ID</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/pages/ServicesPage.qml" line="81"/>
-        <source>%1: connecting to systemd…</source>
-        <translation>%1: connecting to systemd…</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/pages/ServicesPage.qml" line="82"/>
-        <source>%1: reconnecting to systemd…</source>
-        <translation>%1: reconnecting to systemd…</translation>
+        <location filename="../src/qml/pages/ServicesPage.qml" line="162"/>
+        <source>Stop</source>
+        <translation>Stop</translation>
     </message>
     <message>
         <location filename="../src/qml/pages/ServicesPage.qml" line="83"/>
-        <source>%1: could not connect to systemd. Check the D-Bus connection and retry.</source>
-        <translation>%1: could not connect to systemd. Check the D-Bus connection and retry.</translation>
+        <source>Overall</source>
+        <translation>Overall</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/ServicesPage.qml" line="84"/>
-        <source>%1: no systemd manager was found on this bus.</source>
-        <translation>%1: no systemd manager was found on this bus.</translation>
+        <location filename="../src/qml/pages/ServicesPage.qml" line="85"/>
+        <source>The services cannot be read</source>
+        <translation>The services cannot be read</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/ServicesPage.qml" line="86"/>
+        <source>You are not allowed to see them.</source>
+        <translation>You are not allowed to see them.</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/ServicesPage.qml" line="87"/>
+        <source>The system does not answer at the moment. The list comes back by itself.</source>
+        <translation>The system does not answer at the moment. The list comes back by itself.</translation>
     </message>
     <message>
         <location filename="../src/qml/pages/ServicesPage.qml" line="88"/>
-        <source>%1: system policy denied permission to list units.</source>
-        <translation>%1: system policy denied permission to list units.</translation>
+        <source>The system does not answer at the moment. Try again in a little while.</source>
+        <translation>The system does not answer at the moment. Try again in a little while.</translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/ServicesPage.qml" line="79"/>
-        <source>User services</source>
-        <translation>User services</translation>
+        <location filename="../src/qml/pages/ServicesPage.qml" line="89"/>
+        <source>Try again</source>
+        <translation>Try again</translation>
+    </message>
+    <message numerus="yes">
+        <location filename="../src/qml/pages/ServicesPage.qml" line="92"/>
+        <source>%n service(s) stopped with an error</source>
+        <translation>
+            <numerusform>%n service stopped with an error</numerusform>
+            <numerusform>%n services stopped with an error</numerusform>
+        </translation>
     </message>
     <message>
-        <location filename="../src/qml/pages/ServicesPage.qml" line="79"/>
-        <source>System services</source>
-        <translation>System services</translation>
+        <location filename="../src/qml/pages/ServicesPage.qml" line="94"/>
+        <source>Show</source>
+        <translation>Show</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/ServicesPage.qml" line="98"/>
+        <source>No services were found</source>
+        <translation>No services were found</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/ServicesPage.qml" line="99"/>
+        <source>The system did not report any.</source>
+        <translation>The system did not report any.</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/ServicesPage.qml" line="101"/>
+        <source>Reading the services…</source>
+        <translation>Reading the services…</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/ServicesPage.qml" line="102"/>
+        <source>This takes a moment.</source>
+        <translation>This takes a moment.</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/ServicesPage.qml" line="103"/>
+        <source>Everything is fine</source>
+        <translation>Everything is fine</translation>
+    </message>
+    <message numerus="yes">
+        <location filename="../src/qml/pages/ServicesPage.qml" line="104"/>
+        <source>%n service(s) run in the background, none of them stopped with an error. Last checked at %1.</source>
+        <translation>
+            <numerusform>%n service runs in the background and did not stop with an error. Last checked at %1.</numerusform>
+            <numerusform>%n services run in the background, none of them stopped with an error. Last checked at %1.</numerusform>
+        </translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/ServicesPage.qml" line="113"/>
+        <source>Being restarted…</source>
+        <translation>Being restarted…</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/ServicesPage.qml" line="114"/>
+        <source>This service stops and starts again all the time</source>
+        <translation>This service stops and starts again all the time</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/ServicesPage.qml" line="115"/>
+        <source>This program stopped with an error</source>
+        <translation>This program stopped with an error</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/ServicesPage.qml" line="115"/>
+        <source>This service stopped with an error</source>
+        <translation>This service stopped with an error</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/ServicesPage.qml" line="117"/>
+        <location filename="../src/qml/pages/ServicesPage.qml" line="179"/>
+        <source>Its task: %1 This is not done until it runs again.</source>
+        <translation>Its task: %1 This is not done until it runs again.</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/ServicesPage.qml" line="118"/>
+        <source>What it does for the system is missing until it runs again.</source>
+        <translation>What it does for the system is missing until it runs again.</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/ServicesPage.qml" line="122"/>
+        <location filename="../src/qml/pages/ServicesPage.qml" line="125"/>
+        <source>Open its log</source>
+        <translation>Open its log</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/ServicesPage.qml" line="123"/>
+        <source>Its log says why.</source>
+        <translation>Its log says why.</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/ServicesPage.qml" line="124"/>
+        <location filename="../src/qml/pages/ServicesPage.qml" line="165"/>
+        <source>Restart</source>
+        <translation>Restart</translation>
+    </message>
+    <message numerus="yes">
+        <location filename="../src/qml/pages/ServicesPage.qml" line="130"/>
+        <source>%1 and %n more</source>
+        <translation>
+            <numerusform>%1 and %n more</numerusform>
+            <numerusform>%1 and %n more</numerusform>
+        </translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/ServicesPage.qml" line="155"/>
+        <source>Its package describes it as: %1</source>
+        <translation>Its package describes it as: %1</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/ServicesPage.qml" line="158"/>
+        <source>Should “%1” no longer start with the computer?</source>
+        <translation>Should “%1” no longer start with the computer?</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/ServicesPage.qml" line="159"/>
+        <source>The next time the computer starts, the sign-in screen or the desktop may be missing.</source>
+        <translation>The next time the computer starts, the sign-in screen or the desktop may be missing.</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/ServicesPage.qml" line="160"/>
+        <source>Turn off</source>
+        <translation>Turn off</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/ServicesPage.qml" line="162"/>
+        <source>Stop “%1”?</source>
+        <translation>Stop “%1”?</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/ServicesPage.qml" line="164"/>
+        <source>Restart “%1”?</source>
+        <translation>Restart “%1”?</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/ServicesPage.qml" line="164"/>
+        <source>Start “%1”?</source>
+        <translation>Start “%1”?</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/ServicesPage.qml" line="169"/>
+        <source>Your session can close at once. Save your work first.</source>
+        <translation>Your session can close at once. Save your work first.</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/ServicesPage.qml" line="171"/>
+        <source>This application does not know what this service does. Start it only if you need it.</source>
+        <translation>This application does not know what this service does. Start it only if you need it.</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/ServicesPage.qml" line="178"/>
+        <source>It has already done its work. Stopping it can undo what it set up.</source>
+        <translation>It has already done its work. Stopping it can undo what it set up.</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/ServicesPage.qml" line="180"/>
+        <source>This application does not know what this service does. Programs that need it can stop working.</source>
+        <translation>This application does not know what this service does. Programs that need it can stop working.</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/ServicesPage.qml" line="185"/>
+        <source>It starts again by itself when a program needs it.</source>
+        <translation>It starts again by itself when a program needs it.</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/ServicesPage.qml" line="187"/>
+        <source>It starts again the next time you sign in.</source>
+        <translation>It starts again the next time you sign in.</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/ServicesPage.qml" line="188"/>
+        <source>It starts again the next time the computer starts.</source>
+        <translation>It starts again the next time the computer starts.</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/ServicesPage.qml" line="259"/>
+        <source>Cancel</source>
+        <translation>Cancel</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/ServicesPage.qml" line="313"/>
+        <source>Check again</source>
+        <translation>Check again</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/ServicesPage.qml" line="366"/>
+        <source>Whole system</source>
+        <translation>Whole system</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/ServicesPage.qml" line="367"/>
+        <source>Your own session</source>
+        <translation>Your own session</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/ServicesPage.qml" line="378"/>
+        <source>Search: printer, sound, Bluetooth…</source>
+        <translation>Search: printer, sound, Bluetooth…</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/ServicesPage.qml" line="379"/>
+        <source>Search the services</source>
+        <translation>Search the services</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/ServicesPage.qml" line="400"/>
+        <source>Clear search</source>
+        <translation>Clear search</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/ServicesPage.qml" line="431"/>
+        <source>Which services are shown</source>
+        <translation>Which services are shown</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/ServicesPage.qml" line="434"/>
+        <source>Running</source>
+        <comment>several services</comment>
+        <translation>Running</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/ServicesPage.qml" line="435"/>
+        <source>Stopped with an error</source>
+        <comment>several services</comment>
+        <translation>Stopped with an error</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/ServicesPage.qml" line="436"/>
+        <source>Finished their work</source>
+        <comment>several services</comment>
+        <translation>Finished their work</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/ServicesPage.qml" line="437"/>
+        <source>Off</source>
+        <comment>several services</comment>
+        <translation>Off</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/ServicesPage.qml" line="438"/>
+        <source>Start when you sign in</source>
+        <comment>several services</comment>
+        <translation>Start when you sign in</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/ServicesPage.qml" line="439"/>
+        <source>Start with the computer</source>
+        <comment>several services</comment>
+        <translation>Start with the computer</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/ServicesPage.qml" line="440"/>
+        <source>Do not start by themselves</source>
+        <comment>several services</comment>
+        <translation>Do not start by themselves</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/ServicesPage.qml" line="441"/>
+        <source>Start when they are needed</source>
+        <comment>several services</comment>
+        <translation>Start when they are needed</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/ServicesPage.qml" line="442"/>
+        <source>Blocked</source>
+        <comment>several services</comment>
+        <translation>Blocked</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/ServicesPage.qml" line="443"/>
+        <source>Not used at all</source>
+        <comment>several services</comment>
+        <translation>Not used at all</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/ServicesPage.qml" line="469"/>
+        <source>No service matches “%1”.</source>
+        <translation>No service matches “%1”.</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/ServicesPage.qml" line="470"/>
+        <source>No service stopped with an error.</source>
+        <translation>No service stopped with an error.</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/pages/ServicesPage.qml" line="471"/>
+        <source>There is no such service.</source>
+        <translation>There is no such service.</translation>
     </message>
 </context>
 <context>
@@ -7967,6 +9549,8 @@ Continue only if you accept these terms.</translation>
     </message>
     <message>
         <location filename="../src/qml/style/StatusText.js" line="186"/>
+        <location filename="../src/qml/style/StatusText.js" line="220"/>
+        <location filename="../src/qml/style/StatusText.js" line="222"/>
         <source>Running</source>
         <translation>Running</translation>
     </message>
@@ -8032,26 +9616,116 @@ Continue only if you accept these terms.</translation>
     </message>
     <message>
         <location filename="../src/qml/style/StatusText.js" line="217"/>
+        <source>Keeps restarting</source>
+        <translation>Keeps restarting</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/style/StatusText.js" line="219"/>
+        <source>Stopped with an error</source>
+        <translation>Stopped with an error</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/style/StatusText.js" line="220"/>
+        <source>Finished its work</source>
+        <translation>Finished its work</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/style/StatusText.js" line="223"/>
+        <source>Starting</source>
+        <translation>Starting</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/style/StatusText.js" line="224"/>
+        <source>Stopping</source>
+        <translation>Stopping</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/style/StatusText.js" line="225"/>
+        <source>Blocked</source>
+        <translation>Blocked</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/style/StatusText.js" line="225"/>
+        <source>Off</source>
+        <translation>Off</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/style/StatusText.js" line="232"/>
+        <source>It started, but then stopped with an error. Its log says why.</source>
+        <translation>It started, but then stopped with an error. Its log says why.</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/style/StatusText.js" line="233"/>
+        <source>Nothing was changed, because permission was not given.</source>
+        <translation>Nothing was changed, because permission was not given.</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/style/StatusText.js" line="236"/>
+        <source>It could not be started, because another service it needs did not start.</source>
+        <translation>It could not be started, because another service it needs did not start.</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/style/StatusText.js" line="237"/>
+        <source>It could not be stopped. Its log says why.</source>
+        <translation>It could not be stopped. Its log says why.</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/style/StatusText.js" line="238"/>
+        <source>It could not be started. Its log says why.</source>
+        <translation>It could not be started. Its log says why.</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/style/StatusText.js" line="239"/>
+        <source>This service is no longer installed.</source>
+        <translation>This service is no longer installed.</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/style/StatusText.js" line="241"/>
+        <source>The system did not answer, so nothing was changed. Try again.</source>
+        <translation>The system did not answer, so nothing was changed. Try again.</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/style/StatusText.js" line="242"/>
+        <source>The system did not say whether it worked. The state shown is the current one.</source>
+        <translation>The system did not say whether it worked. The state shown is the current one.</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/style/StatusText.js" line="243"/>
+        <source>The system does not let this setting be changed.</source>
+        <translation>The system does not let this setting be changed.</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/style/StatusText.js" line="244"/>
+        <source>The setting did not stay as you chose it. Try again.</source>
+        <translation>The setting did not stay as you chose it. Try again.</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/style/StatusText.js" line="245"/>
+        <source>The system refused the request.</source>
+        <translation>The system refused the request.</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/style/StatusText.js" line="253"/>
         <source>Page or window content</source>
         <translation>Page or window content</translation>
     </message>
     <message>
-        <location filename="../src/qml/style/StatusText.js" line="218"/>
+        <location filename="../src/qml/style/StatusText.js" line="254"/>
         <source>Graphics</source>
         <translation>Graphics</translation>
     </message>
     <message>
-        <location filename="../src/qml/style/StatusText.js" line="219"/>
+        <location filename="../src/qml/style/StatusText.js" line="255"/>
         <source>Starts other processes</source>
         <translation>Starts other processes</translation>
     </message>
     <message>
-        <location filename="../src/qml/style/StatusText.js" line="220"/>
+        <location filename="../src/qml/style/StatusText.js" line="256"/>
         <source>Helper</source>
         <translation>Helper</translation>
     </message>
     <message>
-        <location filename="../src/qml/style/StatusText.js" line="221"/>
+        <location filename="../src/qml/style/StatusText.js" line="257"/>
         <source>Crash reports</source>
         <translation>Crash reports</translation>
     </message>
