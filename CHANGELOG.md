@@ -9,6 +9,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- The background service ends 30 seconds after ro-Control has closed, and starts
+  again by itself when it is needed. Until now it kept running with about 70 MB
+  of memory and asked the graphics card every 15 seconds. While ro-Control is
+  open, the service asks the card when a page needs its values, not every
+  second. Where ro-Control can control the GPU fan, the service keeps running
+  and measures the temperature every 250 ms, as before.
+- The open window asks the graphics card every 15 seconds, not every second,
+  while it is minimized or shows a page without values of the card.
 - The services page starts with one sentence: all is well, or which service
   stopped, with a button that restarts it. More than a hundred common services
   have a plain name and say what they are for, for example "Printers" instead of

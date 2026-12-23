@@ -8,6 +8,7 @@
 #include <QMetaObject>
 #include <QSet>
 #include <QXmlStreamReader>
+#include <utility>
 
 namespace RoControl {
 
@@ -20,21 +21,27 @@ ControlClient::ControlClient(QObject *parent, bool forceSystemBus,
   m_watcher.addWatchedService(m_serviceName);
   m_watcher.setWatchMode(QDBusServiceWatcher::WatchForOwnerChange);
   connect(&m_watcher, &QDBusServiceWatcher::serviceOwnerChanged, this,
-          [this](const QString &, const QString &, const QString &owner) {
-            ++m_ownerGeneration;
+          [this](const QString &, const QString &previousOwner,
+                 const QString &owner) {
+            // The first requests start a service that is not running. Nobody
+            // else could have answered them.
+            if (!previousOwner.isEmpty())
+              ++m_ownerGeneration;
             invalidateReadCache();
             if (!m_managedConnection) {
               setServiceAvailable(!owner.isEmpty());
               return;
             }
-            m_probePending = false;
+            // An unused service ends. If it does so just as this client
+            // connects, the next probe starts a new one.
+            const bool connecting = std::exchange(m_probePending, false);
             setConnectionState(
                 owner.isEmpty()
                     ? (m_wasConnected ? QStringLiteral("disconnected")
                                       : QStringLiteral("unavailable"))
                     : (m_wasConnected ? QStringLiteral("reconnecting")
                                       : QStringLiteral("connecting")));
-            if (!owner.isEmpty())
+            if (connecting || !owner.isEmpty())
               probeConnection();
           });
 
@@ -297,7 +304,13 @@ ControlResult ControlClient::callStringMethod(const QString &method,
     if (owner.isValid())
       ownerBefore = owner.value();
   }
-  const QDBusMessage reply = m_bus.call(call, QDBus::Block, timeoutMs);
+  QDBusMessage reply = m_bus.call(call, QDBus::Block, timeoutMs);
+  // An unused service ends. If it did so just now, it has not seen the call,
+  // and the next one starts a new service.
+  if (!m_managedConnection &&
+      QDBusError(reply).type() == QDBusError::UnknownObject) {
+    reply = m_bus.call(call, QDBus::Block, timeoutMs);
+  }
   if (!ownerBefore.isEmpty() && reply.type() == QDBusMessage::ReplyMessage) {
     const auto owner = m_bus.interface()->serviceOwner(m_serviceName);
     if (!owner.isValid() || owner.value() != ownerBefore) {

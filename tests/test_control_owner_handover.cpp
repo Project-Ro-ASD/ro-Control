@@ -22,6 +22,7 @@
 #include <QTest>
 #include <QTimer>
 
+#include <csignal>
 #include <cstdio>
 #include <memory>
 
@@ -48,14 +49,15 @@ QString replyJson(const QString &tag) {
 
 // Control1 owner run in a child process. With releaseOnCall, the first
 // request makes it give up the name and answer only once another connection
-// owns it.
+// owns it. With endOnCall, that answer says that it has not seen the request.
 class OwnerControl1 : public QObject, protected QDBusContext {
   Q_OBJECT
   Q_CLASSINFO("D-Bus Interface", "io.github.ProjectRoASD.rocontrol.Control1")
 
 public:
-  OwnerControl1(QString tag, bool releaseOnCall)
-      : m_tag(std::move(tag)), m_releaseOnCall(releaseOnCall) {}
+  OwnerControl1(QString tag, bool releaseOnCall, bool endOnCall)
+      : m_tag(std::move(tag)), m_releaseOnCall(releaseOnCall || endOnCall),
+        m_endOnCall(endOnCall) {}
 
 public slots:
   QString GetFanCapabilities(const QString &) { return replyJson(m_tag); }
@@ -87,7 +89,10 @@ private:
                 return;
               poll->stop();
               poll->deleteLater();
-              bus.send(request.createReply(replyJson(m_tag)));
+              bus.send(m_endOnCall
+                           ? request.createErrorReply(QDBusError::UnknownObject,
+                                                      QStringLiteral("fixture"))
+                           : request.createReply(replyJson(m_tag)));
             });
     poll->start(10);
     return {};
@@ -95,18 +100,20 @@ private:
 
   QString m_tag;
   bool m_releaseOnCall = false;
+  bool m_endOnCall = false;
   bool m_released = false;
 };
 
 static int runOwner(const QStringList &arguments) {
-  // --owner <tag> <own|queue> <release|plain>
+  // --owner <tag> <own|queue> <release|end|plain>
   const auto tag = arguments.value(2);
   const bool queue = arguments.value(3) == QStringLiteral("queue");
-  const bool release = arguments.value(4) == QStringLiteral("release");
+  const auto onCall = arguments.value(4);
   auto bus = QDBusConnection::sessionBus();
   if (!bus.isConnected())
     return 2;
-  OwnerControl1 owner(tag, release);
+  OwnerControl1 owner(tag, onCall == QStringLiteral("release"),
+                      onCall == QStringLiteral("end"));
   if (!bus.registerObject(QString::fromLatin1(RoControl::kDBusObjectPath),
                           &owner, QDBusConnection::ExportAllSlots))
     return 3;
@@ -148,14 +155,13 @@ class TestControlOwnerHandover : public QObject {
   QProcess m_bus;
   std::vector<std::unique_ptr<QProcess>> m_owners;
 
-  bool startOwner(const QString &tag, bool queue, bool release) {
+  bool startOwner(const QString &tag, bool queue, const QString &onCall) {
     auto process = std::make_unique<QProcess>();
     process->setProcessChannelMode(QProcess::ForwardedErrorChannel);
-    process->start(
-        QCoreApplication::applicationFilePath(),
-        {QStringLiteral("--owner"), tag,
-         queue ? QStringLiteral("queue") : QStringLiteral("own"),
-         release ? QStringLiteral("release") : QStringLiteral("plain")});
+    process->start(QCoreApplication::applicationFilePath(),
+                   {QStringLiteral("--owner"), tag,
+                    queue ? QStringLiteral("queue") : QStringLiteral("own"),
+                    onCall});
     if (!process->waitForStarted() || !process->waitForReadyRead(10000))
       return false;
     const bool ready = process->readLine().trimmed() == "ready";
@@ -164,9 +170,9 @@ class TestControlOwnerHandover : public QObject {
   }
 
   // Starts A (current owner, hands over on its first request) and B (queued).
-  bool startHandoverPair() {
-    return startOwner(QStringLiteral("A"), false, true) &&
-           startOwner(QStringLiteral("B"), true, false);
+  bool startHandoverPair(const QString &onCall = QStringLiteral("release")) {
+    return startOwner(QStringLiteral("A"), false, onCall) &&
+           startOwner(QStringLiteral("B"), true, QStringLiteral("plain"));
   }
 
   static void waitConnected(RoControl::ControlClient &client) {
@@ -184,6 +190,7 @@ private slots:
     file.write(
         QStringLiteral("<busconfig><type>session</type>"
                        "<listen>unix:tmpdir=%1</listen>"
+                       "<servicedir>%1</servicedir>"
                        "<policy context='default'><allow send_destination='*'/>"
                        "<allow receive_sender='*'/><allow own='*'/>"
                        "</policy></busconfig>")
@@ -355,6 +362,69 @@ private slots:
     QTRY_VERIFY_WITH_TIMEOUT(received, 10000);
     QVERIFY(current.isOk());
     QCOMPARE(current.message, QStringLiteral("B"));
+  }
+
+  // The service ends when nobody uses it. A command that arrives in that very
+  // moment is lost there, so it has to go to the next service.
+  void testCommandReachesTheServiceAfterOneThatEnds() {
+    QVERIFY(startHandoverPair(QStringLiteral("end")));
+    RoControl::ControlClient client(nullptr, false, true);
+    const auto result = client.getAuditLog(5);
+    QVERIFY2(result.isOk(), qPrintable(result.message));
+    QCOMPARE(result.message, QStringLiteral("B"));
+  }
+
+  // The same moment for the application, which waits for its first answer.
+  void testServiceThatEndsDuringTheProbeIsAskedForAgain() {
+    QVERIFY(startOwner(QStringLiteral("A"), false, QStringLiteral("plain")));
+    ::kill(static_cast<pid_t>(m_owners.back()->processId()), SIGSTOP);
+    RoControl::ControlClient client(
+        nullptr, false, true,
+        RoControl::ControlClient::ConnectionMode::Managed);
+    QCOMPARE(client.connectionState(), QStringLiteral("connecting"));
+    QStringList states;
+    connect(&client, &RoControl::ControlClient::connectionStateChanged, this,
+            [&] { states.append(client.connectionState()); });
+    m_owners.back()->kill();
+    // This bus cannot start a new service.
+    const QStringList expected{QStringLiteral("unavailable"),
+                               QStringLiteral("connecting"),
+                               QStringLiteral("unavailable")};
+    QTRY_COMPARE(states, expected);
+  }
+
+  // The application's first requests start the service, which only then becomes
+  // the owner of the name.
+  void testReadThatStartsTheServiceIsAnswered() {
+    const auto path = m_environment.filePath(QStringLiteral("fixture.service"));
+    const auto stopService = qScopeGuard([&] {
+      QFile::remove(path);
+      const auto pid = QDBusConnection::sessionBus().interface()->servicePid(
+          QString::fromLatin1(kFixtureService));
+      if (pid.isValid())
+        ::kill(static_cast<pid_t>(pid.value()), SIGTERM);
+    });
+    QFile file(path);
+    QVERIFY(file.open(QIODevice::WriteOnly | QIODevice::Truncate));
+    file.write(QStringLiteral("[D-BUS Service]\nName=%1\n"
+                              "Exec=%2 --owner B own plain\n")
+                   .arg(QString::fromLatin1(kFixtureService),
+                        QCoreApplication::applicationFilePath())
+                   .toUtf8());
+    file.close();
+
+    RoControl::ControlClient client(
+        nullptr, false, true,
+        RoControl::ControlClient::ConnectionMode::Managed);
+    QList<RoControl::ControlResult> results;
+    client.getFanStatusAsync(QString(), this,
+                             [&](const RoControl::ControlResult &result) {
+                               results.append(result);
+                             });
+    QTRY_COMPARE_WITH_TIMEOUT(results.size(), 1, 10000);
+    QVERIFY2(results.first().isOk(), qPrintable(results.first().message));
+    QTRY_COMPARE_WITH_TIMEOUT(client.connectionState(),
+                              QStringLiteral("connected"), 10000);
   }
 
   // Audit summary: async request whose owner changes before the reply.
