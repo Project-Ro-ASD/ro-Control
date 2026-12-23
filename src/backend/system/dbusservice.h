@@ -138,12 +138,16 @@ public:
   RoControlControl1Adaptor *control1Adaptor() const;
 
   // Asks the graphics card for its temperature only as often as needed: every
-  // 250 ms for a fan that ro-Control can command, every second for a connected
-  // client and every 15 s when nobody is connected. An NVIDIA card that answers
-  // through its driver is asked there for the first of these.
-  void enableAdaptiveSampling();
+  // 250 ms for a fan that ro-Control can command, and otherwise only when a
+  // client reads it. An NVIDIA card that answers through its driver is asked
+  // there for its fans. unused() follows this long after the last client left,
+  // or ten times as long after the start if there was none.
+  void enableAdaptiveSampling(int unusedAfterMs = 30000);
 
 signals:
+  // Neither a client nor a fan needs the service. It has given up its name, so
+  // D-Bus starts a new one for the next call.
+  void unused();
   void fanStateBroadcast(const QString &deviceId, const QString &stateJson);
   void powerStateBroadcast(const QString &deviceId, const QString &stateJson);
   void auditEventBroadcast(const QString &eventJson);
@@ -218,8 +222,14 @@ private:
                                   const QString &reason);
   void updateThermalState();
   void trackClient(const PendingOperation &op);
-  void updateSamplingPace(bool sampleDue);
-  void answerWaitingReads();
+  void updateSamplingPace();
+  // What a read waits for, so that it reports how the card is now.
+  enum class Awaited { Nothing, Sample, PowerValues };
+  void answerWithFreshValues(PendingOperation *op);
+  bool awaitPowerValues(PendingOperation *op);
+  void answerWaitingReads(Awaited arrived);
+  void startUnusedTimer();
+  void leaveIfUnused();
   bool dispatchAsyncOperation(
       const QString &actionId, const QString &auditAction,
       const QString &target, bool allowUserInteraction,
@@ -299,10 +309,13 @@ private:
   bool m_adaptiveSampling = false;
   QSet<QString> m_clients;
   // Runs while the NVIDIA driver itself is asked for the temperature of a fan
-  // that needs it often. The samples of nvidia-smi can come slowly then.
+  // that needs it often. No regular samples of nvidia-smi are taken then.
   QTimer m_driverTemperatureTimer;
-  // Runs while reads wait for the first sample after the idle pace.
-  QTimer m_freshSampleTimer;
+  // A sample of that card has come in since the timer was started.
+  bool m_cardLimitAsked = false;
+  // Runs while there is no client.
+  QTimer m_unusedTimer;
+  int m_unusedAfterMs = 0;
   quint64 m_controlTargetRevision = 0;
   QSet<QString> m_busyDevices;
   bool m_powerPresetInFlight = false;

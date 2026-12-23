@@ -4412,7 +4412,7 @@ Paketler otomatik kurulmaz.</translation>
     </message>
     <message>
         <location line="-12"/>
-        <location filename="../src/main.cpp" line="+609"/>
+        <location filename="../src/main.cpp" line="+612"/>
         <source>System Monitor</source>
         <translation>Sistem Monitörü</translation>
     </message>
@@ -7180,405 +7180,1984 @@ Yalnız bu koşulları kabul ediyorsanız devam edin.</translation>
     </message>
 </context>
 <context>
-    <name>ServicesPage</name>
+    <name>RoControl::ServiceGuide</name>
     <message>
-        <location filename="../src/qml/pages/ServicesPage.qml" line="+168"/>
-        <source>Services</source>
-        <translation>Hizmetler</translation>
-    </message>
-    <message>
-        <location line="-140"/>
-        <source>All</source>
-        <translation>Tümü</translation>
+        <location filename="../src/backend/services/serviceguide.cpp" line="+27"/>
+        <source>Network connection</source>
+        <translation>Ağ bağlantısı</translation>
     </message>
     <message>
         <location line="+1"/>
-        <source>Active</source>
-        <translation>Çalışan</translation>
+        <source>Sets up Wi-Fi and cable connections.</source>
+        <translation>Wi-Fi ve kablolu ağ bağlantılarını kurar.</translation>
     </message>
     <message>
         <location line="+1"/>
-        <source>Failed</source>
-        <translation>Başarısız</translation>
+        <source>Your Wi-Fi connection is cut, and no new connection can be made.</source>
+        <translation>Wi-Fi bağlantınız kesilir ve yeni bağlantı kurulamaz.</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>Waiting for the network</source>
+        <translation>Ağ bağlantısını bekleme</translation>
     </message>
     <message>
         <location line="+1"/>
-        <source>Inactive</source>
-        <translation>Çalışmayan</translation>
+        <source>Holds back programs at startup until the network is there.</source>
+        <translation>Ağ bağlantısı gelene kadar programları açılışta bekletir.</translation>
     </message>
     <message>
         <location line="+1"/>
-        <source>Enabled</source>
-        <translation>Başlangıçta açılan</translation>
+        <source>Network tasks</source>
+        <translation>Ağ görevleri</translation>
     </message>
     <message>
         <location line="+1"/>
-        <source>Disabled</source>
-        <translation>Başlangıçta açılmayan</translation>
+        <source>Runs small tasks when a connection starts or ends.</source>
+        <translation>Bağlantı kurulunca ya da kesilince küçük işleri yapar.</translation>
     </message>
     <message>
         <location line="+1"/>
-        <source>Static</source>
-        <translation>Statik</translation>
+        <source>Wi-Fi security</source>
+        <translation>Wi-Fi güvenliği</translation>
     </message>
     <message>
         <location line="+1"/>
-        <source>Masked</source>
-        <translation>Maskeli</translation>
+        <source>Signs in to Wi-Fi networks that have a password.</source>
+        <translation>Şifreli Wi-Fi ağlarına girişi sağlar.</translation>
     </message>
     <message>
         <location line="+1"/>
-        <source>Unloaded</source>
-        <translation>Yüklenmemiş</translation>
-    </message>
-    <message>
-        <location line="+36"/>
-        <location line="+123"/>
-        <source>User</source>
-        <translation>Kullanıcı</translation>
-    </message>
-    <message>
-        <location line="-123"/>
-        <location line="+122"/>
-        <source>System</source>
-        <translation>Sistem</translation>
-    </message>
-    <message>
-        <location line="+15"/>
-        <source>Refresh services</source>
-        <translation>Hizmetleri yenile</translation>
-    </message>
-    <message>
-        <location line="+15"/>
-        <source>Total: %1</source>
-        <translation>Toplam: %1</translation>
+        <source>Your Wi-Fi connection is cut.</source>
+        <translation>Wi-Fi bağlantınız kesilir.</translation>
     </message>
     <message>
         <location line="+1"/>
-        <source>Active: %1</source>
-        <translation>Çalışan: %1</translation>
+        <source>Mobile internet</source>
+        <translation>Mobil internet</translation>
     </message>
     <message>
         <location line="+1"/>
-        <source>Failed: %1</source>
-        <translation>Başarısız: %1</translation>
+        <source>Runs modems with a SIM card and USB internet sticks.</source>
+        <translation>SIM kartlı modemleri ve USB internet çubuklarını çalıştırır.</translation>
     </message>
     <message>
         <location line="+1"/>
-        <source>Inactive: %1</source>
-        <translation>Çalışmayan: %1</translation>
+        <source>The connection through a SIM card or an internet stick is cut.</source>
+        <translation>SIM kartıyla ya da internet çubuğuyla kurulan bağlantı kesilir.</translation>
     </message>
     <message>
-        <location line="+21"/>
-        <source>Search by service name or description...</source>
-        <translation>Hizmet adı veya açıklamasıyla ara…</translation>
+        <location line="+2"/>
+        <source>Website addresses (DNS)</source>
+        <translation>Site adresleri (DNS)</translation>
     </message>
     <message>
-        <location line="+13"/>
-        <source>Clear</source>
-        <translation>Temizle</translation>
+        <location line="+1"/>
+        <source>Finds the internet address behind a website&apos;s name.</source>
+        <translation>Site adlarını internet adresine çevirir.</translation>
     </message>
     <message>
-        <location line="+67"/>
-        <source>Showing %1 of %2 services</source>
-        <translation>%2 hizmetten %1 tanesi gösteriliyor</translation>
+        <location line="+1"/>
+        <source>Websites no longer open, even though the connection stays up.</source>
+        <translation>Bağlantı sürer ama internet siteleri açılmaz.</translation>
     </message>
     <message>
-        <location line="+10"/>
-        <source>Loading...</source>
-        <translation>Yükleniyor…</translation>
+        <location line="+2"/>
+        <source>Firewall</source>
+        <translation>Güvenlik duvarı</translation>
     </message>
     <message>
-        <location line="+102"/>
-        <source>No description</source>
-        <translation>Açıklama yok</translation>
+        <location line="+1"/>
+        <source>Blocks unwanted connections from the network.</source>
+        <translation>Ağdan gelen istenmeyen bağlantıları engeller.</translation>
     </message>
     <message>
-        <location line="+73"/>
-        <source>No services reported</source>
-        <translation>Hizmet bildirilmedi</translation>
+        <location line="+1"/>
+        <source>The computer is no longer protected against unwanted connections.</source>
+        <translation>Bilgisayar, istenmeyen bağlantılara karşı korumasız kalır.</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Devices on the network</source>
+        <translation>Ağdaki aygıtlar</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Finds printers and computers on the same network.</source>
+        <translation>Aynı ağdaki yazıcıları ve bilgisayarları bulur.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Remote sign-in (SSH)</source>
+        <translation>Uzaktan oturum açma (SSH)</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Lets you sign in to this computer from another one.</source>
+        <translation>Bu bilgisayarda başka bir bilgisayardan oturum açmanızı sağlar.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Clock</source>
+        <translation>Saat ayarı</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Sets the computer&apos;s clock over the internet.</source>
+        <translation>Bilgisayarın saatini internetten ayarlar.</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>Bluetooth</source>
+        <translation>Bluetooth</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Connects headphones, mice, keyboards and phones without a cable.</source>
+        <translation>Kulaklık, fare, klavye ve telefon gibi aygıtları kablosuz bağlar.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Everything connected over Bluetooth is cut off, including a mouse or a keyboard.</source>
+        <translation>Bluetooth ile bağlı her şeyin bağlantısı kesilir. Fareniz ya da klavyeniz böyle bağlıysa o da çalışmaz.</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Printers</source>
+        <translation>Yazıcılar</translation>
     </message>
     <message>
         <location line="+0"/>
-        <source>No matching services</source>
-        <translation>Eşleşen hizmet yok</translation>
+        <source>Sends documents to the printer.</source>
+        <translation>Belgeleri yazıcıya gönderir.</translation>
     </message>
     <message>
-        <location line="+22"/>
-        <source>Retry</source>
-        <translation>Yeniden dene</translation>
+        <location line="+1"/>
+        <source>Printing stops, including a document that is being printed now.</source>
+        <translation>Yazdırma durur. Şu anda yazdırılan bir belge varsa yarım kalır.</translation>
     </message>
     <message>
-        <location line="+35"/>
-        <source>Service Details</source>
-        <translation>Hizmet ayrıntıları</translation>
+        <location line="+2"/>
+        <source>Network printers</source>
+        <translation>Ağ yazıcıları</translation>
     </message>
     <message>
-        <location line="+13"/>
-        <source>Open Logs</source>
-        <translation>Günlükleri aç</translation>
+        <location line="+1"/>
+        <source>Adds printers that others share on the network.</source>
+        <translation>Ağda paylaşılan yazıcıları ekler.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Disks and USB sticks</source>
+        <translation>Diskler ve USB bellekler</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Opens disks and USB sticks when you plug them in.</source>
+        <translation>Takılan diskleri ve USB bellekleri kullanıma açar.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Thunderbolt</source>
+        <translation>Thunderbolt</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Approves devices on the Thunderbolt port.</source>
+        <translation>Thunderbolt girişine takılan aygıtlara izin verir.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Device detection</source>
+        <translation>Aygıt tanıma</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Recognizes devices you plug in and prepares their drivers.</source>
+        <translation>Takılan aygıtları tanır ve sürücülerini hazırlar.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Drivers at startup</source>
+        <translation>Açılış sürücüleri</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Loads drivers that are needed while the computer starts.</source>
+        <translation>Bilgisayar açılırken gereken sürücüleri yükler.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Battery level</source>
+        <translation>Pil bilgisi</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Reports how full the battery is and how long it lasts.</source>
+        <translation>Pilin doluluğunu ve kalan süreyi bildirir.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Color profiles</source>
+        <translation>Renk profilleri</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Makes the screen and the printer show colors correctly.</source>
+        <translation>Ekranın ve yazıcının renkleri doğru göstermesini sağlar.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Smart card reader</source>
+        <translation>Akıllı kart okuyucu</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Runs readers for e-signature and identity cards.</source>
+        <translation>E-imza ve kimlik kartı okuyucularını çalıştırır.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Fingerprint reader</source>
+        <translation>Parmak izi okuyucu</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Recognizes your fingerprint when you sign in.</source>
+        <translation>Oturum açarken parmak izinizi tanır.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Rotation and light sensors</source>
+        <translation>Döndürme ve ışık algılayıcıları</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Reports how the computer is held and how bright the room is.</source>
+        <translation>Bilgisayarın nasıl tutulduğunu ve odanın ne kadar aydınlık olduğunu bildirir.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Disk health</source>
+        <translation>Disk sağlığı</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Watches the disks and warns when one shows signs of failing.</source>
+        <translation>Diskleri izler, bozulma belirtisi görünce uyarır.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Disk groups (RAID)</source>
+        <translation>Disk grupları (RAID)</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Warns when a disk in a disk group fails.</source>
+        <translation>Disk grubundaki bir disk bozulunca uyarır.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Logical disks (LVM)</source>
+        <translation>Mantıksal diskler (LVM)</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Watches storage that is spread over several disks.</source>
+        <translation>Birkaç diske yayılan depolama alanlarını izler.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>SSD care</source>
+        <translation>SSD bakımı</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Tells the SSD which storage is free, so that it stays fast.</source>
+        <translation>SSD yavaşlamasın diye ona boş alanları bildirir.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Device firmware updates</source>
+        <translation>Aygıt yazılımı güncellemeleri</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Finds and installs updates for the BIOS and other devices.</source>
+        <translation>BIOS ve aygıt yazılımı güncellemelerini bulur ve kurar.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Do not stop it while an update is being installed. That can damage the device.</source>
+        <translation>Güncelleme kurulurken durdurmayın, aygıt bozulabilir.</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Search for firmware updates</source>
+        <translation>Aygıt yazılımı denetimi</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Downloads the list of new firmware from time to time.</source>
+        <translation>Yeni aygıt yazılımlarının listesini ara sıra indirir.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Update sharing</source>
+        <translation>Güncelleme paylaşımı</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Shares downloaded update information with computers on the same network.</source>
+        <translation>İndirilen güncelleme bilgilerini aynı ağdaki bilgisayarlarla paylaşır.</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Wireless switch</source>
+        <translation>Kablosuz bağlantı anahtarı</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Remembers whether Wi-Fi and Bluetooth were turned on.</source>
+        <translation>Wi-Fi ve Bluetooth&apos;un açık mı kapalı mı olduğunu hatırlar.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Brightness</source>
+        <translation>Parlaklık</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Remembers the brightness of the screen and of the keyboard light.</source>
+        <translation>Ekranın ve klavye ışığının parlaklığını hatırlar.</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>Sound card settings</source>
+        <translation>Ses kartı ayarları</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Saves the settings of the sound card and restores them at startup.</source>
+        <translation>Ses kartının ayarlarını saklar ve açılışta geri yükler.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Sound priority</source>
+        <translation>Ses önceliği</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Gives sound programs priority, so that the sound does not stutter.</source>
+        <translation>Ses takılmasın diye ses programlarına öncelik verir.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Sound and screen sharing</source>
+        <translation>Ses ve görüntü</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Plays sound and runs the microphone and screen sharing.</source>
+        <translation>Ses çalmayı, mikrofonu ve ekran paylaşımını sağlar.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>The sound, the microphone and screen sharing stop.</source>
+        <translation>Ses, mikrofon ve ekran paylaşımı kesilir.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Sound of programs</source>
+        <translation>Programların sesi</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Plays the sound of browsers and many other programs.</source>
+        <translation>Tarayıcıların ve başka birçok programın sesini çalar.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Browsers and many other programs go silent.</source>
+        <translation>Tarayıcıların ve başka birçok programın sesi kesilir.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Choice of sound device</source>
+        <translation>Ses aygıtı seçimi</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Decides which speakers or headphones the sound comes from.</source>
+        <translation>Sesin hangi hoparlörden ya da kulaklıktan çıkacağını belirler.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>The sound stops.</source>
+        <translation>Ses kesilir.</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>Power mode</source>
+        <translation>Çalışma modu</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Applies the power mode: power saver, balanced or performance.</source>
+        <translation>Seçtiğiniz çalışma modunu uygular: güç tasarrufu, dengeli ya da performans.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Heat protection</source>
+        <translation>Isınma koruması</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Keeps Intel processors from getting too hot.</source>
+        <translation>Intel işlemcilerin aşırı ısınmasını önler.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Intel power saving</source>
+        <translation>Intel güç tasarrufu</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Moves light work to the economical processor cores.</source>
+        <translation>Hafif işleri az güç harcayan işlemci çekirdeklerine taşır.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Processor load</source>
+        <translation>İşlemci yükü dağıtımı</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Spreads the work of the hardware across the processor cores.</source>
+        <translation>Donanımdan gelen işleri işlemci çekirdeklerine paylaştırır.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Temperature sensors</source>
+        <translation>Sıcaklık algılayıcıları</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Prepares the temperature and fan sensors at startup.</source>
+        <translation>Sıcaklık ve fan algılayıcılarını açılışta hazırlar.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Desktop priority</source>
+        <translation>Masaüstüne öncelik</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Keeps the desktop smooth while programs work hard.</source>
+        <translation>Yoğun işlerde masaüstü akıcı kalsın diye ona öncelik verir.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Memory protection</source>
+        <translation>Bellek koruması</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Closes the program that uses the most memory before it runs out.</source>
+        <translation>Bellek bitmek üzereyken en çok bellek kullanan programı kapatır.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Choice of graphics card</source>
+        <translation>Ekran kartı seçimi</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Helps games use the stronger card when there are two.</source>
+        <translation>İki ekran kartlı bilgisayarda oyunların güçlü kartı kullanmasına yardım eder.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Game mode</source>
+        <translation>Oyun modu</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Gives a running game more speed.</source>
+        <translation>Açık olan oyunu hızlandırır.</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>NVIDIA power sharing</source>
+        <translation>NVIDIA güç paylaşımı</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Shares power between the processor and the graphics card in laptops.</source>
+        <translation>Dizüstünde gücü işlemci ile ekran kartı arasında paylaştırır.</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>NVIDIA standby</source>
+        <translation>NVIDIA hazır bekleme</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Keeps the graphics card ready while no program uses it.</source>
+        <translation>Hiçbir program kullanmazken de ekran kartını hazır tutar.</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>NVIDIA and sleep</source>
+        <translation>NVIDIA ve uyku modu</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Saves the content of the graphics card before sleep and restores it afterwards.</source>
+        <translation>Ekran kartının içeriğini uykudan önce saklar, sonra geri yükler.</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Substitute graphics driver</source>
+        <translation>Yedek ekran kartı sürücüsü</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Loads the open source driver when the NVIDIA driver does not work.</source>
+        <translation>NVIDIA sürücüsü çalışmazsa açık kaynaklı sürücüyü yükler.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Driver build</source>
+        <translation>Sürücü hazırlama</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Builds drivers such as NVIDIA&apos;s for a new kernel.</source>
+        <translation>NVIDIA gibi sürücüleri yeni çekirdeğe göre derler.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>A driver that is being built now stays unfinished.</source>
+        <translation>Şu anda hazırlanan bir sürücü varsa yarım kalır.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>ASUS settings</source>
+        <translation>ASUS ayarları</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Applies settings such as the charge limit and the keyboard light on ASUS laptops.</source>
+        <translation>ASUS dizüstülerde şarj sınırı ve klavye ışığı gibi ayarları uygular.</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>ASUS graphics switch</source>
+        <translation>ASUS ekran kartı geçişi</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Switches ASUS laptops between their graphics cards.</source>
+        <translation>ASUS dizüstülerde ekran kartları arasında geçiş yapar.</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>Sign-in screen</source>
+        <translation>Giriş ekranı</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Shows the screen where you choose your user and type your password.</source>
+        <translation>Kullanıcı seçip şifre yazdığınız ekranı gösterir.</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>User accounts</source>
+        <translation>Kullanıcı hesapları</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Gives programs your user name and picture.</source>
+        <translation>Kullanıcı adlarını ve hesap resimlerini programlara verir.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Administrator permission</source>
+        <translation>Yönetici izinleri</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Decides which tasks need the administrator password.</source>
+        <translation>Bir iş için yönetici şifresi gerekip gerekmediğine karar verir.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Session management</source>
+        <translation>Oturum yönetimi</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Handles signing in, sleep and the power button.</source>
+        <translation>Oturum açmayı, uyku modunu ve kapatma düğmesini yönetir.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Your session</source>
+        <translation>Oturumunuz</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Runs all programs and services of a signed-in user.</source>
+        <translation>Oturumunuzdaki bütün programları ve hizmetleri çalıştırır.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Session folder</source>
+        <translation>Oturum klasörü</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Creates the folder that programs need while you are signed in.</source>
+        <translation>Oturumunuz açıkken programların kullandığı klasörü oluşturur.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Portable accounts</source>
+        <translation>Taşınabilir hesaplar</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Manages encrypted user accounts that can move to another computer.</source>
+        <translation>Şifreli ve taşınabilir kullanıcı hesaplarını yönetir.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>User information</source>
+        <translation>Kullanıcı bilgileri</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Gives programs the list of users and groups.</source>
+        <translation>Kullanıcı ve grup bilgilerini programlara verir.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Security records</source>
+        <translation>Güvenlik kayıtları</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Records events that matter for security.</source>
+        <translation>Güvenlikle ilgili olayları kaydeder.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>SELinux messages</source>
+        <translation>SELinux iletileri</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Explains why the security system blocked a program.</source>
+        <translation>Güvenlik sisteminin bir programı neden engellediğini açıklar.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Company accounts</source>
+        <translation>Kurum hesapları</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Lets you sign in with an account from a company network.</source>
+        <translation>Kurum ağındaki bir hesapla oturum açmanızı sağlar.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Keys</source>
+        <translation>Anahtarlar</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Keeps your SSH and encryption keys ready while you are signed in.</source>
+        <translation>Oturumunuz açıkken SSH ve şifreleme anahtarlarınızı hazır tutar.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Password window</source>
+        <translation>Şifre penceresi</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Asks for the administrator password when a task needs it.</source>
+        <translation>Bir iş için gerekince yönetici şifresini sorar.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Tasks that need the administrator password fail without asking for it.</source>
+        <translation>Yönetici şifresi isteyen işler şifre sorulmadan başarısız olur.</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Password store</source>
+        <translation>Şifre kasası</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Opens your saved passwords when you sign in.</source>
+        <translation>Oturum açtığınızda kayıtlı şifrelerinizi kullanıma açar.</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>Communication between programs</source>
+        <translation>Programlar arası iletişim</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Passes messages between programs.</source>
+        <translation>Programların birbiriyle haberleşmesini sağlar.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>System log</source>
+        <translation>Sistem günlüğü</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Collects the messages of the system and of programs.</source>
+        <translation>Sistemin ve programların bıraktığı kayıtları toplar.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Log files</source>
+        <translation>Günlük dosyaları</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Also writes the messages of the system to text files.</source>
+        <translation>Sistem kayıtlarını ayrıca dosyalara yazar.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Scheduled tasks</source>
+        <translation>Zamanlanmış işler</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Starts tasks at fixed times.</source>
+        <translation>Belirli aralıklarla yapılması gereken işleri başlatır.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>One-time tasks</source>
+        <translation>Tek seferlik işler</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Runs a task once at the time you set.</source>
+        <translation>Belirli bir saate bırakılan işleri bir kez çalıştırır.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Virtual machines</source>
+        <translation>Sanal makineler</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Keeps the list of running virtual machines and containers.</source>
+        <translation>Çalışan sanal makinelerin ve kapsayıcıların listesini tutar.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Computer name</source>
+        <translation>Bilgisayar adı</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Lets programs read and change the name of the computer.</source>
+        <translation>Programların bilgisayarın adını okumasını ve değiştirmesini sağlar.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Language and keyboard</source>
+        <translation>Dil ve klavye</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Lets settings change the language and the keyboard layout.</source>
+        <translation>Dilin ve klavye düzeninin ayarlardan değiştirilmesini sağlar.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Date and time</source>
+        <translation>Tarih ve saat</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Lets settings change the time and the time zone.</source>
+        <translation>Saatin ve saat diliminin ayarlardan değiştirilmesini sağlar.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Temporary files</source>
+        <translation>Geçici dosyalar</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Deletes old temporary files.</source>
+        <translation>Eski geçici dosyaları siler.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Log clean-up</source>
+        <translation>Günlük temizliği</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Packs old log files and deletes the oldest.</source>
+        <translation>Eski günlük dosyalarını sıkıştırır, en eskilerini siler.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>File list</source>
+        <translation>Dosya listesi</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Updates the list of files that the locate command searches.</source>
+        <translation>“locate” komutunun baktığı dosya listesini günceller.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Text sign-in</source>
+        <translation>Metin ekranında oturum açma</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Offers a sign-in without a desktop, for example with Ctrl+Alt+F3.</source>
+        <translation>Masaüstü olmadan oturum açmayı sağlar, örneğin Ctrl+Alt+F3 ile.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Disk check</source>
+        <translation>Disk denetimi</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Checks a disk for errors while the computer starts.</source>
+        <translation>Bilgisayar açılırken diskte hata arar.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Encrypted disk</source>
+        <translation>Şifreli disk</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Unlocks an encrypted disk while the computer starts.</source>
+        <translation>Bilgisayar açılırken şifreli diskin kilidini açar.</translation>
+    </message>
+    <message>
+        <location line="+4"/>
+        <source>Crash reports</source>
+        <translation>Çökme raporları</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Saves what helps to find out why a program crashed.</source>
+        <translation>Bir programın neden çöktüğünü bulmaya yarayan bilgileri kaydeder.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Hardware errors</source>
+        <translation>Donanım hataları</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Records errors that the processor and the memory report.</source>
+        <translation>İşlemcinin ve belleğin bildirdiği hataları kaydeder.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Shutting down</source>
+        <translation>Bilgisayarı kapatma</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Turns the computer off.</source>
+        <translation>Bilgisayarı kapatır.</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Restarting the computer</source>
+        <translation>Bilgisayarı yeniden başlatma</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Restarts the computer.</source>
+        <translation>Bilgisayarı yeniden başlatır.</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>Sleep</source>
+        <translation>Uyku modu</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Puts the computer to sleep.</source>
+        <translation>Bilgisayarı uyku moduna geçirir.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>End of the session</source>
+        <translation>Oturumu kapatma</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Closes your session.</source>
+        <translation>Oturumunuzu kapatır.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Repair mode</source>
+        <translation>Onarım modu</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Offers only a text screen, to repair a system that does not start.</source>
+        <translation>Açılmayan sistemi onarmak için yalnızca bir metin ekranı açar.</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>Installing programs</source>
+        <translation>Program kurma</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Installs, updates and removes programs.</source>
+        <translation>Programları kurar, günceller ve kaldırır.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>An installation that is running now is interrupted. That can leave programs broken.</source>
+        <translation>Süren bir kurulum varsa yarım kalır. Bu, programları bozabilir.</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Program list</source>
+        <translation>Program listesi</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Downloads the list of available programs from time to time.</source>
+        <translation>Kurulabilecek programların listesini ara sıra indirir.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>App installation (Flatpak)</source>
+        <translation>Uygulama kurma (Flatpak)</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Installs and updates Flatpak apps.</source>
+        <translation>Flatpak uygulamalarını kurar ve günceller.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>App source (Flatpak)</source>
+        <translation>Uygulama kaynağı (Flatpak)</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Adds Fedora&apos;s source for Flatpak apps once.</source>
+        <translation>Fedora&apos;nın Flatpak uygulama kaynağını bir kez ekler.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Search for app updates</source>
+        <translation>Uygulama güncellemesi denetimi</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Checks once a day whether Ro-Store has updates.</source>
+        <translation>Ro-Store&apos;da güncelleme var mı diye günde bir kez bakar.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>First app installation</source>
+        <translation>İlk uygulama kurulumu</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Installs the chosen apps after the first setup.</source>
+        <translation>İlk kurulumdan sonra seçilen uygulamaları kurar.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>First setup</source>
+        <translation>İlk kurulum</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Guides you through the setup when the computer starts for the first time.</source>
+        <translation>Bilgisayar ilk kez açıldığında kurulum adımlarını gösterir.</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Live system</source>
+        <translation>Canlı sistem</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Prepares the system when it runs from a USB stick.</source>
+        <translation>Sistem USB bellekten çalışırken onu hazırlar.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Control service</source>
+        <translation>Kontrol hizmeti</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Applies the fan and power settings of the Hardware Center.</source>
+        <translation>Donanım Merkezi&apos;nin fan ve güç ayarlarını uygular.</translation>
+    </message>
+    <message>
+        <location line="+5"/>
+        <source>Virtual machine tools</source>
+        <translation>Sanal makine araçları</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Helps when this system itself runs in a virtual machine.</source>
+        <translation>Bu sistem bir sanal makinenin içinde çalışıyorsa ona yardım eder.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Virtual machine manager</source>
+        <translation>Sanal makine yöneticisi</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Starts and manages virtual machines on this computer.</source>
+        <translation>Bu bilgisayardaki sanal makineleri başlatır ve yönetir.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Containers</source>
+        <translation>Kapsayıcılar</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Runs programs in containers.</source>
+        <translation>Programları kapsayıcılarda çalıştırır.</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>Desktop and panels</source>
+        <translation>Masaüstü ve paneller</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Shows the desktop, the panels and the application menu.</source>
+        <translation>Masaüstünü, panelleri ve uygulama menüsünü gösterir.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>The panel, the application menu and the wallpaper disappear. Open programs stay open.</source>
+        <translation>Panel, uygulama menüsü ve duvar kâğıdı kaybolur. Açık programlar açık kalır.</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Window manager</source>
+        <translation>Pencere yöneticisi</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Draws all windows on the screen.</source>
+        <translation>Bütün pencereleri ekrana çizer.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Signing out</source>
+        <translation>Oturumdan çıkış</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Closes programs properly when you sign out.</source>
+        <translation>Oturumu kapattığınızda programları düzgünce kapatır.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Desktop helpers</source>
+        <translation>Masaüstü yardımcıları</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Runs small tasks of the desktop, for example for the network and the keyboard.</source>
+        <translation>Masaüstünün ağ ve klavye gibi küçük işlerini yapar.</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Quick search</source>
+        <translation>Hızlı arama</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Opens the search with Alt+Space.</source>
+        <translation>Alt+Boşluk ile aramayı açar.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Energy saving</source>
+        <translation>Enerji tasarrufu</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Dims the screen, starts sleep and controls the brightness.</source>
+        <translation>Ekranı karartır, uyku modunu başlatır ve parlaklığı ayarlar.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>The screen no longer turns off by itself, and the brightness keys stop working.</source>
+        <translation>Ekran kendiliğinden kapanmaz ve parlaklık tuşları çalışmaz.</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Keyboard shortcuts</source>
+        <translation>Klavye kısayolları</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Makes keyboard shortcuts work in every program.</source>
+        <translation>Klavye kısayollarının her programda çalışmasını sağlar.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Recently used</source>
+        <translation>Son kullanılanlar</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Remembers which files and programs you used.</source>
+        <translation>Kullandığınız dosyaları ve programları hatırlar.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>System load</source>
+        <translation>Sistem yükü</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Measures the load for the desktop&apos;s system monitor.</source>
+        <translation>Masaüstünün sistem izleyicisi için yükü ölçer.</translation>
+    </message>
+    <message>
+        <location line="+6"/>
+        <source>Permissions of apps</source>
+        <translation>Uygulama izinleri</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Lets apps open files and share the screen with your permission.</source>
+        <translation>Uygulamaların sizin izninizle dosya açmasını ve ekranı paylaşmasını sağlar.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Old tray icons</source>
+        <translation>Eski panel simgeleri</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Shows the icons of older programs next to the clock.</source>
+        <translation>Eski programların simgelerini saatin yanında gösterir.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>File search</source>
+        <translation>Dosya arama</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Keeps a list of your files, so that the search finds them quickly.</source>
+        <translation>Arama hızlı olsun diye dosyalarınızın listesini tutar.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Network folders</source>
+        <translation>Ağ klasörleri</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Opens files from network folders and phones in programs.</source>
+        <translation>Ağ klasörlerindeki ve telefonlardaki dosyaları programlarda açar.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Files over Bluetooth</source>
+        <translation>Bluetooth ile dosya</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Sends and receives files over Bluetooth.</source>
+        <translation>Bluetooth ile dosya gönderir ve alır.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Headphone buttons</source>
+        <translation>Kulaklık düğmeleri</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Makes the play button on Bluetooth headphones work.</source>
+        <translation>Bluetooth kulaklıktaki oynatma düğmesini çalıştırır.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Accessibility</source>
+        <translation>Erişilebilirlik</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Connects screen readers and other aids with programs.</source>
+        <translation>Ekran okuyucuları ve başka yardımcı araçları programlara bağlar.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Speech output</source>
+        <translation>Sesli okuma</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Reads texts aloud for programs.</source>
+        <translation>Programların metinlerini sesli okur.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Screen reader</source>
+        <translation>Ekran okuyucu</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Reads aloud what is on the screen.</source>
+        <translation>Ekranda yazanları sesli okur.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Program settings</source>
+        <translation>Program ayarları</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Saves the settings of programs such as those from GNOME.</source>
+        <translation>GNOME programları gibi programların ayarlarını saklar.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Your folders</source>
+        <translation>Klasörleriniz</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Creates folders such as Documents, Music and Pictures.</source>
+        <translation>Belgeler, Müzik ve Resimler gibi klasörleri oluşturur.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Location</source>
+        <translation>Konum</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Tells programs where you are if you allow it.</source>
+        <translation>İzin verirseniz programlara nerede olduğunuzu bildirir.</translation>
+    </message>
+    <message>
+        <location line="+4"/>
+        <source>Your session can close at once. Save your work first.</source>
+        <translation>Oturumunuz hemen kapanabilir. Önce çalışmanızı kaydedin.</translation>
+    </message>
+    <message>
+        <location line="+18"/>
+        <source>The computer turns off at once. Unsaved work is lost.</source>
+        <translation>Bilgisayar hemen kapanır. Kaydetmediğiniz çalışmalar kaybolur.</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>The computer restarts at once. Unsaved work is lost.</source>
+        <translation>Bilgisayar hemen yeniden başlar. Kaydetmediğiniz çalışmalar kaybolur.</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>The computer goes to sleep at once.</source>
+        <translation>Bilgisayar hemen uyku moduna geçer.</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>Everything closes at once and only a text screen remains. Unsaved work is lost.</source>
+        <translation>Her şey hemen kapanır, yalnızca bir metin ekranı kalır. Kaydetmediğiniz çalışmalar kaybolur.</translation>
+    </message>
+    <message>
+        <location line="+20"/>
+        <source>The program closes. Unsaved work in it is lost.</source>
+        <translation>Program kapanır. İçinde kaydetmediğiniz çalışma varsa kaybolur.</translation>
+    </message>
+    <message>
+        <location line="+11"/>
+        <source>A program that another program started.</source>
+        <translation>Başka bir programın başlattığı program.</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>A program that starts when you sign in.</source>
+        <translation>Oturum açtığınızda başlayan program.</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>A program you opened.</source>
+        <translation>Sizin açtığınız program.</translation>
+    </message>
+    <message>
+        <location line="+33"/>
+        <source>Does a short job while the computer starts or shuts down.</source>
+        <translation>Bilgisayar açılırken ya da kapanırken kısa bir iş yapar.</translation>
+    </message>
+</context>
+<context>
+    <name>ServiceDetails</name>
+    <message>
+        <location filename="../src/qml/components/ServiceDetails.qml" line="+36"/>
+        <source>Stopping…</source>
+        <translation>Durduruluyor…</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Restarting…</source>
+        <translation>Yeniden başlatılıyor…</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Starting…</source>
+        <translation>Başlatılıyor…</translation>
     </message>
     <message>
         <location line="+14"/>
+        <source>This can take a moment.</source>
+        <translation>Bu biraz sürebilir.</translation>
+    </message>
+    <message>
+        <location line="+4"/>
+        <source>It stops with an error each time it starts. Its log says why. If you do not need it, stop it.</source>
+        <translation>Her başladığında hata verip duruyor. Nedeni günlüğünde yazar. Size gerekmiyorsa durdurun.</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Try to restart it. If it stops again, its log says why.</source>
+        <translation>Yeniden başlatmayı deneyin. Yine durursa nedeni günlüğünde yazar.</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>It is getting ready. This can take a moment.</source>
+        <translation>Hazırlanıyor. Bu biraz sürebilir.</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Since %1. There is nothing you need to do.</source>
+        <translation>Başlama zamanı: %1. Bir şey yapmanız gerekmez.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>There is nothing you need to do.</source>
+        <translation>Bir şey yapmanız gerekmez.</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>It ran once and did its work. It does not need to stay open.</source>
+        <translation>Bir kez çalışıp işini yaptı. Açık kalması gerekmez.</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>It is closing. This can take a moment.</source>
+        <translation>Kapanıyor. Bu biraz sürebilir.</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>It is blocked, so nothing can start it.</source>
+        <translation>Engellendiği için hiçbir şey onu başlatamaz.</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>It did not start, because it is not needed at the moment.</source>
+        <translation>Şu anda gerekmediği için başlamadı.</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>It is not running now. It starts by itself when it is needed.</source>
+        <translation>Şu anda çalışmıyor. Gerektiğinde kendiliğinden başlar.</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>It is not running now. It starts the next time you sign in.</source>
+        <translation>Şu anda çalışmıyor. Bir dahaki sefere oturum açtığınızda başlar.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>It is not running now. It starts the next time the computer starts.</source>
+        <translation>Şu anda çalışmıyor. Bilgisayarı bir dahaki açışınızda başlar.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>It is not running. It starts only when you or a program starts it.</source>
+        <translation>Çalışmıyor. Yalnızca siz ya da bir program başlatırsa çalışır.</translation>
+    </message>
+    <message>
+        <location line="+6"/>
+        <source>This service is not installed on this computer.</source>
+        <translation>Bu hizmet bu bilgisayarda kurulu değil.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>You are not allowed to see the details of this service.</source>
+        <translation>Bu hizmetin ayrıntılarını görme izniniz yok.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>The system does not answer at the moment. The details come back when it does.</source>
+        <translation>Sistem şu anda yanıt vermiyor. Yanıt verince ayrıntılar geri gelir.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>The details of this service could not be read. Check again in a moment.</source>
+        <translation>Bu hizmetin ayrıntıları okunamadı. Biraz sonra yeniden denetleyin.</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>It ran, did its work and ended.</source>
+        <translation>Çalıştı, işini yaptı ve kapandı.</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>It stopped, but a program started it again right away.</source>
+        <translation>Durdu ama bir program onu hemen yeniden başlattı.</translation>
+    </message>
+    <message>
+        <location line="+8"/>
+        <source>Unit</source>
+        <translation>Birim</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Belongs to</source>
+        <translation>Kapsam</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Your own session</source>
+        <translation>Kendi oturumunuz</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>The whole system</source>
+        <translation>Bütün sistem</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Description from its package</source>
+        <translation>Paketin açıklaması</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Runtime state</source>
+        <translation>Çalışma durumu</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Startup state</source>
+        <translation>Açılış durumu</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Load state</source>
+        <translation>Yüklenme durumu</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Last result</source>
+        <translation>Son sonuç</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Main process (PID)</source>
+        <translation>Ana süreç (PID)</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Last started</source>
+        <translation>Son başlama zamanı</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Unit file</source>
+        <translation>Birim dosyası</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Message from the system</source>
+        <translation>Sistemin iletisi</translation>
+    </message>
+    <message>
+        <location line="+33"/>
+        <source>Service of your session</source>
+        <translation>Oturumunuzun hizmeti</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>System service</source>
+        <translation>Sistem hizmeti</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>%1 · program</source>
+        <translation>%1 · program</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>%1 · service of your session</source>
+        <translation>%1 · oturumunuzun hizmeti</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>%1 · system service</source>
+        <translation>%1 · sistem hizmeti</translation>
+    </message>
+    <message>
+        <location line="+15"/>
+        <source>Close details</source>
+        <translation>Ayrıntıları kapat</translation>
+    </message>
+    <message>
+        <location line="+25"/>
+        <source>Its package describes it as: %1</source>
+        <translation>Paketindeki açıklaması: %1</translation>
+    </message>
+    <message>
+        <location line="+77"/>
+        <source>Start when I sign in</source>
+        <translation>Oturum açınca başlasın</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Start with the computer</source>
+        <translation>Bilgisayar açılınca başlasın</translation>
+    </message>
+    <message>
+        <location line="+15"/>
+        <source>Even when this is off, it starts when a program needs it.</source>
+        <translation>Kapalıyken de bir program ihtiyaç duyunca onu başlatır.</translation>
+    </message>
+    <message>
+        <location line="+19"/>
         <source>Start</source>
         <translation>Başlat</translation>
     </message>
     <message>
-        <location line="+1"/>
-        <source>Stop</source>
-        <translation>Durdur</translation>
-    </message>
-    <message>
-        <location line="+1"/>
+        <location line="+14"/>
         <source>Restart</source>
         <translation>Yeniden başlat</translation>
     </message>
     <message>
-        <location line="+81"/>
-        <source>Unit Name</source>
-        <translation>Birim adı</translation>
-    </message>
-    <message>
-        <location line="+7"/>
-        <source>Scope</source>
-        <translation>Kapsam</translation>
-    </message>
-    <message>
-        <location line="+54"/>
-        <source>Main PID</source>
-        <translation>Ana PID</translation>
-    </message>
-    <message>
-        <location line="+10"/>
-        <source>Active Since</source>
-        <translation>Etkinleşme zamanı</translation>
-    </message>
-    <message>
-        <location line="+8"/>
-        <source>Unit File</source>
-        <translation>Birim dosyası</translation>
-    </message>
-    <message>
-        <location line="-673"/>
-        <source>Connection to systemd was lost. The list will reload automatically when systemd reconnects.</source>
-        <translation>systemd bağlantısı kesildi. Bağlantı geri geldiğinde liste otomatik yenilenecek.</translation>
-    </message>
-    <message>
-        <location line="+5"/>
-        <source>Unable to load services: %1</source>
-        <translation>Hizmetler yüklenemedi: %1</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Unable to load services from systemd.</source>
-        <translation>Hizmetler systemd’den yüklenemedi.</translation>
-    </message>
-    <message>
-        <location line="+7"/>
-        <source>Waiting for systemd…</source>
-        <translation>systemd bekleniyor…</translation>
-    </message>
-    <message>
-        <location line="+2"/>
-        <source>Startup configuration verified.</source>
-        <translation>Başlangıç yapılandırması doğrulandı.</translation>
-    </message>
-    <message>
-        <location line="+0"/>
-        <source>The systemd job completed.</source>
-        <translation>systemd görevi tamamlandı.</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Authorization was denied or cancelled.</source>
-        <translation>Yetkilendirme reddedildi ya da iptal edildi.</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>The target service was not found.</source>
-        <translation>Hedef hizmet bulunamadı.</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>The job outcome is unknown. Check the current service status.</source>
-        <translation>Görevin sonucu bilinmiyor. Hizmetin geçerli durumunu kontrol edin.</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <location line="+40"/>
-        <source>Connection to systemd is unavailable.</source>
-        <translation>systemd bağlantısı kullanılamıyor.</translation>
-    </message>
-    <message>
-        <location line="-39"/>
-        <source>The connection to systemd timed out before submitting the job.</source>
-        <translation>Görev gönderilmeden önce systemd bağlantısı zaman aşımına uğradı.</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>The systemd job failed (%1).</source>
-        <translation>systemd görevi başarısız oldu (%1).</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>This startup state cannot be changed here (%1).</source>
-        <translation>Bu başlangıç durumu buradan değiştirilemez (%1).</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>The startup configuration did not match the request (%1).</source>
-        <translation>Başlangıç yapılandırması istekle eşleşmedi (%1).</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>systemd rejected the request. %1</source>
-        <translation>systemd isteği reddetti. %1</translation>
-    </message>
-    <message>
-        <location line="+20"/>
-        <source>Stop %1? This interrupts the running service.</source>
-        <translation>%1 durdurulsun mu? Çalışan hizmet kesintiye uğrar.</translation>
+        <location line="+12"/>
+        <source>Stop</source>
+        <translation>Durdur</translation>
     </message>
     <message>
         <location line="+9"/>
-        <source>The selected service unit could not be found.</source>
-        <translation>Seçili hizmet birimi bulunamadı.</translation>
-    </message>
-    <message>
-        <location line="+2"/>
-        <source>Access denied while reading service details.</source>
-        <translation>Hizmet ayrıntılarını okuma izni reddedildi.</translation>
-    </message>
-    <message>
-        <location line="+3"/>
-        <source>Connection to systemd was lost while loading service details.</source>
-        <translation>Hizmet ayrıntıları yüklenirken systemd bağlantısı kesildi.</translation>
-    </message>
-    <message>
-        <location line="+4"/>
-        <source>Failed to load service details: %1</source>
-        <translation>Hizmet ayrıntıları yüklenemedi: %1</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Failed to load service details.</source>
-        <translation>Hizmet ayrıntıları yüklenemedi.</translation>
-    </message>
-    <message>
-        <location line="+291"/>
-        <source>Installed unit file (not loaded)</source>
-        <translation>Kurulu birim dosyası (yüklenmedi)</translation>
-    </message>
-    <message>
-        <location line="+84"/>
-        <source>systemd returned an empty service list for this scope.</source>
-        <translation>systemd bu kapsam için boş hizmet listesi döndürdü.</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Try clearing the search query or selecting a different status filter.</source>
-        <translation>Arama sorgusunu temizlemeyi veya başka bir durum filtresi seçmeyi deneyin.</translation>
-    </message>
-    <message>
-        <location line="+104"/>
-        <source>Enable at Startup</source>
-        <translation>Başlangıçta etkinleştir</translation>
-    </message>
-    <message>
-        <location line="+0"/>
-        <source>Disable at Startup</source>
-        <translation>Başlangıçta devre dışı bırak</translation>
-    </message>
-    <message>
-        <location line="+21"/>
-        <source>Select a service from the list to inspect its runtime state, boot configuration, last execution result, and main PID.</source>
-        <translation>Çalışma durumunu, başlangıç ayarlarını, son çalıştırma sonucunu ve ana PID’yi görmek için listeden bir hizmet seçin.</translation>
+        <source>Open its log</source>
+        <translation>Günlüğünü aç</translation>
     </message>
     <message>
         <location line="+8"/>
-        <source>Loading details for %1...</source>
-        <translation>%1 ayrıntıları yükleniyor…</translation>
+        <source>It belongs to this application, so it cannot be changed here.</source>
+        <translation>Bu uygulamaya ait olduğu için buradan değiştirilemez.</translation>
     </message>
     <message>
-        <location line="+36"/>
-        <source>Description</source>
-        <translation>Açıklama</translation>
-    </message>
-    <message>
-        <location line="+9"/>
-        <source>Runtime State</source>
-        <translation>Çalışma durumu</translation>
-    </message>
-    <message>
-        <location line="+11"/>
-        <source>Boot State</source>
-        <translation>Başlangıç durumu</translation>
-    </message>
-    <message>
-        <location line="+11"/>
-        <source>Load State</source>
-        <translation>Yüklenme durumu</translation>
-    </message>
-    <message>
-        <location line="+7"/>
-        <source>Last Result</source>
-        <translation>Son sonuç</translation>
+        <location line="+2"/>
+        <source>The system does not let this service be stopped by hand.</source>
+        <translation>Sistem bu hizmetin elle durdurulmasına izin vermez.</translation>
     </message>
     <message>
         <location line="+12"/>
-        <source>None</source>
-        <translation>Yok</translation>
+        <source>Technical details</source>
+        <translation>Teknik ayrıntılar</translation>
     </message>
+</context>
+<context>
+    <name>ServiceList</name>
     <message>
-        <location line="+23"/>
-        <source>Model ID</source>
-        <translation>Model kimliği</translation>
-    </message>
-    <message>
-        <location line="-636"/>
-        <source>%1: %2</source>
-        <translation>%1: %2</translation>
-    </message>
-    <message>
-        <location line="+566"/>
-        <location line="+38"/>
-        <source>—</source>
-        <translation>—</translation>
-    </message>
-    <message>
-        <location line="-654"/>
-        <source>%1: connecting to systemd…</source>
-        <translation>%1: systemd bağlantısı kuruluyor…</translation>
+        <location filename="../src/qml/components/ServiceList.qml" line="+79"/>
+        <source>Stopped with an error</source>
+        <translation>Hata verenler</translation>
     </message>
     <message>
         <location line="+1"/>
-        <source>%1: reconnecting to systemd…</source>
-        <translation>%1: systemd bağlantısı yeniden kuruluyor…</translation>
+        <source>Running</source>
+        <translation>Çalışanlar</translation>
     </message>
     <message>
         <location line="+1"/>
-        <source>%1: could not connect to systemd. Check the D-Bus connection and retry.</source>
-        <translation>%1: systemd bağlantısı kurulamadı. D-Bus bağlantısını denetleyin ve tekrar deneyin.</translation>
+        <source>Finished their work</source>
+        <translation>İşini bitirenler</translation>
     </message>
     <message>
         <location line="+1"/>
-        <source>%1: no systemd manager was found on this bus.</source>
-        <translation>%1: bu D-Bus üzerinde systemd yöneticisi bulunamadı.</translation>
+        <source>Off</source>
+        <translation>Kapalı olanlar</translation>
+    </message>
+    <message>
+        <location line="+17"/>
+        <source>Services</source>
+        <translation>Hizmetler</translation>
+    </message>
+    <message>
+        <location line="+232"/>
+        <source>Show all services</source>
+        <translation>Bütün hizmetleri göster</translation>
+    </message>
+</context>
+<context>
+    <name>ServicesPage</name>
+    <message>
+        <location filename="../src/qml/pages/ServicesPage.qml" line="+303"/>
+        <source>Services</source>
+        <translation>Hizmetler</translation>
+    </message>
+    <message>
+        <location line="+10"/>
+        <source>Check again</source>
+        <translation>Yeniden denetle</translation>
+    </message>
+    <message>
+        <location line="+53"/>
+        <source>Whole system</source>
+        <translation>Bütün sistem</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Your own session</source>
+        <translation>Kendi oturumunuz</translation>
+    </message>
+    <message>
+        <location line="+11"/>
+        <source>Search: printer, sound, Bluetooth…</source>
+        <translation>Ara: yazıcı, ses, bluetooth…</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Search the services</source>
+        <translation>Hizmetlerde ara</translation>
+    </message>
+    <message>
+        <location line="+21"/>
+        <source>Clear search</source>
+        <translation>Aramayı temizle</translation>
+    </message>
+    <message>
+        <location line="+31"/>
+        <source>Which services are shown</source>
+        <translation>Gösterilen hizmetler</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>All</source>
+        <translation>Hepsi</translation>
+    </message>
+    <message>
+        <location line="-268"/>
+        <source>Start</source>
+        <translation>Başlat</translation>
+    </message>
+    <message>
+        <location line="-3"/>
+        <source>Stop</source>
+        <translation>Durdur</translation>
+    </message>
+    <message>
+        <location line="-79"/>
+        <source>Overall</source>
+        <translation>Genel durum</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>The services cannot be read</source>
+        <translation>Hizmetler okunamıyor</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>You are not allowed to see them.</source>
+        <translation>Bunları görme izniniz yok.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>The system does not answer at the moment. The list comes back by itself.</source>
+        <translation>Sistem şu anda yanıt vermiyor. Liste kendiliğinden geri gelir.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>The system does not answer at the moment. Try again in a little while.</source>
+        <translation>Sistem şu anda yanıt vermiyor. Biraz sonra yeniden deneyin.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Try again</source>
+        <translation>Yeniden dene</translation>
+    </message>
+    <message numerus="yes">
+        <location line="+3"/>
+        <source>%n service(s) stopped with an error</source>
+        <translation>
+            <numerusform>%n hizmet hata verip durdu</numerusform>
+        </translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Show</source>
+        <translation>Göster</translation>
     </message>
     <message>
         <location line="+4"/>
-        <source>%1: system policy denied permission to list units.</source>
-        <translation>%1: sistem ilkesi birimlerin listelenmesine izin vermedi.</translation>
+        <source>No services were found</source>
+        <translation>Hiç hizmet bulunamadı</translation>
     </message>
     <message>
-        <location line="-9"/>
-        <source>User services</source>
-        <translation>Kullanıcı hizmetleri</translation>
+        <location line="+1"/>
+        <source>The system did not report any.</source>
+        <translation>Sistem hiçbir hizmet bildirmedi.</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Reading the services…</source>
+        <translation>Hizmetler okunuyor…</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>This takes a moment.</source>
+        <translation>Bu biraz sürer.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Everything is fine</source>
+        <translation>Her şey yolunda</translation>
+    </message>
+    <message numerus="yes">
+        <location line="+1"/>
+        <source>%n service(s) run in the background, none of them stopped with an error. Last checked at %1.</source>
+        <translation>
+            <numerusform>Arka planda %n hizmet çalışıyor, hiçbiri hata vermedi. Son denetim: %1</numerusform>
+        </translation>
+    </message>
+    <message>
+        <location line="+9"/>
+        <source>Being restarted…</source>
+        <translation>Yeniden başlatılıyor…</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>This service stops and starts again all the time</source>
+        <translation>Bu hizmet sürekli durup yeniden başlıyor</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>This program stopped with an error</source>
+        <translation>Bu program hata verip kapandı</translation>
     </message>
     <message>
         <location line="+0"/>
-        <source>System services</source>
-        <translation>Sistem hizmetleri</translation>
+        <source>This service stopped with an error</source>
+        <translation>Bu hizmet hata verip durdu</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <location line="+62"/>
+        <source>Its task: %1 This is not done until it runs again.</source>
+        <translation>Görevi: %1 Yeniden çalışana kadar bu iş yapılamaz.</translation>
+    </message>
+    <message>
+        <location line="-61"/>
+        <source>What it does for the system is missing until it runs again.</source>
+        <translation>Yeniden çalışana kadar sistemde yaptığı iş eksik kalır.</translation>
+    </message>
+    <message>
+        <location line="+4"/>
+        <location line="+3"/>
+        <source>Open its log</source>
+        <translation>Günlüğünü aç</translation>
+    </message>
+    <message>
+        <location line="-2"/>
+        <source>Its log says why.</source>
+        <translation>Nedeni günlüğünde yazar.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <location line="+41"/>
+        <source>Restart</source>
+        <translation>Yeniden başlat</translation>
+    </message>
+    <message numerus="yes">
+        <location line="-35"/>
+        <source>%1 and %n more</source>
+        <translation>
+            <numerusform>%1 ve %n hizmet daha</numerusform>
+        </translation>
+    </message>
+    <message>
+        <location line="+25"/>
+        <source>Its package describes it as: %1</source>
+        <translation>Paketindeki açıklaması: %1</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>Should “%1” no longer start with the computer?</source>
+        <translation>“%1” artık bilgisayarla birlikte başlamasın mı?</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>The next time the computer starts, the sign-in screen or the desktop may be missing.</source>
+        <translation>Bilgisayarı bir dahaki açışınızda giriş ekranı ya da masaüstü gelmeyebilir.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Turn off</source>
+        <translation>Kapat</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Stop “%1”?</source>
+        <translation>“%1” durdurulsun mu?</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Restart “%1”?</source>
+        <translation>“%1” yeniden başlatılsın mı?</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Start “%1”?</source>
+        <translation>“%1” başlatılsın mı?</translation>
+    </message>
+    <message>
+        <location line="+5"/>
+        <source>Your session can close at once. Save your work first.</source>
+        <translation>Oturumunuz hemen kapanabilir. Önce çalışmanızı kaydedin.</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>This application does not know what this service does. Start it only if you need it.</source>
+        <translation>Bu uygulama bu hizmetin ne yaptığını bilmiyor. Yalnızca size gerekiyorsa başlatın.</translation>
+    </message>
+    <message>
+        <location line="+7"/>
+        <source>It has already done its work. Stopping it can undo what it set up.</source>
+        <translation>İşini zaten bitirdi. Durdurursanız yaptığı ayarlar geri alınabilir.</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>This application does not know what this service does. Programs that need it can stop working.</source>
+        <translation>Bu uygulama bu hizmetin ne yaptığını bilmiyor. Ona ihtiyaç duyan programlar çalışmayabilir.</translation>
+    </message>
+    <message>
+        <location line="+5"/>
+        <source>It starts again by itself when a program needs it.</source>
+        <translation>Bir program ihtiyaç duyunca bu hizmet kendiliğinden yeniden başlar.</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>It starts again the next time you sign in.</source>
+        <translation>Bir dahaki sefere oturum açtığınızda bu hizmet yeniden başlar.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>It starts again the next time the computer starts.</source>
+        <translation>Bilgisayarı bir dahaki açışınızda bu hizmet yeniden başlar.</translation>
+    </message>
+    <message>
+        <location line="+71"/>
+        <source>Cancel</source>
+        <translation>İptal</translation>
+    </message>
+    <message>
+        <location line="+175"/>
+        <source>Running</source>
+        <comment>several services</comment>
+        <translation>Çalışanlar</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Stopped with an error</source>
+        <comment>several services</comment>
+        <translation>Hata verenler</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Finished their work</source>
+        <comment>several services</comment>
+        <translation>İşini bitirenler</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Off</source>
+        <comment>several services</comment>
+        <translation>Kapalı olanlar</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Start when you sign in</source>
+        <comment>several services</comment>
+        <translation>Oturumla başlayanlar</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Start with the computer</source>
+        <comment>several services</comment>
+        <translation>Bilgisayarla başlayanlar</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Do not start by themselves</source>
+        <comment>several services</comment>
+        <translation>Kendiliğinden başlamayanlar</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Start when they are needed</source>
+        <comment>several services</comment>
+        <translation>Gerektiğinde başlayanlar</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Blocked</source>
+        <comment>several services</comment>
+        <translation>Engellenenler</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Not used at all</source>
+        <comment>several services</comment>
+        <translation>Hiç kullanılmayanlar</translation>
+    </message>
+    <message>
+        <location line="+26"/>
+        <source>No service matches “%1”.</source>
+        <translation>“%1” ile eşleşen hizmet yok.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>No service stopped with an error.</source>
+        <translation>Hata verip duran hizmet yok.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>There is no such service.</source>
+        <translation>Böyle bir hizmet yok.</translation>
     </message>
 </context>
 <context>
@@ -8101,11 +9680,13 @@ Yalnız bu koşulları kabul ediyorsanız devam edin.</translation>
     </message>
     <message>
         <location line="+20"/>
+        <location line="+34"/>
+        <location line="+2"/>
         <source>Running</source>
         <translation>Çalışıyor</translation>
     </message>
     <message>
-        <location line="+1"/>
+        <location line="-35"/>
         <source>Waiting</source>
         <translation>Bekliyor</translation>
     </message>
@@ -8166,6 +9747,96 @@ Yalnız bu koşulları kabul ediyorsanız devam edin.</translation>
     </message>
     <message>
         <location line="+7"/>
+        <source>Keeps restarting</source>
+        <translation>Sürekli yeniden başlıyor</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Stopped with an error</source>
+        <translation>Hata verip durdu</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Finished its work</source>
+        <translation>İşini bitirdi</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>Starting</source>
+        <translation>Başlıyor</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Stopping</source>
+        <translation>Kapanıyor</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Blocked</source>
+        <translation>Engellenmiş</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Off</source>
+        <translation>Kapalı</translation>
+    </message>
+    <message>
+        <location line="+7"/>
+        <source>It started, but then stopped with an error. Its log says why.</source>
+        <translation>Başladı ama sonra hata verip durdu. Nedeni günlüğünde yazar.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Nothing was changed, because permission was not given.</source>
+        <translation>İzin verilmediği için hiçbir şey değişmedi.</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>It could not be started, because another service it needs did not start.</source>
+        <translation>Başlatılamadı, çünkü ihtiyaç duyduğu başka bir hizmet başlamadı.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>It could not be stopped. Its log says why.</source>
+        <translation>Durdurulamadı. Nedeni günlüğünde yazar.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>It could not be started. Its log says why.</source>
+        <translation>Başlatılamadı. Nedeni günlüğünde yazar.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>This service is no longer installed.</source>
+        <translation>Bu hizmet artık kurulu değil.</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>The system did not answer, so nothing was changed. Try again.</source>
+        <translation>Sistem yanıt vermediği için hiçbir şey değişmedi. Yeniden deneyin.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>The system did not say whether it worked. The state shown is the current one.</source>
+        <translation>Sistem işlemin sonucunu bildirmedi. Görünen durum şu anki durumdur.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>The system does not let this setting be changed.</source>
+        <translation>Sistem bu ayarın değiştirilmesine izin vermiyor.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>The setting did not stay as you chose it. Try again.</source>
+        <translation>Ayar seçtiğiniz gibi kalmadı. Yeniden deneyin.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>The system refused the request.</source>
+        <translation>Sistem isteği geri çevirdi.</translation>
+    </message>
+    <message>
+        <location line="+8"/>
         <source>Page or window content</source>
         <translation>Sayfa veya pencere içeriği</translation>
     </message>

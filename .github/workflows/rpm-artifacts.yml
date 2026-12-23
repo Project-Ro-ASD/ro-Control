@@ -76,6 +76,8 @@ jobs:
     runs-on: ${{ matrix.runs_on }}
     needs: [metadata, source-archive]
     timeout-minutes: 60
+    # Ro-ASD is built on Fedora 44. A failure on Fedora 45 is only reported.
+    continue-on-error: ${{ matrix.fedora == 45 }}
     strategy:
       fail-fast: false
       matrix:

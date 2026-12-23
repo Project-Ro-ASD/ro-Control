@@ -1,8 +1,9 @@
 # Fedora 45 readiness and host qualification
 
 Version 1.3.5 builds Fedora 44/45 on native x86_64 and aarch64.
-`release.yml` validates the complete release candidate; `rpm-artifacts.yml`
-also produces both distributions on main/manual runs. Fedora-specific binary
+`release.yml` validates both on pull requests, where a failure on Fedora 45 is
+only reported, and Fedora 44 alone on a tag; `rpm-artifacts.yml` also produces
+both distributions on main/manual runs. Fedora-specific binary
 RPMs and SRPMs must remain in separate sets. Ro-Repo V2 currently accepts only
 Fedora 44; Fedora 45 distribution-channel support requires downstream review.
 No tag, release, repository submission or Beta promotion is performed by this guide.

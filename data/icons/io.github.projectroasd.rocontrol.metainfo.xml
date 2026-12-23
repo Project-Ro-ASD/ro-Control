@@ -47,6 +47,12 @@
 	</categories>
 
 	<releases>
+		<release version="1.5.1" type="stable" date="2026-12-23">
+			<description>
+				<p>The background service ends when ro-Control is closed and nothing needs it. It uses less memory and asks the graphics card only when its values are needed. The services page says in plain words which service stopped, what it is for and what happens when you stop it.</p>
+				<p xml:lang="tr">Arka plan hizmeti, ro-Control kapanınca ve işi kalmayınca kendini kapatır. Daha az bellek kullanır, ekran kartına yalnız değerleri gerektiğinde sorar. Hizmetler sayfası hangi hizmetin durduğunu, ne işe yaradığını ve durdurunca ne olacağını açık bir dille söyler.</p>
+			</description>
+		</release>
 		<release version="1.5.0" type="stable" date="2026-12-23">
 			<description>
 				<p>The process page groups processes by application. The driver page picks the NVIDIA driver that supports the installed card and explains Secure Boot. System Health, Power and ASUS settings say in plain words what is wrong and what to do. The fan speed of NVIDIA cards can be set, and the background service asks the graphics card far less often.</p>

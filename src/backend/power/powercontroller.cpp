@@ -538,20 +538,22 @@ static QString readGpuPowerMetrics() {
 void PowerController::queryPowerMetrics() {
   if (!m_supported)
     return;
-  m_metricsAge.start();
   updatePowerMetrics(readGpuPowerMetrics());
+  m_metricsAge.start();
 }
 
-void PowerController::refreshMetrics() {
-  if (!m_metricsAge.isValid() || m_metricsAge.hasExpired(m_timer.interval()))
-    queryPowerMetricsAsync();
+bool PowerController::refreshMetrics(int maxAgeMs) {
+  if (!m_supported || (!m_gpuPowerQueryPending && m_metricsAge.isValid() &&
+                       !m_metricsAge.hasExpired(maxAgeMs)))
+    return false;
+  queryPowerMetricsAsync();
+  return true;
 }
 
 void PowerController::queryPowerMetricsAsync() {
   if (!m_supported || m_gpuPowerQueryPending)
     return;
   m_gpuPowerQueryPending = true;
-  m_metricsAge.start();
   const auto revision = m_gpuPowerRevision;
   auto *watcher = new QFutureWatcher<QString>(this);
   connect(watcher, &QFutureWatcherBase::finished, this,
@@ -560,6 +562,8 @@ void PowerController::queryPowerMetricsAsync() {
             m_gpuPowerQueryPending = false;
             if (revision == m_gpuPowerRevision)
               updatePowerMetrics(watcher->result());
+            m_metricsAge.start();
+            emit metricsRefreshed();
           });
   watcher->setFuture(QtConcurrent::run(readGpuPowerMetrics));
 }

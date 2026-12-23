@@ -1,4 +1,4 @@
-%global upstream_version %{!?upstream_version:1.5.0}%{?upstream_version}
+%global upstream_version %{!?upstream_version:1.5.1}%{?upstream_version}
 %global package_release 1
 %global debug_package %{nil}
 
@@ -131,6 +131,10 @@ fi
 %{_prefix}/lib/systemd/user/ro-control.service
 
 %changelog
+* Wed Dec 23 2026 ro-Control maintainers - 1.5.1-1
+- The background service ends when nothing needs it and uses less memory.
+- The services page says in plain words what each service is for.
+
 * Wed Dec 23 2026 ro-Control maintainers - 1.5.0-1
 - New driver, process, System Health, Power and ASUS pages.
 - The NVIDIA driver that supports the installed card is chosen automatically.

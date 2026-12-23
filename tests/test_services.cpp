@@ -1,9 +1,13 @@
+#include <QAbstractItemModelTester>
+#include <QFontMetricsF>
 #include <QGuiApplication>
 #include <QQmlComponent>
 #include <QQmlEngine>
 #include <QQuickItem>
+#include <QQuickWindow>
 #include <QSignalSpy>
 #include <QTest>
+#include <QTranslator>
 #include <QUrl>
 
 #include "logs/logmanager.h"
@@ -12,10 +16,15 @@
 #include "monitor/networkmonitor.h"
 #include "monitor/processmonitor.h"
 #include "monitor/rammonitor.h"
+#include "services/serviceguide.h"
 #include "services/servicemanager.h"
 #include "services/servicetypes.h"
 #include "services/systemdprovider.h"
 #include "system/healthguard.h"
+
+#include <algorithm>
+#include <memory>
+#include <optional>
 
 using namespace RoControl;
 
@@ -37,7 +46,11 @@ public:
       return;
     }
 
-    ServiceListResult res = nextListResult;
+    ServiceListResult res =
+        scope == ServiceScope::User && userServices
+            ? ServiceListResult{true, scope,         ProviderErrorKind::None,
+                                {},   *userServices, false}
+            : nextListResult;
     res.scope = scope;
     QMetaObject::invokeMethod(
         this,
@@ -57,10 +70,28 @@ public:
 
     ServiceDetailResult res = nextDetailResult;
     res.serviceId = serviceId;
+    if (detailsFromList) {
+      const auto &services = nextListResult.services;
+      const auto listed = std::find_if(
+          services.cbegin(), services.cend(),
+          [&](const auto &item) { return item.id == serviceId.toKey(); });
+      res.ok = listed != services.cend();
+      if (res.ok)
+        res.detail.summary = *listed;
+      else
+        res.errorKind = ProviderErrorKind::NotFound;
+      res.detail.canStart = res.detail.canStop = res.ok;
+    }
     QMetaObject::invokeMethod(
         this,
         [this, requestId, res]() { emit serviceDetailFetched(requestId, res); },
         Qt::QueuedConnection);
+  }
+
+  bool runServiceAction(const ServiceId &id, const QString &action,
+                        bool) override {
+    actions.append(action + QLatin1Char(' ') + id.toKey());
+    return true;
   }
 
   bool isConnected(ServiceScope) const override { return connected; }
@@ -87,7 +118,11 @@ public:
   ServiceId lastDetailId;
   quint64 lastDetailRequestId = 0;
   ServiceListResult nextListResult;
+  std::optional<QVector<ServiceSummary>> userServices;
   ServiceDetailResult nextDetailResult;
+  // Answers with what the list says about the service instead
+  bool detailsFromList = false;
+  QStringList actions;
 };
 
 ServiceSummary makeSummary(ServiceScope scope, const QString &name,
@@ -110,7 +145,118 @@ ServiceSummary makeSummary(ServiceScope scope, const QString &name,
   return s;
 }
 
+ServiceSummary summaryOf(const QString &name, const QString &activeState,
+                         const QString &subState = {},
+                         ServiceScope scope = ServiceScope::System) {
+  auto s =
+      makeSummary(scope, name, name, activeState, QStringLiteral("enabled"));
+  if (!subState.isEmpty())
+    s.subState = subState;
+  return s;
+}
+
+// The unit names in the order in which the list shows them
+QStringList listed(ServiceManager &manager) {
+  QStringList names;
+  auto *model = manager.servicesModel();
+  for (int row = 0; row < model->rowCount(); ++row)
+    names << model->index(row, 0).data(ServiceListModel::NameRole).toString();
+  return names;
+}
+
 } // namespace
+
+// The page as it is, in a window of its own.
+class ShownPage {
+public:
+  explicit ShownPage(ServiceManager &manager) {
+    QQmlComponent component(&m_engine, QUrl::fromLocalFile(QStringLiteral(
+                                           RO_CONTROL_SOURCE_DIR
+                                           "/src/qml/pages/ServicesPage.qml")));
+    m_page.reset(
+        qobject_cast<QQuickItem *>(component.createWithInitialProperties(
+            {{QStringLiteral("serviceManager"),
+              QVariant::fromValue(&manager)}})));
+    if (!m_page) {
+      qWarning() << component.errors();
+      return;
+    }
+    m_window.resize(1100, 700);
+    m_page->setParentItem(m_window.contentItem());
+    m_page->setSize(m_window.size());
+    m_window.show();
+  }
+
+  explicit operator bool() const { return m_page != nullptr; }
+
+  void resize(const QSize &size, double uiScale) {
+    m_page->setProperty("uiScale", uiScale);
+    m_window.resize(size);
+    m_page->setSize(size);
+  }
+
+  QQuickItem *list() const { return find("servicesListView"); }
+
+  // Popups are not children of the page.
+  QQuickItem *find(const char *name) const {
+    const QString wanted = QString::fromLatin1(name);
+    if (auto *item = m_page->findChild<QQuickItem *>(wanted))
+      return item;
+    return m_window.findChild<QQuickItem *>(wanted);
+  }
+
+  bool shows(const char *name) const {
+    const auto *item = find(name);
+    return item && item->isVisible();
+  }
+
+  bool asks() const {
+    const auto *dialog =
+        m_page->findChild<QObject *>(QStringLiteral("serviceConfirmDialog"));
+    return dialog && dialog->property("visible").toBool();
+  }
+
+  QString question() const {
+    const auto *dialog =
+        m_page->findChild<QObject *>(QStringLiteral("serviceConfirmDialog"));
+    return dialog->property("question")
+        .value<QJSValue>()
+        .toVariant()
+        .toMap()
+        .value(QStringLiteral("lines"))
+        .toStringList()
+        .join(QLatin1Char('\n'));
+  }
+
+  // The row of a service, as long as all of it is on screen
+  QQuickItem *rowInView(const QString &serviceId) const {
+    const double top = list()->property("contentY").toDouble();
+    const auto rows =
+        list()->property("contentItem").value<QQuickItem *>()->childItems();
+    for (QQuickItem *row : rows) {
+      if (row->property("serviceId").toString() == serviceId &&
+          row->isVisible() && row->y() >= top &&
+          row->y() + row->height() <= top + list()->height())
+        return row;
+    }
+    return nullptr;
+  }
+
+  void click(QQuickItem *item) {
+    // A message that comes or goes moves what is below it.
+    QTest::qWait(50);
+    QTest::mouseClick(
+        &m_window, Qt::LeftButton, {},
+        item->mapToScene(QPointF(item->width() / 2, item->height() / 2))
+            .toPoint());
+  }
+  void click(const char *name) { click(find(name)); }
+
+private:
+  QQmlEngine m_engine;
+  QQuickWindow m_window;
+  std::unique_ptr<QQuickItem> m_page;
+};
 
 class ServicesTest : public QObject {
   Q_OBJECT
@@ -126,7 +272,20 @@ private slots:
   void staleAsyncResponsesAreIgnored();
   void resolveProcessServiceOutcomeRules();
   void openServiceAndOpenWithFilter();
+  void guideDescribesKnownAndUnknownServices();
+  void unitsNobodyCanUseAreLeftOut();
+  void listIsDividedByWhatServicesDo();
+  void listChangesInPlace();
+  void searchFindsWordsWithoutTheirAccents();
+  void failuresOfBothScopesAreReported();
+  void openedServiceIsFoundInTheList();
+  void detailStaysWhileItIsReadAgain();
+  void startedServiceIsCheckedOnceMore();
+  void anotherLanguageDescribesTheServicesAgain();
   void servicesPageQmlLoadsCleanly();
+  void pageShowsTheServiceItIsAskedFor();
+  void pageAsksOnlyWhereItMatters();
+  void pageLeavesRoomForTheListAndTheFilters();
   void systemMonitorAndOverviewPagesLoadAndNavigate();
   void liveSystemdDBusSmokeTest();
   void liveProcessToServiceToLogsChain();
@@ -284,9 +443,8 @@ void ServicesTest::searchAndStatusFiltersKeepRuntimeAndBootStatesSeparate() {
   QTRY_COMPARE(manager.providerState(), QStringLiteral("ready"));
 
   QCOMPARE(manager.totalCount(), 4);
-  QCOMPARE(manager.activeCount(), 1);
+  QCOMPARE(manager.runningCount(), 1);
   QCOMPARE(manager.failedCount(), 1);
-  QCOMPARE(manager.inactiveCount(), 2);
   QCOMPARE(manager.filteredCount(), 4);
 
   // Search by description
@@ -500,6 +658,467 @@ void ServicesTest::staleAsyncResponsesAreIgnored() {
   QCOMPARE(manager.totalCount(), 1);
 }
 
+void ServicesTest::guideDescribesKnownAndUnknownServices() {
+  const ServiceGuide guide;
+  const auto describe = [&](const QString &name, const QString &description,
+                            ServiceScope scope = ServiceScope::System) {
+    return guide.describe(makeSummary(scope, name, description,
+                                      QStringLiteral("active"),
+                                      QStringLiteral("enabled")));
+  };
+
+  const auto printers = describe(QStringLiteral("cups.service"),
+                                 QStringLiteral("CUPS Scheduler"));
+  QVERIFY(printers.known);
+  QCOMPARE(printers.title, QStringLiteral("Printers"));
+  QCOMPARE(printers.purpose, QStringLiteral("Sends documents to the printer."));
+  QVERIFY(!printers.stopEffect.isEmpty());
+  QVERIFY(!printers.holdsSession);
+
+  // One entry stands for all instances.
+  const auto session = describe(QStringLiteral("user@1000.service"),
+                                QStringLiteral("User Manager for UID 1000"));
+  QVERIFY(session.known);
+  QVERIFY(session.holdsSession);
+  QVERIFY(session.delicate);
+  QVERIFY(!session.stopEffect.isEmpty());
+
+  // A restart is harmless for most services, but not for all.
+  QVERIFY(!printers.delicate);
+  QVERIFY(describe(QStringLiteral("fwupd.service"), {}).delicate);
+  QVERIFY(describe(QStringLiteral("akmods@6.19.service"), {}).delicate);
+
+  const auto off = describe(QStringLiteral("systemd-poweroff.service"), {});
+  QVERIFY(!off.startEffect.isEmpty());
+
+  // Nothing is made up about a service that is not in the guide.
+  const auto unknown = describe(QStringLiteral("stratisd.service"),
+                                QStringLiteral("Stratis daemon"));
+  QVERIFY(!unknown.known);
+  QCOMPARE(unknown.title, QStringLiteral("stratisd"));
+  QVERIFY(unknown.purpose.isEmpty());
+
+  const auto step = describe(QStringLiteral("systemd-sysctl.service"), {});
+  QVERIFY(!step.known);
+  QCOMPARE(step.title, QStringLiteral("systemd-sysctl"));
+  QVERIFY(!step.purpose.isEmpty());
+
+  // Applications that run as services of the session
+  const QString autostart =
+      QStringLiteral("app-org.kde.kgpg@autostart.service");
+  const auto app =
+      describe(autostart, QStringLiteral("KGpg"), ServiceScope::User);
+  QVERIFY(app.program);
+  QVERIFY(app.known);
+  QCOMPARE(app.title, QStringLiteral("KGpg"));
+  QVERIFY(!app.stopEffect.isEmpty());
+  QVERIFY(app.delicate);
+  QVERIFY(!describe(autostart, QStringLiteral("KGpg")).program);
+  const auto unnamed =
+      describe(QStringLiteral("app-nm\\x2dapplet@autostart.service"), {},
+               ServiceScope::User);
+  QCOMPARE(unnamed.title, QStringLiteral("nm-applet"));
+  const auto opened =
+      describe(QStringLiteral("app-org.kde.kate-4f2a9c.service"),
+               QStringLiteral("Kate"), ServiceScope::User);
+  QCOMPARE(opened.title, QStringLiteral("Kate"));
+  QVERIFY(!opened.stopEffect.isEmpty());
+  const auto helper =
+      describe(QStringLiteral("dbus-:1.42-org.a11y.atspi.Registry@0.service"),
+               {}, ServiceScope::User);
+  QVERIFY(helper.program);
+  QCOMPARE(helper.title, QStringLiteral("org.a11y.atspi.Registry"));
+}
+
+void ServicesTest::unitsNobodyCanUseAreLeftOut() {
+  auto missing =
+      summaryOf(QStringLiteral("missing.service"), QStringLiteral("inactive"));
+  missing.loadState = QStringLiteral("not-found");
+  auto lost =
+      summaryOf(QStringLiteral("lost.service"), QStringLiteral("failed"));
+  lost.loadState = QStringLiteral("not-found");
+  auto secondName = summaryOf(QStringLiteral("dbus-org.bluez.service"),
+                              QStringLiteral("inactive"));
+  secondName.unitFileState = QStringLiteral("alias");
+
+  MockSystemdProvider provider;
+  provider.nextListResult.ok = true;
+  provider.nextListResult.services = {
+      missing, lost, secondName,
+      summaryOf(QStringLiteral("getty@.service"), QStringLiteral("inactive")),
+      summaryOf(QStringLiteral("getty@tty1.service"),
+                QStringLiteral("active"))};
+  ServiceManager manager(&provider);
+  QSignalSpy snapshots(&manager, &ServiceManager::diagnosticSnapshot);
+  manager.refresh();
+  QTRY_COMPARE(manager.providerState(), QStringLiteral("ready"));
+
+  // A unit that is gone still shows up if it stopped with an error.
+  QCOMPARE(listed(manager),
+           QStringList({QStringLiteral("lost.service"),
+                        QStringLiteral("getty@tty1.service")}));
+  QCOMPARE(manager.totalCount(), 2);
+  QCOMPARE(snapshots.count(), 1);
+  QCOMPARE(snapshots.at(0).at(0).value<ServiceListResult>().services.size(), 5);
+}
+
+void ServicesTest::listIsDividedByWhatServicesDo() {
+  MockSystemdProvider provider;
+  provider.nextListResult.ok = true;
+  provider.nextListResult.services = {
+      summaryOf(QStringLiteral("aaa.service"), QStringLiteral("active")),
+      summaryOf(QStringLiteral("bluetooth.service"), QStringLiteral("active")),
+      summaryOf(QStringLiteral("cups.service"), QStringLiteral("inactive")),
+      summaryOf(QStringLiteral("loop.service"), QStringLiteral("activating"),
+                QStringLiteral("auto-restart")),
+      summaryOf(QStringLiteral("once.service"), QStringLiteral("active"),
+                QStringLiteral("exited")),
+      summaryOf(QStringLiteral("slow.service"), QStringLiteral("activating"),
+                QStringLiteral("start")),
+      summaryOf(QStringLiteral("zzz.service"), QStringLiteral("failed"))};
+  ServiceManager manager(&provider);
+  manager.refresh();
+  QTRY_COMPARE(manager.providerState(), QStringLiteral("ready"));
+
+  // Errors first, then what runs. Services with a plain name lead each part.
+  QCOMPARE(
+      listed(manager),
+      QStringList(
+          {QStringLiteral("loop.service"), QStringLiteral("zzz.service"),
+           QStringLiteral("bluetooth.service"), QStringLiteral("aaa.service"),
+           QStringLiteral("slow.service"), QStringLiteral("once.service"),
+           QStringLiteral("cups.service")}));
+  QCOMPARE(manager.sectionCounts(),
+           QVariantMap({{QStringLiteral("failed"), 2},
+                        {QStringLiteral("running"), 3},
+                        {QStringLiteral("finished"), 1},
+                        {QStringLiteral("stopped"), 1}}));
+  QCOMPARE(manager.runningCount(), 3);
+  // The same number as on the Overview and System Health pages
+  QCOMPARE(manager.failedCount(), 1);
+
+  manager.setStatusFilter(QStringLiteral("finished"));
+  QCOMPARE(listed(manager), QStringList({QStringLiteral("once.service")}));
+  QCOMPARE(manager.sectionCounts(),
+           QVariantMap({{QStringLiteral("finished"), 1}}));
+  manager.setStatusFilter(QStringLiteral("failed"));
+  QCOMPARE(manager.filteredCount(), 2);
+}
+
+void ServicesTest::listChangesInPlace() {
+  MockSystemdProvider provider;
+  provider.nextListResult.ok = true;
+  auto &services = provider.nextListResult.services;
+  services = {
+      summaryOf(QStringLiteral("a.service"), QStringLiteral("active")),
+      summaryOf(QStringLiteral("b.service"), QStringLiteral("active")),
+      summaryOf(QStringLiteral("c.service"), QStringLiteral("active")),
+      summaryOf(QStringLiteral("d.service"), QStringLiteral("inactive"))};
+  ServiceManager manager(&provider);
+  const QAbstractItemModelTester tester(
+      manager.servicesModel(),
+      QAbstractItemModelTester::FailureReportingMode::QtTest);
+  manager.refresh();
+  QTRY_COMPARE(manager.providerState(), QStringLiteral("ready"));
+
+  auto *model = manager.servicesModel();
+  QSignalSpy reset(model, &QAbstractItemModel::modelReset);
+  QSignalSpy layout(model, &QAbstractItemModel::layoutChanged);
+  QSignalSpy removed(model, &QAbstractItemModel::rowsRemoved);
+  QSignalSpy inserted(model, &QAbstractItemModel::rowsInserted);
+  QSignalSpy changed(model, &QAbstractItemModel::dataChanged);
+
+  // Nothing new, nothing to redraw
+  manager.refresh();
+  QTRY_VERIFY(!manager.loading());
+  QCOMPARE(removed.count() + inserted.count() + changed.count(), 0);
+
+  services[0].unitFileState = QStringLiteral("disabled");
+  services[1] =
+      summaryOf(QStringLiteral("b.service"), QStringLiteral("failed"));
+  services[2] =
+      summaryOf(QStringLiteral("e.service"), QStringLiteral("inactive"));
+  manager.refresh();
+  QTRY_VERIFY(!manager.loading());
+  QCOMPARE(
+      listed(manager),
+      QStringList({QStringLiteral("b.service"), QStringLiteral("a.service"),
+                   QStringLiteral("d.service"), QStringLiteral("e.service")}));
+  QCOMPARE(changed.count(), 1);
+  QCOMPARE(reset.count(), 0);
+  QCOMPARE(layout.count(), 0);
+}
+
+void ServicesTest::searchFindsWordsWithoutTheirAccents() {
+  MockSystemdProvider provider;
+  provider.nextListResult.ok = true;
+  provider.nextListResult.services = {
+      makeSummary(ServiceScope::System, QStringLiteral("one.service"),
+                  QStringLiteral("Yazıcı yönetimi"), QStringLiteral("active"),
+                  QStringLiteral("enabled")),
+      makeSummary(ServiceScope::System, QStringLiteral("two.service"),
+                  QStringLiteral("Geräte im Netz"), QStringLiteral("active"),
+                  QStringLiteral("enabled")),
+      makeSummary(ServiceScope::System, QStringLiteral("cups.service"),
+                  QStringLiteral("CUPS Scheduler"), QStringLiteral("active"),
+                  QStringLiteral("enabled"))};
+  ServiceManager manager(&provider);
+  manager.refresh();
+  QTRY_COMPARE(manager.providerState(), QStringLiteral("ready"));
+
+  const auto found = [&](const QString &text) {
+    manager.setSearchText(text);
+    return listed(manager);
+  };
+  const QStringList one{QStringLiteral("one.service")};
+  QCOMPARE(found(QStringLiteral("yazici")), one);
+  QCOMPARE(found(QStringLiteral("YAZICI")), one);
+  QCOMPARE(found(QStringLiteral("  yonetim  yazıcı ")), one);
+  QCOMPARE(found(QStringLiteral("yazıcı netz")), QStringList());
+  QCOMPARE(found(QStringLiteral("gerate")),
+           QStringList({QStringLiteral("two.service")}));
+  // By its plain name, by what it does and by its unit
+  const QStringList cups{QStringLiteral("cups.service")};
+  QCOMPARE(found(QStringLiteral("printers")), cups);
+  QCOMPARE(found(QStringLiteral("documents")), cups);
+  QCOMPARE(found(QStringLiteral("cups")), cups);
+}
+
+void ServicesTest::failuresOfBothScopesAreReported() {
+  MockSystemdProvider provider;
+  provider.nextListResult.ok = true;
+  provider.nextListResult.services = {
+      summaryOf(QStringLiteral("cups.service"), QStringLiteral("active"))};
+  provider.userServices = {
+      summaryOf(QStringLiteral("pipewire.service"), QStringLiteral("failed"),
+                {}, ServiceScope::User),
+      summaryOf(QStringLiteral("loop.service"), QStringLiteral("activating"),
+                QStringLiteral("auto-restart"), ServiceScope::User)};
+  ServiceManager manager(&provider);
+  manager.refresh();
+  QTRY_COMPARE(manager.providerState(), QStringLiteral("ready"));
+  QVERIFY(manager.failures().isEmpty());
+  QVERIFY(manager.lastChecked().isValid());
+
+  // The list of the system stays while the other one is read.
+  manager.refreshAll();
+  QTRY_COMPARE(manager.failures().size(), 2);
+  QCOMPARE(manager.activeScope(), QStringLiteral("system"));
+  QCOMPARE(listed(manager), QStringList({QStringLiteral("cups.service")}));
+  const auto loud = manager.failures().at(0).toMap();
+  QCOMPARE(loud.value(QStringLiteral("serviceId")).toString(),
+           QStringLiteral("user:pipewire.service"));
+  QCOMPARE(loud.value(QStringLiteral("restarting")).toBool(), false);
+  QVERIFY(loud.value(QStringLiteral("known")).toBool());
+  const auto loop = manager.failures().at(1).toMap();
+  QCOMPARE(loop.value(QStringLiteral("restarting")).toBool(), true);
+
+  // What was read in the background is there at once.
+  manager.setActiveScope(QStringLiteral("user"));
+  QCOMPARE(manager.providerState(), QStringLiteral("ready"));
+  QCOMPARE(manager.filteredCount(), 2);
+
+  // They are named in the order in which the list shows them.
+  auto &services = *provider.userServices;
+  for (const auto *unit : {"a-strange.service", "wireplumber.service",
+                           "plasma-krunner.service", "obex.service"})
+    services.prepend(summaryOf(QString::fromLatin1(unit),
+                               QStringLiteral("failed"), {},
+                               ServiceScope::User));
+  manager.refresh();
+  QTRY_COMPARE(manager.failures().size(), 6);
+  QStringList named;
+  const auto failures = manager.failures();
+  for (const auto &failure : failures)
+    named.append(failure.toMap()
+                     .value(QStringLiteral("serviceId"))
+                     .toString()
+                     .section(QLatin1Char(':'), 1));
+  QCOMPARE(named, listed(manager));
+
+  provider.emitConnectionChanged(ServiceScope::User, false);
+  QVERIFY(manager.failures().isEmpty());
+}
+
+void ServicesTest::openedServiceIsFoundInTheList() {
+  MockSystemdProvider provider;
+  provider.nextListResult.ok = true;
+  provider.nextListResult.services = {
+      summaryOf(QStringLiteral("a.service"), QStringLiteral("active")),
+      summaryOf(QStringLiteral("b.service"), QStringLiteral("inactive"))};
+  ServiceManager manager(&provider);
+  manager.refresh();
+  QTRY_COMPARE(manager.providerState(), QStringLiteral("ready"));
+  QSignalSpy opened(&manager, &ServiceManager::serviceOpened);
+
+  manager.setSearchText(QStringLiteral("a.service"));
+  QCOMPARE(manager.rowOf(QStringLiteral("system:b.service")), -1);
+  manager.selectService(QStringLiteral("system:a.service"));
+  QCOMPARE(opened.count(), 0);
+
+  manager.openService(QStringLiteral("system:b.service"));
+  QCOMPARE(opened.count(), 1);
+  QCOMPARE(opened.at(0).at(0).toString(), QStringLiteral("system:b.service"));
+  QCOMPARE(manager.rowOf(QStringLiteral("system:b.service")), 1);
+}
+
+void ServicesTest::detailStaysWhileItIsReadAgain() {
+  MockSystemdProvider provider;
+  provider.manualDelivery = true;
+  ServiceManager manager(&provider);
+  const QString id = QStringLiteral("system:cups.service");
+
+  ServiceDetailResult result;
+  result.ok = true;
+  result.serviceId = ServiceId::fromKey(id);
+  result.detail.summary =
+      summaryOf(QStringLiteral("cups.service"), QStringLiteral("active"));
+  result.detail.canStop = true;
+
+  manager.selectService(id);
+  QCOMPARE(manager.detail()->state(), QStringLiteral("loading"));
+  QCOMPARE(manager.detail()->title(), QStringLiteral("Printers"));
+  provider.deliverDetailResult(provider.lastDetailRequestId, result);
+  QCOMPARE(manager.detail()->state(), QStringLiteral("ready"));
+  QCOMPARE(manager.detail()->section(), QStringLiteral("running"));
+
+  // The buttons do not blink each time the page looks again.
+  const quint64 first = provider.lastDetailRequestId;
+  manager.refresh();
+  QVERIFY(provider.lastDetailRequestId > first);
+  QCOMPARE(manager.detail()->state(), QStringLiteral("ready"));
+  QVERIFY(manager.detail()->canStop());
+
+  result.detail.summary.activeState = QStringLiteral("inactive");
+  provider.deliverDetailResult(first, {});
+  QCOMPARE(manager.detail()->state(), QStringLiteral("ready"));
+  provider.deliverDetailResult(provider.lastDetailRequestId, result);
+  QCOMPARE(manager.detail()->section(), QStringLiteral("stopped"));
+
+  manager.selectService(QStringLiteral("system:other.service"));
+  QCOMPARE(manager.detail()->state(), QStringLiteral("loading"));
+  QVERIFY(!manager.detail()->canStop());
+}
+
+void ServicesTest::startedServiceIsCheckedOnceMore() {
+  MockSystemdProvider provider;
+  provider.nextListResult.ok = true;
+  provider.nextDetailResult.ok = true;
+  auto &services = provider.nextListResult.services;
+  const auto report = [&](const QString &badState, const QString &goodState) {
+    services = {summaryOf(QStringLiteral("bad.service"), badState),
+                summaryOf(QStringLiteral("good.service"), goodState)};
+    provider.nextDetailResult.detail.summary = services.first();
+  };
+  const QString active = QStringLiteral("active");
+  const QString failed = QStringLiteral("failed");
+  const QString inactive = QStringLiteral("inactive");
+  const QString bad = QStringLiteral("system:bad.service");
+  const QString good = QStringLiteral("system:good.service");
+
+  report(failed, failed);
+  ServiceManager manager(&provider);
+  manager.refresh();
+  QTRY_COMPARE(manager.failures().size(), 2);
+  manager.selectService(bad);
+  const auto finish = [&](const QString &id, const QString &action,
+                          const QString &result) {
+    emit provider.serviceActionFinished(id, action, result, {}, {});
+  };
+  const auto resultOf = [&] {
+    return manager.selectedAction().value(QStringLiteral("result")).toString();
+  };
+
+  // Both start, but one of them stops with an error a moment later.
+  report(active, active);
+  finish(bad, QStringLiteral("restart"), QStringLiteral("ok"));
+  finish(good, QStringLiteral("restart"), QStringLiteral("ok"));
+  // The job is done, but nobody has looked at the service yet.
+  QCOMPARE(resultOf(), QStringLiteral("pending"));
+  QTRY_COMPARE(resultOf(), QStringLiteral("settling"));
+  QCOMPARE(manager.runningCount(), 2);
+  // It is too early to say that all is well.
+  QCOMPARE(manager.failures().size(), 2);
+
+  report(failed, active);
+  QTRY_COMPARE_WITH_TIMEOUT(resultOf(), QStringLiteral("crashed"), 6000);
+  QTRY_COMPARE(manager.failures().size(), 1);
+  QCOMPARE(manager.failures().at(0).toMap().value(QStringLiteral("result")),
+           QStringLiteral("crashed"));
+
+  // The message goes when the service is left.
+  manager.clearSelection();
+  manager.selectService(bad);
+  QVERIFY(resultOf().isEmpty());
+
+  // Starting a service that has failed is starting it again, also after the
+  // list has moved on.
+  const auto again = [&] {
+    return manager.selectedAction().value(QStringLiteral("again")).toBool();
+  };
+  manager.runServiceAction(bad, QStringLiteral("start"));
+  QVERIFY(again());
+  report(active, active);
+  finish(bad, QStringLiteral("start"), QStringLiteral("ok"));
+  QTRY_COMPARE(resultOf(), QStringLiteral("settling"));
+  QVERIFY(again());
+  manager.runServiceAction(bad, QStringLiteral("start"));
+  QVERIFY(!again());
+
+  // A refusal is certain at once, and so is a stop once it shows.
+  finish(bad, QStringLiteral("restart"), QStringLiteral("access_denied"));
+  QCOMPARE(resultOf(), QStringLiteral("access_denied"));
+  report(inactive, active);
+  finish(bad, QStringLiteral("stop"), QStringLiteral("ok"));
+  QCOMPARE(resultOf(), QStringLiteral("pending"));
+  QTRY_COMPARE(resultOf(), QStringLiteral("ok"));
+  QCOMPARE(manager.detail()->section(), QStringLiteral("stopped"));
+
+  // So is a start that stops with an error before anyone looks.
+  report(failed, active);
+  finish(bad, QStringLiteral("start"), QStringLiteral("ok"));
+  QTRY_COMPARE(resultOf(), QStringLiteral("crashed"));
+}
+
+void ServicesTest::anotherLanguageDescribesTheServicesAgain() {
+  class Turkish : public QTranslator {
+  public:
+    QString translate(const char *, const char *text, const char *,
+                      int) const override {
+      return qstrcmp(text, "Printers") == 0 ? QStringLiteral("Yazıcılar")
+                                            : QString();
+    }
+    bool isEmpty() const override { return false; }
+  } turkish;
+
+  MockSystemdProvider provider;
+  provider.nextListResult.ok = true;
+  provider.nextListResult.services = {
+      summaryOf(QStringLiteral("cups.service"), QStringLiteral("active")),
+      summaryOf(QStringLiteral("udisks2.service"), QStringLiteral("active")),
+      summaryOf(QStringLiteral("upower.service"), QStringLiteral("active")),
+      summaryOf(QStringLiteral("wireplumber.service"),
+                QStringLiteral("active"))};
+  provider.nextDetailResult.ok = true;
+  provider.nextDetailResult.detail.summary =
+      provider.nextListResult.services.first();
+  ServiceManager manager(&provider);
+  manager.refresh();
+  manager.selectService(QStringLiteral("system:cups.service"));
+  QTRY_COMPARE(manager.detail()->state(), QStringLiteral("ready"));
+  QTRY_COMPARE(manager.rowOf(QStringLiteral("system:cups.service")), 3);
+
+  QVERIFY(QCoreApplication::installTranslator(&turkish));
+  manager.retranslate();
+  QCOMPARE(manager.detail()->title(), QStringLiteral("Yazıcılar"));
+  QCOMPARE(manager.servicesModel()
+               ->index(3, 0)
+               .data(ServiceListModel::TitleRole)
+               .toString(),
+           QStringLiteral("Yazıcılar"));
+  QCoreApplication::removeTranslator(&turkish);
+}
+
 void ServicesTest::servicesPageQmlLoadsCleanly() {
   auto *provider = new MockSystemdProvider();
   provider->nextListResult.ok = true;
@@ -532,6 +1151,208 @@ void ServicesTest::servicesPageQmlLoadsCleanly() {
 
   QTRY_COMPARE(manager.providerState(), QStringLiteral("ready"));
   delete obj;
+}
+
+void ServicesTest::pageShowsTheServiceItIsAskedFor() {
+  MockSystemdProvider provider;
+  provider.nextListResult.ok = true;
+  provider.detailsFromList = true;
+  provider.userServices.emplace();
+  auto &services = provider.nextListResult.services;
+  for (int i = 10; i < 90; ++i)
+    services.append(summaryOf(QStringLiteral("unit-%1.service").arg(i),
+                              QStringLiteral("active")));
+  const QString far = QStringLiteral("system:unit-70.service");
+  const QString near = QStringLiteral("system:unit-12.service");
+
+  // Another page names the service before this page exists.
+  ServiceManager manager(&provider);
+  manager.openService(far);
+  ShownPage page(manager);
+  QVERIFY(page);
+  QTRY_VERIFY(page.rowInView(far));
+  QTRY_VERIFY(page.shows("serviceDetailsPanel"));
+
+  manager.setSearchText(QStringLiteral("unit-3"));
+  QTRY_COMPARE(page.list()->property("count").toInt(), 10);
+  manager.openService(near);
+  QTest::qWait(50);
+  QVERIFY(page.rowInView(near));
+  QCOMPARE(page.list()->property("count").toInt(), 80);
+
+  // Checking again leaves the list where the user has scrolled to.
+  const auto checkAgain = [&] {
+    QSignalSpy checked(&manager, &ServiceManager::stateChanged);
+    manager.refreshAll();
+    QTRY_VERIFY(checked.size() > 0 && !manager.loading());
+    QTest::qWait(50);
+  };
+  const auto place = [&] {
+    return page.list()->property("contentY").toDouble() -
+           page.list()->property("originY").toDouble();
+  };
+  page.list()->setProperty("contentY",
+                           page.list()->property("originY").toDouble() + 1500);
+  QTest::qWait(50);
+  const double scrolledTo = place();
+  checkAgain();
+  QCOMPARE(place(), scrolledTo);
+  services[2].activeState = QStringLiteral("failed");
+  checkAgain();
+  QVERIFY(!page.rowInView(near));
+
+  // A selected service that is on screen stays there, wherever it moves.
+  manager.openService(far);
+  QTRY_VERIFY(page.rowInView(far));
+  const auto change = [&](const QString &state) {
+    services[60].activeState = state;
+    checkAgain();
+    QTRY_VERIFY(page.rowInView(far));
+  };
+  change(QStringLiteral("failed"));
+  QVERIFY(place() < 200);
+  change(QStringLiteral("inactive"));
+  QVERIFY(place() > 3000);
+}
+
+void ServicesTest::pageAsksOnlyWhereItMatters() {
+  MockSystemdProvider provider;
+  provider.nextListResult.ok = true;
+  provider.detailsFromList = true;
+  provider.userServices.emplace();
+  auto &services = provider.nextListResult.services;
+  const QString active = QStringLiteral("active");
+  services = {summaryOf(QStringLiteral("cups.service"), active),
+              summaryOf(QStringLiteral("fwupd.service"), active),
+              summaryOf(QStringLiteral("strange.service"), active),
+              summaryOf(QStringLiteral("strange-off.service"),
+                        QStringLiteral("inactive")),
+              summaryOf(QStringLiteral("systemd-suspend.service"),
+                        QStringLiteral("failed"))};
+  services[3].unitFileState = QStringLiteral("static");
+
+  ServiceManager manager(&provider);
+  ShownPage page(manager);
+  QVERIFY(page);
+  const auto done = [&] {
+    QStringList actions = std::exchange(provider.actions, {});
+    return actions.join(QLatin1Char(','));
+  };
+  const auto select = [&](const char *unit) {
+    const QString id =
+        QStringLiteral("system:%1.service").arg(QLatin1String(unit));
+    manager.selectService(id);
+    QTRY_COMPARE(manager.detail()->state(), QStringLiteral("ready"));
+    QTest::qWait(20);
+  };
+  QTRY_COMPARE(manager.providerState(), QStringLiteral("ready"));
+
+  // A restart that costs nothing just happens, a stop names what ends.
+  select("cups");
+  page.click("restartServiceButton");
+  QVERIFY(!page.asks());
+  QCOMPARE(done(), QStringLiteral("restart system:cups.service"));
+  emit provider.serviceActionFinished(QStringLiteral("system:cups.service"),
+                                      QStringLiteral("restart"),
+                                      QStringLiteral("access_denied"), {}, {});
+  QTRY_VERIFY(page.find("stopServiceButton")->isEnabled());
+  page.click("stopServiceButton");
+  QTRY_VERIFY(page.asks());
+  QVERIFY(page.question().startsWith(QStringLiteral("Printing stops")));
+  page.click("cancelServiceAction");
+  QTRY_VERIFY(!page.asks());
+  QCOMPARE(done(), QString());
+  page.click("stopServiceButton");
+  QTRY_VERIFY(page.asks());
+  page.click("confirmServiceAction");
+  QTRY_VERIFY(!page.asks());
+  QCOMPARE(done(), QStringLiteral("stop system:cups.service"));
+
+  // Interrupting an update does harm even if the service comes back.
+  select("fwupd");
+  page.click("restartServiceButton");
+  QTRY_VERIFY(page.asks());
+  QVERIFY(page.question().contains(QStringLiteral("damage the device")));
+  page.click("cancelServiceAction");
+  QTRY_VERIFY(!page.asks());
+
+  // Nobody can say what an unknown service does when it starts.
+  select("strange-off");
+  page.click("startServiceButton");
+  QTRY_VERIFY(page.asks());
+  QVERIFY(page.question().contains(QStringLiteral("strange-off.service")));
+  page.click("cancelServiceAction");
+  QTRY_VERIFY(!page.asks());
+  QCOMPARE(done(), QString());
+
+  // Starting this one again sends the computer to sleep.
+  page.click("statusCardAction");
+  QTRY_VERIFY(page.asks());
+  QVERIFY(page.question().contains(QStringLiteral("goes to sleep")));
+  page.click("cancelServiceAction");
+  QTRY_VERIFY(!page.asks());
+
+  // The switch shows what the system says and not what was asked for.
+  select("strange");
+  auto *starts = page.find("serviceBootSwitch");
+  QVERIFY(starts->property("checked").toBool());
+  page.click(starts);
+  QVERIFY(!page.asks());
+  QCOMPARE(done(), QStringLiteral("disable system:strange.service"));
+  QTRY_VERIFY(!starts->property("checked").toBool());
+  emit provider.serviceActionFinished(QStringLiteral("system:strange.service"),
+                                      QStringLiteral("disable"),
+                                      QStringLiteral("access_denied"), {}, {});
+  QTRY_VERIFY(starts->property("checked").toBool());
+  QVERIFY(page.shows("serviceDetailBanner"));
+}
+
+void ServicesTest::pageLeavesRoomForTheListAndTheFilters() {
+  MockSystemdProvider provider;
+  provider.nextListResult.ok = true;
+  provider.detailsFromList = true;
+  provider.userServices.emplace();
+  for (int i = 10; i < 40; ++i)
+    provider.nextListResult.services.append(summaryOf(
+        QStringLiteral("unit-%1.service").arg(i),
+        i == 10 ? QStringLiteral("failed") : QStringLiteral("active")));
+  ServiceManager manager(&provider);
+  ShownPage page(manager);
+  QVERIFY(page);
+  QTRY_COMPARE(manager.failures().size(), 1);
+
+  // The box is as wide as its longest entry, not only as the one it shows.
+  auto *filterBox = page.find("servicesFilterBox");
+  const QFontMetricsF metrics(filterBox->property("font").value<QFont>());
+  const auto filters = filterBox->property("model").toList();
+  QCOMPARE(filters.size(), 10);
+  QTRY_VERIFY(filterBox->width() > 0);
+  for (const QVariant &filter : filters) {
+    const QString label =
+        filter.toMap().value(QStringLiteral("label")).toString();
+    QVERIFY2(metrics.horizontalAdvance(label) <=
+                 filterBox->property("availableWidth").toDouble(),
+             qPrintable(label));
+  }
+
+  // Usually only the list scrolls. Large letters in a small window leave it no
+  // room, so all of the page does.
+  auto *view = page.find("servicesScroll")
+                   ->property("contentItem")
+                   .value<QQuickItem *>();
+  const auto hidden = [&] {
+    return view->property("contentHeight").toDouble() - view->height();
+  };
+  QTest::qWait(50);
+  QVERIFY(hidden() <= 0);
+  page.resize(QSize(820, 420), 1.5);
+  QTRY_VERIFY(hidden() > 0);
+  QTRY_VERIFY(page.list()->height() > 3 * 52 * 1.5);
+  QTest::qWait(100);
+  const QString far = QStringLiteral("system:unit-35.service");
+  manager.openService(far);
+  QTRY_COMPARE(view->property("contentY").toDouble(), hidden());
+  QVERIFY(page.rowInView(far));
 }
 
 void ServicesTest::liveSystemdDBusSmokeTest() {

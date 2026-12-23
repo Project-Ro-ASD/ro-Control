@@ -5,6 +5,37 @@ All notable changes to **ro-Control** will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [v1.5.1] — 2026-12-23
+
+### Changed
+
+- The background service ends 30 seconds after ro-Control has closed, and starts
+  again by itself when it is needed. Until now it kept running with about 70 MB
+  of memory and asked the graphics card every 15 seconds. While ro-Control is
+  open, the service asks the card when a page needs its values, not every
+  second. Where ro-Control can control the GPU fan, the service keeps running
+  and measures the temperature every 250 ms, as before.
+- The open window asks the graphics card every 15 seconds, not every second,
+  while it is minimized or shows a page without values of the card.
+- The services page starts with one sentence: all is well, or which service
+  stopped, with a button that restarts it. More than a hundred common services
+  have a plain name and say what they are for, for example "Printers" instead of
+  `cups`. The words of systemd are under "Technical details".
+- The services page offers only what a service can do at the moment. Before it
+  stops one, it says what will no longer work. It asks less often otherwise.
+- Templates, second names of a service and services that are not installed are
+  no longer listed on the services page.
+
+### Fixed
+
+- The background service kept the library of the NVIDIA driver open when it had
+  no more use for it, which took about 20 MB of memory.
+- The services page showed the states of systemd in English in every language.
+- When System Health opened a service, the list did not move to it, and a new
+  check of the services moved the list back to its start.
+- A service that stopped with an error right after its start was reported as
+  started, and the details showed the old startup setting after a change.
+
 ## [v1.5.0] — 2026-12-23
 
 ### Added

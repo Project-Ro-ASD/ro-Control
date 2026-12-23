@@ -3,6 +3,7 @@
 #include <QDBusArgument>
 #include <QDBusMetaType>
 #include <QDBusObjectPath>
+#include <QDateTime>
 #include <QMetaType>
 #include <QString>
 #include <QVector>
@@ -72,6 +73,8 @@ struct ServiceSummary {
   QString unitFileState; // Boot state: enabled, disabled, static, masked, ...
   QString objectPath;
   bool loaded = false;
+
+  bool operator==(const ServiceSummary &) const = default;
 };
 
 struct ServiceDetail {
@@ -82,6 +85,13 @@ struct ServiceDetail {
   QString fragmentPath;    // Unit.FragmentPath
   QString unitFilePreset;  // Unit.UnitFilePreset
   QString activeEnterTime; // Formatted timestamp when unit entered active state
+  QDateTime activeSince;   // The same point in time
+  bool canStart = false;   // Whether systemd accepts it as a request by hand
+  bool canStop = false;
+  // A socket, a timer, a file or a bus name starts it when it is needed.
+  bool startsOnDemand = false;
+  // The last start was left out because a condition of the unit was not met.
+  bool skipped = false;
 };
 
 struct ServiceListResult {
@@ -140,6 +150,16 @@ QVector<ServiceSummary>
 mergeUnitsAndUnitFiles(ServiceScope scope,
                        const QVector<SystemdUnitRecord> &loadedUnits,
                        const QVector<SystemdUnitFileRecord> &unitFiles);
+
+// What a service is doing, as the list is divided: "failed", "running",
+// "finished" (it did its work and ended) or "stopped". A service that crashes
+// again and again counts as failed while it waits for its next start.
+QString serviceSection(const ServiceSummary &service);
+bool isRestartLoop(const ServiceSummary &service);
+
+// Templates, second names of a service and services that others only mention
+// cannot be used. They are not worth a row unless something is going on.
+bool isUsableService(const ServiceSummary &service);
 
 ProviderErrorKind classifyDBusError(const QString &errorName,
                                     const QString &errorMessage = QString());

@@ -237,8 +237,10 @@ int main(int argc, char *argv[]) {
     CpuMonitor cpuMonitor;
     const bool captureSamplingReceipt =
         qEnvironmentVariableIntValue("RO_CONTROL_TEST_THERMAL_RECEIPT") == 1;
-    GpuMonitor gpuMonitor(nullptr, true, captureSamplingReceipt);
-    gpuMonitor.setUpdateInterval(250);
+    // The service only lists GPU processes for a client that asks for them. The
+    // receipt documents the full pace.
+    GpuMonitor gpuMonitor(nullptr, captureSamplingReceipt,
+                          captureSamplingReceipt);
     RamMonitor ramMonitor;
     DiskMonitor diskMonitor;
     NetworkMonitor networkMonitor;
@@ -246,8 +248,7 @@ int main(int argc, char *argv[]) {
     PowerController powerController;
     HealthGuard healthGuard;
 
-    // The GPU is sampled at the 250 ms pace that a controllable fan needs. The
-    // service slows this down below while there is no such fan. RAM, disk, and
+    // The service sets the pace of the GPU samples below. RAM, disk, and
     // network are refreshed on-demand (with 1s TTL) when D-Bus clients query
     // GetTelemetry().
     ramMonitor.stop();
@@ -279,9 +280,12 @@ int main(int argc, char *argv[]) {
 
     // The monitor took its first sample before it was connected.
     updateCpuTemperature();
-    // The receipt documents the full pace.
-    if (!captureSamplingReceipt)
+    if (captureSamplingReceipt)
+      gpuMonitor.setUpdateInterval(250);
+    else
       dbusService.enableAdaptiveSampling();
+    QObject::connect(&dbusService, &RoControlDBusService::unused, &daemonApp,
+                     &QCoreApplication::quit);
 
     out << "ro-Control daemon active. D-Bus service: "
         << dbusService.serviceName() << " (Control1 + legacy compatibility)"
@@ -637,7 +641,7 @@ int main(int argc, char *argv[]) {
   QObject::connect(&diagnostics,
                    &RoControl::DiagnosticsCenter::refreshRequested,
                    &diagnostics, [&] {
-                     serviceManager.refreshDiagnostics();
+                     serviceManager.refreshAll();
                      fanController.refresh();
                      if (!kernelHealth.isRunning())
                        kernelHealth.setFuture(QtConcurrent::run(
@@ -670,6 +674,9 @@ int main(int argc, char *argv[]) {
   DisplayNameTranslator displayNameTranslator(kDisplayName);
   app.installEventFilter(&displayNameTranslator);
   LanguageManager languageManager(&app, &engine, &translator);
+  QObject::connect(&languageManager, &LanguageManager::currentLanguageChanged,
+                   &serviceManager, &RoControl::ServiceManager::retranslate);
+  serviceManager.retranslate();
 
   const auto syncProcessPreferences = [&] {
     processMonitor.setSortMode(uiPreferencesManager.processSortMode());
@@ -931,7 +938,11 @@ int main(int argc, char *argv[]) {
         const int coreMs =
             !page.isEmpty() ? userMonitorMs : std::max(5000, userMonitorMs);
         cpuMonitor.setUpdateInterval(coreMs);
-        gpuMonitor.setUpdateInterval(coreMs);
+        // On the other pages, only HealthGuard needs the GPU temperature.
+        const bool showsGpu = page == "overview" || page == "telemetry" ||
+                              page == "hardware" || page == "cooling" ||
+                              page == "power" || page == "diagnostics";
+        gpuMonitor.setUpdateInterval(showsGpu ? userMonitorMs : 15000);
         const bool needRam = usesRam(page);
         cpuMonitor.setAdvancedSamplingEnabled(
             page == "overview" || page == "telemetry" || page == "power" ||

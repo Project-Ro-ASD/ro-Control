@@ -15,14 +15,11 @@ concurrency:
 
 jobs:
   build:
-    name: Build & Test (Fedora ${{ matrix.fedora }})
-    strategy:
-      fail-fast: false
-      matrix:
-        fedora: [44, 45]
+    # The release workflow builds and tests Fedora 45 on every pull request.
+    name: Build & Test (Fedora 44)
     runs-on: ubuntu-latest
     container:
-      image: fedora:${{ matrix.fedora }}
+      image: fedora:44
 
     steps:
       - name: Checkout repository
@@ -91,7 +88,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
-      - name: Require both Fedora build/test results
+      - name: Require the build and test result
         env:
           BUILD_RESULT: ${{ needs.build.result }}
         run: test "${BUILD_RESULT}" = success

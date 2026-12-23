@@ -117,10 +117,11 @@ public:
   bool lastPersistenceSucceeded() const { return m_lastPersistenceOk; }
   QMap<QString, QVariantMap> capturePolicySnapshot() const;
 
-  // Without the timer, the owner calls refreshMetrics() when the graphics card
-  // is awake anyway. That asks nvidia-smi at most every three seconds too.
+  // Without the timer, the power values are only read by refreshMetrics(). It
+  // returns false when they are recent enough or there are none. Otherwise
+  // metricsRefreshed() follows.
   void setMetricsTimerEnabled(bool enabled) { m_metricsTimerEnabled = enabled; }
-  void refreshMetrics();
+  bool refreshMetrics(int maxAgeMs);
 
   Q_INVOKABLE void refresh();
   Q_INVOKABLE bool setPowerLimit(double watts);
@@ -146,6 +147,7 @@ signals:
   void activePresetChanged();
   void clockOffsetsChanged();
   void clockOffsetSupportedChanged();
+  void metricsRefreshed();
   void statusMessageChanged();
   void powerLimitApplied(double targetWatts, bool success);
   void clockOffsetsApplied(int coreOffsetMHz, int memoryOffsetMHz,

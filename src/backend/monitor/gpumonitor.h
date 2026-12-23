@@ -118,8 +118,11 @@ public:
   Q_INVOKABLE void refresh();
   // UI-triggered refreshes must not run nvidia-smi on the QML thread.
   Q_INVOKABLE void requestRefresh();
-  // The process list normally follows every fourth sample.
+  // The process list follows every fourth sample while process sampling is
+  // enabled, and this sample if it is asked for.
   void refreshAsync(bool withProcesses = false);
+  // Whether the card was asked less than this long ago, successfully or not.
+  bool sampledWithin(int ms, bool withProcesses = false) const;
   Q_INVOKABLE void start();
   Q_INVOKABLE void stop();
   QVariantList monitoringDevices() const { return m_monitoringDevices; }
@@ -179,8 +182,6 @@ signals:
   void graphicsClockMHzChanged();
   void memoryClockMHzChanged();
   void pcieLinkStatusChanged();
-  // The timer is about to take a sample. A new interval set here applies to it.
-  void sampleDue();
   // The sample is in, and so is the process list if it was due.
   void refreshCompleted();
   void gpuProcessesChanged();
@@ -223,7 +224,7 @@ private:
   void setAvailable(bool value);
   void setStatusMessage(const QString &value);
   static QVariantList probeGpuProcesses(const QString &uuid);
-  bool queryGpuProcesses();
+  void queryGpuProcesses();
   bool saveSelection(int index, const QString &uuid);
 
   QVariantMap m_metrics;
@@ -287,6 +288,8 @@ private:
   bool m_processSamplingEnabled;
   quint64 m_processSamplingGeneration = 0;
   bool m_processQueryInFlight = false;
+  bool m_processListRequested = false;
+  qint64 m_lastProcessListMonotonicMs = -1;
   quint64 m_refreshTickCount = 0;
   // A query of the current generation is running. Queries of older
   // generations may still finish, but their results are discarded.
